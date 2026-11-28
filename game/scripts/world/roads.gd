@@ -24,12 +24,21 @@ func _init() -> void:
 			var p: Vector3 = pts[i]; var q: Vector3 = cl.back()
 			if Vector2(p.x - q.x, p.z - q.z).length() > 1.5: cl.append(p)
 			elif i == pts.size() - 1: cl[cl.size() - 1] = p
-		# подразбиение (для рельефа и учёта состояния покрытия)
+		# подразбиение (для рельефа и учёта состояния покрытия); ось с промежуточными точками сглаживается сплайном
 		var dense: Array = [cl[0]]
+		var smooth: bool = cl.size() >= 3 and cl.size() <= 8
 		for i in range(1, cl.size()):
 			var p: Vector3 = cl[i - 1]; var q: Vector3 = cl[i]
-			var L := Vector2(q.x - p.x, q.z - p.z).length(); var k := maxi(1, int(ceil(L / 10.0)))
-			for s in range(1, k + 1): dense.append(p.lerp(q, float(s) / k))
+			var L := Vector2(q.x - p.x, q.z - p.z).length(); var k := maxi(1, int(ceil(L / (5.0 if smooth else 10.0))))
+			var p0: Vector3 = cl[maxi(i - 2, 0)] if i >= 2 else p + (p - q)
+			var q1: Vector3 = cl[mini(i + 1, cl.size() - 1)] if i + 1 < cl.size() else q + (q - p)
+			for s in range(1, k + 1):
+				var t := float(s) / k
+				if smooth:
+					var c: Vector3 = 0.5 * ((2.0 * p) + (q - p0) * t + (2.0 * p0 - 5.0 * p + 4.0 * q - q1) * t * t + (3.0 * p - p0 - 3.0 * q + q1) * t * t * t)
+					c.y = lerpf(p.y, q.y, t)
+					dense.append(c)
+				else: dense.append(p.lerp(q, t))
 		var length := 0.0
 		for i in range(1, dense.size()): length += Vector2(dense[i].x - dense[i - 1].x, dense[i].z - dense[i - 1].z).length()
 		var cond := PackedFloat32Array(); cond.resize(dense.size()); cond.fill(1.0)
@@ -225,31 +234,140 @@ func _disc(T, cx: float, cz: float, rad: float, y: float, blend: float) -> void:
 
 ## Ленты дорожного покрытия с UV вдоль оси (колея, протектор)
 func build_visual(T) -> void:
-	var tex := _road_texture()
-	road_mat = StandardMaterial3D.new(); road_mat.albedo_texture = tex; road_mat.albedo_color = Color(0.78, 0.72, 0.64); road_mat.roughness = 0.95
-	road_mat.vertex_color_use_as_albedo = true
-	main_mat = StandardMaterial3D.new(); main_mat.albedo_texture = tex; main_mat.albedo_color = Color(0.45, 0.45, 0.47); main_mat.roughness = 0.85
-	main_mat.vertex_color_use_as_albedo = true
+	var gn := FastNoiseLite.new(); gn.noise_type = FastNoiseLite.TYPE_CELLULAR; gn.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	gn.frequency = 0.06; gn.fractal_type = FastNoiseLite.FRACTAL_FBM; gn.fractal_octaves = 3; gn.seed = 21
+	var nn := FastNoiseLite.new(); nn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; nn.frequency = 0.012; nn.fractal_octaves = 4; nn.seed = 8
+	var t_g := TerrainTextures._nt(gn, 512); var t_gn := TerrainTextures._nt(gn, 512, true, 7.0); var t_n := TerrainTextures._nt(nn, 512)
+	var sh: Shader = load("res://shaders/road.gdshader")
+	var mats := {}
+	for ty in [["haul", Color(0.60, 0.53, 0.45), Color(0.38, 0.34, 0.30)], ["main", Color(0.44, 0.43, 0.43), Color(0.30, 0.29, 0.29)], ["yard", Color(0.47, 0.45, 0.43), Color(0.33, 0.31, 0.30)], ["service", Color(0.54, 0.49, 0.43), Color(0.36, 0.33, 0.30)]]:
+		var m := ShaderMaterial.new(); m.shader = sh
+		m.set_shader_parameter("gravel", t_g); m.set_shader_parameter("gravel_n", t_gn); m.set_shader_parameter("noise_tex", t_n)
+		m.set_shader_parameter("tint", ty[1]); m.set_shader_parameter("track_tint", ty[2]); m.set_shader_parameter("snow", 0.45)
+		mats[ty[0]] = m
+	road_mats = mats
+	# обрезка лент у узлов: место под скруглённое сопряжение
+	var trim := {}
+	for id in nodes:
+		var hwm := 0.0
+		for r in adj[id]: hwm = maxf(hwm, r.e.w / 2.0)
+		for r in adj[id]:
+			var t: float = minf(hwm + 7.0, r.e.len * 0.42)
+			trim[str(r.e.id) + ("a" if r.e.a == id else "b")] = t
 	for e in edges:
+		_cum(e)
+		var s0: float = trim[str(e.id) + "a"]; var s1: float = e.len - trim[str(e.id) + "b"]
 		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var pts: Array = e.pts; var hw: float = e.w / 2.0; var acc := 0.0
-		var vv := []
-		for i in pts.size():
-			var p: Vector3 = pts[i]; var q: Vector3 = pts[mini(i + 1, pts.size() - 1)]; var o: Vector3 = pts[maxi(i - 1, 0)]
-			var d := Vector2(q.x - o.x, q.z - o.z).normalized()
-			if i > 0: acc += Vector2(p.x - pts[i - 1].x, p.z - pts[i - 1].z).length()
-			for sd in [-1.0, 1.0]:
-				var x: float = p.x - d.y * hw * sd; var z: float = p.z + d.x * hw * sd
-				vv.append([Vector3(x, T.height_at(x, z) + 0.12, z), Vector2((sd + 1.0) / 2.0, acc / e.w)])
-		for i in range(1, pts.size()):
-			var a := (i - 1) * 2
-			for t in [a, a + 2, a + 1, a + 1, a + 2, a + 3]:
-				st.set_color(Color(1, 1, 1)); st.set_uv(vv[t][1]); st.set_normal(Vector3.UP); st.add_vertex(vv[t][0])
+		var n := maxi(1, int(ceil((s1 - s0) / 3.0)))
+		var hw: float = e.w / 2.0
+		var offs := [-hw, -hw + EDGE_W, 0.0, hw - EDGE_W, hw]
+		var rows := []
+		for i in n + 1:
+			var s: float = lerpf(s0, s1, float(i) / n)
+			var pd := _at(e, s)
+			var rut: float = clampf(minf(s - s0, s1 - s) / 9.0, 0.0, 1.0)
+			var row := []
+			for c in 5:
+				var x: float = pd[0].x - pd[1].y * offs[c]; var z: float = pd[0].z + pd[1].x * offs[c]
+				row.append([_v3(T, x, z), Vector2((offs[c] + hw) / e.w, s), Color(0.0 if c == 0 or c == 4 else 1.0, rut, 0.0), _nrm(T, x, z)])
+			rows.append(row)
+		for i in range(1, rows.size()):
+			for c in 4: _quad(st, rows[i - 1][c], rows[i][c], rows[i][c + 1], rows[i - 1][c + 1])
 		var mi := MeshInstance3D.new(); mi.mesh = st.commit()
-		mi.material_override = main_mat if e.type in ["main", "yard"] else road_mat
+		mi.material_override = mats.get(e.type, mats.haul)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi); e.mesh = mi
 		if e.type == "haul": _berms(e, T)
+	for id in nodes: _junction(T, id, trim, mats)
+
+var road_mats := {}
+const EDGE_W := 1.7   # ширина кромки с плавным сходом в грунт
+var _cums := {}
+
+func _cum(e: Dictionary) -> void:
+	var c := PackedFloat32Array([0.0])
+	for i in range(1, e.pts.size()): c.append(c[i - 1] + Vector2(e.pts[i].x - e.pts[i - 1].x, e.pts[i].z - e.pts[i - 1].z).length())
+	_cums[e.id] = c
+
+## Точка оси и направление на расстоянии s от начала ребра
+func _pos(e: Dictionary, s: float) -> Vector3:
+	var c: PackedFloat32Array = _cums[e.id]; var pts: Array = e.pts
+	s = clampf(s, 0.0, c[c.size() - 1])
+	var i := 1
+	while i < c.size() - 1 and c[i] < s: i += 1
+	var L: float = maxf(0.0001, c[i] - c[i - 1])
+	return (pts[i - 1] as Vector3).lerp(pts[i], (s - c[i - 1]) / L)
+
+func _at(e: Dictionary, s: float) -> Array:
+	var p := _pos(e, s); var a := _pos(e, s - 2.5); var b := _pos(e, s + 2.5)
+	var d := Vector2(b.x - a.x, b.z - a.z)
+	return [p, d.normalized() if d.length() > 0.01 else Vector2(1, 0)]
+
+func _v3(T, x: float, z: float) -> Vector3:
+	return Vector3(x, T.height_at(x, z) + 0.13, z)
+
+func _nrm(T, x: float, z: float) -> Vector3:
+	return Vector3(T.height_at(x - 1.0, z) - T.height_at(x + 1.0, z), 2.0, T.height_at(x, z - 1.0) - T.height_at(x, z + 1.0)).normalized()
+
+func _quad(st: SurfaceTool, a: Array, b: Array, c: Array, d: Array) -> void:
+	for v in [a, b, c, a, c, d]:
+		st.set_color(v[2]); st.set_uv(v[1]); st.set_normal(v[3]); st.add_vertex(v[0])
+
+func _tri(st: SurfaceTool, a: Array, b: Array, c: Array) -> void:
+	for v in [a, b, c]:
+		st.set_color(v[2]); st.set_uv(v[1]); st.set_normal(v[3]); st.add_vertex(v[0])
+
+## Скруглённое сопряжение дорог в узле: кромки соседних дорог соединяются плавными кривыми
+## (в т. ч. переход ширины и закругление тупика), полотно — единой поверхностью без стыков.
+func _junction(T, id: String, trim: Dictionary, mats: Dictionary) -> void:
+	var arms := []
+	for r in adj[id]:
+		var e: Dictionary = r.e; var at_a: bool = e.a == id
+		var t: float = trim[str(e.id) + ("a" if at_a else "b")]
+		var pd := _at(e, t if at_a else e.len - t)
+		var d: Vector2 = pd[1] if at_a else -pd[1]     # направление от узла
+		arms.append({"p": Vector2(pd[0].x, pd[0].z), "d": d, "hw": e.w / 2.0, "ang": atan2(d.y, d.x), "type": e.type, "w": e.w})
+	if arms.is_empty(): return
+	arms.sort_custom(func(a, b): return a.ang < b.ang)
+	var outer := []; var inner := []
+	var wide: Dictionary = arms[0]
+	for a in arms: if a.w > wide.w: wide = a
+	for i in arms.size():
+		var a: Dictionary = arms[i]; var b: Dictionary = arms[(i + 1) % arms.size()]
+		var na := Vector2(-a.d.y, a.d.x); var nb := Vector2(-b.d.y, b.d.x)
+		var A: Vector2 = a.p + na * a.hw; var B: Vector2 = b.p - nb * b.hw
+		var Ai: Vector2 = a.p + na * (a.hw - EDGE_W); var Bi: Vector2 = b.p - nb * (b.hw - EDGE_W)
+		# поперечное сечение ветви (стык с лентой): от «минус»-кромки к «плюс»-кромке
+		var Am: Vector2 = a.p - na * a.hw; var Ami: Vector2 = a.p - na * (a.hw - EDGE_W)
+		outer.append(Am); inner.append(Ami)
+		outer.append(a.p); inner.append(a.p)
+		# кривая сопряжения A → B (кубическая Безье с касательными вдоль кромок)
+		var k: float = A.distance_to(B) * (0.66 if arms.size() == 1 else 0.45)
+		var c1: Vector2 = A - a.d * k; var c2: Vector2 = B - b.d * k
+		var ki: float = Ai.distance_to(Bi) * (0.66 if arms.size() == 1 else 0.45)
+		var c1i: Vector2 = Ai - a.d * ki; var c2i: Vector2 = Bi - b.d * ki
+		var steps := maxi(4, int(A.distance_to(B) / 2.0))
+		for s in steps:
+			var u := float(s) / steps; var m := 1.0 - u
+			outer.append(m * m * m * A + 3.0 * m * m * u * c1 + 3.0 * m * u * u * c2 + u * u * u * B)
+			inner.append(m * m * m * Ai + 3.0 * m * m * u * c1i + 3.0 * m * u * u * c2i + u * u * u * Bi)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var np: Vector3 = nodes[id].pos; var c0 := Vector2(np.x, np.z)
+	var n := outer.size()
+	var mk := func(p: Vector2, edge: float) -> Array: return [_v3(T, p.x, p.y), Vector2(0.5, 0.0), Color(edge, 0.0, 0.0), _nrm(T, p.x, p.y)]
+	var vc: Array = mk.call(c0, 1.0)
+	for i in n:
+		var j := (i + 1) % n
+		var o0: Array = mk.call(outer[i], 0.0 if outer[i] != inner[i] else 1.0); var o1: Array = mk.call(outer[j], 0.0 if outer[j] != inner[j] else 1.0)
+		var i0: Array = mk.call(inner[i], 1.0); var i1: Array = mk.call(inner[j], 1.0)
+		var m0: Array = mk.call((inner[i] + c0) / 2.0, 1.0); var m1: Array = mk.call((inner[j] + c0) / 2.0, 1.0)
+		if outer[i] != inner[i] or outer[j] != inner[j]: _quad(st, o0, o1, i1, i0)
+		_quad(st, i0, i1, m1, m0)
+		_tri(st, m0, m1, vc)
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit()
+	mi.material_override = mats.get(wide.type, mats.haul)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 ## Предохранительный вал вдоль бровки в карьере (MultiMesh — одна отрисовка)
 func _berms(e: Dictionary, T) -> void:
