@@ -72,7 +72,7 @@ func _edir(e: Dictionary, u: String, arrive: bool) -> Vector2:
 ## A* по состояниям (узел, ребро въезда): развороты круче ~110° на развилках запрещены —
 ## карьерный самосвал (радиус поворота ≈10 м) не может развернуться на стыке съездов
 ## узлы на просторных площадках, где карьерный самосвал может развернуться
-const TURN_OK := ["PIT_BOT", "FLOOR", "EX1_Q", "B36_E", "PARK", "RMB_YARD", "RMB_W", "RMB_E", "CAMP", "DUMP_IN", "ROM", "FUEL", "DISP", "LF", "OUT", "J_M", "J_PK", "J_F"]
+const TURN_OK := ["PIT_BOT", "FLOOR", "EX1_Q", "B36_E", "PARK", "RMB_YARD", "RMB_W", "RMB_E", "CAMP", "DUMP_IN", "DUMP_1", "DUMP_2", "DUMP_3", "DUMP_4", "ROM", "FUEL", "DISP", "LF", "OUT", "J_M", "J_PK", "J_F"]
 var strict_only := false
 var dbg := false
 func find_path(from: String, to: String) -> Array:
@@ -394,6 +394,25 @@ func _junction(T, id: String, trim: Dictionary, mats: Dictionary) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
+## точка лежит на проезжей части другой дороги или на площадке узла (вал там не ставится)
+func _on_other_road(x: float, z: float, e: Dictionary) -> bool:
+	var P := Vector2(x, z)
+	for id in nodes:
+		var n: Vector3 = nodes[id].pos
+		if P.distance_to(Vector2(n.x, n.z)) < 18.0: return true
+	for o in edges:
+		if o == e: continue
+		var pts: Array = o.pts
+		if not o.has("bb"):   # габарит ребра — быстрый отсев
+			var r2 := Rect2(Vector2(pts[0].x, pts[0].z), Vector2.ZERO)
+			for q in pts: r2 = r2.expand(Vector2(q.x, q.z))
+			o["bb"] = r2.grow(o.w / 2.0 + 2.0)
+		if not (o.bb as Rect2).has_point(P): continue
+		for i in range(1, pts.size()):
+			var a := Vector2(pts[i - 1].x, pts[i - 1].z); var b := Vector2(pts[i].x, pts[i].z)
+			if P.distance_to(Geometry2D.get_closest_point_to_segment(P, a, b)) < o.w / 2.0 + 1.5: return true
+	return false
+
 ## Предохранительный вал вдоль бровки в карьере (MultiMesh — одна отрисовка)
 func _berms(e: Dictionary, T) -> void:
 	var xf := []
@@ -406,7 +425,7 @@ func _berms(e: Dictionary, T) -> void:
 			var c := p.lerp(q, s / L)
 			for sd in [-1.0, 1.0]:
 				var x: float = c.x - d.y * (e.w / 2.0 + 1.4) * sd; var z: float = c.z + d.x * (e.w / 2.0 + 1.4) * sd
-				if T.zone_at(x, z) == 1 and T.height_at(x, z) < c.y + 1.0:
+				if T.zone_at(x, z) == 1 and T.height_at(x, z) < c.y + 1.0 and not _on_other_road(x, z, e):
 					xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(1.0, 0.8 + randf() * 0.5, 1.0)), Vector3(x, T.height_at(x, z) + 0.3, z)))
 			s += 3.2
 	if xf.is_empty(): return

@@ -161,11 +161,25 @@ func _physics_process(dt: float) -> void:
 		if block != null: vmax = minf(vmax, sqrt(2.0 * 1.5 * maxf(0.0, block)))
 		target_v = vmax
 		var end_p: Vector3 = route.back().p
-		if dist_end < 1.0 or (ri >= route.size() - 1 and Vector2(end_p.x, end_p.z).distance_to(p2) < 1.5) or (not stop_at_end and dist_end < 4.0):
+		# конечная точка сбоку в пределах 3 м — машина встала (иначе бесконечное кружение вокруг точки)
+		var side_close := ri >= route.size() - 1 and dist_end < 3.0 and absf(alpha) > 0.6
+		if dist_end < 1.0 or side_close or (ri >= route.size() - 1 and Vector2(end_p.x, end_p.z).distance_to(p2) < 1.5) or (not stop_at_end and dist_end < 4.0):
 			if route.back().node != "": node_id = route.back().node
 			route = []; is_arrived = true; target_v = 0.0
 			arrived.emit()
 	# руль поворачивается с ограниченной скоростью — без рывков
+	# выход из тупика: тянет, а машина стоит (упёрлась) — короткий откат назад и повтор манёвра
+	if target_v > 1.0 and absf(v) < 0.3 and wait_reason == "": _stall_t += dt
+	else: _stall_t = maxf(0.0, _stall_t - dt * 2.0)
+	if _stall_t > 8.0 and _recover_t <= 0.0: _recover_t = 4.0; _stall_t = 0.0
+	if _recover_t > 0.0:
+		_recover_t -= dt
+		steer_target = -steer_target
+		_steer_cmd = move_toward(_steer_cmd, steer_target, dt * 0.7)
+		steering = _steer_cmd
+		_apply_drive(-1.8 if not reverse else 1.8, v, dt)
+		_update_engine(dt, v)
+		return
 	_steer_cmd = move_toward(_steer_cmd, steer_target, dt * 0.7)
 	steering = _steer_cmd
 	dbg_target = target_v
@@ -174,6 +188,8 @@ func _physics_process(dt: float) -> void:
 
 ## Регулятор скорости: тяга/торможение с учётом массы, уклона и мощности
 var _park_t := 0.0
+var _stall_t := 0.0
+var _recover_t := 0.0
 func _apply_drive(target: float, v: float, dt: float) -> void:
 	var m := mass
 	if not engine_on or (fault and fault.get("engine_off", false)):
@@ -282,6 +298,9 @@ func _check_traffic(dt: float):
 		var lat := absf(rel.x * h2.y - rel.y * h2.x)
 		var need: float = (dims.x + o.dims.x) * 0.5 + 0.8
 		if lat > need: continue
+		# встречная машина в своей полосе — не помеха (разъезд по правилу правой полосы)
+		var of: Vector3 = o.global_transform.basis.z
+		if Vector2(of.x, of.z).normalized().dot(h2) < -0.7 and lat > maxf(dims.x, o.dims.x) * 0.5 + 0.3: continue
 		var gap: float = along - (dims.z + olen) * 0.5 - 4.0
 		if o.get("blocker") == self and absf(o.speed() if o.has_method("speed") else 0.0) < 0.3:
 			var o_first: bool = o.priority > priority or (o.priority == priority and o.get_instance_id() < get_instance_id())

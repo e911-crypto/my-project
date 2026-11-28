@@ -26,7 +26,7 @@ func _ready() -> void:
 	var tp := PanelContainer.new(); tp.set_anchors_preset(Control.PRESET_TOP_WIDE); tp.add_theme_stylebox_override("panel", _sb(Color(0.05, 0.06, 0.08, 0.82))); root.add_child(tp)
 	top = HBoxContainer.new(); top.add_theme_constant_override("separation", 14); tp.add_child(top)
 	l_time = _lbl(top, Color(0.96, 0.71, 0.0))
-	for s in [0, 1, 2, 5, 10, 20]:
+	for s in [0, 1, 2, 5, 10, 20, 50]:
 		var b := Button.new(); b.text = "⏸" if s == 0 else "%d×" % s; b.toggle_mode = true; b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(_set_speed.bind(s)); top.add_child(b); speed_btns[s] = b
 	l_money = _lbl(top, Color(0.37, 0.83, 0.55)); l_weather = _lbl(top, Color.WHITE); l_prod = _lbl(top, Color(0.85, 0.85, 0.85))

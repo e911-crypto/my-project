@@ -68,7 +68,7 @@ static func faces() -> Dictionary:
 	var q2 := pit_pt(E2_E, eq_th)
 	var f2 := Vector3(PIT.rx * sin(eq_th), 0, -PIT.rz * cos(eq_th)).normalized()
 	var q1 := Vector3(-470, 0, -150)
-	var f1 := (q1 - Vector3(-430, 0, -135)).normalized()   # забой №1 — по оси подъезда FLOOR → очередь (без излома)
+	var f1 := (q1 - Vector3(-425, 0, -165)).normalized()   # забой №1 — по оси подъезда FLOOR → очередь (без излома)
 	var ex1 := _face_from_queue(q1, f1)
 	ex1.merge({"id": "EX1", "name": "Забой №1 (руда, дно карьера, гор. −96)", "material": "ore", "queue_node": "EX1_Q", "level": -depth(), "pad": [-50.0, 24.0, -16.0, 40.0]})
 	var ex2 := _face_from_queue(q2, f2)
@@ -88,10 +88,10 @@ static func nodes() -> Dictionary:
 	var pb := ramp_point(1)
 	return {
 		"PIT_TOP": Vector3(r0.x + 8, 0, r0.z), "B36": b36, "RJ57": rj, "PIT_BOT": pb,
-		"FLOOR": Vector3(-430, -depth(), -135), "EX1_Q": Vector3(F.EX1.Q.x, -depth(), F.EX1.Q.z),
+		"FLOOR": Vector3(-425, -depth(), -165), "EX1_Q": Vector3(F.EX1.Q.x, -depth(), F.EX1.Q.z),
 		"B36_E": Vector3(F.EX2.Q.x, -36, F.EX2.Q.z),
 		"PIT_S": Vector3(r2a.x, 0, r2a.z + 10), "S_J": Vector3(-200, 0, 150),
-		"HJ": Vector3(95, 0, -60), "DUMP_J": Vector3(95, 0, -480), "DUMP_IN": Vector3(-240, 0, -495),
+		"HJ": Vector3(95, 0, -60), "DUMP_J": Vector3(95, 0, -480), "DUMP_IN": Vector3(-240, 0, -495), "DUMP_1": Vector3(-340, 0, -495), "DUMP_2": Vector3(-440, 0, -495), "DUMP_3": Vector3(-540, 0, -495), "DUMP_4": Vector3(-640, 0, -495),
 		"ORE_J": Vector3(200, 0, -110), "ROM": Vector3(245, 0, -150),
 		# тяжёлая промзона у выезда из карьера (магистраль x = 95)
 		"J_F": Vector3(95, 0, 10), "FUEL": Vector3(55, 0, 8), "J_M": Vector3(95, 0, 60), "J_PK": Vector3(95, 0, 84), "J_W": Vector3(95, 0, 110),
@@ -112,7 +112,7 @@ static func edges() -> Array:
 		["PIT_TOP", "B36", 24.0, "haul", _ramp_pts(0.015, B36_T, 40)],
 		["B36", "RJ57", 24.0, "haul", _ramp_pts(B36_T, R2_T, 30)],
 		["RJ57", "PIT_BOT", 24.0, "haul", _ramp_pts(R2_T, 1.0, 40)],
-		["PIT_BOT", "FLOOR", 24.0, "haul", []],
+		["PIT_BOT", "FLOOR", 24.0, "haul", [Vector3(-362, -96, -130), Vector3(-345, -96, -148), Vector3(-345, -96, -168), Vector3(-365, -96, -180), Vector3(-395, -96, -176)]],   # петля разворота на дне (R≈25 м): съезд приходит на восток, забой — на западе
 		["FLOOR", "EX1_Q", 24.0, "haul", []],
 		["B36", "B36_E", 22.0, "haul", _arc_pts(E2_E, -36.0, b36_th, eq_th, 8)],
 		["PIT_S", "RJ57", 20.0, "haul", _ramp_pts(0.02, 1.0, 50, 2)],
@@ -122,6 +122,10 @@ static func edges() -> Array:
 		["HJ", "DUMP_J", 24.0, "haul", [Vector3(125, 0, -270)]],
 		["PIT_TOP", "DUMP_J", 24.0, "haul", [Vector3(40, 0, -150), Vector3(85, 0, -185), Vector3(115, 0, -260), Vector3(112, 0, -380)]],   # прямой выезд из карьера на отвал (без разворота на развилке HJ)
 		["DUMP_J", "DUMP_IN", 24.0, "haul", [Vector3(-60, 0, -510)]],
+		["DUMP_IN", "DUMP_1", 24.0, "haul", []],   # проезд вдоль фронта отсыпки отвала
+		["DUMP_1", "DUMP_2", 24.0, "haul", []],
+		["DUMP_2", "DUMP_3", 24.0, "haul", []],
+		["DUMP_3", "DUMP_4", 24.0, "haul", []],
 		["HJ", "ORE_J", 24.0, "haul", []],
 		["ORE_J", "ROM", 24.0, "haul", []],
 		["HJ", "J_F", 24.0, "haul", []],

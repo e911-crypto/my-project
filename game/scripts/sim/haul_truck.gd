@@ -110,7 +110,7 @@ func run() -> void:
 			status = "idle"; status_text = "Ожидание наряда"
 			if not at_park:
 				await drive("PARK", [G.world.parking.slot_for(self)]); at_park = true
-			await sleep(10.0); continue
+			await sleep(60.0); continue
 		status = "work"; status_text = "Следует к экскаватору " + face.ex.number; assigned = face
 		face.queue.append(self)
 		await drive(face.queue_node)
@@ -140,8 +140,13 @@ func _dump_load() -> void:
 	var dest := "ROM" if load_type == "ore" else "DUMP_IN"
 	status = "work"; status_text = "Транспортировка руды в приёмный бункер" if load_type == "ore" else "Транспортировка вскрыши на отвал"
 	var site: Dictionary = mining.rom_spot() if load_type == "ore" else mining.dump_spot()
+	if load_type != "ore":   # въезд на фронт отсыпки через ближайший узел проезда вдоль отвала
+		var bd := INF
+		for id in ["DUMP_IN", "DUMP_1", "DUMP_2", "DUMP_3", "DUMP_4"]:
+			var d: float = G.world.roads.nodes[id].pos.distance_to(site.p)
+			if d < bd: bd = d; dest = id
 	await drive(dest)
-	await drive_points([site.approach], false, 4.0)
+	await drive_points(site.loop, false, 4.0)
 	await drive_points([site.p], true, 2.0)
 	status_text = "Разгрузка"
 	# подъём кузова гидроцилиндрами
@@ -161,7 +166,7 @@ func _refuel() -> void:
 	await drive("FUEL", [G.world.fuel_station.slot_for(self)])
 	status_text = "Заправка"; engine_on = false
 	var need := fuel_cap - fuel
-	await sleep(need / 30.0)
+	await sleep(need / 8.0)   # ТРК карьерной АЗС ≈ 480 л/мин
 	fuel = fuel_cap; G.world.fuel_station.dispense(need, self)
 	engine_on = true
 

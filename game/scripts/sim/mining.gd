@@ -46,14 +46,23 @@ func set_rom(t: float) -> void:
 func rom_spot() -> Dictionary:
 	var R := Layout.ROM_DUMP; var k := (rom_index % 5) - 2; rom_index += 1
 	var p := Vector3(R.x + k * 9, 0, R.z + 2)
-	return {"p": _gy(p), "approach": _gy(p + Vector3(0, 0, 22)), "kind": "rom"}
+	return _back_in(p, "rom")
+
+## Манёвр установки задним ходом к валу/бункеру (разгрузка — на север, −z):
+## подъезд слева, петля разворота R=11 м, выход на ось места передом на юг, затем задний ход к валу.
+func _back_in(p: Vector3, kind: String) -> Dictionary:
+	var loop := [_gy(p + Vector3(-22, 0, 46)), _gy(p + Vector3(-22, 0, 30))]
+	for a in [135.0, 90.0, 45.0, 0.0]:
+		var r := deg_to_rad(a); loop.append(_gy(p + Vector3(-11 + 11 * cos(r), 0, 30 - 11 * sin(r))))
+	loop.append(_gy(p + Vector3(0, 0, 38)))
+	return {"p": _gy(p), "loop": loop, "approach": _gy(p + Vector3(0, 0, 30)), "kind": kind}
 
 ## Отсыпка отвала рядами: от дальней (северной) бровки к въезду
 func dump_spot() -> Dictionary:
 	var D := Layout.DUMP_ZONE; var cols := 14; var i := dump_count; dump_count += 1
 	var col := i % cols; var row := (i / cols) % 6
 	var p := Vector3(D.x0 + 12 + col * ((D.x1 - D.x0 - 24) / (cols - 1)), 0, D.z0 + 12 + row * 13)
-	return {"p": _gy(p), "approach": _gy(p + Vector3(0, 0, 24)), "kind": "dump"}
+	return _back_in(p, "dump")
 
 func register_dump(v, site: Dictionary, t: float, mat: String) -> void:
 	var f: Vector3 = v.fwd(); var p: Vector3 = v.global_position - f * 8.0
@@ -66,7 +75,7 @@ func register_dump(v, site: Dictionary, t: float, mat: String) -> void:
 
 func request_blast(F: Dictionary) -> void:
 	for b in blasts: if b.face == F: return
-	blasts.append({"face": F, "timer": 360.0})
+	blasts.append({"face": F, "timer": 3600.0})
 	G.add_log("Горный мастер", F.name + ": развал отработан, заявка на буровзрывные работы", "info")
 
 func _physics_process(dt: float) -> void:

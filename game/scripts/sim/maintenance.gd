@@ -184,7 +184,7 @@ func _issue(c: Dictionary) -> void:
 		if q <= 0.0: continue
 		var s: Dictionary = wh.slots[it.key]
 		await sk.walk_to(s.take)
-		await sk.work(4.0)
+		await sk.work(40.0)
 		sk.hold(s.mm.multimesh.mesh)
 		await sk.walk_to(wh.pick_point)
 		sk.hold(null)
@@ -208,7 +208,7 @@ func _issue(c: Dictionary) -> void:
 	c.trb.status = "Выдано" if c.short.is_empty() else "Выдано частично"
 	c.docs.issue = rn.no; c.docs.move = vp.no
 	await sk.walk_to(wh.rmu_point)    # передача комплекта в РМУ
-	await sk.work(3.0)
+	await sk.work(30.0)
 	await sk.walk_to(wh.pick_point)
 	busy_store = false
 	c.stage = "Материалы в РМУ, ожидание ТО"
@@ -248,9 +248,9 @@ func _service(c: Dictionary) -> void:
 				var k := clampf(0.55 + 0.45 * randf(), 0.0, 1.0)
 				fact = rep + snappedf(top_up * k, 0.5)
 				if fact < q - 0.01: explain.append("%s: долито %s %s при норме %s — по фактическому уровню" % [it.name, _fmt(fact - rep), it.unit, _fmt(top_up)])
-			await m.work(6.0 + q * 0.05)
+			await m.work(60.0 + q * 0.5)
 		else:
-			await m.work(3.0 * q)
+			await m.work(30.0 * q)
 			for i in int(q): removed.append(it)
 		used[it.key] = fact
 	for m in crew: await m.walk_to(wh.rmu_point + Vector3(crew.find(m) * 1.2, 0, -1.5))
