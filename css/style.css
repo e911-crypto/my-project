@@ -1,0 +1,54 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1014;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#e8ecf1;touch-action:none}
+#app{position:fixed;inset:0}
+#view{width:100%;height:100%;display:block}
+#hud{position:absolute;inset:0;pointer-events:none}
+#hud>*{pointer-events:auto}
+#loading{position:absolute;inset:0;background:#0d1014;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:50}
+.ld-title{font-weight:800;letter-spacing:.12em;font-size:20px;color:#f4b400}
+.ld-sub{font-size:13px;opacity:.8}
+.ld-bar{width:220px;height:6px;background:#222a33;border-radius:3px;overflow:hidden}
+#ld-fill{height:100%;width:0;background:#f4b400;transition:width .2s}
+
+.topbar{position:absolute;top:0;left:0;right:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;background:linear-gradient(#0d1014e6,#0d101400)}
+.chip{background:#161c24e8;border:1px solid #2a3442;border-radius:8px;padding:5px 8px;font-size:12px;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.chip b{color:#f4b400;font-weight:700}
+.chip.money b{color:#5fd38d}
+.chip.money.neg b{color:#ff6b6b}
+.speed{display:flex;gap:2px}
+.btn{background:#1f2833;border:1px solid #33404f;color:#e8ecf1;border-radius:7px;padding:6px 9px;font-size:12px;cursor:pointer;font-family:inherit}
+.btn:active{transform:scale(.96)}
+.btn.on{background:#f4b400;color:#111;border-color:#f4b400;font-weight:700}
+.btn.warn{background:#5a2323;border-color:#8a3535}
+.btn.ok{background:#1f4a32;border-color:#2e6f4b}
+
+.tabs{position:absolute;left:0;right:0;bottom:0;display:flex;gap:4px;padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);background:linear-gradient(#0d101400,#0d1014ee);overflow-x:auto}
+.tabs .btn{flex:0 0 auto;padding:8px 10px}
+.panel{position:absolute;left:6px;right:6px;bottom:calc(env(safe-area-inset-bottom) + 52px);max-height:52vh;overflow:auto;background:#121820f2;border:1px solid #2a3442;border-radius:12px;padding:10px;font-size:12.5px;display:none}
+.panel.open{display:block}
+.panel h3{margin:0 0 8px;font-size:14px;color:#f4b400;display:flex;justify-content:space-between;align-items:center}
+.panel table{width:100%;border-collapse:collapse}
+.panel td,.panel th{padding:4px 5px;border-bottom:1px solid #222b36;text-align:left;vertical-align:top}
+.panel th{color:#8fa0b3;font-weight:600;font-size:11px}
+.panel tr.click{cursor:pointer}
+.panel tr.click:active{background:#1d2631}
+.st{display:inline-block;padding:1px 6px;border-radius:5px;font-size:11px;background:#2a3442}
+.st.work{background:#1f4a32;color:#a6f0c4}
+.st.idle{background:#3a3a22;color:#f0e3a6}
+.st.broken{background:#5a2323;color:#ffb0b0}
+.st.repair{background:#23395a;color:#a6c8f0}
+.bar{height:5px;background:#26303c;border-radius:3px;overflow:hidden;min-width:50px}
+.bar i{display:block;height:100%;background:#5fd38d}
+.bar i.mid{background:#f4b400}.bar i.low{background:#ff6b6b}
+
+.select{position:absolute;right:6px;top:calc(env(safe-area-inset-top) + 92px);width:min(300px,calc(100vw - 12px));background:#121820f2;border:1px solid #2a3442;border-radius:12px;padding:10px;font-size:12.5px;display:none}
+.select.open{display:block}
+.select h4{margin:0 0 4px;font-size:14px;color:#f4b400}
+.select .sub{color:#8fa0b3;font-size:11px;margin-bottom:6px}
+.select .row{display:flex;justify-content:space-between;padding:2px 0;gap:8px}
+.select .acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.toasts{position:absolute;left:8px;top:calc(env(safe-area-inset-top) + 92px);display:flex;flex-direction:column;gap:4px;max-width:min(330px,62vw);pointer-events:none}
+.toast{background:#161c24ee;border-left:3px solid #f4b400;padding:6px 8px;border-radius:6px;font-size:11.5px;animation:fade 7s forwards}
+.toast.bad{border-left-color:#ff6b6b}.toast.good{border-left-color:#5fd38d}
+@keyframes fade{0%{opacity:0;transform:translateX(-10px)}5%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
+.label3d{position:absolute;transform:translate(-50%,-100%);font-size:10px;background:#000a;padding:1px 4px;border-radius:4px;white-space:nowrap;pointer-events:none;color:#fff}
