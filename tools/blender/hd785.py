@@ -35,11 +35,11 @@ Y, YW, BK, ST, SL, CH = M["yellow"], M["yellow_worn"], M["black"], M["steel"], M
 # =============================== ШАССИ ===============================
 C = collection("chassis")
 # рама
-for sx in (-0.72, 0.72):
-    profile(C, "frame_rail", [(-3.45, 1.95), (-1.45, 1.9), (-0.6, 1.3), (1.2, 1.25), (4.5, 1.2), (4.5, 1.95), (1.2, 2.05), (-0.6, 2.2), (-3.45, 2.55)], 0.38, sx, ST, bevel=0.025)   # над задним мостом рама поднята
+for sx in (-0.58, 0.58):
+    profile(C, "frame_rail", [(-3.45, 1.95), (-1.45, 1.9), (-0.6, 1.3), (1.2, 1.25), (4.5, 1.2), (4.5, 1.95), (1.2, 2.05), (-0.6, 2.2), (-3.45, 2.55)], 0.32, sx, ST, bevel=0.025)   # над задним мостом рама поднята
 for z, y in ((-3.25, 2.25), (-0.9, 1.75), (0.9, 1.65), (3.9, 1.6)):
-    box(C, "frame_cross", (1.08, 0.38, 0.36), (0, y, z), ST, bevel=0.02)
-for sx in (-0.72, 0.72):
+    box(C, "frame_cross", (0.86, 0.38, 0.36), (0, y, z), ST, bevel=0.02)
+for sx in (-0.58, 0.58):
     box(C, "frame_lug", (0.3, 0.6, 0.5), (sx, 2.45, PIV[2]), ST, bevel=0.03)
 # задний мост (как на фото сзади): кожух полуосей, «банджо» редуктора с крышкой назад, планетарные ступицы
 cyl(C, "axle_housing", 0.42, 2.0, (0, R, RZ), ST, 'x', 28, 0.02)
@@ -55,7 +55,7 @@ for sx in (-1, 1):
     cyl(C, "axle_susp_rod", 0.085, 0.5, (sx * 0.6, 1.3, RZ - 0.62), CH, 'y', 20, 0.01)
     cyl(C, "axle_susp_barrel", 0.155, 0.62, (sx * 0.6, 1.62, RZ - 0.62), BK, 'y', 24, 0.02)
     cyl(C, "axle_susp_cap", 0.165, 0.06, (sx * 0.6, 1.93, RZ - 0.62), BK, 'y', 24, 0.01)
-    box(C, "frame_susp_bracket", (0.36, 0.12, 0.42), (sx * 0.68, 1.92, RZ - 0.62), ST, bevel=0.02)
+    box(C, "frame_susp_bracket", (0.28, 0.12, 0.42), (sx * 0.6, 1.92, RZ - 0.62), ST, bevel=0.02)
 # передняя подвеска: цилиндры Neo-Con, балка, рулевые тяги
 for sx in (-1, 1):
     cyl(C, "front_susp_rod", 0.13, 0.75, (sx * 1.2, 1.85, FZ), CH, 'y', 20, 0.01)
@@ -221,14 +221,21 @@ def ze_of(zd): return E0[0] + (zd - D_PTS[0][0]) * (E1[0] - E0[0]) / (D_PTS[2][0
 def zf_of(ze): return F0[0] + (ze - E0[0]) * (F1[0] - F0[0]) / (E1[0] - E0[0])
 for sx in (-1, 1):
     profile(Bc, "body_sides", SIDE, 0.1, sx * XS, Y, bevel=0.025)
-    loft(Bc, "body_lowrail", [[(sx * XS, Dy(zd), zd), (sx * XE, Ey(ze_of(zd)), ze_of(zd))] for zd in ZD], Y, thickness=0.08)
-    loft(Bc, "body_lowrail", [[(sx * XE, Ey(ze_of(zd)), ze_of(zd)), (sx * XF, Fy(zf_of(ze_of(zd))), zf_of(ze_of(zd)))] for zd in ZD], Y, thickness=0.08)
-loft(Bc, "body_floor", [[(-XF, Fy(z), z), (XF, Fy(z), z)] for z in (F0[0], F1[0])], Y, thickness=0.1)
+    # нижний скос и переход к днищу — короткими секциями (точные габариты для стенда проверки)
+    for za, zb in zip(ZD[:-1], ZD[1:]):
+        loft(Bc, "body_lowrail", [[(sx * XS, Dy(zd), zd), (sx * XE, Ey(ze_of(zd)), ze_of(zd))] for zd in (za, zb)], Y, thickness=0.08)
+        loft(Bc, "body_lowrail", [[(sx * XE, Ey(ze_of(zd)), ze_of(zd)), (sx * XF, Fy(zf_of(ze_of(zd))), zf_of(ze_of(zd)))] for zd in (za, zb)], Y, thickness=0.08)
+NF = 8
+for i in range(NF):
+    za = F0[0] + (F1[0] - F0[0]) * i / NF; zb = F0[0] + (F1[0] - F0[0]) * (i + 1) / NF
+    loft(Bc, "body_floor", [[(-XF, Fy(z), z), (XF, Fy(z), z)] for z in (za, zb)], Y, thickness=0.1)
 FW = [(0.781, 2.19, XF), (0.975, 2.521, XE), (1.146, 2.817, XS), (1.436, 3.272, XS), (1.916, 4.104, XS), (2.216, 4.625, XS), (2.476, 4.759, XS)]
-loft(Bc, "body_front", [[(-x, y, z), (x, y, z)] for (z, y, x) in FW], Y, thickness=0.1)
+for a, b in zip(FW[:-1], FW[1:]):
+    loft(Bc, "body_front", [[(-x, y, z), (x, y, z)] for (z, y, x) in (a, b)], Y, thickness=0.1)
 for x in (-1.6, -0.725, 0.0, 0.7, 1.575):   # рёбра переднего борта (вид спереди)
     profile(Bc, "body_front_rib", [(1.486, 3.272), (2.266, 4.625), (2.386, 4.625), (1.606, 3.272)], 0.14, x, Y, bevel=0.02)
-profile(Bc, "canopy", [(1.80, CANOPY_TOP), (4.461, CANOPY_TOP - 0.01), (4.45, CANOPY_U), (2.476, 4.759), (2.216, 4.625), (1.9, 4.75)], 2 * XS + 0.3, 0, Y, bevel=0.03, seg=2)
+profile(Bc, "canopy", [(2.476, CANOPY_TOP), (4.461, CANOPY_TOP - 0.01), (4.45, CANOPY_U), (2.476, 4.759)], 2 * XS + 0.3, 0, Y, bevel=0.03, seg=2)
+profile(Bc, "canopy", [(1.80, CANOPY_TOP), (2.5, CANOPY_TOP), (2.5, 4.76), (2.216, 4.625), (1.9, 4.75)], 2 * XS + 0.3, 0, Y, bevel=0.02, seg=2)
 profile(Bc, "canopy", [(2.3, 4.93), (4.4, 4.93), (4.4, 4.97), (2.3, 4.97)], 0.47, XS + 0.15 + 0.235, Y, bevel=0.01)   # козырёк над проходом (470 мм)
 for sx in (-1, 1):
     xo = sx * (XS + 0.1)
@@ -242,10 +249,13 @@ for sx in (-1, 1):
                    (-3.343, -3.704), (-3.745, -4.07), (-4.116, -4.422), (-4.485, -4.765), (-4.823, -5.077)):
         profile(Bc, "body_ribs", [(a, Ey(a) + 0.03), (b, Ey(b) + 0.03), (b, Fy(b) + 0.02), (a, Fy(a) + 0.02)], 0.47, sx * (XF + XE) / 2 + sx * 0.01, Y, bevel=0.025)
 # днище: продольные балки, кронштейны оси опрокидывания, проушины цилиндров
-for x in (-0.45, 0.45, -1.45, 1.45):   # продольные балки днища (жёлтые, как на фото сзади)
-    za, zb = (F0[0] - 0.2 if abs(x) < 1 else -3.55), F1[0] + 0.05   # наружные — только за колёсами
+for x in (-0.25, 0.25, -1.45, 1.45):   # продольные балки днища (жёлтые, как на фото сзади), секциями
+    z0, z1 = (F0[0] - 0.2 if abs(x) < 1 else -3.55), F1[0] + 0.05   # наружные — только за колёсами
     dep = 0.25 if abs(x) < 1 else 0.14
-    profile(Bc, "body_under", [(za, Fy(za) - 0.02), (zb, Fy(zb) - 0.02), (zb, Fy(zb) - dep), (za, Fy(za) - dep)], 0.18, x, Y, bevel=0.02)
+    nseg = max(1, int(round((z0 - z1) / 0.8)))
+    for i in range(nseg):
+        za = z0 + (z1 - z0) * i / nseg; zb = z0 + (z1 - z0) * (i + 1) / nseg
+        profile(Bc, "body_under", [(za, Fy(za) - 0.02), (zb, Fy(zb) - 0.02), (zb, Fy(zb) - dep), (za, Fy(za) - dep)], 0.18, x, Y, bevel=0.02)
 for x in (-0.2, 0.2):                   # патрубки обогрева кузова выхлопом
     cyl(Bc, "body_under_exhaust", 0.11, 0.16, (x, Fy(-4.35) - 0.07, -4.35), ST, 'y', 20, 0.01)
 for z in (-3.7, -4.2, -4.7, -5.15):     # поперечные рёбра за задними колёсами
@@ -265,7 +275,7 @@ for sx in (-1, 1):
 TAILR = [(-(XS + 0.1), 4.293, -5.17), (-XS, 4.149, -5.152), (-XE, 3.86, -5.205), (-XF, 3.62, -5.289), (XF, 3.62, -5.289), (XE, 3.86, -5.205), (XS, 4.149, -5.152), (XS + 0.1, 4.293, -5.17)]
 loft(Bc, "body_tail", [[(x, y - 0.0, z) for (x, y, z) in TAILR], [(x, y + 0.02, z + 0.24) for (x, y, z) in TAILR]], YW, thickness=0.12, bevel=0.02)
 for sx in (-1, 1):
-    box(Bc, "body_under", (0.12, Fy(P[2]) - P[1] + 0.2, 0.5), (sx * 0.95, (Fy(P[2]) + P[1] - 0.2) / 2 + 0.05, P[2]), ST, bevel=0.02)
+    box(Bc, "body_under", (0.12, Fy(P[2]) - P[1] + 0.2, 0.5), (sx * 0.8, (Fy(P[2]) + P[1] - 0.2) / 2 + 0.05, P[2]), ST, bevel=0.02)
 cyl(Bc, "body_under_hinge", 0.13, 2.1, (0, P[1], P[2]), CH, 'x', 16, 0.01)
 for sx in (-1, 1):
     for dx in (0.17, -0.17):

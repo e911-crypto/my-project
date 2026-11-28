@@ -30,11 +30,11 @@ static func create(s: Dictionary) -> HaulTruck:
 	vis.add_child(GlbModel.load_merged(GLB + "hd785_chassis.glb") if hi else ModelHD785.chassis())
 	t.body_pivot = Node3D.new(); t.body_pivot.position = ModelHD785.BODY_PIVOT; vis.add_child(t.body_pivot)
 	t.body_pivot.add_child(GlbModel.load_merged(GLB + "hd785_body.glb") if hi else ModelHD785.body())
-	if hi:   # логотип компании на бортах кузова
+	if hi:   # логотип компании — небольшой, на дверях/боковинах кабины (на кузове не нужен)
 		var k := Kit.new()
-		k.logo(1.0, 0.5, Vector3(2.668, 0.911, 1.885), PI / 2)
-		k.logo(1.0, 0.5, Vector3(-2.668, 0.911, 1.885), -PI / 2)
-		var lm := k.build(t.body_pivot, false); lm.set_meta("part_boxes", [])
+		k.logo(0.42, 0.21, Vector3(ModelHD785.CAB.x1 + 0.008, 3.57, 3.5), PI / 2)
+		k.logo(0.42, 0.21, Vector3(ModelHD785.CAB.x0 - 0.008, 3.57, 3.5), -PI / 2)
+		var lm := k.build(vis, false); lm.set_meta("part_boxes", [])
 	t.load_mi = ModelHD785.load_mesh(); t.load_mi.position = Vector3(0, ModelHD785.BODY_FLOOR + 0.2, 1.1); t.load_mi.visible = false; t.body_pivot.add_child(t.load_mi)
 	# двухступенчатые гидроцилиндры подъёма кузова: рама (±1.2, 1.05, −0.31) → проушины под дном кузова
 	t.cyls = []
@@ -50,7 +50,11 @@ static func create(s: Dictionary) -> HaulTruck:
 		t.add_wheel(Vector3(sx * ModelHD785.FRONT_X, y, ModelHD785.FRONT_Z), ModelHD785.R, true, false, _wvis(sx, false), ModelHD785.SUSP_REST, ModelHD785.SUSP_TRAVEL, k_front, 900000.0)
 		t.add_wheel(Vector3(sx * ModelHD785.REAR_X[0], y, ModelHD785.REAR_Z), ModelHD785.R, false, true, _wvis(sx, true), ModelHD785.SUSP_REST, ModelHD785.SUSP_TRAVEL, k_rear, 900000.0)
 		t.add_wheel(Vector3(sx * ModelHD785.REAR_X[1], y, ModelHD785.REAR_Z), ModelHD785.R, false, true, _wvis(sx, false), ModelHD785.SUSP_REST, ModelHD785.SUSP_TRAVEL, k_rear, 900000.0)
-	var lbl := Kit.plate(s.number, 0.9, 0.22); lbl.position = Vector3(0, 1.2, 5.01); vis.add_child(lbl)   # бортовой номер на бампере
+	# бортовой номер: на передней кромке козырька, на решётке радиатора и на бортах кузова спереди
+	_num(t.body_pivot, s.number, 0.2, Vector3(0, 4.92, 4.475) - ModelHD785.BODY_PIVOT, 0.0, Color.BLACK)
+	_num(vis, s.number, 0.3, Vector3(0, 2.62, 4.965), 0.0, Color(0.95, 0.95, 0.95))
+	_num(t.body_pivot, s.number, 0.3, Vector3(2.705, 3.43, 0.7) - ModelHD785.BODY_PIVOT, PI / 2, Color.BLACK)
+	_num(t.body_pivot, s.number, 0.3, Vector3(-2.705, 3.43, 0.7) - ModelHD785.BODY_PIVOT, -PI / 2, Color.BLACK)
 	return t
 
 const GLB := "res://assets/models/hd785/"
@@ -151,3 +155,10 @@ func _refuel() -> void:
 	await sleep(need / 30.0)
 	fuel = fuel_cap; G.world.fuel_station.dispense(need, self)
 	engine_on = true
+
+## Бортовой номер, нанесённый краской (крупные цифры без таблички)
+static func _num(parent: Node3D, text: String, h: float, pos: Vector3, rot_y: float, col: Color) -> void:
+	var l := Label3D.new(); l.text = text; l.modulate = col; l.outline_size = 0
+	l.font_size = 96; l.pixel_size = h / 72.0; l.double_sided = false; l.shaded = true
+	l.position = pos; l.rotation.y = rot_y
+	parent.add_child(l)

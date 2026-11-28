@@ -4,6 +4,7 @@ extends Node3D
 ## с поднятым кузовом, с вывернутыми колёсами), езда, подъём на уклон 10 %, удержание на стоянке, снимки с ракурсов.
 
 var out_dir := "/tmp/claude-0/stand"
+var shots := true
 var report: PackedStringArray = []
 var errors := 0
 var cam: Camera3D
@@ -28,6 +29,7 @@ class FlatTerrain:
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out_dir = a.trim_prefix("--out=")
+		if a == "--noshots": shots = false
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	G.world = self
 	_build_stage()
@@ -86,6 +88,7 @@ func _build_stage() -> void:
 	cam = Camera3D.new(); cam.fov = 45; add_child(cam); cam.current = true
 
 func _shot(name: String, target: Vector3, from: Vector3) -> void:
+	if not shots: return
 	cam.global_position = from; cam.look_at(target, Vector3.UP)
 	for i in 6: await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out_dir, name])
@@ -260,7 +263,9 @@ func _check_hd785() -> void:
 	var p0 := t.global_position
 	for i in 5:
 		await _wait(2.0)
-		_log("    стоянка: v_гор=%.3f м/с, v_верт=%.3f м/с, y=%.3f" % [Vector2(t.linear_velocity.x, t.linear_velocity.z).length(), t.linear_velocity.y, t.global_position.y])
+		var cont := 0
+		for w in t.wheels: if w.is_in_contact(): cont += 1
+		_log("    стоянка: v_гор=%.3f м/с, v_верт=%.3f м/с, y=%.3f, ω=%.3f, контакт %d, тормоз %.0f, тяга %.0f, руль %.2f, двиг %s" % [Vector2(t.linear_velocity.x, t.linear_velocity.z).length(), t.linear_velocity.y, t.global_position.y, t.angular_velocity.length(), cont, t.brake, t.engine_force, t.steering, str(t.engine_on)])
 	var drift := Vector2(t.global_position.x - p0.x, t.global_position.z - p0.z).length()   # горизонтальное смещение
 	if drift < 0.1: _ok("Удержание на стоянке: смещение %.2f м за 10 с" % drift)
 	else: _err("Сползание на стоянке: %.2f м за 10 с" % drift)
