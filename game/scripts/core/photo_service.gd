@@ -29,6 +29,7 @@ func _snap(target: Vector3, from: Vector3, path: String) -> String:
 ## Серия снимков машины: общий вид спереди-сбоку, сзади, крупный план, место
 func shoot_vehicle(v: Node3D, name: String) -> Array:
 	var out := []
+	if DisplayServer.get_name() == "headless": return out   # без видеовывода снимки невозможны (серверный прогон)
 	var p := v.global_position + Vector3(0, 2.0, 0)
 	var b := v.global_transform.basis
 	var views := [p + b.z * 14.0 + b.x * 10.0 + Vector3(0, 4, 0), p - b.z * 14.0 - b.x * 9.0 + Vector3(0, 3, 0), p + b.x * 6.0 + Vector3(0, 1.5, 0), p + Vector3(0, 40, 25)]

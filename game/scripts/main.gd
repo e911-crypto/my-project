@@ -49,6 +49,7 @@ func _ready() -> void:
 		G.minutes = sv.minutes; G.balance = sv.balance; G.month_totals = sv.get("month_totals", {})
 		G.inv.from_dict(sv.inv); G.docs.docs = sv.docs.docs; G.docs.counters = sv.docs.counters
 	var infra := Infrastructure.new(); infra.name = "Infrastructure"; add_child(infra); infra.build()
+	var props := SiteProps.new(); props.name = "SiteProps"; add_child(props); props.build()
 	warehouse = Warehouse.new(); warehouse.name = "Warehouse"; add_child(warehouse)
 	maintenance = MaintenanceService.new(); maintenance.name = "Maintenance"; add_child(maintenance)
 	maintenance.setup(warehouse)
@@ -76,7 +77,7 @@ func _gy(p: Vector3) -> Vector3:
 	return Vector3(p.x, terrain.height_at(p.x, p.z), p.z)
 
 var _yard_i := 0
-var _lots := {"heavy": {"x": 112.0, "x0": 112.0, "z": 40.0, "heading": 0.0, "stalls": [], "title": "СТОЯНКА СПЕЦТЕХНИКИ"}, "lv": {"x": 108.0, "x0": 108.0, "z": 162.0, "heading": PI, "stalls": [], "title": "СТОЯНКА СЛУЖЕБНОГО ТРАНСПОРТА И АВТОБУСОВ"}}
+var _lots := {"heavy": {"x": 110.0, "x0": 110.0, "z": 44.0, "heading": 0.0, "stalls": [], "title": "СТОЯНКА СПЕЦТЕХНИКИ"}, "lv": {"x": 106.0, "x0": 106.0, "z": 154.5, "heading": PI, "stalls": [], "title": "СТОЯНКА СЛУЖЕБНОГО ТРАНСПОРТА И АВТОБУСОВ"}}
 const LV_KINDS := ["hilux", "l200", "patriot", "uaz", "paz", "kamaz_bus"]
 const STALL_W := {"hilux": 3.4, "l200": 3.4, "patriot": 3.4, "uaz": 3.5, "paz": 4.0, "kamaz_bus": 4.0, "ural_prm": 4.2, "loader": 4.6, "grader": 4.6, "dozer": 5.2}
 func _spawn_fleet() -> void:
@@ -99,15 +100,14 @@ func _build_aux_parking() -> void:
 		var x0: float = lot.x0; var x1: float = lot.x
 		var gy: float = terrain.height_at((x0 + x1) / 2.0, lot.z)
 		var dirz: float = 1.0 if lot.heading == 0.0 else -1.0
-		k.box(M.dark_grey, Vector3(x1 - x0 + 2.0, 0.06, 15.0), Vector3((x0 + x1) / 2.0, gy + 0.03, lot.z))
 		var edges := [x0]
 		for st in lot.stalls: edges.append(st[0] + st[1] / 2.0)
-		for x in edges: k.box(mline, Vector3(0.12, 0.02, 13.0), Vector3(x, gy + 0.07, lot.z))
-		k.box(mline, Vector3(edges[edges.size() - 1] - x0, 0.02, 0.12), Vector3((x0 + edges[edges.size() - 1]) / 2.0, gy + 0.07, lot.z - dirz * 6.5))
+		for x in edges: k.box(mline, Vector3(0.14, 0.02, 12.0), Vector3(x, gy + 0.16, lot.z))
+		k.box(mline, Vector3(edges[edges.size() - 1] - x0, 0.02, 0.12), Vector3((x0 + edges[edges.size() - 1]) / 2.0, gy + 0.16, lot.z - dirz * 6.0))
 		k.build(self)
 		for i in lot.stalls.size():
 			var l := Label3D.new(); l.text = str(i + 1); l.font_size = 64; l.pixel_size = 0.012; l.modulate = Color(0.95, 0.85, 0.2)
-			l.rotation.x = -PI / 2; l.position = Vector3(lot.stalls[i][0], gy + 0.08, lot.z - dirz * 5.5); add_child(l)
+			l.rotation.x = -PI / 2; l.position = Vector3(lot.stalls[i][0], gy + 0.18, lot.z - dirz * 5.0); add_child(l)
 		var sign := Label3D.new(); sign.text = lot.title; sign.font_size = 64; sign.pixel_size = 0.009
 		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED; sign.position = Vector3(x0, gy + 3.0, lot.z - dirz * 8.0); sign.outline_size = 8; add_child(sign)
 

@@ -27,8 +27,8 @@ func _sign(text: String, pos: Vector3, size := 0.6, col := Color(1, 0.85, 0.25),
 func build() -> void:
 	M = Kit.mats()
 	_fuel_bay(Vector3(55, 0, 8))
-	_wash_bay(Vector3(182, 0, 40))
-	_tyre_bay(Vector3(160, 0, 40))
+	_wash_bay(Vector3(190, 0, 42))
+	_tyre_bay(Vector3(160, 0, 43))
 	_admin(Vector3(170, 0, 168))
 	_dispatch(Vector3(200, 0, 168))
 	_canteen(Vector3(228, 0, 168))

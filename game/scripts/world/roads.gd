@@ -279,6 +279,31 @@ func build_visual(T) -> void:
 		add_child(mi); e.mesh = mi
 		if e.type == "haul": _berms(e, T)
 	for id in nodes: _junction(T, id, trim, mats)
+	# площадки, слитые с дорогами в единое покрытие (без разрывов): [x0, z0, x1, z1, тип]
+	for P in Layout.PAVED: _pad(T, P[0], P[1], P[2], P[3], mats.get(P[4], mats.yard))
+
+## Сплошная площадка с тем же покрытием: кромка с плавным сходом по периметру, под дорогой — перекрытие
+func _pad(T, x0: float, z0: float, x1: float, z1: float, m: Material) -> void:
+	var xs := [x0, x0 + EDGE_W]; var zs := [z0, z0 + EDGE_W]
+	var x := x0 + EDGE_W + 3.0
+	while x < x1 - EDGE_W - 1.0: xs.append(x); x += 3.0
+	xs.append(x1 - EDGE_W); xs.append(x1)
+	var z := z0 + EDGE_W + 3.0
+	while z < z1 - EDGE_W - 1.0: zs.append(z); z += 3.0
+	zs.append(z1 - EDGE_W); zs.append(z1)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var g := []
+	for j in zs.size():
+		var row := []
+		for i in xs.size():
+			var edge: float = 0.0 if i == 0 or j == 0 or i == xs.size() - 1 or j == zs.size() - 1 else 1.0
+			var v := Vector3(xs[i], T.height_at(xs[i], zs[j]) + 0.11, zs[j])
+			row.append([v, Vector2(0.5, 0.0), Color(edge, 0.0, 0.0), _nrm(T, xs[i], zs[j])])
+		g.append(row)
+	for j in range(1, zs.size()):
+		for i in range(1, xs.size()): _quad(st, g[j - 1][i - 1], g[j - 1][i], g[j][i], g[j][i - 1])
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
 var road_mats := {}
 const EDGE_W := 1.7   # ширина кромки с плавным сходом в грунт
