@@ -39,16 +39,16 @@ func _ready() -> void:
 	mining = Mining.new(); mining.name = "Mining"; add_child(mining); mining.setup()
 	dispatcher = Dispatcher.new(); dispatcher.name = "Dispatcher"; add_child(dispatcher)
 	var park_pts := []
-	for i in 8: park_pts.append(_gy(Vector3(7 + i * 10, 0, 166)))
-	for i in 6: park_pts.append(_gy(Vector3(7 + i * 12, 0, 188)))
+	for i in 10: park_pts.append(_gy(Vector3(6 + i * 8, 0, 62)))   # линия готовности: один ряд, въезд с юга, выезд на север
 	parking = SlotSet.new(park_pts)
-	fuel_station = FuelStation.new([_gy(Vector3(134, 0, 40)), _gy(Vector3(146, 0, 40))])
+	fuel_station = FuelStation.new([_gy(Vector3(55, 0, 3)), _gy(Vector3(55, 0, 13))])
 	_spawn_fleet()
 	# склад ТМЦ/ГСМ, РМУ и цикл ТО со сквозным учётом (п. 77); восстановление учёта из сохранения
 	var sv: Dictionary = {} if (args.has("shot") or args.has("newgame")) else G.load_save()
 	if not sv.is_empty():
 		G.minutes = sv.minutes; G.balance = sv.balance; G.month_totals = sv.get("month_totals", {})
 		G.inv.from_dict(sv.inv); G.docs.docs = sv.docs.docs; G.docs.counters = sv.docs.counters
+	var infra := Infrastructure.new(); infra.name = "Infrastructure"; add_child(infra); infra.build()
 	warehouse = Warehouse.new(); warehouse.name = "Warehouse"; add_child(warehouse)
 	maintenance = MaintenanceService.new(); maintenance.name = "Maintenance"; add_child(maintenance)
 	maintenance.setup(warehouse)
@@ -76,9 +76,8 @@ func _gy(p: Vector3) -> Vector3:
 	return Vector3(p.x, terrain.height_at(p.x, p.z), p.z)
 
 var _yard_i := 0
-var _stall_x := 176.0
-const PZ := 150.0   # ось ряда стоянки вспомогательной техники
-var _stalls: Array = []
+var _lots := {"heavy": {"x": 112.0, "x0": 112.0, "z": 40.0, "heading": 0.0, "stalls": [], "title": "СТОЯНКА СПЕЦТЕХНИКИ"}, "lv": {"x": 108.0, "x0": 108.0, "z": 162.0, "heading": PI, "stalls": [], "title": "СТОЯНКА СЛУЖЕБНОГО ТРАНСПОРТА И АВТОБУСОВ"}}
+const LV_KINDS := ["hilux", "l200", "patriot", "uaz", "paz", "kamaz_bus"]
 const STALL_W := {"hilux": 3.4, "l200": 3.4, "patriot": 3.4, "uaz": 3.5, "paz": 4.0, "kamaz_bus": 4.0, "ural_prm": 4.2, "loader": 4.6, "grader": 4.6, "dozer": 5.2}
 func _spawn_fleet() -> void:
 	for s0 in Fleet.LIST:
@@ -89,23 +88,28 @@ func _spawn_fleet() -> void:
 	_check_arrivals.call_deferred(G.date())
 	_build_aux_parking()
 
-## Разметка стоянки вспомогательной техники: площадка, линии мест, номера мест, табличка
+## Разметка стоянок: покрытие, линии мест, номера, табличка
 func _build_aux_parking() -> void:
-	var M := Kit.mats(); var k := Kit.new()
-	var x0 := 174.0; var x1 := _stall_x + 2.0; var z0 := PZ - 7.5; var z1 := PZ + 7.5
-	var gy: float = terrain.height_at((x0 + x1) / 2.0, PZ)
+	var M := Kit.mats()
 	var mline := StandardMaterial3D.new(); mline.albedo_color = Color(0.95, 0.85, 0.2); mline.roughness = 0.8
-	k.box(M.dark_grey, Vector3(x1 - x0, 0.06, z1 - z0), Vector3((x0 + x1) / 2.0, gy + 0.03, (z0 + z1) / 2.0))
-	var edges := [176.0]
-	for st in _stalls: edges.append(st[0] + st[1] / 2.0)
-	for x in edges: k.box(mline, Vector3(0.12, 0.02, 13.0), Vector3(x, gy + 0.07, PZ - 1.0))
-	k.box(mline, Vector3(edges[edges.size() - 1] - 176.0, 0.02, 0.12), Vector3((176.0 + edges[edges.size() - 1]) / 2.0, gy + 0.07, PZ - 7.4))
-	k.build(self)
-	for i in _stalls.size():
-		var l := Label3D.new(); l.text = str(i + 1); l.font_size = 64; l.pixel_size = 0.012; l.modulate = Color(0.95, 0.85, 0.2)
-		l.rotation.x = -PI / 2; l.position = Vector3(_stalls[i][0], gy + 0.08, PZ - 6.0); add_child(l)
-	var sign := Label3D.new(); sign.text = "СТОЯНКА ВСПОМОГАТЕЛЬНОЙ ТЕХНИКИ"; sign.font_size = 64; sign.pixel_size = 0.01
-	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED; sign.position = Vector3(x0 + 1.0, gy + 3.0, PZ - 8.5); sign.outline_size = 8; add_child(sign)
+	for key in _lots:
+		var lot: Dictionary = _lots[key]
+		if lot.stalls.is_empty(): continue
+		var k := Kit.new()
+		var x0: float = lot.x0; var x1: float = lot.x
+		var gy: float = terrain.height_at((x0 + x1) / 2.0, lot.z)
+		var dirz: float = 1.0 if lot.heading == 0.0 else -1.0
+		k.box(M.dark_grey, Vector3(x1 - x0 + 2.0, 0.06, 15.0), Vector3((x0 + x1) / 2.0, gy + 0.03, lot.z))
+		var edges := [x0]
+		for st in lot.stalls: edges.append(st[0] + st[1] / 2.0)
+		for x in edges: k.box(mline, Vector3(0.12, 0.02, 13.0), Vector3(x, gy + 0.07, lot.z))
+		k.box(mline, Vector3(edges[edges.size() - 1] - x0, 0.02, 0.12), Vector3((x0 + edges[edges.size() - 1]) / 2.0, gy + 0.07, lot.z - dirz * 6.5))
+		k.build(self)
+		for i in lot.stalls.size():
+			var l := Label3D.new(); l.text = str(i + 1); l.font_size = 64; l.pixel_size = 0.012; l.modulate = Color(0.95, 0.85, 0.2)
+			l.rotation.x = -PI / 2; l.position = Vector3(lot.stalls[i][0], gy + 0.08, lot.z - dirz * 5.5); add_child(l)
+		var sign := Label3D.new(); sign.text = lot.title; sign.font_size = 64; sign.pixel_size = 0.009
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED; sign.position = Vector3(x0, gy + 3.0, lot.z - dirz * 8.0); sign.outline_size = 8; add_child(sign)
 
 ## Ввод в эксплуатацию техники, поступившей по графику (после окончания сборки)
 func _check_arrivals(d: Dictionary) -> void:
@@ -122,7 +126,7 @@ func _spawn_one(s: Dictionary) -> void:
 		match s.kind:
 			"haul":
 				var t := HaulTruck.create(s); add_child(t); vehicles.append(t)
-				var p := parking.slot_for(t); t.place(p, PI); t.at_park = true; t.node_id = "PARK"
+				var p := parking.slot_for(t); t.place(p, 0.0); t.at_park = true; t.node_id = "PARK"
 				t.run.call_deferred()
 			"excavator":
 				var F: Dictionary = mining.faces[s.site]
@@ -131,11 +135,12 @@ func _spawn_one(s: Dictionary) -> void:
 				vehicles.append(e); e.run.call_deferred()
 			_:
 				var a := AuxVehicle.create(s); add_child(a); vehicles.append(a)
-				# стоянка вспомогательной техники у РМУ: размеченные места, носом к проезду (выезд передним ходом)
+				# две стоянки: спецтехника — у РМУ (носом к проезду площадки), служебные машины и автобусы — у АБК
+				var lot: Dictionary = _lots["lv"] if s.kind in LV_KINDS else _lots["heavy"]
 				var wdt: float = STALL_W.get(s.kind, 4.0)
-				var cx := _stall_x + wdt / 2.0
-				a.place(Vector3(cx, 0, PZ), 0.0); a.set_meta("stall", [cx, wdt]); _stall_x += wdt
-				_stalls.append([cx, wdt, s.number])
+				var cx: float = lot.x + wdt / 2.0
+				a.place(Vector3(cx, 0, lot.z), lot.heading); lot.x += wdt
+				lot.stalls.append([cx, wdt, s.number])
 
 var _trace_t := 0.0
 func _physics_process(dt: float) -> void:

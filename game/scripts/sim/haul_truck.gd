@@ -103,8 +103,8 @@ func run() -> void:
 			if service: continue
 			at_park = false; G.world.parking.release(self)
 			var p := global_position
-			await drive_points([p + fwd() * 9.0, Vector3(p.x + (40.0 - p.x) * 0.3, 0, 140)], false, 3.0)
-			node_id = "PARK"
+			await drive_points([p + fwd() * 9.0, Vector3(minf(p.x + 14.0, 84.0), 0, 84)], false, 3.0)   # выезд с линии готовности на магистраль
+			node_id = "J_PK"
 		var face = G.world.dispatcher.assign_truck(self)
 		if face == null:
 			status = "idle"; status_text = "Ожидание наряда"

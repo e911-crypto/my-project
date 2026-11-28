@@ -7,9 +7,9 @@ extends Node3D
 const BARREL := 208.0
 const CANISTER := 20.0
 var inv: Inventory
-var origin := Vector3(130, 0, 212)       # центр склада (компактная ремонтно-складская зона)
-var bay := Vector3(180, 0, 186)          # пост ТО перед боксом РМУ
-var waste_pos := Vector3(214, 0, 214)    # площадка временного хранения отходов — рядом с РМУ
+var origin := Vector3(178, 0, 100)       # центр склада (компактная ремонтно-складская зона)
+var bay := Vector3(140, 0, 74)          # пост ТО перед боксом РМУ
+var waste_pos := Vector3(190, 0, 117)    # площадка временного хранения отходов — рядом с РМУ
 var slots := {}        # key → {pos, mm (основной склад), mm_rmu}
 var pick_point: Vector3
 var rmu_point: Vector3
@@ -97,7 +97,7 @@ func _mm(it: Dictionary, small: bool) -> MultiMeshInstance3D:
 
 ## Бокс РМУ: стеллаж склада РМУ (выданные комплекты), пост ТО
 func _build_rmu() -> void:
-	var k := Kit.new(); var o := _gy(Vector3(180, 0, 214))
+	var k := Kit.new(); var o := _gy(Vector3(140, 0, 98))
 	k.box(M.grey, Vector3(26, 0.2, 18), o + Vector3(0, 0.1, 0))
 	for x in range(-12, 13, 6):
 		for z in [-8.5, 8.5]: k.box(M.steel, Vector3(0.35, 10, 0.35), o + Vector3(x, 5, z))
