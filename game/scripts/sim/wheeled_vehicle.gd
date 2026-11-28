@@ -171,6 +171,7 @@ func _physics_process(dt: float) -> void:
 	_update_engine(dt, v)
 
 ## Регулятор скорости: тяга/торможение с учётом массы, уклона и мощности
+var _park_t := 0.0
 func _apply_drive(target: float, v: float, dt: float) -> void:
 	var m := mass
 	if not engine_on or (fault and fault.get("engine_off", false)):
@@ -186,7 +187,17 @@ func _apply_drive(target: float, v: float, dt: float) -> void:
 		if absf(v) < 1.0:
 			linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; linear_damp = 6.0
 			angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; angular_damp = 6.0
+		# стояночная фиксация: машина, устоявшаяся на всех колёсах, «замораживается» (иначе раскачка
+		# на подвеске заставляет её медленно «шагать» на заторможенных колёсах)
+		var all_contact := true
+		for w in wheels: if not w.is_in_contact(): all_contact = false
+		if all_contact and linear_velocity.length() < 0.8: _park_t += dt
+		else: _park_t = 0.0
+		if _park_t > 2.0 and not freeze:
+			freeze_mode = RigidBody3D.FREEZE_MODE_STATIC; freeze = true
 		return
+	if freeze: freeze = false
+	_park_t = 0.0
 	angular_damp_mode = RigidBody3D.DAMP_MODE_COMBINE; angular_damp = 0.0
 	if err * signf(target if target != 0.0 else 1.0) > -0.3 and signf(target) * signf(v + 0.0001) >= 0.0 or absf(v) < 0.5:
 		# тяга ограничена мощностью двигателя: F = P / v

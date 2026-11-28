@@ -46,7 +46,13 @@ static func _build(path: String) -> Dictionary:
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		var xf: Transform3D = _rel_xform(root, mi)
 		var mesh: Mesh = mi.mesh
-		boxes.append({"aabb": xf * mesh.get_aabb(), "local": mesh.get_aabb(), "xf": xf, "tag": _tag(mi.name)})
+		# выборка вершин детали (в координатах модели) — для точной проверки пересечений на стенде
+		var pts := PackedVector3Array()
+		for s2 in mesh.get_surface_count():
+			var vv: PackedVector3Array = mesh.surface_get_arrays(s2)[Mesh.ARRAY_VERTEX]
+			var step := maxi(1, vv.size() / 300)
+			for q in range(0, vv.size(), step): pts.append(xf * vv[q])
+		boxes.append({"aabb": xf * mesh.get_aabb(), "local": mesh.get_aabb(), "xf": xf, "tag": _tag(mi.name), "pts": pts})
 		var nb := xf.basis.inverse().transposed()
 		for s in mesh.get_surface_count():
 			var arr := mesh.surface_get_arrays(s)

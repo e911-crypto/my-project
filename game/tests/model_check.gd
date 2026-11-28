@@ -5,6 +5,7 @@ extends Node3D
 
 var out_dir := "/tmp/claude-0/stand"
 var shots := true
+var parkonly := false
 var report: PackedStringArray = []
 var errors := 0
 var cam: Camera3D
@@ -30,6 +31,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out_dir = a.trim_prefix("--out=")
 		if a == "--noshots": shots = false
+		if a == "--parkonly": parkonly = true; shots = false
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	G.world = self
 	_build_stage()
@@ -103,7 +105,7 @@ func _boxes(mi: MeshInstance3D) -> Array:
 	var xf := mi.global_transform
 	for b in mi.get_meta("part_boxes"):
 		var oxf: Transform3D = xf * (b.xf as Transform3D)
-		out.append({"aabb": xf * (b.aabb as AABB), "tag": b.tag, "local": b.local, "oxf": oxf})
+		out.append({"aabb": xf * (b.aabb as AABB), "tag": b.tag, "local": b.local, "oxf": oxf, "pts": b.get("pts", PackedVector3Array()), "mxf": xf})
 	return out
 
 ## Колесо как цилиндр (ось — локальная X детали): точки поверхности детали B внутри цилиндра
@@ -167,8 +169,32 @@ func _overlaps(A: Array, B: Array, allowed: Array, tol := 0.03) -> Array:
 			if a.tag == "wheel" and b.tag != "wheel": pen = cyl_pen(a, b, tol)
 			elif b.tag == "wheel" and a.tag != "wheel": pen = cyl_pen(b, a, tol)
 			else: pen = obb_pen(a, b, tol)
+			if pen > 0.0 and not _confirm(a, b, tol): pen = -1.0
 			if pen > 0.0: res.append("%s ↔ %s (проникновение %.2f м)" % [a.tag, b.tag, pen])
 	return res
+
+## Уточнение по реальным вершинам: габаритные параллелепипеды наклонных деталей захватывают пустоту.
+## Пересечение подтверждается, если вершины одной детали попадают внутрь другой (цилиндр — для колёс).
+static func _inside_count(pts: PackedVector3Array, mxf: Transform3D, o: Dictionary, tol: float) -> int:
+	var inv: Transform3D = (o.oxf as Transform3D).affine_inverse()
+	var l: AABB = o.local
+	var n := 0
+	var wheel: bool = o.tag == "wheel"
+	var c := l.get_center(); var r := maxf(l.size.y, l.size.z) / 2.0 - tol; var hx := l.size.x / 2.0 - tol
+	var lo := l.position + Vector3.ONE * tol; var hi := l.end - Vector3.ONE * tol
+	for p in pts:
+		var q := inv * (mxf * p)
+		if wheel:
+			if absf(q.x - c.x) < hx and Vector2(q.y - c.y, q.z - c.z).length() < r: n += 1
+		elif q.x > lo.x and q.x < hi.x and q.y > lo.y and q.y < hi.y and q.z > lo.z and q.z < hi.z: n += 1
+	return n
+
+static func _confirm(a: Dictionary, b: Dictionary, tol: float) -> bool:
+	var pa: PackedVector3Array = a.pts; var pb: PackedVector3Array = b.pts
+	if pa.is_empty() or pb.is_empty(): return true
+	if a.tag == "wheel": return _inside_count(pb, b.mxf, a, tol) > 0
+	if b.tag == "wheel": return _inside_count(pa, a.mxf, b, tol) > 0
+	return _inside_count(pa, a.mxf, b, tol) > 0 and _inside_count(pb, b.mxf, a, tol) > 0
 
 func _tris(n: Node) -> int:
 	var c := 0
@@ -190,6 +216,13 @@ func _check_hd785() -> void:
 	var t := HaulTruck.create(Fleet.spec(Fleet.LIST[0])); add_child(t); vehicles.append(t)
 	t.place(Vector3(0, 0, 0), 0.0)
 	await _wait(3.0)
+	if parkonly:
+		print("park start y=%.3f" % t.global_position.y)
+		var q0 := t.global_position
+		for i in 5:
+			await _wait(2.0)
+			print("park: pos=%s ω=%s v=%s brake=%.0f" % [t.global_position - q0, t.angular_velocity, t.linear_velocity, t.brake])
+		get_tree().quit(); return
 	# 1. осадка и контакт колёс
 	var cont := 0
 	for w in t.wheels: if w.is_in_contact(): cont += 1
@@ -263,9 +296,9 @@ func _check_hd785() -> void:
 	var p0 := t.global_position
 	for i in 5:
 		await _wait(2.0)
-		var cont := 0
-		for w in t.wheels: if w.is_in_contact(): cont += 1
-		_log("    стоянка: v_гор=%.3f м/с, v_верт=%.3f м/с, y=%.3f, ω=%.3f, контакт %d, тормоз %.0f, тяга %.0f, руль %.2f, двиг %s" % [Vector2(t.linear_velocity.x, t.linear_velocity.z).length(), t.linear_velocity.y, t.global_position.y, t.angular_velocity.length(), cont, t.brake, t.engine_force, t.steering, str(t.engine_on)])
+		var cnt := 0
+		for w in t.wheels: if w.is_in_contact(): cnt += 1
+		_log("    стоянка: v_гор=%.3f м/с, v_верт=%.3f м/с, y=%.3f, ω=%.3f, контакт %d, тормоз %.0f, тяга %.0f, руль %.2f, двиг %s" % [Vector2(t.linear_velocity.x, t.linear_velocity.z).length(), t.linear_velocity.y, t.global_position.y, t.angular_velocity.length(), cnt, t.brake, t.engine_force, t.steering, str(t.engine_on)])
 	var drift := Vector2(t.global_position.x - p0.x, t.global_position.z - p0.z).length()   # горизонтальное смещение
 	if drift < 0.1: _ok("Удержание на стоянке: смещение %.2f м за 10 с" % drift)
 	else: _err("Сползание на стоянке: %.2f м за 10 с" % drift)
