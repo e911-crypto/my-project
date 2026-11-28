@@ -20,10 +20,11 @@ func setup() -> void:
 		F.queue = []; F.loading = null; F.ex = null
 		var S: Vector3 = F.S
 		F.spot = _gy(S)
-		F.wait_route = [_gy(Layout.face_local(F, -31, 10, S)), _gy(Layout.face_local(F, -24, 19, S))]
-		F.wait_pt = F.wait_route[1]
-		# разворот петлёй радиусом 13 м (минимальный радиус HD785-7 ≈ 9 м) в обход развала и экскаватора
-		F.uturn = [_gy(Layout.face_local(F, -13, 22, S))]
+		# плавный S-образный отход в карман ожидания (радиус ≥ 10 м), затем петля разворота
+		F.wait_route = []
+		for w in [[-27, 3], [-22, 8], [-18, 13.5], [-15, 18]]: F.wait_route.append(_gy(Layout.face_local(F, w[0], w[1], S)))
+		F.wait_pt = F.wait_route[F.wait_route.size() - 1]
+		F.uturn = [_gy(Layout.face_local(F, -10, 21, S))]
 		for a in [0.0, PI / 4.0, PI / 2.0, 3.0 * PI / 4.0, PI]:
 			F.uturn.append(_gy(Layout.face_local(F, -4.0 + 11.0 * sin(a), 11.0 + 11.0 * cos(a), S)))
 		F.uturn.append(_gy(Layout.face_local(F, -17, 0, S)))

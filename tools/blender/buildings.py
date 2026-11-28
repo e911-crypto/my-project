@@ -1,0 +1,77 @@
+"""Здания промплощадки «Ёшлик-1» (Blender bpy) → game/assets/models/buildings/*.glb
+Запуск:  python tools/blender/buildings.py -- <папка_превью> [имена зданий...]
+Без имён собираются все здания (параллельно, JOBS процессов; по умолчанию 3).
+Система координат Godot: x, y — вверх, z; y = 0 — грунт; начало координат — центр пятна застройки;
+главный фасад со входом смотрит в −z. Геометрия: blib.py (помощники), bld_a.py, bld_b.py, bld_c.py."""
+import sys, os, math, subprocess
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['/tmp/buildings']
+OUT = args[0]; NAMES = args[1:]
+GAME = os.path.join(HERE, "..", "..", "game", "assets", "models", "buildings")
+os.makedirs(OUT, exist_ok=True); os.makedirs(GAME, exist_ok=True)
+
+# имя → (модуль, функция, [(суффикс превью, цель, камера)])
+REG = {
+    "abk": ("bld_a", "abk", [("", (0, 3, -3), (20, 9, -30)), ("_entry", (2, 2, -6), (7, 3.2, -16)), ("_end", (-12, 3, 0), (-26, 6, -14))]),
+    "dispatch": ("bld_a", "dispatch", [("", (0, 4.5, 0), (14, 8, -17)), ("_back", (0, 5, 0), (-12, 9, 14))]),
+    "canteen": ("bld_a", "canteen", [("", (-1, 2, -3), (-13, 6, -22)), ("_hall", (-5, 1.5, -2), (-7.5, 2.0, -11)), ("_back", (4, 2, 5), (16, 7, 20))]),
+    "module_living": ("bld_a", "module_living", [("", (0, 1.4, 0), (5, 2.6, -7.5)), ("_back", (0, 1.4, 0), (-6, 3, 6))]),
+    "module_sanitary": ("bld_a", "module_sanitary", [("", (0, 1.4, 0), (-5, 2.6, -7.5))]),
+    "rmu": ("bld_b", "rmu", [("", (0, 4.5, -2), (22, 11, -34)), ("_inside", (0, 3.0, 4), (1.5, 3.2, -8.0)), ("_inside2", (-6, 2.5, 5), (6, 5.5, -5)), ("_back", (0, 5, 0), (-24, 12, 30))]),
+    "warehouse": ("bld_b", "warehouse", [("", (0, 3, -3), (20, 9, -32)), ("_inside", (4, 2.2, -3), (-5, 2.8, 4))]),
+    "fuel_station": ("bld_c", "fuel_station", [("", (0, 5, 4), (34, 14, -38)), ("_island", (2, 2, 0), (12, 3.5, -12)), ("_tanks", (0, 2.5, 18), (-18, 8, 6))]),
+    "wash": ("bld_c", "wash", [("", (1, 4, 0), (17, 8, -22)), ("_in", (0, 2.5, 0), (-3, 3.5, -12))]),
+    "gate": ("bld_c", "gate", [("", (3.5, 1.5, 0), (12, 4.5, -11)), ("_booth", (0.5, 1.5, 0), (5.5, 2.4, -6))]),
+    "bus_stop": ("bld_c", "bus_stop", [("", (0, 1.3, 0), (5.5, 2.6, -7))]),
+    "smoking": ("bld_c", "smoking", [("", (0, 1.2, 0), (3.5, 2.2, -5))]),
+}
+
+def run(name):
+    import bpy, importlib
+    from mathutils import Matrix
+    import blib
+    from blib import setup, Geo, collection, bake, add_sun, export_glb, render_view, B
+    modn, fn, views = REG[name]
+    setup()
+    C = collection(name); G = Geo(C)
+    extra = getattr(importlib.import_module(modn), fn)(G, C) or {}
+    G.done()
+    parts = extra.get("parts", {}) if isinstance(extra, dict) else {}   # отдельные glb: имя → (коллекция, точка установки)
+    moved = []
+    for pn, (pc, pos) in parts.items():
+        for o in pc.objects:
+            o.matrix_world = Matrix.Translation(B(*pos)) @ o.matrix_world; moved.append((o, pos))
+    AO = int(os.environ.get("AO_SAMPLES", "8"))
+    bake(C, [o for o, _ in moved], samples=AO)
+    for o, pos in moved: o.matrix_world = Matrix.Translation(-B(*pos)) @ o.matrix_world
+    export_glb(C, os.path.join(GAME, name + ".glb"))
+    for pn, (pc, pos) in parts.items(): export_glb(pc, os.path.join(GAME, pn + ".glb"))
+    nv = sum(len(o.data.vertices) for o in C.objects if o.type == 'MESH')
+    print("EXPORT OK", name, "objects", len(C.objects), "verts", nv, flush=True)
+    if os.environ.get("PREVIEW", "1") == "1":
+        for o, pos in moved: o.matrix_world = Matrix.Translation(B(*pos)) @ o.matrix_world
+        s = int(os.environ.get("PREVIEW_SAMPLES", "16"))
+        only = os.environ.get("VIEWS")
+        for (suf, tg, cam) in views:
+            if only is not None and suf not in only.split(","): continue
+            render_view(os.path.join(OUT, name + suf + ".png"), tg, cam, samples=s)
+        print("PREVIEW OK", name, flush=True)
+
+if __name__ == "__main__":
+    if len(NAMES) == 1:
+        run(NAMES[0])
+    else:
+        names = NAMES or list(REG)
+        jobs = int(os.environ.get("JOBS", "3")); procs = []; fail = []
+        def wait_one():
+            n, p, lf = procs.pop(0); p.wait(); lf.close()
+            if p.returncode != 0: fail.append(n)
+            print("done" if p.returncode == 0 else "FAILED", n, flush=True)
+        for n in names:
+            if len(procs) >= jobs: wait_one()
+            lf = open(os.path.join(OUT, n + ".log"), "w")
+            procs.append((n, subprocess.Popen([sys.executable, os.path.abspath(__file__), "--", OUT, n], stdout=lf, stderr=subprocess.STDOUT), lf))
+        while procs: wait_one()
+        print("ALL DONE" if not fail else "FAILED: " + ", ".join(fail))
+        sys.exit(1 if fail else 0)

@@ -68,7 +68,7 @@ static func faces() -> Dictionary:
 	var q2 := pit_pt(E2_E, eq_th)
 	var f2 := Vector3(PIT.rx * sin(eq_th), 0, -PIT.rz * cos(eq_th)).normalized()
 	var q1 := Vector3(-470, 0, -150)
-	var f1 := Vector3(-0.45, 0, -1).normalized()
+	var f1 := (q1 - Vector3(-430, 0, -135)).normalized()   # забой №1 — по оси подъезда FLOOR → очередь (без излома)
 	var ex1 := _face_from_queue(q1, f1)
 	ex1.merge({"id": "EX1", "name": "Забой №1 (руда, дно карьера, гор. −96)", "material": "ore", "queue_node": "EX1_Q", "level": -depth(), "pad": [-50.0, 24.0, -16.0, 40.0]})
 	var ex2 := _face_from_queue(q2, f2)
