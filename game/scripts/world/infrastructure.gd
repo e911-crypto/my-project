@@ -37,9 +37,40 @@ func build() -> void:
 	_gate(Vector3(345, 0, 140))
 
 ## Жилой модуль: корпус, рёбра, дверь, окно, кондиционер, ступени, номер
-func _module(k: Kit, c: Vector3, rot_y: float, body: Material, label := "", door_side := 1.0) -> void:
+const BLD := "res://assets/models/buildings/"
+var _mm := {}   # модель → [Transform3D] (модули городка — MultiMesh, одна отрисовка на тип)
+
+## Детальная модель здания (Blender) вместо коробок; фасад со входом — в −z. false — модели нет.
+func _glb(name: String, o: Vector3, rot_y := 0.0) -> bool:
+	var path := BLD + name + ".glb"
+	if not ResourceLoader.exists(path): return false
+	var mi := GlbModel.load_merged(path)
+	var y := _gy(o.x, o.z)
+	mi.position = Vector3(o.x, y, o.z); mi.rotation.y = rot_y
+	add_child(mi)
+	var bb: AABB = mi.mesh.get_aabb()
+	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new()
+	bs.size = bb.size; cs.shape = bs; cs.position = bb.get_center(); sb.add_child(cs)
+	sb.position = mi.position; sb.rotation.y = rot_y; add_child(sb)
+	return true
+
+func _flush_mm() -> void:
+	for name in _mm:
+		var xf: Array = _mm[name]
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = GlbModel.load_merged(BLD + name + ".glb").mesh; mm.instance_count = xf.size()
+		for i in xf.size(): mm.set_instance_transform(i, xf[i])
+		var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; add_child(mmi)
+	_mm.clear()
+
+func _module(k: Kit, c: Vector3, rot_y: float, body: Material, label := "", door_side := 1.0, model := "") -> void:
 	var b := Basis(Vector3.UP, rot_y)
 	var y := _gy(c.x, c.z) + 0.35
+	if model != "" and ResourceLoader.exists(BLD + model + ".glb"):
+		# у модели вход в −z; door_side > 0 — вход в +z (разворот на 180°)
+		if not _mm.has(model): _mm[model] = []
+		_mm[model].append(Transform3D(Basis(Vector3.UP, rot_y + (PI if door_side > 0.0 else 0.0)), Vector3(c.x, y - 0.35, c.z)))
+		return
 	var at := func(lx: float, ly: float, lz: float) -> Vector3: return Vector3(c.x, y, c.z) + b * Vector3(lx, ly, lz)
 	k.box(M.dark_grey, Vector3(MOD_L, 0.35, MOD_W), at.call(0, -0.175, 0), Vector3(0, rot_y, 0))            # опоры-лаги
 	k.box(body, Vector3(MOD_L, MOD_H, MOD_W), at.call(0, MOD_H / 2.0, 0), Vector3(0, rot_y, 0))
@@ -60,13 +91,13 @@ func _camp_sh(o: Vector3) -> void:
 	var n_bar := 27
 	for i in n_bar:
 		var x: float = o.x - (n_bar - 1) * 2.6 / 2.0 + i * 2.6
-		_module(k, Vector3(x, 0, o.z), PI / 2.0, blue if i % 9 != 4 else yel, "", -1.0)
+		_module(k, Vector3(x, 0, o.z), PI / 2.0, blue if i % 9 != 4 else yel, "", -1.0, "module_sanitary")
 	# три жилых крыла (одноэтажные индивидуальные модули), двери на центральный проход каждого крыла
 	for wi in 3:
 		for i in n_wing:
 			var z: float = o.z + 6.0 + i * 2.6
-			_module(k, Vector3(wing_x[wi] - 3.4, 0, z), 0.0, white, "", 1.0)
-			_module(k, Vector3(wing_x[wi] + 3.4, 0, z), 0.0, white, "", -1.0)
+			_module(k, Vector3(wing_x[wi] - 3.4, 0, z), 0.0, white, "", 1.0, "module_living")
+			_module(k, Vector3(wing_x[wi] + 3.4, 0, z), 0.0, white, "", -1.0, "module_living")
 		# дощатый настил прохода между рядами модулей
 		k.box(_mat(Color(0.45, 0.33, 0.22), 0.9), Vector3(0.8, 0.12, n_wing * 2.6 + 2.0), Vector3(wing_x[wi], _gy(wing_x[wi], o.z + 30) + 0.25, o.z + 6.0 + (n_wing - 1) * 1.3))
 	# дорожка вдоль перекладины и освещение
@@ -74,13 +105,14 @@ func _camp_sh(o: Vector3) -> void:
 	for x in [o.x - 40.0, o.x - 16.0, o.x + 16.0, o.x + 40.0]:
 		k.cyl(M.steel, 0.08, 0.1, 7.0, Vector3(x, _gy(x, o.z - 6.5) + 3.5, o.z - 6.5))
 		k.box(M.light, Vector3(0.5, 0.15, 0.3), Vector3(x, _gy(x, o.z - 6.5) + 7.0, o.z - 6.3))
-	k.build(self)
+	k.build(self); _flush_mm()
 	_sign("ВАХТОВЫЙ ГОРОДОК «ЁШЛИК-1»", Vector3(o.x, _gy(o.x, o.z) + 6.0, o.z - 8.0), 0.9)
 	_sign("Санитарно-бытовой блок: душевые · санузлы · прачечная · сушилка", Vector3(o.x, _gy(o.x, o.z) + 3.6, o.z - 2.0), 0.35)
 	for wi in 3: _sign("Жилое крыло %d" % (wi + 1), Vector3(wing_x[wi], _gy(wing_x[wi], o.z + 70) + 3.6, o.z + 66.0), 0.45)
 
 ## АБК: двухэтажное модульное здание (администрация, нарядная, медпункт), вывеска предприятия
 func _admin(o: Vector3) -> void:
+	if _glb("abk", o): return
 	var k := Kit.new(); var y := _gy(o.x, o.z)
 	var wall := _mat(Color(0.9, 0.9, 0.88), 0.6); var trim := _mat(Color(0.16, 0.33, 0.62), 0.5)
 	k.box(M.grey, Vector3(32, 0.4, 14), Vector3(o.x, y + 0.2, o.z))
@@ -99,6 +131,7 @@ func _admin(o: Vector3) -> void:
 
 ## Диспетчерская: вышка с панорамным остеклением в сторону карьера
 func _dispatch(o: Vector3) -> void:
+	if _glb("dispatch", o): return
 	var k := Kit.new(); var y := _gy(o.x, o.z)
 	k.box(M.grey, Vector3(10, 0.4, 9), Vector3(o.x, y + 0.2, o.z))
 	k.box(_mat(Color(0.9, 0.9, 0.88)), Vector3(8, 6, 7), Vector3(o.x, y + 3.2, o.z))
@@ -109,6 +142,7 @@ func _dispatch(o: Vector3) -> void:
 	_sign("ДИСПЕТЧЕРСКАЯ", Vector3(o.x, y + 10.5, o.z - 4.5), 0.6)
 
 func _canteen(o: Vector3) -> void:
+	if _glb("canteen", o): return
 	var k := Kit.new(); var y := _gy(o.x, o.z)
 	k.box(M.grey, Vector3(22, 0.4, 14), Vector3(o.x, y + 0.2, o.z))
 	k.box(_mat(Color(0.93, 0.92, 0.86)), Vector3(20, 3.6, 12), Vector3(o.x, y + 2.2, o.z))
