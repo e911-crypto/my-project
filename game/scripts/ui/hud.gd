@@ -32,7 +32,7 @@ func _ready() -> void:
 	l_money = _lbl(top, Color(0.37, 0.83, 0.55)); l_weather = _lbl(top, Color.WHITE); l_prod = _lbl(top, Color(0.85, 0.85, 0.85))
 	# вкладки внизу
 	var bar := HBoxContainer.new(); bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); bar.position = Vector2(10, -48); bar.anchor_top = 1.0; bar.anchor_bottom = 1.0; bar.offset_top = -48; root.add_child(bar)
-	for t in [["disp", "🚛 Диспетчерская"], ["prod", "⛏ Производство"], ["fin", "₸ Финансы"], ["shifts", "👷 Смены"], ["sched", "📅 График ТО"], ["store", "📦 Склад и ТО"], ["docs", "📄 Документы"], ["log", "📋 Журнал"]]:
+	for t in [["disp", "🚛 Диспетчерская"], ["prod", "⛏ Производство"], ["fin", "₸ Финансы"], ["shifts", "👷 Смены"], ["sched", "📅 График ТО"], ["store", "📦 Склад и ТО"], ["down", "⚠ Простои"], ["docs", "📄 Документы"], ["log", "📋 Журнал"]]:
 		var b := Button.new(); b.text = t[1]; b.focus_mode = Control.FOCUS_NONE; b.pressed.connect(_open.bind(t[0])); bar.add_child(b)
 	panel = PanelContainer.new(); panel.add_theme_stylebox_override("panel", _sb(Color(0.07, 0.09, 0.12, 0.93)))
 	panel.anchor_top = 1.0; panel.anchor_bottom = 1.0; panel.offset_top = -470; panel.offset_bottom = -56; panel.offset_left = 10; panel.offset_right = 760; panel.visible = false; root.add_child(panel)
@@ -147,6 +147,27 @@ func _render() -> void:
 				var it: Dictionary = G.inv.items[key]; var h: String = G.inv.home(key)
 				t += "[cell]%s [/cell][cell]%s [/cell][cell]%s [/cell][cell]%s [/cell][cell]%s [/cell][cell]%s [/cell][cell]%s [/cell][cell]%s[/cell]" % [it.cat, str(it.name).substr(0, 34), it.unit, MaintenanceService._fmt(G.inv.qty(h, key)), MaintenanceService._fmt(G.inv.reserved.get(key, 0.0)), MaintenanceService._fmt(G.inv.available(key)), MaintenanceService._fmt(G.inv.qty("rmu", key)), MaintenanceService._fmt(G.inv.totals[key].wo)]
 			t += "[/table]"
+		"down":
+			var fs: FaultSystem = w.faults
+			t = "[b][color=#f4b400]Простои и неисправности[/color][/b]\n\n"
+			var open_c: Array = fs.cases.filter(func(c): return c.status != "Закрыт")
+			t += "Сейчас в простое: [b]%d[/b] · всего случаев: %d\n\n" % [open_c.size(), fs.cases.size()]
+			for c in fs.cases.slice(maxi(0, fs.cases.size() - 14)):
+				var links := []
+				for k in c.docs: links.append("[url=doc:%s]%s[/url]" % [c.docs[k], c.docs[k]])
+				var dur: float = ((c.get("t1", G.minutes)) - c.t0) / 60.0
+				t += "[b]№%s[/b] %s — [color=%s]%s[/color] · простой %.1f ч · %s\n" % [c.unit, c.name, "#8ee0b0" if c.status == "Закрыт" else "#ff8a8a", c.status, dur, " ".join(links)]
+			t += "\n[b]Готовность вспомогательного парка[/b] (механик по вспомогательной технике)\n"
+			var aux: Array = w.vehicles.filter(func(v): return v is AuxVehicle)
+			var bad: int = aux.filter(func(v): return v.fault != null).size()
+			t += "Всего: %d · исправны: %d · в ремонте: %d\n" % [aux.size(), aux.size() - bad, bad]
+			for v in aux:
+				var notes := ""
+				if v.has_meta("fs"):
+					for id in v.get_meta("fs").w:
+						var wd: Dictionary = v.get_meta("fs").w[id]
+						if wd.stage >= 0: notes += " · " + str(fs.db[id].stages[wd.stage].symptom)
+				t += "%s №%s: %s, %.0f м/ч%s\n" % [v.kind_name, v.number, "[color=#ff8a8a]неисправна[/color]" if v.fault else "[color=#8ee0b0]исправна[/color]", v.engine_hours, notes]
 		"docs":
 			t = "[b][color=#f4b400]Архив документов[/color][/b] · всего %d\n\n" % G.docs.docs.size()
 			var D: Array = G.docs.docs.slice(maxi(0, G.docs.docs.size() - 40)); D.reverse()
@@ -161,7 +182,12 @@ func _on_meta(meta) -> void:
 	if str(meta).begins_with("doc:"):
 		var no := str(meta).substr(4)
 		for d in G.docs.docs:
-			if d.no == no: tab = "docview"; panel_text.text = "[url=back]← к списку[/url]\n\n" + G.docs.render(d); return
+			if d.no == no:
+				tab = "docview"; panel_text.text = "[url=back]← к списку[/url]\n\n" + G.docs.render(d)
+				for ph in d.get("photos", []):
+					var img := Image.load_from_file(ph)
+					if img: panel_text.add_image(ImageTexture.create_from_image(img), 360, 225); panel_text.add_text("  ")
+				return
 	if str(meta) == "back": tab = "docs"; _render(); return
 	for v in G.world.vehicles:
 		if v.number == str(meta): select(v); G.world.rig.follow = v; G.world.rig.dist = 45.0

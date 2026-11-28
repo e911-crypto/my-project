@@ -42,8 +42,63 @@ func _init() -> void:
 func lane_offset(e: Dictionary) -> float:
 	return e.w * 0.24
 
+## Направление движения по ребру u→v у начала (depart) или у конца (arrive), по точкам дальше 6 м
+func _edir(e: Dictionary, u: String, arrive: bool) -> Vector2:
+	var pts: Array = e.pts
+	var seq: Array = pts if e.a == u else pts.duplicate()
+	if e.a != u: seq.reverse()
+	if seq.size() < 2: return Vector2.ZERO
+	if arrive:
+		var p1: Vector3 = seq[seq.size() - 1]
+		for i in range(seq.size() - 2, -1, -1):
+			var p0: Vector3 = seq[i]
+			if Vector2(p1.x - p0.x, p1.z - p0.z).length() > 6.0: return Vector2(p1.x - p0.x, p1.z - p0.z).normalized()
+		return Vector2(p1.x - seq[0].x, p1.z - seq[0].z).normalized()
+	var q0: Vector3 = seq[0]
+	for i in range(1, seq.size()):
+		var q1: Vector3 = seq[i]
+		if Vector2(q1.x - q0.x, q1.z - q0.z).length() > 6.0: return Vector2(q1.x - q0.x, q1.z - q0.z).normalized()
+	return Vector2(seq[seq.size() - 1].x - q0.x, seq[seq.size() - 1].z - q0.z).normalized()
+
+## A* по состояниям (узел, ребро въезда): развороты круче ~110° на развилках запрещены —
+## карьерный самосвал (радиус поворота ≈10 м) не может развернуться на стыке съездов
+## узлы на просторных площадках, где карьерный самосвал может развернуться
+const TURN_OK := ["PIT_BOT", "FLOOR", "EX1_Q", "B36_E", "PARK", "RMB_YARD", "RMB_W", "RMB_E", "CAMP", "CAMP_N", "DUMP_IN", "ROM", "FUEL", "DISP", "LF", "OUT"]
+var strict_only := false
+var dbg := false
 func find_path(from: String, to: String) -> Array:
 	if from == to: return [from]
+	var s0 := from + "|"
+	var open := {s0: true}; var g := {s0: 0.0}; var f := {s0: 0.0}; var came := {}; var st_node := {s0: from}; var st_in := {s0: {}}; var st_from := {s0: ""}
+	var tp: Vector3 = nodes[to].pos
+	while open.size() > 0:
+		var cur := ""; var best := INF
+		for id in open:
+			if f[id] < best: best = f[id]; cur = id
+		var cn: String = st_node[cur]
+		if cn == to:
+			var path := [cn]
+			while came.has(cur): cur = came[cur]; path.push_front(st_node[cur])
+			return path
+		open.erase(cur)
+		var ein: Dictionary = st_in[cur]
+		var arr := Vector2.ZERO
+		if not ein.is_empty(): arr = _edir(ein, st_from[cur], true)
+		for r in adj[cn]:
+			if not ein.is_empty() and r.e.id == ein.id: continue
+			if arr != Vector2.ZERO and not (cn in TURN_OK) and arr.dot(_edir(r.e, cn, false)) < -0.34:
+				if dbg: print("  forbid ", st_from[cur], "->", cn, "->", r.to)
+				continue   # разворот > 110°
+			if dbg: print("  expand ", st_from[cur], "->", cn, "->", r.to)
+			var key: String = r.to + "|" + str(r.e.id)
+			var cost: float = g[cur] + r.e.len * (50.0 if r.e.blocked else 1.0)
+			if not g.has(key) or cost < g[key]:
+				g[key] = cost; came[key] = cur; open[key] = true; st_node[key] = r.to; st_in[key] = r.e; st_from[key] = cn
+				f[key] = cost + nodes[r.to].pos.distance_to(tp)
+	if strict_only: return []
+	return _find_path_plain(from, to)   # нет пути без разворотов — обычный поиск
+
+func _find_path_plain(from: String, to: String) -> Array:
 	var open := {from: true}; var g := {from: 0.0}; var f := {from: 0.0}; var came := {}
 	var tp: Vector3 = nodes[to].pos
 	while open.size() > 0:
@@ -98,20 +153,54 @@ func build_route(path: Array) -> Array:
 func stamp_terrain(T) -> void:
 	# работаем с локальными массивами (без копирования на каждую запись), потом возвращаем
 	_H = T.h; _Z = T.zone
+	# порядок: горизонтальные дороги → площадки развилок → спуски (спуск не перерезается площадками)
+	var flat := []; var slope := []
 	for e in edges:
 		var pts: Array = e.pts
-		for i in range(1, pts.size()):
-			var p: Vector3 = pts[i - 1]; var q: Vector3 = pts[i]
-			var L := Vector2(q.x - p.x, q.z - p.z).length(); var steps := int(ceil(L / 2.0))
-			for s in steps + 1:
-				var t := float(s) / steps
-				var x := lerpf(p.x, q.x, t); var z := lerpf(p.z, q.z, t)
-				_disc(T, x, z, e.w / 2.0 + 2.0, lerpf(p.y, q.y, t), 10.0)
+		var dy: float = absf(pts[pts.size() - 1].y - pts[0].y)
+		for q in pts: dy = maxf(dy, absf(q.y - pts[0].y))
+		(slope if dy > 1.0 else flat).append(e)
+	for e in flat: _stamp_edge(T, e)
 	for id in nodes:
 		var np: Vector3 = nodes[id].pos
-		_disc(T, np.x, np.z, 16.0, np.y, 8.0)
+		var on_slope := false
+		for r in adj[id]:
+			if r.e in slope: on_slope = true
+		if not on_slope: _disc(T, np.x, np.z, 16.0, np.y, 8.0)
+	slope.sort_custom(func(a, b): return a.w < b.w)   # магистральные (широкие) съезды — последними, с приоритетом
+	for e in slope: _stamp_edge(T, e)
 	T.h = _H; T.zone = _Z
 	_H = PackedFloat32Array(); _Z = PackedByteArray()
+
+## Врезка дороги по сегментам: высота клетки — по проекции на ось (плавный продольный профиль, без ступенек)
+func _stamp_edge(T, e: Dictionary) -> void:
+	var pts: Array = e.pts
+	var rad: float = e.w / 2.0 + 2.0; var blend := 10.0; var R := rad + blend
+	var r: float = T.RES; var n: int = T.n
+	for i in range(1, pts.size()):
+		var p: Vector3 = pts[i - 1]; var q: Vector3 = pts[i]
+		var ab := Vector2(q.x - p.x, q.z - p.z); var L2 := ab.length_squared()
+		if L2 < 1e-6: continue
+		var i0 := maxi(0, int(floor((minf(p.x, q.x) - R - Layout.WORLD_MIN) / r))); var i1 := mini(n - 1, int(ceil((maxf(p.x, q.x) + R - Layout.WORLD_MIN) / r)))
+		var j0 := maxi(0, int(floor((minf(p.z, q.z) - R - Layout.WORLD_MIN) / r))); var j1 := mini(n - 1, int(ceil((maxf(p.z, q.z) + R - Layout.WORLD_MIN) / r)))
+		var first := i == 1; var last := i == pts.size() - 1
+		for j in range(j0, j1 + 1):
+			var z := Layout.WORLD_MIN + j * r
+			for ii in range(i0, i1 + 1):
+				var x := Layout.WORLD_MIN + ii * r
+				var t := (Vector2(x - p.x, z - p.z).dot(ab)) / L2
+				# торцы сегментов: середина цепочки — без перекрытия (стык берёт соседний сегмент), края — полукруг
+				var tc := clampf(t, 0.0, 1.0)
+				var d := Vector2(x - (p.x + ab.x * tc), z - (p.z + ab.y * tc)).length()
+				if d > R: continue
+				var y := lerpf(p.y, q.y, tc)
+				var k := j * n + ii
+				if d <= rad:
+					_H[k] = y
+					if _Z[k] != 1: _Z[k] = 3
+				else:
+					var u := 1.0 - (d - rad) / blend; var w := u * u * (3.0 - 2.0 * u)
+					_H[k] = lerpf(_H[k], y, w)
 
 var _H := PackedFloat32Array()
 var _Z := PackedByteArray()

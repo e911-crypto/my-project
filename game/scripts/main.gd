@@ -19,6 +19,7 @@ var hud: Hud
 var pending: Array = []
 var warehouse: Warehouse
 var maintenance: MaintenanceService
+var faults: FaultSystem
 var args := {}
 
 func _ready() -> void:
@@ -51,6 +52,7 @@ func _ready() -> void:
 	warehouse = Warehouse.new(); warehouse.name = "Warehouse"; add_child(warehouse)
 	maintenance = MaintenanceService.new(); maintenance.name = "Maintenance"; add_child(maintenance)
 	maintenance.setup(warehouse)
+	faults = FaultSystem.new(); faults.name = "Faults"; add_child(faults); faults.setup()
 	if not sv.is_empty(): maintenance.from_dict(sv.maint); G.add_log("Система", "Учёт восстановлен из сохранения", "info")
 	G.day_passed.connect(func(_d): G.save_game())
 	hud = Hud.new(); hud.name = "HUD"; add_child(hud)
@@ -101,7 +103,7 @@ func _spawn_one(s: Dictionary) -> void:
 				vehicles.append(e); e.run.call_deferred()
 			_:
 				var a := AuxVehicle.create(s); add_child(a); vehicles.append(a)
-				a.place(Vector3(168 + _yard_i * 12.0, 0, 186), PI); _yard_i += 1
+				a.place(Vector3(150 + _yard_i * 11.0, 0, 186), PI); _yard_i += 1
 
 var _trace_t := 0.0
 func _physics_process(dt: float) -> void:
@@ -134,10 +136,64 @@ func _auto_shot() -> void:
 
 func _report() -> void:
 	print("== ", G.format_time(), " руда=", int(mining.ore_t), " вскрыша=", int(mining.dumped_t), " рейсов=", dispatcher.trips)
+	if args.has("probe4"):
+		for tr in [["PIT_TOP", "B36", "B36_E"], ["B36_E", "B36", "PIT_TOP"], ["PIT_S", "RJ57", "PIT_BOT"], ["B36", "RJ57", "PIT_BOT"], ["PIT_S", "RJ57", "B36"], ["HJ", "PIT_TOP", "B36"], ["B36", "PIT_TOP", "HJ"]]:
+			var e1: Dictionary = roads.edge_between(tr[0], tr[1]).e; var e2: Dictionary = roads.edge_between(tr[1], tr[2]).e
+			var a := roads._edir(e1, tr[0], true); var d := roads._edir(e2, tr[1], false)
+			print("P4dot ", tr, " arr=", a, " dep=", d, " dot=", snappedf(a.dot(d), 0.01), " node=", Vector2(roads.nodes[tr[1]].pos.x, roads.nodes[tr[1]].pos.z).round(), " e1end=", e1.pts[0] if e1.a == tr[1] else e1.pts[e1.pts.size() - 1], " e2start=", e2.pts[0] if e2.a == tr[1] else e2.pts[e2.pts.size() - 1])
+		roads.strict_only = true; roads.dbg = true
+		print("STRICT ", roads.find_path("PARK", "EX1_Q"))
+		roads.strict_only = false; roads.dbg = false
+		for pr in [["DUMP_IN", "B36_E"], ["DUMP_IN", "EX1_Q"], ["ROM", "B36_E"], ["PARK", "EX1_Q"], ["PARK", "B36_E"], ["B36_E", "EX1_Q"], ["DUMP_IN", "EX1_Q"], ["ROM", "EX1_Q"], ["EX1_Q", "ROM"], ["B36_E", "DUMP_IN"]]:
+			print("P4 ", pr, " new=", roads.find_path(pr[0], pr[1]), " plain=", roads._find_path_plain(pr[0], pr[1]))
+	if args.has("probe3"):
+		for v in vehicles:
+			if v.number == "715" and v is WheeledVehicle:
+				for i in range(maxi(0, v.ri - 6), mini(v.route.size(), v.ri + 6)):
+					var q: Vector3 = v.route[i].p
+					print("R3 ", i, " ", Vector3(q.x, q.y, q.z).round(), " node=", v.route[i].node, " edge=", v.route[i].edge, " h=", snappedf(terrain.height_at(q.x, q.z), 0.1))
+	if args.has("probe5"):
+		for pr in [["B36", "B36_E"], ["B36", "RJ57"]]:
+			var e: Dictionary = roads.edge_between(pr[0], pr[1]).e
+			var off := roads.lane_offset(e)
+			var line := ""
+			for i in range(0, e.pts.size(), 2):
+				var q: Vector3 = e.pts[i]
+				var nxt: Vector3 = e.pts[mini(i + 1, e.pts.size() - 1)]
+				var d := Vector2(nxt.x - q.x, nxt.z - q.z).normalized(); var n := Vector2(-d.y, d.x)
+				var hl := terrain.height_at(q.x + n.x * off, q.z + n.y * off); var hr := terrain.height_at(q.x - n.x * off, q.z - n.y * off)
+				line += " [%d,%d] %.1f/%.1f/%.1f/%.1f" % [int(q.x), int(q.z), q.y, terrain.height_at(q.x, q.z), hl, hr]
+			print("P5 ", pr, line)
+	if args.has("probe2"):
+		var c := Vector2(-607, -293)
+		for dz in range(-12, 13, 2):
+			var ln := "%5d " % dz
+			for dx in range(-12, 13, 2): ln += "%6.1f" % terrain.height_at(c.x + dx, c.y + dz)
+			print("P2 ", ln)
+	if args.has("probe"):
+		for id in mining.faces:
+			var F: Dictionary = mining.faces[id]
+			print("FACE ", id, " level ", F.level, " E ", F.E, " f ", F.f, " s ", F.s)
+			for p in F.uturn + F.wait_route + [F.spot, F.exit_pt]: print("   pt ", Vector2(p.x, p.z).round(), " h=", snappedf(terrain.height_at(p.x, p.z), 0.1))
+			var hd := "   fa/sa "
+			for sa in range(-40, 61, 8): hd += "%6d" % sa
+			print(hd)
+			for fa in range(-50, 31, 8):
+				var ln := "   %4d  " % fa
+				for sa in range(-40, 61, 8):
+					var q: Vector3 = F.E + F.f * fa + F.s * sa; ln += "%6.1f" % terrain.height_at(q.x, q.z)
+				print(ln)
+			for dz in range(0):
+				var line := ""
+				for dx in range(-30, 31, 6):
+					var q: Vector3 = F.spot + Vector3(dx, 0, dz); line += "%6.1f" % terrain.height_at(q.x, q.z)
+				print("   ", line)
 	if maintenance:
 		for c in maintenance.cycles: print("  ТО ", c.to_name, " №", c.board, ": ", c.stage, " ", c.docs)
 		for cat in maintenance.waste: print("  отходы ", cat, " ", maintenance.waste[cat].cur)
 		print("  документов: ", G.docs.docs.size())
+	if faults:
+		for c in faults.cases: print("  ПРОСТОЙ №", c.unit, " ", c.name, " — ", c.status, " ", c.docs)
 	for v in vehicles:
 		var extra := ""
 		if v is WheeledVehicle:

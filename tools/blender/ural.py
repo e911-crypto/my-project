@@ -40,6 +40,7 @@ M = std_mats()
 BLUE = mat("paint_blue", (0.012, 0.13, 0.62), 0.35, clearcoat=0.3)
 BLUE_D = mat("paint_blue_dark", (0.015, 0.1, 0.42), 0.5)
 YEL = mat("paint_stripe_yellow", (0.92, 0.5, 0.0), 0.4)
+CABY = M["yellow"]   # кабина, капот и крылья — жёлтые, как у HD785-7 (по требованию)
 BK, ST, SL, CH, RB, GL = M["black"], M["steel"], M["steel_light"], M["chrome"], M["rubber"], M["glass"]
 ALU = mat("alu_trim", (0.7, 0.71, 0.72), 0.3, 0.9)
 WHT = mat("paint_white", (0.85, 0.86, 0.86), 0.4)
@@ -91,7 +92,7 @@ for sx in (-1, 1):
 box(C, "frame_plate", (0.52, 0.11, 0.01), (0, 1.0, 3.665), WHT, bevel=0.003)
 
 # =============================== КАБИНА ===============================
-cab = profile(C, "cab_shell", [(CB, CY0), (1.50, CY0), (1.50, FD_Y), (CF, FD_Y), (CF, 2.12), (1.62, 2.80), (1.50, CY1), (0.12, CY1), (0.0, 2.80)], 2 * CW, 0, BLUE, bevel=0.06, seg=3)
+cab = profile(C, "cab_shell", [(CB, CY0), (1.50, CY0), (1.50, FD_Y), (CF, FD_Y), (CF, 2.12), (1.62, 2.80), (1.50, CY1), (0.12, CY1), (0.0, 2.80)], 2 * CW, 0, CABY, bevel=0.06, seg=3)
 box(C, "cab_firewall", (2 * HW, FD_Y - CY0, 0.2), (0, (FD_Y + CY0) / 2, 1.61), BK, bevel=0.01)
 box(C, "cab_floor_pan", (2 * CW - 0.1, 0.06, 1.5), (0, CY0 - 0.02, 0.75), BK, bevel=0.01)
 for sx in (-1, 1):
@@ -107,7 +108,7 @@ for sx in (-1, 1):
     for (sz, sy, pz, py) in ((0.012, 1.42, 1.66, 2.06), (0.012, 1.42, 0.62, 2.06), (1.04, 0.012, 1.14, 1.35)):
         box(C, "cab_door_seam", (0.008, sy, sz), (sx * (CW + 0.002), py, pz), BK, bevel=0.0)
     box(C, "cab_door_handle", (0.03, 0.035, 0.16), (sx * (CW + 0.012), 2.02, 0.78), CH, bevel=0.008)
-    box(C, "cab_stripe", (0.006, 0.05, 1.48), (sx * (CW + 0.002), 1.80, 0.86), YEL, bevel=0.0)
+    box(C, "cab_stripe", (0.006, 0.05, 1.48), (sx * (CW + 0.002), 1.80, 0.86), BLUE, bevel=0.0)
     # зеркала на кронштейнах
     tube(C, "cab_mirror_arm", [(sx * CW, 2.25, 1.62), (sx * (CW + 0.28), 2.3, 1.66), (sx * (CW + 0.28), 2.85, 1.66)], 0.016, BK)
     box(C, "cab_mirror", (0.05, 0.36, 0.22), (sx * (CW + 0.3), 2.6, 1.66), BK, bevel=0.015)
@@ -120,21 +121,21 @@ for sx in (-1, 1):
     # поручень у двери
     tube(C, "rails_cab_grab", [(sx * (CW + 0.0), 1.55, 1.69), (sx * (CW + 0.06), 1.6, 1.69), (sx * (CW + 0.06), 2.1, 1.69), (sx * CW, 2.15, 1.69)], 0.014, BK)
 box(C, "cab_glass_rear", (0.9, 0.36, 0.02), (0, 2.45, CB - 0.002), GL, bevel=0.008)
-box(C, "cab_pillar_center", (0.06, 0.6, 0.03), (0, 2.45, CF - 0.04), BLUE, rot=(-wa, 0, 0), bevel=0.01)
+box(C, "cab_pillar_center", (0.06, 0.6, 0.03), (0, 2.45, CF - 0.04), CABY, rot=(-wa, 0, 0), bevel=0.01)
 for sx in (-1, 0, 1):
     box(C, "lights_cab_marker", (0.12, 0.05, 0.06), (sx * 0.42, CY1 + 0.02, 1.35), AM, bevel=0.012)
-box(C, "cab_visor", (2.0, 0.03, 0.18), (0, CY1 - 0.06, 1.55), BLUE, bevel=0.01)
+box(C, "cab_visor", (2.0, 0.03, 0.18), (0, CY1 - 0.06, 1.55), CABY, bevel=0.01)
 # стеклоочистители
 for sx in (-1, 1):
     tube(C, "cab_wiper", [(sx * 0.3, 2.18, CF - 0.03), (sx * 0.62, 2.62, CF - 0.09)], 0.008, BK)
 
 # =============================== КАПОТ, РЕШЁТКА, КРЫЛЬЯ ===============================
-profile(C, "cab_hood", [(CF - 0.02, 1.25), (HZ1, 1.25), (HZ1, 1.94), (HZ1 - 0.12, 2.02), (CF - 0.02, 2.10)], 2 * HW, 0, BLUE, bevel=0.05, seg=3)
+profile(C, "cab_hood", [(CF - 0.02, 1.25), (HZ1, 1.25), (HZ1, 1.94), (HZ1 - 0.12, 2.02), (CF - 0.02, 2.10)], 2 * HW, 0, CABY, bevel=0.05, seg=3)
 box(C, "cab_grille_core", (0.86, 0.56, 0.02), (0, 1.62, HZ1 + 0.003), M["grille"], bevel=0.004)
 for i in range(9):
-    box(C, "cab_grille_bar", (0.045, 0.58, 0.035), (-0.4 + i * 0.1, 1.62, HZ1 + 0.015), BLUE, bevel=0.008)
-box(C, "cab_grille_frame", (0.92, 0.04, 0.04), (0, 1.93, HZ1 + 0.012), BLUE, bevel=0.01)
-box(C, "cab_grille_frame", (0.92, 0.04, 0.04), (0, 1.31, HZ1 + 0.012), BLUE, bevel=0.01)
+    box(C, "cab_grille_bar", (0.045, 0.58, 0.035), (-0.4 + i * 0.1, 1.62, HZ1 + 0.015), CABY, bevel=0.008)
+box(C, "cab_grille_frame", (0.92, 0.04, 0.04), (0, 1.93, HZ1 + 0.012), CABY, bevel=0.01)
+box(C, "cab_grille_frame", (0.92, 0.04, 0.04), (0, 1.31, HZ1 + 0.012), CABY, bevel=0.01)
 box(C, "cab_emblem", (0.12, 0.12, 0.02), (0, 2.0, HZ1 - 0.02), CH, rot=(0, 0, math.pi / 4), bevel=0.01)
 # воздухозаборник с циклоном справа (по фото)
 cyl(C, "cab_air_filter", 0.15, 0.62, (-0.86, FD_Y + 0.31, 1.92), BK, 'y', 24, 0.02)
@@ -142,11 +143,11 @@ cyl(C, "cab_air_cap", 0.12, 0.16, (-0.86, FD_Y + 0.7, 1.92), BK, 'y', 24, 0.03, 
 tube(C, "cab_air_pipe", [(-0.86, FD_Y + 0.3, 2.08), (-0.75, FD_Y + 0.3, 2.3), (-HW + 0.02, FD_Y + 0.25, 2.45)], 0.08, BK, seg=16)
 for sx in (-1, 1):
     fpts = [(1.50, FD_Y), (3.18, FD_Y), (HZ1 + 0.02, FD_Y - 0.12), (HZ1 + 0.04, 0.95)] + arc(FZ, WY, 0.80, 22, 158, 18) + [(1.50, 0.9)]
-    profile(C, "cab_fender", fpts, FD_X - HW + 0.01, sx * (HW + FD_X) / 2, BLUE, bevel=0.035, seg=2)
+    profile(C, "cab_fender", fpts, FD_X - HW + 0.01, sx * (HW + FD_X) / 2, CABY, bevel=0.035, seg=2)
     box(C, "cab_fender_liner", (FD_X - HW - 0.1, 0.02, 0.3), (sx * (HW + FD_X) / 2, FD_Y - 0.6, 1.62), BK, bevel=0.0)
     cyl(C, "lights_fender_turn", 0.05, 0.03, (sx * 0.98, 1.38, HZ1 + 0.05), AM, 'z', 16)
     cyl(C, "lights_fender_side", 0.075, 0.03, (sx * 0.72, 1.40, HZ1 + 0.05), LT, 'z', 20)
-    box(C, "cab_fender_stripe", (0.006, 0.05, 1.3), (sx * (FD_X + 0.003), 1.5, 2.4), YEL, bevel=0.0)
+    box(C, "cab_fender_stripe", (0.006, 0.05, 1.3), (sx * (FD_X + 0.003), 1.5, 2.4), BLUE, bevel=0.0)
 
 # =============================== БАК, АККУМУЛЯТОРЫ, ЯЩИКИ ===============================
 box(C, "frame_fuel_tank", (0.5, 0.48, 0.9), (-0.92, 0.88, -0.05), BK, bevel=0.08, seg=3)

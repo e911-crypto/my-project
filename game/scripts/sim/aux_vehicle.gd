@@ -38,9 +38,9 @@ func _part(name: String, dir: String, f: String, pos: Vector3, parent: Node3D = 
 	parts[name] = n
 	return n
 
-func _wheel(dir: String, f: String, x: float, y: float, z: float) -> void:
+func _wheel(dir: String, f: String, x: float, y: float, z: float, flip = null) -> void:
 	var n := _part("wheel_%s_%s" % [x, z], dir, f, Vector3(x, y, z))
-	if x < 0.0: n.rotation.y = PI   # наружная сторона колеса — наружу
+	if (x < 0.0 if flip == null else flip): n.rotation.y = PI   # наружная сторона колеса — наружу
 
 func _col(size: Vector3, pos: Vector3) -> void:
 	var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = size; c.shape = b; c.position = pos; add_child(c)
@@ -84,6 +84,32 @@ static func create(s: Dictionary) -> AuxVehicle:
 			for x in [-0.72, 0.72]:
 				for z in [1.60, -0.95]: v._wheel("uaz", "uaz_wheel.glb", x, 0.36, z)
 			v._col(Vector3(1.96, 2.0, 5.1), Vector3(0, 1.05, 0))
+		"kamaz_bus":
+			v._part("body", "kamaz_bus", "kamaz_bus_body.glb", Vector3.ZERO)
+			v._part("door", "kamaz_bus", "kamaz_bus_door.glb", Vector3(-1.25, 1.45, 1.695))
+			for x in [-1.005, 1.005]:
+				for z in [2.90, -0.79, -2.11]: v._wheel("kamaz_bus", "kamaz_bus_wheel.glb", x, 0.61, z)
+			v._col(Vector3(2.5, 3.4, 8.5), Vector3(0, 1.7, 0))
+		"paz":
+			v._part("body", "paz", "paz_body.glb", Vector3.ZERO)
+			v._part("door_front", "paz", "paz_door_front.glb", Vector3(-1.25, 0.40, 3.115))
+			v._part("door_rear", "paz", "paz_door_rear.glb", Vector3(-1.25, 0.40, -2.355))
+			for x in [-0.97, 0.97]: v._wheel("paz", "paz_wheel.glb", x, 0.405, 1.85)
+			for x in [-0.985, 0.985]: v._wheel("paz", "paz_wheel.glb", x, 0.405, -1.75)
+			v._wheel("paz", "paz_wheel.glb", 0.705, 0.405, -1.75, true); v._wheel("paz", "paz_wheel.glb", -0.705, 0.405, -1.75, false)
+			v._col(Vector3(2.5, 2.9, 7.0), Vector3(0, 1.45, 0))
+		"hilux", "l200", "patriot":
+			var k: String = s.kind
+			var W: Array = {"hilux": [0.772, 0.388, 1.5425, -1.5425], "l200": [0.76, 0.3745, 1.5, -1.5], "patriot": [0.80, 0.3745, 1.38, -1.38]}[k]
+			var D: Array = {"hilux": [[0.927, 0.918, 1.035], [-0.927, 0.918, 1.035], [0.927, 0.925, -0.015], [-0.927, 0.925, -0.015], [0, 1.301, 1.29], [0, 0.665, -2.775]],
+				"l200": [[0.907, 0.897, 0.995], [-0.907, 0.897, 0.995], [0.907, 0.897, -0.025], [-0.907, 0.897, -0.025], [0, 1.275, 1.25], [0, 0.66, -2.805]],
+				"patriot": [[0.90, 0.945, 0.785], [-0.90, 0.945, 0.785], [0.90, 0.95, -0.265], [-0.90, 0.95, -0.265], [0, 1.315, 1.03], [-0.74, 1.0, -2.19]]}[k]
+			v._part("body", k, "%s_body.glb" % k, Vector3.ZERO)
+			var names := ["door_fl", "door_fr", "door_rl", "door_rr", "hood", "tailgate"]
+			for i in 6: v._part(names[i], k, "%s_%s.glb" % [k, names[i]], Vector3(D[i][0], D[i][1], D[i][2]))
+			for x in [-W[0], W[0]]:
+				for z in [W[2], W[3]]: v._wheel(k, "%s_wheel.glb" % k, x, W[1], z)
+			v._col(Vector3(1.9, 1.8, 5.3), Vector3(0, 0.95, 0))
 		"grader":
 			var c: String = s.get("color", "yellow")
 			v._part("rear", "sdm25", "sdm25_rear_%s.glb" % c, Vector3.ZERO)

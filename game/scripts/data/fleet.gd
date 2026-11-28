@@ -22,6 +22,11 @@ const LIST := [
 	{"number": "ПРМ", "kind": "ural_prm", "model": "УРАЛ ПРМ с КМУ", "base": "RMB_YARD"},
 	{"number": "УАЗ-1", "kind": "uaz", "model": "УАЗ Фермер", "base": "RMB_YARD"},
 	{"number": "УАЗ-2", "kind": "uaz", "model": "УАЗ Фермер", "base": "RMB_YARD"},
+	{"number": "В-1", "kind": "kamaz_bus", "model": "Вахтовый автобус КАМАЗ-43118 (НефАЗ-4208)", "base": "RMB_YARD"},
+	{"number": "В-2", "kind": "paz", "model": "Автобус ПАЗ-32053 (белый)", "base": "RMB_YARD"},
+	{"number": "С-1", "kind": "hilux", "model": "Toyota Hilux (белый)", "base": "RMB_YARD", "assigned": "Директор проекта"},
+	{"number": "С-2", "kind": "l200", "model": "Mitsubishi L200 (чёрный)", "base": "RMB_YARD", "assigned": "Главный механик"},
+	{"number": "С-3", "kind": "patriot", "model": "УАЗ Патриот (белый)", "base": "RMB_YARD", "assigned": "Горный мастер"},
 	{"number": "121", "kind": "grader", "model": "Автогрейдер СДМ-25", "color": "yellow", "base": "RMB_YARD"},
 	{"number": "128", "kind": "grader", "model": "Автогрейдер СДМ-25", "color": "orange", "base": "RMB_YARD"},
 ]
@@ -32,6 +37,11 @@ const KIND_SPEC := {
 	"dozer": {"max_speed": 2.8, "fuel_cap": 625.0, "fuel_rate": 45.0, "priority": 2, "name": "Бульдозер"},
 	"loader": {"max_speed": 6.0, "fuel_cap": 250.0, "fuel_rate": 16.0, "priority": 2, "name": "Фронтальный погрузчик"},
 	"ural_prm": {"max_speed": 13.0, "fuel_cap": 300.0, "fuel_rate": 12.0, "priority": 2, "name": "Передвижная ремонтная мастерская"},
+	"kamaz_bus": {"max_speed": 16.0, "fuel_cap": 350.0, "fuel_rate": 14.0, "priority": 3, "name": "Вахтовый автобус"},
+	"paz": {"max_speed": 16.0, "fuel_cap": 105.0, "fuel_rate": 9.0, "priority": 3, "name": "Автобус"},
+	"hilux": {"max_speed": 18.0, "fuel_cap": 80.0, "fuel_rate": 4.0, "priority": 1, "name": "Служебный автомобиль"},
+	"l200": {"max_speed": 18.0, "fuel_cap": 75.0, "fuel_rate": 4.0, "priority": 1, "name": "Служебный автомобиль"},
+	"patriot": {"max_speed": 16.0, "fuel_cap": 72.0, "fuel_rate": 4.5, "priority": 1, "name": "Автомобиль горного мастера"},
 	"grader": {"max_speed": 8.0, "fuel_cap": 400.0, "fuel_rate": 18.0, "priority": 2, "name": "Автогрейдер"},
 	"uaz": {"max_speed": 16.0, "fuel_cap": 80.0, "fuel_rate": 4.0, "priority": 1, "name": "Служебный автомобиль"},
 }

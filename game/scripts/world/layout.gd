@@ -54,7 +54,7 @@ static func _arc_pts(e: float, y: float, th0: float, th1: float, n: int) -> Arra
 # Локальная система забоя: f — направление на забой, s — сторона установки самосвала.
 # Узел очереди Q находится на f = −33 от места погрузки S; экскаватор E сбоку от S.
 const B36_T := 3.0 / 8.0
-const E2_E := 0.765
+const E2_E := 0.83   # горизонт −36: дорога и забой №2 у борта, вне коридора спирального съезда (разнос ≥ 25 м)
 
 static func _face_from_queue(q: Vector3, f: Vector3) -> Dictionary:
 	var s := Vector3(-f.z, 0, f.x)
@@ -64,7 +64,7 @@ static func _face_from_queue(q: Vector3, f: Vector3) -> Dictionary:
 
 static func faces() -> Dictionary:
 	var b36_th := -B36_T * SPAN
-	var eq_th := b36_th - 0.2
+	var eq_th := b36_th - 0.45   # забой №2 — дальше от спирального съезда (не пересекается с его выемкой)
 	var q2 := pit_pt(E2_E, eq_th)
 	var f2 := Vector3(PIT.rx * sin(eq_th), 0, -PIT.rz * cos(eq_th)).normalized()
 	var q1 := Vector3(-470, 0, -150)
@@ -72,7 +72,7 @@ static func faces() -> Dictionary:
 	var ex1 := _face_from_queue(q1, f1)
 	ex1.merge({"id": "EX1", "name": "Забой №1 (руда, дно карьера, гор. −96)", "material": "ore", "queue_node": "EX1_Q", "level": -depth(), "pad": [-50.0, 24.0, -16.0, 40.0]})
 	var ex2 := _face_from_queue(q2, f2)
-	ex2.merge({"id": "EX2", "name": "Забой №2 (вскрыша, гор. −36)", "material": "overburden", "queue_node": "B36_E", "level": -36.0, "pad": [-50.0, 26.0, -10.0, 46.0]})
+	ex2.merge({"id": "EX2", "name": "Забой №2 (вскрыша, гор. −36)", "material": "overburden", "queue_node": "B36_E", "level": -36.0, "pad": [-50.0, 26.0, -4.0, 46.0]})
 	return {"EX1": ex1, "EX2": ex2}
 
 static func face_local(F: Dictionary, fa: float, sa: float, origin = null) -> Vector3:
@@ -105,7 +105,7 @@ static func nodes() -> Dictionary:
 ## [a, b, ширина, тип, промежуточные точки]
 static func edges() -> Array:
 	var b36_th := -B36_T * SPAN
-	var eq_th := b36_th - 0.2
+	var eq_th := b36_th - 0.45   # забой №2 — дальше от спирального съезда (не пересекается с его выемкой)
 	return [
 		["PIT_TOP", "B36", 24.0, "haul", _ramp_pts(0.015, B36_T, 40)],
 		["B36", "RJ57", 24.0, "haul", _ramp_pts(B36_T, R2_T, 30)],
@@ -118,6 +118,7 @@ static func edges() -> Array:
 		["S_J", "PARK", 16.0, "service", [Vector3(-80, 0, 165)]],
 		["PIT_TOP", "HJ", 24.0, "haul", [Vector3(60, 0, -140)]],
 		["HJ", "DUMP_J", 24.0, "haul", [Vector3(125, 0, -270)]],
+		["PIT_TOP", "DUMP_J", 24.0, "haul", [Vector3(40, 0, -150), Vector3(85, 0, -185), Vector3(115, 0, -260), Vector3(112, 0, -380)]],   # прямой выезд из карьера на отвал (без разворота на развилке HJ)
 		["DUMP_J", "DUMP_IN", 24.0, "haul", [Vector3(-60, 0, -510)]],
 		["HJ", "ORE_J", 24.0, "haul", []],
 		["ORE_J", "ROM", 24.0, "haul", []],
