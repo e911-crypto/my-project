@@ -69,10 +69,16 @@ def section(z):
     return half + left
 ZS = [ZB, ZB + 0.03, ZB + 0.09, 0.5, 1.0, 1.5, 1.85, 1.92, 1.97, 2.0] + [2.03 + 0.42 * i / 14 for i in range(15)]
 
+def SH(z, y):
+    """Завал передка назад: нос «буханки» наклонён (z смещается назад с высотой)."""
+    r = min(1.0, max(0.0, (z - 2.0) / (ZF - 2.0)))
+    return z - r * max(0.0, y - 0.62) * 0.15
+RAKE = math.atan(0.15)
+
 C = collection("uaz_body")
 def closed_loft(coll, name, zs, secf, material):
     bm = bmesh.new()
-    rows = [[bm.verts.new(B(x, y, z)) for (x, y) in secf(z)] for z in zs]
+    rows = [[bm.verts.new(B(x, y, SH(z, y))) for (x, y) in secf(z)] for z in zs]
     n = len(rows[0])
     for a, b in zip(rows[:-1], rows[1:]):
         for i in range(n):
@@ -149,7 +155,7 @@ def wind_rows(sgn):
     for z in [2.05 + (2.32 - 2.05) * i / 6 for i in range(7)]:
         w, wt, yt, yb, rt, belt = sec_params(z)
         hx = wt - rt - 0.02
-        rows.append([(sgn * (0.025 + (hx - 0.025) * j / 4), yt + 0.006 + 0.016 * (1 - (0.025 + (hx - 0.025) * j / 4) / max(hx, 0.01)) * 0.0, z) for j in range(5)])
+        rows.append([(sgn * (0.025 + (hx - 0.025) * j / 4), yt + 0.006, SH(z, yt)) for j in range(5)])
     return rows
 for sg in (-1, 1):
     loft(C, "cab_glass_windshield", wind_rows(sg), GL, thickness=0.01, smooth=60)
@@ -158,7 +164,7 @@ w, wt, yt, yb, rt, belt = sec_params(1.98)
 box(C, "cab_visor", (2 * (wt - 0.04), 0.025, 0.12), (0, yt + 0.025, 1.99), PAINT, bevel=0.01)
 for sx in (-1, 1):
     zz0, zz1 = 2.31, 2.12
-    tube(C, "cab_wiper", [(sx * 0.12, lerp_tab(YT, zz0) + 0.02, zz0), (sx * 0.55, lerp_tab(YT, zz1) + 0.02, zz1)], 0.007, BK, seg=6)
+    tube(C, "cab_wiper", [(sx * 0.12, lerp_tab(YT, zz0) + 0.02, SH(zz0, lerp_tab(YT, zz0))), (sx * 0.55, lerp_tab(YT, zz1) + 0.02, SH(zz1, lerp_tab(YT, zz1)))], 0.007, BK, seg=6)
 
 # нос: фары, поворотники, решётка, лючок радиатора
 def nose_z(x):
@@ -166,17 +172,17 @@ def nose_z(x):
     return ZF if abs(x) <= c else ZF - RP + math.sqrt(max(0.0, RP * RP - (abs(x) - c) ** 2))
 for sx in (-1, 1):
     zf = nose_z(0.62)
-    cyl(C, "lights_head_bezel", 0.105, 0.06, (sx * 0.62, 1.0, zf), CH, 'z', 28, 0.01)
-    cyl(C, "lights_head", 0.088, 0.03, (sx * 0.62, 1.0, zf + 0.025), LT, 'z', 28)
+    cyl(C, "lights_head_bezel", 0.105, 0.06, (sx * 0.62, 1.0, SH(zf, 1.0)), CH, 'z', 28, 0.01, rot=(-RAKE, 0, 0))
+    cyl(C, "lights_head", 0.088, 0.03, (sx * 0.62, 1.0, SH(zf, 1.0) + 0.025), LT, 'z', 28, rot=(-RAKE, 0, 0))
     zt = nose_z(0.64)
-    cyl(C, "lights_turn", 0.05, 0.05, (sx * 0.64, 0.79, zt), CH, 'z', 20, 0.006)
-    cyl(C, "lights_turn_lens", 0.04, 0.02, (sx * 0.64, 0.79, zt + 0.02), AM, 'z', 20)
-    cyl(C, "lights_fog", 0.035, 0.03, (sx * 0.75, 0.66, nose_z(0.75)), LT, 'z', 16)
-box(C, "cab_grille_frame", (0.84, 0.36, 0.02), (0, 0.79, ZF + 0.004), BK, bevel=0.008, taper=(1.12, 1.0))
-box(C, "cab_grille_mesh", (0.76, 0.3, 0.02), (0, 0.79, ZF + 0.01), M["grille"], bevel=0.0, taper=(1.12, 1.0))
-box(C, "cab_radiator_flap", (0.5, 0.13, 0.02), (0, 1.1, ZF - 0.005), PAINT, bevel=0.01)
-box(C, "cab_radiator_flap_gap", (0.52, 0.006, 0.02), (0, 1.03, ZF), BK, bevel=0.0)
-box(C, "cab_emblem", (0.12, 0.03, 0.015), (0, 1.19, ZF - 0.005), CH, bevel=0.006)
+    cyl(C, "lights_turn", 0.05, 0.05, (sx * 0.64, 0.79, SH(zt, 0.79)), CH, 'z', 20, 0.006)
+    cyl(C, "lights_turn_lens", 0.04, 0.02, (sx * 0.64, 0.79, SH(zt, 0.79) + 0.02), AM, 'z', 20)
+    cyl(C, "lights_fog", 0.035, 0.03, (sx * 0.75, 0.66, SH(nose_z(0.75), 0.66)), LT, 'z', 16)
+box(C, "cab_grille_frame", (0.84, 0.36, 0.02), (0, 0.79, SH(ZF, 0.79) + 0.004), BK, bevel=0.008, taper=(1.12, 1.0), rot=(-RAKE, 0, 0))
+box(C, "cab_grille_mesh", (0.76, 0.3, 0.02), (0, 0.79, SH(ZF, 0.79) + 0.01), M["grille"], bevel=0.0, taper=(1.12, 1.0), rot=(-RAKE, 0, 0))
+box(C, "cab_radiator_flap", (0.5, 0.13, 0.02), (0, 1.1, SH(ZF, 1.1) - 0.005), PAINT, bevel=0.01, rot=(-RAKE, 0, 0))
+box(C, "cab_radiator_flap_gap", (0.52, 0.006, 0.02), (0, 1.03, SH(ZF, 1.03)), BK, bevel=0.0, rot=(-RAKE, 0, 0))
+box(C, "cab_emblem", (0.12, 0.03, 0.015), (0, 1.19, SH(ZF, 1.19) - 0.005), CH, bevel=0.006)
 # задняя стенка: окно
 box(C, "cab_window_frame", (0.9, 0.36, 0.012), (0, 1.66, ZB - 0.002), BK, bevel=0.01)
 box(C, "cab_glass_rear", (0.84, 0.3, 0.012), (0, 1.66, ZB - 0.007), GL, bevel=0.006)

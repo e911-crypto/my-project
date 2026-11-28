@@ -32,7 +32,7 @@ func _ready() -> void:
 	l_money = _lbl(top, Color(0.37, 0.83, 0.55)); l_weather = _lbl(top, Color.WHITE); l_prod = _lbl(top, Color(0.85, 0.85, 0.85))
 	# вкладки внизу
 	var bar := HBoxContainer.new(); bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); bar.position = Vector2(10, -48); bar.anchor_top = 1.0; bar.anchor_bottom = 1.0; bar.offset_top = -48; root.add_child(bar)
-	for t in [["disp", "🚛 Диспетчерская"], ["prod", "⛏ Производство"], ["fin", "₸ Финансы"], ["shifts", "👷 Смены"], ["sched", "📅 График ТО"], ["log", "📋 Журнал"]]:
+	for t in [["disp", "🚛 Диспетчерская"], ["prod", "⛏ Производство"], ["fin", "₸ Финансы"], ["shifts", "👷 Смены"], ["sched", "📅 График ТО"], ["store", "📦 Склад и ТО"], ["docs", "📄 Документы"], ["log", "📋 Журнал"]]:
 		var b := Button.new(); b.text = t[1]; b.focus_mode = Control.FOCUS_NONE; b.pressed.connect(_open.bind(t[0])); bar.add_child(b)
 	panel = PanelContainer.new(); panel.add_theme_stylebox_override("panel", _sb(Color(0.07, 0.09, 0.12, 0.93)))
 	panel.anchor_top = 1.0; panel.anchor_bottom = 1.0; panel.offset_top = -470; panel.offset_bottom = -56; panel.offset_left = 10; panel.offset_right = 760; panel.visible = false; root.add_child(panel)
@@ -130,6 +130,27 @@ func _render() -> void:
 			t += "Дневная смена 08:00–19:30 — бригада [b]%s[/b]\nНочная смена 20:00–07:30 — бригада [b]%s[/b]\nПересменки: 07:30–08:00 и 19:30–20:00\n\n" % [dc, G.other_crew(dc)]
 			t += "Ближайшая «горбатая» (смена чередования): [b]%s[/b]\n" % G.next_hump_text()
 			t += "15-го числа: 08:00–14:00 работает бывшая дневная бригада, с 14:00 — бывшая ночная (уже дневная), с 20:00 бывшая дневная выходит в ночь.\n"
+		"docview": return
+		"store":
+			var ms: MaintenanceService = w.maintenance
+			t = "[b][color=#f4b400]Склад ТМЦ и ГСМ · ТО[/color][/b]  (нормативы — из графика ТО пользователя)\n\n[b]Циклы ТО[/b]\n"
+			for c in ms.cycles.slice(maxi(0, ms.cycles.size() - 10)):
+				var links := []
+				for k in c.docs: links.append("[url=doc:%s]%s[/url]" % [c.docs[k], c.docs[k]])
+				t += "%s №%s (%02d.12): [color=#8ee0b0]%s[/color] · %s\n" % [c.to_name, c.board, c.day, c.stage, " ".join(links)]
+			var th: Array = ms.threatened()
+			if not th.is_empty(): t += "\n[color=#ff8a8a][b]Под угрозой срыва (7 дней):[/b][/color]\n" + "\n".join(th) + "\n"
+			t += "\n[b]Отходы[/b]\n"
+			for cat in ms.waste: var wd: Dictionary = ms.waste[cat]; t += "%s: %s %s / %s\n" % [wd.title, MaintenanceService._fmt(wd.cur), wd.unit, MaintenanceService._fmt(wd.cap)]
+			t += "\n[b]Остатки[/b]\n[table=8][cell][b]Кат. №[/b] [/cell][cell][b]Наименование[/b] [/cell][cell][b]Ед.[/b] [/cell][cell][b]Склад[/b] [/cell][cell][b]Резерв[/b] [/cell][cell][b]Доступно[/b] [/cell][cell][b]РМУ[/b] [/cell][cell][b]Списано[/b][/cell]"
+			for key in G.inv.items:
+				var it: Dictionary = G.inv.items[key]; var h: String = G.inv.home(key)
+				t += "[cell]%s [/cell][cell]%s [/cell][cell]%s [/cell][cell]%s [/cell][cell]%s [/cell][cell]%s [/cell][cell]%s [/cell][cell]%s[/cell]" % [it.cat, str(it.name).substr(0, 34), it.unit, MaintenanceService._fmt(G.inv.qty(h, key)), MaintenanceService._fmt(G.inv.reserved.get(key, 0.0)), MaintenanceService._fmt(G.inv.available(key)), MaintenanceService._fmt(G.inv.qty("rmu", key)), MaintenanceService._fmt(G.inv.totals[key].wo)]
+			t += "[/table]"
+		"docs":
+			t = "[b][color=#f4b400]Архив документов[/color][/b] · всего %d\n\n" % G.docs.docs.size()
+			var D: Array = G.docs.docs.slice(maxi(0, G.docs.docs.size() - 40)); D.reverse()
+			for d in D: t += "[url=doc:%s]%s[/url] · %s · %s%s\n" % [d.no, d.no, d.title, d.t, (" · №" + d.unit) if d.unit != "" else ""]
 		"log":
 			t = "[b][color=#f4b400]Журнал событий[/color][/b]\n\n"
 			var L: Array = G.log_entries.slice(maxi(0, G.log_entries.size() - 60)); L.reverse()
@@ -137,6 +158,11 @@ func _render() -> void:
 	panel_text.text = t
 
 func _on_meta(meta) -> void:
+	if str(meta).begins_with("doc:"):
+		var no := str(meta).substr(4)
+		for d in G.docs.docs:
+			if d.no == no: tab = "docview"; panel_text.text = "[url=back]← к списку[/url]\n\n" + G.docs.render(d); return
+	if str(meta) == "back": tab = "docs"; _render(); return
 	for v in G.world.vehicles:
 		if v.number == str(meta): select(v); G.world.rig.follow = v; G.world.rig.dist = 45.0
 

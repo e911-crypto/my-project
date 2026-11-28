@@ -21,7 +21,7 @@ static func create(s: Dictionary) -> HaulTruck:
 	t.max_steer = 0.5
 	t.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; t.center_of_mass = Vector3(0, 2.0, 0.3)
 	# коллизии: шасси и кузов (в опущенном положении)
-	var c1 := CollisionShape3D.new(); var b1 := BoxShape3D.new(); b1.size = Vector3(2.6, 2.2, 8.6); c1.shape = b1; c1.position = Vector3(0, 2.0, 0.6); t.add_child(c1)
+	var c1 := CollisionShape3D.new(); var b1 := BoxShape3D.new(); b1.size = Vector3(2.6, 1.8, 8.0); c1.shape = b1; c1.position = Vector3(0, 2.45, 0.6); t.add_child(c1)
 	var c2 := CollisionShape3D.new(); var b2 := BoxShape3D.new(); b2.size = Vector3(5.48, 1.9, 7.2); c2.shape = b2; c2.position = Vector3(0, 3.4, -1.85); t.add_child(c2)
 	var c3 := CollisionShape3D.new(); var b3 := BoxShape3D.new(); b3.size = Vector3(5.9, 0.4, 2.6); c3.shape = b3; c3.position = Vector3(0.2, 3.0, 3.18); t.add_child(c3)
 	var c4 := CollisionShape3D.new(); var b4 := BoxShape3D.new(); b4.size = Vector3(5.48, 0.3, 2.6); c4.shape = b4; c4.position = Vector3(0, 4.92, 3.2); t.add_child(c4)
@@ -85,13 +85,22 @@ func run() -> void:
 		if fault:
 			status = "broken"; status_text = "Неисправность: " + fault.name
 			await wait_until(func(): return fault == null); continue
+		if service and load_t <= 1.0:
+			status = "service"; status_text = "Следует на ТО (пост РМУ)"
+			if at_park: at_park = false; G.world.parking.release(self)
+			await drive("RMB_YARD", [G.world.warehouse.bay])
+			at_service = true; status_text = "Техническое обслуживание (РМУ)"
+			await wait_until(func(): return not service)
+			at_service = false; node_id = "RMB_YARD"
+			continue
 		if load_t > 1.0:
 			await _dump_load(); continue
 		if fuel < fuel_cap * 0.22:
 			await _refuel(); continue
 		if at_park or node_id == "PARK":
 			status = "idle"; status_text = "Ожидание разрешения на выезд"
-			await wait_until(func(): return G.world.dispatcher.can_depart(self))
+			await wait_until(func(): return G.world.dispatcher.can_depart(self) or service)
+			if service: continue
 			at_park = false; G.world.parking.release(self)
 			var p := global_position
 			await drive_points([p + fwd() * 9.0, Vector3(p.x + (40.0 - p.x) * 0.3, 0, 140)], false, 3.0)

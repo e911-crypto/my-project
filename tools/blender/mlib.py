@@ -209,11 +209,47 @@ def bake_ao_and_dirt(coll, samples=24, dirt_height=1.6, dirt=(0.62, 0.52, 0.4), 
             col = [ao * (1 - k + k * dirt[j]) for j in range(3)]
             ca.data[i].color = (*col, 1.0)
 
+def _g(v):
+    """Blender → Godot: (x, y, z)_G = (x, z, −y)_B"""
+    return (v[0], v[2], -v[1])
+
+def write_parts(objs, path):
+    """Габариты и выборка вершин каждой детали (для стенда проверки в игре) — в координатах Godot."""
+    import json
+    parts = []
+    for o in objs:
+        if o.type != 'MESH' or not o.data.vertices: continue
+        bb = [_g(c) for c in o.bound_box]
+        lo = [min(c[i] for c in bb) for i in range(3)]; hi = [max(c[i] for c in bb) for i in range(3)]
+        M = o.matrix_world
+        # базис Godot: столбцы = образы осей Godot X, Y, Z (Blender X, Z, −Y)
+        cx = _g(M.to_3x3() @ Vector((1, 0, 0))); cy = _g(M.to_3x3() @ Vector((0, 0, 1))); cz = _g(M.to_3x3() @ Vector((0, -1, 0)))
+        org = _g(M.translation)
+        vs = o.data.vertices; step = max(1, len(vs) // 300)
+        pts = []
+        for i in range(0, len(vs), step):
+            w = _g(M @ vs[i].co); pts += [round(w[0], 4), round(w[1], 4), round(w[2], 4)]
+        parts.append({"name": o.name, "local": [round(x, 4) for x in lo + [hi[i] - lo[i] for i in range(3)]],
+                      "xf": [round(x, 5) for x in list(cx) + list(cy) + list(cz) + list(org)], "pts": pts})
+    with open(path, "w") as f: json.dump(parts, f)
+
 def export_glb(coll, path):
+    """Экспорт: детали склеиваются в одну сетку по материалам ещё в Blender (быстрая загрузка в игре);
+    габариты деталей — в соседнем файле <имя>.glb.parts.json."""
+    objs = [o for o in coll.objects if o.type == 'MESH']
+    write_parts(objs, path + ".parts.json")
     bpy.ops.object.select_all(action='DESELECT')
-    for o in coll.objects: o.select_set(True)
+    dup = []
+    for o in objs:
+        d = o.copy(); d.data = o.data.copy(); bpy.context.scene.collection.objects.link(d); dup.append(d)
+    for d in dup: d.select_set(True)
+    bpy.context.view_layer.objects.active = dup[0]
+    if len(dup) > 1: bpy.ops.object.join()
+    merged = bpy.context.view_layer.objects.active; merged.name = "merged"
+    bpy.ops.object.select_all(action='DESELECT'); merged.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format='GLB', export_apply=True,
                               export_vertex_color='ACTIVE', export_normals=True, export_materials='EXPORT', export_yup=True)
+    bpy.data.objects.remove(merged, do_unlink=True)
 
 def use_vertex_colors_in_materials():
     """Для превью: цвет вершин (затенение, пыль) умножается на цвет материала — как в Godot."""

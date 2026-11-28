@@ -35,7 +35,38 @@ static func _material(m: Material) -> Material:
 	_mat_cache[m] = out
 	return out
 
+## Быстрый путь: модель уже склеена в Blender, габариты деталей — в <имя>.glb.parts.json
+static func _build_fast(path: String, ps: PackedScene) -> Dictionary:
+	var root: Node3D = ps.instantiate()
+	var am := ArrayMesh.new(); var k := 0
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var xf: Transform3D = _rel_xform(root, mi)
+		var mesh: Mesh = mi.mesh
+		for sidx in mesh.get_surface_count():
+			var arr := mesh.surface_get_arrays(sidx)
+			if xf != Transform3D.IDENTITY:
+				var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+				var nb := xf.basis.inverse().transposed()
+				for q in v.size(): v[q] = xf * v[q]; n[q] = (nb * n[q]).normalized()
+				arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n
+			arr[Mesh.ARRAY_TANGENT] = null
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			am.surface_set_material(k, _material(mi.get_active_material(sidx))); k += 1
+	root.free()
+	var boxes := []
+	var raw = JSON.parse_string(FileAccess.get_file_as_string(path + ".parts.json"))
+	for p in raw:
+		var l: Array = p.local; var x: Array = p.xf
+		var loc := AABB(Vector3(l[0], l[1], l[2]), Vector3(l[3], l[4], l[5]))
+		var bxf := Transform3D(Basis(Vector3(x[0], x[1], x[2]), Vector3(x[3], x[4], x[5]), Vector3(x[6], x[7], x[8])), Vector3(x[9], x[10], x[11]))
+		var pts := PackedVector3Array(); var f: Array = p.pts
+		for q in range(0, f.size(), 3): pts.append(Vector3(f[q], f[q + 1], f[q + 2]))
+		boxes.append({"aabb": bxf * loc, "local": loc, "xf": bxf, "tag": _tag(p.name), "pts": pts})
+	return {"mesh": am, "boxes": boxes}
+
 static func _build(path: String) -> Dictionary:
+	if FileAccess.file_exists(path + ".parts.json") and ResourceLoader.exists(path):
+		return _build_fast(path, load(path))
 	var ps: PackedScene = load(path)
 	if ps == null:
 		push_error("Нет модели: " + path)

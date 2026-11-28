@@ -55,7 +55,7 @@ static func create(s: Dictionary) -> Excavator:
 		HydCyl.new(e.upper, Vector3(-0.85, 0.75, 2.4), e.boom, Vector3(-0.55, 1.6, 3.4), 0.21),
 		HydCyl.new(e.upper, Vector3(0.25, 0.75, 2.4), e.boom, Vector3(0.55, 1.6, 3.4), 0.21),
 		HydCyl.new(e.boom, Vector3(0, 3.25, 3.7), e.stick, Vector3(0, 0.85, -1.0), 0.2),
-		HydCyl.new(e.stick, Vector3(0, 0.75, -0.55), e.bucket, Vector3(0, 0.35, 0.6), 0.16),
+		HydCyl.new(e.stick, Vector3(0, -0.1, 0.98), e.bucket, Vector3(0, 0.35, 0.6), 0.16),
 	]
 	e.set_pose(-0.15, 0.35, 0.5)
 	return e

@@ -23,6 +23,8 @@ var engine_hours := 0.0
 var odometer := 0.0
 var health := {"engine": 1.0, "hydraulics": 1.0, "tires": 1.0, "transmission": 1.0, "brakes": 1.0, "suspension": 1.0}
 var fault = null
+var service := false      # вызов на пост ТО (РМУ)
+var at_service := false
 var load_t := 0.0
 var capacity := 0.0
 var load_type := ""
@@ -191,7 +193,7 @@ func _apply_drive(target: float, v: float, dt: float) -> void:
 		# на подвеске заставляет её медленно «шагать» на заторможенных колёсах)
 		var all_contact := true
 		for w in wheels: if not w.is_in_contact(): all_contact = false
-		if all_contact and linear_velocity.length() < 0.8: _park_t += dt
+		if all_contact and is_arrived and linear_velocity.length() < 0.8: _park_t += dt   # только на конечной точке, не в пробке
 		else: _park_t = 0.0
 		if _park_t > 2.0 and not freeze:
 			freeze_mode = RigidBody3D.FREEZE_MODE_STATIC; freeze = true

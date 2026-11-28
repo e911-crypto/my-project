@@ -160,7 +160,7 @@ for z in (-0.55, 0.05):
 cyl(C, "frame_air_tank", 0.12, 0.9, (0.68, 0.72, -0.25), ST, 'z', 18)
 
 # =============================== КУНГ ===============================
-kung = profile(C, "body_kung", [(KB, KY0), (KF, KY0), (KF, 3.0), (KF - 0.35, KY1), (KB, KY1)], 2 * KW, 0, BLUE, bevel=0.05, seg=3)
+kung = profile(C, "body_kung", [(KB, KY0), (KF, KY0), (KF, 3.12), (KF - 0.28, KY1), (KB, KY1)], 2 * KW, 0, BLUE, bevel=0.05, seg=3)
 for sx in (-1, 1):
     box(C, "frame_subframe", (0.12, KY0 - FR_Y1 + 0.02, REAR - KF), (sx * FR_X, (KY0 + FR_Y1) / 2, (REAR + KF) / 2), BK, bevel=0.01)
 for z in (-0.4, -1.2, -2.0, -2.75, -3.5):
@@ -168,17 +168,17 @@ for z in (-0.4, -1.2, -2.0, -2.75, -3.5):
 # отделка: алюминиевые уголки по рёбрам, нижняя жёлтая полоса
 for sx in (-1, 1):
     for z in (KB, KF):
-        box(C, "body_trim_corner", (0.05, (KY1 if z == KB else 3.0) - KY0, 0.05), (sx * KW, ((KY1 if z == KB else 3.0) + KY0) / 2, z), ALU, bevel=0.01)
-    box(C, "body_trim_top", (0.05, 0.05, KF - 0.35 - KB), (sx * KW, KY1, (KB + KF - 0.35) / 2), ALU, bevel=0.01)
+        box(C, "body_trim_corner", (0.05, (KY1 if z == KB else 3.12) - KY0, 0.05), (sx * KW, ((KY1 if z == KB else 3.12) + KY0) / 2, z), ALU, bevel=0.01)
+    box(C, "body_trim_top", (0.05, 0.05, KF - 0.28 - KB), (sx * KW, KY1, (KB + KF - 0.28) / 2), ALU, bevel=0.01)
     box(C, "body_trim_bottom", (0.04, 0.12, KF - KB), (sx * (KW + 0.01), KY0 + 0.1, (KB + KF) / 2), ALU, bevel=0.01)
     box(C, "body_stripe", (0.006, 0.06, KF - KB - 0.1), (sx * (KW + 0.032), KY0 + 0.24, (KB + KF) / 2), YEL, bevel=0.0)
 # левый борт: дверь с окном + окно
 DZ0, DZ1 = -0.98, -0.28
-box(C, "body_door", (0.03, 1.78, DZ1 - DZ0), (KW + 0.005, KY0 + 0.15 + 0.89, (DZ0 + DZ1) / 2), BLUE, bevel=0.01)
-for (sy, sz, py, pz) in ((1.84, 0.04, KY0 + 1.04, DZ0 - 0.02), (1.84, 0.04, KY0 + 1.04, DZ1 + 0.02), (0.04, 0.79, KY0 + 1.96, (DZ0 + DZ1) / 2), (0.04, 0.79, KY0 + 0.12, (DZ0 + DZ1) / 2)):
+box(C, "body_door", (0.03, 1.66, DZ1 - DZ0), (KW + 0.005, KY0 + 0.14 + 0.83, (DZ0 + DZ1) / 2), BLUE, bevel=0.01)
+for (sy, sz, py, pz) in ((1.72, 0.04, KY0 + 0.97, DZ0 - 0.02), (1.72, 0.04, KY0 + 0.97, DZ1 + 0.02), (0.04, 0.79, KY0 + 1.82, (DZ0 + DZ1) / 2), (0.04, 0.79, KY0 + 0.12, (DZ0 + DZ1) / 2)):
     box(C, "body_door_trim", (0.03, sy, sz), (KW + 0.012, py, pz), ALU, bevel=0.006)
-box(C, "body_door_window_frame", (0.03, 0.5, 0.46), (KW + 0.02, 2.85, (DZ0 + DZ1) / 2), WHT, bevel=0.01)
-box(C, "body_door_window", (0.03, 0.4, 0.36), (KW + 0.028, 2.85, (DZ0 + DZ1) / 2), GL, bevel=0.005)
+box(C, "body_door_window_frame", (0.03, 0.5, 0.46), (KW + 0.02, 2.75, (DZ0 + DZ1) / 2), WHT, bevel=0.01)
+box(C, "body_door_window", (0.03, 0.4, 0.36), (KW + 0.028, 2.75, (DZ0 + DZ1) / 2), GL, bevel=0.005)
 box(C, "body_door_handle", (0.05, 0.04, 0.16), (KW + 0.03, 2.1, DZ0 + 0.1), CH, bevel=0.01)
 for (wz, wsz) in ((-2.45, 0.55), (-1.6, 0.55)):
     box(C, "body_window_frame", (0.03, 0.6, wsz + 0.1), (KW + 0.008, 2.75, wz), WHT, bevel=0.012)
@@ -229,9 +229,9 @@ box(C, "body_platform_tail", (2 * KW - 0.08, 0.42, 0.04), (0, PL_Y + 0.21, REAR 
 box(C, "crane_base", (0.9, CR_Y - 0.25 - PL_Y, 0.8), (0, (CR_Y - 0.25 + PL_Y) / 2, CR_Z), BLUE, bevel=0.03)
 cyl(C, "crane_slew_ring", 0.33, 0.25, (0, CR_Y - 0.125, CR_Z), BLUE_D, 'y', 32, 0.02)
 for sx in (-1, 1):
-    box(C, "crane_control_lever_box", (0.12, 0.25, 0.3), (sx * 0.52, PL_Y + 0.12 + 0.2, CR_Z), ST, bevel=0.01)
+    box(C, "crane_control_lever_box", (0.12, 0.25, 0.3), (sx * 0.52, PL_Y + 0.12, CR_Z), ST, bevel=0.01)
     for i in range(4):
-        tube(C, "crane_control_lever", [(sx * 0.58, PL_Y + 0.42, CR_Z - 0.1 + i * 0.065), (sx * 0.62, PL_Y + 0.62, CR_Z - 0.1 + i * 0.065)], 0.008, BK, seg=6)
+        tube(C, "crane_control_lever", [(sx * 0.52, PL_Y + 0.22, CR_Z - 0.1 + i * 0.065), (sx * 0.56, PL_Y + 0.45, CR_Z - 0.1 + i * 0.065)], 0.008, BK, seg=6)
 # аутригеры: выдвижная балка под площадкой + гидроопоры
 box(C, "crane_outrigger_beam", (2 * KW + 0.1, 0.2, 0.22), (0, KY0 - 0.12, CR_Z), BLUE, bevel=0.02)
 for sx in (-1, 1):
@@ -258,7 +258,6 @@ for sx in (-1, 1):
     box(Cc, "crane_column_ear_low", (0.04, 0.2, 0.18), (sx * 0.1, CR_Y + 0.4, CR_Z + 0.22), BLUE, bevel=0.01)
 cyl(Cc, "crane_column_pin", 0.04, 0.36, HINGE, CH, 'x', 12)
 cyl(Cc, "crane_column_pin_low", 0.035, 0.26, (0, CR_Y + 0.4, CR_Z + 0.25), CH, 'x', 12)
-box(Cc, "crane_column_seat_post", (0.06, 0.4, 0.06), (0.0, CR_Y + 0.3, CR_Z - 0.26), ST, bevel=0.005)
 
 Cb = collection("ural_crane_boom")
 ca, sa = math.cos(BOOM_A), math.sin(BOOM_A)

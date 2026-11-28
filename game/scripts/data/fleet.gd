@@ -22,6 +22,8 @@ const LIST := [
 	{"number": "ПРМ", "kind": "ural_prm", "model": "УРАЛ ПРМ с КМУ", "base": "RMB_YARD"},
 	{"number": "УАЗ-1", "kind": "uaz", "model": "УАЗ Фермер", "base": "RMB_YARD"},
 	{"number": "УАЗ-2", "kind": "uaz", "model": "УАЗ Фермер", "base": "RMB_YARD"},
+	{"number": "121", "kind": "grader", "model": "Автогрейдер СДМ-25", "color": "yellow", "base": "RMB_YARD"},
+	{"number": "128", "kind": "grader", "model": "Автогрейдер СДМ-25", "color": "orange", "base": "RMB_YARD"},
 ]
 
 const KIND_SPEC := {
@@ -30,6 +32,7 @@ const KIND_SPEC := {
 	"dozer": {"max_speed": 2.8, "fuel_cap": 625.0, "fuel_rate": 45.0, "priority": 2, "name": "Бульдозер"},
 	"loader": {"max_speed": 6.0, "fuel_cap": 250.0, "fuel_rate": 16.0, "priority": 2, "name": "Фронтальный погрузчик"},
 	"ural_prm": {"max_speed": 13.0, "fuel_cap": 300.0, "fuel_rate": 12.0, "priority": 2, "name": "Передвижная ремонтная мастерская"},
+	"grader": {"max_speed": 8.0, "fuel_cap": 400.0, "fuel_rate": 18.0, "priority": 2, "name": "Автогрейдер"},
 	"uaz": {"max_speed": 16.0, "fuel_cap": 80.0, "fuel_rate": 4.0, "priority": 1, "name": "Служебный автомобиль"},
 }
 

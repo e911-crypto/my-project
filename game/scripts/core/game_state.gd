@@ -45,6 +45,9 @@ var fuel_liters := 0.0
 var log_entries: Array = []
 
 var schedule := {}     # график ТО/ППР (data/schedule_2026_12.json)
+var staff := Staff.new()          # штатное расписание
+var docs := Documents.new()       # документооборот
+var inv := Inventory.new()        # складской учёт ТМЦ и ГСМ
 var world: Node = null # ссылка на корневую сцену мира
 
 func _ready() -> void:
@@ -208,3 +211,17 @@ static func fmt_money(n: float) -> String:
 		c += 1
 		if c % 3 == 0 and i > 0: out = " " + out
 	return ("−" if neg else "") + out + " ₸"
+
+## Сохранение учётных данных между сессиями (склад, документы, ТО, отходы, время)
+const SAVE_PATH := "user://save_v1.json"
+func save_game() -> void:
+	if world == null or not world.get("maintenance"): return
+	var d := {"minutes": minutes, "balance": balance, "inv": inv.to_dict(), "docs": docs.to_dict(), "maint": world.maintenance.to_dict(), "month_totals": month_totals}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(d)); f.close()
+
+func load_save() -> Dictionary:
+	if not FileAccess.file_exists(SAVE_PATH): return {}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var v = JSON.parse_string(f.get_as_text())
+	return v if v is Dictionary else {}

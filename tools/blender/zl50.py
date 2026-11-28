@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mlib import *
 import bpy
 from mathutils import Matrix, Vector
+from mlib import preview as _preview
 
 OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else '/tmp/zl50'
 os.makedirs(OUT, exist_ok=True)
@@ -181,8 +182,8 @@ for sx in (-1, 1):
     # вилки цилиндров стрелы: внутренняя проушина на боковине, наружная — на кронштейне
     x = sx * BM_BASE[0]
     for s in (-1, 1):
-        lug(F, "lugs_boomcyl_frame", (BM_BASE[2], BM_BASE[1]), x + s * 0.085, 0.04, 0.11, (BM_BASE[2] - 0.02, BM_BASE[1] - 0.2), GR)
-    box(F, "lugs_boomcyl_frame", (abs(x) + 0.105 - 0.48, 0.08, 0.26), (sx * (0.48 + abs(x) + 0.105) / 2, BM_BASE[1] - 0.24, BM_BASE[2] - 0.02), GR, bevel=0.01)
+        lug(F, "lugs_boomcyl_frame", (BM_BASE[2], BM_BASE[1]), x + s * 0.085, 0.04, 0.11, (BM_BASE[2] - 0.02, BM_BASE[1] - 0.17), GR)
+    box(F, "lugs_boomcyl_frame", (abs(x) + 0.105 - 0.48, 0.12, 0.26), (sx * (0.48 + abs(x) + 0.105) / 2, BM_BASE[1] - 0.19, BM_BASE[2] - 0.02), GR, bevel=0.01)
     pin(F, "lugs_boomcyl_frame_pin", (x, BM_BASE[1], BM_BASE[2]), 0.25, 0.05)
     # проушины цилиндров поворота
     xs = sx * ST_ROD[0]
@@ -251,7 +252,7 @@ for sx in (-1, 1):
     cyl(Bm, "boom_pin_cap", 0.09, 0.03, (sx * (BAX + 0.085), BOOM_P[1], BOOM_P[2]), ST, 'x', 20, 0.006)
     # вилка штока цилиндра стрелы под рычагом
     for s in (-1, 1):
-        lug(Bm, "lugs_boomcyl_boom", (BM_ROD[2], BM_ROD[1]), sx * BM_ROD[0] + s * 0.085, 0.035, 0.10, (BM_ROD[2] + 0.02, BM_ROD[1] + 0.26), GR)
+        lug(Bm, "lugs_boomcyl_boom", (BM_ROD[2], BM_ROD[1]), sx * BM_ROD[0] + s * 0.0725, 0.035, 0.10, (BM_ROD[2] + 0.02, BM_ROD[1] + 0.26), GR)
     pin(Bm, "lugs_boomcyl_boom_pin", (sx * BM_ROD[0], BM_ROD[1], BM_ROD[2]), 0.24, 0.045)
 # поперечина с кронштейнами коромысла
 box(Bm, "boom_cross", (2 * BAX - 0.10, 0.34, 0.30), (0, 1.88, 1.92), GR, bevel=0.03)
@@ -269,8 +270,10 @@ Rk = collection("rocker")
 RKC = [(RK_T[2], RK_T[1]), (RK_P[2], RK_P[1]), (RK_B[2], RK_B[1])]
 for s in (-1, 1):
     profile(Rk, "boom_rocker", strip(RKC, [0.11, 0.16, 0.11], 10), 0.045, s * 0.0825, GR, bevel=0.012)
-for p, r in ((RK_T, 0.11), (RK_P, 0.15), (RK_B, 0.11)):
-    cyl(Rk, "boom_rocker_hub", r * 0.75, 0.21, p, GR, 'x', 24, 0.01)
+cyl(Rk, "boom_rocker_hub", 0.11, 0.21, RK_P, GR, 'x', 24, 0.01)
+for p in (RK_T, RK_B):
+    for s in (-1, 1):
+        cyl(Rk, "boom_rocker_boss", 0.08, 0.03, (s * 0.118, p[1], p[2]), GR, 'x', 20, 0.006)
 cyl(Rk, "boom_rocker_spacer", 0.05, 0.12, (0, (RK_P[1] + RK_T[1]) / 2 + 0.05, (RK_P[2] + RK_T[2]) / 2), GR, 'x', 12, 0.005)
 # проушины: в ступице верхнего пальца — палец для штока, в нижней — палец тяги (шток и тяга между щёк)
 cyl(Rk, "boom_rocker_pin", 0.05, 0.26, RK_T, CH, 'x', 16, 0.005)
@@ -283,19 +286,19 @@ profile(Lk, "boom_link", strip([(RK_B[2], RK_B[1]), (LINK_E[2], LINK_E[1])], [0.
 # =============================== КОВШ ===============================
 Bk = collection("bucket")
 EDGE = (4.58, 0.06)
-heel = arc((3.86, 0.31), 0.29, -math.pi / 2, -math.pi / 2, 7)        # от низа (3.86, 0.02) до задней точки (3.57, 0.31)
-SHELL = [EDGE, (4.30, 0.04), (4.05, 0.025)] + heel + [(3.52, 0.85), (3.53, 1.18), (3.60, 1.33), (3.72, 1.42), (3.98, 1.46)]
+heel = arc((3.84, 0.32), 0.30, -math.pi / 2, -math.pi / 2, 7)        # от низа (3.84, 0.02) до задней точки (3.54, 0.32)
+SHELL = [EDGE, (4.30, 0.04), (4.05, 0.025)] + heel + [(3.49, 0.80), (3.49, 1.15), (3.55, 1.38), (3.69, 1.52), (4.02, 1.58)]
 BW = 1.47                                                             # полуширина ковша (3016 мм по боковинам с кромками)
 outer = offset_line(SHELL, -0.03)
 profile(Bk, "bucket_shell", SHELL + outer[::-1], 2 * BW - 0.02, 0.0, YX, bevel=0.01, seg=2)
 # боковины: внутренний контур + полка к козырьку
-SIDE = [EDGE, (4.30, 0.035), (4.05, 0.015)] + offset_line(heel, -0.02) + [(3.50, 0.85), (3.51, 1.18), (3.58, 1.36), (3.72, 1.46), (4.02, 1.50), (4.10, 1.44)]
+SIDE = [EDGE, (4.30, 0.035), (4.05, 0.015)] + offset_line(heel, -0.02) + [(3.47, 0.80), (3.47, 1.15), (3.53, 1.40), (3.68, 1.56), (4.06, 1.62), (4.14, 1.56)]
 for sx in (-1, 1):
     profile(Bk, "bucket_side", SIDE, 0.035, sx * (BW - 0.0), YX, bevel=0.01)
     # боковые ножи — наклонная передняя кромка боковины
-    profile(Bk, "bucket_side_cutter", [(4.58, 0.06), (4.10, 1.44), (4.04, 1.42), (4.50, 0.08)], 0.06, sx * (BW - 0.005), WEAR, bevel=0.008)
+    profile(Bk, "bucket_side_cutter", [(4.58, 0.06), (4.14, 1.56), (4.08, 1.54), (4.50, 0.08)], 0.06, sx * (BW - 0.005), WEAR, bevel=0.008)
     # усиливающие накладки на боковинах
-    profile(Bk, "bucket_side_plate", [(3.75, 0.25), (4.10, 0.25), (4.05, 0.95), (3.70, 1.05)], 0.02, sx * (BW + 0.027), YX, bevel=0.006)
+    profile(Bk, "bucket_side_plate", [(3.72, 0.25), (4.12, 0.25), (4.05, 1.05), (3.68, 1.15)], 0.02, sx * (BW + 0.027), YX, bevel=0.006)
 # режущая кромка и зубья
 profile(Bk, "bucket_edge", [(4.30, 0.035), (4.60, 0.055), (4.62, 0.085), (4.30, 0.085)], 2 * BW - 0.04, 0.0, WEAR, bevel=0.01)
 NT = 9
@@ -304,18 +307,18 @@ for i in range(NT):
     profile(Bk, "bucket_tooth_adapter", [(4.38, 0.10), (4.66, 0.09), (4.72, 0.07), (4.66, 0.02), (4.40, 0.005), (4.38, 0.03)], 0.12, x, ST, bevel=0.015)
     profile(Bk, "bucket_tooth", [(4.64, 0.095), (4.765, 0.06), (4.775, 0.045), (4.66, 0.012), (4.64, 0.03)], 0.10, x, WEAR, bevel=0.01)
 # козырёк (защитный лист) над спинкой и ребро
-profile(Bk, "bucket_spill", [(3.70, 1.40), (4.00, 1.46), (4.00, 1.53), (3.68, 1.47)], 2 * BW, 0.0, YX, bevel=0.01)
+profile(Bk, "bucket_spill", [(3.68, 1.52), (4.02, 1.58), (4.02, 1.65), (3.66, 1.59)], 2 * BW, 0.0, YX, bevel=0.01)
 # спинка снаружи: усиливающая балка и износные полосы днища
-profile(Bk, "bucket_back_beam", [(3.47, 1.05), (3.53, 1.05), (3.535, 1.30), (3.47, 1.25)], 2 * BW - 0.1, 0.0, YX, bevel=0.01)
+profile(Bk, "bucket_back_beam", [(3.41, 1.02), (3.485, 1.02), (3.49, 1.28), (3.43, 1.26)], 2 * BW - 0.1, 0.0, YX, bevel=0.01)
 for x in (-1.1, -0.55, 0.55, 1.1):
     profile(Bk, "bucket_wear_strip", [(3.85, 0.0), (4.35, 0.015), (4.35, 0.035), (3.85, 0.025)], 0.08, x, WEAR, bevel=0.006)
 # проушины ковша: шарниры на стрелу (вилки вокруг конца рычага) и проушина тяги
 for sx in (-1, 1):
     for s in (-1, 1):
-        lug(Bk, "lugs_bucket_hinge", (BKT_P[2], BKT_P[1]), sx * BAX + s * 0.12, 0.05, 0.15, (3.57, BKT_P[1] + 0.02), YX)
-    box(Bk, "lugs_bucket_hinge_web", (0.29, 0.40, 0.06), (sx * BAX, 0.62, 3.54), YX, bevel=0.01)
+        lug(Bk, "lugs_bucket_hinge", (BKT_P[2], BKT_P[1]), sx * BAX + s * 0.12, 0.05, 0.15, (3.48, BKT_P[1] + 0.02), YX)
+    box(Bk, "lugs_bucket_hinge_web", (0.29, 0.40, 0.05), (sx * BAX, 0.62, 3.465), YX, bevel=0.01)
 for s in (-1, 1):
-    lug(Bk, "lugs_bucket_link", (LINK_E[2], LINK_E[1]), s * 0.075, 0.05, 0.12, (3.54, LINK_E[1] - 0.02), YX)
+    lug(Bk, "lugs_bucket_link", (LINK_E[2], LINK_E[1]), s * 0.075, 0.05, 0.12, (3.47, LINK_E[1] - 0.02), YX)
 cyl(Bk, "lugs_bucket_link_pin", 0.05, 0.24, LINK_E, CH, 'x', 16, 0.005)
 
 # =============================== ЗАДНЯЯ ПОЛУРАМА ===============================
@@ -361,12 +364,12 @@ for sx in (-1, 1):
         box(Rr, "hood_grille_slat", (0.03, 0.48, 0.025), (sx * (HOOD_X + 0.012), 2.06, -2.80 + k * 0.06), GR, bevel=0.004)
     for zz in (-1.78, -2.30):
         box(Rr, "hood_seam", (0.008, 0.56, 0.012), (xo, 2.06, zz), BK, bevel=0)
-    for zz in (-1.9, -2.2):
-        box(Rr, "hood_handle", (0.02, 0.03, 0.12), (sx * (HOOD_X + 0.01), 2.25, zz), SL, bevel=0.004)
+    for zz in (-1.95, -2.15):
+        box(Rr, "hood_handle", (0.02, 0.03, 0.12), (sx * (HOOD_X + 0.01), 1.95, zz), SL, bevel=0.004)
     # логотип и модель
-    text3d(Rr, "decals_maker", "XCMG", 0.20, (sx * (HOOD_X + 0.006), 2.20, -1.52), (0, sx * math.pi / 2, 0), mat("xcmg_blue", (0.0, 0.12, 0.5), 0.4), depth=0.006)
-    box(Rr, "decals_maker_band", (0.008, 0.07, 0.42), (sx * (HOOD_X + 0.004), 2.02, -1.52), mat("xcmg_blue", (0.0, 0.12, 0.5), 0.4), bevel=0)
-    text3d(Rr, "decals_model", "ZL50GN", 0.075, (sx * (HOOD_X + 0.009), 2.02, -1.52), (0, sx * math.pi / 2, 0), M["white"], depth=0.004)
+    box(Rr, "decals_maker_plate", (0.008, 0.20, 0.56), (sx * (HOOD_X + 0.004), 2.22, -1.55), M["white"], bevel=0)
+    text3d(Rr, "decals_maker", "XCMG", 0.16, (sx * (HOOD_X + 0.010), 2.22, -1.55), (0, sx * math.pi / 2, 0), mat("xcmg_blue", (0.0, 0.12, 0.5), 0.4), depth=0.005)
+    text3d(Rr, "decals_model", "ZL50GN", 0.075, (sx * (HOOD_X + 0.006), 2.06, -1.55), (0, sx * math.pi / 2, 0), BK, depth=0.004)
 # крышка капота: продольные рёбра, лючок
 for x in (-0.55, 0.55):
     box(Rr, "hood_rib", (0.04, 0.025, 1.65), (x, HOOD_TOP + 0.01, -2.10), YX, bevel=0.008)
@@ -377,14 +380,15 @@ box(Rr, "hood_grille_rear", (1.48, 0.58, 0.02), (0, 2.03, HOOD_Z1 - 0.035), M["g
 for k in range(10):
     box(Rr, "hood_grille_rear_bar", (1.48, 0.02, 0.04), (0, 1.77 + k * 0.058, HOOD_Z1 - 0.05), GR, bevel=0.004, rot=(0.6, 0, 0))
 # противовес (чёрный), фонари, буксирная вилка
-CW = [(HOOD_Z1 + 0.02, 0.60), (-3.30, 0.55), (TAIL_Z, 0.72), (TAIL_Z, 1.52), (-3.30, 1.62), (HOOD_Z1 + 0.02, 1.62)]
-profile(Rr, "frame_counterweight", CW, 2.30, 0, BK, bevel=0.05, seg=3)
-box(Rr, "frame_counterweight_top", (2.30, 0.04, 0.30), (0, 1.62, -3.24), BK, bevel=0.01)
+CW = [(HOOD_Z1 + 0.02, 0.62), (-3.26, 0.55), (TAIL_Z, 0.70), (TAIL_Z, 1.38), (-3.30, 1.60), (HOOD_Z1 + 0.02, 1.64)]
+profile(Rr, "frame_counterweight", CW, 2.12, 0, BK, bevel=0.06, seg=3)
 for sx in (-1, 1):
-    box(Rr, "lights_tail_housing", (0.30, 0.16, 0.03), (sx * 0.85, 1.30, TAIL_Z - 0.01), GR, bevel=0.006)
-    box(Rr, "lights_tail", (0.12, 0.10, 0.02), (sx * 0.91, 1.30, TAIL_Z - 0.025), M["tail"], bevel=0.004)
-    box(Rr, "lights_tail", (0.10, 0.10, 0.02), (sx * 0.78, 1.30, TAIL_Z - 0.025), M["amber"], bevel=0.004)
-    box(Rr, "lights_reflector", (0.16, 0.05, 0.015), (sx * 0.95, 0.85, TAIL_Z - 0.01), M["red"], bevel=0.003)
+    box(Rr, "frame_counterweight_rib", (0.06, 0.55, 0.05), (sx * 0.45, 1.00, TAIL_Z - 0.02), BK, bevel=0.01)
+for sx in (-1, 1):
+    box(Rr, "lights_tail_housing", (0.30, 0.16, 0.03), (sx * 0.78, 1.20, TAIL_Z - 0.01), GR, bevel=0.006)
+    box(Rr, "lights_tail", (0.12, 0.10, 0.02), (sx * 0.84, 1.20, TAIL_Z - 0.025), M["tail"], bevel=0.004)
+    box(Rr, "lights_tail", (0.10, 0.10, 0.02), (sx * 0.71, 1.20, TAIL_Z - 0.025), M["amber"], bevel=0.004)
+    box(Rr, "lights_reflector", (0.16, 0.05, 0.015), (sx * 0.85, 0.85, TAIL_Z - 0.01), M["red"], bevel=0.003)
 for dy in (-0.07, 0.07):
     box(Rr, "frame_tow", (0.30, 0.04, 0.16), (0, 1.0 + dy, TAIL_Z - 0.07), ST, bevel=0.01)
 cyl(Rr, "frame_tow_pin", 0.035, 0.26, (0, 1.0, TAIL_Z - 0.10), CH, 'y', 12, 0.004)
@@ -422,10 +426,11 @@ for sx in (-1, 1):
 # ящики под кабиной: слева — аккумуляторный с жалюзи, справа — гидробак
 for sx in (-1, 1):
     x0, x1 = 0.52, 0.98
-    box(Rr, "tanks_side" if sx < 0 else "tanks_battery", (x1 - x0, 0.62, 0.86), (sx * (x0 + x1) / 2, 1.30, -0.80), YX, bevel=0.03)
-    for k in range(5):
-        box(Rr, "tanks_louver", (0.015, 0.035, 0.66), (sx * (x1 + 0.006), 1.10 + k * 0.09, -0.80), BK, bevel=0.004)
-cyl(Rr, "tanks_cap", 0.07, 0.06, (-0.80, 1.64, -0.95), SL, 'y', 16, 0.006)
+    box(Rr, "tanks_side" if sx < 0 else "tanks_battery", (x1 - x0, 0.36, 0.53), (sx * (x0 + x1) / 2, 1.48, -0.565), YX, bevel=0.03)
+    box(Rr, "tanks_support", (x1 - x0, 0.04, 0.06), (sx * (x0 + x1) / 2, 1.28, -0.565), GR, bevel=0.005)
+    for k in range(3):
+        box(Rr, "tanks_louver", (0.015, 0.035, 0.40), (sx * (x1 + 0.006), 1.40 + k * 0.08, -0.565), BK, bevel=0.004)
+cyl(Rr, "tanks_cap", 0.07, 0.06, (-0.80, 1.68, -0.70), SL, 'y', 16, 0.006)
 # кабина
 CAB_BASE = [(CAB_Z0 + 0.05, 1.45), (-0.42, 1.45), (-0.42, CAB_FL), (CAB_Z0 + 0.05, CAB_FL)]
 profile(Rr, "cab_mount", CAB_BASE, 1.04, 0, GR, bevel=0.02)
@@ -481,12 +486,12 @@ for sx in (-1, 1):
     box(Rr, "mirrors_head", (0.10, 0.30, 0.20), (sx * (CAB_X + 0.30), 3.02, CAB_Z1 + 0.22), BK, bevel=0.02)
     box(Rr, "mirrors_glass", (0.08, 0.26, 0.012), (sx * (CAB_X + 0.30), 3.02, CAB_Z1 + 0.16), GL, bevel=0)
 # лестница к двери (слева), площадка и поручни
-SZ0, SZ1, SXL = -0.84, -0.40, 1.00
+SZ0, SZ1, SXL = -0.78, -0.36, 1.00
 for zz in (SZ0, SZ1):
     box(Rr, "stairs_stringer", (0.06, 1.24, 0.05), (SXL, 1.06, zz), BK, bevel=0.008)
 for k, yy in enumerate((0.55, 0.90, 1.25)):
     box(Rr, "stairs_tread", (0.20, 0.03, SZ1 - SZ0 - 0.05), (SXL + 0.02, yy, (SZ0 + SZ1) / 2), SL, bevel=0.005)
-box(Rr, "stairs_landing", (CAB_X + 0.36 - 0.98, 0.04, 0.80), ((0.98 + CAB_X + 0.36) / 2, 1.66, -0.62), SL, bevel=0.006)
+box(Rr, "stairs_landing", (0.40, 0.04, 0.60), (0.92, 1.68, -0.60), SL, bevel=0.006)
 for zz in (-0.98, -0.26):
     tube(Rr, "rails_cab", [(CAB_X, 2.00, zz), (CAB_X + 0.07, 2.00, zz), (CAB_X + 0.07, 3.00, zz), (CAB_X, 3.00, zz)], 0.018, BK)
 tube(Rr, "rails_stairs", [(SXL + 0.05, 1.05, SZ1), (SXL + 0.05, 1.95, SZ1 + 0.0), (CAB_X + 0.07, 2.35, -0.26)], 0.02, BK)
@@ -537,6 +542,10 @@ if os.environ.get("PREVIEW", "1") == "1":
     hcyl(PV, BC_BASE, RK_T, 0.085, 0.05)
     for o in W.objects: o.hide_render = True
     s = int(os.environ.get("PREVIEW_SAMPLES", "40"))
+    SEL = os.environ.get("PREVIEW_SET", "fl,rr,side,os,of,joint").split(",")
+    def preview(path, *a, **k):
+        tag = {"preview_front_left": "fl", "preview_rear_right": "rr", "preview_side": "side", "ortho_side": "os", "ortho_front": "of", "qa_close_joint": "joint"}[os.path.basename(path)[:-4]]
+        if tag in SEL: _preview(path, *a, **k)
     preview(os.path.join(OUT, "preview_front_left.png"), (0, 1.6, 0.8), (9.0, 3.8, 9.5), samples=s)
     preview(os.path.join(OUT, "preview_rear_right.png"), (0, 1.6, -0.5), (-8.5, 4.2, -9.0), samples=s)
     preview(os.path.join(OUT, "preview_side.png"), (0, 1.7, 0.7), (14.0, 2.0, 0.7), samples=s)
