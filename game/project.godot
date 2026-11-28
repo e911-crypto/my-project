@@ -1,0 +1,32 @@
+; Mining Industry Simulator — проект «Ёшлик-1»
+config_version=5
+
+[application]
+config/name="Mining Industry Simulator — Ёшлик-1"
+config/description="Симулятор горнодобывающего предприятия ТОО «Горно-рудные технологии»"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.4", "Forward Plus")
+config/icon="res://assets/logo.jpg"
+boot_splash/bg_color=Color(0.05, 0.06, 0.08, 1)
+
+[autoload]
+G="*res://scripts/core/game_state.gd"
+
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/aspect="expand"
+window/vsync/vsync_mode=1
+
+[physics]
+common/physics_ticks_per_second=60
+common/max_physics_steps_per_frame=24
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/screen_space_aa=1
+lights_and_shadows/directional_shadow/size=8192
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+environment/ssao/quality=2
+textures/default_filters/anisotropic_filtering_level=4

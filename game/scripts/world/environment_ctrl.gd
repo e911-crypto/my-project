@@ -1,0 +1,104 @@
+class_name EnvironmentCtrl
+extends Node3D
+## Небо, солнце, смена дня и ночи (северные широты: короткий зимний день), погода, туман,
+## постобработка (SSAO, SSIL, свечение, тональная компрессия), снежный покров.
+
+const WEATHER_NAMES := {"clear": "Ясно", "cloudy": "Облачно", "rain": "Дождь", "snow": "Снег", "blizzard": "Метель", "fog": "Туман"}
+var weather := "clear"
+var weather_timer := 900.0
+var temp := -18.0
+var snow_cover := 0.45
+var wind := Vector3(0.8, 0, 0.3)
+var daylight := 1.0
+var sun: DirectionalLight3D
+var env: Environment
+var sky_mat: ProceduralSkyMaterial
+var precip: GPUParticles3D
+var _snow_applied := -1.0
+
+func _ready() -> void:
+	env = Environment.new()
+	sky_mat = ProceduralSkyMaterial.new()
+	sky_mat.sky_horizon_color = Color(0.66, 0.72, 0.8); sky_mat.ground_horizon_color = Color(0.55, 0.52, 0.5)
+	sky_mat.sky_curve = 0.12; sky_mat.sun_angle_max = 20.0
+	var sky := Sky.new(); sky.sky_material = sky_mat
+	env.background_mode = Environment.BG_SKY; env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_sky_contribution = 0.8
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 0.85; env.tonemap_white = 6.0
+	env.ssao_enabled = true; env.ssao_radius = 2.0; env.ssao_intensity = 2.5; env.ssao_power = 1.5
+	env.ssil_enabled = true; env.ssil_radius = 8.0; env.ssil_intensity = 0.6
+	env.glow_enabled = true; env.glow_intensity = 0.4; env.glow_bloom = 0.05; env.glow_hdr_threshold = 1.2
+	env.fog_enabled = true; env.fog_light_color = Color(0.75, 0.8, 0.88); env.fog_density = 0.00045; env.fog_aerial_perspective = 0.6; env.fog_sky_affect = 0.25
+	env.volumetric_fog_enabled = false
+	env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.05
+	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 900.0; sun.directional_shadow_split_1 = 0.05; sun.directional_shadow_split_2 = 0.15; sun.directional_shadow_split_3 = 0.4
+	sun.shadow_blur = 1.5; sun.light_angular_distance = 0.8
+	add_child(sun)
+	_make_precip()
+	set_weather("clear")
+
+func _make_precip() -> void:
+	precip = GPUParticles3D.new(); precip.amount = 12000; precip.lifetime = 6.0; precip.visibility_aabb = AABB(Vector3(-100, -60, -100), Vector3(200, 120, 200))
+	var pm := ParticleProcessMaterial.new(); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(90, 1, 90)
+	pm.direction = Vector3(0, -1, 0); pm.spread = 8.0; pm.initial_velocity_min = 3.0; pm.initial_velocity_max = 5.0; pm.gravity = Vector3(0.8, -1.5, 0.3)
+	precip.process_material = pm
+	var q := QuadMesh.new(); q.size = Vector2(0.12, 0.12)
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.albedo_color = Color(1, 1, 1, 0.85); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	q.material = m; precip.draw_pass_1 = q; precip.emitting = false
+	add_child(precip)
+
+func set_weather(w: String) -> void:
+	weather = w; weather_timer = 600.0 + randf() * 1800.0
+	var snowy := w == "snow" or w == "blizzard"
+	precip.emitting = snowy or w == "rain"
+	var pm: ParticleProcessMaterial = precip.process_material
+	if w == "rain": pm.initial_velocity_min = 18.0; pm.initial_velocity_max = 22.0; pm.gravity = Vector3(0.5, -9.0, 0.2)
+	elif w == "blizzard": pm.initial_velocity_min = 4.0; pm.initial_velocity_max = 7.0; pm.gravity = Vector3(9.0, -2.0, 1.5)
+	else: pm.initial_velocity_min = 2.0; pm.initial_velocity_max = 3.5; pm.gravity = Vector3(0.8, -1.2, 0.3)
+
+func pick_weather() -> String:
+	var s := G.season(); var r := randf()
+	if s == "winter": return "clear" if r < 0.35 else "cloudy" if r < 0.65 else "snow" if r < 0.85 else "blizzard" if r < 0.94 else "fog"
+	if s == "summer": return "clear" if r < 0.55 else "cloudy" if r < 0.8 else "rain" if r < 0.95 else "fog"
+	return "clear" if r < 0.35 else "cloudy" if r < 0.6 else "rain" if r < 0.85 else "snow" if r < 0.92 else "fog"
+
+func _process(dt: float) -> void:
+	var sim_dt := 0.0 if G.paused else dt * Engine.time_scale
+	weather_timer -= sim_dt
+	if weather_timer <= 0.0: set_weather(pick_weather())
+	var d := G.date(); var h := G.hour_f()
+	var base_t: float = [-22, -20, -10, 0, 9, 17, 20, 17, 9, 0, -10, -18][d.month]
+	temp = base_t + sin((h - 9.0) / 24.0 * TAU) * 5.0
+	# положение Солнца для широты ~45° с.ш.: склонение по дню года, часовой угол по местному времени
+	var doy := float([0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][d.month] + d.day)
+	var decl := deg_to_rad(-23.44) * cos(TAU / 365.0 * (doy + 10.0))
+	var lat := deg_to_rad(45.0)
+	var ha := deg_to_rad((h - 12.5) * 15.0)
+	var alt := asin(sin(lat) * sin(decl) + cos(lat) * cos(decl) * cos(ha))
+	var az := atan2(-sin(ha), tan(decl) * cos(lat) - sin(lat) * cos(ha))  # от севера по часовой
+	var sun_dir := Vector3(sin(az) * cos(alt), sin(alt), -cos(az) * cos(alt)).normalized()
+	daylight = smoothstep(-0.12, 0.18, sun_dir.y)
+	var cloudy: float = {"clear": 0.0, "cloudy": 0.55, "rain": 0.8, "snow": 0.7, "blizzard": 0.95, "fog": 0.75}[weather]
+	sun.look_at_from_position(sun_dir * 100.0, Vector3.ZERO, Vector3.UP)
+	sun.light_energy = daylight * 2.0 * (1.0 - cloudy * 0.65) + 0.02
+	sun.light_color = Color.from_hsv(0.08, 0.35 * (1.0 - smoothstep(0.0, 0.4, sun_dir.y)) + 0.05, 1.0)
+	sun.shadow_enabled = daylight > 0.05
+	sky_mat.sky_top_color = Color.from_hsv(0.6, 0.6 * (1.0 - cloudy), 0.08 + 0.55 * daylight)
+	sky_mat.sky_horizon_color = Color.from_hsv(0.58, 0.25 * (1.0 - cloudy), 0.12 + 0.68 * daylight)
+	sky_mat.ground_bottom_color = Color(0.2, 0.2, 0.22) * (0.3 + daylight)
+	env.ambient_light_energy = 0.35 + daylight * 0.75
+	env.fog_light_color = sky_mat.sky_horizon_color
+	var fog_d: float = {"clear": 0.00035, "cloudy": 0.0005, "rain": 0.0012, "snow": 0.0016, "blizzard": 0.006, "fog": 0.008}[weather]
+	env.fog_density = lerpf(env.fog_density, fog_d, minf(1.0, dt * 0.3))
+	# снежный покров
+	if weather == "snow" or weather == "blizzard": snow_cover = minf(1.0, snow_cover + sim_dt * 0.0006)
+	elif temp > 1.0: snow_cover = maxf(0.0, snow_cover - sim_dt * 0.0002 * temp)
+	if absf(snow_cover - _snow_applied) > 0.02:
+		_snow_applied = snow_cover
+		if G.world and G.world.terrain: G.world.terrain.set_snow(snow_cover)
+	# осадки следуют за камерой
+	var cam := get_viewport().get_camera_3d()
+	if cam: precip.global_position = cam.global_position + Vector3(0, 40, 0)

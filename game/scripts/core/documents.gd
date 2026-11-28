@@ -1,0 +1,100 @@
+class_name Documents
+extends RefCounted
+## Документооборот предприятия. Документы создаются только по фактическим игровым событиям,
+## получают регистрационный номер, дату/время, смену, ответственных, табличную часть и подписи,
+## связываются между собой и с единицей техники, хранятся в архиве с поиском.
+
+const ORG := "ТОО «Горно-рудные технологии»"
+const PROJECT := "Проект «Ёшлик-1»"
+
+## вид документа → [префикс номера, подразделение, наименование]
+const TYPES := {
+	"waybill": ["ПЛ", "Транспорт", "Путевой лист карьерного самосвала"],
+	"excavator_log": ["ЖЭ", "Диспетчерская", "Журнал учёта работы экскаватора"],
+	"fuel_log": ["ЖЗ", "Топливно-заправочный комплекс", "Журнал заправок"],
+	"shift_report": ["СР", "Диспетчерская", "Сменный рапорт"],
+	"shift_handover": ["ПСС", "Диспетчерская", "Журнал приёма и сдачи смены"],
+	"blast_act": ["АВР", "Горный участок", "Акт о проведении массового взрыва"],
+	"dump_log": ["ЖО", "Производство", "Журнал отсыпки отвала"],
+	"ore_log": ["ЖР", "Производство", "Журнал приёмки руды в бункер"],
+	"repair_request": ["ЗР", "Ремонтная база", "Заявка на ремонт"],
+	"defect_list": ["ДВ", "Ремонтная база", "Дефектная ведомость"],
+	"work_order": ["ЗН", "Ремонтная база", "Заказ-наряд"],
+	"issue_note": ["РН", "Склад", "Расходная накладная"],
+	"receipt_note": ["ПН", "Склад", "Приходная накладная"],
+	"to_card": ["КТО", "Ремонтная база", "Карта технического обслуживания"],
+	"incident_act": ["АП", "Охрана труда", "Акт о производственном происшествии"],
+	"downtime_act": ["АПР", "Диспетчерская", "Акт простоя техники"],
+	"med_pre": ["МО", "Медицинский пункт", "Журнал предсменного медицинского освидетельствования"],
+	"med_post": ["МП", "Медицинский пункт", "Журнал послесменного медицинского освидетельствования"],
+	"work_permit": ["НД", "Нарядная", "Наряд-допуск / сменное задание"],
+	"briefing": ["ИН", "Охрана труда", "Журнал регистрации инструктажей"],
+}
+const DEPTS := ["Диспетчерская", "Нарядная", "Медицинский пункт", "Охрана труда", "Ремонтная база", "Склад", "Производство", "Транспорт", "Горный участок", "Топливно-заправочный комплекс"]
+
+var docs: Array = []
+var counters := {}
+var open_journals := {}   # журналы, ведущиеся в течение смены: ключ → документ
+
+func _next_no(t: String) -> String:
+	counters[t] = counters.get(t, 0) + 1
+	return "%s-%05d" % [TYPES[t][0], counters[t]]
+
+## Создать документ по событию
+func create(t: String, data: Dictionary) -> Dictionary:
+	var si: Dictionary = G.shift_info()
+	var d := {
+		"id": docs.size() + 1, "type": t, "no": _next_no(t), "dept": TYPES[t][1], "title": TYPES[t][2],
+		"t": G.format_time(), "m": G.minutes, "date": G.date(),
+		"shift": si.label + ((", бригада " + si.crew) if si.crew != "" else ""),
+		"unit": data.get("unit", ""), "responsible": data.get("responsible", {}),
+		"fields": data.get("fields", {}), "columns": data.get("columns", []), "rows": data.get("rows", []),
+		"signatures": [], "links": data.get("links", []), "status": data.get("status", "Оформлен"), "text": data.get("text", ""),
+	}
+	docs.append(d)
+	return d
+
+## Подпись ответственного (электронная подпись с отметкой времени)
+func sign(d: Dictionary, person: Dictionary, role := "") -> void:
+	if person.is_empty(): return
+	d.signatures.append({"name": G.staff.short(person), "position": person.position, "role": role, "t": G.format_time()})
+
+## Журнал, ведущийся в течение смены (строки добавляются по событиям)
+func journal(key: String, t: String, data: Dictionary) -> Dictionary:
+	var si: Dictionary = G.shift_info()
+	var full_key := "%s|%s|%d" % [key, si.crew, G.date().day_index]
+	if not open_journals.has(full_key):
+		open_journals[full_key] = create(t, data)
+	return open_journals[full_key]
+
+func add_row(d: Dictionary, row: Array) -> void:
+	d.rows.append(row)
+
+func find(filter: Dictionary) -> Array:
+	return docs.filter(func(d):
+		for k in filter:
+			if k == "dept" and d.dept != filter[k]: return false
+			if k == "unit" and d.unit != filter[k]: return false
+			if k == "type" and d.type != filter[k]: return false
+			if k == "text" and not (str(d).to_lower().contains(str(filter[k]).to_lower())): return false
+		return true)
+
+## Оформление документа для просмотра (BBCode) — шапка, реквизиты, таблица, подписи
+func render(d: Dictionary) -> String:
+	var t := "[center][b]%s[/b]\n%s[/center]\n\n" % [ORG, PROJECT]
+	t += "[center][b][font_size=20]%s[/font_size][/b]\n№ [b]%s[/b] от %s[/center]\n\n" % [d.title.to_upper(), d.no, d.t]
+	t += "Подразделение: %s\nСмена: %s\n" % [d.dept, d.shift]
+	if d.unit != "": t += "Единица техники: [b]%s[/b]\n" % d.unit
+	if not d.responsible.is_empty(): t += "Ответственный: %s, %s\n" % [d.responsible.name, d.responsible.position]
+	for k in d.fields: t += "%s: %s\n" % [k, str(d.fields[k])]
+	if d.text != "": t += "\n" + d.text + "\n"
+	if d.columns.size() > 0:
+		t += "\n[table=%d]" % d.columns.size()
+		for c in d.columns: t += "[cell][b] %s [/b][/cell]" % c
+		for r in d.rows:
+			for c in r: t += "[cell] %s [/cell]" % str(c)
+		t += "[/table]\n"
+	t += "\nСтатус: %s\n\n[b]Подписи:[/b]\n" % d.status
+	if d.signatures.is_empty(): t += "— не подписан —\n"
+	for s in d.signatures: t += "%s %s ________ [i](эл. подпись %s)[/i]\n" % [s.position + (" (" + s.role + ")" if s.role != "" else ""), s.name, s.t]
+	return t

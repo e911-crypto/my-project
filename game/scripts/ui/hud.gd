@@ -1,0 +1,168 @@
+class_name Hud
+extends CanvasLayer
+## Интерфейс управления предприятием: время, погода, счёт (₸), скорость игры, вкладки,
+## карточка выбранной техники, уведомления.
+
+var top: HBoxContainer
+var l_time: Label
+var l_weather: Label
+var l_money: Label
+var l_prod: Label
+var speed_btns := {}
+var panel: PanelContainer
+var panel_text: RichTextLabel
+var tab := ""
+var sel_panel: PanelContainer
+var sel_text: RichTextLabel
+var selected = null
+var toasts: VBoxContainer
+var _t := 0.0
+
+func _ready() -> void:
+	var theme := Theme.new()
+	theme.default_font_size = 15
+	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.theme = theme; add_child(root)
+	# верхняя панель
+	var tp := PanelContainer.new(); tp.set_anchors_preset(Control.PRESET_TOP_WIDE); tp.add_theme_stylebox_override("panel", _sb(Color(0.05, 0.06, 0.08, 0.82))); root.add_child(tp)
+	top = HBoxContainer.new(); top.add_theme_constant_override("separation", 14); tp.add_child(top)
+	l_time = _lbl(top, Color(0.96, 0.71, 0.0))
+	for s in [0, 1, 2, 5, 10, 20]:
+		var b := Button.new(); b.text = "⏸" if s == 0 else "%d×" % s; b.toggle_mode = true; b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(_set_speed.bind(s)); top.add_child(b); speed_btns[s] = b
+	l_money = _lbl(top, Color(0.37, 0.83, 0.55)); l_weather = _lbl(top, Color.WHITE); l_prod = _lbl(top, Color(0.85, 0.85, 0.85))
+	# вкладки внизу
+	var bar := HBoxContainer.new(); bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); bar.position = Vector2(10, -48); bar.anchor_top = 1.0; bar.anchor_bottom = 1.0; bar.offset_top = -48; root.add_child(bar)
+	for t in [["disp", "🚛 Диспетчерская"], ["prod", "⛏ Производство"], ["fin", "₸ Финансы"], ["shifts", "👷 Смены"], ["sched", "📅 График ТО"], ["log", "📋 Журнал"]]:
+		var b := Button.new(); b.text = t[1]; b.focus_mode = Control.FOCUS_NONE; b.pressed.connect(_open.bind(t[0])); bar.add_child(b)
+	panel = PanelContainer.new(); panel.add_theme_stylebox_override("panel", _sb(Color(0.07, 0.09, 0.12, 0.93)))
+	panel.anchor_top = 1.0; panel.anchor_bottom = 1.0; panel.offset_top = -470; panel.offset_bottom = -56; panel.offset_left = 10; panel.offset_right = 760; panel.visible = false; root.add_child(panel)
+	panel_text = RichTextLabel.new(); panel_text.bbcode_enabled = true; panel_text.scroll_active = true; panel_text.meta_clicked.connect(_on_meta); panel.add_child(panel_text)
+	sel_panel = PanelContainer.new(); sel_panel.add_theme_stylebox_override("panel", _sb(Color(0.07, 0.09, 0.12, 0.93)))
+	sel_panel.anchor_left = 1.0; sel_panel.anchor_right = 1.0; sel_panel.offset_left = -360; sel_panel.offset_right = -10; sel_panel.offset_top = 60; sel_panel.offset_bottom = 480; sel_panel.visible = false; root.add_child(sel_panel)
+	var vb := VBoxContainer.new(); sel_panel.add_child(vb)
+	sel_text = RichTextLabel.new(); sel_text.bbcode_enabled = true; sel_text.fit_content = true; sel_text.custom_minimum_size = Vector2(330, 340); vb.add_child(sel_text)
+	var hb := HBoxContainer.new(); vb.add_child(hb)
+	var bf := Button.new(); bf.text = "🎥 Следовать"; bf.pressed.connect(func(): if selected: G.world.rig.follow = selected); hb.add_child(bf)
+	var bc := Button.new(); bc.text = "✕"; bc.pressed.connect(func(): select(null)); hb.add_child(bc)
+	toasts = VBoxContainer.new(); toasts.position = Vector2(12, 56); toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(toasts)
+	G.log_added.connect(_toast)
+	_set_speed(1)
+
+func _sb(c: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(8); s.set_content_margin_all(8); return s
+
+func _lbl(parent: Node, c: Color) -> Label:
+	var l := Label.new(); l.add_theme_color_override("font_color", c); parent.add_child(l); return l
+
+func _set_speed(s: int) -> void:
+	if s == 0: G.paused = not G.paused
+	else:
+		G.paused = false; G.speed = s
+		# фиксированный шаг физики 1/60 с при любом ускорении — стабильность подвески и сцепления
+		Engine.physics_ticks_per_second = 60 * s; Engine.max_physics_steps_per_frame = maxi(8, s + 4); Engine.time_scale = s
+	get_tree().paused = false
+	for k in speed_btns: speed_btns[k].button_pressed = (k == 0 and G.paused) or (k == int(G.speed) and not G.paused and k != 0)
+	Engine.time_scale = 0.0001 if G.paused else G.speed
+
+func _toast(e: Dictionary) -> void:
+	var l := Label.new(); l.text = "%s: %s" % [e.who, e.text]; l.add_theme_color_override("font_color", Color(1, 0.6, 0.6) if e.kind == "bad" else Color(0.6, 1, 0.75) if e.kind == "good" else Color(1, 1, 1))
+	l.add_theme_color_override("font_outline_color", Color.BLACK); l.add_theme_constant_override("outline_size", 4)
+	toasts.add_child(l); toasts.move_child(l, 0)
+	while toasts.get_child_count() > 5: toasts.get_child(toasts.get_child_count() - 1).queue_free(); break
+	get_tree().create_timer(7.0, true, false, true).timeout.connect(func(): if is_instance_valid(l): l.queue_free())
+
+func _open(t: String) -> void:
+	tab = "" if tab == t else t; panel.visible = tab != ""; _render()
+
+func _process(dt: float) -> void:
+	_t += dt
+	if _t < 0.25: return
+	_t = 0.0
+	var w = G.world
+	if not w or not w.world_ready: return
+	var si: Dictionary = G.shift_info()
+	l_time.text = "🕐 %s · %s%s" % [G.format_time(), si.label, (" · бригада " + si.crew) if si.crew != "" else ""]
+	l_money.text = "Счёт: " + G.fmt_money(G.balance)
+	var env: EnvironmentCtrl = w.env_ctrl
+	l_weather.text = "%s %+d°C" % [env.WEATHER_NAMES[env.weather], int(env.temp)]
+	l_prod.text = "Руда: %d т · Вскрыша: %d т · FPS %d" % [int(w.mining.ore_t), int(w.mining.dumped_t), Engine.get_frames_per_second()]
+	if tab != "": _render()
+	if selected: _render_sel()
+
+func _bar(v: float) -> String:
+	var n := int(round(clampf(v, 0, 1) * 10)); var c := "#5fd38d" if v > 0.55 else "#f4b400" if v > 0.25 else "#ff6b6b"
+	return "[color=%s]%s[/color][color=#333]%s[/color]" % [c, "█".repeat(n), "█".repeat(10 - n)]
+
+func _st(v) -> String:
+	var c: String = {"work": "#a6f0c4", "idle": "#f0e3a6", "broken": "#ffb0b0", "repair": "#a6c8f0"}.get(v.status, "#ffffff")
+	return "[color=%s]%s[/color]" % [c, v.status_text]
+
+func _render() -> void:
+	var w = G.world; var t := ""
+	match tab:
+		"disp":
+			t = "[b][color=#f4b400]Диспетчерская[/color][/b] · рейсов: %d · план: руда %d%% / вскрыша %d%%\n\n" % [w.dispatcher.trips, int(w.dispatcher.plan.EX1 * 100), int(w.dispatcher.plan.EX2 * 100)]
+			t += "[table=4][cell][b]№[/b]  [/cell][cell][b]Тип[/b]  [/cell][cell][b]Состояние[/b]  [/cell][cell][b]Топливо[/b][/cell]"
+			for v in w.vehicles:
+				t += "[cell][url=%s]%s[/url]  [/cell][cell]%s  [/cell][cell]%s  [/cell][cell]%s[/cell]" % [v.number, v.number, v.kind_name, _st(v), _bar(v.fuel / v.fuel_cap)]
+			for s in w.pending:
+				t += "[cell]%s  [/cell][cell]%s  [/cell][cell][color=#9ab]Поставка/сборка по графику: %s[/color]  [/cell][cell][/cell]" % [s.number, s.get("name", s.kind), "%02d–%02d.12" % [s.assembly[0], s.assembly[1]]]
+			t += "[/table]"
+		"prod":
+			var m: Mining = w.mining
+			t = "[b][color=#f4b400]Производство[/color][/b]\n\nДобыто руды: [b]%d т[/b]\nВскрыша на отвал: [b]%d т[/b]\nРуда за сутки: %d т · Вскрыша за сутки: %d т\nОстаток на рудном складе: %d т\nТопливо на АЗС: %s %d л\nРасход ДТ всего: %d л\n\n" % [int(m.ore_t), int(m.dumped_t), int(m.day_ore), int(m.day_over), int(m.rom_t), _bar(w.fuel_station.stock / w.fuel_station.cap), int(w.fuel_station.stock), int(G.fuel_liters)]
+			for F in m.faces.values(): t += "%s: развал %s %d т · очередь %d\n" % [F.name, _bar(F.pile.tonnes / F.pile.max_t), int(F.pile.tonnes), F.queue.size()]
+		"fin":
+			t = "[b][color=#f4b400]Финансы[/color][/b] · %s\n\n[b]Текущий месяц по статьям[/b]\n" % G.fmt_money(G.balance)
+			for c in G.month_totals: t += "%s: [color=%s]%s[/color]\n" % [G.CATEGORY.get(c, c), "#ff8a8a" if G.month_totals[c] < 0 else "#8ee0b0", G.fmt_money(G.month_totals[c])]
+			t += "\n[b]Последние операции[/b]\n"
+			var L: Array = G.ledger.slice(maxi(0, G.ledger.size() - 20)); L.reverse()
+			for l in L: t += "%s · %s · [color=%s]%s[/color]\n" % [l.t, l.note if l.note != "" else G.CATEGORY.get(l.cat, l.cat), "#ff8a8a" if l.amount < 0 else "#8ee0b0", G.fmt_money(l.amount)]
+		"sched":
+			t = "[b][color=#f4b400]График ТО и ППР — декабрь 2026, проект «%s»[/color][/b]\n%s\n\n" % [G.schedule.get("project", ""), G.schedule.get("company", "")]
+			for u in G.schedule.get("units", []):
+				var ev := []
+				for e in u.events: ev.append("%02d.12 %s (%s ч)" % [int(e.day), e.name, str(e.hours)])
+				t += "[b]%s №%s[/b]: %s\n" % [u.model, u.board if u.board else "—", ", ".join(ev)]
+		"shifts":
+			var si: Dictionary = G.shift_info(); var dc: String = G.day_crew_at(G.total_minutes())
+			t = "[b][color=#f4b400]Сменный график[/color][/b]\n\nСейчас: [b]%s[/b]%s\n\n" % [si.label, (", бригада " + si.crew) if si.crew != "" else ""]
+			t += "Дневная смена 08:00–19:30 — бригада [b]%s[/b]\nНочная смена 20:00–07:30 — бригада [b]%s[/b]\nПересменки: 07:30–08:00 и 19:30–20:00\n\n" % [dc, G.other_crew(dc)]
+			t += "Ближайшая «горбатая» (смена чередования): [b]%s[/b]\n" % G.next_hump_text()
+			t += "15-го числа: 08:00–14:00 работает бывшая дневная бригада, с 14:00 — бывшая ночная (уже дневная), с 20:00 бывшая дневная выходит в ночь.\n"
+		"log":
+			t = "[b][color=#f4b400]Журнал событий[/color][/b]\n\n"
+			var L: Array = G.log_entries.slice(maxi(0, G.log_entries.size() - 60)); L.reverse()
+			for e in L: t += "%s · [b]%s[/b]: %s\n" % [e.t, e.who, e.text]
+	panel_text.text = t
+
+func _on_meta(meta) -> void:
+	for v in G.world.vehicles:
+		if v.number == str(meta): select(v); G.world.rig.follow = v; G.world.rig.dist = 45.0
+
+func select(v) -> void:
+	selected = v; sel_panel.visible = v != null
+	if v: _render_sel()
+
+func _render_sel() -> void:
+	var v = selected
+	if not is_instance_valid(v): select(null); return
+	var t := "[b][color=#f4b400]%s №%s[/color][/b]\n%s\n\n" % [v.kind_name, v.number, v.model_name]
+	t += "Состояние: %s\n" % _st(v)
+	if v is WheeledVehicle:
+		t += "Скорость: %d км/ч\n" % int(absf(v.speed()) * 3.6)
+		if v.capacity > 0.0: t += "Загрузка: %d / %d т · масса %d т\n" % [int(v.load_t), int(v.capacity), int(v.mass / 1000.0)]
+		t += "Двигатель: %d об/мин · %d °C\n" % [int(v.rpm), int(v.engine_temp)]
+		if v.wait_reason != "" and absf(v.speed()) < 0.2 and not v.route.is_empty(): t += "Ожидание: %s\n" % v.wait_reason
+	t += "Топливо: %s %d л\nНаработка: %d м/ч\n\n[b]Техническое состояние[/b]\n" % [_bar(v.fuel / v.fuel_cap), int(v.fuel), int(v.engine_hours)]
+	var names := {"engine": "Двигатель", "hydraulics": "Гидравлика", "tires": "Шины", "transmission": "Трансмиссия", "brakes": "Тормоза", "suspension": "Подвеска", "undercarriage": "Ходовая часть", "bucket_teeth": "Зубья ковша", "cutting_edge": "Режущая кромка"}
+	for k in v.health: t += "%s: %s %d%%\n" % [names.get(k, k), _bar(v.health[k]), int(v.health[k] * 100)]
+	sel_text.text = t
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.double_click:
+		var cam := get_viewport().get_camera_3d()
+		var from := cam.project_ray_origin(ev.position); var to := from + cam.project_ray_normal(ev.position) * 3000.0
+		var q := PhysicsRayQueryParameters3D.create(from, to); q.collision_mask = 0xFFFFFFFF
+		var hit: Dictionary = G.world.get_world_3d().direct_space_state.intersect_ray(q)
+		if hit and (hit.collider is WheeledVehicle or hit.collider is Excavator): select(hit.collider)

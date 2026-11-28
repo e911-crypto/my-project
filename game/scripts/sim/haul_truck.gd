@@ -1,0 +1,153 @@
+class_name HaulTruck
+extends WheeledVehicle
+## Карьерный самосвал Komatsu HD785-7: цикл «очередь → разворот → установка задним ходом →
+## погрузка → транспортировка → разгрузка с подъёмом кузова → возврат». Груз меняет массу
+## и работу подвески; кузов поднимается гидроцилиндрами.
+
+var body_pivot: Node3D
+var load_mi: MeshInstance3D
+var cyls: Array = []
+var assigned = null
+var at_spot := false
+var load_done := false
+var at_park := false
+
+static func create(s: Dictionary) -> HaulTruck:
+	var t := HaulTruck.new()
+	t.setup(s)
+	t.empty_mass = 72000.0; t.mass = t.empty_mass
+	t.max_power_kw = 895.0   # двигатель Komatsu SAA12V140E-3, 895 кВт
+	t.wheelbase = ModelHD785.FRONT_Z - ModelHD785.REAR_Z; t.dims = Vector3(5.5, 5.05, 10.3); t.capacity = 91.0
+	t.max_steer = 0.5
+	t.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; t.center_of_mass = Vector3(0, 2.0, 0.3)
+	# коллизии: шасси и кузов (в опущенном положении)
+	var c1 := CollisionShape3D.new(); var b1 := BoxShape3D.new(); b1.size = Vector3(2.6, 2.2, 8.6); c1.shape = b1; c1.position = Vector3(0, 2.0, 0.6); t.add_child(c1)
+	var c2 := CollisionShape3D.new(); var b2 := BoxShape3D.new(); b2.size = Vector3(5.48, 1.9, 7.2); c2.shape = b2; c2.position = Vector3(0, 3.4, -1.85); t.add_child(c2)
+	var c3 := CollisionShape3D.new(); var b3 := BoxShape3D.new(); b3.size = Vector3(5.9, 0.4, 2.6); c3.shape = b3; c3.position = Vector3(0.2, 3.0, 3.18); t.add_child(c3)
+	var c4 := CollisionShape3D.new(); var b4 := BoxShape3D.new(); b4.size = Vector3(5.48, 0.3, 2.6); c4.shape = b4; c4.position = Vector3(0, 4.92, 3.2); t.add_child(c4)
+	var vis := Node3D.new(); vis.name = "Visual"; t.add_child(vis)
+	var hi := ResourceLoader.exists(GLB + "hd785_chassis.glb")
+	vis.add_child(GlbModel.load_merged(GLB + "hd785_chassis.glb") if hi else ModelHD785.chassis())
+	t.body_pivot = Node3D.new(); t.body_pivot.position = ModelHD785.BODY_PIVOT; vis.add_child(t.body_pivot)
+	t.body_pivot.add_child(GlbModel.load_merged(GLB + "hd785_body.glb") if hi else ModelHD785.body())
+	if hi:   # логотип компании на бортах кузова
+		var k := Kit.new()
+		k.logo(1.0, 0.5, Vector3(2.668, 0.911, 1.885), PI / 2)
+		k.logo(1.0, 0.5, Vector3(-2.668, 0.911, 1.885), -PI / 2)
+		var lm := k.build(t.body_pivot, false); lm.set_meta("part_boxes", [])
+	t.load_mi = ModelHD785.load_mesh(); t.load_mi.position = Vector3(0, ModelHD785.BODY_FLOOR + 0.2, 1.1); t.load_mi.visible = false; t.body_pivot.add_child(t.load_mi)
+	# двухступенчатые гидроцилиндры подъёма кузова: рама (±1.2, 1.05, −0.31) → проушины под дном кузова
+	t.cyls = []
+	for sx in [-1.0, 1.0]:
+		t.cyls.append(HydCyl.new(vis, Vector3(sx * 1.2, 1.05, -0.31), t.body_pivot, Vector3(sx * 1.2, -0.209, 2.765), 0.15, 2))
+	# колёса: передние управляемые, задние сдвоенные ведущие. Точка подвески = R + ход − статическая осадка
+	# жёсткость подбирается так, чтобы осадка передних и задних колёс была одинаковой
+	# (на передние 2 колеса приходится ~47 % массы, на задние 4 — ~53 %)
+	var k_front := 60.0; var k_rear := 34.0
+	var sag := 0.10
+	var y := ModelHD785.R + ModelHD785.SUSP_REST - sag
+	for sx in [-1.0, 1.0]:
+		t.add_wheel(Vector3(sx * ModelHD785.FRONT_X, y, ModelHD785.FRONT_Z), ModelHD785.R, true, false, _wvis(sx, false), ModelHD785.SUSP_REST, ModelHD785.SUSP_TRAVEL, k_front, 900000.0)
+		t.add_wheel(Vector3(sx * ModelHD785.REAR_X[0], y, ModelHD785.REAR_Z), ModelHD785.R, false, true, _wvis(sx, true), ModelHD785.SUSP_REST, ModelHD785.SUSP_TRAVEL, k_rear, 900000.0)
+		t.add_wheel(Vector3(sx * ModelHD785.REAR_X[1], y, ModelHD785.REAR_Z), ModelHD785.R, false, true, _wvis(sx, false), ModelHD785.SUSP_REST, ModelHD785.SUSP_TRAVEL, k_rear, 900000.0)
+	var lbl := Kit.plate(s.number, 0.9, 0.22); lbl.position = Vector3(0, 1.2, 5.01); vis.add_child(lbl)   # бортовой номер на бампере
+	return t
+
+const GLB := "res://assets/models/hd785/"
+
+static func _wvis(sx: float, inner: bool) -> Node3D:
+	var path := GLB + ("hd785_wheel_inner.glb" if inner else "hd785_wheel_outer.glb")
+	var w: Node3D = GlbModel.load_merged(path) if ResourceLoader.exists(path) else ModelHD785.wheel(inner)
+	if sx < 0.0: w.rotation.y = PI
+	return w
+
+func _process(_dt: float) -> void:
+	for c in cyls: c.update()
+
+func add_load(t: float, mat: String) -> void:
+	load_t += t; load_type = mat
+	mass = empty_mass + load_t * 1000.0
+	_update_load()
+
+func _update_load() -> void:
+	var k := minf(1.15, load_t / capacity)
+	load_mi.visible = k > 0.01
+	load_mi.scale = Vector3(2.95, maxf(0.01, 1.7 * k), 3.9 * (0.7 + 0.3 * k)); load_mi.position.y = 0.3 + 0.75 * k
+	var M := Kit.mats(); load_mi.material_override = M.ore if load_type == "ore" else M.rock
+
+func run() -> void:
+	var mining: Mining = G.world.mining
+	while is_inside_tree():
+		if fault:
+			status = "broken"; status_text = "Неисправность: " + fault.name
+			await wait_until(func(): return fault == null); continue
+		if load_t > 1.0:
+			await _dump_load(); continue
+		if fuel < fuel_cap * 0.22:
+			await _refuel(); continue
+		if at_park or node_id == "PARK":
+			status = "idle"; status_text = "Ожидание разрешения на выезд"
+			await wait_until(func(): return G.world.dispatcher.can_depart(self))
+			at_park = false; G.world.parking.release(self)
+			var p := global_position
+			await drive_points([p + fwd() * 9.0, Vector3(p.x + (40.0 - p.x) * 0.3, 0, 140)], false, 3.0)
+			node_id = "PARK"
+		var face = G.world.dispatcher.assign_truck(self)
+		if face == null:
+			status = "idle"; status_text = "Ожидание наряда"
+			if not at_park:
+				await drive("PARK", [G.world.parking.slot_for(self)]); at_park = true
+			await sleep(10.0); continue
+		status = "work"; status_text = "Следует к экскаватору " + face.ex.number; assigned = face
+		face.queue.append(self)
+		await drive(face.queue_node)
+		status_text = "В очереди у " + face.ex.number
+		await wait_until(func(): return face.queue[0] == self or fault != null)
+		if fault: face.queue.erase(self); continue
+		await drive_points(face.wait_route, false, 4.0)
+		status_text = "Ожидание установки под " + face.ex.number
+		await wait_until(func(): return face.loading == null or fault != null)
+		face.queue.erase(self)
+		if fault: continue
+		face.loading = self; load_done = false; at_spot = false
+		status_text = "Разворот и установка под погрузку"
+		await drive_points(face.uturn, false, 4.0)
+		await drive_points([face.spot], true, 2.0)
+		at_spot = true; status_text = "Погрузка (%s)" % face.ex.number
+		await wait_until(func(): return load_done or fault != null)
+		at_spot = false
+		status_text = "Выезд из забоя"
+		await drive_points([face.exit_pt], false, 3.0, false)
+		if face.loading == self: face.loading = null
+		node_id = face.queue_node; assigned = null
+		G.world.dispatcher.trips += 1
+
+func _dump_load() -> void:
+	var mining: Mining = G.world.mining
+	var dest := "ROM" if load_type == "ore" else "DUMP_IN"
+	status = "work"; status_text = "Транспортировка руды в приёмный бункер" if load_type == "ore" else "Транспортировка вскрыши на отвал"
+	var site: Dictionary = mining.rom_spot() if load_type == "ore" else mining.dump_spot()
+	await drive(dest)
+	await drive_points([site.approach], false, 4.0)
+	await drive_points([site.p], true, 2.0)
+	status_text = "Разгрузка"
+	# подъём кузова гидроцилиндрами
+	var tw := create_tween(); tw.tween_property(body_pivot, "rotation:x", -0.8, 6.0).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+	mining.register_dump(self, site, load_t, load_type)
+	load_mi.visible = false
+	await sleep(2.5)
+	load_t = 0.0; mass = empty_mass; _update_load()
+	tw = create_tween(); tw.tween_property(body_pivot, "rotation:x", 0.0, 5.0).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+	await drive_points([site.approach], false, 4.0)
+	node_id = dest
+
+func _refuel() -> void:
+	status = "work"; status_text = "Следует на заправку"
+	await drive("FUEL", [G.world.fuel_station.slot_for(self)])
+	status_text = "Заправка"; engine_on = false
+	var need := fuel_cap - fuel
+	await sleep(need / 30.0)
+	fuel = fuel_cap; G.world.fuel_station.dispense(need, self)
+	engine_on = true

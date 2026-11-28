@@ -1,0 +1,85 @@
+class_name GlbModel
+## Загрузка моделей, построенных в Blender (glTF). Детали сливаются в одну сетку по материалам
+## (минимум отрисовок → стабильный FPS); габариты каждой детали сохраняются для стенда проверки
+## пересечений (метка = префикс имени объекта: frame, cab, body_sides, wheel …).
+## Цвет вершин (запечённое затенение в стыках и запылённость) умножается на цвет материала.
+
+static var _cache := {}
+static var _mat_cache := {}
+
+static func load_merged(path: String) -> MeshInstance3D:
+	if not _cache.has(path):
+		_cache[path] = _build(path)
+	var data: Dictionary = _cache[path]
+	var mi := MeshInstance3D.new(); mi.mesh = data.mesh
+	mi.set_meta("part_boxes", data.boxes)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return mi
+
+static func _tag(name: String) -> String:
+	var base := name.get_slice(".", 0)
+	# известные группы деталей — по первым словам имени
+	for t in ["under", "track", "upper", "boom", "stick", "bucket", "wheel", "frame", "axle", "front_susp", "hood", "grille", "bumper", "lights", "deck_eq", "deck", "rails", "stairs", "cab", "tanks", "mirrors", "mudflap", "body_under", "body_floor", "body_front", "body_sides", "body_ribs", "body_toprail", "body_lowrail", "canopy", "decals"]:
+		if base.begins_with(t): return t
+	return base
+
+static func _material(m: Material) -> Material:
+	if m == null: return null
+	if _mat_cache.has(m): return _mat_cache[m]
+	var out := m
+	if m is BaseMaterial3D:
+		out = m.duplicate()
+		out.vertex_color_use_as_albedo = true
+		out.vertex_color_is_srgb = false
+		if out.emission_enabled: out.emission_energy_multiplier = 0.0   # фары включаются системой освещения
+	_mat_cache[m] = out
+	return out
+
+static func _build(path: String) -> Dictionary:
+	var ps: PackedScene = load(path)
+	if ps == null:
+		push_error("Нет модели: " + path)
+		return {"mesh": ArrayMesh.new(), "boxes": []}
+	var root: Node3D = ps.instantiate()
+	var groups := {}   # Material -> {v,n,c,uv,i}
+	var boxes := []
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var xf: Transform3D = _rel_xform(root, mi)
+		var mesh: Mesh = mi.mesh
+		boxes.append({"aabb": xf * mesh.get_aabb(), "local": mesh.get_aabb(), "xf": xf, "tag": _tag(mi.name)})
+		var nb := xf.basis.inverse().transposed()
+		for s in mesh.get_surface_count():
+			var arr := mesh.surface_get_arrays(s)
+			var mat := _material(mi.get_active_material(s))
+			if not groups.has(mat): groups[mat] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "uv": PackedVector2Array(), "i": PackedInt32Array()}
+			var g: Dictionary = groups[mat]
+			var base: int = g.v.size()
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			var c = arr[Mesh.ARRAY_COLOR]; var uv = arr[Mesh.ARRAY_TEX_UV]; var ind = arr[Mesh.ARRAY_INDEX]
+			var gv: PackedVector3Array = g.v; var gn: PackedVector3Array = g.n; var gc: PackedColorArray = g.c; var guv: PackedVector2Array = g.uv; var gi: PackedInt32Array = g.i
+			for k in v.size():
+				gv.append(xf * v[k]); gn.append((nb * n[k]).normalized())
+				gc.append(c[k] if c != null and k < c.size() else Color.WHITE)
+				guv.append(uv[k] if uv != null and k < uv.size() else Vector2.ZERO)
+			if ind == null or ind.size() == 0:
+				for k in v.size(): gi.append(base + k)
+			else:
+				for k in ind.size(): gi.append(base + ind[k])
+			g.v = gv; g.n = gn; g.c = gc; g.uv = guv; g.i = gi
+	var am := ArrayMesh.new(); var k := 0
+	for mat in groups:
+		var g: Dictionary = groups[mat]
+		var a := []; a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = g.v; a[Mesh.ARRAY_NORMAL] = g.n; a[Mesh.ARRAY_COLOR] = g.c; a[Mesh.ARRAY_TEX_UV] = g.uv; a[Mesh.ARRAY_INDEX] = g.i
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		am.surface_set_material(k, mat); k += 1
+	root.free()
+	return {"mesh": am, "boxes": boxes}
+
+static func _rel_xform(root: Node3D, n: Node3D) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var cur: Node = n
+	while cur != null and cur != root:
+		if cur is Node3D: xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf

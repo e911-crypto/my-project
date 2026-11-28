@@ -1,0 +1,318 @@
+class_name WheeledVehicle
+extends VehicleBody3D
+## Колёсная техника с физической моделью: масса, центр тяжести, подвеска каждого колеса,
+## тяга ведущих колёс, торможение, сцепление с покрытием. Водитель-автомат управляет
+## рулём/газом/тормозом (а не перемещает машину напрямую): маршрут по дорожной сети,
+## дистанция до впереди идущих, очередность на перекрёстках, уступка пешеходам.
+
+signal arrived
+
+var number := ""
+var kind := ""
+var model_name := ""
+var kind_name := ""
+var spec := {}
+var status := "idle"
+var status_text := "Ожидание"
+var wait_reason := ""
+# --- техническое состояние ---
+var fuel := 1000.0
+var fuel_cap := 1000.0
+var fuel_rate := 60.0        # л/моточас под нагрузкой
+var engine_hours := 0.0
+var odometer := 0.0
+var health := {"engine": 1.0, "hydraulics": 1.0, "tires": 1.0, "transmission": 1.0, "brakes": 1.0, "suspension": 1.0}
+var fault = null
+var load_t := 0.0
+var capacity := 0.0
+var load_type := ""
+var empty_mass := 10000.0
+# --- двигатель ---
+var engine_on := true
+var rpm := 700.0
+var engine_temp := 20.0
+var max_power_kw := 300.0
+# --- движение ---
+var route: Array = []
+var ri := 0
+var reverse := false
+var is_arrived := true
+var route_limit := 0.0
+var stop_at_end := true
+var node_id := ""
+var max_speed := 10.0
+var wheelbase := 4.0
+var max_steer := 0.55
+var priority := 1
+var dims := Vector3(3, 3, 8)   # ширина, высота, длина
+var locks := {}
+var blocked_time := 0.0
+var blocker = null
+var ghost_t := 0.0
+var _steer_cmd := 0.0
+var dbg_target := 0.0
+var wheels: Array = []
+var parts := {}
+var parked := false
+
+func setup(s: Dictionary) -> void:
+	spec = s; number = s.number; kind = s.kind; model_name = s.model; kind_name = s.get("name", kind)
+	max_speed = s.get("max_speed", 10.0); fuel_cap = s.get("fuel_cap", 1000.0); fuel = fuel_cap; fuel_rate = s.get("fuel_rate", 60.0)
+	engine_hours = s.get("engine_hours", 0.0); priority = s.get("priority", 1); capacity = s.get("capacity", 0.0)
+	max_steer = s.get("max_steer", 0.55)
+	node_id = s.get("base", "")
+	contact_monitor = false
+	can_sleep = false
+
+func add_wheel(pos: Vector3, radius: float, steer: bool, traction: bool, visual: Node3D, rest := 0.5, travel := 0.35, stiff := 12.0, max_f := 600000.0) -> VehicleWheel3D:
+	var w := VehicleWheel3D.new()
+	w.position = pos; w.wheel_radius = radius; w.use_as_steering = steer; w.use_as_traction = traction
+	w.wheel_rest_length = rest; w.suspension_travel = travel; w.suspension_stiffness = stiff; w.suspension_max_force = max_f
+	# демпфирование от критического: c = ζ·2·√k (сжатие ζ≈0.3, отбой ζ≈0.45) — без раскачки
+	w.damping_compression = 0.3 * 2.0 * sqrt(stiff); w.damping_relaxation = 0.45 * 2.0 * sqrt(stiff)
+	w.wheel_friction_slip = 2.2; w.wheel_roll_influence = 0.05
+	if visual: w.add_child(visual)
+	add_child(w); wheels.append(w)
+	return w
+
+func fwd() -> Vector3: return global_transform.basis.z.normalized()
+func pos2() -> Vector2: return Vector2(global_position.x, global_position.z)
+func speed() -> float: return linear_velocity.dot(fwd())
+
+# ---------- команды движения (асинхронные: await drive(...)) ----------
+func set_route(pts: Array, rev := false, limit := 0.0, stop_end := true) -> void:
+	route = pts; ri = 0; reverse = rev; route_limit = limit; stop_at_end = stop_end
+	is_arrived = pts.is_empty()
+
+func route_to(target: String, extra: Array = []) -> bool:
+	var roads: Roads = G.world.roads
+	var from := node_id
+	if from == "" or Vector2(roads.nodes[from].pos.x, roads.nodes[from].pos.z).distance_to(pos2()) > 60.0: from = roads.nearest_node(global_position)
+	var path := roads.find_path(from, target)
+	if path.is_empty(): return false
+	var pts: Array = roads.build_route(path) if path.size() > 1 else [{"p": roads.nodes[target].pos, "node": target, "edge": null, "seg": 0}]
+	while pts.size() > 1:
+		var d: Vector3 = pts[0].p - global_position
+		if Vector2(d.x, d.z).dot(Vector2(fwd().x, fwd().z)) < 0.0 and Vector2(d.x, d.z).length() < 30.0: pts.pop_front()
+		else: break
+	for e in extra: pts.append({"p": e, "node": "", "edge": null, "seg": 0})
+	set_route(pts)
+	return true
+
+func drive(target: String, extra: Array = []) -> void:
+	if not route_to(target, extra): return
+	await arrived
+	node_id = target
+
+func drive_points(pts: Array, rev := false, limit := 0.0, stop_end := true) -> void:
+	var r := []
+	for p in pts: r.append({"p": p, "node": "", "edge": null, "seg": 0})
+	set_route(r, rev, limit, stop_end)
+	if not is_arrived: await arrived
+
+func wait_until(cond: Callable) -> void:
+	while not cond.call(): await get_tree().physics_frame
+
+func sleep(sim_sec: float) -> void:
+	await get_tree().create_timer(sim_sec, false, true).timeout
+
+# ---------- водитель-автомат ----------
+func _physics_process(dt: float) -> void:
+	var v := speed()
+	var target_v := 0.0
+	var steer_target := 0.0
+	if not route.is_empty() and not is_arrived and not (fault and fault.get("immobile", false)):
+		var sgn := -1.0 if reverse else 1.0
+		var f := fwd(); var h2 := Vector2(f.x, f.z) * sgn
+		var p2 := pos2()
+		var pass_d := maxf(3.0, absf(v) * 0.9)
+		while ri < route.size() - 1:
+			var rp: Vector3 = route[ri].p; var d2 := Vector2(rp.x, rp.z) - p2
+			if d2.length() < pass_d or (d2.dot(h2) < 0.0 and d2.length() < 14.0): ri += 1
+			else: break
+		# точка упреждения
+		var Ld := maxf(4.0 if reverse else 7.0, minf(20.0, absf(v) * 1.5 + 5.0))
+		var tp: Vector3 = route.back().p
+		var acc := Vector2(route[ri].p.x, route[ri].p.z).distance_to(p2)
+		if acc >= Ld: tp = route[ri].p
+		else:
+			for i in range(ri + 1, route.size()):
+				var a: Vector3 = route[i - 1].p; var b: Vector3 = route[i].p
+				var sl := Vector2(b.x - a.x, b.z - a.z).length()
+				if acc + sl >= Ld: tp = a.lerp(b, (Ld - acc) / maxf(sl, 0.001)); break
+				acc += sl
+		var t2 := Vector2(tp.x, tp.z) - p2
+		var alpha := wrapf(atan2(t2.x, t2.y) - atan2(h2.x, h2.y), -PI, PI)
+		if absf(alpha) > PI / 2.0: steer_target = signf(alpha) * max_steer
+		else: steer_target = clampf(atan2(2.0 * wheelbase * sin(alpha), maxf(1.0, t2.length())), -max_steer, max_steer)
+		if reverse: steer_target = -steer_target
+		var dist_end := _dist_to_end()
+		var vmax := current_max_speed()
+		if route_limit > 0.0: vmax = minf(vmax, route_limit)
+		vmax = minf(vmax, maxf(2.5, 1.1 / (_curvature_ahead() + 0.05)))
+		if absf(alpha) > 1.2: vmax = minf(vmax, 2.5)
+		var grade := absf(fwd().y)
+		if grade > 0.04: vmax = minf(vmax, 6.5 if load_t <= 0.0 else 5.0)   # уклон > 4%: не более 23 / 18 км/ч
+		if reverse: vmax = minf(vmax, 2.5)
+		if stop_at_end: vmax = minf(vmax, sqrt(2.0 * 1.2 * maxf(0.0, dist_end - 0.8)))
+		var block = _check_traffic(dt)
+		if block != null: vmax = minf(vmax, sqrt(2.0 * 1.5 * maxf(0.0, block)))
+		target_v = vmax
+		var end_p: Vector3 = route.back().p
+		if dist_end < 1.0 or (ri >= route.size() - 1 and Vector2(end_p.x, end_p.z).distance_to(p2) < 1.5) or (not stop_at_end and dist_end < 4.0):
+			if route.back().node != "": node_id = route.back().node
+			route = []; is_arrived = true; target_v = 0.0
+			arrived.emit()
+	# руль поворачивается с ограниченной скоростью — без рывков
+	_steer_cmd = move_toward(_steer_cmd, steer_target, dt * 0.7)
+	steering = _steer_cmd
+	dbg_target = target_v
+	_apply_drive(target_v * (-1.0 if reverse else 1.0), v, dt)
+	_update_engine(dt, v)
+
+## Регулятор скорости: тяга/торможение с учётом массы, уклона и мощности
+func _apply_drive(target: float, v: float, dt: float) -> void:
+	var m := mass
+	if not engine_on or (fault and fault.get("engine_off", false)):
+		engine_force = 0.0; brake = m * 0.08 if absf(target) < 0.1 else 0.0
+		return
+	linear_damp_mode = RigidBody3D.DAMP_MODE_COMBINE; linear_damp = 0.0
+	var err := target - v
+	var slope := -fwd().y   # уклон по ходу движения
+	if absf(target) < 0.05:
+		# остановка/стоянка: только тормоза, без тяги; при малой скорости — стояночный тормоз
+		engine_force = 0.0
+		brake = (m * 2.0 if absf(v) < 1.0 else clampf(absf(v) * m * 0.35, 0.0, m * 1.2)) / maxf(1.0, wheels.size())
+		if absf(v) < 1.0:
+			linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; linear_damp = 6.0
+			angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; angular_damp = 6.0
+		return
+	angular_damp_mode = RigidBody3D.DAMP_MODE_COMBINE; angular_damp = 0.0
+	if err * signf(target if target != 0.0 else 1.0) > -0.3 and signf(target) * signf(v + 0.0001) >= 0.0 or absf(v) < 0.5:
+		# тяга ограничена мощностью двигателя: F = P / v
+		var f_need := m * (err * 0.8 + 9.81 * slope * signf(target if target != 0.0 else 1.0))
+		var f_max := minf(max_power_kw * 1000.0 * health.engine / maxf(absf(v), 1.5), m * 4.0)
+		engine_force = clampf(f_need, -f_max, f_max) / maxf(1.0, _traction_count()) * 1.0
+		brake = 0.0
+	else:
+		engine_force = 0.0
+		brake = clampf(absf(err) * m * 0.35, 0.0, m * 1.2) * health.brakes / maxf(1.0, wheels.size())
+
+func _traction_count() -> float:
+	var c := 0
+	for w in wheels: if w.use_as_traction: c += 1
+	return c
+
+func current_max_speed() -> float:
+	var vm := max_speed
+	if capacity > 0.0 and load_t > 0.0: vm *= 0.85
+	if not route.is_empty() and ri < route.size():
+		var e = route[ri].edge
+		if e != null:
+			var c: float = e.cond[route[ri].seg] if route[ri].seg < e.cond.size() else 1.0
+			vm *= 0.55 + 0.45 * c
+	var w: String = G.world.env_ctrl.weather if G.world and G.world.env_ctrl else "clear"
+	if w == "fog" or w == "blizzard": vm *= 0.6
+	elif w == "snow" or w == "rain": vm *= 0.8
+	return vm
+
+func _dist_to_end() -> float:
+	if route.is_empty(): return 0.0
+	var d := Vector2(route[ri].p.x, route[ri].p.z).distance_to(pos2())
+	for i in range(ri + 1, route.size()):
+		if d > 150.0: break
+		d += Vector2(route[i].p.x - route[i - 1].p.x, route[i].p.z - route[i - 1].p.z).length()
+	return d
+
+func _curvature_ahead() -> float:
+	var mx := 0.0; var d := 0.0
+	for i in range(ri + 1, route.size() - 1):
+		if d > 40.0: break
+		var a: Vector3 = route[i - 1].p; var b: Vector3 = route[i].p; var c: Vector3 = route[i + 1].p
+		var a1 := atan2(b.x - a.x, b.z - a.z); var a2 := atan2(c.x - b.x, c.z - b.z)
+		var da := absf(wrapf(a2 - a1, -PI, PI))
+		var sl := maxf(Vector2(c.x - b.x, c.z - b.z).length(), 0.5)
+		mx = maxf(mx, da / sl); d += sl
+	return mx
+
+## Дорожная обстановка: перекрёстки, машины впереди (габариты + тормозной путь), пешеходы.
+func _check_traffic(dt: float):
+	var stop_at = null; blocker = null; wait_reason = ""
+	var roads: Roads = G.world.roads
+	var sgn := -1.0 if reverse else 1.0
+	var f := fwd(); var h2 := Vector2(f.x, f.z).normalized() * sgn
+	var p2 := pos2()
+	var d := Vector2(route[ri].p.x, route[ri].p.z).distance_to(p2)
+	for i in range(ri, route.size()):
+		if d > 45.0: break
+		if i > ri: d += Vector2(route[i].p.x - route[i - 1].p.x, route[i].p.z - route[i - 1].p.z).length()
+		var nd: String = route[i].node
+		if nd == "" or roads.nodes[nd].degree < 3 or locks.has(nd): continue
+		if roads.try_lock(nd, self): locks[nd] = true
+		else:
+			var s := maxf(0.0, d - 26.0)
+			stop_at = s if stop_at == null else minf(stop_at, s)
+			wait_reason = "Ожидание проезда перекрёстка"
+			break
+	for nd in locks.keys():
+		var np: Vector3 = roads.nodes[nd].pos; var dd := Vector2(np.x, np.z).distance_to(p2)
+		var ahead := (Vector2(np.x, np.z) - p2).dot(h2)
+		if (dd > 24.0 and ahead < 0.0) or dd > 70.0: roads.release(nd, self); locks.erase(nd)
+	var v := speed()
+	var look := 8.0 + dims.z * 0.5 + v * v / 3.0 + absf(v) * 1.5
+	for o in G.world.vehicles:
+		if o == self or not is_instance_valid(o) or o.get("parked"): continue
+		var od: Vector3 = o.global_position; var rel := Vector2(od.x, od.z) - p2
+		var along := rel.dot(h2)
+		var olen: float = o.dims.z
+		if along <= 0.0 or along > look + olen * 0.5: continue
+		var lat := absf(rel.x * h2.y - rel.y * h2.x)
+		var need: float = (dims.x + o.dims.x) * 0.5 + 0.8
+		if lat > need: continue
+		var gap: float = along - (dims.z + olen) * 0.5 - 4.0
+		if o.get("blocker") == self and absf(o.speed() if o.has_method("speed") else 0.0) < 0.3:
+			var o_first: bool = o.priority > priority or (o.priority == priority and o.get_instance_id() < get_instance_id())
+			if not o_first: continue
+		if stop_at == null or gap < stop_at: stop_at = gap; blocker = o
+		wait_reason = "Безопасная дистанция"
+	for w in G.world.workers:
+		if w.hidden_in_vehicle: continue
+		var rel := Vector2(w.global_position.x, w.global_position.z) - p2; var along := rel.dot(h2)
+		if along <= 0.0 or along > look: continue
+		if absf(rel.x * h2.y - rel.y * h2.x) > dims.x * 0.5 + 1.2: continue
+		var gap := along - dims.z * 0.5 - 3.0
+		if stop_at == null or gap < stop_at: stop_at = gap
+		wait_reason = "Пропускает пешехода"
+	if stop_at != null and stop_at < 1.0 and absf(v) < 0.1: blocked_time += dt
+	else: blocked_time = 0.0
+	if blocked_time > 40.0 and stop_at != null: ghost_t = 4.0; blocked_time = 0.0
+	if ghost_t > 0.0:
+		ghost_t -= dt
+		return null
+	return stop_at
+
+func release_locks() -> void:
+	for nd in locks.keys(): G.world.roads.release(nd, self)
+	locks.clear()
+
+## Двигатель: обороты, температура, расход, наработка
+func _update_engine(dt: float, v: float) -> void:
+	if not engine_on:
+		rpm = move_toward(rpm, 0.0, dt * 800.0); engine_temp = move_toward(engine_temp, G.world.env_ctrl.temp, dt * 0.02)
+		return
+	var load_k := clampf(absf(engine_force) * maxf(absf(v), 1.0) / (max_power_kw * 1000.0 / maxf(1.0, _traction_count())), 0.0, 1.0)
+	var target_rpm := 700.0 + load_k * 1200.0 + absf(v) * 25.0
+	rpm = lerpf(rpm, target_rpm, minf(1.0, dt * 2.0))
+	var amb: float = G.world.env_ctrl.temp
+	engine_temp = move_toward(engine_temp, 82.0 + load_k * 10.0 + (1.0 - health.engine) * 25.0, dt * (0.15 if engine_temp < 70.0 else 0.05))
+	var gh := G.sim_to_hours(dt)
+	engine_hours += gh
+	var lph: float = fuel_rate * (0.3 + 0.7 * load_k) * (1.0 + (1.0 - health.engine) * 0.5)
+	fuel = maxf(0.0, fuel - lph * gh); G.fuel_liters += lph * gh
+	odometer += absf(v) * dt
+	if fuel <= 0.0: engine_on = false; G.add_log("Диспетчер", "№%s: заглох — закончилось топливо" % number, "bad")
+
+func place(p: Vector3, heading: float) -> void:
+	var y: float = G.world.terrain.height_at(p.x, p.z)
+	global_transform = Transform3D(Basis(Vector3.UP, heading), Vector3(p.x, y + 0.05, p.z))
+	linear_velocity = Vector3.ZERO; angular_velocity = Vector3.ZERO
