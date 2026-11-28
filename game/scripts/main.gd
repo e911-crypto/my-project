@@ -65,12 +65,21 @@ func _ready() -> void:
 		rig.set_view(Vector3(float(c[0]), ty, float(c[2])), deg_to_rad(float(c[3])), deg_to_rad(float(c[4])), float(c[5]))
 	world_ready = true
 	G.add_log("Директор", "Смена началась. Техника выходит на линию.", "good")
+	if args.has("breakdown"):   # отладка: принудительная серьёзная неисправность для проверки процесса простоя
+		for v in vehicles:
+			if v.number == str(args.breakdown):
+				var f: Dictionary = FaultSystem.MAIN_FAULTS[0] if v.kind == "haul" else faults.applicable(v)[0]
+				faults.call_deferred("_breakdown", v, f, f.stages[f.stages.size() - 1])
 	if args.has("shot"): _auto_shot()
 
 func _gy(p: Vector3) -> Vector3:
 	return Vector3(p.x, terrain.height_at(p.x, p.z), p.z)
 
 var _yard_i := 0
+var _stall_x := 176.0
+const PZ := 150.0   # ось ряда стоянки вспомогательной техники
+var _stalls: Array = []
+const STALL_W := {"hilux": 3.4, "l200": 3.4, "patriot": 3.4, "uaz": 3.5, "paz": 4.0, "kamaz_bus": 4.0, "ural_prm": 4.2, "loader": 4.6, "grader": 4.6, "dozer": 5.2}
 func _spawn_fleet() -> void:
 	for s0 in Fleet.LIST:
 		var s := Fleet.spec(s0)
@@ -78,6 +87,25 @@ func _spawn_fleet() -> void:
 		_spawn_one(s)
 	G.hour_passed.connect(_check_arrivals)
 	_check_arrivals.call_deferred(G.date())
+	_build_aux_parking()
+
+## Разметка стоянки вспомогательной техники: площадка, линии мест, номера мест, табличка
+func _build_aux_parking() -> void:
+	var M := Kit.mats(); var k := Kit.new()
+	var x0 := 174.0; var x1 := _stall_x + 2.0; var z0 := PZ - 7.5; var z1 := PZ + 7.5
+	var gy: float = terrain.height_at((x0 + x1) / 2.0, PZ)
+	var mline := StandardMaterial3D.new(); mline.albedo_color = Color(0.95, 0.85, 0.2); mline.roughness = 0.8
+	k.box(M.dark_grey, Vector3(x1 - x0, 0.06, z1 - z0), Vector3((x0 + x1) / 2.0, gy + 0.03, (z0 + z1) / 2.0))
+	var edges := [176.0]
+	for st in _stalls: edges.append(st[0] + st[1] / 2.0)
+	for x in edges: k.box(mline, Vector3(0.12, 0.02, 13.0), Vector3(x, gy + 0.07, PZ - 1.0))
+	k.box(mline, Vector3(edges[edges.size() - 1] - 176.0, 0.02, 0.12), Vector3((176.0 + edges[edges.size() - 1]) / 2.0, gy + 0.07, PZ - 7.4))
+	k.build(self)
+	for i in _stalls.size():
+		var l := Label3D.new(); l.text = str(i + 1); l.font_size = 64; l.pixel_size = 0.012; l.modulate = Color(0.95, 0.85, 0.2)
+		l.rotation.x = -PI / 2; l.position = Vector3(_stalls[i][0], gy + 0.08, PZ - 6.0); add_child(l)
+	var sign := Label3D.new(); sign.text = "СТОЯНКА ВСПОМОГАТЕЛЬНОЙ ТЕХНИКИ"; sign.font_size = 64; sign.pixel_size = 0.01
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED; sign.position = Vector3(x0 + 1.0, gy + 3.0, PZ - 8.5); sign.outline_size = 8; add_child(sign)
 
 ## Ввод в эксплуатацию техники, поступившей по графику (после окончания сборки)
 func _check_arrivals(d: Dictionary) -> void:
@@ -103,7 +131,11 @@ func _spawn_one(s: Dictionary) -> void:
 				vehicles.append(e); e.run.call_deferred()
 			_:
 				var a := AuxVehicle.create(s); add_child(a); vehicles.append(a)
-				a.place(Vector3(150 + _yard_i * 11.0, 0, 186), PI); _yard_i += 1
+				# стоянка вспомогательной техники у РМУ: размеченные места, носом к проезду (выезд передним ходом)
+				var wdt: float = STALL_W.get(s.kind, 4.0)
+				var cx := _stall_x + wdt / 2.0
+				a.place(Vector3(cx, 0, PZ), 0.0); a.set_meta("stall", [cx, wdt]); _stall_x += wdt
+				_stalls.append([cx, wdt, s.number])
 
 var _trace_t := 0.0
 func _physics_process(dt: float) -> void:
@@ -148,8 +180,9 @@ func _report() -> void:
 			print("P4 ", pr, " new=", roads.find_path(pr[0], pr[1]), " plain=", roads._find_path_plain(pr[0], pr[1]))
 	if args.has("probe3"):
 		for v in vehicles:
-			if v.number == "715" and v is WheeledVehicle:
-				for i in range(maxi(0, v.ri - 6), mini(v.route.size(), v.ri + 6)):
+			if v.number in ["716", "718"] and v is WheeledVehicle:
+				print("R3 truck ", v.number, " node_id=", v.node_id, " pos=", v.global_position.round())
+				for i in range(maxi(0, v.ri - 3), mini(v.route.size(), v.ri + 22)):
 					var q: Vector3 = v.route[i].p
 					print("R3 ", i, " ", Vector3(q.x, q.y, q.z).round(), " node=", v.route[i].node, " edge=", v.route[i].edge, " h=", snappedf(terrain.height_at(q.x, q.z), 0.1))
 	if args.has("probe5"):
