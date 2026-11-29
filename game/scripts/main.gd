@@ -129,7 +129,7 @@ func _ready() -> void:
 		var cp: PackedStringArray = str(args.carve).split(":"); var cf: Dictionary = mining.faces.get(cp[0], {})
 		if not cf.is_empty():
 			var cc: Vector3 = cf.pile.global_position
-			terrain.carve_block(cc, cf.f, cf.s if cf.has("s") else Vector3(-cf.f.z, 0, cf.f.x), 6.0, 10.0 + 9.0 * (int(cp[1]) if cp.size() > 1 else 1), 17.0, terrain.height_at(cc.x - cf.f.x * 14.0, cc.z - cf.f.z * 14.0)); terrain.refresh()
+			terrain.carve_block(cc, cf.f, cf.s if cf.has("s") else Vector3(-cf.f.z, 0, cf.f.x), 6.0, 10.0 + 6.0 * mini(int(cp[1]) if cp.size() > 1 else 1, 2), 17.0, terrain.height_at(cc.x - cf.f.x * 14.0, cc.z - cf.f.z * 14.0)); terrain.refresh()
 			print("ЗАБОЙ ", cp[0], " центр ", cc, " f ", cf.f)
 	if args.has("bus"): transport.call_deferred("_on_hour", {"hour": 7})   # отладка: рейс автобусов
 	if args.has("vhms"): vhms.call_deferred("start_round")   # отладка: внеплановый съём VHMS

@@ -111,9 +111,9 @@ func run(F: Dictionary, quick: bool) -> void:
 	active.stage = "Осмотр места взрыва"
 	await _wait_min(15.0)
 	F.pile.refill()
-	# рельеф: взорванный блок уступа за навалом выработан — забой отступает на заходку (до 6 заходок), холм не наращивается
+	# рельеф: взорванный блок уступа за навалом выработан — забой отступает на заходку (до 2 заходок), холм не наращивается
 	F["blasts"] = int(F.get("blasts", 0)) + 1
-	var adv := 9.0 * mini(int(F.blasts), 6)
+	var adv := 6.0 * mini(int(F.blasts), 2)   # не более двух заходок: выше по уступу проходит дорога, до неё оставляется целик
 	G.world.terrain.carve_block(center, F.f, F.s if F.has("s") else Vector3(-F.f.z, 0, F.f.x), 6.0, 10.0 + adv, 17.0, G.world.terrain.height_at(center.x - F.f.x * 14.0, center.z - F.f.z * 14.0))
 	G.world.terrain.refresh()
 	var act: Dictionary = G.docs.create("blast_act", {"unit": F.name, "links": [plan.no, permit.no, jl.no], "fields": {"Взорвано": "%d м³ горной массы (%d т)" % [int(vol), int(F.pile.max_t)],
