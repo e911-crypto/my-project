@@ -4,7 +4,7 @@ extends Node
 ## • В-1 КАМАЗ-вахта: городок → линия готовности карьерных самосвалов (водители, машинисты) → городок.
 ## • В-2 ПАЗ (белый): городок → АБК/диспетчерская → РМУ (ИТР, ремонтники) → городок.
 ## Рейсы перед каждой сменой (07:15 и 19:15). Путевой лист с печатью ГРТ на каждый рейс.
-## • L200 (С-2): объезд карьера горным мастером 2 раза в смену (забои, отвал) с остановками.
+## • УАЗ «Патриот» (С-3, закреплён за горным мастером): объезд карьера 2 раза в смену (забои, отвал) с остановками.
 
 const STOP_CAMP := Vector3(248, 0, 147)
 var trips: Array = []
@@ -55,11 +55,12 @@ func _bus_round(no: String, stops: Array, pax0: int) -> void:
 	trips.append({"bus": no, "doc": d.no, "t": t0})
 	fs.busy[no] = false
 
-## Объезд карьера горным мастером на L200 (С-2): забой №2 → забой №1 → отвал → площадка
+## Объезд карьера горным мастером на УАЗ «Патриот» (С-3): забой №2 → забой №1 → отвал → площадка
 func _inspection() -> void:
-	var fs := _fs(); var car: AuxVehicle = fs._aux("С-2")
-	if car == null or fs.busy.get("С-2", false): return
-	fs.busy["С-2"] = true
+	var fs := _fs(); var car: AuxVehicle = fs._aux("С-3")
+	while fs.busy.get("С-3", false): await get_tree().create_timer(30.0, false).timeout
+	if car == null: return
+	fs.busy["С-3"] = true
 	var who := G.staff.on_duty("Горный мастер")
 	var route := [["B36_E", "Забой №2 (гор. −36)"], ["EX1_Q", "Забой №1 (гор. −96)"], ["DUMP_IN", "Отвал вскрыши"]]
 	var notes := []
@@ -72,7 +73,7 @@ func _inspection() -> void:
 		notes.append("%s — %s: осмотр, замечаний нет" % [G.format_time(), r[1]])
 	await fs._home(car)
 	G.add_log("Горный мастер", "%s: объезд карьера завершён (%s)" % [G.staff.short(who) if not who.is_empty() else "—", "; ".join(notes)], "info")
-	fs.busy["С-2"] = false
+	fs.busy["С-3"] = false
 
 func render() -> String:
 	var t := "\n[b][color=#f4b400]Вахтовый транспорт[/color][/b]\n"
