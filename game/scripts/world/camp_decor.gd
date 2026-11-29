@@ -1,6 +1,6 @@
 class_name CampDecor
 extends SiteProps
-## Благоустройство вахтового городка: деревья (сосны и ели под снегом, берёзы и вязы без листвы), живые изгороди,
+## Благоустройство вахтового городка: деревья (берёзы — ели заменены; вязы без листвы), живые изгороди,
 ## клумбы и грядки (зимой под снегом), дорожки, поддоны для мойки и чистки обуви у каждого выхода,
 ## курилки с навесом, беседка, спортивная площадка, лавочки, урны, фонари, стенды, сушилка для белья.
 
@@ -62,33 +62,85 @@ func decorate(o: Vector3, wing_x: Array, cz1: float, wl: float, half_bar: float,
 	k.build(self)
 
 # ---------- элементы ----------
-## Сосна/ель под снегом
+## Ели в городке заменены берёзами: прежние точки посадки хвойных — тоже берёзы
 func pine(x: float, z: float, s := 1.0) -> void:
-	var y := _y(x, z)
-	k.cyl(m_bark, 0.14 * s, 0.2 * s, 2.0 * s, Vector3(x, y + 1.0 * s, z), Vector3.ZERO, 7)
-	for i in 4:
-		var r := (1.9 - i * 0.42) * s; var h := (1.9 - i * 0.25) * s; var yy := y + (1.4 + i * 1.15) * s
-		k.cyl(m_pine, 0.05 * s, r, h, Vector3(x, yy + h * 0.5, z), Vector3.ZERO, 9)
-		k.cyl(m_snow, 0.04 * s, r * 0.82, h * 0.32, Vector3(x, yy + h * 0.78, z), Vector3.ZERO, 9)
+	birch(x, z, s * 1.05)
 
-## Ель в деревянной кадке
+## Молодая берёзка в деревянной кадке (у торцевых выходов)
 func spruce_tub(x: float, z: float) -> void:
 	var y := _y(x, z)
 	k.box(m_wood, Vector3(0.9, 0.6, 0.9), Vector3(x, y + 0.3, z)); k.box(m_snow, Vector3(0.8, 0.05, 0.8), Vector3(x, y + 0.62, z))
-	for i in 3:
-		var r := 0.6 - i * 0.16
-		k.cyl(m_pine, 0.03, r, 0.7, Vector3(x, y + 0.95 + i * 0.5, z), Vector3.ZERO, 8)
-		k.cyl(m_snow, 0.02, r * 0.75, 0.2, Vector3(x, y + 1.2 + i * 0.5, z), Vector3.ZERO, 8)
+	birch(x, z, 0.42, y + 0.6)
 
-## Берёза без листвы (зима): белый ствол, голые ветви
-func birch(x: float, z: float, s := 1.0) -> void:
-	var y := _y(x, z)
-	k.cyl(m_birch, 0.08 * s, 0.15 * s, 5.5 * s, Vector3(x, y + 2.75 * s, z), Vector3.ZERO, 7)
-	for i in 7:
-		var a := rng.randf() * TAU; var h := (2.4 + i * 0.45) * s; var L := (1.5 - i * 0.12) * s
-		var p0 := Vector3(x, y + h, z); var p1 := p0 + Vector3(cos(a) * L, L * 0.75, sin(a) * L)
-		var p2 := p1 + Vector3(cos(a + 0.5) * L * 0.5, L * 0.5, sin(a + 0.5) * L * 0.5)
-		k.tube(m_bark, [p0, p1, p2], 0.035 * s, 5)
+## Берёза зимой — каждая своя: одиночная стройная, изогнутая, с раздвоенным стволом, куртина из 2–3 стволов, молодая тонкая.
+## Высота, толщина, наклон, изгибы ствола, число и угол ветвей, «плакучесть» веточек — случайные для каждого дерева.
+func birch(x: float, z: float, s := 1.0, base_y := -1000.0) -> void:
+	var y := _y(x, z) if base_y < -999.0 else base_y
+	var base := Vector3(x, y, z)
+	var kind := rng.randi() % 5 if s > 0.5 else 4
+	match kind:
+		0:   # стройная высокая
+			_birch_stem(base, rng.randf_range(6.5, 8.5) * s, rng.randf_range(0.15, 0.2) * s, Vector3.ZERO, 0.12, s, rng.randi_range(9, 13), rng.randf_range(0.5, 0.8))
+		1:   # изогнутая, с наклоном
+			var a := rng.randf() * TAU
+			_birch_stem(base, rng.randf_range(5.0, 7.0) * s, rng.randf_range(0.14, 0.19) * s, Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.8, 1.6) * s, 0.45, s, rng.randi_range(8, 11), rng.randf_range(0.3, 0.6))
+		2:   # раздвоенный ствол: общий комель, две вершины
+			var H := rng.randf_range(5.5, 7.5) * s; var r := rng.randf_range(0.18, 0.23) * s
+			var fh := H * rng.randf_range(0.18, 0.32); var a := rng.randf() * TAU
+			k.chain(m_birch, [base, base + Vector3(0, fh, 0)], [r, r * 0.85], 8)
+			_bark_marks(base, fh, r, 5, s); k.cyl(m_bark, r * 0.95, r * 1.12, 0.45 * s, base + Vector3(0, 0.22 * s, 0), Vector3.ZERO, 8)
+			for sgn in [-1.0, 1.0]:
+				var out: Vector3 = Vector3(cos(a), 0, sin(a)) * float(sgn) * rng.randf_range(0.7, 1.3) * s
+				_birch_stem(base + Vector3(0, fh, 0), (H - fh) * rng.randf_range(0.85, 1.0), r * 0.7, out, 0.25, s, rng.randi_range(5, 8), rng.randf_range(0.4, 0.8), false)
+		3:   # куртина: 2–3 ствола от одного корня, расходятся веером
+			var n := rng.randi_range(2, 3); var a0 := rng.randf() * TAU
+			for i in n:
+				var a := a0 + i * TAU / n + rng.randf_range(-0.4, 0.4)
+				var off := Vector3(cos(a), 0, sin(a))
+				_birch_stem(base + off * 0.18 * s, rng.randf_range(4.5, 7.0) * s, rng.randf_range(0.09, 0.14) * s, off * rng.randf_range(0.6, 1.4) * s, 0.3, s, rng.randi_range(5, 8), rng.randf_range(0.4, 0.8))
+		_:   # молодая тонкая
+			_birch_stem(base, rng.randf_range(3.2, 4.8) * (1.0 if s > 0.5 else 0.5), rng.randf_range(0.06, 0.09) * maxf(s, 0.6), Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) * s, 0.2, s, rng.randi_range(6, 9), rng.randf_range(0.2, 0.5))
+
+## Чёрные чечевички на белой коре
+func _bark_marks(base: Vector3, h_max: float, r: float, n: int, s: float) -> void:
+	for i in n:
+		var h := rng.randf_range(0.5 * s, maxf(0.6 * s, h_max)); var a := rng.randf() * TAU
+		k.box(m_bark, Vector3(rng.randf_range(0.05, 0.16) * s, rng.randf_range(0.015, 0.04) * s, 0.02 * s), base + Vector3(cos(a) * r * 0.97, h, sin(a) * r * 0.97), Vector3(0, -a + PI / 2, 0))
+
+## Один ствол с кроной: lean — смещение вершины, bend — извилистость, weep — насколько поникают тонкие веточки
+func _birch_stem(base: Vector3, H: float, r0: float, lean: Vector3, bend: float, s: float, branches: int, weep: float, collar := true) -> void:
+	var pts := []; var rad := []
+	var n := 6
+	var wob := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * bend * s
+	for i in n + 1:
+		var t := float(i) / n
+		var p := base + Vector3(0, H * t, 0) + lean * t * t + wob * sin(t * PI * rng.randf_range(0.9, 1.6)) * 0.6
+		pts.append(p); rad.append(lerpf(r0, 0.025 * s, pow(t, 0.8)))
+	k.chain(m_birch, pts, rad, 8)
+	if collar: k.cyl(m_bark, r0 * 0.95, r0 * 1.15, rng.randf_range(0.3, 0.7) * s, base + Vector3(0, 0.25 * s, 0), Vector3.ZERO, 8)   # тёмный комель
+	for i in int(H * 2.2):   # чечевички вдоль нижней половины
+		var t := rng.randf_range(0.08, 0.6); var a := rng.randf() * TAU
+		var c: Vector3 = base + Vector3(0, H * t, 0) + lean * t * t; var r := lerpf(r0, 0.025 * s, pow(t, 0.8))
+		k.box(m_bark, Vector3(rng.randf_range(0.04, 0.14) * s, rng.randf_range(0.015, 0.035) * s, 0.02 * s), c + Vector3(cos(a) * r, 0, sin(a) * r), Vector3(0, -a + PI / 2, 0))
+	var t0 := rng.randf_range(0.28, 0.45)
+	var a := rng.randf() * TAU
+	for i in branches:
+		a += rng.randf_range(1.6, 2.9)                                      # ветви по спирали, не друг над другом
+		var t := t0 + (1.0 - t0) * float(i) / branches * 0.95
+		var idx := mini(int(t * n), n - 1); var f := t * n - idx
+		var p0: Vector3 = (pts[idx] as Vector3).lerp(pts[idx + 1], f)
+		var L := (H * rng.randf_range(0.2, 0.34)) * (1.0 - t * 0.6)
+		var up := rng.randf_range(0.35, 0.9)
+		var dir := Vector3(cos(a), 0, sin(a))
+		var p1 := p0 + dir * L * 0.5 + Vector3(0, L * 0.5 * up, 0)
+		var p2 := p1 + dir.rotated(Vector3.UP, rng.randf_range(-0.5, 0.5)) * L * 0.5 + Vector3(0, L * 0.25 * up - L * 0.1 * weep, 0)
+		var br := lerpf(r0, 0.025 * s, pow(t, 0.8)) * rng.randf_range(0.3, 0.45)
+		k.chain(m_bark, [p0, p1, p2], [br, br * 0.6, br * 0.25], 5)
+		if rng.randf() < 0.6: k.sphere(m_snow, br * 2.2, p0 + dir * br + Vector3(0, br, 0), Vector3(1.3, 0.55, 1.3), 6)   # снег в развилке
+		for j in rng.randi_range(2, 5):   # тонкие веточки — поникают
+			var q: Vector3 = p1.lerp(p2, rng.randf_range(0.1, 1.0))
+			var side := dir.rotated(Vector3.UP, rng.randf_range(-1.3, 1.3)) * L * rng.randf_range(0.18, 0.38)
+			k.tube(m_bark, [q, q + side + Vector3(0, L * 0.05, 0), q + side * 1.5 + Vector3(0, -L * weep * rng.randf_range(0.3, 0.7), 0)], maxf(0.006, br * 0.18), 3)
 
 ## Живая изгородь под снегом
 func hedge(x: float, z: float, l: float) -> void:

@@ -108,7 +108,6 @@ func _build_rmu() -> void:
 	for lvl in 3: k.box(M.orange, Vector3(8.2, 0.08, 0.8), o + Vector3(-7, 0.25 + lvl * 0.8, 7.5))
 	k.box(M.yellow, Vector3(9, 0.05, 14), _gy(bay) + Vector3(0, 0.03, 0))                  # разметка поста ТО
 	k.build(self)
-	_label("РМУ — РЕМОНТНО-МЕХАНИЧЕСКАЯ СЛУЖБА", o + Vector3(0, 11.5, -9), 1.0, Color(1, 0.8, 0.2))
 	_label("Склад РМУ (выданные комплекты)", o + Vector3(-7, 2.8, 7.5), 0.35)
 	_label("Пост ТО", bay + Vector3(0, 0.6, 7.5), 0.6, Color(1, 0.9, 0.3))
 	rmu_point = o + Vector3(-7, 0, 6.2)

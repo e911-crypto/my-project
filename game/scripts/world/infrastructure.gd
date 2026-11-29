@@ -37,15 +37,12 @@ func _process(dt: float) -> void:
 func build() -> void:
 	M = Kit.mats()
 	var wp := WorkerParking.new(); wp.name = "WorkerParking"; add_child(wp); wp.decorate()
-	_fuel_bay(Vector3(55, 0, 8))
-	_wash_bay(Vector3(190, 0, 42))
-	_tyre_bay(Vector3(160, 0, 43))
+	var sd := SiteDetail.new(); sd.name = "SiteDetail"; add_child(sd); sd.build()   # КПП, АЗС, оснащение РМУ, мойка, шиномонтаж
 	_admin(Vector3(170, 0, 168))
 	_dispatch(Vector3(200, 0, 168))
 	_canteen(Vector3(228, 0, 168))
 	_camp_sh(Vector3(287, 0, 160))
 	_bus_stop(Vector3(248, 0, 150))
-	_gate(Vector3(345, 0, 140))
 
 ## Жилой модуль: корпус, рёбра, дверь, окно, кондиционер, ступени, номер
 const BLD := "res://assets/models/buildings/"
