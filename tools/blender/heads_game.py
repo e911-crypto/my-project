@@ -92,6 +92,28 @@ def beard_shell(F, color):
     me = bpy.data.meshes.new("beard"); bm.to_mesh(me); bm.free()
     return link(me, "beard", [material("beard", color, 0.75)])
 
+HELMET_PROF = [(-0.012, 0.118), (0.008, 0.122), (0.034, 0.120), (0.062, 0.113), (0.088, 0.101), (0.109, 0.080), (0.122, 0.051), (0.128, 0.020), (0.129, 0.0)]   # как в body.py: helmet()
+def clip_to_helmet(obj, clearance=0.008):
+    """Волосы не должны выходить за внутреннюю поверхность каски: точки выше ободка прижимаются внутрь эллипсоида каски
+    (центр (0, 0.012, 0.034), наклон −6°, оси 0,88 и 1,06). Ниже ободка (локоны на шее и висках) волосы не трогаем."""
+    from mathutils import Matrix
+    mx = Matrix.Rotation(math.radians(-6.0), 3, 'X'); mxi = mx.inverted(); c = Vector((0, 0.012, 0.034))
+    def rin(h):
+        h = max(HELMET_PROF[0][0], min(HELMET_PROF[-1][0], h))
+        for (h0, r0), (h1, r1) in zip(HELMET_PROF, HELMET_PROF[1:]):
+            if h <= h1: return (r0 + (r1 - r0) * (h - h0) / (h1 - h0)) - clearance
+        return 0.0
+    n = 0
+    for v in obj.data.vertices:
+        q = mxi @ (v.co - c)
+        if q.z < -0.004: continue
+        hh = min(q.z, 0.121); r = max(0.004, rin(hh))
+        k = math.sqrt((q.x / (0.88 * r)) ** 2 + (q.y / (1.06 * r)) ** 2)
+        if k > 1.0 or q.z > hh:
+            if k > 1.0: q.x /= k; q.y /= k
+            q.z = hh; v.co = mx @ q + c; n += 1
+    return n
+
 def make_game(pid, data):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     rnd = random.Random(sum(ord(c) for c in pid)); p = PEOPLE[pid]
@@ -104,6 +126,9 @@ def make_game(pid, data):
     build_neck(B, m_skin); hair_shell(B, p["hair"], m_hair)
     if p.get("beard"): beard_shell(F, p["beard"])
     if p["hair"] in ("bob", "long_wavy"): hair_ribbons(B, p["hair"], m_hair, rnd)
+    if pid != "chepeleva":   # все, кто в каске, — волосы строго под ней
+        for o in bpy.data.objects:
+            if o.type == 'MESH' and o.name in ("hair_shell", "hair_ribbons"): print("   волосы прижаты к каске:", o.name, clip_to_helmet(o), "вершин")
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, pid + ".glb"), export_format='GLB', export_apply=True, export_yup=True)
     tris = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH')

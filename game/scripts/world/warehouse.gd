@@ -323,9 +323,12 @@ class Worker extends Node3D:
 		if head_scene != null:
 			var hd: Node3D = head_scene.instantiate(); skel.add_child(hd); head_node = hd
 			head_off = skel.get_bone_global_rest(head_idx).affine_inverse() * Transform3D(Basis.IDENTITY, Vector3(0, 1.74, 0))   # линия зрачков 1,74 м
-		var bw := float(p.get("build", 1.0))
+		var bw := float(p.get("build", 1.0)); var hk := Staff.head_k(p)
+		var hd := Staff.head_drop(p)
+		if hd > 0.0: skel.set_bone_pose_position(head_idx, skel.get_bone_rest(head_idx).origin + Vector3(0.0, -hd, 0.0))   # голова ниже: шея короче (каска на кости головы опускается вместе с ней)
+		if absf(hk - 1.0) > 0.01: skel.set_bone_pose_scale(head_idx, Vector3(hk, hk, hk))   # крупнее голова (и каска на ней)
 		if absf(bw - 1.0) > 0.02:                                                    # телосложение: корпус шире/уже, голова не искажается
-			skel.set_bone_pose_scale(bi["pelvis"], Vector3(bw, 1.0, bw)); skel.set_bone_pose_scale(head_idx, Vector3(1.0 / bw, 1.0, 1.0 / bw))
+			skel.set_bone_pose_scale(bi["pelvis"], Vector3(bw, 1.0, bw)); skel.set_bone_pose_scale(head_idx, Vector3(hk / bw, hk, hk / bw))
 		var legs := float(p.get("legs", -1.0)); if legs < 0.0: legs = 1.0 + (bw - 1.0) * 0.5                        # полнота ног: бёдра толще (голень и стопа наследуют масштаб родителя)
 		if absf(legs - 1.0) > 0.01 or absf(bw - 1.0) > 0.02:
 			for sd in ["L", "R"]:
