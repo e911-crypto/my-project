@@ -186,6 +186,7 @@ var _yield_to = null
 var _yield_t := 0.0
 var _yield_wait := false
 var _yield_clear := 0.0
+static var log_yield := false      # отладка (--jamlog): печатать каждый случай, когда служебный транспорт уступил дорогу
 func give_way(to) -> bool:
 	if _yield_pt != null or trailer != null: return false
 	var tz: Vector3 = to.global_transform.basis.z
@@ -199,6 +200,7 @@ func give_way(to) -> bool:
 		if absf(T.height_at(c.x, c.y) - global_position.y) > 1.5: continue   # не на навал и не под уступ
 		_yield_pt = Vector3(c.x, 0, c.y); _yield_to = to; _yield_t = 0.0; _yield_wait = false
 		status_text = "Уступает дорогу №%s" % to.number
+		if log_yield: print("  УСТУПАЕТ ", G.format_time(), " ", kind, " №", number, " → №", to.number, " (", to.get("kind"), ")", " в карьере" if in_pit() else " на поверхности")
 		return true
 	return false
 

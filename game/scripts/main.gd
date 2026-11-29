@@ -117,6 +117,7 @@ func _ready() -> void:
 	if args.has("hampose"):   # отладка: поза Свинёнка для крупного плана
 		var hp = warehouse.get_node_or_null("Hamster")
 		if hp: hp.call_deferred("debug_pose", str(args.hampose))
+	if args.has("jamlog"): AuxVehicle.log_yield = true
 	if args.has("headcheck"):   # отладка: у каждого ли сотрудника есть своя голова
 		var hmiss := 0; var hused := {}
 		for hp in G.staff.people:
@@ -155,6 +156,12 @@ func _ready() -> void:
 			var cc: Vector3 = cf.pile.global_position
 			terrain.carve_block(cc, cf.f, cf.s if cf.has("s") else Vector3(-cf.f.z, 0, cf.f.x), 6.0, 10.0 + 6.0 * mini(int(cp[1]) if cp.size() > 1 else 1, 2), 17.0, terrain.height_at(cc.x - cf.f.x * 14.0, cc.z - cf.f.z * 14.0)); terrain.refresh()
 			print("ЗАБОЙ ", cp[0], " центр ", cc, " f ", cf.f)
+	if args.has("pitvisit"):   # отладка: отправить служебный транспорт на дно карьера (номера через запятую или all) — проверка, что он уступает горной технике
+		var pv: PackedStringArray = str(args.pitvisit).split(",")
+		for av in vehicles:
+			if av is AuxVehicle and not av.is_mining():
+				print("  СЛУЖЕБНАЯ ", av.kind, " №", av.number)
+				if pv.has(str(av.number)) or pv.has("all"): av.call_deferred("drive_to", "PIT_BOT")
 	if args.has("bus"): transport.call_deferred("_on_hour", {"hour": 7})   # отладка: рейс автобусов
 	if args.has("vhms"): vhms.call_deferred("start_round")   # отладка: внеплановый съём VHMS
 	if args.has("weld"):   # отладка: длительный сварочный ремонт в карьере «715:6» (номер:часы)
