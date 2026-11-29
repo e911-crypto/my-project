@@ -322,6 +322,8 @@ func _auto_shot() -> void:
 						print("  СТОИТ ", G.format_time(), " №", key, " ", int(G.minutes - float(rec[1])), " мин | ", v.get("status_text"), " | ", Vector3i(pos), " | причина: ", v.get("wait_reason"),
 							(" | помеха: №%s (%s)" % [bl.number, bl.get("status_text")]) if bl != null and is_instance_valid(bl) else "", " | уступает: ", v.get("_yield_pt") != null)
 			if args.has("watch") and int(G.minutes) % 10 == 0:   # отладка: состояние выбранных машин
+				for mc in maintenance.cycles: if str(mc.stage) != "Завершено": print("  ТО-ЦИКЛ ", G.format_time(), " №", mc.board, " ", mc.get("to_name", ""), ": ", mc.stage)
+				if not blasting.active.is_empty(): print("  БВР ", G.format_time(), " ", blasting.active.stage)
 				for v in G.world.vehicles:
 					if is_instance_valid(v) and str(v.get("number")) in str(args.watch).split(","):
 						var bl = v.get("blocking")
