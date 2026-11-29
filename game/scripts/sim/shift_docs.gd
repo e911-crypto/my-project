@@ -35,19 +35,18 @@ static func shift_start(si: Dictionary, game_start := false) -> void:
 	_rng.seed = int(G.minutes) + 77
 	var people := _crew_people(si.crew)
 	var med := G.staff.on_duty("Фельдшер медпункта"); var master := G.staff.on_duty("Горный мастер")
-	var smena := "%s, бригада %s" % [si.label, si.crew]
 	var hhmm := G.format_time().right(5)
 	# предсменный медицинский осмотр
 	var rows := []
 	for p in people:
 		rows.append([hhmm, G.staff.short(p), p.position, "%d/%d" % [_rng.randi_range(108, 134), _rng.randi_range(68, 86)], str(_rng.randi_range(58, 82)), ("%.1f" % _rng.randf_range(36.2, 36.8)).replace(".", ","), "0,00 ‰", "допущен"])
-	var mp: Dictionary = G.docs.create("med_pre", {"responsible": _resp(med), "fields": {"Смена": smena, "Осмотрено": "%d чел." % rows.size(), "Не допущено к работе": "0 чел."},
+	var mp: Dictionary = G.docs.create("med_pre", {"responsible": _resp(med), "fields": {"Осмотрено": "%d чел." % rows.size(), "Не допущено к работе": "0 чел."},
 		"columns": ["Время", "Работник", "Должность", "АД, мм рт. ст.", "Пульс", "t, °C", "Алкотест", "Заключение"], "rows": rows})
 	G.docs.sign(mp, med, "Фельдшер")
 	# целевой предсменный инструктаж
 	var brows := []
 	for p in people: brows.append([G.staff.short(p), p.position, "целевой (предсменный)", "ознакомлен, подпись"])
-	var br: Dictionary = G.docs.create("briefing", {"responsible": _resp(master), "fields": {"Смена": smena,
+	var br: Dictionary = G.docs.create("briefing", {"responsible": _resp(master), "fields": {
 		"Тема": "Порядок движения в карьере и приоритет горной техники, сигналы при взрывных работах, применение СИЗ, действия при неисправности техники", "Проинструктировано": "%d чел." % brows.size()},
 		"columns": ["Работник", "Должность", "Вид инструктажа", "Отметка работника"], "rows": brows})
 	G.docs.sign(br, master, "Инструктаж провёл")
@@ -57,7 +56,7 @@ static func shift_start(si: Dictionary, game_start := false) -> void:
 		var drv: Dictionary = G.staff.by_unit(v.number, si.crew)
 		trows.append(["№%s" % v.number, G.staff.short(drv) if not drv.is_empty() else "—", _task(str(v.kind)), "ознакомлен"])
 	var gtu := G.staff.by_position("Начальник ГТУ", "day")
-	var wp: Dictionary = G.docs.create("work_permit", {"responsible": _resp(master), "fields": {"Смена": smena,
+	var wp: Dictionary = G.docs.create("work_permit", {"responsible": _resp(master), "fields": {
 		"Меры безопасности": "ЕО техники перед выпуском; скорость на съездах по знакам; не въезжать в забой без сигнала машиниста экскаватора; предохранительный вал не переезжать"},
 		"columns": ["Техника", "Исполнитель", "Задание на смену", "Отметка"], "rows": trows})
 	G.docs.sign(wp, master, "Выдал"); G.docs.sign(wp, gtu, "Утвердил")
@@ -77,7 +76,7 @@ static func waybill(v) -> Dictionary:
 	var drv: Dictionary = G.staff.by_unit(v.number, cur.crew)
 	var meter := "%.1f мч" % (G.world.shifts.meter_reading(v) if G.world.get("shifts") else float(v.get("engine_hours")))
 	var d: Dictionary = G.docs.create("waybill", {"unit": v.number, "responsible": _resp(drv), "fields": {"Автомобиль": "%s, гаражный № %s" % [v.model_name, v.number],
-		"Водитель": drv.get("name", "—"), "Смена": "%s, бригада %s" % [cur.label, cur.crew], "Выезд на линию": G.format_time(), "Счётчик моточасов при выезде": meter,
+		"Водитель": drv.get("name", "—"), "Выезд на линию": G.format_time(), "Счётчик моточасов при выезде": meter,
 		"Предрейсовый медосмотр": "пройден, к управлению допущен", "Техническое состояние": "исправен, выпуск на линию разрешён"},
 		"columns": ["№ рейса", "Разгрузка", "Экскаватор", "Пункт разгрузки", "Груз", "Масса, т"]})
 	G.docs.sign(d, drv, "Водитель"); G.docs.sign(d, G.staff.on_duty("Механик 2-й категории"), "Механик, выпуск на линию"); G.docs.sign(d, G.staff.on_duty("Фельдшер медпункта"), "Фельдшер, предрейсовый осмотр")
@@ -121,12 +120,11 @@ static func shift_end() -> void:
 	_rng.seed = int(G.minutes) + 131
 	var people := _crew_people(cur.crew)
 	var med := G.staff.by_position("Фельдшер медпункта", cur.crew); var master := G.staff.by_position("Горный мастер", cur.crew); var disp := G.staff.by_position("Горный диспетчер", cur.crew)
-	var smena := "%s, бригада %s" % [cur.label, cur.crew]
 	var hhmm := G.format_time().right(5)
 	var rows := []
 	for p in people:
 		rows.append([hhmm, G.staff.short(p), p.position, "%d/%d" % [_rng.randi_range(110, 138), _rng.randi_range(70, 88)], str(_rng.randi_range(60, 86)), "жалоб нет", "здоров"])
-	var mp: Dictionary = G.docs.create("med_post", {"responsible": _resp(med), "fields": {"Смена": smena, "Осмотрено": "%d чел." % rows.size()},
+	var mp: Dictionary = G.docs.create("med_post", {"responsible": _resp(med), "fields": {"Осмотрено": "%d чел." % rows.size()},
 		"columns": ["Время", "Работник", "Должность", "АД, мм рт. ст.", "Пульс", "Жалобы", "Заключение"], "rows": rows})
 	G.docs.sign(mp, med, "Фельдшер")
 	var urows := []
@@ -135,7 +133,7 @@ static func shift_end() -> void:
 		wbd.fields["Возврат с линии"] = G.format_time(); wbd.fields["Итого за смену"] = "%d рейс(ов), %.0f т" % [int(u.trips), float(u.t)]
 		G.docs.sign(wbd, disp, "Диспетчер, путевой лист принят")
 		urows.append(["№%s" % no, str(wbd.fields.get("Водитель", "—")), str(int(u.trips)), "%.0f" % float(u.t), wbd.no])
-	var rep: Dictionary = G.docs.create("shift_report", {"responsible": _resp(master), "fields": {"Смена": smena, "Начало": cur.t0, "Окончание": G.format_time(),
+	var rep: Dictionary = G.docs.create("shift_report", {"responsible": _resp(master), "fields": {"Начало": cur.t0, "Окончание": G.format_time(),
 		"Рейсов": str(int(cur.trips)), "Руда, т": "%.0f" % float(cur.ore), "Вскрыша, т": "%.0f" % float(cur.over), "Отпущено ДТ, л": "%.0f" % float(cur.fuel),
 		"Простои техники, ч": ("%.1f" % (float(cur.down) / 60.0)).replace(".", ","), "Происшествия и травмы": "нет"},
 		"columns": ["Самосвал", "Водитель", "Рейсов", "Перевезено, т", "Путевой лист"], "rows": urows})
