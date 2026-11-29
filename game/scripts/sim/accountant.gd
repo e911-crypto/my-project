@@ -6,7 +6,7 @@ extends Node
 const DAYS := [14, 29]
 const WRITE_OFF_TYPES := ["write_off_act", "tire_act", "component_swap_act", "teeth_act"]
 var person := {"id": 9001, "name": "Чепелева Татьяна", "position": "Бухгалтер", "crew": "day", "dept": "accounting", "female": true,
-	"hair": Color(0.32, 0.2, 0.12), "look": "Деловая молодая особа, тёмное пальто, папка-планшет", "diligence": 0.95}
+	"hair": Color(0.2, 0.12, 0.08), "hair_style": "long_wavy", "look": "Деловая молодая особа, длинные тёмно-каштановые волнистые волосы, тёмное пальто, папка-планшет", "diligence": 0.95}
 var done := {}
 var last_s := ""       # конец предыдущего отчётного периода
 var collected := {}    # номера уже переданных актов
