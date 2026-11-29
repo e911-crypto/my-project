@@ -305,6 +305,7 @@ class Worker extends Node3D:
 		var helmet_on: bool = kind != "" or (not fem and p.get("dept", "") != "accounting")
 		var skin_c: Color = p.get("skin", Color(0.8, 0.62, 0.5))
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			mi.visibility_range_end = 45.0 if String(mi.name).begins_with("logo") else 420.0; mi.visibility_range_end_margin = 10.0   # дальность отрисовки фигуры и логотипа
 			for sidx in mi.mesh.get_surface_count():
 				var src: Material = mi.mesh.surface_get_material(sidx); if src == null: continue
 				var m: StandardMaterial3D = (src as StandardMaterial3D).duplicate(); var nm: String = String(src.resource_name)
@@ -324,6 +325,7 @@ class Worker extends Node3D:
 			var hd: Node3D = head_scene.instantiate(); skel.add_child(hd); head_node = hd
 			var npc_hair: bool = Staff.head_id(p).begins_with("npc_") and (p.get("hair", Color(0.15, 0.1, 0.07)) as Color) != Color(0.15, 0.1, 0.07)
 			for hm_: MeshInstance3D in hd.find_children("*", "MeshInstance3D", true, false):    # кожа лица: анизотропная фильтрация — чёткая текстура под острым углом и вблизи
+				hm_.visibility_range_end = 90.0; hm_.visibility_range_end_margin = 10.0      # дальше 90 м голова занимает несколько точек экрана — не рисуется (каска остаётся на теле)
 				for si in hm_.mesh.get_surface_count():
 					var sm_: Material = hm_.mesh.surface_get_material(si)
 					if sm_ is StandardMaterial3D and (sm_ as StandardMaterial3D).albedo_texture != null:

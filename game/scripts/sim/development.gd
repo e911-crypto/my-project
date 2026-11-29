@@ -73,15 +73,23 @@ func _commission(o: Dictionary, it: Dictionary) -> void:
 		"hire_driver":
 			var unit := _unit_without_crew()
 			for crew in ["А", "Б"]: G.staff._add(G.staff._name(), "Водитель карьерного самосвала", crew, {"unit": unit}, "pit")
+			G.staff.assign_heads()      # новым работникам — свои лица
 			for v in G.world.vehicles:
 				if v.number == unit and v.get("fault") != null and str(v.fault.get("name", "")) == "Нет экипажа": v.fault = null
 		_:
-			var no := str(_next_no) if it.kind == "haul" else "%s-%d" % [it.kind.to_upper(), _next_no]
-			_next_no += 1
+			var no := ""
+			if it.kind == "haul":   # сначала занимаются гаражные номера 719–724: для них в штате уже есть водители обеих бригад
+				for cand in range(719, 725):
+					if not G.world.vehicles.any(func(v): return is_instance_valid(v) and str(v.number) == str(cand)): no = str(cand); break
+			if no == "":
+				no = str(_next_no) if it.kind == "haul" else "%s-%d" % [it.kind.to_upper(), _next_no]
+				_next_no += 1
 			var s := Fleet.spec({"number": no, "kind": it.kind, "model": it.model, "capacity": 91.0, "base": "PARK"})
 			G.world._spawn_one(s)
 			for v in G.world.vehicles:
 				if v.number == no and it.crew != "" and G.staff.by_unit(no, "А").is_empty(): v.fault = {"name": "Нет экипажа", "engine_off": true}
+				elif v.number == no and G.world.get("shifts") and G.shift_info().kind != "handover":
+					G.world.shifts._start_eo(v, G.shift_info().crew, false)   # новая машина: ежесменный осмотр сразу, иначе выезд запрещён до следующей смены
 	var act: Dictionary = G.docs.create("invest_commission", {"fields": {"Объект": it.name, "Результат": "принят и введён в эксплуатацию", "Уровень предприятия": "%d — %s" % [level(), LEVELS[level() - 1][0]]}})
 	G.docs.sign(act, G.staff.on_duty("Старший механик"), "Принял"); G.docs.sign(act, dir, "Утвердил"); o.docs.append(act.no)
 	o.stage = "Введено в эксплуатацию"

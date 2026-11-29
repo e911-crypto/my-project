@@ -141,11 +141,21 @@ static func head_id(p: Dictionary) -> String:
 	return str(p.get("head", ""))
 ## Каждому сотруднику без фотографии — своё лицо по порядку (водители, машинисты, слесари и остальные)
 func assign_heads() -> void:
+	var used := {}
+	for p in people:
+		if head_id(p) != "": used[head_id(p)] = true
 	var im := 3; var jf := 0
 	for p in people:
 		if head_id(p) != "": continue
-		if p.get("female", false): p["head"] = "npc_f%02d" % (1 + jf % NPC_WOMEN); jf += 1
-		else: p["head"] = "npc_m%02d" % (1 + im % NPC_MEN); im += 1
+		var fem: bool = p.get("female", false); var total := NPC_WOMEN if fem else NPC_MEN
+		var id := ""
+		for k in total:                       # первое свободное лицо; если свободных нет — по кругу
+			var cand := ("npc_f%02d" if fem else "npc_m%02d") % (1 + ((jf if fem else im) + k) % total)
+			if not used.has(cand): id = cand; break
+		if id == "": id = ("npc_f%02d" if fem else "npc_m%02d") % (1 + (jf if fem else im) % total)
+		if fem: jf += 1
+		else: im += 1
+		p["head"] = id; used[id] = true
 
 ## Масштаб головы (вместе с каской): по просьбе заказчика у Еркабаева и Жахиной голова крупнее
 const HEAD_SCALE := {"Еркабаев": 1.26, "Жахина": 1.26}

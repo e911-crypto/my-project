@@ -145,7 +145,9 @@ func _ready() -> void:
 	if args.has("accountant"): accountant.call_deferred("visit")   # отладка: приезд бухгалтера
 	if args.has("payday"): payroll.call_deferred("pay_day")   # отладка: день зарплаты
 	if args.has("tbaudit"): safety.call_deferred("run", true)   # отладка: ускоренный четверговый обход ТБ
-	if args.has("invest"): development.call_deferred("buy", str(args.invest))   # отладка: покупка позиции каталога
+	if args.has("ore"): mining.set_deferred("ore_t", float(args.ore))   # отладка: накопленная добыча руды (уровень предприятия)
+	if args.has("invest"):
+		for inv_id in str(args.invest).split(","): development.call_deferred("buy", inv_id)   # отладка: покупка позиции каталога
 	if args.has("quick"): components.quick = float(args.quick); faults.supply_quick = float(args.quick)   # отладка: долгие сроки (поставки, капремонт) короче в N раз
 	if args.has("incident"): faults.incident_now = true
 	if args.has("wearout"): wear.call_deferred("debug_wearout")
