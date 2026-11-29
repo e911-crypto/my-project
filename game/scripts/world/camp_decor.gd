@@ -5,6 +5,7 @@ extends SiteProps
 ## курилки с навесом, беседка, спортивная площадка, лавочки, урны, фонари, стенды, сушилка для белья.
 
 var m_pine := _mat(Color(0.12, 0.26, 0.16), 0.9); var m_snow := _mat(Color(0.95, 0.96, 0.98), 0.8)
+var m_twig := _mat(Color(0.36, 0.2, 0.2), 0.9)   # тонкие ветви берёзы зимой — красновато-бурые
 var m_bark := _mat(Color(0.32, 0.24, 0.18), 0.95); var m_birch := _mat(Color(0.88, 0.87, 0.84), 0.8)
 var m_soil := _mat(Color(0.22, 0.17, 0.13), 1.0); var m_pave := _mat(Color(0.55, 0.55, 0.57), 0.9)
 var m_stone := _mat(Color(0.6, 0.58, 0.55), 0.95); var m_shrub := _mat(Color(0.16, 0.3, 0.17), 0.9)
@@ -137,10 +138,12 @@ func _birch_stem(base: Vector3, H: float, r0: float, lean: Vector3, bend: float,
 		var br := lerpf(r0, 0.025 * s, pow(t, 0.8)) * rng.randf_range(0.3, 0.45)
 		k.chain(m_bark, [p0, p1, p2], [br, br * 0.6, br * 0.25], 5)
 		if rng.randf() < 0.6: k.sphere(m_snow, br * 2.2, p0 + dir * br + Vector3(0, br, 0), Vector3(1.3, 0.55, 1.3), 6)   # снег в развилке
-		for j in rng.randi_range(2, 5):   # тонкие веточки — поникают
-			var q: Vector3 = p1.lerp(p2, rng.randf_range(0.1, 1.0))
-			var side := dir.rotated(Vector3.UP, rng.randf_range(-1.3, 1.3)) * L * rng.randf_range(0.18, 0.38)
-			k.tube(m_bark, [q, q + side + Vector3(0, L * 0.05, 0), q + side * 1.5 + Vector3(0, -L * weep * rng.randf_range(0.3, 0.7), 0)], maxf(0.006, br * 0.18), 3)
+		for j in rng.randi_range(6, 10):   # тонкие веточки — густая поникающая крона
+			var q: Vector3 = p0.lerp(p1, rng.randf_range(0.5, 1.0)) if j % 3 == 0 else p1.lerp(p2, rng.randf_range(0.0, 1.0))
+			var side := dir.rotated(Vector3.UP, rng.randf_range(-1.5, 1.5)) * L * rng.randf_range(0.2, 0.45)
+			var q1 := q + side + Vector3(0, L * 0.06, 0); var q2 := q + side * 1.6 + Vector3(0, -L * weep * rng.randf_range(0.35, 0.8), 0)
+			k.tube(m_twig, [q, q1, q2], maxf(0.011 * s, br * 0.2), 3)
+			if j % 2 == 0: k.tube(m_twig, [q1, q1 + side.rotated(Vector3.UP, 0.9) * 0.5 + Vector3(0, -L * weep * 0.3, 0)], maxf(0.008 * s, br * 0.14), 3)
 
 ## Живая изгородь под снегом
 func hedge(x: float, z: float, l: float) -> void:

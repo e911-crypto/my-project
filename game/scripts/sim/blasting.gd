@@ -111,7 +111,11 @@ func run(F: Dictionary, quick: bool) -> void:
 	active.stage = "Осмотр места взрыва"
 	await _wait_min(15.0)
 	F.pile.refill()
-	G.world.terrain.add_mound(center.x, center.z, 16.0, 3.5)
+	# рельеф: взорванный блок уступа за навалом выработан — забой отступает на заходку (до 6 заходок), холм не наращивается
+	F["blasts"] = int(F.get("blasts", 0)) + 1
+	var adv := 9.0 * mini(int(F.blasts), 6)
+	G.world.terrain.carve_block(center, F.f, F.s if F.has("s") else Vector3(-F.f.z, 0, F.f.x), 6.0, 10.0 + adv, 17.0, G.world.terrain.height_at(center.x - F.f.x * 14.0, center.z - F.f.z * 14.0))
+	G.world.terrain.refresh()
 	var act: Dictionary = G.docs.create("blast_act", {"unit": F.name, "links": [plan.no, permit.no, jl.no], "fields": {"Взорвано": "%d м³ горной массы (%d т)" % [int(vol), int(F.pile.max_t)],
 		"Скважин взорвано": "%d из %d, отказов нет" % [holes, holes], "Качество дробления": "удовлетворительное, негабарит < 3 %", "Разлёт кусков": "в пределах опасной зоны"}})
 	G.docs.sign(act, boss, "Руководитель взрыва"); G.docs.sign(act, G.staff.by_position("Участковый маркшейдер", "day"), "Маркшейдерский замер объёма"); G.docs.sign(act, master, "Горный мастер")

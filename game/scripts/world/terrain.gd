@@ -151,6 +151,21 @@ func add_mound(cx: float, cz: float, radius: float, height: float) -> void:
 			h[k] += height * t * t * (3.0 - 2.0 * t))
 	_mark_dirty(cx - radius, cz - radius, cx + radius, cz + radius)
 
+## Взорванный блок: уступ за навалом отступает — выемка в локальной системе забоя (f — вглубь массива, s — вдоль фронта).
+## d0..d1 — границы по f от центра навала, half_w — полуширина по фронту; дно выемки — уровень рабочей площадки.
+func carve_block(c: Vector3, f: Vector3, s: Vector3, d0: float, d1: float, half_w: float, level: float) -> void:
+	var R := maxf(d1, half_w) + 8.0
+	_for_box(c.x - R, c.z - R, c.x + R, c.z + R, func(k: int, x: float, z: float):
+		var rx := x - c.x; var rz := z - c.z
+		var fa := rx * f.x + rz * f.z; var sa := rx * s.x + rz * s.z
+		var dx := maxf(0.0, maxf(d0 - fa, fa - d1)); var dz := maxf(0.0, absf(sa) - half_w)
+		var dd := Vector2(dx, dz).length()
+		if dd > 5.0: return
+		var t := 1.0 - _sm(0.0, 5.0, dd)
+		var floor_y := level + noise2.get_noise_2d(x * 2.0, z * 2.0) * 0.6      # неровное дно после взрыва
+		if h[k] > floor_y: h[k] = lerpf(h[k], floor_y, t))
+	_mark_dirty(c.x - R, c.z - R, c.x + R, c.z + R)
+
 ## планировка (бульдозер, грейдер): подтягивание высот к уровню y
 func flatten_to(cx: float, cz: float, radius: float, y: float, k := 0.5) -> void:
 	_for_box(cx - radius, cz - radius, cx + radius, cz + radius, func(q: int, x: float, z: float):

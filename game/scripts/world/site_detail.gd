@@ -28,9 +28,11 @@ func _plate(pos: Vector3, rot_y: float, w: float, h: float, bg: Material, text: 
 	k.box(bg, Vector3(w, h, 0.04), pos, Vector3(0, rot_y, 0))
 	_text(text, pos + Basis(Vector3.UP, rot_y) * Vector3(0, 0, 0.03), rot_y, th, fg, w - 0.1)
 
-func _lamp(pos: Vector3, energy := 1.2, rng := 14.0) -> void:
+func _lamp(pos: Vector3, energy := 1.2, rng := 14.0, always := false) -> void:
 	var l := OmniLight3D.new(); l.position = pos; l.light_energy = energy; l.omni_range = rng; l.light_color = Color(1.0, 0.93, 0.8)
-	l.shadow_enabled = false; l.visible = false; l.add_to_group("night_lights"); add_child(l)
+	l.shadow_enabled = false
+	if not always: l.visible = false; l.add_to_group("night_lights")   # в помещениях свет горит постоянно, на улице — в тёмное время
+	add_child(l)
 
 ## Отбойник: жёлто-чёрный столбик
 func _bollard(x: float, z: float, h := 1.0) -> void:
@@ -218,7 +220,7 @@ func _rmu(o: Vector3) -> void:
 		for z in [-4.0, 4.0]:
 			k.cyl(M.steel, 0.01, 0.01, 1.0, Vector3(o.x + x, y + 9.5, o.z + z), Vector3.ZERO, 4); k.cyl(M.dark_grey, 0.12, 0.3, 0.25, Vector3(o.x + x, y + 8.9, o.z + z), Vector3.ZERO, 12)
 			k.cyl(_glow(Color(1, 0.97, 0.9), 1.2), 0.26, 0.26, 0.02, Vector3(o.x + x, y + 8.77, o.z + z), Vector3.ZERO, 12)
-	_lamp(Vector3(o.x - 6, y + 8.0, o.z), 2.2, 20.0); _lamp(Vector3(o.x + 6, y + 8.0, o.z), 2.2, 20.0)
+	for lx in [-8.0, 0.0, 8.0]: _lamp(Vector3(o.x + lx, y + 7.5, o.z + 1.0), 3.0, 22.0, true)
 	# разметка: проходы, зона ремонта
 	for sx in [-1.0, 1.0]: k.box(M.yellow, Vector3(0.12, 0.02, 15.0), Vector3(o.x + sx * 4.6, y + 0.215, o.z - 1.0))
 	k.box(M.yellow, Vector3(9.3, 0.02, 0.12), Vector3(o.x, y + 0.215, o.z + 6.5))
@@ -272,8 +274,9 @@ func _rmu(o: Vector3) -> void:
 	# кабинет старшего механика в северо-восточном углу: перегородки со стеклом, дверь, стол, стул, компьютер, шкаф
 	var ax := x1 - 8.4; var az := zb - 5.2           # угол кабинета (x: ax..x1, z: az..zb)
 	var pw := _m(Color(0.88, 0.9, 0.92))
-	k.box(pw, Vector3(8.4, 1.0, 0.1), Vector3((ax + x1) / 2.0, y + 0.7, az)); k.box(M.glass, Vector3(8.4, 1.4, 0.06), Vector3((ax + x1) / 2.0, y + 1.9, az)); k.box(pw, Vector3(8.4, 0.4, 0.1), Vector3((ax + x1) / 2.0, y + 2.8, az))
-	k.box(pw, Vector3(0.1, 1.0, 3.9), Vector3(ax, y + 0.7, az + 3.25)); k.box(M.glass, Vector3(0.06, 1.4, 3.9), Vector3(ax, y + 1.9, az + 3.25)); k.box(pw, Vector3(0.1, 2.8, 0.1), Vector3(ax, y + 1.6, az))
+	var gl := _m(Color(0.75, 0.88, 0.95, 0.22), 0.05); gl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # прозрачное остекление — кабинет просматривается
+	k.box(pw, Vector3(8.4, 1.0, 0.1), Vector3((ax + x1) / 2.0, y + 0.7, az)); k.box(gl, Vector3(8.4, 1.4, 0.06), Vector3((ax + x1) / 2.0, y + 1.9, az)); k.box(pw, Vector3(8.4, 0.4, 0.1), Vector3((ax + x1) / 2.0, y + 2.8, az))
+	k.box(pw, Vector3(0.1, 1.0, 3.9), Vector3(ax, y + 0.7, az + 3.25)); k.box(gl, Vector3(0.06, 1.4, 3.9), Vector3(ax, y + 1.9, az + 3.25)); k.box(pw, Vector3(0.1, 2.8, 0.1), Vector3(ax, y + 1.6, az))
 	k.box(pw, Vector3(0.1, 0.4, 5.2), Vector3(ax, y + 2.8, az + 2.6)); k.box(pw, Vector3(8.5, 0.08, 5.3), Vector3((ax + x1) / 2.0, y + 3.04, az + 2.6))
 	k.box(_m(Color(0.4, 0.28, 0.18)), Vector3(0.06, 2.0, 0.9), Vector3(ax - 0.3, y + 1.2, az + 0.75), Vector3(0, 0.6, 0))        # приоткрытая дверь
 	_plate(Vector3(ax + 2.2, y + 2.8, az - 0.06), PI, 3.2, 0.3, M.blue, "СТАРШИЙ МЕХАНИК · ОППЕРМАН В.В.", 0.15)
@@ -284,7 +287,7 @@ func _rmu(o: Vector3) -> void:
 	k.box(M.dark_grey, Vector3(0.5, 0.08, 0.5), Vector3(dx - 0.1, y + 0.67, dz - 0.75)); k.box(M.dark_grey, Vector3(0.5, 0.6, 0.07), Vector3(dx - 0.1, y + 1.0, dz - 1.0)); k.cyl(M.chrome, 0.03, 0.03, 0.42, Vector3(dx - 0.1, y + 0.43, dz - 0.75), Vector3.ZERO, 8)
 	k.box(_m(Color(0.6, 0.62, 0.65)), Vector3(0.9, 1.9, 0.45), Vector3(x1 - 0.4, y + 1.17, az + 0.8), Vector3(0, PI / 2, 0))     # шкаф для документов
 	k.box(M.red, Vector3(0.3, 0.3, 0.1), Vector3(ax + 0.12, y + 1.3, az + 4.4)); k.box(M.white, Vector3(0.2, 0.06, 0.02), Vector3(ax + 0.18, y + 1.3, az + 4.4))     # аптечка
-	_lamp(Vector3((ax + x1) / 2.0, y + 2.7, az + 2.6), 1.0, 7.0)
+	_lamp(Vector3((ax + x1) / 2.0, y + 2.6, az + 2.6), 1.6, 8.0, true)
 
 # ============================== Мойка ==============================
 func _wash(o: Vector3) -> void:
