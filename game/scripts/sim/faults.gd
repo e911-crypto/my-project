@@ -224,7 +224,7 @@ func _purchase(c: Dictionary, key: String, q: float, mech: Dictionary) -> void:
 			G.add_log("Снабжение", "Задержка поставки по заказу %s (№%s)" % [zp.no, c.unit], "warn")
 		await get_tree().create_timer(5.0, false).timeout
 	var pn: Dictionary = G.docs.create("receipt_note", {"unit": c.unit, "fields": {"Основание": zp.no, "Поставщик": best.name, "Входной контроль": "соответствует"}, "columns": ["Наименование", "Кол-во"], "rows": [[it.name, str(q)]]})
-	G.inv.receive(key, q, pn.no); G.docs.sign(pn, G.staff.on_duty("Кладовщик"), "Принял")
+	G.inv.receive(key, q, pn.no); G.docs.sign(pn, G.staff.on_duty("Кладовщица ГСМ"), "Принял")
 	G.add_log("Склад", "Поступила деталь «%s» для №%s (%s)" % [it.name, c.unit, pn.no], "good")
 
 ## Контроль сроков простоя: 3 ч — акт выхода из строя с фото, 24 ч — инцидент и расследование

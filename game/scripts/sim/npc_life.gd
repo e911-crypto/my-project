@@ -15,7 +15,10 @@ func setup() -> void:
 	spots = {"exit": [Vector3(o.x - 26.8, 0, tip + 4), Vector3(o.x, 0, tip + 4), Vector3(o.x + 26.8, 0, tip + 4), Vector3(o.x - 38, 0, 161), Vector3(o.x + 38, 0, 161)],
 		"smoke": [Vector3(o.x - 40, 0, tip + 13), Vector3(o.x + 40, 0, tip + 13)], "gazebo": [Vector3(o.x - 13, 0, tip + 15)], "sport": [Vector3(o.x + 13, 0, tip + 14)],
 		"yard": [Vector3(o.x - 13.4, 0, 185), Vector3(o.x - 13.4, 0, 205), Vector3(o.x + 13.4, 0, 190), Vector3(o.x + 13.4, 0, 210)]}
-	var pool: Array = G.staff.people.filter(func(p): return p.crew in ["А", "Б"])
+	for p in G.staff.people.filter(func(x): return x.dept == "canteen" and x.position == "Повар"):
+		var cw := Warehouse.Worker.new(p, Color(0.96, 0.96, 0.97), Color(0.96, 0.96, 0.97)); cw.visible = false; add_child(cw)
+		_cook(p, cw)
+	var pool: Array = G.staff.people.filter(func(p): return p.crew in ["А", "Б"] and p.dept != "canteen")
 	pool.shuffle()
 	for p in pool.slice(0, 18):
 		var w := Warehouse.Worker.new(p, Color(0.15, 0.17, 0.2), Color(0.25, 0.25, 0.3))
@@ -23,6 +26,28 @@ func setup() -> void:
 		var n := {"person": p, "w": w, "smoker": p.get("cunning", 0.3) > 0.45 or randf() < 0.3}
 		npcs.append(n)
 		_life(n)
+
+## Повар дежурной бригады: продукты от заднего входа, встреча у входа в часы приёма пищи, перерыв на крыльце
+func _cook(p: Dictionary, w) -> void:
+	var back_door := Vector3(234, 0, 178); var door := Vector3(226, 0, 160); var porch := Vector3(222, 0, 159)
+	await get_tree().create_timer(randf_range(5.0, 90.0), false).timeout
+	while is_instance_valid(w):
+		if _off_duty(p) or _asleep(p):
+			w.visible = false; await get_tree().create_timer(600.0, false).timeout; continue
+		if not w.visible: w.position = _y(door); w.visible = true
+		if _meal_time():
+			await w.walk_to(_y(door + Vector3(randf_range(-1.5, 1.5), 0, -1.0))); await w.work(600.0)
+		elif randf() < 0.6:
+			await w.walk_to(_y(back_door)); w.hold(_box_mesh()); await w.walk_to(_y(door + Vector3(2, 0, 8))); w.hold(null); w.visible = false
+			await get_tree().create_timer(randf_range(600.0, 1500.0), false).timeout; w.visible = true
+		else:
+			await w.walk_to(_y(porch)); await get_tree().create_timer(420.0, false).timeout   # перерыв на крыльце
+
+var _bm: Mesh
+func _box_mesh() -> Mesh:
+	if _bm == null:
+		var b := BoxMesh.new(); b.size = Vector3(0.45, 0.3, 0.35); var m := StandardMaterial3D.new(); m.albedo_color = Color(0.7, 0.55, 0.35); b.material = m; _bm = b
+	return _bm
 
 func _off_duty(p: Dictionary) -> bool:
 	var si: Dictionary = G.shift_info()

@@ -42,7 +42,7 @@ func setup(warehouse: Warehouse) -> void:
 		wh.add_container(c[0], c[1], i, c[4], c[0] == "used_oil")
 	_update_waste_vis()
 	# персонал: кладовщик и слесари дежурной бригады
-	storekeeper = Warehouse.Worker.new(G.staff.on_duty("Кладовщик"), Color(0.1, 0.45, 0.85), Color(0.95, 0.95, 0.95))
+	storekeeper = Warehouse.Worker.new(G.staff.on_duty("Кладовщица ГСМ"), Color(0.1, 0.45, 0.85), Color(0.95, 0.95, 0.95))
 	wh.add_child(storekeeper); storekeeper.position = wh.pick_point
 	var sl := G.staff.people.filter(func(p): return p.position.begins_with("Слесарь") and p.crew == G.shift_info().crew) if G.shift_info().crew != "" else []
 	if sl.is_empty(): sl = G.staff.people.filter(func(p): return p.position.begins_with("Слесарь")).slice(0, 2)
@@ -98,7 +98,7 @@ func _initial_stock() -> void:
 		G.inv.set_initial(key, q, doc.no)
 		it.min = 0.0
 		G.docs.add_row(doc, [it.cat, it.name, it.unit, _fmt(q), Inventory.LOCS[G.inv.home(key)]])
-	G.docs.sign(doc, G.staff.on_duty("Кладовщик"), "Кладовщик")
+	G.docs.sign(doc, G.staff.on_duty("Кладовщица ГСМ"), "Кладовщица ГСМ")
 	G.inv.changed.emit()
 
 static func _fmt(v: float) -> String:
@@ -116,7 +116,7 @@ func _on_hour(d: Dictionary) -> void:
 		if o.status == "Заказано" and G.minutes >= o.eta_m:
 			o.status = "Поставлено"
 			var pn: Dictionary = G.docs.create("receipt_note", {"fields": {"Основание": "Заказ " + o.doc, "Поставщик": "Плановая поставка ТМЦ"}, "columns": ["Наименование", "Ед.", "Кол-во"], "rows": [[G.inv.items[o.key].name, G.inv.items[o.key].unit, _fmt(o.qty)]]})
-			G.inv.receive(o.key, o.qty, pn.no); G.docs.sign(pn, G.staff.on_duty("Кладовщик"), "Принял")
+			G.inv.receive(o.key, o.qty, pn.no); G.docs.sign(pn, G.staff.on_duty("Кладовщица ГСМ"), "Принял")
 	# заявки на ТО: за сутки до даты ТО (08:00) или сразу, если срок уже наступил
 	for u in G.schedule.get("units", []):
 		var board: String = u.board if u.board else ""
@@ -149,7 +149,7 @@ func _start_cycle(u: Dictionary, e: Dictionary, id: String) -> void:
 		it.reserved = r
 		if r + 1e-6 < it.qty: c.short[it.key] = it.qty - r
 		trows.append([it.catNo, it.name, it.unit, _fmt(it.qty), "", ""])
-	var trb: Dictionary = G.docs.create("material_requisition", {"unit": u.board, "responsible": _resp(mech), "fields": {"Предприятие": Documents.ORG, "Подразделение": "РМУ", "Вид ТО": e.name, "Машина": "%s №%s" % [u.model, u.board], "Основание выдачи": "Заявка " + req.no, "Кладовщик": G.staff.short(G.staff.on_duty("Кладовщик"))}, "columns": ["Кат. №", "Наименование", "Ед.", "Затребовано", "Выдано", "Партия"], "rows": trows, "links": [req.no], "status": "Передано кладовщику"})
+	var trb: Dictionary = G.docs.create("material_requisition", {"unit": u.board, "responsible": _resp(mech), "fields": {"Предприятие": Documents.ORG, "Подразделение": "РМУ", "Вид ТО": e.name, "Машина": "%s №%s" % [u.model, u.board], "Основание выдачи": "Заявка " + req.no, "Кладовщица ГСМ": G.staff.short(G.staff.on_duty("Кладовщица ГСМ"))}, "columns": ["Кат. №", "Наименование", "Ед.", "Затребовано", "Выдано", "Партия"], "rows": trows, "links": [req.no], "status": "Передано кладовщику"})
 	G.docs.sign(trb, mech, "Затребовал")
 	c.docs.requisition = trb.no; c.trb = trb
 	G.add_log("РМУ", "%s №%s: сформированы заявка %s и требование %s на материалы (%d поз.)" % [e.name, u.board, req.no, trb.no, need.size()], "info")
@@ -169,7 +169,7 @@ func _shortage(c: Dictionary) -> void:
 	var eta: float = (31 - G.date().day + SUPPLY_DAY) * 1440.0 + G.minutes   # поставка 5-го числа следующего месяца
 	var zz: Dictionary = G.docs.create("purchase_request", {"fields": {"Причина": "Нехватка под " + c.docs.requisition, "Ожидаемая поставка": "%02d.01.2027 (плановая поставка)" % SUPPLY_DAY}, "columns": ["Кат. №", "Наименование", "Ед.", "Кол-во"], "rows": rows.map(func(r): return [r[0], r[1], r[2], r[3]]), "links": [un.no]})
 	for key in c.short: G.inv.order(key, c.short[key], eta, zz.no)
-	G.docs.sign(zz, G.staff.on_duty("Кладовщик"), "Кладовщик")
+	G.docs.sign(zz, G.staff.on_duty("Кладовщица ГСМ"), "Кладовщица ГСМ")
 	G.add_log("Склад", "Нехватка материалов на %s №%s (%d поз.) — уведомление %s, заявка на закупку %s" % [c.to_name, c.board, c.short.size(), un.no, zz.no], "warn")
 
 ## Выдача: кладовщик физически комплектует заказ (стеллаж → стол комплектации → склад РМУ)
