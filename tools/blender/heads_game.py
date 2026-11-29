@@ -45,22 +45,38 @@ def hair_shell(B, style, m_hair):
     me = bpy.data.meshes.new("hair_shell"); bm.to_mesh(me); bm.free()
     return link(me, "hair_shell", [m_hair])
 
-def hair_ribbons(B, style, m_hair, rnd, count=420, width=0.0135):
-    """Свисающие пряди длинных волос лентами (по прядям из gen_strands)."""
+def hair_ribbons(B, style, m_hair, rnd, count=560, width=0.0125):
+    """Свисающие пряди длинных волос: ленты лежат по поверхности причёски (поперёк — по касательной к голове), сечение выпуклое
+    (три точки), нижний край подрезан по ровной линии с лёгкой волной — без «лесенки»."""
     strands = [s for s in H.gen_strands(B, style, rnd) if len(s) >= 5]
-    rnd.shuffle(strands)
+    rnd.shuffle(strands); strands = strands[:count]
+    ends = sorted(float(st[-1][2]) for st in strands)
+    z_hem = ends[int(len(ends) * 0.62)] if ends else -0.2            # линия подрезки: длиннее неё пряди укорачиваются
     bm = bmesh.new()
-    for st in strands[:count]:
-        pts = [Vector(p) for p in st[::max(1, len(st) // 14)]] + [Vector(st[-1])]
-        L, R = [], []
+    for st in strands:
+        pts = [Vector(p) for p in st[::max(1, len(st) // 16)]] + [Vector(st[-1])]
+        ang = math.atan2(pts[0].x, pts[0].y - B.cy)
+        zc = z_hem + 0.004 * math.sin(ang * 5.0) + rnd.uniform(-0.002, 0.002)
+        cut = []
+        for i, p in enumerate(pts):
+            if p.z >= zc or i == 0: cut.append(p)
+            else:
+                a = cut[-1]; t = (a.z - zc) / max(1e-6, a.z - p.z); cut.append(a.lerp(p, max(0.0, min(1.0, t)))); break
+        pts = cut
+        if len(pts) < 3: continue
+        L, C, R = [], [], []
+        wk = rnd.uniform(0.9, 1.25)
         for i, p in enumerate(pts):
             a = pts[max(i - 1, 0)]; b = pts[min(i + 1, len(pts) - 1)]
             t = (b - a); t = t.normalized() if t.length > 1e-6 else Vector((0, 0, -1))
-            side = t.cross(Vector((0, -1, 0)))
-            side = side.normalized() if side.length > 1e-4 else Vector((1, 0, 0))
-            w = width * (1.0 - 0.45 * i / max(1, len(pts) - 1)) * rnd.uniform(0.85, 1.25)
-            L.append(bm.verts.new(p - side * w)); R.append(bm.verts.new(p + side * w))
-        for i in range(len(pts) - 1): bm.faces.new((L[i], R[i], R[i + 1], L[i + 1]))
+            n = Vector((p.x, p.y - B.cy, 0.0)); n = n.normalized() if n.length > 1e-4 else Vector((0, 1, 0))     # наружу от оси головы
+            side = t.cross(n); side = side.normalized() if side.length > 1e-4 else Vector((1, 0, 0))
+            w = width * wk * (1.0 - 0.3 * i / max(1, len(pts) - 1))
+            L.append(bm.verts.new(p - side * w)); C.append(bm.verts.new(p + n * w * 0.32)); R.append(bm.verts.new(p + side * w))
+        for i in range(len(pts) - 1):
+            for q0, q1 in ((L, C), (C, R)):
+                f = bm.faces.new((q0[i], q1[i], q1[i + 1], q0[i + 1])); f.smooth = True
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new("hair_ribbons"); bm.to_mesh(me); bm.free()
     return link(me, "hair_ribbons", [m_hair])
 

@@ -231,6 +231,7 @@ def jacket(M, fem, kind, bw):
         mats.append(m)
     tube(M, pts, rad, wts, mi("m_main"), seg=40, n=2.6, mats=mats)
     if kind == "itr": jacket_itr_details(M, fem, bw)
+    else: jacket_work_details(M, fem, bw)
     return
 
 def jacket_itr_details(M, fem, bw):
@@ -248,6 +249,20 @@ def jacket_itr_details(M, fem, bw):
         surf_patch(M, S, W, 0.968, 1.40, c - 0.2, c + 0.2, "m_zone", 0.0022, nz=8, nt=6)
     surf_patch(M, S, W, 1.455, 1.575, P + 0.1, 2 * P - 0.1, "m_zone", 0.0025, nz=5, nt=16)      # кокетка на спине
     surf_patch(M, S, W, 1.404, 1.446, P + 0.16, 2 * P - 0.16, "m_reflect", 0.0035, nz=2, nt=16) # полоса по спине
+
+def jacket_work_details(M, fem, bw):
+    """Куртка рабочих по образцу заказчика: тёмно-синяя, оранжевая кокетка, световозвращающая полоса под ней, планка с оранжевыми
+    хлястиками, нагрудный накладной карман справа, два нижних кармана, пояс куртки."""
+    S = torso_surf(fem, bw); W = torso_w; P = math.pi; H = P / 2
+    surf_patch(M, S, W, 0.99, 1.555, H - 0.12, H + 0.12, "m_main", 0.004, nz=10, nt=4)             # планка
+    for z in (1.345, 1.235, 1.125):                                                                  # оранжевые хлястики застёжки
+        surf_patch(M, S, W, z - 0.013, z + 0.013, H + 0.07, H + 0.2, "m_zone", 0.0058, nz=1, nt=2)
+    surf_patch(M, S, W, 1.29, 1.405, H + 0.3, H + 0.95, "m_main", 0.0034, nz=4, nt=6)               # нагрудный карман (справа у носящего)
+    surf_patch(M, S, W, 1.395, 1.41, H + 0.3, H + 0.95, "m_main", 0.0046, nz=1, nt=6)               # верхний край кармана
+    for sg in (1, -1):                                                                               # нижние карманы
+        t0, t1 = (H - 1.05, H - 0.3) if sg > 0 else (H + 0.3, H + 1.05)
+        surf_patch(M, S, W, 1.03, 1.2, t0, t1, "m_main", 0.0034, nz=5, nt=6)
+    surf_patch(M, S, W, 0.955, 0.995, 0.0, 2 * P, "m_main", 0.004, nz=1, nt=36)                      # пояс куртки
 
 def leg_surface(fem, sg, zs, cs_, rs):
     def surf(z, th):
@@ -309,8 +324,10 @@ def trousers(M, fem, kind, bw):
                 if z > 0.49: return {"thigh." + sd: 1.0}
                 return {"shin." + sd: 1.0}
             LS0 = leg_surface(fem, sg, zs, [leg_x(fem, z) for z in zs], [a_[0] for a_ in rad])
-            for (za, zb) in ((0.115, 0.165), (0.215, 0.265)):                                     # две светоотражающие полосы по голени
+            for (za, zb) in (((0.115, 0.165), (0.215, 0.265)) if kind == "itr" else ((0.235, 0.29), )):      # ИТР — две полосы по голени, рабочие — одна
                 surf_patch(M, LS0, lw0, za, zb, 0.0, 2 * math.pi, "m_reflect", 0.0035, nz=2, nt=28)
+            if kind == "work":                                                                         # накладки на коленях в цвет ткани
+                surf_patch(M, LS0, lw0, 0.44, 0.62, math.pi / 2 - 0.95, math.pi / 2 + 0.95, "m_main", 0.0032, nz=5, nt=10)
         if kind == "itr":
             def lw(z):
                 if z > 0.93: return {"thigh." + sd: 0.6, "pelvis": 0.4}
@@ -518,6 +535,9 @@ def make_materials():
 
 def build(sex, kind="itr", bw=1.0, nk=1.0, helmet_on=True):
     bpy.ops.wm.read_factory_settings(use_empty=True); make_materials()
+    if kind == "work":   # рабочая спецодежда: тёмно-синяя с оранжевой кокеткой (в игре цвета задаются заново по должности)
+        for nm, col in (("m_main", (0.11, 0.17, 0.42)), ("m_yoke", (0.11, 0.17, 0.42)), ("m_zone", (0.97, 0.48, 0.12))):
+            MATERIALS[nm].node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (*lin(col), 1.0)
     fem = sex == "female"; rig = build_rig(fem)
     arm = bpy.data.armatures.new("Armature"); ao = bpy.data.objects.new("Armature", arm); bpy.context.scene.collection.objects.link(ao)
     bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode='EDIT')
@@ -564,7 +584,7 @@ if __name__ == "__main__":
         for kind in ("itr", "work"):
             ao = build(sex, kind)
             if "--measure" in sys.argv and kind == "itr": print(sex); measure(sex)
-            if "--render" in sys.argv and kind == "itr": render_test(os.path.join(ROOT, "shots/faces/body_%s.png" % sex), ao)
+            if "--render" in sys.argv and kind == ("work" if "--work" in sys.argv else "itr"): render_test(os.path.join(ROOT, "shots/faces/body_%s.png" % sex), ao)
             os.makedirs(OUT, exist_ok=True)
             path = os.path.join(OUT, "%s_%s.glb" % (sex, kind))
             bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_apply=True, export_yup=True, export_skins=True)
