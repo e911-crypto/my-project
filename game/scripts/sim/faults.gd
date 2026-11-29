@@ -152,7 +152,7 @@ func _wait_h(h: float) -> void:
 	await get_tree().create_timer(h * 3600.0 / G.GAME_SEC_PER_SIM_SEC, false).timeout
 
 func _flow(c: Dictionary, v, f: Dictionary) -> void:
-	var mech := G.staff.on_duty("Механик по вспомогательной технике") if v is AuxVehicle else G.staff.on_duty("Механик РМУ (мастер)")
+	var mech := G.staff.on_duty("Механик по вспомогательной технике") if v is AuxVehicle else G.staff.on_duty("Механик 2-й категории")
 	c.status = "Механик в пути"
 	await _wait_h(clampf(Vector2(v.global_position.x - 230, v.global_position.z - 205).length() / 8.0 / 3600.0, 0.15, 0.6))
 	c.status = "Диагностика"
@@ -241,7 +241,7 @@ func _veh(no: String):
 
 func _failure_act(c: Dictionary) -> void:
 	var v = _veh(c.unit)
-	var mech := G.staff.on_duty("Механик РМУ (мастер)")
+	var mech := G.staff.on_duty("Механик 2-й категории")
 	var shots := []
 	if v: shots = await photo.shoot_vehicle(v, "%s_%d" % [c.unit, c.n])
 	c.photos = shots
@@ -268,7 +268,7 @@ func _incident(c: Dictionary) -> void:
 		evid.append("Признаки неисправности впервые проявились %s" % early[0].t)
 		if st.reported.has(c.fault):
 			evid.append("Водитель сообщил о замечании (%s); устранение до поломки не организовано" % st.reported[c.fault])
-			causes.append("Недостаточная организация ремонтных работ"); guilty.append([G.staff.on_duty("Механик РМУ (мастер)"), "замечание", "не организовал устранение зарегистрированного замечания"])
+			causes.append("Недостаточная организация ремонтных работ"); guilty.append([G.staff.on_duty("Механик 2-й категории"), "замечание", "не организовал устранение зарегистрированного замечания"])
 		else:
 			var drv: Dictionary = G.staff.by_unit(c.unit, "А")
 			evid.append("Записей о замечании в журнале нет — признаки не были сообщены")

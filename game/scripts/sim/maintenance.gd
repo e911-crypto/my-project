@@ -44,8 +44,8 @@ func setup(warehouse: Warehouse) -> void:
 	# персонал: кладовщик и слесари дежурной бригады
 	storekeeper = Warehouse.Worker.new(G.staff.on_duty("Кладовщик"), Color(0.1, 0.45, 0.85), Color(0.95, 0.95, 0.95))
 	wh.add_child(storekeeper); storekeeper.position = wh.pick_point
-	var sl := G.staff.people.filter(func(p): return p.position == "Слесарь-ремонтник" and p.crew == G.shift_info().crew) if G.shift_info().crew != "" else []
-	if sl.is_empty(): sl = G.staff.people.filter(func(p): return p.position == "Слесарь-ремонтник").slice(0, 2)
+	var sl := G.staff.people.filter(func(p): return p.position.begins_with("Слесарь") and p.crew == G.shift_info().crew) if G.shift_info().crew != "" else []
+	if sl.is_empty(): sl = G.staff.people.filter(func(p): return p.position.begins_with("Слесарь")).slice(0, 2)
 	for i in 2:
 		var w := Warehouse.Worker.new(sl[i % sl.size()], Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1))
 		wh.add_child(w); w.position = wh.rmu_point + Vector3(i * 1.2, 0, -1.5); mechanics.append(w)
@@ -110,7 +110,7 @@ func _vehicle(board: String):
 
 # ---------------------------------------------------------------------------------------------
 func _on_hour(d: Dictionary) -> void:
-	if d.month != 11: return
+	# график ТО пользователя (дни месяца) применяется к текущему месяцу
 	# плановая ежемесячная поставка по заказам
 	for o in G.inv.orders:
 		if o.status == "Заказано" and G.minutes >= o.eta_m:
@@ -123,7 +123,7 @@ func _on_hour(d: Dictionary) -> void:
 		if board == "": continue
 		for e in u.events:
 			if not str(e.code).begins_with("ТО"): continue
-			var id := "%s|%s|%d" % [board, e.code, int(e.day)]
+			var id := "%s|%s|%d|%d" % [board, e.code, int(e.day), d.month]
 			if cycles.any(func(c): return c.id == id): continue
 			if d.day >= int(e.day) - 1 and d.hour >= 8 or d.day >= int(e.day):
 				_start_cycle(u, e, id)
@@ -133,10 +133,10 @@ func _on_hour(d: Dictionary) -> void:
 func _start_cycle(u: Dictionary, e: Dictionary, id: String) -> void:
 	var need := need_for(u.model, e.code)
 	var c := {"id": id, "n": _next_id, "board": u.board, "model": u.model, "to": e.code, "to_name": e.name, "day": int(e.day), "hours": float(e.hours),
-		"need": need, "stage": "Заявка", "docs": {}, "issued": {}, "used": {}, "returned": {}, "short": {}, "log": []}
+		"need": need, "stage": "Заявка", "field": e.get("field", false), "forced": e.get("field", false), "docs": {}, "issued": {}, "used": {}, "returned": {}, "short": {}, "log": []}
 	_next_id += 1
 	cycles.append(c)
-	var mech := G.staff.on_duty("Механик РМУ (мастер)")
+	var mech := G.staff.on_duty("Механик 2-й категории")
 	var rows := []
 	for it in need: rows.append([it.catNo, it.name, it.unit, _fmt(it.qty), "; ".join(it.lines)])
 	var req: Dictionary = G.docs.create("to_service_request", {"unit": u.board, "responsible": _resp(mech), "fields": {"Вид ТО": e.name, "Модель": u.model, "Дата ТО": "%02d.12.2026" % int(e.day), "Основание": "График ТО и ППР, декабрь 2026"}, "columns": ["Кат. №", "Наименование", "Ед.", "Норма", "Назначение по графику"], "rows": rows})
@@ -204,7 +204,7 @@ func _issue(c: Dictionary) -> void:
 	vp.rows = move_rows
 	var rn: Dictionary = G.docs.create("issue_note", {"unit": c.board, "fields": {"Требование": c.docs.requisition, "Получатель": "РМУ"}, "columns": ["Наименование", "Ед.", "Выдано"], "rows": move_rows.map(func(r): return [r[0], r[1], r[2]]), "links": [c.docs.requisition, vp.no]})
 	G.docs.sign(rn, sk.person, "Отпустил"); G.docs.sign(vp, sk.person, "Передал")
-	G.docs.sign(vp, G.staff.on_duty("Механик РМУ (мастер)"), "Принял")
+	G.docs.sign(vp, G.staff.on_duty("Механик 2-й категории"), "Принял")
 	c.trb.status = "Выдано" if c.short.is_empty() else "Выдано частично"
 	c.docs.issue = rn.no; c.docs.move = vp.no
 	await sk.walk_to(wh.rmu_point)    # передача комплекта в РМУ
@@ -222,11 +222,22 @@ func _service(c: Dictionary) -> void:
 	var v = _vehicle(c.board)
 	if v == null or not v.is_inside_tree():
 		c.stage = "Отложено: машина не на линии"; return
-	c.stage = "Вызов машины на пост ТО"
+	# пост РМУ занят другой машиной (или машина не может прибыть на базу) — ТО в полевых условиях: ПМУ + ПРМ
+	var field: bool = c.get("field", false) or cycles.any(func(o): return o != c and str(o.stage).begins_with("ТО выполняется"))
+	c["field"] = field
+	if field and v is WheeledVehicle:
+		c.stage = "Полевое ТО: выезд ПРМ и ПМУ (погрузчик)"
+		G.world.field.prepare_to(c)
+		v.service_node = G.world.roads.nearest_node(FieldService.SPOT); v.service_spot = FieldService.SPOT
+	c.stage = "Вызов машины на пост ТО" if not field else "Полевое ТО: машина следует на площадку в карьере"
 	v.service = true
 	while not v.get("at_service"): await get_tree().create_timer(1.0, false).timeout
-	c.stage = "ТО выполняется"
+	if field: await G.world.field.wash(c, v)
+	c.stage = "ТО выполняется" + (" (полевые условия)" if field else "")
 	var crew := mechanics
+	var pick: Vector3 = G.world.field.prm_pick() if field else wh.rmu_point
+	if field:   # механики прибыли на ПРМ
+		for m in crew: m.position = pick + Vector3(crew.find(m) * 1.2, 0, 1.5)
 	var used := {}; var removed := []; var drained := 0.0
 	var explain := []
 	for it in c.need:
@@ -234,7 +245,7 @@ func _service(c: Dictionary) -> void:
 		if q <= 0.0: continue
 		var s: Dictionary = wh.slots[it.key]
 		var m: Warehouse.Worker = crew[c.need.find(it) % crew.size()]
-		await m.walk_to(wh.rmu_point)
+		await m.walk_to(pick)
 		m.hold(s.mm_rmu.multimesh.mesh)
 		await m.walk_to(v.global_position + v.global_transform.basis.x * (3.6 if crew.find(m) == 0 else -3.6))
 		m.hold(null)
@@ -253,22 +264,60 @@ func _service(c: Dictionary) -> void:
 			await m.work(30.0 * q * G.world.shifts.crew_k(c.board))
 			for i in int(q): removed.append(it)
 		used[it.key] = fact
-	for m in crew: await m.walk_to(wh.rmu_point + Vector3(crew.find(m) * 1.2, 0, -1.5))
+	if field:
+		for m in crew: await m.walk_to(pick + Vector3(crew.find(m) * 1.2, 0, 1.5))
+		G.world.field.finish_to(c)
+		for m in crew: m.position = wh.rmu_point + Vector3(crew.find(m) * 1.2, 0, -1.5)
+		var fa: Dictionary = G.docs.create("field_to_act", {"unit": c.board, "fields": {"Вид ТО": c.to_name, "Место": "площадка полевого ТО, дно карьера (гор. −96)",
+			"Причина проведения в полевых условиях": "пост ТО РМУ занят" if not c.get("forced", false) else "распоряжение механика",
+			"Мойка": "ПМУ-1 (буксировка погрузчиком ZL50G-1), расход воды %.1f м³" % c.get("wash_m3", 0.0), "Мастерская": "ПРМ (УРАЛ с КМУ)",
+			"Меры экологической безопасности": "поддоны под сливом масла, сбор отходов в ёмкости ПРМ, вывоз на площадку отходов"}})
+		G.docs.sign(fa, G.staff.on_duty("Механик 2-й категории"), "Механик")
+		c.docs["field"] = fa.no
+	else:
+		for m in crew: await m.walk_to(wh.rmu_point + Vector3(crew.find(m) * 1.2, 0, -1.5))
 	c.used = used
+	if ConditionMonitor.is_major(c.to): await ConditionMonitor.run(c, v, get_tree())   # мониторинг техсостояния при крупном ТО (ППР)
 	_finish(c, v, removed, drained, explain)
+
+## Карта технического обслуживания: операции по виду ТО с исполнителями и отметками о выполнении
+const TO_OPS := ["Мойка машины перед ТО", "Внешний осмотр: течи, крепления, повреждения", "Проверка натяжения и состояния приводных ремней",
+	"Смазка шарнирных соединений (по карте смазки)", "Проверка уровня электролита и клемм АКБ", "Проверка давления в шинах, осмотр протектора",
+	"Проверка работы тормозов и стояночного тормоза", "Проверка рулевого управления, люфтов", "Проверка приборов, освещения, сигнализации",
+	"Проверка системы пожаротушения", "Пробный пуск, проверка параметров на холостом ходу и под нагрузкой"]
+func _to_card(c: Dictionary, v, mech: Dictionary) -> void:
+	var rows := []; var i := 1
+	var names: Array = mechanics.map(func(m): return G.staff.short(m.person))
+	if names.is_empty(): names = ["—"]
+	var helper: Dictionary = G.world.shifts.crew_helper(c.board) if G.world.get("shifts") else {}
+	for op in TO_OPS:
+		var who: String = G.staff.short(helper) + " (экипаж)" if (op.begins_with("Мойка") and not helper.is_empty()) else names[i % names.size()]
+		rows.append([i, op, who, "✔ выполнено", ""]); i += 1
+	for it in c.need:
+		if not c.used.has(it.key): continue
+		var op: String = ("Замена: " if it.kind == "filter" else ("Замена масла/жидкости: " if it.get("replace", 0.0) > 0.0 else "Долив: ")) + it.name
+		rows.append([i, op, names[i % names.size()], "✔ выполнено", "%s %s" % [_fmt(c.used[it.key]), it.unit]]); i += 1
+	if ConditionMonitor.is_major(c.to): rows.append([i, "Мониторинг технического состояния (диагностика)", "Инженер-диагност", "✔ выполнено", c.docs.get("monitoring", "")])
+	var card: Dictionary = G.docs.create("to_card", {"unit": c.board, "responsible": _resp(mech), "fields": {"Модель": c.model, "Вид ТО": c.to_name,
+		"Наработка, мч": "%.0f" % v.engine_hours, "Дата по графику ППР": "%02d.%02d" % [c.day, G.date().month]},
+		"columns": ["№", "Операция", "Исполнитель", "Отметка", "Примечание"], "rows": rows, "links": [c.docs.get("requisition", "")]})
+	G.docs.sign(card, mech, "Механик РМУ"); if not helper.is_empty(): G.docs.sign(card, helper, "Водитель (участие в ТО)")
+	c.docs["card"] = card.no
 
 func _crew_name(board: String) -> String:
 	var p: Dictionary = G.world.shifts.crew_helper(board)
 	return "нет (экипаж отсутствует)" if p.is_empty() else "%s, %s (мойка, шприцевание, помощь при замене фильтров)" % [G.staff.short(p), p.position.to_lower()]
 
 func _finish(c: Dictionary, v, removed: Array, drained: float, explain: Array) -> void:
-	var mech := G.staff.on_duty("Механик РМУ (мастер)")
+	var mech := G.staff.on_duty("Механик 2-й категории")
+	_to_card(c, v, mech)
 	var act: Dictionary = G.docs.create("to_act", {"unit": c.board, "responsible": _resp(mech), "fields": {"Вид ТО": c.to_name, "Модель": c.model, "Моточасы": "%.0f" % v.engine_hours, "Исполнители": ", ".join(mechanics.map(func(m): return G.staff.short(m.person))), "Участие экипажа": _crew_name(c.board)}, "columns": ["Операция", "Материал", "Кол-во"], "links": [c.docs.requisition, c.docs.move]})
 	for it in c.need:
 		if not c.used.has(it.key): continue
 		var op := "Замена фильтрующего элемента/уплотнения" if it.kind == "filter" else ("Слив и заправка" if it.get("replace", 0.0) > 0.0 else "Долив")
 		G.docs.add_row(act, [op, it.name, "%s %s" % [_fmt(c.used[it.key]), it.unit]])
 	G.docs.sign(act, mech, "Ответственный механик")
+	G.docs.sign(act, G.staff.on_duty("Старший механик"), "Утвердил")
 	# списание только фактически использованного — со склада РМУ
 	var wo: Dictionary = G.docs.create("write_off_act", {"unit": c.board, "fields": {"ТО": c.to_name, "Дата": G.format_time()}, "columns": ["Наименование", "Ед.", "Норма", "Выдано", "Фактически", "Отклонение"], "links": [act.no], "text": ("Объяснение отклонений:\n" + "\n".join(explain)) if not explain.is_empty() else ""})
 	var cost := 0.0
@@ -330,7 +379,7 @@ func _put_waste(cat: String, q: float, c: Dictionary) -> void:
 func _waste_transfer(cat: String) -> void:
 	var w: Dictionary = waste[cat]
 	var act: Dictionary = G.docs.create("waste_transfer", {"fields": {"Отход": w.title, "Принимающая организация": "Специализированная организация по договору", "Количество": "%s %s" % [_fmt(w.cur), w.unit]}, "status": "Вывезено"})
-	G.docs.sign(act, G.staff.on_duty("Механик РМУ (мастер)"), "Сдал")
+	G.docs.sign(act, G.staff.on_duty("Механик 2-й категории"), "Сдал")
 	if cat == "used_oil": G.add_money("used_oil", w.cur * G.PRICES.used_oil, "Сдача отработанного масла " + act.no)
 	w.history.append({"t": G.format_time(), "qty": -w.cur, "src": "Вывоз " + act.no})
 	w.cur = 0.0
@@ -348,7 +397,7 @@ func adjust_norm(model: String, cat_no: String, to_code: String, new_qty: float,
 			var old = f.perTO.get(to_code)
 			f.perTO[to_code] = new_qty
 			var d: Dictionary = G.docs.create("norm_change", {"fields": {"Модель": model, "Позиция": "%s %s" % [cat_no, f.name], "Вид ТО": to_code, "Было": str(old), "Стало": str(new_qty), "Причина": reason}})
-			G.docs.sign(d, G.staff.on_duty("Механик РМУ (мастер)"), "Утвердил")
+			G.docs.sign(d, G.staff.on_duty("Механик 2-й категории"), "Утвердил")
 			norm_history.append({"t": G.format_time(), "model": model, "cat": cat_no, "to": to_code, "old": old, "new": new_qty, "reason": reason, "doc": d.no})
 
 ## Ближайшие ТО под угрозой: потребность в 7 днях против доступного остатка

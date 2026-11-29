@@ -44,6 +44,11 @@ const TYPES := {
 	"used_oil_journal": ["ЖОМ", "Охрана окружающей среды", "Журнал учёта отработанного масла"],
 	"commissioning_act": ["АВЭ", "Ремонтная база", "Акт ввода техники в эксплуатацию"],
 	"fault_note": ["ЗМ", "Диспетчерская", "Запись о замечании по технике"],
+	"hot_work_permit": ["НДО", "Охрана труда", "Наряд-допуск на выполнение огневых работ"],
+	"psp_log": ["ЖПСП", "Ремонтная база", "Журнал работы передвижного сварочного поста"],
+	"weld_act": ["АСР", "Ремонтная база", "Акт выполнения сварочных работ в полевых условиях"],
+	"field_to_act": ["АПТО", "Ремонтная база", "Акт полевого технического обслуживания (с мойкой ПМУ)"],
+	"monitoring_card": ["КМТС", "Ремонтная база", "Карта мониторинга технического состояния"],
 	"eo_sheet": ["ЛЕО", "Транспорт", "Лист ежесменного осмотра техники"],
 	"shift_transfer": ["ЛПС", "Транспорт", "Лист приёма-передачи смены"],
 	"release_log": ["ЖВЛ", "Ремонтная база", "Журнал выпуска техники на линию"],
@@ -87,12 +92,47 @@ func create(t: String, data: Dictionary) -> Dictionary:
 		"signatures": [], "links": data.get("links", []), "status": data.get("status", "Оформлен"), "text": data.get("text", ""),
 	}
 	docs.append(d)
+	_autosign.call_deferred(d)
 	return d
 
 ## Подпись ответственного (электронная подпись с отметкой времени)
 func sign(d: Dictionary, person: Dictionary, role := "") -> void:
 	if person.is_empty(): return
-	d.signatures.append({"name": G.staff.short(person), "position": person.position, "role": role, "t": G.format_time()})
+	d.signatures.append({"name": G.staff.short(person), "full": person.name, "position": person.position, "role": role, "t": G.format_time()})
+
+## Документы, заверяемые печатью ГРТ
+const STAMPED := ["waybill", "bus_waybill", "aux_waybill"]
+## Ответственный за подпись по подразделению (если в документе не указан)
+const DEPT_HEAD := {"Ремонтная база": "Механик 2-й категории", "Транспорт": "Механик 2-й категории", "Диспетчерская": "Горный диспетчер", "Склад": "Кладовщик",
+	"Охрана труда": "Инженер по охране труда и промбезопасности", "Горный участок": "Горный мастер", "Производство": "Горный мастер", "Нарядная": "Горный мастер",
+	"Медицинский пункт": "Фельдшер медпункта", "Топливно-заправочный комплекс": "Кладовщик", "Экология": "Инженер по охране труда и промбезопасности"}
+
+## Без подписей документ недействителен
+func is_valid(d: Dictionary) -> bool: return not d.signatures.is_empty()
+
+func responsible_person(d: Dictionary) -> Dictionary:
+	var nm: String = d.responsible.get("name", "") if d.responsible is Dictionary else ""
+	if nm != "":
+		for p in G.staff.people: if p.name == nm: return p
+	var head := G.staff.on_duty(DEPT_HEAD.get(d.dept, "Директор проекта"))
+	return head if not head.is_empty() else G.staff.by_position("Директор проекта", "day")
+
+## Ответственный подписывает документ; небрежный может забыть — тогда документ недействителен до подписи
+func _autosign(d: Dictionary) -> void:
+	if not d.signatures.is_empty(): return
+	var p := responsible_person(d)
+	if p.is_empty(): return
+	if p.get("diligence", 1.0) < 0.45 and randf() < 0.5:
+		d["unsigned_by"] = G.staff.short(p)
+		G.add_log("Документооборот", "%s %s не подписан (%s) — документ недействителен" % [d.title, d.no, G.staff.short(p)], "bad")
+		return
+	self.sign(d, p, "Ответственный")
+
+## Игрок требует подписать документ
+func request_sign(d: Dictionary) -> void:
+	if not d.signatures.is_empty(): return
+	self.sign(d, responsible_person(d), "Ответственный (подписано по требованию)")
+	d.erase("unsigned_by")
 
 ## Журнал, ведущийся в течение смены (строки добавляются по событиям)
 func journal(key: String, t: String, data: Dictionary) -> Dictionary:
@@ -115,8 +155,9 @@ func find(filter: Dictionary) -> Array:
 		return true)
 
 ## Оформление документа для просмотра (BBCode) — шапка, реквизиты, таблица, подписи
-func render(d: Dictionary) -> String:
-	var t := "[center][b]%s[/b]\n%s[/center]\n\n" % [ORG, PROJECT]
+func render(d: Dictionary, with_signs := true) -> String:
+	# шапка бланка: логотип компании (обязателен на каждом документе) и реквизиты организации
+	var t := "[table=3][cell][img=120]res://assets/logo.jpg[/img][/cell][cell]   [b]%s[/b]\n   %s   [/cell][cell][img=95]res://assets/logo_yoshlik.jpg[/img][/cell][/table]\n\n" % [ORG, PROJECT]
 	t += "[center][b][font_size=20]%s[/font_size][/b]\n№ [b]%s[/b] от %s[/center]\n\n" % [d.title.to_upper(), d.no, d.t]
 	t += "Подразделение: %s\nСмена: %s\n" % [d.dept, d.shift]
 	if d.unit != "": t += "Единица техники: [b]%s[/b]\n" % d.unit
@@ -129,7 +170,10 @@ func render(d: Dictionary) -> String:
 		for r in d.rows:
 			for c in r: t += "[cell] %s [/cell]" % str(c)
 		t += "[/table]\n"
-	t += "\nСтатус: %s\n\n[b]Подписи:[/b]\n" % d.status
+	t += "\nСтатус: %s\n" % d.status
+	if not is_valid(d): t += "[color=#ff5252][b]НЕДЕЙСТВИТЕЛЕН — нет подписей[/b][/color]%s\n" % ((" (не подписал: " + d.unsigned_by + ")") if d.has("unsigned_by") else "")
+	t += "\n[b]Подписи:[/b]\n"
+	if not with_signs: return t
 	if d.signatures.is_empty(): t += "— не подписан —\n"
 	for s in d.signatures: t += "%s %s ________ [i](эл. подпись %s)[/i]\n" % [s.position + (" (" + s.role + ")" if s.role != "" else ""), s.name, s.t]
 	return t

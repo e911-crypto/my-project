@@ -189,7 +189,9 @@ func _physics_process(dt: float) -> void:
 ## Регулятор скорости: тяга/торможение с учётом массы, уклона и мощности
 var _park_t := 0.0
 var _stall_t := 0.0
-var handover := false   # пересменка: возврат на линию готовности
+var handover := false
+var service_node := "RMB_YARD"   # куда ехать на ТО: пост РМУ или площадка полевого ТО
+var service_spot = null   # пересменка: возврат на линию готовности
 var _recover_t := 0.0
 func _apply_drive(target: float, v: float, dt: float) -> void:
 	var m := mass

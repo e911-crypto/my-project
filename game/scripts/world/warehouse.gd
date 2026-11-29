@@ -181,6 +181,7 @@ class Worker extends Node3D:
 	var carry: MeshInstance3D
 	var legs: Array = []
 	var walking := false
+	var hidden_in_vehicle := false
 	var t := 0.0
 	func _init(p: Dictionary, vest: Color, helmet: Color) -> void:
 		person = p

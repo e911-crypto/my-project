@@ -88,10 +88,11 @@ func run() -> void:
 		if service and load_t <= 1.0:
 			status = "service"; status_text = "Следует на ТО (пост РМУ)"
 			if at_park: at_park = false; G.world.parking.release(self)
-			await drive("RMB_YARD", [G.world.warehouse.bay])
-			at_service = true; status_text = "Техническое обслуживание (РМУ)"
+			if service_spot == null: await drive("RMB_YARD", [G.world.warehouse.bay])
+			else: await drive(service_node, [service_spot - Vector3(sin(FieldService.SPOT_YAW), 0, cos(FieldService.SPOT_YAW)) * 16.0, service_spot])
+			at_service = true; status_text = "Техническое обслуживание (РМУ)" if service_spot == null else "Полевое ТО в карьере (ПМУ, ПРМ)"
 			await wait_until(func(): return not service)
-			at_service = false; node_id = "RMB_YARD"
+			at_service = false; node_id = service_node; service_node = "RMB_YARD"; service_spot = null
 			continue
 		if load_t > 1.0:
 			await _dump_load(); continue

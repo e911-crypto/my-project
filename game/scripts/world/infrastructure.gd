@@ -81,34 +81,87 @@ func _module(k: Kit, c: Vector3, rot_y: float, body: Material, label := "", door
 	k.box(M.white, Vector3(0.7, 0.45, 0.25), at.call(1.2, 2.25, door_side * (MOD_W / 2.0 + 0.14)), Vector3(0, rot_y, 0))          # кондиционер
 	k.box(M.steel, Vector3(1.1, 0.12, 0.8), at.call(-1.8, -0.15, door_side * (MOD_W / 2.0 + 0.45)), Vector3(0, rot_y, 0))        # ступень
 
-## Городок «Ш»: перекладина (санитарно-бытовые модули) на юге, три жилых крыла на север — вид сверху как «Ш»
+## Городок «Ш» — единое модульное здание из контейнеров: перекладина (санитарно-бытовые модули встык + общий коридор)
+## и три жилых крыла (два ряда модулей встык, между ними закрытый коридор). Сплошной цоколь, общий карниз и парапет,
+## окна и кондиционеры на внешних торцах модулей. Выходы (тамбур, крыльцо, пандус, козырёк) — на всех пяти концах «Ш».
+const CAMP_W := 2.44     # шаг модулей встык (ширина контейнера)
+const CAMP_N_BAR := 28
+const CAMP_N_WING := 22
+const CAMP_WING_DX := 26.8
 func _camp_sh(o: Vector3) -> void:
 	var k := Kit.new()
-	var white := _mat(Color(0.88, 0.89, 0.9), 0.6); var blue := _mat(Color(0.2, 0.42, 0.7), 0.6); var yel := _mat(Color(0.95, 0.72, 0.12), 0.6)
-	var wing_x := [o.x - 32.0, o.x, o.x + 32.0]
-	var n_wing := 22
-	# перекладина: модули длинной стороной вдоль z, ряд по x
-	var n_bar := 27
-	for i in n_bar:
-		var x: float = o.x - (n_bar - 1) * 2.6 / 2.0 + i * 2.6
-		_module(k, Vector3(x, 0, o.z), PI / 2.0, blue if i % 9 != 4 else yel, "", -1.0, "module_sanitary")
-	# три жилых крыла (одноэтажные индивидуальные модули), двери на центральный проход каждого крыла
+	var blue := _mat(Color(0.2, 0.42, 0.7), 0.6); var white := _mat(Color(0.88, 0.89, 0.9), 0.6); var yel := _mat(Color(0.95, 0.72, 0.12), 0.6)
+	var corr := _mat(Color(0.8, 0.82, 0.84), 0.6); var plinth := _mat(Color(0.3, 0.31, 0.33), 0.8); var trim := _mat(Color(0.16, 0.33, 0.62), 0.5)
+	var y0 := _gy(o.x, o.z) + 0.35; var top := y0 + MOD_H
+	var half_bar := CAMP_N_BAR * CAMP_W * 0.5
+	var bz := o.z                                  # ось перекладины (модули длинной стороной вдоль z)
+	var cz0 := bz + MOD_L * 0.5; var cz1 := cz0 + CAMP_W   # общий коридор вдоль северной стороны перекладины
+	# перекладина: санитарно-бытовые модули встык
+	for i in CAMP_N_BAR:
+		var x: float = o.x - half_bar + CAMP_W * 0.5 + i * CAMP_W
+		_module(k, Vector3(x, 0, bz), PI / 2.0, blue if i % 9 != 4 else yel, "", -1.0, "module_sanitary")
+		k.box(M.glass, Vector3(0.6, 0.45, 0.05), Vector3(x, y0 + 2.0, bz - MOD_L * 0.5 - 0.03))          # окно санузла (матовое)
+		k.box(M.steel_light, Vector3(0.25, 0.25, 0.08), Vector3(x + 0.7, y0 + 2.3, bz - MOD_L * 0.5 - 0.05))  # вентрешётка
+	k.box(corr, Vector3(CAMP_N_BAR * CAMP_W, MOD_H, CAMP_W), Vector3(o.x, y0 + MOD_H * 0.5, (cz0 + cz1) * 0.5))
+	for i in int(CAMP_N_BAR / 3): k.box(M.glass, Vector3(1.0, 0.8, 0.05), Vector3(o.x - half_bar + 4.0 + i * 3.0 * CAMP_W, y0 + 1.6, cz1 + 0.02))
+	_block_shell(k, Rect2(o.x - half_bar, bz - MOD_L * 0.5, CAMP_N_BAR * CAMP_W, cz1 - (bz - MOD_L * 0.5)), y0, top, plinth, trim)
+	# выходы на торцах перекладины (запад и восток)
+	_exit(k, Vector3(o.x - half_bar, y0, (bz + cz1) * 0.5 - 1.0), Vector3(-1, 0, 0), "ВЫХОД · Санитарно-бытовой блок")
+	_exit(k, Vector3(o.x + half_bar, y0, (bz + cz1) * 0.5 - 1.0), Vector3(1, 0, 0), "ВЫХОД · Санитарно-бытовой блок")
+	# три жилых крыла: два ряда модулей встык и закрытый коридор между ними
+	var wing_x := [o.x - CAMP_WING_DX, o.x, o.x + CAMP_WING_DX]
+	var off := CAMP_W * 0.5 + MOD_L * 0.5          # центр модуля от оси коридора
+	var wl := CAMP_N_WING * CAMP_W
 	for wi in 3:
-		for i in n_wing:
-			var z: float = o.z + 6.0 + i * 2.6
-			_module(k, Vector3(wing_x[wi] - 3.4, 0, z), 0.0, white, "", 1.0, "module_living")
-			_module(k, Vector3(wing_x[wi] + 3.4, 0, z), 0.0, white, "", -1.0, "module_living")
-		# дощатый настил прохода между рядами модулей
-		k.box(_mat(Color(0.45, 0.33, 0.22), 0.9), Vector3(0.8, 0.12, n_wing * 2.6 + 2.0), Vector3(wing_x[wi], _gy(wing_x[wi], o.z + 30) + 0.25, o.z + 6.0 + (n_wing - 1) * 1.3))
-	# дорожка вдоль перекладины и освещение
-	k.box(_mat(Color(0.45, 0.33, 0.22), 0.9), Vector3(n_bar * 2.6 + 6.0, 0.12, 1.4), Vector3(o.x, _gy(o.x, o.z - 4.5) + 0.12, o.z - 4.5))
-	for x in [o.x - 40.0, o.x - 16.0, o.x + 16.0, o.x + 40.0]:
-		k.cyl(M.steel, 0.08, 0.1, 7.0, Vector3(x, _gy(x, o.z - 6.5) + 3.5, o.z - 6.5))
-		k.box(M.light, Vector3(0.5, 0.15, 0.3), Vector3(x, _gy(x, o.z - 6.5) + 7.0, o.z - 6.3))
+		var wx: float = wing_x[wi]
+		for i in CAMP_N_WING:
+			var z: float = cz1 + CAMP_W * 0.5 + i * CAMP_W
+			for sx in [-1.0, 1.0]:
+				_module(k, Vector3(wx + sx * off, 0, z), 0.0, white, "", 1.0, "module_living")
+				var ex: float = wx + sx * (off + MOD_L * 0.5 + 0.03)
+				k.box(M.glass, Vector3(0.05, 0.9, 1.0), Vector3(ex, y0 + 1.55, z))                          # окно комнаты на внешнем торце
+				k.box(M.white, Vector3(0.28, 0.45, 0.7), Vector3(ex + sx * 0.16, y0 + 2.25, z + 0.55))      # наружный блок кондиционера
+		k.box(corr, Vector3(CAMP_W, MOD_H, wl), Vector3(wx, y0 + MOD_H * 0.5, cz1 + wl * 0.5))
+		_block_shell(k, Rect2(wx - off - MOD_L * 0.5, cz1, (off + MOD_L * 0.5) * 2.0, wl), y0, top, plinth, trim)
+		_exit(k, Vector3(wx, y0, cz1 + wl), Vector3(0, 0, 1), "ВЫХОД · Жилое крыло %d" % (wi + 1))
 	k.build(self); _flush_mm()
-	_sign("ВАХТОВЫЙ ГОРОДОК «ЁШЛИК-1»", Vector3(o.x, _gy(o.x, o.z) + 6.0, o.z - 8.0), 0.9)
-	_sign("Санитарно-бытовой блок: душевые · санузлы · прачечная · сушилка", Vector3(o.x, _gy(o.x, o.z) + 3.6, o.z - 2.0), 0.35)
-	for wi in 3: _sign("Жилое крыло %d" % (wi + 1), Vector3(wing_x[wi], _gy(wing_x[wi], o.z + 70) + 3.6, o.z + 66.0), 0.45)
+	# дорожка вдоль перекладины и освещение
+	var kk := Kit.new()
+	kk.box(_mat(Color(0.5, 0.5, 0.52), 0.85), Vector3(CAMP_N_BAR * CAMP_W + 10.0, 0.1, 2.0), Vector3(o.x, _gy(o.x, bz - 5.0) + 0.06, bz - MOD_L * 0.5 - 1.6))
+	for x in [o.x - 40.0, o.x - 16.0, o.x + 16.0, o.x + 40.0]:
+		kk.cyl(M.steel, 0.08, 0.1, 7.0, Vector3(x, _gy(x, bz - 7.0) + 3.5, bz - 7.0))
+		kk.box(M.light, Vector3(0.5, 0.15, 0.3), Vector3(x, _gy(x, bz - 7.0) + 7.0, bz - 6.8))
+	kk.build(self)
+	_sign("ВАХТОВЫЙ ГОРОДОК «ЁШЛИК-1»", Vector3(o.x, top + 1.2, bz - MOD_L * 0.5 - 0.2), 0.9)
+	for wi in 3: _sign("Жилое крыло %d" % (wi + 1), Vector3(wing_x[wi], top + 0.8, cz1 + wl + 0.3), 0.45)
+	var cd := CampDecor.new(); cd.name = "CampDecor"; add_child(cd); cd.decorate(o, wing_x, cz1, wl, half_bar, bz - MOD_L * 0.5)
+
+## Оболочка блока: сплошной цоколь, карниз и парапет по периметру (блок читается единым зданием)
+func _block_shell(k: Kit, r: Rect2, y0: float, top: float, plinth: Material, trim: Material) -> void:
+	var cx := r.position.x + r.size.x * 0.5; var cz := r.position.y + r.size.y * 0.5
+	for e in [[Vector3(r.size.x + 0.1, 0, 0.08), Vector3(cx, 0, r.position.y - 0.04)], [Vector3(r.size.x + 0.1, 0, 0.08), Vector3(cx, 0, r.end.y + 0.04)],
+			[Vector3(0.08, 0, r.size.y + 0.1), Vector3(r.position.x - 0.04, 0, cz)], [Vector3(0.08, 0, r.size.y + 0.1), Vector3(r.end.x + 0.04, 0, cz)]]:
+		var sz: Vector3 = e[0]; var p: Vector3 = e[1]
+		k.box(plinth, Vector3(sz.x, 0.5, sz.z), Vector3(p.x, y0 - 0.12, p.z))                              # цоколь (закрывает опоры)
+		k.box(trim, Vector3(sz.x, 0.9, sz.z), Vector3(p.x, top + 0.42, p.z))                                 # карниз-парапет (скрывает вентиляцию модулей)
+	k.box(_mat(Color(0.42, 0.44, 0.46), 0.8), Vector3(r.size.x, 0.1, r.size.y), Vector3(cx, top + 0.7, cz))    # общая кровля над модулями
+
+## Выход: тамбур с дверью, крыльцо со ступенями и пандусом, козырёк, фонарь, табличка
+func _exit(k: Kit, p: Vector3, dir: Vector3, label: String) -> void:
+	var side := Vector3(-dir.z, 0, dir.x)
+	var rot := Vector3(0, atan2(dir.x, dir.z), 0)
+	var c := p + dir * 1.2
+	k.box(_mat(Color(0.85, 0.86, 0.88), 0.6), Vector3(3.0, MOD_H, 2.4), c + Vector3(0, MOD_H * 0.5, 0), rot)               # тамбур
+	k.box(M.dark_grey, Vector3(1.2, 2.1, 0.06), c + dir * 1.22 + Vector3(0, 1.05, 0), rot)                                    # дверь
+	k.box(M.glass, Vector3(0.5, 0.7, 0.07), c + dir * 1.23 + Vector3(0, 1.5, 0), rot)
+	k.box(M.steel, Vector3(3.6, 0.12, 1.8), c + dir * 2.0 + Vector3(0, -0.06, 0), rot)                                        # площадка крыльца
+	for i in 3: k.box(M.steel, Vector3(1.6, 0.06, 0.3), c + dir * (2.95 + i * 0.3) + side * 0.6 + Vector3(0, -0.15 - i * 0.12, 0), rot)   # ступени
+	k.box(M.steel, Vector3(1.0, 0.06, 2.6), c + dir * 2.4 - side * 2.4 + Vector3(0, -0.25, 0), rot + Vector3(0.12, 0, 0))     # пандус
+	for sx in [-1.8, 1.8]: k.box(M.steel_light, Vector3(0.05, 1.0, 1.8), c + dir * 2.0 + side * sx + Vector3(0, 0.45, 0), rot)  # перила
+	k.box(_mat(Color(0.16, 0.33, 0.62), 0.5), Vector3(3.8, 0.12, 2.2), c + dir * 1.9 + Vector3(0, MOD_H + 0.1, 0), rot)        # козырёк
+	k.box(M.light, Vector3(0.35, 0.12, 0.2), c + dir * 1.3 + Vector3(0, 2.4, 0), rot)                                         # светильник
+	k.box(_mat(Color(0.1, 0.6, 0.25), 0.4), Vector3(0.8, 0.28, 0.04), c + dir * 1.24 + Vector3(0, 2.25, 0) + side * 1.0, rot) # табличка «Выход»
+	_sign(label, c + dir * 1.4 + Vector3(0, MOD_H + 0.55, 0), 0.32)
 
 ## АБК: двухэтажное модульное здание (администрация, нарядная, медпункт), вывеска предприятия
 func _admin(o: Vector3) -> void:

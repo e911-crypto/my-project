@@ -11,6 +11,7 @@ var l_prod: Label
 var speed_btns := {}
 var panel: PanelContainer
 var panel_text: RichTextLabel
+var stamp: StampView
 var tab := ""
 var sel_panel: PanelContainer
 var sel_text: RichTextLabel
@@ -172,7 +173,9 @@ func _render() -> void:
 		"docs":
 			t = "[b][color=#f4b400]Архив документов[/color][/b] · всего %d\n\n" % G.docs.docs.size()
 			var D: Array = G.docs.docs.slice(maxi(0, G.docs.docs.size() - 40)); D.reverse()
-			for d in D: t += "[url=doc:%s]%s[/url] · %s · %s%s\n" % [d.no, d.no, d.title, d.t, (" · №" + d.unit) if d.unit != "" else ""]
+			var bad := G.docs.docs.filter(func(x): return not G.docs.is_valid(x))
+			if bad.size() > 0: t += "[color=#ff5252]Недействительных (без подписи): %d[/color]\n\n" % bad.size()
+			for d in D: t += "[url=doc:%s]%s[/url] · %s · %s%s%s\n" % [d.no, d.no, d.title, d.t, (" · №" + d.unit) if d.unit != "" else "", "" if G.docs.is_valid(d) else "  [color=#ff5252]НЕ ПОДПИСАН[/color] [url=sign:%s]Подписать[/url]" % d.no]
 		"log":
 			t = "[b][color=#f4b400]Журнал событий[/color][/b]\n\n"
 			var L: Array = G.log_entries.slice(maxi(0, G.log_entries.size() - 60)); L.reverse()
@@ -184,11 +187,24 @@ func _on_meta(meta) -> void:
 		var no := str(meta).substr(4)
 		for d in G.docs.docs:
 			if d.no == no:
-				tab = "docview"; panel_text.text = "[url=back]← к списку[/url]\n\n" + G.docs.render(d)
+				tab = "docview"; panel_text.text = "[url=back]← к списку[/url]\n\n" + G.docs.render(d, false)
+				# росписи ответственных (у каждого своя) и печать ГРТ на путевых листах
+				for s in d.signatures:
+					panel_text.add_text("%s %s   " % [s.position + (" (" + s.role + ")" if s.role != "" else ""), s.name])
+					panel_text.add_image(Signatures.tex(s.get("full", s.name)), 150, 45)
+					panel_text.add_text("   %s\n" % s.t)
+				if d.signatures.is_empty(): panel_text.append_text("[url=sign:%s][color=#ffb74d]▶ Потребовать подпись ответственного[/color][/url]\n" % d.no)
+				if d.type in Documents.STAMPED:
+					if stamp == null: stamp = StampView.new(); add_child(stamp)
+					panel_text.add_text("М.П.  "); panel_text.add_image(stamp.get_texture(), 130, 130); panel_text.add_text("\n")
+				panel_text.add_text("\n")
 				for ph in d.get("photos", []):
 					var img := Image.load_from_file(ph)
 					if img: panel_text.add_image(ImageTexture.create_from_image(img), 360, 225); panel_text.add_text("  ")
 				return
+	if str(meta).begins_with("sign:"):
+		for d in G.docs.docs: if d.no == str(meta).substr(5): G.docs.request_sign(d); _on_meta("doc:" + d.no)
+		return
 	if str(meta) == "back": tab = "docs"; _render(); return
 	for v in G.world.vehicles:
 		if v.number == str(meta): select(v); G.world.rig.follow = v; G.world.rig.dist = 45.0

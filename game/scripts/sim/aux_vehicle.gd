@@ -22,9 +22,10 @@ var parts := {}
 var dims := Vector3(3.0, 3.4, 8.0)
 var priority := 2
 var parked := true
+var home := Vector3.ZERO     # место на стоянке
+var home_yaw := 0.0
 var blocker = null
 
-func speed() -> float: return 0.0
 
 static func _glb(dir: String, f: String) -> MeshInstance3D:
 	var p := "res://assets/models/%s/%s" % [dir, f]
@@ -142,3 +143,102 @@ func place(p: Vector3, heading: float) -> void:
 
 func run() -> void:
 	pass
+
+# ---------- движение по дорогам (кинематическая модель «велосипед»: плавный разгон, поворот по радиусу, рельеф) ----------
+signal arrived
+var v_cur := 0.0
+var moving := false
+var rev := false
+var wheelbase := 3.3
+var trailer = null          # буксируемый прицеп (Pmu)
+var _pts: Array = []
+var _i := 0
+var _vmax := 6.0
+var _steer := 0.0
+var _t_move := 0.0
+
+func speed() -> float: return v_cur
+
+func fwd() -> Vector3: return global_transform.basis.z
+
+## Поездка по дорожной сети до узла + дополнительные точки (асинхронно)
+func drive_to(node: String, extra: Array = [], vmax := 8.0) -> void:
+	var roads: Roads = G.world.roads
+	var path: Array = roads.find_path(roads.nearest_node(global_position), node)
+	var pts := []
+	if path.size() > 1:
+		for r in roads.build_route(path): pts.append(r.p)
+	elif path.size() == 1: pts.append(roads.nodes[node].pos)
+	while pts.size() > 1:   # точки позади — пропустить
+		var d: Vector3 = pts[0] - global_position
+		if Vector2(d.x, d.z).dot(Vector2(fwd().x, fwd().z)) < 0.0 and Vector2(d.x, d.z).length() < 30.0: pts.pop_front()
+		else: break
+	await follow(pts + extra, false, vmax)
+
+func follow(pts: Array, reverse := false, vmax := 6.0) -> void:
+	if pts.is_empty(): return
+	_pts = pts; _i = 0; rev = reverse; _vmax = vmax; moving = true; parked = false; _t_move = 0.0
+	await arrived
+
+func _physics_process(dt: float) -> void:
+	if not moving: return
+	var p := global_position; var p2 := Vector2(p.x, p.z)
+	var f := fwd(); var h := Vector2(f.x, f.z).normalized() * (-1.0 if rev else 1.0)
+	while _i < _pts.size() - 1 and (Vector2(_pts[_i].x, _pts[_i].z).distance_to(p2) < maxf(3.0, absf(v_cur))): _i += 1
+	var last: Vector3 = _pts.back()
+	var rest := Vector2(_pts[_i].x, _pts[_i].z).distance_to(p2)
+	for k in range(_i + 1, _pts.size()): rest += Vector2(_pts[k].x - _pts[k - 1].x, _pts[k].z - _pts[k - 1].z).length()
+	# точка упреждения
+	var Ld := maxf(4.0, absf(v_cur) * 1.3 + 3.0)
+	var tp: Vector3 = _pts[_i]; var acc := Vector2(tp.x, tp.z).distance_to(p2)
+	for k in range(_i + 1, _pts.size()):
+		if acc >= Ld: break
+		tp = _pts[k]; acc += Vector2(_pts[k].x - _pts[k - 1].x, _pts[k].z - _pts[k - 1].z).length()
+	var t2 := Vector2(tp.x, tp.z) - p2
+	var alpha := wrapf(atan2(t2.x, t2.y) - atan2(h.x, h.y), -PI, PI)
+	var st := clampf(atan2(2.0 * wheelbase * sin(alpha), maxf(1.0, t2.length())), -0.6, 0.6)
+	if absf(alpha) > PI / 2.0: st = signf(alpha) * 0.6
+	if rev: st = -st   # задний ход: управляемые колёса спереди, движение назад — руль в обратную сторону
+	_steer = move_toward(_steer, st, dt * 0.9)
+	# скорость: предел, торможение к концу, на поворотах, перед помехами
+	var vt := _vmax * (0.5 if rev else 1.0)
+	if trailer: vt = minf(vt, 4.2)                                          # с прицепом — до 15 км/ч
+	vt = minf(vt, sqrt(2.0 * 0.9 * maxf(0.0, rest - 0.5)))
+	if absf(alpha) > 0.8: vt = minf(vt, 1.8)
+	var gap := _gap_ahead(h)
+	if gap < 1e9: vt = minf(vt, sqrt(2.0 * 1.5 * maxf(0.0, gap - 6.0)))
+	v_cur = move_toward(v_cur, vt, dt * (1.2 if vt > v_cur else 2.5))
+	var s := v_cur * (-1.0 if rev else 1.0)
+	var yaw := atan2(f.x, f.z) + s / wheelbase * tan(_steer) * dt
+	var np := p + Vector3(sin(yaw), 0, cos(yaw)) * s * dt
+	_pose(np, yaw)
+	if trailer: trailer.follow_tow(self)
+	_t_move += dt
+	# точная установка задним ходом: в пределах 2,5 м или по истечении времени манёвра — встал
+	var done_rev := rev and _i >= _pts.size() - 1 and (Vector2(last.x, last.z).distance_to(p2) < 2.5 or _t_move > 120.0)
+	if rest < 0.6 or done_rev or (_i >= _pts.size() - 1 and Vector2(last.x, last.z).distance_to(p2) < 1.0):
+		moving = false; v_cur = 0.0; arrived.emit()
+
+## Положение по рельефу: высота под передней и задней осью, плавный тангаж
+func _pose(np: Vector3, yaw: float) -> void:
+	var T: Terrain = G.world.terrain
+	var dir := Vector3(sin(yaw), 0, cos(yaw)); var half := wheelbase * 0.5
+	var yf: float = T.height_at(np.x + dir.x * half, np.z + dir.z * half); var yr: float = T.height_at(np.x - dir.x * half, np.z - dir.z * half)
+	var pitch := atan2(yf - yr, wheelbase)
+	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -pitch)
+	global_transform = Transform3D(b, Vector3(np.x, lerpf(global_position.y, (yf + yr) * 0.5, 0.3), np.z))
+
+var blocking = null   # машина, перед которой стоим
+func _gap_ahead(h: Vector2) -> float:
+	var best := 1e9; var p2 := Vector2(global_position.x, global_position.z); blocking = null
+	for o in G.world.vehicles:
+		if o == self or not is_instance_valid(o) or (trailer and o == trailer): continue
+		var rel := Vector2(o.global_position.x, o.global_position.z) - p2
+		var along := rel.dot(h)
+		if along <= 0.0 or along > 40.0: continue
+		if absf(rel.x * h.y - rel.y * h.x) > (dims.x + o.dims.x) * 0.5 + 0.6: continue
+		# взаимная блокировка двух движущихся машин: проезжает та, у которой меньше id, другая ждёт
+		if o is AuxVehicle and o.moving and o.blocking == self and get_instance_id() < o.get_instance_id(): continue
+		var g: float = along - (dims.z + o.dims.z) * 0.5
+		if g < best: best = g; blocking = o
+	return best

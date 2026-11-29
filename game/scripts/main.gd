@@ -21,6 +21,7 @@ var warehouse: Warehouse
 var maintenance: MaintenanceService
 var faults: FaultSystem
 var shifts: ShiftService
+var field: FieldService
 var args := {}
 
 func _ready() -> void:
@@ -56,6 +57,7 @@ func _ready() -> void:
 	maintenance.setup(warehouse)
 	faults = FaultSystem.new(); faults.name = "Faults"; add_child(faults); faults.setup()
 	shifts = ShiftService.new(); shifts.name = "Shifts"; add_child(shifts)
+	field = FieldService.new(); field.name = "Field"; add_child(field); field.setup()
 	if not sv.is_empty(): maintenance.from_dict(sv.maint); G.add_log("Система", "Учёт восстановлен из сохранения", "info")
 	G.day_passed.connect(func(_d): G.save_game())
 	hud = Hud.new(); hud.name = "HUD"; add_child(hud)
@@ -68,6 +70,19 @@ func _ready() -> void:
 		rig.set_view(Vector3(float(c[0]), ty, float(c[2])), deg_to_rad(float(c[3])), deg_to_rad(float(c[4])), float(c[5]))
 	world_ready = true
 	G.add_log("Директор", "Смена началась. Техника выходит на линию.", "good")
+	if args.has("to"):   # отладка: внеочередной цикл ТО сегодня (номера через запятую, вид ТО — первый по графику)
+		for item in str(args.to).split(","):   # «715», «716:ТО2» или «716:ТО2:field» (полевое ТО)
+			var parts: PackedStringArray = item.split(":"); var board: String = parts[0]; var want: String = parts[1] if parts.size() > 1 else ""
+			for u in G.schedule.get("units", []):
+				if str(u.board) != board: continue
+				for e0 in u.events:
+					if not str(e0.code).begins_with("ТО") or (want != "" and str(e0.code) != want): continue
+					var e: Dictionary = e0.duplicate(); e.day = G.date().day; e.field = parts.size() > 2 and parts[2] == "field"
+					maintenance.call_deferred("_start_cycle", u, e, "%s|%s|%d|%d" % [board, e.code, int(e0.day), G.date().month])
+					break
+	if args.has("weld"):   # отладка: длительный сварочный ремонт в карьере «715:6» (номер:часы)
+		var wp: PackedStringArray = str(args.weld).split(":")
+		for v in vehicles: if v.number == wp[0]: field.call_deferred("weld_repair", v, float(wp[1]) if wp.size() > 1 else 4.0)
 	if args.has("meterfail"):   # отладка: отказ счётчика моточасов (п.82)
 		for v in vehicles: if v.number == str(args.meterfail): shifts.call_deferred("fail_meter", v)
 	if args.has("breakdown"):   # отладка: принудительная серьёзная неисправность для проверки процесса простоя
@@ -123,7 +138,7 @@ func _check_arrivals(d: Dictionary) -> void:
 		if d.day > done or d.day == done and d.hour >= 17:
 			pending.erase(s); _spawn_one(s)
 			var act: Dictionary = G.docs.create("commissioning_act", {"unit": s.number, "fields": {"Модель": s.model, "Поступление": "%02d.12.2026" % int(s.arrival_day), "Сборка": "%02d–%02d.12.2026" % [int(s.get("assembly", [0, 0])[0]), done]}, "status": "Введена в эксплуатацию"})
-			G.docs.sign(act, G.staff.on_duty("Механик РМУ (мастер)"), "Механик РМУ")
+			G.docs.sign(act, G.staff.on_duty("Механик 2-й категории"), "Механик РМУ")
 			G.add_log("РМУ", "%s №%s собран и введён в эксплуатацию (%s)" % [s.model, s.number, act.no], "good")
 
 func _spawn_one(s: Dictionary) -> void:
@@ -143,7 +158,7 @@ func _spawn_one(s: Dictionary) -> void:
 				var lot: Dictionary = _lots["lv"] if s.kind in LV_KINDS else _lots["heavy"]
 				var wdt: float = STALL_W.get(s.kind, 4.0)
 				var cx: float = lot.x + wdt / 2.0
-				a.place(Vector3(cx, 0, lot.z), lot.heading); lot.x += wdt
+				a.place(Vector3(cx, 0, lot.z), lot.heading); a.home = Vector3(cx, 0, lot.z); a.home_yaw = lot.heading; lot.x += wdt
 				lot.stalls.append([cx, wdt, s.number])
 
 var _trace_t := 0.0
@@ -161,12 +176,32 @@ func _process(_dt: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: G.save_game()
 
+## Отладка: скриншот одного документа каждого вида (акты, карты ТО, журналы) за один прогон
+func _doc_shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	var vp := get_viewport().get_visible_rect().size
+	hud.panel.offset_top = -vp.y + 50; hud.panel.offset_bottom = -8; hud.panel.offset_right = minf(vp.x - 10, 980)
+	hud.panel.visible = true
+	var seen := {}
+	for d in G.docs.docs:
+		if seen.has(d.type): continue
+		seen[d.type] = true
+		hud._on_meta("doc:" + d.no)
+		for i in 4: await get_tree().process_frame
+		var path := "%s/%s_%s.png" % [dir, d.type, d.no]
+		get_viewport().get_texture().get_image().save_png(path)
+		print("DOCSHOT ", path, " | ", d.title)
+	get_tree().quit()
+
 func _auto_shot() -> void:
 	var sim := float(args.get("sim", "0"))
 	if sim > 0.0:
 		hud._set_speed(int(args.get("speed", "10")))
 		await get_tree().create_timer(sim / float(args.get("speed", "10")), true, false, true).timeout
 		hud._set_speed(1)
+	if args.has("docshots"): await _doc_shots(str(args.docshots)); return
+	if args.has("tab"): hud.tab = ""; hud._open(str(args.tab))   # отладка: открыть вкладку на скриншоте
+	if args.has("doc"): hud._on_meta("doc:" + str(args.doc))
 	for i in int(args.get("wait", "20")): await get_tree().process_frame
 	if args.shot != "none":
 		var img := get_viewport().get_texture().get_image()

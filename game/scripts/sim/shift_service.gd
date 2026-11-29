@@ -140,7 +140,7 @@ func _finish_eo(n: String, e: Dictionary) -> void:
 	# журнал выпуска на линию (один на смену)
 	if release_doc.is_empty():
 		release_doc = G.docs.create("release_log", {"columns": ["Время", "Ед. техники", "Принял", "ЕО", "Замечания", "Решение"]})
-		G.docs.sign(release_doc, G.staff.on_duty("Механик РМУ (мастер)"), "Механик, выпуск на линию")
+		G.docs.sign(release_doc, G.staff.on_duty("Механик 2-й категории"), "Механик, выпуск на линию")
 	G.docs.add_row(release_doc, [G.format_time().right(5), n, G.staff.short(drv) if not drv.is_empty() else "—", d.no, ", ".join(e.remarks) if e.remarks else "нет", "не выпущена" if block else "выпущена"])
 	if found: G.add_log("Механик", "№%s: ЕО — %s (%s)" % [n, ", ".join(e.remarks), d.no], "bad" if block else "info")
 
@@ -169,7 +169,7 @@ func _meter_fault_act(v, drv: Dictionary) -> void:
 	var m := _meter(v)
 	var a: Dictionary = G.docs.create("meter_fault_act", {"unit": v.number, "fields": {"Последние достоверные показания": "%.1f мч" % m.frozen,
 		"Порядок учёта на период неисправности": "по сменным рапортам и путевым листам (часы работы двигателя)", "Обнаружил": G.staff.short(drv) if not drv.is_empty() else "механик"}})
-	G.docs.sign(a, G.staff.on_duty("Механик РМУ (мастер)"), "Механик")
+	G.docs.sign(a, G.staff.on_duty("Механик 2-й категории"), "Механик")
 	m.act = a.no
 	G.add_log("Механик", "№%s: неисправен счётчик моточасов, учёт по рапортам (%s)" % [v.number, a.no], "info")
 	m["replace_at"] = G.minutes + randf_range(600.0, 2400.0)   # поставка и замена: 10–40 ч
@@ -186,7 +186,7 @@ func _replace_meter(v, m: Dictionary) -> void:
 		"Показания снятого счётчика": "%.1f мч" % m.frozen, "Расчётная наработка за период неисправности": "%.1f мч (по рапортам)" % calc,
 		"Показания установленного счётчика": "0,0 мч", "Общая наработка машины": "%.1f мч = %.1f + %.1f + 0,0" % [v.engine_hours, m.fail_h, calc],
 		"График ТО": "ведётся по общей наработке без сбоя"}})
-	G.docs.sign(a, G.staff.on_duty("Механик РМУ (мастер)"), "Механик"); G.docs.sign(a, G.staff.on_duty("Электрик"), "Электрик")
+	G.docs.sign(a, G.staff.on_duty("Механик 2-й категории"), "Механик"); G.docs.sign(a, G.staff.on_duty("Автоэлектрик 5 разряда"), "Электрик")
 	m.ok = true; m.base = v.engine_hours; m.act = ""; m.erase("replace_at")
 	G.add_log("Механик", "№%s: счётчик моточасов заменён (%s)" % [v.number, a.no], "good")
 
