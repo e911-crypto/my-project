@@ -135,7 +135,7 @@ func force(number: String) -> void:
 	if not units.has(number): return
 	quick = 200.0
 	var c: Dictionary = units[number].list[0]
-	c.h = c.res * 0.999
+	c.h = c.res * 1.001     # ресурс выработан: после поставки агрегата замена начнётся на ближайшем часовом шаге
 	_plan(units[number].v, c)
 
 func to_dict() -> Dictionary:
