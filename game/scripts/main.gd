@@ -48,7 +48,7 @@ func _ready() -> void:
 	fuel_station = FuelStation.new([_gy(Vector3(55, 0, 3)), _gy(Vector3(55, 0, 13))])
 	_spawn_fleet()
 	# склад ТМЦ/ГСМ, РМУ и цикл ТО со сквозным учётом (п. 77); восстановление учёта из сохранения
-	var sv: Dictionary = {} if (args.has("shot") or args.has("newgame")) else G.load_save()
+	var sv: Dictionary = G.load_save() if args.has("fromsave") else ({} if (args.has("shot") or args.has("newgame")) else G.load_save())
 	if not sv.is_empty():
 		G.minutes = sv.minutes; G.balance = sv.balance; G.month_totals = sv.get("month_totals", {})
 		G.inv.from_dict(sv.inv); G.docs.docs = sv.docs.docs; G.docs.counters = sv.docs.counters
@@ -185,22 +185,38 @@ func _notification(what: int) -> void:
 ## Отладка: скриншот одного документа каждого вида (акты, карты ТО, журналы) за один прогон
 func _doc_shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
+	get_window().size = Vector2i(1100, 1500)   # прогон шёл в малом окне — для съёмки документов окно увеличивается
+	for i in 6: await get_tree().process_frame
 	var vp := get_viewport().get_visible_rect().size
 	hud.panel.offset_top = -vp.y + 50; hud.panel.offset_bottom = -8; hud.panel.offset_right = minf(vp.x - 10, 980)
 	hud.panel.visible = true
+	G.save_game()   # состояние сохранено — документы можно переснять без новой симуляции (--fromsave)
+	for f in ["normal_font_size", "bold_font_size", "italics_font_size", "bold_italics_font_size", "mono_font_size"]: hud.panel_text.add_theme_font_size_override(f, 19)
 	var seen := {}
 	for d in G.docs.docs:
 		if seen.has(d.type): continue
 		seen[d.type] = true
 		hud._on_meta("doc:" + d.no)
-		for i in 4: await get_tree().process_frame
-		var path := "%s/%s_%s.png" % [dir, d.type, d.no]
-		get_viewport().get_texture().get_image().save_png(path)
-		print("DOCSHOT ", path, " | ", d.title)
+		for i in 6: await get_tree().process_frame
+		# длинный документ — несколько кадров с прокруткой
+		var sb := hud.panel_text.get_v_scroll_bar()
+		var view_h: float = hud.panel_text.size.y
+		var pages := maxi(1, int(ceil(hud.panel_text.get_content_height() / maxf(1.0, view_h * 0.9))))
+		for pg in pages:
+			sb.value = pg * view_h * 0.9
+			for i in 3: await get_tree().process_frame
+			var path := "%s/%s_%s%s.png" % [dir, d.type, d.no, ("_стр%d" % (pg + 1)) if pages > 1 else ""]
+			get_viewport().get_texture().get_image().save_png(path)
+			print("DOCSHOT ", path, " | ", d.title)
 	get_tree().quit()
 
 func _auto_shot() -> void:
-	var sim := float(args.get("sim", "0"))
+	if args.has("until_h"):   # симуляция до заданного игрового времени (в часах от старта), затем съёмка
+		var target: float = G.minutes + float(args.until_h) * 60.0
+		hud._set_speed(int(args.get("speed", "50")))
+		while G.minutes < target: await get_tree().create_timer(1.0, true, false, true).timeout
+		hud._set_speed(1)
+	var sim := float(args.get("sim", "0")) if not args.has("until_h") else 0.0
 	if sim > 0.0:
 		hud._set_speed(int(args.get("speed", "10")))
 		await get_tree().create_timer(sim / float(args.get("speed", "10")), true, false, true).timeout

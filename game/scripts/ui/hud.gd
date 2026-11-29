@@ -98,8 +98,15 @@ func _st(v) -> String:
 	var c: String = {"work": "#a6f0c4", "idle": "#f0e3a6", "broken": "#ffb0b0", "repair": "#a6c8f0"}.get(v.status, "#ffffff")
 	return "[color=%s]%s[/color]" % [c, v.status_text]
 
+## Оформление панели: тёмная (вкладки) или «бумажный бланк» (просмотр документа — росписи и печать видны как на бумаге)
+func _paper(on: bool) -> void:
+	panel.add_theme_stylebox_override("panel", _sb(Color(1.0, 1.0, 1.0, 1.0) if on else Color(0.07, 0.09, 0.12, 0.93)))
+	panel_text.add_theme_color_override("default_color", Color(0.07, 0.07, 0.09) if on else Color(1, 1, 1))
+	panel_text.add_theme_color_override("table_border", Color(0.3, 0.3, 0.3) if on else Color(0, 0, 0, 0))
+
 func _render() -> void:
 	var w = G.world; var t := ""
+	if tab != "docview": _paper(false)
 	match tab:
 		"disp":
 			t = "[b][color=#f4b400]Диспетчерская[/color][/b] · рейсов: %d · план: руда %d%% / вскрыша %d%%\n\n" % [w.dispatcher.trips, int(w.dispatcher.plan.EX1 * 100), int(w.dispatcher.plan.EX2 * 100)]
@@ -188,7 +195,7 @@ func _on_meta(meta) -> void:
 		var no := str(meta).substr(4)
 		for d in G.docs.docs:
 			if d.no == no:
-				tab = "docview"; panel_text.text = "[url=back]← к списку[/url]\n\n" + G.docs.render(d, false)
+				tab = "docview"; _paper(true); panel_text.text = "[url=back]← к списку[/url]\n\n" + G.docs.render(d, false)
 				# росписи ответственных (у каждого своя) и печать ГРТ на путевых листах
 				for s in d.signatures:
 					panel_text.add_text("%s %s   " % [s.position + (" (" + s.role + ")" if s.role != "" else ""), s.name])
