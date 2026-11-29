@@ -351,6 +351,9 @@ func _report() -> void:
 	for d in G.docs.docs: dc[d.type] = int(dc.get(d.type, 0)) + 1
 	var invalid: int = G.docs.docs.filter(func(d): return not G.docs.is_valid(d)).size()
 	print("  документы (", G.docs.docs.size(), ", без обязательных подписей: ", invalid, "): ", dc)
+	var miss: Array = []
+	for tk in G.docs.TYPES: if not dc.has(tk): miss.append("%s (%s)" % [G.docs.TYPES[tk][2], tk])
+	print("  ВИДЫ ДОКУМЕНТОВ: появилось ", dc.size(), " из ", G.docs.TYPES.size(), "; не появились: ", miss)
 	print("  perf: physics_process=%.2f ms process=%.2f ms fps=%d objects=%d" % [Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_FPS), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 	if args.has("probe4"):
 		for tr in [["PIT_TOP", "B36", "B36_E"], ["B36_E", "B36", "PIT_TOP"], ["PIT_S", "RJ57", "PIT_BOT"], ["B36", "RJ57", "PIT_BOT"], ["PIT_S", "RJ57", "B36"], ["HJ", "PIT_TOP", "B36"], ["B36", "PIT_TOP", "HJ"]]:
