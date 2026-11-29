@@ -195,7 +195,7 @@ class Worker extends Node3D:
 		person = p
 		add_to_group("workers_all")
 		var M := Kit.mats()
-		var skin := StandardMaterial3D.new(); skin.albedo_color = Color(0.78, 0.6, 0.48)
+		var skin := StandardMaterial3D.new(); skin.albedo_color = p.get("skin", Color(0.78, 0.6, 0.48))   # цвет кожи
 		var vm := StandardMaterial3D.new(); vm.albedo_color = vest
 		var hm := StandardMaterial3D.new(); hm.albedo_color = helmet; hm.roughness = 0.35
 		var cloth: Material = M.dark_grey
@@ -231,6 +231,9 @@ class Worker extends Node3D:
 			k.sphere(skin, 0.115, Vector3(0, 0.76, 0), Vector3(0.95, 1.05, 1.0))
 			k.sphere(hm, 0.135, Vector3(0, 0.84, 0), Vector3(1.0, 0.72, 1.08))
 			k.box(hm, Vector3(0.22, 0.02, 0.1), Vector3(0, 0.79, 0.15))
+			if p.get("brows", false):   # чёрные прямые волосы из-под каски, тонкие брови
+				var hm2 := StandardMaterial3D.new(); hm2.albedo_color = p.get("hair", Color(0.05, 0.05, 0.05))
+				k.box(hm2, Vector3(0.2, 0.05, 0.04), Vector3(0, 0.79, -0.1)); k.box(hm2, Vector3(0.05, 0.012, 0.01), Vector3(-0.04, 0.785, 0.11)); k.box(hm2, Vector3(0.05, 0.012, 0.01), Vector3(0.04, 0.785, 0.11))
 			if p.get("beard", false):   # борода
 				var bm := StandardMaterial3D.new(); bm.albedo_color = Color(0.2, 0.14, 0.1); bm.roughness = 0.95
 				k.sphere(bm, 0.095, Vector3(0, 0.69, 0.05), Vector3(1.0, 0.85, 0.75)); k.box(bm, Vector3(0.16, 0.025, 0.04), Vector3(0, 0.735, 0.105))
