@@ -43,7 +43,7 @@ func pay_day() -> void:
 	var trucks_trips := {}
 	for v in G.world.vehicles: if v is HaulTruck: trucks_trips[v.number] = int(v.get("trips_done")) if v.get("trips_done") != null else randi_range(40, 120)
 	var reg: Dictionary = G.docs.create("payroll_register", {"columns": ["ФИО", "Должность", "Начислено", "Премия", "Лишение премии", "Удержания", "К выплате"], "rows": rows,
-		"fields": {"Период": "ноябрь 2026", "Дата выплаты": "10.%02d" % G.date().month, "Ставки": "условные (игровые); удержания: ИПН 10 %, ОПВ 10 %, ВОСМС 2 % — условно"}})
+		"fields": {"Период": "ноябрь 2026", "Дата выплаты": "10.%02d" % (G.date().month + 1), "Ставки": "условные (игровые); удержания: ИПН 10 %, ОПВ 10 %, ВОСМС 2 % — условно"}})
 	var admins := []
 	for p in G.staff.people:
 		var base := _base(p)
@@ -120,7 +120,7 @@ func _complaint(p: Dictionary) -> void:
 		G.add_log(G.staff.short(p), "«Ладно, разобрались. Буду внимательнее с ТБ.»", "info")
 
 func render() -> String:
-	if last.is_empty(): return "\n[b]Зарплата:[/b] 10-го числа (ближайшая — 10.%02d)\n" % G.date().month
+	if last.is_empty(): return "\n[b]Зарплата:[/b] 10-го числа (ближайшая — 10.%02d)\n" % (G.date().month + 1)
 	var cnt := {"happy": 0, "ok": 0, "unhappy": 0, "angry": 0, "admin": 0}
 	for x in last.values(): cnt[x.mood] += 1
 	return "\n[b]Зарплата (настроение):[/b] 😊 %d · 😐 %d · 😒 %d · 😠 %d · 😤 к руководству %d\n" % [cnt.happy, cnt.ok, cnt.unhappy, cnt.angry, cnt.admin]

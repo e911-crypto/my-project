@@ -299,7 +299,7 @@ func _to_card(c: Dictionary, v, mech: Dictionary) -> void:
 		rows.append([i, op, names[i % names.size()], "✔ выполнено", "%s %s" % [_fmt(c.used[it.key]), it.unit]]); i += 1
 	if ConditionMonitor.is_major(c.to): rows.append([i, "Мониторинг технического состояния (диагностика)", "Инженер-диагност", "✔ выполнено", c.docs.get("monitoring", "")])
 	var card: Dictionary = G.docs.create("to_card", {"unit": c.board, "responsible": _resp(mech), "fields": {"Модель": c.model, "Вид ТО": c.to_name,
-		"Наработка, мч": "%.0f" % v.engine_hours, "Дата по графику ППР": "%02d.%02d" % [c.day, G.date().month]},
+		"Наработка, мч": "%.0f" % v.engine_hours, "Дата по графику ППР": "%02d.%02d" % [c.day, G.date().month + 1]},
 		"columns": ["№", "Операция", "Исполнитель", "Отметка", "Примечание"], "rows": rows, "links": [c.docs.get("requisition", "")]})
 	G.docs.sign(card, mech, "Механик РМУ"); if not helper.is_empty(): G.docs.sign(card, helper, "Водитель (участие в ТО)")
 	c.docs["card"] = card.no

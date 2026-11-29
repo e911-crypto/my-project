@@ -302,6 +302,10 @@ func _auto_shot() -> void:
 
 func _report() -> void:
 	print("== ", G.format_time(), " руда=", int(mining.ore_t), " вскрыша=", int(mining.dumped_t), " рейсов=", dispatcher.trips)
+	var dc := {}
+	for d in G.docs.docs: dc[d.type] = int(dc.get(d.type, 0)) + 1
+	var invalid: int = G.docs.docs.filter(func(d): return not G.docs.is_valid(d)).size()
+	print("  документы (", G.docs.docs.size(), ", без обязательных подписей: ", invalid, "): ", dc)
 	print("  perf: physics_process=%.2f ms process=%.2f ms fps=%d objects=%d" % [Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_FPS), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 	if args.has("probe4"):
 		for tr in [["PIT_TOP", "B36", "B36_E"], ["B36_E", "B36", "PIT_TOP"], ["PIT_S", "RJ57", "PIT_BOT"], ["B36", "RJ57", "PIT_BOT"], ["PIT_S", "RJ57", "B36"], ["HJ", "PIT_TOP", "B36"], ["B36", "PIT_TOP", "HJ"]]:

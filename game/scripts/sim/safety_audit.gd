@@ -40,7 +40,7 @@ func _ready() -> void:
 
 func _weekday() -> int:
 	var d: Dictionary = G.date()
-	return Time.get_datetime_dict_from_unix_time(Time.get_unix_time_from_datetime_dict({"year": d.year, "month": d.month, "day": d.day, "hour": 12})).weekday   # 0 — вс, 4 — чт
+	return Time.get_datetime_dict_from_unix_time(Time.get_unix_time_from_datetime_dict({"year": d.year, "month": d.month + 1, "day": d.day, "hour": 12})).weekday   # 0 — вс, 4 — чт
 
 func _on_hour(d: Dictionary) -> void:
 	var key := "%d|%d" % [d.month, d.day]
@@ -104,14 +104,14 @@ func run(quick: bool) -> void:
 	await get_tree().create_timer(60.0 if quick else 1800.0, false).timeout
 	var prow := []; var resp_people := {}; var photos := []
 	var proto: Dictionary = G.docs.create("tb_protocol", {"responsible": _r(secr), "links": [order.no] + reports, "columns": ["№", "Участок", "Нарушение", "Фото", "Ответственный", "Срок устранения"], "rows": [],
-		"fields": {"Обход": "четверговый, %02d.%02d" % [G.date().day, G.date().month], "Комиссия": "председатель %s; членов — %d" % [G.staff.short(chair), members.size()], "Выявлено нарушений": str(found.size()),
+		"fields": {"Обход": "четверговый, %02d.%02d" % [G.date().day, G.date().month + 1], "Комиссия": "председатель %s; членов — %d" % [G.staff.short(chair), members.size()], "Выявлено нарушений": str(found.size()),
 			"Порядок": "ответственные устраняют нарушения в указанный срок и направляют диспетчеру протокол устранения с фотофиксацией; при неустранении — объяснительная записка и проект приказа о наказании"}})
 	for f in found:
 		_n += 1
 		var resp := _p(AREAS[f[0]][1])
 		var days: int = [0, 1, 3, 5][f[2]]
 		var it := {"n": _n, "area": f[0], "text": f[1], "sev": f[2], "resp": resp, "deadline_m": G.minutes + days * 1440.0 * (0.05 if quick else 1.0), "deadline_s": "", "status": "Выдано", "photo": f[3], "protocol": proto.no, "fix_doc": "", "expl": "", "draft": "", "ext": 0}
-		var dd: Dictionary = G.date_at(it.deadline_m); it.deadline_s = "%02d.%02d %02d:00" % [dd.day, dd.month, dd.hour]
+		var dd: Dictionary = G.date_at(it.deadline_m); it.deadline_s = "%02d.%02d %02d:00" % [dd.day, dd.month + 1, int(dd.hour_f)]
 		items.append(it); photos.append(f[3])
 		proto.rows.append([str(_n), f[0], f[1], "Фото %d" % photos.size(), "%s, %s" % [G.staff.short(resp), resp.get("position", "")], it.deadline_s])
 		resp_people[resp.get("id", 0)] = resp
@@ -171,7 +171,7 @@ func _check_deadlines() -> void:
 		G.docs.sign(dr, _p("Инженер по охране труда и промбезопасности"), "Подготовил"); G.docs.sign(dr, p, "С проектом ознакомлен")
 		it.expl = ex.no; it.draft = dr.no; it.ext += 1; it.status = "Просрочено (приказ)"
 		it.deadline_m = G.minutes + 2.0 * 1440.0
-		var dd: Dictionary = G.date_at(it.deadline_m); it.deadline_s = "%02d.%02d %02d:00" % [dd.day, dd.month, dd.hour]
+		var dd: Dictionary = G.date_at(it.deadline_m); it.deadline_s = "%02d.%02d %02d:00" % [dd.day, dd.month + 1, int(dd.hour_f)]
 		G.add_log("Охрана труда", "Пункт №%d не устранён в срок: объяснительная %s, проект приказа %s (%s)" % [it.n, ex.no, dr.no, G.staff.short(p)], "bad")
 		_fix_later(it, false)
 
