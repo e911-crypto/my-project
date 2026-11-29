@@ -183,35 +183,72 @@ class Worker extends Node3D:
 	var walking := false
 	var hidden_in_vehicle := false
 	var t := 0.0
+	var arms: Array = []      # [плечо, предплечье] ×2
+	var shins: Array = []
+	var torso: Node3D
+	var working := false
+	func _cap(mat: Material, r: float, h: float) -> MeshInstance3D:
+		var mi := MeshInstance3D.new(); var c := CapsuleMesh.new(); c.radius = r; c.height = h; c.radial_segments = 10; c.rings = 3; c.material = mat; mi.mesh = c; return mi
 	func _init(p: Dictionary, vest: Color, helmet: Color) -> void:
 		person = p
 		var M := Kit.mats()
-		var k := Kit.new()
 		var skin := StandardMaterial3D.new(); skin.albedo_color = Color(0.78, 0.6, 0.48)
 		var vm := StandardMaterial3D.new(); vm.albedo_color = vest
-		var hm := StandardMaterial3D.new(); hm.albedo_color = helmet
-		k.box(M.dark_grey, Vector3(0.42, 0.62, 0.26), Vector3(0, 1.2, 0))          # куртка
-		k.box(vm, Vector3(0.45, 0.5, 0.28), Vector3(0, 1.22, 0))                    # жилет
-		k.box(M.white, Vector3(0.46, 0.05, 0.29), Vector3(0, 1.1, 0))               # световозвращающая полоса
-		k.sphere(skin, 0.12, Vector3(0, 1.66, 0))
-		k.sphere(hm, 0.14, Vector3(0, 1.74, 0), Vector3(1, 0.7, 1.1))               # каска
-		for sx in [-1, 1]: k.box(M.dark_grey, Vector3(0.1, 0.55, 0.12), Vector3(sx * 0.27, 1.18, 0.02))   # руки
-		k.build(self)
-		for sx in [-1, 1]:
-			var leg := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(0.15, 0.85, 0.16); b.material = M.dark_grey
-			leg.mesh = b; leg.position = Vector3(sx * 0.11, 0.45, 0); add_child(leg); legs.append(leg)
+		var hm := StandardMaterial3D.new(); hm.albedo_color = helmet; hm.roughness = 0.35
+		var cloth: Material = M.dark_grey
+		var boots := StandardMaterial3D.new(); boots.albedo_color = Color(0.1, 0.08, 0.07)
+		# корпус (покачивается при ходьбе): куртка, жилет со светоотражающими полосами, голова, каска с козырьком
+		torso = Node3D.new(); torso.position = Vector3(0, 0.95, 0); add_child(torso)
+		var k := Kit.new()
+		k.box(cloth, Vector3(0.4, 0.58, 0.24), Vector3(0, 0.3, 0))
+		k.box(vm, Vector3(0.43, 0.46, 0.26), Vector3(0, 0.32, 0))
+		k.box(M.white, Vector3(0.44, 0.045, 0.27), Vector3(0, 0.2, 0)); k.box(M.white, Vector3(0.44, 0.045, 0.27), Vector3(0, 0.36, 0))
+		k.cyl(skin, 0.05, 0.06, 0.08, Vector3(0, 0.63, 0))
+		k.sphere(skin, 0.115, Vector3(0, 0.76, 0), Vector3(0.95, 1.05, 1.0))
+		k.sphere(hm, 0.135, Vector3(0, 0.84, 0), Vector3(1.0, 0.72, 1.08))
+		k.box(hm, Vector3(0.22, 0.02, 0.1), Vector3(0, 0.79, 0.15))
+		k.build(torso)
+		# руки: плечевой и локтевой шарниры
+		for sx in [-1.0, 1.0]:
+			var sh := Node3D.new(); sh.position = Vector3(sx * 0.25, 0.55, 0); torso.add_child(sh)
+			var up := _cap(cloth, 0.055, 0.32); up.position = Vector3(0, -0.15, 0); sh.add_child(up)
+			var el := Node3D.new(); el.position = Vector3(0, -0.3, 0); sh.add_child(el)
+			var fo := _cap(cloth, 0.05, 0.3); fo.position = Vector3(0, -0.14, 0); el.add_child(fo)
+			var hd := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.05; sm.height = 0.1; sm.material = boots; hd.mesh = sm; hd.position = Vector3(0, -0.3, 0); el.add_child(hd)   # перчатка
+			arms.append([sh, el])
+		# ноги: тазобедренный и коленный шарниры, ботинки
+		for sx in [-1.0, 1.0]:
+			var hip := Node3D.new(); hip.position = Vector3(sx * 0.1, 0.93, 0); add_child(hip)
+			var th := _cap(cloth, 0.075, 0.48); th.position = Vector3(0, -0.22, 0); hip.add_child(th)
+			var kn := Node3D.new(); kn.position = Vector3(0, -0.45, 0); hip.add_child(kn)
+			var sn := _cap(cloth, 0.065, 0.46); sn.position = Vector3(0, -0.21, 0); kn.add_child(sn)
+			var ft := MeshInstance3D.new(); var fb := BoxMesh.new(); fb.size = Vector3(0.12, 0.09, 0.26); fb.material = boots; ft.mesh = fb; ft.position = Vector3(0, -0.44, 0.05); kn.add_child(ft)
+			legs.append(hip); shins.append(kn)
 		var nm := Label3D.new(); nm.text = "%s\n%s" % [G.staff.short(p), p.position]; nm.pixel_size = 0.003; nm.font_size = 48
-		nm.billboard = BaseMaterial3D.BILLBOARD_ENABLED; nm.position = Vector3(0, 2.15, 0); nm.outline_size = 6; add_child(nm)
+		nm.billboard = BaseMaterial3D.BILLBOARD_ENABLED; nm.position = Vector3(0, 2.15, 0); nm.outline_size = 6; nm.visibility_range_end = 35.0; add_child(nm)
 	func hold(mesh: Mesh) -> void:
 		if carry: carry.queue_free(); carry = null
 		if mesh:
 			carry = MeshInstance3D.new(); carry.mesh = mesh; carry.position = Vector3(0, 1.0, 0.32); add_child(carry)
 	func _process(dt: float) -> void:
+		t += dt * (7.0 if walking else 2.0)
 		if walking:
-			t += dt * 7.0
-			for i in 2: legs[i].rotation.x = sin(t + i * PI) * 0.45
+			for i in 2:
+				var ph := t + i * PI
+				legs[i].rotation.x = sin(ph) * 0.5
+				shins[i].rotation.x = maxf(0.0, -sin(ph + 0.6)) * 0.9          # колено сгибается при выносе ноги
+				arms[i][0].rotation.x = -sin(ph) * 0.45                          # руки в противофазе ногам
+				arms[i][1].rotation.x = -0.25 - maxf(0.0, sin(ph)) * 0.3
+			torso.position.y = 0.95 + absf(sin(t)) * 0.025
 		else:
-			for l in legs: l.rotation.x = 0.0
+			for i in 2:
+				legs[i].rotation.x = lerpf(legs[i].rotation.x, 0.0, minf(1.0, dt * 6.0)); shins[i].rotation.x = lerpf(shins[i].rotation.x, 0.0, minf(1.0, dt * 6.0))
+			if working:   # работа инструментом: руки перед собой, ритмичные движения
+				arms[0][0].rotation.x = -1.1 + sin(t * 3.0) * 0.25; arms[1][0].rotation.x = -1.0 + sin(t * 3.0 + 0.8) * 0.2
+				arms[0][1].rotation.x = -0.6; arms[1][1].rotation.x = -0.7
+			else:
+				for i in 2: arms[i][0].rotation.x = lerpf(arms[i][0].rotation.x, sin(t) * 0.03, minf(1.0, dt * 4.0)); arms[i][1].rotation.x = lerpf(arms[i][1].rotation.x, -0.12, minf(1.0, dt * 4.0))
+			torso.position.y = 0.95 + sin(t) * 0.006                           # дыхание
 	## Пешком к точке (1,3 м/с; с тележкой/грузом — 1,0 м/с)
 	func walk_to(p: Vector3) -> void:
 		var d := Vector2(p.x - position.x, p.z - position.z)
@@ -223,4 +260,6 @@ class Worker extends Node3D:
 		await tw.finished
 		walking = false
 	func work(sec: float) -> void:
+		working = true
 		await get_tree().create_timer(sec, false).timeout
+		working = false
