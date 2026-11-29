@@ -117,6 +117,15 @@ func _ready() -> void:
 	if args.has("hampose"):   # отладка: поза Свинёнка для крупного плана
 		var hp = warehouse.get_node_or_null("Hamster")
 		if hp: hp.call_deferred("debug_pose", str(args.hampose))
+	if args.has("lineup"):   # отладка: ряд сотрудников для осмотра фигур (--lineup=x,z)
+		var lp: PackedStringArray = str(args.lineup).split(",")
+		var lx := float(lp[0]); var lz := float(lp[1]); var li := 0
+		var want := ["Жахина", "Иванова", "Сиротина", "Ермекова", "Романько", "Еркабаев", "Опперман"]
+		for nm in want:
+			for pp in G.staff.people:
+				if str(pp.name).begins_with(nm):
+					var lw := Warehouse.Worker.new(pp, Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1)); add_child(lw)
+					lw.position = Vector3(lx + li * 1.1, terrain.height_at(lx + li * 1.1, lz), lz); li += 1; break
 	if args.has("accountant"): accountant.call_deferred("visit")   # отладка: приезд бухгалтера
 	if args.has("payday"): payroll.call_deferred("pay_day")   # отладка: день зарплаты
 	if args.has("tbaudit"): safety.call_deferred("run", true)   # отладка: ускоренный четверговый обход ТБ

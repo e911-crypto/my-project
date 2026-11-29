@@ -431,7 +431,7 @@ def hair_margin(B, d, style):
     return z - line
 
 def gen_strands(B, style, rnd):
-    count = {"buzz": 42000, "crew": 42000, "receding": 36000, "short_fringe": 34000, "side_combed": 30000, "bob": 20000, "long_wavy": 22000}[style]
+    count = {"buzz": 42000, "crew": 42000, "receding": 36000, "short_fringe": 34000, "side_combed": 30000, "bob": 36000, "long_wavy": 22000}[style]
     strands = []
     cz_end = B.F.chin_z
     tries = 0
@@ -474,9 +474,13 @@ def gen_strands(B, style, rnd):
                 pts.append(p.copy())
         else:   # длинные волосы: по голове от пробора в стороны и вниз, затем свободно свисают с лёгкой волной
             z_end = (cz_end - 0.06) if style == "bob" else (cz_end - rnd.uniform(0.11, 0.17))
-            if style == "bob": z_end += rnd.uniform(-0.012, 0.012)
+            bob = style == "bob"
+            if bob: z_end += 0.003 * math.sin(math.atan2(root.x, root.y + 0.001) * 3.0) + rnd.uniform(-0.002, 0.002)   # ровный срез каре без «лесенки»
             vol = B.p.get("volume", 1.0)                 # пышность причёски
             layer = rnd.uniform(0.002, 0.016) * vol; ph = rnd.uniform(0, 6.28); amp = (0.0025 if style == "bob" else 0.007) * rnd.uniform(0.6, 1.3) * vol ** 0.8
+            if bob:      # каре: пряди лежат плавными слоями — общая волна, малый разброс, чтобы не было «проволоки»
+                layer = (0.004 + 0.008 * smooth(-0.9, 0.3, root.z)) * vol + rnd.uniform(0.0, 0.0025)
+                ph = 0.0; amp = 0.0007 * vol ** 0.5
             p = root.copy(); step = 0.012; guard = 0
             while p.z > z_end and guard < 70:
                 guard += 1
@@ -496,7 +500,7 @@ def gen_strands(B, style, rnd):
                     need = B.radius(p.z, th) + 0.004 + layer
                     wave = amp * math.sin((0.05 - p.z) * 62.0 + ph) * smooth(0.0, -0.06, p.z)
                     rad = max(rad, need * smooth(0.06, -0.02, p.z) + rad * (1.0 - smooth(0.06, -0.02, p.z))) + wave
-                    if style == "bob": rad -= 0.012 * smooth(z_end + 0.05, z_end, p.z)      # концы каре подвёрнуты внутрь
+                    if bob: rad -= 0.02 * smooth(z_end + 0.085, z_end, p.z) ** 1.5      # концы каре плавно подвёрнуты внутрь дугой
                     px = math.sin(th) * rad; lim = B.rx + 0.022 + layer        # пряди падают вдоль шеи на грудь и спину, а не расходятся по плечам
                     px = max(-lim, min(lim, px)); py = yc + math.cos(th) * rad
                     if py < -0.01 and p.z > cz_end - 0.01 and abs(px) < B.F.width * 0.93:      # лицо остаётся открытым: пряди обрамляют его по бокам
@@ -512,7 +516,8 @@ def build_hair(B, style, m_hair, rnd):
     hc = bpy.data.hair_curves.new("hair")
     hc.add_curves([len(s) for s in strands])
     flat = np.array([c for s in strands for p in s for c in p], dtype=np.float32)
-    rad = np.full(len(flat) // 3, 0.00022 if style in ("bob", "long_wavy") else 0.00016, dtype=np.float32)
+    base = {"bob": 0.00034, "long_wavy": 0.00025}.get(style, 0.00016)
+    rad = np.concatenate([base * (1.0 - 0.55 * (np.arange(len(s)) / max(1, len(s) - 1)) ** 3) for s in strands]).astype(np.float32)   # кончики тоньше
     try:
         hc.points.foreach_set("position", flat); hc.points.foreach_set("radius", rad)
     except Exception:
@@ -522,7 +527,7 @@ def build_hair(B, style, m_hair, rnd):
     o = bpy.data.objects.new("hair", hc); bpy.context.scene.collection.objects.link(o)
     return o
 
-def hair_material(color, rough=0.4):
+def hair_material(color, rough=0.32):
     m = bpy.data.materials.new("hair"); m.use_nodes = True
     nt = m.node_tree
     for nd in list(nt.nodes):
