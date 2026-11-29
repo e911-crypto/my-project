@@ -234,8 +234,11 @@ func _auto_shot() -> void:
 	if args.has("until_h"):   # симуляция до заданного игрового времени (в часах от старта), затем съёмка
 		var target: float = G.minutes + float(args.until_h) * 60.0
 		hud._set_speed(int(args.get("speed", "50")))
-		while G.minutes < target: await get_tree().create_timer(1.0, true, false, true).timeout
+		while G.minutes < target:
+			await get_tree().create_timer(1.0, true, false, true).timeout
+			if int(G.minutes) % 30 == 0: print("ПРОГРЕСС ", G.format_time(), " документов: ", G.docs.docs.size())
 		hud._set_speed(1)
+		if args.has("saveexit"): G.save_game(); print("СОХРАНЕНО ", G.format_time(), " документов: ", G.docs.docs.size()); get_tree().quit(); return
 	var sim := float(args.get("sim", "0")) if not args.has("until_h") else 0.0
 	if sim > 0.0:
 		hud._set_speed(int(args.get("speed", "10")))
