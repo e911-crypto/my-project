@@ -62,6 +62,8 @@ func _init() -> void:
 		for t in ["715", "716", "717", "718", "719", "720", "721", "722", "723", "724"]: _add(_name(), "Водитель карьерного самосвала", crew, {"unit": t}, "pit")
 		for d in ["SD32-1", "SD32-2"]: _add(_name(), "Машинист бульдозера", crew, {"unit": d}, "pit")
 	_add(_name(), "Инженер-диагност", "day", {}, "rmb")
+	_add(_name(), "Мастер взрывных работ", "day", {}, "pit")
+	for i in 2: _add(_name(), "Взрывник", "day", {}, "pit")
 
 func _name() -> String:
 	return "%s %s %s" % [MALE_LAST[rng.randi() % MALE_LAST.size()], MALE_FIRST[rng.randi() % MALE_FIRST.size()], PATRON[rng.randi() % PATRON.size()]]

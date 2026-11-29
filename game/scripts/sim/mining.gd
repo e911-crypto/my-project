@@ -74,6 +74,7 @@ func register_dump(v, site: Dictionary, t: float, mat: String) -> void:
 	G.world.fx.dust(p + Vector3(0, 2, 0), 30, 2.0)
 
 func request_blast(F: Dictionary) -> void:
+	if G.world.get("blasting"): G.world.blasting.request(F); return   # регламент БВР
 	for b in blasts: if b.face == F: return
 	blasts.append({"face": F, "timer": 3600.0})
 	G.add_log("Горный мастер", F.name + ": развал отработан, заявка на буровзрывные работы", "info")

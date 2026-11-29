@@ -24,6 +24,7 @@ var shifts: ShiftService
 var field: FieldService
 var vhms: VhmsService
 var transport: TransportService
+var blasting: BlastService
 var args := {}
 
 func _ready() -> void:
@@ -62,6 +63,7 @@ func _ready() -> void:
 	field = FieldService.new(); field.name = "Field"; add_child(field); field.setup()
 	vhms = VhmsService.new(); vhms.name = "VHMS"; add_child(vhms)
 	transport = TransportService.new(); transport.name = "Transport"; add_child(transport)
+	blasting = BlastService.new(); blasting.name = "Blasting"; add_child(blasting)
 	if not sv.is_empty(): maintenance.from_dict(sv.maint); G.add_log("Система", "Учёт восстановлен из сохранения", "info")
 	G.day_passed.connect(func(_d): G.save_game())
 	hud = Hud.new(); hud.name = "HUD"; add_child(hud)
@@ -84,6 +86,9 @@ func _ready() -> void:
 					var e: Dictionary = e0.duplicate(); e.day = G.date().day; e.field = parts.size() > 2 and parts[2] == "field"
 					maintenance.call_deferred("_start_cycle", u, e, "%s|%s|%d|%d" % [board, e.code, int(e0.day), G.date().month])
 					break
+	if args.has("blast"):   # отладка: ускоренная процедура БВР для забоя (EX1/EX2)
+		var bf: Dictionary = mining.faces.get(str(args.blast), {})
+		if not bf.is_empty(): blasting.call_deferred("run", bf, true)
 	if args.has("bus"): transport.call_deferred("_on_hour", {"hour": 7})   # отладка: рейс автобусов
 	if args.has("vhms"): vhms.call_deferred("start_round")   # отладка: внеплановый съём VHMS
 	if args.has("weld"):   # отладка: длительный сварочный ремонт в карьере «715:6» (номер:часы)
@@ -113,6 +118,11 @@ func _spawn_fleet() -> void:
 	G.hour_passed.connect(_check_arrivals)
 	_check_arrivals.call_deferred(G.date())
 	_build_aux_parking()
+	# буровые станки Epiroc DML HP (подрядчик ТОО «Ken Group») — стоянка у выезда из карьера
+	for i in 2:
+		var dr := DrillRig.make("БС-%d" % (i + 1)); add_child(dr)
+		var hp := Vector3(36.0 + i * 16.0, 0, -112.0); dr.place(hp, -PI / 2.0); dr.home = hp; dr.home_yaw = -PI / 2.0
+		vehicles.append(dr)
 
 ## Разметка стоянок: покрытие, линии мест, номера, табличка
 func _build_aux_parking() -> void:

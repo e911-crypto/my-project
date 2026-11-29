@@ -120,6 +120,7 @@ func _render() -> void:
 			var m: Mining = w.mining
 			t = "[b][color=#f4b400]Производство[/color][/b]\n\nДобыто руды: [b]%d т[/b]\nВскрыша на отвал: [b]%d т[/b]\nРуда за сутки: %d т · Вскрыша за сутки: %d т\nОстаток на рудном складе: %d т\nТопливо на АЗС: %s %d л\nРасход ДТ всего: %d л\n\n" % [int(m.ore_t), int(m.dumped_t), int(m.day_ore), int(m.day_over), int(m.rom_t), _bar(w.fuel_station.stock / w.fuel_station.cap), int(w.fuel_station.stock), int(G.fuel_liters)]
 			for F in m.faces.values(): t += "%s: развал %s %d т · очередь %d\n" % [F.name, _bar(F.pile.tonnes / F.pile.max_t), int(F.pile.tonnes), F.queue.size()]
+			if w.get("blasting"): t += w.blasting.render()
 		"fin":
 			t = "[b][color=#f4b400]Финансы[/color][/b] · %s\n\n[b]Текущий месяц по статьям[/b]\n" % G.fmt_money(G.balance)
 			for c in G.month_totals: t += "%s: [color=%s]%s[/color]\n" % [G.CATEGORY.get(c, c), "#ff8a8a" if G.month_totals[c] < 0 else "#8ee0b0", G.fmt_money(G.month_totals[c])]

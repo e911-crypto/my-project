@@ -10,7 +10,7 @@ var last_depart := -999.0
 func assign_truck(v) -> Variant:
 	var faces: Array = []
 	for F in G.world.mining.faces.values():
-		if F.ex and not F.ex.fault and F.pile.tonnes > 30.0: faces.append(F)
+		if F.ex and not F.ex.fault and not F.ex.get("blast_hold") and F.pile.tonnes > 30.0: faces.append(F)
 	if faces.is_empty(): return null
 	var trucks: Array = G.world.vehicles.filter(func(x): return x is HaulTruck and x.fault == null)
 	var best = null; var best_score := INF

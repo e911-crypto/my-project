@@ -106,7 +106,7 @@ func _state(v) -> Dictionary:
 func _on_hour(d: Dictionary) -> void:
 	var temp: float = G.world.env_ctrl.temp if G.world.env_ctrl else 0.0
 	for v in G.world.vehicles:
-		if not is_instance_valid(v) or v.kind == "excavator" or v.kind == "dozer": continue
+		if not is_instance_valid(v) or v.kind == "excavator" or v.kind == "dozer" or v.kind == "drill": continue   # станки DML — обслуживает подрядчик ТОО «Ken Group»
 		var st := _state(v)
 		var dh: float = maxf(0.0, v.engine_hours - st.last_h); st.last_h = v.engine_hours
 		if v is AuxVehicle and d.hour >= 8 and d.hour < 20 and v.fault == null:

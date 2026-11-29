@@ -48,6 +48,12 @@ const TYPES := {
 	"psp_log": ["ЖПСП", "Ремонтная база", "Журнал работы передвижного сварочного поста"],
 	"weld_act": ["АСР", "Ремонтная база", "Акт выполнения сварочных работ в полевых условиях"],
 	"field_to_act": ["АПТО", "Ремонтная база", "Акт полевого технического обслуживания (с мойкой ПМУ)"],
+	"drill_act": ["АБР", "Горный участок", "Акт выполненных буровых работ (подрядчик ТОО «Ken Group»)"],
+	"blast_plan": ["ПБВР", "Горный участок", "Проект (паспорт) массового взрыва"],
+	"blast_permit": ["НДВР", "Горный участок", "Наряд-допуск на производство взрывных работ"],
+	"blast_notify_log": ["ЖОВ", "Горный участок", "Журнал оповещения о массовом взрыве"],
+	"evac_confirm": ["ПЭВ", "Горный участок", "Подтверждение вывода техники и людей из опасной зоны"],
+	"blast_inspection": ["АОМВ", "Горный участок", "Акт осмотра места взрыва"],
 	"rmu_assign": ["РПР", "Ремонтная база", "Распоряжение о временном привлечении к работам на участке РМУ"],
 	"bus_waybill": ["ПЛА", "Транспорт", "Путевой лист вахтового автобуса"],
 	"vhms_report": ["VHMS", "Планирование", "Отчёт о съёме данных VHMS (техника Komatsu)"],
@@ -92,7 +98,7 @@ func create(t: String, data: Dictionary) -> Dictionary:
 		"shift": si.label + ((", бригада " + si.crew) if si.crew != "" else ""),
 		"unit": data.get("unit", ""), "responsible": data.get("responsible", {}),
 		"fields": data.get("fields", {}), "columns": data.get("columns", []), "rows": data.get("rows", []),
-		"signatures": [], "links": data.get("links", []), "status": data.get("status", "Оформлен"), "text": data.get("text", ""),
+		"signatures": [], "logo_extra": data.get("logo_extra", ""), "links": data.get("links", []), "status": data.get("status", "Оформлен"), "text": data.get("text", ""),
 	}
 	docs.append(d)
 	_autosign.call_deferred(d)
@@ -160,7 +166,8 @@ func find(filter: Dictionary) -> Array:
 ## Оформление документа для просмотра (BBCode) — шапка, реквизиты, таблица, подписи
 func render(d: Dictionary, with_signs := true) -> String:
 	# шапка бланка: логотип компании (обязателен на каждом документе) и реквизиты организации
-	var t := "[table=3][cell][img=120]res://assets/logo.jpg[/img][/cell][cell]   [b]%s[/b]\n   %s   [/cell][cell][img=95]res://assets/logo_yoshlik.jpg[/img][/cell][/table]\n\n" % [ORG, PROJECT]
+	var extra: String = d.get("logo_extra", "")   # логотип подрядчика на его документах
+	var t := "[table=%d][cell][img=120]res://assets/logo.jpg[/img][/cell][cell]   [b]%s[/b]\n   %s   [/cell][cell][img=95]res://assets/logo_yoshlik.jpg[/img][/cell]%s[/table]\n\n" % [4 if extra != "" else 3, ORG, PROJECT, ("[cell]   [img=110]%s[/img][/cell]" % extra) if extra != "" else ""]
 	t += "[center][b][font_size=20]%s[/font_size][/b]\n№ [b]%s[/b] от %s[/center]\n\n" % [d.title.to_upper(), d.no, d.t]
 	t += "Подразделение: %s\nСмена: %s\n" % [d.dept, d.shift]
 	if d.unit != "": t += "Единица техники: [b]%s[/b]\n" % d.unit

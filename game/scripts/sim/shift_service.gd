@@ -28,7 +28,7 @@ func _ready() -> void:
 	G.hour_passed.connect(_on_hour)
 
 func _units() -> Array:
-	return G.world.vehicles.filter(func(v): return is_instance_valid(v))
+	return G.world.vehicles.filter(func(v): return is_instance_valid(v) and v.kind != "drill")   # буровые станки — ЕО и ТО у подрядчика (ТОО «Ken Group»)
 
 func _list_for(v) -> Array:
 	return CHECK.get(v.kind, CHECK.car)
