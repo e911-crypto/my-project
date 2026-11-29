@@ -55,6 +55,7 @@ func build() -> void:
 	_gate(Vector3(345, 0, 140))
 	_fuel(Vector3(55, 0, 8))
 	_rmu(Vector3(140, 0, 98))
+	_store(Vector3(178, 0, 100))
 	_wash(Vector3(190, 0, 42))
 	_tyre(Vector3(160, 0, 43))
 	k.build(self)
@@ -332,7 +333,7 @@ func _tyre(o: Vector3) -> void:
 	k.box(M.blue, Vector3(6.0, 2.6, 2.44), Vector3(o.x - 3.5, y + 1.6, cz)); k.box(M.dark_grey, Vector3(6.1, 0.12, 2.5), Vector3(o.x - 3.5, y + 2.96, cz))
 	for r in 12: k.box(M.blue_light, Vector3(0.06, 2.4, 0.03), Vector3(o.x - 6.3 + r * 0.5, y + 1.6, cz - 1.235))
 	k.box(M.dark_grey, Vector3(2.2, 2.2, 0.05), Vector3(o.x - 2.2, y + 1.4, cz - 1.24)); k.box(M.glass, Vector3(1.0, 0.7, 0.05), Vector3(o.x - 5.2, y + 1.9, cz - 1.24))
-	_plate(Vector3(o.x - 3.5, y + 3.3, cz - 1.2), PI, 4.6, 0.55, M.yellow, "ШИНОМОНТАЖНЫЙ УЧАСТОК", 0.32, Color.BLACK)
+	_plate(Vector3(o.x - 3.5, y + 3.3, cz - 1.2), PI, 5.6, 0.55, M.yellow, "ШИНОМОНТАЖНЫЙ УЧАСТОК", 0.3, Color.BLACK)
 	# шины КГШ 27.00R49: штабель, стеллаж-ложемент, новые в упаковке
 	for i in 3: k.cyl(M.rubber, 1.35, 1.35, 0.75, Vector3(o.x + 4.4, y + 0.68 + i * 0.77, o.z + 3.6), Vector3.ZERO, 24)
 	for i in 3: k.cyl(M.dark_grey, 0.62, 0.62, 0.77, Vector3(o.x + 4.4, y + 0.68 + i * 0.77, o.z + 3.6), Vector3.ZERO, 16)
@@ -354,3 +355,50 @@ func _tyre(o: Vector3) -> void:
 	k.box(M.red, Vector3(1.2, 0.6, 0.6), Vector3(o.x - 5.6, y + 0.6, o.z - 1.0)); k.box(M.steel, Vector3(0.9, 0.04, 0.06), Vector3(o.x - 5.6, y + 0.94, o.z - 1.0))
 	k.cyl(M.steel, 0.03, 0.03, 1.8, Vector3(o.x - 5.0, y + 0.4, o.z - 4.5), Vector3(0, 0.4, PI / 2), 6)   # монтажная лопатка
 	_lamp(Vector3(o.x, y + 4.5, o.z), 1.5, 14.0)
+
+# ============================== Склад ТМЦ и ГСМ (оснащение) ==============================
+func _store(o: Vector3) -> void:
+	var y := _y(o.x, o.z) + 0.2
+	# освещение: подвесные светильники, свет горит постоянно
+	for x in [-10.0, 0.0, 10.0]:
+		k.cyl(M.steel, 0.01, 0.01, 0.8, Vector3(o.x + x, y + 6.3, o.z), Vector3.ZERO, 4); k.cyl(M.dark_grey, 0.12, 0.3, 0.25, Vector3(o.x + x, y + 5.8, o.z), Vector3.ZERO, 12)
+		k.cyl(_glow(Color(1, 0.97, 0.9), 1.2), 0.26, 0.26, 0.02, Vector3(o.x + x, y + 5.67, o.z), Vector3.ZERO, 12)
+		_lamp(Vector3(o.x + x, y + 5.2, o.z), 2.4, 18.0, true)
+	# разметка проходов между стеллажами и зоны погрузки у ворот
+	for z in [3.5, -0.5]: k.box(M.yellow, Vector3(17.0, 0.02, 0.1), Vector3(o.x - 6.0, y + 0.012, o.z + z))
+	k.box(M.yellow, Vector3(12.0, 0.02, 0.1), Vector3(o.x, y + 0.012, o.z - 4.2)); for sx in [-6.0, 6.0]: k.box(M.yellow, Vector3(0.1, 0.02, 3.8), Vector3(o.x + sx, y + 0.012, o.z - 6.1))
+	# поддон-уловитель под бочками масел, знак «не курить»
+	k.box(M.yellow, Vector3(8.0, 0.05, 9.6), Vector3(o.x + 9.25, y + 0.03, o.z + 2.2)); for sx in [-4.0, 4.0]: k.box(M.yellow, Vector3(0.1, 0.18, 9.6), Vector3(o.x + 9.25 + sx, y + 0.09, o.z + 2.2))
+	for sz in [-4.8, 4.8]: k.box(M.yellow, Vector3(8.1, 0.18, 0.1), Vector3(o.x + 9.25, y + 0.09, o.z + 2.2 + sz))
+	_plate(Vector3(o.x + 15.9, y + 3.2, o.z + 2.0), -PI / 2, 3.0, 0.7, M.red, "ГСМ · ОГНЕОПАСНО
+Курить запрещено", 0.24)
+	# пост кладовщика у ворот: стойка выдачи с окном, стол, компьютер, шкаф с документами
+	var bx := o.x + 12.5; var bz := o.z - 6.2
+	var pw := _m(Color(0.88, 0.9, 0.92)); var gl := _m(Color(0.75, 0.88, 0.95, 0.22), 0.05); gl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	k.box(pw, Vector3(0.1, 1.05, 3.4), Vector3(bx - 3.3, y + 0.52, bz)); k.box(gl, Vector3(0.05, 1.3, 3.4), Vector3(bx - 3.3, y + 1.7, bz)); k.box(pw, Vector3(0.1, 0.3, 3.4), Vector3(bx - 3.3, y + 2.5, bz))
+	k.box(pw, Vector3(6.7, 1.05, 0.1), Vector3(bx + 0.05, y + 0.52, bz + 1.7)); k.box(gl, Vector3(6.7, 1.3, 0.05), Vector3(bx + 0.05, y + 1.7, bz + 1.7)); k.box(pw, Vector3(6.7, 0.3, 0.1), Vector3(bx + 0.05, y + 2.5, bz + 1.7))
+	k.box(_m(Color(0.7, 0.56, 0.38)), Vector3(0.5, 0.05, 1.6), Vector3(bx - 3.3, y + 1.07, bz - 0.4))                    # прилавок выдачи
+	_plate(Vector3(bx - 3.37, y + 2.5, bz), -PI / 2, 3.0, 0.28, M.blue, "ВЫДАЧА ТМЦ — ПО ТРЕБОВАНИЮ", 0.15)
+	k.box(_m(Color(0.72, 0.58, 0.4)), Vector3(1.6, 0.05, 0.8), Vector3(bx, y + 0.78, bz - 0.9)); for e in [-0.75, 0.75]: k.box(_m(Color(0.66, 0.52, 0.36)), Vector3(0.05, 0.76, 0.75), Vector3(bx + e, y + 0.38, bz - 0.9))
+	k.box(M.black_paint, Vector3(0.55, 0.34, 0.03), Vector3(bx + 0.1, y + 1.08, bz - 1.15)); k.box(M.dark_grey, Vector3(0.42, 0.02, 0.14), Vector3(bx + 0.1, y + 0.82, bz - 0.8)); k.box(M.white, Vector3(0.3, 0.02, 0.21), Vector3(bx - 0.5, y + 0.82, bz - 0.85), Vector3(0, 0.3, 0))
+	k.box(M.dark_grey, Vector3(0.5, 0.08, 0.5), Vector3(bx + 0.1, y + 0.48, bz - 0.1)); k.box(M.dark_grey, Vector3(0.5, 0.6, 0.07), Vector3(bx + 0.1, y + 0.8, bz + 0.15)); k.cyl(M.chrome, 0.03, 0.03, 0.42, Vector3(bx + 0.1, y + 0.24, bz - 0.1), Vector3.ZERO, 8)
+	k.box(_m(Color(0.6, 0.62, 0.65)), Vector3(1.0, 1.9, 0.45), Vector3(bx + 2.6, y + 0.95, bz - 1.4))
+	for f in 6: k.box([M.blue, M.red, M.white][f % 3], Vector3(0.07, 0.3, 0.24), Vector3(bx + 2.25 + f * 0.09, y + 1.45, bz - 1.2))   # папки с накладными
+	# зона комплектации: напольные весы, поддоны с коробками, гидравлическая тележка, стремянка
+	k.box(M.steel, Vector3(1.2, 0.08, 1.2), Vector3(o.x + 1.2, y + 0.04, o.z - 3.4)); k.box(M.steel, Vector3(0.06, 1.1, 0.06), Vector3(o.x + 1.8, y + 0.55, o.z - 2.85)); k.box(M.black_paint, Vector3(0.3, 0.2, 0.06), Vector3(o.x + 1.8, y + 1.15, o.z - 2.85))
+	var wood := _m(Color(0.62, 0.5, 0.32)); var card := _m(Color(0.72, 0.58, 0.4))
+	for pi in 3:
+		var px := o.x - 4.0 + pi * 2.0; var pz := o.z - 6.4
+		k.box(wood, Vector3(1.2, 0.14, 0.8), Vector3(px, y + 0.07, pz))
+		for b in 4 - pi: k.box(card, Vector3(0.55, 0.4, 0.38), Vector3(px - 0.29 + (b % 2) * 0.58, y + 0.34 + (b / 2) * 0.41, pz))
+	var tx := o.x - 1.0; var tz := o.z - 2.2
+	for sx in [-0.22, 0.22]: k.box(M.red, Vector3(0.16, 0.06, 1.15), Vector3(tx + sx, y + 0.09, tz))
+	k.box(M.red, Vector3(0.6, 0.35, 0.25), Vector3(tx, y + 0.25, tz + 0.7)); k.cyl(M.black_paint, 0.02, 0.02, 1.1, Vector3(tx, y + 0.85, tz + 0.85), Vector3(0.25, 0, 0), 6); k.box(M.black_paint, Vector3(0.4, 0.04, 0.04), Vector3(tx, y + 1.38, tz + 0.99))
+	for sx in [-0.25, 0.25]:
+		k.box(M.steel_light, Vector3(0.04, 2.0, 0.04), Vector3(o.x - 15.2 + sx, y + 1.0, o.z - 4.0), Vector3(0.2, 0, 0)); k.box(M.steel_light, Vector3(0.04, 2.0, 0.04), Vector3(o.x - 15.2 + sx, y + 1.0, o.z - 4.9), Vector3(-0.2, 0, 0))
+	for st in 5: k.box(M.steel_light, Vector3(0.5, 0.03, 0.12), Vector3(o.x - 15.2, y + 0.3 + st * 0.35, o.z - 4.05 - st * 0.07))
+	# пожарный щит у ворот, огнетушители, аптечка
+	var fx := o.x - 15.85; var fz := o.z - 6.0
+	k.box(M.red, Vector3(0.05, 1.2, 1.5), Vector3(fx, y + 1.6, fz)); k.cyl(M.red, 0.13, 0.1, 0.28, Vector3(fx + 0.12, y + 1.7, fz + 0.4), Vector3.ZERO, 10)
+	k.box(M.steel, Vector3(0.03, 0.9, 0.05), Vector3(fx + 0.06, y + 1.6, fz - 0.3), Vector3(0.3, 0, 0)); k.box(M.steel, Vector3(0.03, 0.9, 0.05), Vector3(fx + 0.06, y + 1.6, fz), Vector3(-0.3, 0, 0))
+	_ext(Vector3(fx + 0.25, y, fz - 0.9)); _ext(Vector3(fx + 0.25, y, fz - 1.15))

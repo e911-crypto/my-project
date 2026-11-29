@@ -125,6 +125,12 @@ func _ready() -> void:
 	if args.has("blast"):   # отладка: ускоренная процедура БВР для забоя (EX1/EX2)
 		var bf: Dictionary = mining.faces.get(str(args.blast), {})
 		if not bf.is_empty(): blasting.call_deferred("run", bf, true)
+	if args.has("carve"):   # отладка: рельеф забоя после N взрывов (--carve=EX1:3)
+		var cp: PackedStringArray = str(args.carve).split(":"); var cf: Dictionary = mining.faces.get(cp[0], {})
+		if not cf.is_empty():
+			var cc: Vector3 = cf.pile.global_position
+			terrain.carve_block(cc, cf.f, cf.s if cf.has("s") else Vector3(-cf.f.z, 0, cf.f.x), 6.0, 10.0 + 9.0 * (int(cp[1]) if cp.size() > 1 else 1), 17.0, terrain.height_at(cc.x - cf.f.x * 14.0, cc.z - cf.f.z * 14.0)); terrain.refresh()
+			print("ЗАБОЙ ", cp[0], " центр ", cc, " f ", cf.f)
 	if args.has("bus"): transport.call_deferred("_on_hour", {"hour": 7})   # отладка: рейс автобусов
 	if args.has("vhms"): vhms.call_deferred("start_round")   # отладка: внеплановый съём VHMS
 	if args.has("weld"):   # отладка: длительный сварочный ремонт в карьере «715:6» (номер:часы)
