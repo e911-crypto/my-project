@@ -40,7 +40,7 @@ func flush_queue() -> void:
 		if v:
 			old = v.global_transform
 			if v is RigidBody3D: v.freeze = true
-			v.global_transform = str_to_var(q.xform)
+			if str(q.xform) != "": v.global_transform = str_to_var(q.xform)
 			for i in 3: await get_tree().process_frame
 		await _snap(str_to_var(q.target), str_to_var(q.from), q.path)
 		if v: v.global_transform = old

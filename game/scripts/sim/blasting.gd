@@ -37,10 +37,12 @@ func run(F: Dictionary, quick: bool) -> void:
 		"text": "[i]Параметры — расчётные (игровые); подлежат уточнению по проекту БВР предприятия.[/i]"})
 	G.docs.sign(plan, boss, "Составил"); G.docs.sign(plan, G.staff.by_position("Директор проекта", "day"), "Утвердил")
 	active.docs.plan = plan.no
+	var instant: bool = G.world.args.has("blastnow")   # отладка: сразу к взрыву (для съёмки)
 	# бурение блока — подрядчик ТОО «Ken Group», 2 станка Epiroc DML HP; затем заряжание
+	if instant: holes = 18
 	active.stage = "Бурение блока (ТОО «Ken Group», станки DML HP)"
 	var rep := {"name": G.staff._name(), "position": "Мастер буровых работ ТОО «Ken Group»"}
-	var rigs: Array = G.world.vehicles.filter(func(v): return v is DrillRig and is_instance_valid(v))
+	var rigs: Array = [] if instant else G.world.vehicles.filter(func(v): return v is DrillRig and is_instance_valid(v))
 	var pts := _hole_points(F, 4 if quick else 8)
 	for i in rigs.size():
 		rigs[i].set_meta("drill_done", false)
@@ -56,7 +58,7 @@ func run(F: Dictionary, quick: bool) -> void:
 	G.add_money("parts", -meters * 9500.0, "Буровые работы ТОО «Ken Group», %s" % da.no)
 	active.docs.drill = da.no
 	active.stage = "Заряжание скважин"
-	await _wait_min(10.0 if quick else 90.0)
+	if not instant: await _wait_min(10.0 if quick else 90.0)
 	# ожидание окна взрыва (обеденный перерыв)
 	if not quick:
 		while not (G.hour_f() >= 11.9 and G.hour_f() < 12.6): await _wait_min(5.0)
@@ -72,20 +74,20 @@ func run(F: Dictionary, quick: bool) -> void:
 	var center: Vector3 = F.pile.global_position
 	_evacuate(center, true)
 	var ex = F.ex
-	if ex: ex.set("blast_hold", true); await _move_ex(ex, -F.f * 70.0)
+	if ex: ex.set("blast_hold", true); await _move_ex(ex, -F.f * (25.0 if instant else 70.0))
 	# ожидание освобождения опасной зоны
 	var waited := 0.0
-	while (_in_zone(center).size() > 0 or _rigs_in_zone(center)) and waited < 40.0:
+	while (_in_zone(center).size() > 0 or _rigs_in_zone(center)) and waited < (2.0 if instant else 40.0):
 		await _wait_min(1.0); waited += 1.0
 	var left := _in_zone(center)
-	if left.size() > 0:
+	if left.size() > 0 and not instant:
 		_say(jl, "Горный мастер", "Нарушение: в опасной зоне остаются %s — взрыв задержан до выезда" % ", ".join(left.map(func(v): return str(v.number))))
 		while _in_zone(center).size() > 0: await _wait_min(1.0)
 	var ev: Dictionary = G.docs.create("evac_confirm", {"unit": F.name, "links": [permit.no], "fields": {"Опасная зона": "%d м" % int(R_DANGER), "Техника выведена": "да, проверено горным мастером", "Посты оцепления": "выставлены, связь проверена"}})
 	G.docs.sign(ev, master, "Горный мастер"); active.docs.evac = ev.no
 	_say(jl, "Сигнал", "ПРЕДУПРЕДИТЕЛЬНЫЙ сигнал (1 продолжительный). Посты оцепления выставлены.")
 	_show_sign(center, "⚠ ПРЕДУПРЕДИТЕЛЬНЫЙ СИГНАЛ")
-	await _wait_min(5.0)
+	await _wait_min(0.5 if instant else 5.0)
 	_say(jl, "Сигнал", "БОЕВОЙ сигнал (2 продолжительных). Взрыв!")
 	_show_sign(center, "⚠ БОЕВОЙ СИГНАЛ — ВЗРЫВ")
 	active.stage = "Взрыв"

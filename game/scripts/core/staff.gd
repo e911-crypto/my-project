@@ -63,6 +63,7 @@ func _init() -> void:
 		for d in ["SD32-1", "SD32-2"]: _add(_name(), "Машинист бульдозера", crew, {"unit": d}, "pit")
 	_add(_name(), "Инженер-диагност", "day", {}, "rmb")
 	_add(_name(), "Мастер взрывных работ", "day", {}, "pit")
+	_add(_name(), "Комендант вахтового городка", "day", {}, "camp")
 	for i in 2: _add(_name(), "Взрывник", "day", {}, "pit")
 
 func _name() -> String:
