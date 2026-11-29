@@ -155,6 +155,8 @@ var _pts: Array = []
 var _i := 0
 var _vmax := 6.0
 var _steer := 0.0
+var _wp_i := -1
+var _wp_t := 0.0
 var _t_move := 0.0
 
 func speed() -> float: return v_cur
@@ -177,7 +179,7 @@ func drive_to(node: String, extra: Array = [], vmax := 8.0) -> void:
 
 func follow(pts: Array, reverse := false, vmax := 6.0) -> void:
 	if pts.is_empty(): return
-	_pts = pts; _i = 0; rev = reverse; _vmax = vmax; moving = true; parked = false; _t_move = 0.0
+	_pts = pts; _i = 0; rev = reverse; _vmax = vmax; moving = true; parked = false; _t_move = 0.0; _wp_i = -1; _wp_t = 0.0
 	await arrived
 
 ## Правило «уступи дорогу»: лёгкая машина отъезжает в сторону с пути технологического транспорта и ждёт, пока он пройдёт
@@ -266,6 +268,11 @@ func _physics_process(dt: float) -> void:
 	var p := global_position; var p2 := Vector2(p.x, p.z)
 	var f := fwd(); var h := Vector2(f.x, f.z).normalized() * (-1.0 if rev else 1.0)
 	while _i < _pts.size() - 1 and (Vector2(_pts[_i].x, _pts[_i].z).distance_to(p2) < maxf(3.0, absf(v_cur))): _i += 1
+	# кружение вокруг промежуточной точки (не хватает радиуса поворота): через 40 с точка считается пройденной
+	if _i != _wp_i: _wp_i = _i; _wp_t = 0.0
+	_wp_t += dt
+	if _wp_t > 40.0 and Vector2(_pts[_i].x, _pts[_i].z).distance_to(p2) < 16.0:
+		if _i < _pts.size() - 1: _i += 1; _wp_i = _i; _wp_t = 0.0
 	var last: Vector3 = _pts.back()
 	var rest := Vector2(_pts[_i].x, _pts[_i].z).distance_to(p2)
 	for k in range(_i + 1, _pts.size()): rest += Vector2(_pts[k].x - _pts[k - 1].x, _pts[k].z - _pts[k - 1].z).length()
@@ -325,7 +332,8 @@ func _physics_process(dt: float) -> void:
 	# почти у цели, но дальше мешает стоящая рядом машина — встал на месте (не ждёт бесконечно)
 	var near_end := _i >= _pts.size() - 1 and Vector2(last.x, last.z).distance_to(p2) < 3.5
 	_t_near = (_t_near + dt) if (near_end and absf(v_cur) < 0.05) else 0.0
-	if rest < 0.6 or done_rev or (_i >= _pts.size() - 1 and Vector2(last.x, last.z).distance_to(p2) < 1.0) or _t_near > 3.0:
+	var orbit_end := _i >= _pts.size() - 1 and _wp_t > 60.0 and Vector2(last.x, last.z).distance_to(p2) < 9.0     # не может попасть в конечную точку — встаёт рядом
+	if rest < 0.6 or done_rev or orbit_end or (_i >= _pts.size() - 1 and Vector2(last.x, last.z).distance_to(p2) < 1.0) or _t_near > 3.0:
 		moving = false; v_cur = 0.0; arrived.emit()
 
 ## Положение по рельефу: высота под передней и задней осью, плавный тангаж

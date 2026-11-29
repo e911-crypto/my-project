@@ -89,11 +89,19 @@ func run() -> void:
 		if service and load_t <= 1.0:
 			status = "service"; status_text = "Следует на ТО (пост РМУ)"
 			if at_park: at_park = false; G.world.parking.release(self)
-			if service_spot == null: await drive("RMB_YARD", [G.world.warehouse.bay])
+			var rmu_post: bool = service_spot == null
+			if rmu_post:   # пост ТО перед боксом РМУ: заезд по прямой с западного въезда двора (с восточной стороны не хватает радиуса поворота)
+				var bay: Vector3 = G.world.warehouse.bay
+				await drive("RMB_W", [bay + Vector3(-15.0, 0, -7.5), bay])
 			else: await drive(service_node, [service_spot - Vector3(sin(FieldService.SPOT_YAW), 0, cos(FieldService.SPOT_YAW)) * 16.0, service_spot])
 			at_service = true; status_text = service_label if service_label != "" else ("Техническое обслуживание (РМУ)" if service_spot == null else "Полевое ТО в карьере (ПМУ, ПРМ)")
 			await wait_until(func(): return not service)
-			at_service = false; node_id = service_node; service_node = "RMB_YARD"; service_spot = null
+			at_service = false
+			if rmu_post:   # выезд с поста: разворот по двору влево и выход на проезд носом на запад
+				var bay2: Vector3 = G.world.warehouse.bay
+				status_text = "Выезд с поста ТО"
+				await drive_points([bay2 + Vector3(13.0, 0, 6.0), bay2 + Vector3(24.0, 0, 1.0), bay2 + Vector3(26.0, 0, -9.0), bay2 + Vector3(15.0, 0, -14.5)], false, 3.0, false)
+			node_id = service_node; service_node = "RMB_YARD"; service_spot = null
 			continue
 		if load_t > 1.0:
 			await _dump_load(); continue
