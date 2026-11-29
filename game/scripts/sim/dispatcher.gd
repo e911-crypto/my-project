@@ -23,6 +23,7 @@ func assign_truck(v) -> Variant:
 	return best
 
 func can_depart(v) -> bool:
+	if v.get("vhms_hold"): return false   # идёт съём данных VHMS
 	if G.world.shifts and not G.world.shifts.cleared(v): return false   # без ЕО заступившей бригады выезд запрещён
 	if G.minutes - last_depart < 1.2: return false
 	last_depart = G.minutes

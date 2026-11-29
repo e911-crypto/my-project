@@ -24,8 +24,19 @@ func _sign(text: String, pos: Vector3, size := 0.6, col := Color(1, 0.85, 0.25),
 	else: l.rotation.y = rot_y
 	add_child(l)
 
+## Ночное освещение: фонари и свет в окнах (группа night_lights) — в тёмное время суток (декабрь: ~17:30–08:30)
+var _nl_t := 0.0
+func _process(dt: float) -> void:
+	_nl_t -= dt
+	if _nl_t > 0.0: return
+	_nl_t = 2.0
+	var h: float = G.hour_f()
+	var dark := h >= 17.5 or h < 8.4
+	for n in get_tree().get_nodes_in_group("night_lights"): if n.visible != dark: n.visible = dark
+
 func build() -> void:
 	M = Kit.mats()
+	var wp := WorkerParking.new(); wp.name = "WorkerParking"; add_child(wp); wp.decorate()
 	_fuel_bay(Vector3(55, 0, 8))
 	_wash_bay(Vector3(190, 0, 42))
 	_tyre_bay(Vector3(160, 0, 43))
@@ -93,6 +104,8 @@ func _camp_sh(o: Vector3) -> void:
 	var blue := _mat(Color(0.2, 0.42, 0.7), 0.6); var white := _mat(Color(0.88, 0.89, 0.9), 0.6); var yel := _mat(Color(0.95, 0.72, 0.12), 0.6)
 	var corr := _mat(Color(0.8, 0.82, 0.84), 0.6); var plinth := _mat(Color(0.3, 0.31, 0.33), 0.8); var trim := _mat(Color(0.16, 0.33, 0.62), 0.5)
 	var y0 := _gy(o.x, o.z) + 0.35; var top := y0 + MOD_H
+	var kl := Kit.new(); var lit := StandardMaterial3D.new(); lit.albedo_color = Color(1.0, 0.85, 0.55); lit.emission_enabled = true
+	lit.emission = Color(1.0, 0.8, 0.5); lit.emission_energy_multiplier = 1.6
 	var half_bar := CAMP_N_BAR * CAMP_W * 0.5
 	var bz := o.z                                  # ось перекладины (модули длинной стороной вдоль z)
 	var cz0 := bz + MOD_L * 0.5; var cz1 := cz0 + CAMP_W   # общий коридор вдоль северной стороны перекладины
@@ -119,12 +132,18 @@ func _camp_sh(o: Vector3) -> void:
 			for sx in [-1.0, 1.0]:
 				_module(k, Vector3(wx + sx * off, 0, z), 0.0, white, "", 1.0, "module_living")
 				var ex: float = wx + sx * (off + MOD_L * 0.5 + 0.03)
-				k.box(M.glass, Vector3(0.05, 0.9, 1.0), Vector3(ex, y0 + 1.55, z))                          # окно комнаты на внешнем торце
+				# окно комнаты (одно в каждой комнате, обязательно): рама с переплётом, стеклопакет, подоконник-отлив
+				k.box(M.white, Vector3(0.07, 1.12, 1.22), Vector3(ex, y0 + 1.55, z))
+				k.box(M.glass, Vector3(0.08, 0.98, 0.5), Vector3(ex + sx * 0.005, y0 + 1.55, z - 0.27))
+				k.box(M.glass, Vector3(0.08, 0.98, 0.5), Vector3(ex + sx * 0.005, y0 + 1.55, z + 0.27))
+				k.box(M.steel_light, Vector3(0.22, 0.04, 1.3), Vector3(ex + sx * 0.1, y0 + 0.98, z))
+				kl.box(lit, Vector3(0.02, 0.9, 1.0), Vector3(ex + sx * 0.05, y0 + 1.55, z))                    # тёплый свет в окне ночью
 				k.box(M.white, Vector3(0.28, 0.45, 0.7), Vector3(ex + sx * 0.16, y0 + 2.25, z + 0.55))      # наружный блок кондиционера
 		k.box(corr, Vector3(CAMP_W, MOD_H, wl), Vector3(wx, y0 + MOD_H * 0.5, cz1 + wl * 0.5))
 		_block_shell(k, Rect2(wx - off - MOD_L * 0.5, cz1, (off + MOD_L * 0.5) * 2.0, wl), y0, top, plinth, trim)
 		_exit(k, Vector3(wx, y0, cz1 + wl), Vector3(0, 0, 1), "ВЫХОД · Жилое крыло %d" % (wi + 1))
 	k.build(self); _flush_mm()
+	var lw := kl.build(self, false); lw.add_to_group("night_lights")   # свет в окнах включается в тёмное время
 	# дорожка вдоль перекладины и освещение
 	var kk := Kit.new()
 	kk.box(_mat(Color(0.5, 0.5, 0.52), 0.85), Vector3(CAMP_N_BAR * CAMP_W + 10.0, 0.1, 2.0), Vector3(o.x, _gy(o.x, bz - 5.0) + 0.06, bz - MOD_L * 0.5 - 1.6))

@@ -29,6 +29,7 @@ var bucket: Node3D
 var bucket_load: MeshInstance3D
 var cyls: Array = []
 var working := false
+var vhms_hold := false
 
 func speed() -> float: return 0.0
 
@@ -102,6 +103,10 @@ func run() -> void:
 		if fault:
 			status = "broken"; status_text = "Неисправность: " + fault.name; working = false
 			while fault: await get_tree().physics_frame
+			continue
+		if vhms_hold:   # остановка на время выгрузки данных VHMS
+			status = "idle"; status_text = "Съём данных VHMS (ноутбук в кабине)"; working = false
+			while vhms_hold: await get_tree().physics_frame
 			continue
 		if face.pile.tonnes < 30.0:
 			status = "idle"; status_text = "Ожидание взрыва (подготовка блока)"; working = false

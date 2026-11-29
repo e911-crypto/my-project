@@ -190,6 +190,7 @@ func _physics_process(dt: float) -> void:
 var _park_t := 0.0
 var _stall_t := 0.0
 var handover := false
+var vhms_hold := false   # выгрузка данных VHMS — выезд задержан
 var service_node := "RMB_YARD"   # куда ехать на ТО: пост РМУ или площадка полевого ТО
 var service_spot = null   # пересменка: возврат на линию готовности
 var _recover_t := 0.0
