@@ -130,7 +130,7 @@ static func shift_end() -> void:
 	var urows := []
 	for no in cur.wb:
 		var wbd: Dictionary = cur.wb[no]; var u: Dictionary = cur.units.get(no, {"trips": 0, "t": 0.0})
-		wbd.fields["Возврат с линии"] = G.format_time(); wbd.fields["Итого за смену"] = "%d рейс(ов), %.0f т" % [int(u.trips), float(u.t)]
+		wbd.fields["Окончание работы (возврат с линии)"] = G.format_time(); wbd.fields["Рейсов и тонн за смену"] = "%d рейс(ов), %.0f т" % [int(u.trips), float(u.t)]
 		G.docs.sign(wbd, disp, "Диспетчер, путевой лист принят")
 		urows.append(["№%s" % no, str(wbd.fields.get("Водитель", "—")), str(int(u.trips)), "%.0f" % float(u.t), wbd.no])
 	var rep: Dictionary = G.docs.create("shift_report", {"responsible": _resp(master), "fields": {"Начало": cur.t0, "Окончание": G.format_time(),
