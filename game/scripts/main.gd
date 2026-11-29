@@ -341,6 +341,10 @@ func _auto_shot() -> void:
 	if args.has("docshots"): await _doc_shots(str(args.docshots)); return
 	if args.has("blastshot"): hud._set_speed(int(args.get("speed", "20"))); return   # кадры снимет служба БВР в момент взрыва и закроет игру
 	if args.has("tab"): hud.tab = ""; hud._open(str(args.tab))   # отладка: открыть вкладку на скриншоте
+	if args.has("shotres"):   # отладка: прогон шёл в маленьком окне (быстрее), снимок — в полном разрешении «1920x1080»
+		var rs: PackedStringArray = str(args.shotres).split("x")
+		get_window().size = Vector2i(int(rs[0]), int(rs[1]))
+		for i in 6: await get_tree().process_frame
 	if args.has("doc"): hud._on_meta("doc:" + str(args.doc))
 	for i in int(args.get("wait", "20")): await get_tree().process_frame
 	if args.shot != "none":
