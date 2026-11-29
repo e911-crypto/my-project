@@ -119,7 +119,27 @@ func sleep(sim_sec: float) -> void:
 	await get_tree().create_timer(sim_sec, false, true).timeout
 
 # ---------- водитель-автомат ----------
+## Страховка от заторов: машина с маршрутом почти не движется дольше 150 с — снимается с блокировок, на 40 с «проницаема»
+## для других и ставится на ближайшую точку маршрута (на дорогу) по ходу движения.
+var _wd_pos := Vector3.ZERO
+var _wd_t := 0.0
+func _watchdog(dt: float) -> void:
+	var moving_job := not route.is_empty() and not is_arrived and fault == null and not parked and not bool(get("at_park")) and not handover and not vhms_hold and not evacuate
+	if not moving_job: _wd_t = 0.0; _wd_pos = global_position; return
+	if global_position.distance_to(_wd_pos) > 1.5: _wd_t = 0.0; _wd_pos = global_position; return
+	_wd_t += dt
+	if _wd_t < 150.0: return
+	_wd_t = 0.0
+	var i := mini(ri + 1, route.size() - 1)
+	var q: Vector3 = route[i].p; var nx: Vector3 = route[mini(i + 1, route.size() - 1)].p
+	var hd := atan2(nx.x - q.x, nx.z - q.z) if nx.distance_to(q) > 1.0 else atan2(global_transform.basis.z.x, global_transform.basis.z.z)
+	release_locks(); ghost_t = 40.0; blocked_time = 0.0; _stall_t = 0.0
+	place(Vector3(q.x, 0, q.z), hd if not reverse else hd + PI)
+	ri = i
+	G.add_log("Диспетчер", "Машина №%s застряла на %s — возвращена на дорогу" % [number, status_text.to_lower()], "warn")
+
 func _physics_process(dt: float) -> void:
+	_watchdog(dt)
 	var v := speed()
 	var target_v := 0.0
 	var steer_target := 0.0
