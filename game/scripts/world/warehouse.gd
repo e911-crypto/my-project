@@ -322,12 +322,15 @@ class Worker extends Node3D:
 		head_idx = bi["head"]
 		if head_scene != null:
 			var hd: Node3D = head_scene.instantiate(); skel.add_child(hd); head_node = hd
+			var npc_hair: bool = Staff.head_id(p).begins_with("npc_") and (p.get("hair", Color(0.15, 0.1, 0.07)) as Color) != Color(0.15, 0.1, 0.07)
 			for hm_: MeshInstance3D in hd.find_children("*", "MeshInstance3D", true, false):    # кожа лица: анизотропная фильтрация — чёткая текстура под острым углом и вблизи
 				for si in hm_.mesh.get_surface_count():
 					var sm_: Material = hm_.mesh.surface_get_material(si)
 					if sm_ is StandardMaterial3D and (sm_ as StandardMaterial3D).albedo_texture != null:
 						var fm: StandardMaterial3D = (sm_ as StandardMaterial3D).duplicate(); fm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 						hm_.set_surface_override_material(si, fm)
+					elif sm_ is StandardMaterial3D and npc_hair and String(sm_.resource_name) in ["hair", "scalp"]:    # цвет волос из описания сотрудника
+						var hm2: StandardMaterial3D = (sm_ as StandardMaterial3D).duplicate(); hm2.albedo_color = p.hair; hm_.set_surface_override_material(si, hm2)
 				var ib := hm_.find_blend_shape_by_name("blink"); var ij := hm_.find_blend_shape_by_name("jaw")
 				if ib >= 0 or ij >= 0: face_bs.append([hm_, ib, ij])
 				if String(hm_.name).begins_with("eye_L") or String(hm_.name).begins_with("eye_R"): eyes.append([hm_, hm_.transform.basis])
@@ -411,6 +414,8 @@ class Worker extends Node3D:
 	static var face_test := ""      # отладка (--face=blink|talk|look): застывшее выражение для снимка
 	func _face_anim(dt: float) -> void:
 		if face_bs.is_empty() and eyes.is_empty(): return
+		var cam0 := get_viewport().get_camera_3d() if is_inside_tree() else null
+		if face_test == "" and (not is_visible_in_tree() or (cam0 != null and global_position.distance_to(cam0.global_position) > 35.0)): return    # издалека мимика не видна — не считаем
 		face_clock += dt
 		var bv := 0.0
 		blink_t -= dt
@@ -441,8 +446,8 @@ class Worker extends Node3D:
 			"look": gaze = Vector2(0.32, 0.0); jaw_v = 0.25
 		for fb in face_bs:
 			var mi: MeshInstance3D = fb[0]
-			if int(fb[1]) >= 0: mi.set_blend_shape_value(int(fb[1]), bv)
-			if int(fb[2]) >= 0: mi.set_blend_shape_value(int(fb[2]), jaw_v)
+			if int(fb[1]) >= 0 and absf(mi.get_blend_shape_value(int(fb[1])) - bv) > 0.004: mi.set_blend_shape_value(int(fb[1]), bv)
+			if int(fb[2]) >= 0 and absf(mi.get_blend_shape_value(int(fb[2])) - jaw_v) > 0.004: mi.set_blend_shape_value(int(fb[2]), jaw_v)
 		for e in eyes:
 			var en: MeshInstance3D = e[0]
 			en.transform.basis = (e[1] as Basis) * Basis.from_euler(Vector3(clampf(gaze.y, -0.25, 0.25), clampf(gaze.x, -0.42, 0.42), 0.0))
@@ -466,7 +471,7 @@ class Worker extends Node3D:
 		var hid: String = Staff.head_id(p)               # голова по фотографии (Blender → GLB) вместо шара
 		var head_scene: PackedScene = load("res://assets/heads/%s.glb" % hid) if hid != "" and ResourceLoader.exists("res://assets/heads/%s.glb" % hid) else null
 		var bpath := "res://assets/bodies/%s_%s.glb" % ["female" if p.get("female", false) else "male", "itr" if kind == "itr" else "work"]
-		if ResourceLoader.exists(bpath):               # тело из Blender со скелетом (рабочая версия); ниже — запасная фигура из примитивов
+		if ResourceLoader.exists(bpath) and head_scene != null:               # тело из Blender (если для сотрудника есть голова; иначе запасная фигура) со скелетом (рабочая версия); ниже — запасная фигура из примитивов
 			_init_skeleton(p, load(bpath), kind, head_scene, vest, hm.albedo_color)
 			return
 		# корпус (покачивается при ходьбе): куртка, жилет со светоотражающими полосами, голова, каска с козырьком

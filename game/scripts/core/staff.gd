@@ -94,6 +94,7 @@ func _init() -> void:
 	_add(_name(), "Мастер взрывных работ", "day", {}, "pit")
 	_add(_name(), "Комендант вахтового городка", "day", {}, "camp")
 	for i in 2: _add(_name(), "Взрывник", "day", {}, "pit")
+	assign_heads()
 
 func _name() -> String:
 	return "%s %s %s" % [MALE_LAST[rng.randi() % MALE_LAST.size()], MALE_FIRST[rng.randi() % MALE_FIRST.size()], PATRON[rng.randi() % PATRON.size()]]
@@ -127,10 +128,24 @@ static func uniform_kind(p: Dictionary) -> String:
 const HEADS := {"Еркабаев": "erkabaev", "Опперман": "opperman", "Рассказов": "rasskazov", "Вохтомин": "vokhtomin",
 	"Жахина": "zhakhina", "Иванова": "ivanova", "Досбергенов": "dosbergenov", "Чепелева": "chepeleva",
 	"Колодин": "kolodin", "Томчук": "tomchuk", "Петров": "petrov", "Казаев": "kazaev", "Романько": "romanko"}
+## Лица остальных сотрудников — сгенерированные (несуществующие люди): npc_m01…npc_mNN, npc_f01…npc_fNN (tools/blender/heads_game.py --allnpc)
+const NPC_HEADS := {"Рахимов": "npc_m01", "Куандыков": "npc_m02", "Ихласов": "npc_m03",
+	"Булбул": "npc_f01", "Омарова": "npc_f02", "Нурланова": "npc_f03", "Сапарова": "npc_f04", "Кенжебаева": "npc_f05", "Жумабаева": "npc_f06", "Ермекова": "npc_f07",
+	"Лесная": "npc_f08", "Сиротина": "npc_f09", "Белова": "npc_f10", "Морозова": "npc_f11", "Ковалёва": "npc_f12"}
+const NPC_MEN := 65
+const NPC_WOMEN := 12
 static func head_id(p: Dictionary) -> String:
 	var nm: String = str(p.get("name", ""))
 	for k in HEADS: if nm.begins_with(k): return HEADS[k]
-	return ""
+	for k in NPC_HEADS: if nm.begins_with(k): return NPC_HEADS[k]
+	return str(p.get("head", ""))
+## Каждому сотруднику без фотографии — своё лицо по порядку (водители, машинисты, слесари и остальные)
+func assign_heads() -> void:
+	var im := 3; var jf := 0
+	for p in people:
+		if head_id(p) != "": continue
+		if p.get("female", false): p["head"] = "npc_f%02d" % (1 + jf % NPC_WOMEN); jf += 1
+		else: p["head"] = "npc_m%02d" % (1 + im % NPC_MEN); im += 1
 
 ## Масштаб головы (вместе с каской): по просьбе заказчика у Еркабаева и Жахиной голова крупнее
 const HEAD_SCALE := {"Еркабаев": 1.26, "Жахина": 1.26}

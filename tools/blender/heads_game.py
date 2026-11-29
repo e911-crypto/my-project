@@ -328,10 +328,59 @@ def render_anim(pid, fo):
     sheet.save(os.path.join(H.ROOT, "shots/faces/anim_%s.png" % pid))
     for t in tiles: os.remove(t)
 
+# ------------------------------------------------------------------ головы без фотографии (остальные сотрудники)
+BASE_SKIN = (0.90, 0.76, 0.66)          # светлая основа: в игре умножается на тон кожи сотрудника
+GENERIC = {   # вариант: (пол, причёска, веса смешения формы лица по исходным головам — ни один вариант не повторяет конкретного человека)
+    "generic_m1": (False, "crew",  {"opperman": 0.3, "tomchuk": 0.3, "petrov": 0.2, "kolodin": 0.2}),
+    "generic_m2": (False, "buzz",  {"rasskazov": 0.25, "vokhtomin": 0.25, "romanko": 0.25, "kazaev": 0.25}),
+    "generic_m3": (False, "crew",  {"dosbergenov": 0.3, "erkabaev": 0.25, "kazaev": 0.25, "petrov": 0.2}),
+    "generic_m4": (False, "short_fringe", {"kolodin": 0.3, "romanko": 0.2, "opperman": 0.25, "vokhtomin": 0.25}),
+    "generic_f1": (True, "bob",       {"zhakhina": 0.34, "ivanova": 0.33, "chepeleva": 0.33}),
+    "generic_f2": (True, "long_wavy", {"ivanova": 0.4, "chepeleva": 0.4, "zhakhina": 0.2}),
+}
+BROWS = ([70, 63, 105, 66, 107, 55, 65, 52, 53, 46], [300, 293, 334, 296, 336, 285, 295, 282, 283, 276])
+LIPS_OUT = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185]
+def generic_face(gid, data):
+    """Лицо без фотографии: форма — взвешенное среднее нескольких голов, текстура нарисована (брови, губы, линия ресниц)."""
+    from PIL import Image, ImageDraw, ImageFilter
+    fem, style, mix = GENERIC[gid]
+    Fs = {k: Face(k, data[k], data["_tess"], data["_oval"]) for k in mix}
+    F = next(iter(Fs.values())); F.P = sum(Fs[k].P * w for k, w in mix.items()) / sum(mix.values())
+    P = F.P; x0, x1 = float(P[:468, 0].min()) - 0.012, float(P[:468, 0].max()) + 0.012; z0, z1 = float(P[:468, 2].min()) - 0.012, float(P[:468, 2].max()) + 0.012
+    F.uv = np.stack([(P[:, 0] - x0) / (x1 - x0), (P[:, 2] - z0) / (z1 - z0)], axis=1)
+    A = np.concatenate([P[:468], np.ones((468, 1))], axis=1); F.proj, *_ = np.linalg.lstsq(A, F.uv[:468], rcond=None)
+    F.width = float(np.abs(P[F.ring, 0]).max()); F.chin_z = float(P[152, 2]); F.chin_y = float(P[152, 1]); F.top_z = float(P[10, 2]); F.skin = BASE_SKIN
+    S = 1024; im = Image.new("RGB", (S, S), tuple(int(255 * c) for c in BASE_SKIN)); d = ImageDraw.Draw(im)
+    def px(i): return (float(F.uv[i, 0]) * (S - 1), (1.0 - float(F.uv[i, 1])) * (S - 1))
+    lip = (196, 118, 112) if fem else (188, 132, 120)
+    d.polygon([px(i) for i in LIPS_OUT], fill=lip)
+    d.line([px(i) for i in (61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291)], fill=tuple(int(c * 0.9) for c in lip), width=3)
+    for br in BROWS:
+        up = br[:5]; lo = br[5:]; d.polygon([px(i) for i in up] + [px(i) for i in reversed(lo)], fill=(70, 55, 46))
+    for sd in ("R", "L"):
+        E = EYES[sd]; c0, c1 = E["c"]
+        up = sorted([c0, c1] + E["up"], key=lambda i: F.uv[i, 0]); lo = sorted([c0, c1] + E["lo"], key=lambda i: F.uv[i, 0])
+        d.line([px(i) for i in up], fill=(48, 36, 32), width=7 if fem else 5); d.line([px(i) for i in lo], fill=(150, 112, 100), width=3)
+    im = im.filter(ImageFilter.GaussianBlur(2.2))
+    os.makedirs(H.TEX, exist_ok=True); F.tex_path = os.path.join(H.TEX, gid + "_photo.jpg"); im.save(F.tex_path, quality=95)
+    p = {"hair": style, "hc": (0.72, 0.72, 0.72), "fem": fem, "neck": 0.95 if fem else 1.1, "gain": 1.0, "neck_len": 0.4, "volume": 1.3}
+    return F, p
+
+def npc_params(pid, rec):
+    """Параметры головы для сгенерированного лица (несуществующий человек): причёска по номеру, цвет волос — с изображения над лбом."""
+    fem = bool(rec.get("fem", False)); k = sum(ord(c) for c in pid)
+    style = ("bob", "long_wavy")[k % 2] if fem else ("crew", "buzz", "short_fringe", "crew", "side_combed")[k % 5]
+    hc = tuple(float(min(0.75, max(0.02, v))) for v in rec.get("hc", (0.15, 0.1, 0.07)))
+    return {"hair": style, "hc": hc, "fem": fem, "neck": 0.95 if fem else 1.05 + 0.03 * (k % 5), "gain": 1.0, "neck_len": 0.45, "outfit": "workwear", "volume": 1.3}
+
 def make_game(pid, data):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    rnd = random.Random(sum(ord(c) for c in pid)); p = PEOPLE[pid]
-    F = Face(pid, data[pid], data["_tess"], data["_oval"]); B = Body(F, p)
+    rnd = random.Random(sum(ord(c) for c in pid))
+    if pid in GENERIC: F, p = generic_face(pid, data)
+    else:
+        if pid.startswith("npc_"): PEOPLE[pid] = npc_params(pid, data[pid])
+        p = PEOPLE[pid]; F = Face(pid, data[pid], data["_tess"], data["_oval"])
+    B = Body(F, p)
     img = bpy.data.images.load(F.tex_path)
     m_face = material("face", F.skin, 0.6, img); m_skin = material("skin", F.skin, 0.6)
     m_scalp = material("scalp", tuple(0.55 * a + 0.45 * b for a, b in zip(p["hc"], F.skin)) if p["hair"] in ("buzz", "receding", "crew") else p["hc"], 0.8)
@@ -354,5 +403,9 @@ def make_game(pid, data):
 
 if __name__ == "__main__":
     data = json.load(open(sys.argv[1]))
-    ids = [a for a in sys.argv[2:] if a in PEOPLE] or list(PEOPLE.keys())
+    for a in sys.argv[2:]:                                   # --npc=файл.json — размеченные сгенерированные лица (npc_m01, npc_f01, …)
+        if a.startswith("--npc="): data.update(json.load(open(a[6:])))
+    ids = [a for a in sys.argv[2:] if a in PEOPLE or a in GENERIC or (a.startswith("npc_") and a in data)]
+    if "--allnpc" in sys.argv: ids = sorted(k for k in data if k.startswith("npc_"))
+    if not ids: ids = list(PEOPLE.keys())
     for pid in ids: make_game(pid, data)

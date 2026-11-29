@@ -77,7 +77,7 @@ class Face:
         x0, x1 = lm[:468, 0].min(), lm[:468, 0].max(); y0, y1 = lm[:468, 1].min(), lm[:468, 1].max()
         mx, my = (x1 - x0) * 0.2, (y1 - y0) * 0.2
         bx0, bx1 = max(0.0, x0 - mx), min(1.0, x1 + mx); by0, by1 = max(0.0, y0 - my), min(1.0, y1 + my)
-        im = Image.open(U + rec["file"]).convert("RGB").crop((int(bx0 * w), int(by0 * h), int(bx1 * w), int(by1 * h)))
+        im = Image.open(os.path.join(U, rec["file"])).convert("RGB").crop((int(bx0 * w), int(by0 * h), int(bx1 * w), int(by1 * h)))
         # выравнивание освещения: яркость кожи приводится к общей, цветовой оттенок помещения убирается (tint)
         a = np.asarray(im).astype(np.float32)
         uv0 = np.stack([(lm[:, 0] - bx0) / (bx1 - bx0), (lm[:, 1] - by0) / (by1 - by0)], axis=1)

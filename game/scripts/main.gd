@@ -117,6 +117,15 @@ func _ready() -> void:
 	if args.has("hampose"):   # отладка: поза Свинёнка для крупного плана
 		var hp = warehouse.get_node_or_null("Hamster")
 		if hp: hp.call_deferred("debug_pose", str(args.hampose))
+	if args.has("headcheck"):   # отладка: у каждого ли сотрудника есть своя голова
+		var hmiss := 0; var hused := {}
+		for hp in G.staff.people:
+			var hh: String = Staff.head_id(hp)
+			if not ResourceLoader.exists("res://assets/heads/%s.glb" % hh): hmiss += 1; print("НЕТ ГОЛОВЫ: ", hp.name, " ", hh)
+			hused[hh] = int(hused.get(hh, 0)) + 1
+		var hdup := 0
+		for hk in hused: if int(hused[hk]) > 1: hdup += 1
+		print("ГОЛОВЫ: сотрудников ", G.staff.people.size(), "; без головы ", hmiss, "; повторяющихся лиц ", hdup)
 	if args.has("face"): Warehouse.Worker.face_test = str(args.face)   # отладка мимики: --face=blink|talk|look
 	if args.has("lineup"):   # отладка: ряд сотрудников для осмотра фигур (--lineup=x,z)
 		var lp: PackedStringArray = str(args.lineup).split(",")
