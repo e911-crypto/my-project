@@ -1,7 +1,7 @@
 class_name VhmsService
 extends Node
 ## VHMS (Vehicle Health Monitoring System) — бортовая система мониторинга техники Komatsu (HD785-7, PC1250SP-7).
-## Раз в вахту инженер по планированию и учёту объезжает всю технику Komatsu на служебном Mitsubishi L200 (С-2):
+## Раз в вахту инженер по планированию и учёту объезжает всю технику Komatsu на служебном УАЗ «Фермер»:
 ## машина стоит на ровной площадке, двигатель на холостом ходу; инженер поднимается в кабину, подключает ноутбук
 ## кабелем к разъёму выгрузки (download connector) контроллера VHMS и программой VHMS Technical Analysis Tool
 ## снимает накопленные данные: историю неисправностей, тренды параметров, «снимки» событий, данные
@@ -43,7 +43,14 @@ func start_round() -> void:
 	G.add_log("Планирование", "Съём данных VHMS (раз в вахту): %s, техника Komatsu — %d ед." % [G.staff.short(eng), units.size()], "info")
 	# самосвалы на линии готовности задерживаются до выгрузки данных (машина на ровной площадке, двигатель на ХХ)
 	for v in units: if v.kind == "haul": v.set("vhms_hold", true)
-	var car: AuxVehicle = G.world.field._aux("С-2") if G.world.get("field") else null   # L200 механической службы
+	# служебный УАЗ «Фермер» механической службы — свободный из двух
+	var fs: FieldService = G.world.get("field")
+	var car_no := ""
+	if fs:
+		for no in ["УАЗ-1", "УАЗ-2"]:
+			if not fs.busy.get(no, false) and fs._aux(no) != null: car_no = no; break
+	var car: AuxVehicle = fs._aux(car_no) if car_no != "" else null
+	if car: fs.busy[car_no] = true
 	worker = Warehouse.Worker.new(eng, Color(0.95, 0.95, 0.95), Color(0.95, 0.95, 0.95)); add_child(worker); worker.visible = false
 	G.world.workers.append(worker)
 	label = Label3D.new(); label.billboard = BaseMaterial3D.BILLBOARD_ENABLED; label.font_size = 64; label.pixel_size = 0.006
@@ -52,7 +59,7 @@ func start_round() -> void:
 	units.sort_custom(func(a, b): return (0 if a.kind == "haul" else 1) < (0 if b.kind == "haul" else 1))
 	for v in units:
 		await _visit(v, car)
-	if car: worker.visible = false; await G.world.field._home(car)
+	if car: worker.visible = false; await G.world.field._home(car); fs.busy[car_no] = false
 	G.world.workers.erase(worker); worker.queue_free(); label.queue_free()
 	var d: Dictionary = G.docs.create("vhms_report", {"responsible": {"name": eng.name, "position": eng.position},
 		"fields": {"Система": "Komatsu VHMS (Vehicle Health Monitoring System)", "Способ съёма": "ноутбук + кабель к разъёму выгрузки контроллера VHMS, программа VHMS Technical Analysis Tool",
@@ -66,7 +73,7 @@ func start_round() -> void:
 
 func _visit(v, car) -> void:
 	var b: Basis = v.global_transform.basis; var p: Vector3 = v.global_position
-	# подъезд на служебном L200 к машине (стоянка сбоку на безопасном расстоянии)
+	# подъезд на УАЗ «Фермер» к машине (стоянка сбоку на безопасном расстоянии)
 	var stop: Vector3 = p + b.x * -11.0 + b.z * 4.0
 	if car:
 		car.status_text = "Съём VHMS: следует к №%s" % v.number
