@@ -27,7 +27,12 @@ func _on_hour(d: Dictionary) -> void:
 	if d.day == 10 and d.hour == 10 and not paid_months.has(key):
 		paid_months[key] = true; pay_day()
 	# настроение со временем возвращается к спокойному
-	for p in G.staff.people: if p.has("mood"): p.mood = move_toward(float(p.mood), 0.0, 0.02)
+	for p in G.staff.people:
+		if p.has("mood"): p.mood = move_toward(float(p.mood), 0.0, 0.02)
+		# коронные фразы работников с характером — пару раз за смену, когда не в духе
+		var own: Array = p.get("phrases", [])
+		if not own.is_empty() and float(p.get("mood", 0.0)) < 0.1 and d.hour >= 9 and d.hour <= 18 and randf() < 0.18:
+			G.add_log(G.staff.short(p), "«%s»" % own[randi() % own.size()], "info")
 
 func _base(p: Dictionary) -> float:
 	for k in SALARY: if str(p.position).begins_with(k): return float(SALARY[k])
@@ -73,7 +78,9 @@ func pay_day() -> void:
 		p.mood = {"happy": 0.6, "ok": 0.1, "unhappy": -0.3, "angry": -0.6, "admin": -0.8}[mood]
 		p.mood_icon = FACE[mood]
 		last[p.id] = {"mood": mood, "net": net, "expected": expected, "why": why_low}
-		if mood in ["angry", "admin", "happy"] and randf() < 0.35: G.add_log(G.staff.short(p), "«%s»" % SAY[mood][randi() % SAY[mood].size()], "bad" if mood in ["angry", "admin"] else "good")
+		var own: Array = p.get("phrases", [])
+		if not own.is_empty() and mood in ["unhappy", "angry", "admin"]: G.add_log(G.staff.short(p), "«%s»" % own[randi() % own.size()], "bad")
+		elif mood in ["angry", "admin", "happy"] and randf() < 0.35: G.add_log(G.staff.short(p), "«%s»" % SAY[mood][randi() % SAY[mood].size()], "bad" if mood in ["angry", "admin"] else "good")
 		if mood == "admin": admins.append(p)
 	G.docs.sign(reg, G.staff.by_position("Руководитель проекта", "day"), "Утвердил")
 	G.add_money("salary", -total, "Заработная плата за месяц (условно)")

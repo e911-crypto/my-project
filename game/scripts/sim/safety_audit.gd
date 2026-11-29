@@ -162,6 +162,7 @@ func _check_deadlines() -> void:
 		var ex: Dictionary = G.docs.create("tb_explanation", {"responsible": _r(p), "links": [it.protocol],
 			"text": "Я, %s, %s, не устранил(а) в установленный срок (%s) нарушение п.№%d протокола %s («%s», участок «%s»), так как %s. Обязуюсь устранить в течение 2 суток." % [p.get("name", "—"), str(p.get("position", "")).to_lower(), it.deadline_s, it.n, it.protocol, it.text, it.area, why]})
 		G.docs.sign(ex, p, "Объяснительную составил")
+		if not (p.get("phrases", []) as Array).is_empty(): G.add_log(G.staff.short(p), "«%s»" % p.phrases[randi() % p.phrases.size()], "bad")
 		var cnt: int = penalties.get(p.get("id", 0), 0) + 1; penalties[p.get("id", 0)] = cnt
 		var measure: String = ["замечание", "выговор, лишение премии на 25 %", "выговор, лишение премии на 50 %"][mini(cnt - 1, 2)]
 		var dr: Dictionary = G.docs.create("tb_penalty_draft", {"responsible": _r(_p("Инженер по охране труда и промбезопасности")), "links": [it.protocol, ex.no],
