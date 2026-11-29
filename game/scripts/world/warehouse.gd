@@ -584,6 +584,9 @@ class Worker extends Node3D:
 		if mesh:
 			carry = MeshInstance3D.new(); carry.mesh = mesh; carry.position = Vector3(0, 1.0, 0.32); add_child(carry)
 	func _process(dt: float) -> void:
+		if not is_visible_in_tree(): return                      # скрытая фигура (в кабине, в здании) не анимируется
+		var cam_ := get_viewport().get_camera_3d()
+		if cam_ != null and global_position.distance_squared_to(cam_.global_position) > 14400.0: return    # дальше 120 м движения конечностей не видны
 		if skel != null: _process_skel(dt); return
 		if gait.is_empty(): return
 		var g := gait

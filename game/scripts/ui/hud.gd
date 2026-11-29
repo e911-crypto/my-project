@@ -51,7 +51,7 @@ func _ready() -> void:
 	_start_panel(root)
 
 ## Стартовый экран беты: продолжить сохранённую игру или начать новую, подсказка по управлению
-const VERSION := "Бета 0.5"
+const VERSION := "Бета 0.6"
 var start_box: Control
 func _start_panel(root: Control) -> void:
 	if DisplayServer.get_name() == "headless": return
