@@ -36,7 +36,7 @@ func run(F: Dictionary, quick: bool) -> void:
 			"Схема взрывания": "порядная, короткозамедленная (интервал 25–42 мс), неэлектрическая система инициирования",
 			"Опасная зона": "для людей — 300 м, для техники — %d м" % int(R_DANGER), "Время взрыва": "в обеденный перерыв 12:00–13:00"},
 		"text": "[i]Параметры — расчётные (игровые); подлежат уточнению по проекту БВР предприятия.[/i]"})
-	G.docs.sign(plan, boss, "Составил"); G.docs.sign(plan, G.staff.by_position("Начальник ГТУ", "day"), "Согласовал (начальник ГТУ)"); G.docs.sign(plan, G.staff.by_position("Руководитель проекта", "day"), "Утвердил")
+	G.docs.sign(plan, boss, "Составил"); G.docs.sign(plan, G.staff.by_position("Участковый маркшейдер", "day"), "Маркшейдерская разбивка блока"); G.docs.sign(plan, G.staff.by_position("Начальник ГТУ", "day"), "Согласовал (начальник ГТУ)"); G.docs.sign(plan, G.staff.by_position("Руководитель проекта", "day"), "Утвердил")
 	active.docs.plan = plan.no
 	var instant: bool = G.world.args.has("blastnow")   # отладка: сразу к взрыву (для съёмки)
 	# бурение блока — подрядчик ТОО «Ken Group», 2 станка Epiroc DML HP; затем заряжание
@@ -55,7 +55,7 @@ func run(F: Dictionary, quick: bool) -> void:
 			"Блок": F.name, "Пробурено скважин": "%d шт. (Ø 250 мм)" % holes, "Объём бурения": "%.0f п. м (глубина 13,5 м + перебур 1,5 м)" % meters,
 			"Стоимость работ": "%s ₸ (условная цена 9 500 ₸/п. м)" % G.fmt_money(meters * 9500.0),
 			"Качество": "отклонения устьев и глубин в допуске, скважины очищены"}})
-	G.docs.sign(da, rep, "Подрядчик"); G.docs.sign(da, master, "Принял (горный мастер)")
+	G.docs.sign(da, rep, "Подрядчик"); G.docs.sign(da, G.staff.by_position("Участковый маркшейдер", "day"), "Замер глубин скважин"); G.docs.sign(da, master, "Принял (горный мастер)")
 	G.add_money("parts", -meters * 9500.0, "Буровые работы ТОО «Ken Group», %s" % da.no)
 	active.docs.drill = da.no
 	active.stage = "Заряжание скважин"
@@ -101,7 +101,7 @@ func run(F: Dictionary, quick: bool) -> void:
 	G.world.terrain.add_mound(center.x, center.z, 16.0, 3.5)
 	var act: Dictionary = G.docs.create("blast_act", {"unit": F.name, "links": [plan.no, permit.no, jl.no], "fields": {"Взорвано": "%d м³ горной массы (%d т)" % [int(vol), int(F.pile.max_t)],
 		"Скважин взорвано": "%d из %d, отказов нет" % [holes, holes], "Качество дробления": "удовлетворительное, негабарит < 3 %", "Разлёт кусков": "в пределах опасной зоны"}})
-	G.docs.sign(act, boss, "Руководитель взрыва"); G.docs.sign(act, master, "Горный мастер")
+	G.docs.sign(act, boss, "Руководитель взрыва"); G.docs.sign(act, G.staff.by_position("Участковый маркшейдер", "day"), "Маркшейдерский замер объёма"); G.docs.sign(act, master, "Горный мастер")
 	var ins: Dictionary = G.docs.create("blast_inspection", {"unit": F.name, "links": [act.no], "fields": {"Отказавшие заряды": "не обнаружены", "Состояние уступа и откосов": "заколов и нависей нет",
 		"Загазованность": "в норме после проветривания", "Решение": "допуск людей и техники разрешён"}})
 	G.docs.sign(ins, boss, "Осмотрел"); G.docs.sign(ins, master, "Принял забой")

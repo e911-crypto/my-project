@@ -58,6 +58,7 @@ func _init() -> void:
 	# руководство и ИТР (дневной режим)
 	_add("Рахимов Талгат Куатович", "Руководитель проекта", "day", {}, "admin")
 	_add("Гузий Филипп Владиславович", "Начальник ГТУ", "day", {}, "pit")
+	_add("Сиротина Анна", "Участковый маркшейдер", "day", {"female": true, "hair": Color(0.45, 0.3, 0.18), "look": "Полноватая девушка", "build": 1.25}, "pit")
 	_add("Досбергенов Нурлат Танбатырович", "Электромеханик", "day", {"note": "сложный характер: обидчивый, вспыльчивый"}, "rmb")
 	people.back().merge({"temper": 0.9, "touchy": 0.95, "sociable": 0.25, "diligence": 0.62, "cunning": 0.45, "mood": -0.2}, true)   # вспыльчивость и обидчивость
 	_add("Ткаченко Артём Сергеевич", "Главный механик", "day", {}, "rmb")
@@ -86,7 +87,7 @@ func _name() -> String:
 func _add(name: String, pos: String, crew: String, extra: Dictionary, dept: String) -> void:
 	var p := {
 		"id": people.size() + 1, "name": name, "position": pos, "crew": crew, "dept": dept, "unit": extra.get("unit", ""),
-		"female": extra.get("female", false), "look": extra.get("look", ""), "note": extra.get("note", ""),
+		"female": extra.get("female", false), "look": extra.get("look", ""), "build": extra.get("build", 1.0), "hair": extra.get("hair", Color(0.15, 0.1, 0.07)), "note": extra.get("note", ""),
 		# характер (0..1)
 		"diligence": rng.randf_range(0.35, 1.0),   # добросовестность
 		"cunning": rng.randf_range(0.0, 0.8),      # склонность хитрить и отлынивать

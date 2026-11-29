@@ -206,8 +206,10 @@ class Worker extends Node3D:
 		var fem: bool = p.get("female", false)
 		if fem and p.get("dept", "") != "canteen":   # женская фигура в рабочей одежде: куртка, светоотражающий жилет, причёска
 			var hair2 := StandardMaterial3D.new(); hair2.albedo_color = p.get("hair", Color(0.15, 0.1, 0.07)); hair2.roughness = 0.5
-			k.box(cloth, Vector3(0.34, 0.56, 0.21), Vector3(0, 0.3, 0)); k.box(vm, Vector3(0.37, 0.44, 0.23), Vector3(0, 0.32, 0))
-			k.box(M.white, Vector3(0.38, 0.04, 0.24), Vector3(0, 0.22, 0)); k.box(M.white, Vector3(0.38, 0.04, 0.24), Vector3(0, 0.37, 0))
+			var bw: float = p.get("build", 1.0)   # телосложение
+			k.box(cloth, Vector3(0.34 * bw, 0.56, 0.21 * bw), Vector3(0, 0.3, 0)); k.box(vm, Vector3(0.37 * bw, 0.44, 0.23 * bw), Vector3(0, 0.32, 0))
+			k.box(cloth, Vector3(0.38 * bw, 0.22, 0.24 * bw), Vector3(0, 0.06, 0))
+			k.box(M.white, Vector3(0.38 * bw, 0.04, 0.24 * bw + 0.01), Vector3(0, 0.22, 0)); k.box(M.white, Vector3(0.38 * bw, 0.04, 0.24 * bw + 0.01), Vector3(0, 0.37, 0))
 			k.cyl(skin, 0.045, 0.05, 0.08, Vector3(0, 0.62, 0)); k.sphere(skin, 0.105, Vector3(0, 0.75, 0), Vector3(0.92, 1.08, 1.0))
 			k.sphere(hair2, 0.114, Vector3(0, 0.79, -0.015)); k.sphere(hair2, 0.07, Vector3(0, 0.7, -0.12), Vector3(0.9, 1.5, 0.8))
 		elif fem:   # женская фигура: стройнее, поварская форма с фартуком, косынка, причёска
