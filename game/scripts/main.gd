@@ -20,6 +20,7 @@ var pending: Array = []
 var warehouse: Warehouse
 var maintenance: MaintenanceService
 var faults: FaultSystem
+var shifts: ShiftService
 var args := {}
 
 func _ready() -> void:
@@ -54,6 +55,7 @@ func _ready() -> void:
 	maintenance = MaintenanceService.new(); maintenance.name = "Maintenance"; add_child(maintenance)
 	maintenance.setup(warehouse)
 	faults = FaultSystem.new(); faults.name = "Faults"; add_child(faults); faults.setup()
+	shifts = ShiftService.new(); shifts.name = "Shifts"; add_child(shifts)
 	if not sv.is_empty(): maintenance.from_dict(sv.maint); G.add_log("Система", "Учёт восстановлен из сохранения", "info")
 	G.day_passed.connect(func(_d): G.save_game())
 	hud = Hud.new(); hud.name = "HUD"; add_child(hud)
@@ -66,6 +68,8 @@ func _ready() -> void:
 		rig.set_view(Vector3(float(c[0]), ty, float(c[2])), deg_to_rad(float(c[3])), deg_to_rad(float(c[4])), float(c[5]))
 	world_ready = true
 	G.add_log("Директор", "Смена началась. Техника выходит на линию.", "good")
+	if args.has("meterfail"):   # отладка: отказ счётчика моточасов (п.82)
+		for v in vehicles: if v.number == str(args.meterfail): shifts.call_deferred("fail_meter", v)
 	if args.has("breakdown"):   # отладка: принудительная серьёзная неисправность для проверки процесса простоя
 		for v in vehicles:
 			if v.number == str(args.breakdown):
@@ -173,6 +177,7 @@ func _auto_shot() -> void:
 
 func _report() -> void:
 	print("== ", G.format_time(), " руда=", int(mining.ore_t), " вскрыша=", int(mining.dumped_t), " рейсов=", dispatcher.trips)
+	print("  perf: physics_process=%.2f ms process=%.2f ms fps=%d objects=%d" % [Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_FPS), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 	if args.has("probe4"):
 		for tr in [["PIT_TOP", "B36", "B36_E"], ["B36_E", "B36", "PIT_TOP"], ["PIT_S", "RJ57", "PIT_BOT"], ["B36", "RJ57", "PIT_BOT"], ["PIT_S", "RJ57", "B36"], ["HJ", "PIT_TOP", "B36"], ["B36", "PIT_TOP", "HJ"]]:
 			var e1: Dictionary = roads.edge_between(tr[0], tr[1]).e; var e2: Dictionary = roads.edge_between(tr[1], tr[2]).e

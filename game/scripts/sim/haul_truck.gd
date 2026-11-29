@@ -97,6 +97,10 @@ func run() -> void:
 			await _dump_load(); continue
 		if fuel < fuel_cap * 0.22:
 			await _refuel(); continue
+		if handover and not at_park:
+			status = "idle"; status_text = "Пересменка: следует на линию готовности"
+			await drive("PARK", _park_pts()); at_park = true
+			continue
 		if at_park or node_id == "PARK":
 			status = "idle"; status_text = "Ожидание разрешения на выезд"
 			await wait_until(func(): return G.world.dispatcher.can_depart(self) or service)
@@ -109,7 +113,7 @@ func run() -> void:
 		if face == null:
 			status = "idle"; status_text = "Ожидание наряда"
 			if not at_park:
-				await drive("PARK", [G.world.parking.slot_for(self)]); at_park = true
+				await drive("PARK", _park_pts()); at_park = true
 			await sleep(60.0); continue
 		status = "work"; status_text = "Следует к экскаватору " + face.ex.number; assigned = face
 		face.queue.append(self)
@@ -160,6 +164,11 @@ func _dump_load() -> void:
 	await tw.finished
 	await drive_points([site.approach], false, 4.0)
 	node_id = dest
+
+## Заезд на место линии готовности по прямой (вдоль оси места), без задевания соседей
+func _park_pts() -> Array:
+	var s: Vector3 = G.world.parking.slot_for(self)
+	return [s - Vector3(0, 0, 18), s - Vector3(0, 0, 8), s]
 
 func _refuel() -> void:
 	status = "work"; status_text = "Следует на заправку"

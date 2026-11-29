@@ -189,6 +189,7 @@ func _physics_process(dt: float) -> void:
 ## Регулятор скорости: тяга/торможение с учётом массы, уклона и мощности
 var _park_t := 0.0
 var _stall_t := 0.0
+var handover := false   # пересменка: возврат на линию готовности
 var _recover_t := 0.0
 func _apply_drive(target: float, v: float, dt: float) -> void:
 	var m := mass
@@ -291,6 +292,7 @@ func _check_traffic(dt: float):
 	var look := 8.0 + dims.z * 0.5 + v * v / 3.0 + absf(v) * 1.5
 	for o in G.world.vehicles:
 		if o == self or not is_instance_valid(o) or o.get("parked"): continue
+		if o.get("at_park") and stop_at_end and _dist_to_end() < 25.0: continue   # заезд на своё место между стоящими машинами
 		var od: Vector3 = o.global_position; var rel := Vector2(od.x, od.z) - p2
 		var along := rel.dot(h2)
 		var olen: float = o.dims.z

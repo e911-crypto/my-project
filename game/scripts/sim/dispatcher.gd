@@ -23,6 +23,7 @@ func assign_truck(v) -> Variant:
 	return best
 
 func can_depart(v) -> bool:
+	if G.world.shifts and not G.world.shifts.cleared(v): return false   # без ЕО заступившей бригады выезд запрещён
 	if G.minutes - last_depart < 1.2: return false
 	last_depart = G.minutes
 	G.add_log("Диспетчер", "Самосвал №%s: выезд на линию разрешён" % v.number, "info")

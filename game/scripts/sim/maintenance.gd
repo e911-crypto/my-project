@@ -248,18 +248,22 @@ func _service(c: Dictionary) -> void:
 				var k := clampf(0.55 + 0.45 * randf(), 0.0, 1.0)
 				fact = rep + snappedf(top_up * k, 0.5)
 				if fact < q - 0.01: explain.append("%s: долито %s %s при норме %s — по фактическому уровню" % [it.name, _fmt(fact - rep), it.unit, _fmt(top_up)])
-			await m.work(60.0 + q * 0.5)
+			await m.work((60.0 + q * 0.5) * G.world.shifts.crew_k(c.board))
 		else:
-			await m.work(30.0 * q)
+			await m.work(30.0 * q * G.world.shifts.crew_k(c.board))
 			for i in int(q): removed.append(it)
 		used[it.key] = fact
 	for m in crew: await m.walk_to(wh.rmu_point + Vector3(crew.find(m) * 1.2, 0, -1.5))
 	c.used = used
 	_finish(c, v, removed, drained, explain)
 
+func _crew_name(board: String) -> String:
+	var p: Dictionary = G.world.shifts.crew_helper(board)
+	return "нет (экипаж отсутствует)" if p.is_empty() else "%s, %s (мойка, шприцевание, помощь при замене фильтров)" % [G.staff.short(p), p.position.to_lower()]
+
 func _finish(c: Dictionary, v, removed: Array, drained: float, explain: Array) -> void:
 	var mech := G.staff.on_duty("Механик РМУ (мастер)")
-	var act: Dictionary = G.docs.create("to_act", {"unit": c.board, "responsible": _resp(mech), "fields": {"Вид ТО": c.to_name, "Модель": c.model, "Моточасы": "%.0f" % v.engine_hours, "Исполнители": ", ".join(mechanics.map(func(m): return G.staff.short(m.person)))}, "columns": ["Операция", "Материал", "Кол-во"], "links": [c.docs.requisition, c.docs.move]})
+	var act: Dictionary = G.docs.create("to_act", {"unit": c.board, "responsible": _resp(mech), "fields": {"Вид ТО": c.to_name, "Модель": c.model, "Моточасы": "%.0f" % v.engine_hours, "Исполнители": ", ".join(mechanics.map(func(m): return G.staff.short(m.person))), "Участие экипажа": _crew_name(c.board)}, "columns": ["Операция", "Материал", "Кол-во"], "links": [c.docs.requisition, c.docs.move]})
 	for it in c.need:
 		if not c.used.has(it.key): continue
 		var op := "Замена фильтрующего элемента/уплотнения" if it.kind == "filter" else ("Слив и заправка" if it.get("replace", 0.0) > 0.0 else "Долив")
