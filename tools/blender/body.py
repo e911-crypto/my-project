@@ -20,10 +20,10 @@ def sm(a, b, x):
     t = max(0.0, min(1.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
 def lerp(a, b, t): return a + (b - a) * t
 
-MATS = ["m_main", "m_zone", "m_yoke", "m_reflect", "m_skin", "m_boot", "m_sole", "m_helmet", "m_lace", "m_nail"]
+MATS = ["m_main", "m_zone", "m_yoke", "m_reflect", "m_skin", "m_boot", "m_sole", "m_helmet", "m_lace", "m_nail", "m_logo_bg", "m_logo_fg"]
 COLORS = {"m_main": (0.07, 0.27, 0.2), "m_zone": (0.96, 0.76, 0.05), "m_yoke": (0.07, 0.27, 0.2), "m_reflect": (0.84, 0.85, 0.86), "m_skin": (0.8, 0.62, 0.5),
-          "m_boot": (0.07, 0.055, 0.045), "m_sole": (0.03, 0.03, 0.03), "m_helmet": (0.95, 0.95, 0.95), "m_lace": (0.02, 0.02, 0.02), "m_nail": (0.85, 0.7, 0.65)}
-ROUGH = {"m_main": 0.85, "m_zone": 0.8, "m_yoke": 0.85, "m_reflect": 0.3, "m_skin": 0.55, "m_boot": 0.5, "m_sole": 0.9, "m_helmet": 0.3, "m_lace": 0.8, "m_nail": 0.35}
+          "m_boot": (0.07, 0.055, 0.045), "m_sole": (0.03, 0.03, 0.03), "m_helmet": (0.95, 0.95, 0.95), "m_lace": (0.02, 0.02, 0.02), "m_nail": (0.85, 0.7, 0.65), "m_logo_bg": (0.94, 0.95, 0.96), "m_logo_fg": (0.04, 0.13, 0.44)}
+ROUGH = {"m_main": 0.85, "m_zone": 0.8, "m_yoke": 0.85, "m_reflect": 0.3, "m_skin": 0.55, "m_boot": 0.5, "m_sole": 0.9, "m_helmet": 0.3, "m_lace": 0.8, "m_nail": 0.35, "m_logo_bg": 0.6, "m_logo_fg": 0.5}
 def mi(name): return MATS.index(name)
 
 def lin(c): return tuple(((v / 12.92) if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4) for v in c)
@@ -41,7 +41,7 @@ SH_X = {False: 0.19, True: 0.183}
 LEG_X = {False: (0.100, 0.088, 0.098), True: (0.094, 0.074, 0.068)}   # ось ноги по x: бедро, колено, щиколотка (по чертежам: бёдра и колени вплотную)
 FEM_LEG = [(1.0, 0.094, 0.098), (0.94, 0.094, 0.098), (0.86, 0.094, 0.097), (0.77, 0.092, 0.089), (0.67, 0.088, 0.081), (0.58, 0.080, 0.071),
            (0.53, 0.074, 0.066), (0.49, 0.074, 0.064), (0.44, 0.075, 0.065), (0.38, 0.075, 0.064), (0.30, 0.072, 0.054), (0.22, 0.069, 0.046),
-           (0.14, 0.067, 0.042), (0.09, 0.068, 0.046)]
+           (0.14, 0.067, 0.042), (0.075, 0.068, 0.052)]
 def leg_x(fem, z):
     if fem:
         for (z0, c0, _), (z1, c1, _) in zip(FEM_LEG, FEM_LEG[1:]):
@@ -166,7 +166,7 @@ def sleeves(M, fem, ease, zone_cuff, tone=1.0):
         sp_ = [(-0.03, 0.026), (0.0, 0.04), (0.03, 0.049), (0.06, 0.053), (0.12, 0.052), (0.2, 0.047), (0.27, 0.043), (0.345, 0.04)]
         pts = [S + d * s for s, _ in sp_]; rad = [((r + ease) * ar, (r + ease) * ar, (r + ease) * ar, 0.0) for _, r in sp_]
         wt = [{"chest": 0.7, "upperarm." + sd: 0.3}, {"chest": 0.4, "upperarm." + sd: 0.6}, {"chest": 0.15, "upperarm." + sd: 0.85}, {"upperarm." + sd: 1.0}, {"upperarm." + sd: 1.0}, {"upperarm." + sd: 1.0}, {"upperarm." + sd: 0.85, "forearm." + sd: 0.15}, {"upperarm." + sd: 0.5, "forearm." + sd: 0.5}]
-        tube(M, pts, rad, wt, mi("m_main"), seg=18, cap=(True, False))
+        tube(M, pts, rad, wt, mi("m_main"), seg=18, cap=(True, False), mats=([mi("m_main")] * 4 + [mi("m_reflect")] + [mi("m_main")] * 2) if zone_cuff == "m_zone" else None)
         fa = [(0.0, 0.040), (0.055, 0.043), (0.12, 0.042), (0.19, 0.035), (0.25, 0.03), (0.27, 0.031)]
         pts = [E + d * s for s, _ in fa]; rad = [((r + ease + (0.006 if i == len(fa) - 1 else 0)) * ar, (r + ease + (0.006 if i == len(fa) - 1 else 0)) * ar, (r + ease) * ar, 0.0) for i, (_, r) in enumerate(fa)]
         wt = [{"upperarm." + sd: 0.5, "forearm." + sd: 0.5}] + [{"forearm." + sd: 1.0}] * 4 + [{"forearm." + sd: 0.9, "hand." + sd: 0.1}]
@@ -175,6 +175,39 @@ def sleeves(M, fem, ease, zone_cuff, tone=1.0):
         # световозвращающая полоса на рукаве
         s0 = 0.10; pts = [E + d * s for s in (s0, s0 + 0.04)]; r_ = (0.043 + ease + 0.004) * ar
         tube(M, pts, [(r_, r_, r_, 0)] * 2, [{"forearm." + sd: 1.0}] * 2, mi("m_reflect"), seg=18)
+
+
+def surf_patch(M, surf, wfun, z0, z1, t0, t1, mat, lift=0.003, nz=6, nt=12):
+    """Накладная деталь одежды (карман, клапан, полоса, вставка) на поверхности: surf(z, th) → (точка, наружная нормаль).
+    Угол th отсчитывается от +X; спереди th = π/2, сзади 3π/2. Деталь приподнята на lift (м) и повторяет кривизну ткани."""
+    rows = []
+    for i in range(nz + 1):
+        z = lerp(z0, z1, i / nz); row = []
+        for j in range(nt + 1):
+            th = lerp(t0, t1, j / nt); pnt, nrm = surf(z, th)
+            row.append(M.vert(pnt + nrm * lift, wfun(z)))
+        rows.append(row)
+    faces = []
+    for i in range(nz):
+        for j in range(nt):
+            f = M.face((rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]), mi(mat))
+            if f: faces.append(f)
+    if faces:
+        bmesh.ops.recalc_face_normals(M.bm, faces=faces)
+        mid = rows[nz // 2][nt // 2].co; _, n0 = surf(lerp(z0, z1, 0.5), lerp(t0, t1, 0.5))
+        f0 = faces[len(faces) // 2]
+        if f0.normal.dot(n0) < 0: bmesh.ops.reverse_faces(M.bm, faces=faces)
+
+def torso_surf(fem, bw, e=0.012):
+    """Поверхность куртки (как в jacket()): сечение — суперэллипс."""
+    def surf(z, th):
+        a, rz, cz = torso_prof(z, fem)
+        belly = (0.02 * (bw - 1.0) * sm(1.35, 1.1, z) * sm(0.9, 1.0, z) if bw > 1.1 else 0.0)
+        A = a * bw + e; bf = rz + cz + e + belly; bb = rz - cz + e + 0.004 * sm(1.05, 0.95, z); dy = cz + belly * 0.5
+        cs, sn = math.cos(th), math.sin(th); X = A * sp(cs, 2.6); Yv = (bf if sn > 0 else bb) * sp(sn, 2.6); B = bf if sn > 0 else bb
+        n = Vector((X / (A * A), -(Yv / (B * B)), 0.0)); n = n.normalized() if n.length > 1e-6 else Vector((0, -1, 0))
+        return Vector((X, -(dy + Yv), z)), n
+    return surf
 
 def jacket(M, fem, kind, bw):
     """Куртка: торс по сечениям + кокетка/воротник/пояс/полосы по виду спецодежды."""
@@ -189,22 +222,61 @@ def jacket(M, fem, kind, bw):
         zc = (zs[i] + zs[i + 1]) / 2
         m = mi("m_main")
         if kind == "itr":
-            if zc < 0.95: m = mi("m_zone")                          # жёлтый пояс куртки
-            elif 1.395 < zc < 1.44: m = mi("m_reflect")              # полоса по груди и спине
-            elif zc > 1.555: m = mi("m_zone")                        # воротник
+            if zc < 0.968: m = mi("m_zone")                          # жёлтый подгиб куртки
+            elif zc > 1.555: m = mi("m_zone")                        # жёлтый стоячий воротник
         else:
             if zc > 1.555: m = mi("m_main")
             elif 1.425 < zc < 1.46: m = mi("m_reflect")
             elif 1.46 <= zc < 1.55: m = mi("m_zone")                 # оранжевая кокетка
         mats.append(m)
     tube(M, pts, rad, wts, mi("m_main"), seg=40, n=2.6, mats=mats)
-    # жёлтая кокетка на спине у ИТР: отдельный слой сзади
-    if kind == "itr":
-        yoke = []
-        zs2 = [1.46 + 0.09 * i / 5 for i in range(6)]
-        for z in zs2:
-            a, rz, cz = torso_prof(z, fem); yoke.append(z)
+    if kind == "itr": jacket_itr_details(M, fem, bw)
     return
+
+def jacket_itr_details(M, fem, bw):
+    """Куртка ИТР по образцу заказчика: центральная планка на молнии, нагрудные карманы с жёлтыми клапанами, светоотражающие полосы
+    над карманами и по спине, жёлтые боковые вставки, жёлтая кокетка на спине."""
+    S = torso_surf(fem, bw); W = torso_w; P = math.pi; H = P / 2
+    surf_patch(M, S, W, 1.0, 1.57, H - 0.13, H + 0.13, "m_main", 0.0045, nz=10, nt=4)          # планка
+    surf_patch(M, S, W, 1.0, 1.57, H - 0.012, H + 0.012, "m_sole", 0.0058, nz=10, nt=1)        # молния
+    for sg in (1, -1):
+        def rng(a, b): return (H - sg * b, H - sg * a) if sg > 0 else (H + a, H + b)
+        t0, t1 = rng(0.17, 1.02);  surf_patch(M, S, W, 1.382, 1.425, *rng(0.17, 1.12), "m_reflect", 0.0035, nz=2, nt=10)      # полоса над карманом
+        surf_patch(M, S, W, 1.285, 1.34, *rng(0.22, 1.0), "m_zone", 0.0042, nz=3, nt=8)        # жёлтый клапан кармана
+        surf_patch(M, S, W, 1.10, 1.285, *rng(0.25, 0.97), "m_main", 0.0032, nz=6, nt=8)       # накладной карман
+    for c in (0.0, P):                                                                           # жёлтые боковые вставки
+        surf_patch(M, S, W, 0.968, 1.40, c - 0.2, c + 0.2, "m_zone", 0.0022, nz=8, nt=6)
+    surf_patch(M, S, W, 1.455, 1.575, P + 0.1, 2 * P - 0.1, "m_zone", 0.0025, nz=5, nt=16)      # кокетка на спине
+    surf_patch(M, S, W, 1.404, 1.446, P + 0.16, 2 * P - 0.16, "m_reflect", 0.0035, nz=2, nt=16) # полоса по спине
+
+def leg_surface(fem, sg, zs, cs_, rs):
+    def surf(z, th):
+        z = max(zs[-1], min(zs[0], z))
+        for i in range(len(zs) - 1):
+            if z >= zs[i + 1]:
+                t = (zs[i] - z) / (zs[i] - zs[i + 1]); r = lerp(rs[i], rs[i + 1], t); c = lerp(cs_[i], cs_[i + 1], t); break
+        n = Vector((math.cos(th), -math.sin(th), 0.0))
+        return Vector((sg * c + r * sp(math.cos(th), 2.4), -r * sp(math.sin(th), 2.4), z)), n
+    return surf
+
+LOGO_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+def add_logo(M, fem, kind, bw):
+    """Небольшой логотип «ГРТ» на левой стороне груди (слева у носящего = +X): белая табличка и тёмно-синие буквы.
+    Отдельный меш без сглаживания, чтобы буквы остались чёткими."""
+    S = torso_surf(fem, bw); H = math.pi / 2
+    z0 = 1.20 if kind == "itr" else 1.30; th0 = H - 0.62
+    surf_patch(M, S, torso_w, z0 - 0.0165, z0 + 0.0165, th0 - 0.155, th0 + 0.155, "m_logo_bg", 0.0066, nz=3, nt=8)
+    cu = bpy.data.curves.new("logo_txt", 'FONT'); cu.body = "ГРТ"; cu.font = bpy.data.fonts.load(LOGO_FONT)
+    cu.extrude = 0.012; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.size = 1.0
+    ob = bpy.data.objects.new("logo_txt", cu); bpy.context.scene.collection.objects.link(ob)
+    dg = bpy.context.evaluated_depsgraph_get(); ev = ob.evaluated_get(dg); me = ev.to_mesh()
+    C, n = S(z0, th0); t = Vector((-n.y, n.x, 0.0)).normalized(); up = Vector((0, 0, 1)); sc = 0.0158 / 0.73
+    vs = []
+    for v in me.vertices:
+        pos = C + t * (v.co.x * sc) + up * (v.co.y * sc) + n * (0.0074 + v.co.z * sc)
+        vs.append(M.vert(pos, torso_w(pos.z)))
+    for pg in me.polygons: M.face([vs[i] for i in pg.vertices], mi("m_logo_fg"))
+    ev.to_mesh_clear(); bpy.data.objects.remove(ob); bpy.data.curves.remove(cu)
 
 def trousers(M, fem, kind, bw):
     # таз
@@ -216,8 +288,8 @@ def trousers(M, fem, kind, bw):
     ar = 0.92 if fem else 0.95
     for sd, sg in (("L", 1.0), ("R", -1.0)):
         x = sg * (0.112 if fem else 0.10)
-        zs = [1.0, 0.94, 0.86, 0.77, 0.67, 0.58, 0.53, 0.49, 0.44, 0.38, 0.30, 0.22, 0.14, 0.09]
-        R = [0.100, 0.099, 0.094, 0.086, 0.076, 0.066, 0.060, 0.059, 0.060, 0.058, 0.050, 0.043, 0.041, 0.050]
+        zs = [1.0, 0.94, 0.86, 0.77, 0.67, 0.58, 0.53, 0.49, 0.44, 0.38, 0.30, 0.22, 0.14, 0.075]
+        R = [0.100, 0.099, 0.094, 0.086, 0.076, 0.066, 0.060, 0.059, 0.060, 0.058, 0.050, 0.043, 0.041, 0.052]
         if fem: R = [(r - 0.008) / 0.92 for z_, c_, r in FEM_LEG]   # радиусы женских ног заданы уже с запасом на одежду (см. FEM_LEG)
         dyk = [0.0, 0.0, 0.004, 0.004, 0.0, -0.004, -0.004, -0.006, -0.014, -0.012, -0.006, 0.0, 0.0, 0.0]
         pts = [(sg * leg_x(fem, z), 0.0, z) for z in zs]; rad = []; wt = []; mats = []
@@ -232,6 +304,23 @@ def trousers(M, fem, kind, bw):
             zc = (zs[i] + zs[i + 1]) / 2
             mats.append(mi("m_reflect") if (kind != "" and (0.205 < zc < 0.245 or (kind == "itr" and 0.285 < zc < 0.325))) else mi("m_main"))
         tube(M, pts, rad, wt, mi("m_main"), seg=24, mats=mats)
+        if kind != "":
+            def lw0(z):
+                if z > 0.49: return {"thigh." + sd: 1.0}
+                return {"shin." + sd: 1.0}
+            LS0 = leg_surface(fem, sg, zs, [leg_x(fem, z) for z in zs], [a_[0] for a_ in rad])
+            for (za, zb) in ((0.115, 0.165), (0.215, 0.265)):                                     # две светоотражающие полосы по голени
+                surf_patch(M, LS0, lw0, za, zb, 0.0, 2 * math.pi, "m_reflect", 0.0035, nz=2, nt=28)
+        if kind == "itr":
+            def lw(z):
+                if z > 0.93: return {"thigh." + sd: 0.6, "pelvis": 0.4}
+                if z > 0.57: return {"thigh." + sd: 1.0}
+                if z > 0.49: t = (0.57 - z) / 0.08; return {"thigh." + sd: 1 - t * 0.5, "shin." + sd: t * 0.5}
+                return {"shin." + sd: 1.0}
+            LS = leg_surface(fem, sg, zs, [leg_x(fem, z) for z in zs], [a_[0] for a_ in rad]); o = 0.0 if sg > 0 else math.pi
+            surf_patch(M, LS, lw, 0.775, 0.835, o - 0.46, o + 0.46, "m_zone", 0.0045, nz=2, nt=8)     # карго-карман: жёлтый клапан
+            surf_patch(M, LS, lw, 0.64, 0.775, o - 0.42, o + 0.42, "m_main", 0.0035, nz=5, nt=8)       # карман
+            surf_patch(M, LS, lw, 0.43, 0.63, math.pi / 2 - 0.85, math.pi / 2 + 0.85, "m_sole", 0.003, nz=6, nt=10)   # чёрные наколенники
 
 def boots(M, fem):
     """Рабочий ботинок: голенище, подъём на шнуровке, защитный носок, подошва с протектором, каблук."""
@@ -441,6 +530,7 @@ def build(sex, kind="itr", bw=1.0, nk=1.0, helmet_on=True):
     boots(M, fem); hands(M, fem)   # шею даёт голова (GLB): единая кожа без стыка
     if helmet_on: helmet(M, fem)
     M.finish(ao, subsurf=1)
+    L = Mesh("logo", rig); add_logo(L, fem, kind, bw); L.finish(ao, subsurf=0)      # логотип ГРТ — отдельный меш без сглаживания
     return ao
 
 def render_test(path, ao):
@@ -452,7 +542,7 @@ def render_test(path, ao):
         l = bpy.data.lights.new(nm, 'AREA'); l.energy = e; l.size = 2.0; o = bpy.data.objects.new(nm, l); sc.collection.objects.link(o); o.location = loc
         o.rotation_euler = (Vector((0, 0, 0.9)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
     bpy.ops.mesh.primitive_plane_add(size=10, location=(0, 0, 0))
-    for nm, pos, tg in (("front", (0.0, -5.6, 1.0), (0, 0, 0.93)), ("side", (5.6, 0.0, 1.0), (0, 0, 0.93)), ("upper", (1.1, -1.9, 1.35), (0.1, 0, 1.2)), ("hand", (0.75, -0.8, 0.95), (0.23, 0, 0.84)), ("hand2", (1.05, -0.25, 0.9), (0.23, 0, 0.8))):
+    for nm, pos, tg in (("front", (0.0, -5.6, 1.0), (0, 0, 0.93)), ("side", (5.6, 0.0, 1.0), (0, 0, 0.93)), ("back", (0.0, 5.6, 1.0), (0, 0, 0.93)), ("upper", (1.1, -1.9, 1.35), (0.1, 0, 1.2)), ("logo", (0.3, -1.0, 1.26), (0.09, 0, 1.23)), ("hand", (0.75, -0.8, 0.95), (0.23, 0, 0.84)), ("hand2", (1.05, -0.25, 0.9), (0.23, 0, 0.8))):
         cam.location = pos; cam.rotation_euler = (Vector(tg) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = path.replace(".png", "_%s.png" % nm); bpy.ops.render.render(write_still=True)
 

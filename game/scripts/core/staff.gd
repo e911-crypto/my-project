@@ -133,8 +133,8 @@ static func head_id(p: Dictionary) -> String:
 	return ""
 
 ## Масштаб головы (вместе с каской): по просьбе заказчика у Еркабаева и Жахиной голова крупнее
-const HEAD_SCALE := {"Еркабаев": 1.14, "Жахина": 1.14}
-const HEAD_DROP := {"Еркабаев": 0.03, "Жахина": 0.026}   # на сколько метров опущена голова (шея короче)
+const HEAD_SCALE := {"Еркабаев": 1.26, "Жахина": 1.26}
+const HEAD_DROP := {"Еркабаев": 0.048, "Жахина": 0.042}   # на сколько метров опущена голова (шея короче)
 static func head_drop(p: Dictionary) -> float:
 	var nm: String = str(p.get("name", ""))
 	for k in HEAD_DROP: if nm.begins_with(k): return float(HEAD_DROP[k])
