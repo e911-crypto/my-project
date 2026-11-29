@@ -264,6 +264,10 @@ func _auto_shot() -> void:
 		while G.minutes < target:
 			await get_tree().create_timer(1.0, true, false, true).timeout
 			if int(G.minutes) % 30 == 0: print("ПРОГРЕСС ", G.format_time(), " документов: ", G.docs.docs.size())
+			if args.has("watch") and int(G.minutes) % 10 == 0:   # отладка: состояние выбранных машин
+				for v in G.world.vehicles:
+					if is_instance_valid(v) and str(v.get("number")) in str(args.watch).split(","):
+						print("  НАБЛ ", G.format_time(), " №", v.number, " ", v.get("status_text"), " ", Vector3i(v.global_position))
 		hud._set_speed(1)
 		if args.has("saveexit"): G.save_game(); print("СОХРАНЕНО ", G.format_time(), " документов: ", G.docs.docs.size()); get_tree().quit(); return
 	var sim := float(args.get("sim", "0")) if not args.has("until_h") else 0.0

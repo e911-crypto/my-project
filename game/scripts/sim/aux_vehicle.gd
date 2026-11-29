@@ -216,7 +216,10 @@ func _physics_process(dt: float) -> void:
 	_t_move += dt
 	# точная установка задним ходом: в пределах 2,5 м или по истечении времени манёвра — встал
 	var done_rev := rev and _i >= _pts.size() - 1 and (Vector2(last.x, last.z).distance_to(p2) < 2.5 or _t_move > 120.0)
-	if rest < 0.6 or done_rev or (_i >= _pts.size() - 1 and Vector2(last.x, last.z).distance_to(p2) < 1.0):
+	# почти у цели, но дальше мешает стоящая рядом машина — встал на месте (не ждёт бесконечно)
+	var near_end := _i >= _pts.size() - 1 and Vector2(last.x, last.z).distance_to(p2) < 3.5
+	_t_near = (_t_near + dt) if (near_end and absf(v_cur) < 0.05) else 0.0
+	if rest < 0.6 or done_rev or (_i >= _pts.size() - 1 and Vector2(last.x, last.z).distance_to(p2) < 1.0) or _t_near > 3.0:
 		moving = false; v_cur = 0.0; arrived.emit()
 
 ## Положение по рельефу: высота под передней и задней осью, плавный тангаж
@@ -229,6 +232,7 @@ func _pose(np: Vector3, yaw: float) -> void:
 	global_transform = Transform3D(b, Vector3(np.x, lerpf(global_position.y, (yf + yr) * 0.5, 0.3), np.z))
 
 var blocking = null   # машина, перед которой стоим
+var _t_near := 0.0
 func _gap_ahead(h: Vector2) -> float:
 	var best := 1e9; var p2 := Vector2(global_position.x, global_position.z); blocking = null
 	for o in G.world.vehicles:

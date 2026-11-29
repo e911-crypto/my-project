@@ -57,7 +57,11 @@ func start_round() -> void:
 	label = Label3D.new(); label.billboard = BaseMaterial3D.BILLBOARD_ENABLED; label.font_size = 64; label.pixel_size = 0.006
 	label.outline_size = 10; label.modulate = Color(0.55, 0.9, 1.0); label.visible = false; add_child(label)
 	# порядок объезда: сначала самосвалы на линии готовности, затем экскаваторы в карьере
-	units.sort_custom(func(a, b): return (0 if a.kind == "haul" else 1) < (0 if b.kind == "haul" else 1))
+	# самосвалы — с восточного края ряда на запад: УАЗ едет по проезду за рядом, не разворачиваясь у машин
+	units.sort_custom(func(a, b):
+		var ka := 0 if a.kind == "haul" else 1; var kb := 0 if b.kind == "haul" else 1
+		if ka != kb: return ka < kb
+		return a.global_position.x > b.global_position.x)
 	for v in units:
 		await _visit(v, car)
 	if car: worker.visible = false; await G.world.field._home(car); fs.busy[car_no] = false
@@ -75,11 +79,12 @@ func start_round() -> void:
 func _visit(v, car) -> void:
 	var b: Basis = v.global_transform.basis; var p: Vector3 = v.global_position
 	# подъезд на УАЗ «Фермер» к машине (стоянка сбоку на безопасном расстоянии)
-	var stop: Vector3 = (Vector3(p.x + 4.0, 0, p.z + 17.0) if v.get("at_park") else p + b.x * -11.0 + b.z * 4.0)   # у линии готовности — в проезде перед машинами
+	var stop: Vector3 = (Vector3(p.x + 4.0, 0, p.z - 14.0) if v.get("at_park") else p + b.x * -11.0 + b.z * 4.0)   # у линии готовности — в проезде за рядом машин (подъезд не пересекает ряд)
 	if car:
 		car.status_text = "Съём VHMS: следует к №%s" % v.number
 		worker.visible = false
-		await car.drive_to(G.world.roads.nearest_node(stop), [stop], 9.0)
+		if v.get("at_park") and car.global_position.distance_to(stop) < 40.0: await car.follow([stop], false, 5.0)   # к соседней машине — по проезду
+		else: await car.drive_to(G.world.roads.nearest_node(stop), [stop], 9.0)
 		car.status_text = "Съём VHMS: стоит у №%s" % v.number
 		worker.position = car.global_position + car.global_transform.basis.x * 1.4
 	else: worker.position = stop
