@@ -197,6 +197,7 @@ func add_money(cat: String, amount: float, note := "") -> void:
 	money_changed.emit(cat, amount)
 
 func add_log(who: String, text: String, kind := "info") -> void:
+	if text.begins_with("«"): Staff.say(who, text)      # реплика сотрудника: у его фигуры двигается рот
 	var e := {"t": format_time(), "who": who, "text": text, "kind": kind}
 	log_entries.append(e)
 	if log_entries.size() > 300: log_entries.pop_front()

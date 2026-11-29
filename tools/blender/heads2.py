@@ -133,7 +133,13 @@ class Face:
     def project(self, co):
         return tuple(float(v) for v in np.array([co[0], co[1], co[2], 1.0]) @ self.proj)
 
-def build_face(F, m_face, B):
+# кольца век и внутренний контур губ в сетке лица (номера точек MediaPipe)
+EYE_RING = {"R": [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246],
+            "L": [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466]}
+LIP_IN = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191]
+
+def build_face(F, m_face, B, open_holes=False):
+    """open_holes=True — глазные щели и рот остаются открытыми (для игры: за ними глазные яблоки и полость рта); сглаживание не навешивается."""
     bm = bmesh.new(); uvl = bm.loops.layers.uv.new("UVMap")
     centre_uv = F.uv[4]
     uv = F.uv.copy()
@@ -177,13 +183,17 @@ def build_face(F, m_face, B):
             except ValueError: pass
     bmesh.ops.holes_fill(bm, edges=bm.edges[:], sides=24)                 # глазные щели и рот в сетке закрываются (текстура — с фото)
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    if open_holes:
+        for ring in (EYE_RING["R"], EYE_RING["L"], LIP_IN):
+            rs = set(vs[i] for i in ring)
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(v in rs for v in f.verts)], context='FACES_ONLY')
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     if sum(f.normal.y for f in bm.faces) > 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
     for f in bm.faces:
         for loop in f.loops: loop[uvl].uv = vuv[loop.vert]
     me = bpy.data.meshes.new("face"); bm.to_mesh(me); bm.free()
     o = link(me, "face", [m_face])
-    sub = o.modifiers.new("sub", "SUBSURF"); sub.levels = 2; sub.render_levels = 2
+    if not open_holes: sub = o.modifiers.new("sub", "SUBSURF"); sub.levels = 2; sub.render_levels = 2
     return o
 
 # ------------------------------------------------------------------ череп, шея, плечи

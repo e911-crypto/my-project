@@ -328,6 +328,10 @@ class Worker extends Node3D:
 					if sm_ is StandardMaterial3D and (sm_ as StandardMaterial3D).albedo_texture != null:
 						var fm: StandardMaterial3D = (sm_ as StandardMaterial3D).duplicate(); fm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 						hm_.set_surface_override_material(si, fm)
+				var ib := hm_.find_blend_shape_by_name("blink"); var ij := hm_.find_blend_shape_by_name("jaw")
+				if ib >= 0 or ij >= 0: face_bs.append([hm_, ib, ij])
+				if String(hm_.name).begins_with("eye_L") or String(hm_.name).begins_with("eye_R"): eyes.append([hm_, hm_.transform.basis])
+			blink_t = randf_range(0.5, 4.0)
 			head_off = skel.get_bone_global_rest(head_idx).affine_inverse() * Transform3D(Basis.IDENTITY, Vector3(0, 1.74, 0))   # линия зрачков 1,74 м
 		var bw := float(p.get("build", 1.0)); var hk := Staff.head_k(p)
 		var hd := Staff.head_drop(p)
@@ -394,6 +398,54 @@ class Worker extends Node3D:
 		var pi_: int = bi["pelvis"]
 		skel.set_bone_pose_position(pi_, skel.get_bone_rest(pi_).origin + pelvis_off)
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
+		_face_anim(dt)
+	## Мимика: моргание, рот при разговоре, взгляд. Формы «blink» и «jaw» и глазные яблоки приходят из головы (tools/blender/heads_game.py).
+	var face_bs: Array = []
+	var eyes: Array = []
+	var blink_t := 2.0
+	var jaw_v := 0.0
+	var gaze := Vector2.ZERO
+	var gaze_goal := Vector2.ZERO
+	var gaze_t := 0.0
+	var face_clock := 0.0
+	static var face_test := ""      # отладка (--face=blink|talk|look): застывшее выражение для снимка
+	func _face_anim(dt: float) -> void:
+		if face_bs.is_empty() and eyes.is_empty(): return
+		face_clock += dt
+		var bv := 0.0
+		blink_t -= dt
+		if blink_t < 0.0:                                   # моргание: 0,16 с, раз в 2–5,5 с, иногда двойное
+			var ph := -blink_t / 0.16
+			if ph >= 1.0: blink_t = 0.22 if randf() < 0.12 else randf_range(2.2, 5.5)
+			else: bv = sin(ph * PI)
+		var jt := 0.0
+		if int(Staff.talk_until.get(G.staff.short(person), 0)) > Time.get_ticks_msec():     # говорит: рот открывается в такт слогам
+			jt = 0.10 + 0.40 * absf(sin(face_clock * 9.5)) * (0.55 + 0.45 * sin(face_clock * 2.3 + 1.0))
+		jaw_v = lerpf(jaw_v, jt, minf(1.0, dt * 16.0))
+		var goal := gaze_goal; var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+		var on_cam := false
+		if cam != null and head_node != null:               # взгляд на наблюдателя, если он близко и перед лицом; иначе глаза «гуляют»
+			var l: Vector3 = head_node.global_transform.affine_inverse() * cam.global_position
+			if l.z > 0.15 and global_position.distance_to(cam.global_position) < 7.0:
+				var yaw := atan2(l.x, l.z); var pitch := -atan2(l.y, Vector2(l.x, l.z).length())
+				if absf(yaw) < 0.55 and absf(pitch) < 0.35: goal = Vector2(yaw, pitch); on_cam = true
+		gaze_t -= dt
+		if gaze_t < 0.0:
+			gaze_goal = Vector2(randf_range(-0.22, 0.22), randf_range(-0.07, 0.07)) if randf() < 0.7 else Vector2.ZERO; gaze_t = randf_range(0.8, 3.2)
+			if on_cam and randf() < 0.5: gaze_t = randf_range(1.5, 4.0)
+		if on_cam and fmod(face_clock, 7.0) > 5.2: goal = gaze_goal      # время от времени отводит взгляд
+		gaze = gaze.lerp(goal, minf(1.0, dt * 12.0))
+		match face_test:
+			"blink": bv = 1.0
+			"talk": jaw_v = 0.55
+			"look": gaze = Vector2(0.32, 0.0); jaw_v = 0.25
+		for fb in face_bs:
+			var mi: MeshInstance3D = fb[0]
+			if int(fb[1]) >= 0: mi.set_blend_shape_value(int(fb[1]), bv)
+			if int(fb[2]) >= 0: mi.set_blend_shape_value(int(fb[2]), jaw_v)
+		for e in eyes:
+			var en: MeshInstance3D = e[0]
+			en.transform.basis = (e[1] as Basis) * Basis.from_euler(Vector3(clampf(gaze.y, -0.25, 0.25), clampf(gaze.x, -0.42, 0.42), 0.0))
 	func _apron() -> StandardMaterial3D:
 		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.85, 0.2, 0.25); return m
 	func _cap(mat: Material, r: float, h: float) -> MeshInstance3D:

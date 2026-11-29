@@ -74,12 +74,12 @@ def beard_shell(F, color):
         if x > 0.032 and z < z_mouth + 0.012 + 0.02 * smooth(0.04, 0.08, x): return 1.0
         if x < 0.034 and z_up + 0.001 < z < z_nose - 0.004: return 1.0
         return 0.0
-    bm = bmesh.new(); vm = {}
+    bm = bmesh.new(); vm = {}; order = []
     for a, b, c in F.tris:
         if mask(a) and mask(b) and mask(c):
             vs = []
             for i in (a, b, c):
-                if i not in vm: vm[i] = bm.verts.new(tuple(P[i]))
+                if i not in vm: vm[i] = bm.verts.new(tuple(P[i])); order.append(i)
                 vs.append(vm[i])
             try: bm.faces.new(vs)
             except ValueError: pass
@@ -90,7 +90,196 @@ def beard_shell(F, color):
         k = 0.0035 + 0.0009 * math.sin(v.co.x * 330.0) * math.sin(v.co.z * 290.0)
         v.co += n * k
     me = bpy.data.meshes.new("beard"); bm.to_mesh(me); bm.free()
-    return link(me, "beard", [material("beard", color, 0.75)])
+    o = link(me, "beard", [material("beard", color, 0.75)])
+    W = jaw_weight(F); o.shape_key_add(name="Basis"); kj = o.shape_key_add(name="jaw")      # борода двигается вместе с челюстью
+    for v in me.vertices:
+        if v.index < len(order) and W[order[v.index]] > 0.001: kj.data[v.index].co = jaw_move(v.co.copy(), float(W[order[v.index]]))
+    return o
+
+# ------------------------------------------------------------------ мимика: моргание, челюсть, глаза
+EYES = {"R": {"up": [246, 161, 160, 159, 158, 157, 173], "lo": [7, 163, 144, 145, 153, 154, 155], "c": (33, 133), "iris": 468, "rim": (469, 470, 471, 472)},
+        "L": {"up": [466, 388, 387, 386, 385, 384, 398], "lo": [249, 390, 373, 374, 380, 381, 382], "c": (263, 362), "iris": 473, "rim": (474, 475, 476, 477)}}
+LIP_LOW = [146, 91, 181, 84, 17, 314, 405, 321, 375, 77, 90, 180, 85, 16, 315, 404, 320, 307, 96, 89, 179, 86, 15, 316, 403, 319, 325, 95, 88, 178, 87, 14, 317, 402, 318, 324]
+LIP_UPP = [185, 40, 39, 37, 0, 267, 269, 270, 409, 184, 74, 73, 72, 11, 302, 303, 304, 408, 183, 42, 41, 38, 12, 268, 271, 272, 407, 191, 80, 81, 82, 13, 312, 311, 310, 415]
+LIP_CORNER = [61, 76, 62, 78, 291, 306, 292, 308]
+LIP_LOW_OUT = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291]
+JAW_HINGE = Vector((0.0, 0.012, -0.022)); JAW_ANGLE = 0.20        # ось височно-нижнечелюстного сустава и угол полного открытия рта (рад.)
+
+def _curve(P, idx):
+    pts = sorted([(float(P[i, 0]), float(P[i, 1]), float(P[i, 2])) for i in idx])
+    xs = np.array([q[0] for q in pts]); ys = np.array([q[1] for q in pts]); zs = np.array([q[2] for q in pts])
+    return (lambda x: float(np.interp(x, xs, ys))), (lambda x: float(np.interp(x, xs, zs))), float(xs[0]), float(xs[-1])
+
+def eye_params(F):
+    """Центр и радиус глазного яблока, размер радужки — по векам и точкам радужки с фотографии."""
+    out = {}
+    for sd, E in EYES.items():
+        P = F.P; c0, c1 = E["c"]
+        yu, zu, x0, x1 = _curve(P, E["up"] + [c0, c1]); yl, zl, _, _ = _curve(P, E["lo"] + [c0, c1])
+        w = x1 - x0; r = max(0.0100, min(0.0128, 0.43 * w))
+        cx = min(max(float(P[E["iris"], 0]), x0 + 0.3 * w), x1 - 0.3 * w)
+        ir = float(np.mean([np.linalg.norm(P[k, [0, 2]] - P[E["iris"], [0, 2]]) for k in E["rim"]]))
+        ir = max(0.215 * w, min(0.24 * w, ir * 1.1))                             # диаметр радужки ≈ 0,43–0,48 длины глазной щели
+        lo_, hi_ = zl(cx) + ir - 0.0012, zu(cx) - ir + 0.0020                     # верхнее веко прикрывает край радужки на ~2 мм
+        cz = min(max(float(P[E["iris"], 2]), lo_), hi_) if lo_ <= hi_ else 0.5 * (zu(cx) + zl(cx)) + 0.0004
+        cy = min(yu(cx), yl(cx)) + r - 0.0008                                   # полюс глаза на 0,8 мм впереди кромки век
+        out[sd] = {"c": Vector((cx, cy, cz)), "r": r, "iris": min(ir, r * 0.56), "x0": x0, "x1": x1, "yu": yu, "zu": zu, "yl": yl, "zl": zl, "w": w}
+    return out
+
+def jaw_weight(F):
+    """Вес нижней челюсти для каждой из 468 точек лица: нижняя губа и подбородок двигаются, верхняя губа и уголки рта — нет."""
+    P = F.P; W = np.zeros(468, dtype=np.float32)
+    xa, xb = float(P[78, 0]), float(P[308, 0]); xm = 0.5 * (xa + xb); hw = max(1e-4, 0.5 * abs(xb - xa))
+    _, zo, xo0, xo1 = _curve(P, LIP_LOW_OUT)
+    zc = 0.5 * (float(P[61, 2]) + float(P[291, 2]))
+    def lipfall(x): return float(max(0.0, 1.0 - (abs(x - xm) / hw) ** 3))
+    up = set(LIP_UPP) | set(LIP_CORNER); low = set(LIP_LOW)
+    for i in range(468):
+        x, y, z = (float(v) for v in P[i])
+        if i in up: continue
+        if i in low: W[i] = lipfall(x); continue
+        if xo0 <= x <= xo1:
+            d = zo(x) - z
+            if d > 0: W[i] = lipfall(x) + (1.0 - lipfall(x)) * smooth(0.0, 0.012, d)
+        else:
+            d = zc - (abs(x - xm) - 0.5 * (xo1 - xo0)) * 1.0 - z
+            W[i] = smooth(0.0, 0.022, d)
+    return W
+
+def jaw_move(p, w, k=1.0):
+    from mathutils import Matrix
+    return JAW_HINGE + Matrix.Rotation(JAW_ANGLE * w * k, 3, 'X') @ (p - JAW_HINGE)
+
+def animate_face(o, F, EP):
+    """Сглаживание сетки лица запекается, затем добавляются формы «blink» (моргание) и «jaw» (открытый рот)."""
+    W = jaw_weight(F); vg = o.vertex_groups.new(name="jaw"); n0 = len(o.data.vertices)
+    for i in range(468):
+        if W[i] > 0.001: vg.add([i], float(W[i]), 'REPLACE')
+    for k, ri in enumerate(F.ring):                                             # край лица, уходящий под челюсть
+        for j, kk in ((468 + 2 * k, 0.8), (468 + 2 * k + 1, 0.4)):
+            if j < n0 and W[ri] > 0.001: vg.add([j], float(W[ri]) * kk, 'REPLACE')
+    sub = o.modifiers.new("sub", "SUBSURF"); sub.levels = 2; sub.render_levels = 2; sub.boundary_smooth = 'ALL'
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+    o.modifiers.clear(); old = o.data; o.data = me; bpy.data.meshes.remove(old)
+    gi = o.vertex_groups["jaw"].index
+    wj = [0.0] * len(me.vertices)
+    for v in me.vertices:
+        for g in v.groups:
+            if g.group == gi: wj[v.index] = g.weight
+    # веки не должны проваливаться в глазное яблоко: точки внутри сферы выталкиваются вперёд
+    def out_of_eye(p):
+        for E in EP.values():
+            C = E["c"]; R = E["r"] + 0.0006; dx = p.x - C.x; dz = p.z - C.z; q = R * R - dx * dx - dz * dz
+            if q > 0 and p.y > C.y - math.sqrt(q) and p.y < C.y: p = Vector((p.x, C.y - math.sqrt(q), p.z))
+        return p
+    for v in me.vertices: v.co = out_of_eye(v.co.copy())
+    o.shape_key_add(name="Basis"); kb = o.shape_key_add(name="blink"); kj = o.shape_key_add(name="jaw")
+    for v in me.vertices:
+        p = v.co.copy(); q = p.copy()
+        for E in EP.values():
+            if E["x0"] - 0.0005 <= p.x <= E["x1"] + 0.0005:
+                zu, zl = E["zu"](p.x), E["zl"](p.x); gap = max(0.0, zu - zl); s = E["w"] / 0.029; t = p.z - zu
+                if t >= -0.3 * gap - 0.0005:
+                    if t < 0.013 * s:
+                        w = 1.0 - smooth(0.0, 0.013 * s, max(t, 0.0))
+                        q = Vector((p.x, p.y + (E["yl"](p.x) - E["yu"](p.x)) * w, p.z - gap * 0.94 * w))
+                elif zl - p.z < 0.007 * s:
+                    w = 1.0 - smooth(0.0, 0.007 * s, max(zl - p.z, 0.0)); q = Vector((p.x, p.y, p.z + gap * 0.06 * w))
+        kb.data[v.index].co = out_of_eye(q)
+        kj.data[v.index].co = jaw_move(p, wj[v.index]) if wj[v.index] > 0.001 else p
+    o.vertex_groups.clear()
+
+def build_eyes(F, EP, m_white, m_bg):
+    """Глазные яблоки (отдельные объекты eye_L / eye_R с началом координат в центре глаза — в игре поворачиваются) и подложка в уголках."""
+    img = np.asarray(__import__("PIL.Image", fromlist=["Image"]).open(F.tex_path).convert("RGB")).astype(np.float32) / 255.0
+    hh, ww = img.shape[:2]
+    for sd, E in EP.items():
+        EE = EYES[sd]; cols = []
+        for k in EE["rim"]:
+            uv = 0.5 * F.uv[EE["iris"]] + 0.5 * F.uv[k]; px = int(uv[0] * (ww - 1)); py = int((1.0 - uv[1]) * (hh - 1))
+            cols.append(img[max(0, py - 2):py + 3, max(0, px - 2):px + 3].reshape(-1, 3))
+        ic = np.median(np.concatenate(cols), axis=0); lum = float(ic @ np.array([0.299, 0.587, 0.114]))
+        ic = np.clip(ic * (min(0.30, max(0.12, lum)) / max(lum, 1e-3)), 0.02, 0.5)
+        m_iris = material("iris_" + sd, tuple(float(v) for v in ic), 0.35); m_pupil = material("pupil_" + sd, (0.01, 0.01, 0.012), 0.2)
+        m_limb = material("limbus_" + sd, tuple(float(v) * 0.45 for v in ic), 0.4)
+        r = E["r"]; a_i = math.asin(min(0.95, E["iris"] / r)); a_p = a_i * 0.36
+        bm = bmesh.new(); segs = 28; rings = []
+        angs = [0.0, a_p * 0.5, a_p, a_p + 0.012, (a_p + a_i) * 0.5, a_i - 0.03, a_i, a_i + 0.035] + [a_i + 0.035 + (math.pi * 0.62 - a_i - 0.035) * k / 6 for k in range(1, 7)]
+        top = bm.verts.new((0, -r, 0))
+        for a in angs[1:]:
+            rings.append([bm.verts.new((r * math.sin(a) * math.cos(2 * math.pi * k / segs), -r * math.cos(a), r * math.sin(a) * math.sin(2 * math.pi * k / segs))) for k in range(segs)])
+        def mat_of(a): return 1 if a <= a_p + 1e-6 else (2 if a <= a_i - 0.03 + 1e-6 else (3 if a <= a_i + 0.035 + 1e-6 else 0))
+        for k in range(segs):
+            f = bm.faces.new((top, rings[0][(k + 1) % segs], rings[0][k])); f.material_index = 1; f.smooth = True
+        for j in range(len(rings) - 1):
+            for k in range(segs):
+                f = bm.faces.new((rings[j][k], rings[j][(k + 1) % segs], rings[j + 1][(k + 1) % segs], rings[j + 1][k])); f.material_index = mat_of(angs[j + 2]); f.smooth = True
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        me = bpy.data.meshes.new("eye_" + sd); bm.to_mesh(me); bm.free()
+        o = link(me, "eye_" + sd, [m_white, m_pupil, m_iris, m_limb]); o.location = E["c"]
+    # подложка: уплощённые полуэллипсоиды за уголками глаз (слёзное мясцо и склера в тени)
+    bm = bmesh.new()
+    for sd, E in EP.items():
+        C = E["c"] + Vector((0, 0.002, 0)); rx = E["w"] * 0.5; ry = E["r"] * 0.42; rz = E["r"] * 0.8; rows = []
+        for i in range(7):
+            v = -math.pi / 2 + math.pi * i / 6
+            rows.append([bm.verts.new((C.x + rx * math.cos(v) * math.cos(math.pi * k / 10), C.y - ry * math.cos(v) * math.sin(math.pi * k / 10), C.z + rz * math.sin(v))) for k in range(11)])
+        for i in range(6):
+            for k in range(10): bm.faces.new((rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if sum(f.normal.y for f in bm.faces) > 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("eye_bg"); bm.to_mesh(me); bm.free(); link(me, "eye_bg", [m_bg])
+
+def build_mouth(F):
+    """Полость рта, верхние зубы (неподвижны), нижние зубы и язык (двигаются с челюстью — форма «jaw»)."""
+    P = F.P; xa, xb = float(P[78, 0]), float(P[308, 0]); xm = 0.5 * (xa + xb); hw = 0.5 * abs(xb - xa)
+    yl = max(float(P[13, 1]), float(P[14, 1])) + 0.0025; zl = 0.5 * (float(P[13, 2]) + float(P[14, 2]))
+    dyc = max(0.008, 0.5 * (float(P[78, 1]) + float(P[308, 1])) - (yl - 0.0025) + 0.003)     # уголки рта глубже середины: полость и зубы идут дугой
+    m_cav = material("mouth_dark", (0.10, 0.03, 0.03), 0.9); m_teeth = material("teeth", (0.88, 0.86, 0.80), 0.3); m_tongue = material("tongue", (0.62, 0.30, 0.30), 0.6)
+    bm = bmesh.new(); jawv = []
+    # полость: задняя половина эллипсоида, нормали внутрь (к зрителю)
+    rows = []
+    for i in range(9):
+        v = -math.pi / 2 + math.pi * i / 8
+        rows.append([bm.verts.new((xm + hw * 0.96 * math.cos(v) * math.cos(math.pi * k / 12), yl + 0.0035 + dyc * (math.cos(v) * math.cos(math.pi * k / 12)) ** 2 + 0.034 * math.cos(v) * math.sin(math.pi * k / 12), zl - 0.004 + 0.014 * math.sin(v))) for k in range(13)])
+    for i in range(8):
+        for k in range(12):
+            f = bm.faces.new((rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1])); f.material_index = 0
+    for i in range(4):                                    # нижняя половина полости опускается с челюстью
+        jawv += rows[i]
+    def arch(t): return xm + t * hw * 0.84, yl + 0.0005 + dyc * t * t
+    def teeth(z_top, z_bot, moving, thick=0.0022):
+        n = 14; fr = []; bk = []
+        for i in range(n + 1):
+            t = -1.0 + 2.0 * i / n; x, y = arch(t); k = 1.0 - 0.35 * abs(t) ** 2
+            zt, zb = z_top, z_top + (z_bot - z_top) * k
+            fr.append((bm.verts.new((x, y, zt)), bm.verts.new((x, y, zb)))); bk.append((bm.verts.new((x, y + thick, zt)), bm.verts.new((x, y + thick, zb))))
+        for i in range(n):
+            for quad in ((fr[i][0], fr[i][1], fr[i + 1][1], fr[i + 1][0]), (fr[i][1], bk[i][1], bk[i + 1][1], fr[i + 1][1]), (bk[i][0], bk[i + 1][0], bk[i + 1][1], bk[i][1])):
+                f = bm.faces.new(quad); f.material_index = 1
+        if moving:
+            for a, b in fr + bk: jawv.extend([a, b])
+    teeth(zl + 0.0075, zl - 0.0042, False)               # верхние: кромка чуть ниже линии смыкания губ
+    teeth(zl - 0.0110, zl + 0.0002, True)                # нижние
+    # язык
+    trows = []
+    for i in range(6):
+        v = -math.pi / 2 + math.pi * i / 5
+        trows.append([bm.verts.new((xm + hw * 0.62 * math.cos(v) * math.cos(2 * math.pi * k / 12), yl + 0.019 + 0.017 * math.cos(v) * math.sin(2 * math.pi * k / 12), zl - 0.0085 + 0.0045 * math.sin(v))) for k in range(12)])
+    for i in range(5):
+        for k in range(12):
+            f = bm.faces.new((trows[i][k], trows[i][(k + 1) % 12], trows[i + 1][(k + 1) % 12], trows[i + 1][k])); f.material_index = 2
+    for row in trows: jawv += row
+    faces_t = [f for f in bm.faces if f.material_index != 0]
+    bmesh.ops.recalc_face_normals(bm, faces=faces_t)
+    bm.verts.index_update(); jset = set(v.index for v in jawv)
+    me = bpy.data.meshes.new("mouth_in"); bm.to_mesh(me); bm.free()
+    o = link(me, "mouth_in", [m_cav, m_teeth, m_tongue])
+    o.shape_key_add(name="Basis"); kj = o.shape_key_add(name="jaw")
+    for v in me.vertices:
+        if v.index in jset: kj.data[v.index].co = jaw_move(v.co.copy(), 1.0)
+    return o
 
 HELMET_PROF = [(-0.012, 0.118), (0.008, 0.122), (0.034, 0.120), (0.062, 0.113), (0.088, 0.101), (0.109, 0.080), (0.122, 0.051), (0.128, 0.020), (0.129, 0.0)]   # как в body.py: helmet()
 def clip_to_helmet(obj, clearance=0.008):
@@ -114,6 +303,31 @@ def clip_to_helmet(obj, clearance=0.008):
             q.z = hh; v.co = mx @ q + c; n += 1
     return n
 
+def render_anim(pid, fo):
+    """Проверочный лист мимики: спокойное лицо, моргание, открытый рот, взгляд в сторону."""
+    from PIL import Image
+    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 40; sc.cycles.device = 'CPU'; sc.render.resolution_x = 760; sc.render.resolution_y = 900
+    w = bpy.data.worlds.new("w"); w.use_nodes = True; sc.world = w; w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.45, 0.48, 0.52, 1.0)
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.lens = 85
+    extra = [cam]
+    for nm, loc, e in (("k", (-0.5, -0.9, 0.45), 30), ("f", (0.7, -0.8, 0.0), 14), ("r", (0.0, 0.6, 0.5), 12)):
+        l = bpy.data.lights.new(nm, 'AREA'); l.energy = e; l.size = 0.6; lo = bpy.data.objects.new(nm, l); sc.collection.objects.link(lo); lo.location = loc
+        lo.rotation_euler = (Vector((0, 0, -0.03)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); extra.append(lo)
+    kb = fo.data.shape_keys.key_blocks; mo = bpy.data.objects["mouth_in"].data.shape_keys.key_blocks; eyes = [bpy.data.objects["eye_L"], bpy.data.objects["eye_R"]]
+    tiles = []
+    for nm, pos, blink, jaw, yaw in (("спокойно", (0.0, -0.78, -0.02), 0, 0, 0), ("моргание", (0.0, -0.78, -0.02), 1, 0, 0), ("рот", (0.0, -0.78, -0.02), 0, 0.7, 0), ("взгляд", (0.28, -0.72, -0.02), 0, 0.3, 0.32)):
+        kb["blink"].value = blink; kb["jaw"].value = jaw; mo["jaw"].value = jaw
+        for e in eyes: e.rotation_euler = (0, 0, yaw)
+        cam.location = pos; cam.rotation_euler = (Vector((0, 0, -0.035)) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
+        fp = os.path.join(H.ROOT, "shots/faces/_anim_%s_%d.png" % (pid, len(tiles))); sc.render.filepath = fp; bpy.ops.render.render(write_still=True); tiles.append(fp)
+    kb["blink"].value = 0; kb["jaw"].value = 0; mo["jaw"].value = 0
+    for e in eyes: e.rotation_euler = (0, 0, 0)
+    for o in extra: bpy.data.objects.remove(o)
+    ims = [Image.open(t) for t in tiles]; sheet = Image.new("RGB", (760 * 4, 900))
+    for i, im in enumerate(ims): sheet.paste(im, (760 * i, 0))
+    sheet.save(os.path.join(H.ROOT, "shots/faces/anim_%s.png" % pid))
+    for t in tiles: os.remove(t)
+
 def make_game(pid, data):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     rnd = random.Random(sum(ord(c) for c in pid)); p = PEOPLE[pid]
@@ -122,13 +336,17 @@ def make_game(pid, data):
     m_face = material("face", F.skin, 0.6, img); m_skin = material("skin", F.skin, 0.6)
     m_scalp = material("scalp", tuple(0.55 * a + 0.45 * b for a, b in zip(p["hc"], F.skin)) if p["hair"] in ("buzz", "receding", "crew") else p["hc"], 0.8)
     m_hair = material("hair", p["hc"], 0.55)
-    H.build_face(F, m_face, B); H.build_skull(B, m_skin, m_scalp, p["hair"], m_face); H.build_ears(B, m_skin)
+    EP = eye_params(F)
+    fo = H.build_face(F, m_face, B, open_holes=True); animate_face(fo, F, EP)
+    build_eyes(F, EP, material("eye_white", (0.78, 0.76, 0.74), 0.3), material("eye_bg", (0.62, 0.45, 0.42), 0.6)); build_mouth(F)
+    H.build_skull(B, m_skin, m_scalp, p["hair"], m_face); H.build_ears(B, m_skin)
     build_neck(B, m_skin); hair_shell(B, p["hair"], m_hair)
     if p.get("beard"): beard_shell(F, p["beard"])
     if p["hair"] in ("bob", "long_wavy"): hair_ribbons(B, p["hair"], m_hair, rnd)
     if pid != "chepeleva":   # все, кто в каске, — волосы строго под ней
         for o in bpy.data.objects:
             if o.type == 'MESH' and o.name in ("hair_shell", "hair_ribbons"): print("   волосы прижаты к каске:", o.name, clip_to_helmet(o), "вершин")
+    if "--render" in sys.argv: render_anim(pid, fo)
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, pid + ".glb"), export_format='GLB', export_apply=True, export_yup=True)
     tris = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH')

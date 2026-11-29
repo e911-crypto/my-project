@@ -117,6 +117,7 @@ func _ready() -> void:
 	if args.has("hampose"):   # отладка: поза Свинёнка для крупного плана
 		var hp = warehouse.get_node_or_null("Hamster")
 		if hp: hp.call_deferred("debug_pose", str(args.hampose))
+	if args.has("face"): Warehouse.Worker.face_test = str(args.face)   # отладка мимики: --face=blink|talk|look
 	if args.has("lineup"):   # отладка: ряд сотрудников для осмотра фигур (--lineup=x,z)
 		var lp: PackedStringArray = str(args.lineup).split(",")
 		var lx := float(lp[0]); var lz := float(lp[1]); var li := 0

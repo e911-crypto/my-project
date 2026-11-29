@@ -134,6 +134,10 @@ static func head_id(p: Dictionary) -> String:
 
 ## Масштаб головы (вместе с каской): по просьбе заказчика у Еркабаева и Жахиной голова крупнее
 const HEAD_SCALE := {"Еркабаев": 1.26, "Жахина": 1.26}
+## Кто сейчас говорит: короткое имя → момент времени (мс), до которого у фигуры двигается рот (ставится при появлении реплики в журнале)
+static var talk_until := {}
+static func say(who: String, text: String) -> void:
+	talk_until[who] = Time.get_ticks_msec() + int(clampf(1200.0 + 70.0 * text.length(), 1500.0, 6000.0))
 const HEAD_DROP := {"Еркабаев": 0.048, "Жахина": 0.042}   # на сколько метров опущена голова (шея короче)
 static func head_drop(p: Dictionary) -> float:
 	var nm: String = str(p.get("name", ""))
