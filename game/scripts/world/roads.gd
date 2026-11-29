@@ -413,28 +413,72 @@ func _on_other_road(x: float, z: float, e: Dictionary) -> bool:
 			if P.distance_to(Geometry2D.get_closest_point_to_segment(P, a, b)) < o.w / 2.0 + 1.5: return true
 	return false
 
-## Предохранительный вал вдоль бровки в карьере (MultiMesh — одна отрисовка)
+## Предохранительный вал вдоль бровки в карьере — сплошная отсыпка трапецеидального сечения (высота ≈1,4 м —
+## не менее половины диаметра колеса самосвала), повторяет рельеф; разрывы только на примыканиях дорог и площадках.
+var _berm_mat: StandardMaterial3D
 func _berms(e: Dictionary, T) -> void:
-	var xf := []
+	# осевая линия дороги с шагом 2 м
 	var pts: Array = e.pts
+	var C: Array = []
 	for i in range(1, pts.size()):
 		var p: Vector3 = pts[i - 1]; var q: Vector3 = pts[i]
-		var L := Vector2(q.x - p.x, q.z - p.z).length(); var d := Vector2(q.x - p.x, q.z - p.z) / L
-		var s := 0.0
-		while s < L:
-			var c := p.lerp(q, s / L)
-			for sd in [-1.0, 1.0]:
-				var x: float = c.x - d.y * (e.w / 2.0 + 1.4) * sd; var z: float = c.z + d.x * (e.w / 2.0 + 1.4) * sd
-				if T.zone_at(x, z) == 1 and T.height_at(x, z) < c.y + 1.0 and not _on_other_road(x, z, e):
-					xf.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(1.0, 0.8 + randf() * 0.5, 1.0)), Vector3(x, T.height_at(x, z) + 0.3, z)))
-			s += 3.2
-	if xf.is_empty(): return
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
-	var cm := CylinderMesh.new(); cm.top_radius = 0.5; cm.bottom_radius = 1.6; cm.height = 1.4; cm.radial_segments = 6; cm.rings = 1
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.55, 0.45, 0.36); m.roughness = 1.0
-	cm.material = m; mm.mesh = cm; mm.instance_count = xf.size()
-	for i in xf.size(): mm.set_instance_transform(i, xf[i])
-	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; add_child(mmi)
+		var L := Vector2(q.x - p.x, q.z - p.z).length()
+		var n := maxi(1, int(L / 2.0))
+		for k in n: C.append(p.lerp(q, float(k) / n))
+	C.append(pts[pts.size() - 1])
+	if C.size() < 3: return
+	var nz := FastNoiseLite.new(); nz.frequency = 0.11; nz.seed = 5
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(0)
+	var any := false
+	var off: float = e.w / 2.0 + 1.9
+	for sd in [-1.0, 1.0]:
+		var run: Array = []      # подряд идущие допустимые сечения: [ось вала, поперечное направление, расстояние вдоль]
+		var dist := 0.0
+		for k in C.size():
+			var a: Vector3 = C[maxi(k - 1, 0)]; var b: Vector3 = C[mini(k + 1, C.size() - 1)]
+			var t := Vector2(b.x - a.x, b.z - a.z).normalized()
+			var nrm: Vector2 = Vector2(-t.y, t.x) * float(sd)
+			var c: Vector3 = C[k]
+			if k > 0: dist += Vector2(c.x - C[k - 1].x, c.z - C[k - 1].z).length()
+			var x: float = c.x + nrm.x * off; var z: float = c.z + nrm.y * off
+			var ok: bool = T.zone_at(x, z) == 1 and T.height_at(x, z) < c.y + 1.0 and not _on_other_road(x, z, e)
+			if ok: run.append([Vector2(x, z), nrm, dist])
+			if (not ok or k == C.size() - 1) and not run.is_empty():
+				if run.size() >= 3: _berm_strip(st, run, T, nz); any = true
+				run = []
+	if not any: return
+	st.index(); st.generate_normals()
+	if _berm_mat == null:
+		_berm_mat = StandardMaterial3D.new(); _berm_mat.albedo_color = Color(0.55, 0.45, 0.36); _berm_mat.roughness = 1.0
+		var n2 := FastNoiseLite.new(); n2.noise_type = FastNoiseLite.TYPE_CELLULAR; n2.frequency = 0.09; n2.fractal_octaves = 3
+		var tx := NoiseTexture2D.new(); tx.noise = n2; tx.seamless = true; tx.width = 256; tx.height = 256
+		var g := Gradient.new(); g.set_color(0, Color(0.7, 0.7, 0.7)); g.set_color(1, Color(1.15, 1.15, 1.15)); tx.color_ramp = g
+		_berm_mat.albedo_texture = tx; _berm_mat.uv1_triplanar = true; _berm_mat.uv1_scale = Vector3(0.35, 0.35, 0.35)   # базовый цвет + зернистость породы
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = _berm_mat; add_child(mi)
+
+## Один непрерывный участок вала: сечение из 5 точек (подошва — откос — гребень — откос — подошва), концы сходят на нет
+func _berm_strip(st: SurfaceTool, run: Array, T, nz: FastNoiseLite) -> void:
+	var rings: Array = []
+	for k in run.size():
+		var ax: Vector2 = run[k][0]; var nrm: Vector2 = run[k][1]
+		var edge := minf(1.0, minf(k, run.size() - 1 - k) / 2.0)                    # плавное понижение к концам участка
+		var h := (1.4 + nz.get_noise_2d(ax.x, ax.y) * 0.3) * (0.15 + 0.85 * edge)
+		var wob := nz.get_noise_2d(ax.y * 1.7, ax.x * 1.7) * 0.25                   # гребень слегка «гуляет»
+		var ring: Array = []
+		for pr in [[-1.7, 0.0], [-0.75, 0.82], [wob, 1.0], [0.75, 0.82], [1.7, 0.0]]:
+			var q: Vector2 = ax + nrm * float(pr[0])
+			var base_y: float = T.height_at(q.x, q.y)
+			var crest_y: float = T.height_at(ax.x, ax.y)
+			var y: float = (base_y - 0.15) if float(pr[1]) == 0.0 else maxf(base_y, crest_y) + h * float(pr[1])
+			ring.append(Vector3(q.x, y, q.y))
+		rings.append(ring)
+	for k in range(1, rings.size()):
+		var A: Array = rings[k - 1]; var B: Array = rings[k]
+		for j in 4:
+			var a0: Vector3 = A[j]; var a1: Vector3 = A[j + 1]; var b0: Vector3 = B[j]; var b1: Vector3 = B[j + 1]
+			var flip: bool = (b0 - a0).cross(a1 - a0).y < 0.0          # нормаль наружу (вверх) независимо от стороны дороги
+			for tri in ([[a0, b0, a1], [a1, b0, b1]] if not flip else [[a0, a1, b0], [a1, b1, b0]]):
+				for v in tri: st.add_vertex(v)
 
 func _road_texture() -> Texture2D:
 	var S := 256
