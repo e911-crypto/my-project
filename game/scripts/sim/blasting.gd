@@ -27,6 +27,7 @@ func _vol(F: Dictionary) -> float: return F.pile.max_t / 2.6   # объём бл
 
 func run(F: Dictionary, quick: bool) -> void:
 	active = {"face": F, "stage": "Бурение и заряжание", "docs": {}}
+	print("БВР: старт ", F.name, " ", G.format_time())
 	var master := G.staff.on_duty("Горный мастер"); var boss := G.staff.by_position("Мастер взрывных работ", "day")
 	var vol := _vol(F); var holes := int(vol / 7.0 / 7.0 / 13.5) + 1
 	var plan: Dictionary = G.docs.create("blast_plan", {"unit": F.name, "responsible": _r(boss),
@@ -70,7 +71,7 @@ func run(F: Dictionary, quick: bool) -> void:
 	var jl: Dictionary = G.docs.create("blast_notify_log", {"unit": F.name, "links": [permit.no], "columns": ["Время", "Событие"]})
 	active.docs.log = jl.no
 	_say(jl, "Радио", "Внимание всем! Через 30 минут массовый взрыв на %s. Технике покинуть опасную зону (%d м)." % [F.name, int(R_DANGER)])
-	active.stage = "Эвакуация техники"
+	active.stage = "Эвакуация техники"; print("БВР: эвакуация ", G.format_time())
 	var center: Vector3 = F.pile.global_position
 	_evacuate(center, true)
 	var ex = F.ex
@@ -90,7 +91,7 @@ func run(F: Dictionary, quick: bool) -> void:
 	await _wait_min(0.5 if instant else 5.0)
 	_say(jl, "Сигнал", "БОЕВОЙ сигнал (2 продолжительных). Взрыв!")
 	_show_sign(center, "⚠ БОЕВОЙ СИГНАЛ — ВЗРЫВ")
-	active.stage = "Взрыв"
+	active.stage = "Взрыв"; print("БВР: взрыв ", G.format_time())
 	await _explode(F, holes)
 	active.stage = "Выдержка, проветривание"
 	await _wait_min(30.0)
