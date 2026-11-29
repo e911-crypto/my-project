@@ -142,6 +142,8 @@ func _render() -> void:
 			if w.shifts: t += w.shifts.render()
 			if w.get("transport"): t += w.transport.render()
 			if w.get("payroll"): t += w.payroll.render()
+			var hmk = w.warehouse.get_node_or_null("Hamster") if w.get("warehouse") else null
+			if hmk: t += "\n" + hmk.status() + "\n"
 		"tb":
 			t = w.safety.render() if w.get("safety") else ""
 		"dev":

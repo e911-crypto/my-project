@@ -29,6 +29,7 @@ func setup(inventory: Inventory) -> void:
 	origin = _gy(origin); bay = _gy(bay); waste_pos = _gy(waste_pos)
 	_build_shed()
 	_build_rmu()
+	var hm := Hamster.new(); hm.name = "Hamster"; add_child(hm); hm.position = _gy(Vector3(149.0, 0, 105.6)) + Vector3(0, 0.2, 0); hm.rotation.y = PI   # угол РМУ у дальней стены, лицом в помещение   # хомяк Свинёнок в кабинете механиков
 	_build_waste()
 	inv.changed.connect(func(): _dirty = true)
 
@@ -209,7 +210,8 @@ class Worker extends Node3D:
 			var bw: float = p.get("build", 1.0)   # телосложение
 			k.box(cloth, Vector3(0.34 * bw, 0.56, 0.21 * bw), Vector3(0, 0.3, 0)); k.box(vm, Vector3(0.37 * bw, 0.44, 0.23 * bw), Vector3(0, 0.32, 0))
 			k.box(cloth, Vector3(0.38 * bw, 0.22, 0.24 * bw), Vector3(0, 0.06, 0))
-			k.box(M.white, Vector3(0.38 * bw, 0.04, 0.24 * bw + 0.01), Vector3(0, 0.22, 0)); k.box(M.white, Vector3(0.38 * bw, 0.04, 0.24 * bw + 0.01), Vector3(0, 0.37, 0))
+			if p.get("dept", "") != "accounting":   # у офисной одежды нет светоотражающих полос
+				k.box(M.white, Vector3(0.38 * bw, 0.04, 0.24 * bw + 0.01), Vector3(0, 0.22, 0)); k.box(M.white, Vector3(0.38 * bw, 0.04, 0.24 * bw + 0.01), Vector3(0, 0.37, 0))
 			k.cyl(skin, 0.045, 0.05, 0.08, Vector3(0, 0.62, 0)); k.sphere(skin, 0.105, Vector3(0, 0.75, 0), Vector3(0.92, 1.08, 1.0))
 			k.sphere(hair2, 0.114, Vector3(0, 0.79, -0.015)); k.sphere(hair2, 0.07, Vector3(0, 0.7, -0.12), Vector3(0.9, 1.5, 0.8))
 		elif fem:   # женская фигура: стройнее, поварская форма с фартуком, косынка, причёска

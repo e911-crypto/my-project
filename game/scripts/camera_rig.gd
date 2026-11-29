@@ -60,7 +60,7 @@ func _apply() -> void:
 	var off := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * dist
 	var p := _smooth_target + off
 	if terrain:
-		var gy: float = terrain.height_at(p.x, p.z) + 3.0
+		var gy: float = terrain.height_at(p.x, p.z) + clampf(dist * 0.3, 0.4, 3.0)   # вблизи камеру можно опустить ниже
 		if p.y < gy: p.y = gy
 	cam.global_position = p
 	cam.look_at(_smooth_target, Vector3.UP)
