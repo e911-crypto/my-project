@@ -310,7 +310,7 @@ class Worker extends Node3D:
 				var m: StandardMaterial3D = (src as StandardMaterial3D).duplicate(); var nm: String = String(src.resource_name)
 				m.metallic = 0.0; m.metallic_specular = 0.35; m.roughness = 0.85; m.albedo_texture = null
 				match nm:
-					"m_main": m.albedo_color = (Color(0.10, 0.40, 0.27) if kind == "itr" else (Color(0.12, 0.22, 0.58) if kind == "work" else vest))
+					"m_main": m.albedo_color = (Color(0.14, 0.52, 0.34) if kind == "itr" else (Color(0.15, 0.30, 0.72) if kind == "work" else vest))
 					"m_zone": m.albedo_color = (Color(0.96, 0.76, 0.05) if kind == "itr" else (Color(0.98, 0.42, 0.03) if kind == "work" else vest))
 					"m_reflect": m.albedo_color = Color(0.84, 0.85, 0.86); m.metallic = 0.2
 					"m_skin": m.albedo_color = skin_c
