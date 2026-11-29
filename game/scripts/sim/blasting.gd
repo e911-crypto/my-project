@@ -75,10 +75,11 @@ func run(F: Dictionary, quick: bool) -> void:
 	var center: Vector3 = F.pile.global_position
 	_evacuate(center, true)
 	var ex = F.ex
-	if ex: ex.set("blast_hold", true); await _move_ex(ex, -F.f * (25.0 if instant else 70.0))
+	if ex: ex.set("blast_hold", true)
+	if ex and not instant: await _move_ex(ex, -F.f * 70.0)
 	# ожидание освобождения опасной зоны
 	var waited := 0.0
-	while (_in_zone(center).size() > 0 or _rigs_in_zone(center)) and waited < (2.0 if instant else 40.0):
+	while not instant and (_in_zone(center).size() > 0 or _rigs_in_zone(center)) and waited < 40.0:
 		await _wait_min(1.0); waited += 1.0
 	var left := _in_zone(center)
 	if left.size() > 0 and not instant:
@@ -88,7 +89,7 @@ func run(F: Dictionary, quick: bool) -> void:
 	G.docs.sign(ev, master, "Горный мастер"); active.docs.evac = ev.no
 	_say(jl, "Сигнал", "ПРЕДУПРЕДИТЕЛЬНЫЙ сигнал (1 продолжительный). Посты оцепления выставлены.")
 	_show_sign(center, "⚠ ПРЕДУПРЕДИТЕЛЬНЫЙ СИГНАЛ")
-	await _wait_min(0.5 if instant else 5.0)
+	await _wait_min(0.02 if instant else 5.0)
 	_say(jl, "Сигнал", "БОЕВОЙ сигнал (2 продолжительных). Взрыв!")
 	_show_sign(center, "⚠ БОЕВОЙ СИГНАЛ — ВЗРЫВ")
 	active.stage = "Взрыв"; print("БВР: взрыв ", G.format_time())
