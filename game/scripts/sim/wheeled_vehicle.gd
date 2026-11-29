@@ -324,6 +324,7 @@ func _check_traffic(dt: float):
 		wait_reason = "Пропускает пешехода"
 	if stop_at != null and stop_at < 1.0 and absf(v) < 0.1: blocked_time += dt
 	else: blocked_time = 0.0
+	if blocked_time > 1.0 and blocker is AuxVehicle and not blocker.is_mining(): blocker.give_way(self)   # лёгкая машина уступает дорогу технологическому транспорту
 	if blocked_time > 40.0 and stop_at != null: ghost_t = 4.0; blocked_time = 0.0
 	if ghost_t > 0.0:
 		ghost_t -= dt

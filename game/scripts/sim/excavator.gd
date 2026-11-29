@@ -30,6 +30,7 @@ var bucket_load: MeshInstance3D
 var cyls: Array = []
 var working := false
 var vhms_hold := false
+var vhms_soon := false   # к экскаватору едет инженер для съёма VHMS — новые самосвалы не направляются
 var blast_hold := false
 
 func speed() -> float: return 0.0

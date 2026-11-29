@@ -79,7 +79,8 @@ func start_round() -> void:
 func _visit(v, car) -> void:
 	var b: Basis = v.global_transform.basis; var p: Vector3 = v.global_position
 	# подъезд на УАЗ «Фермер» к машине (стоянка сбоку на безопасном расстоянии)
-	var stop: Vector3 = (Vector3(p.x + 4.0, 0, p.z - 14.0) if v.get("at_park") else p + b.x * -11.0 + b.z * 4.0)   # у линии готовности — в проезде за рядом машин (подъезд не пересекает ряд)
+	var stop: Vector3 = (Vector3(p.x + 4.0, 0, p.z - 14.0) if v.get("at_park") else _ex_stop(v))   # у линии готовности — в проезде за рядом машин (подъезд не пересекает ряд)
+	if v.kind == "excavator": v.set("vhms_soon", true)   # диспетчер перестаёт направлять самосвалы в этот забой
 	if car:
 		car.status_text = "Съём VHMS: следует к №%s" % v.number
 		worker.visible = false
@@ -113,6 +114,7 @@ func _visit(v, car) -> void:
 	await tw2.finished
 	rows.append(_row(v, mb, sec))
 	v.set("vhms_hold", false)
+	if v.kind == "excavator": v.set("vhms_soon", false)
 	await worker.walk_to(car.global_position + car.global_transform.basis.x * 1.4 if car else stop)
 
 func _row(v, mb: float, sec: float) -> Array:
@@ -130,3 +132,19 @@ func _row(v, mb: float, sec: float) -> Array:
 	return [v.number, v.model_name, "%.0f" % v.engine_hours, "%.1f" % mb, "%d мин" % int(sec / 60.0), ", ".join(codes) if codes else "нет", plm, rem]
 
 func to_dict() -> Dictionary: return {"done": done}
+
+## Место стоянки УАЗ у экскаватора: сбоку или сзади, в стороне от места погрузки, кармана ожидания и петли разворота самосвалов
+func _ex_stop(v) -> Vector3:
+	var p: Vector3 = v.global_position
+	var F = v.get("face")
+	if not (F is Dictionary) or not F.has("spot"): return p + v.global_transform.basis.x * -11.0 + v.global_transform.basis.z * 4.0
+	var keep: Array = [F.spot, F.wait_pt, F.exit_pt] + F.uturn + F.wait_route
+	var to_spot := Vector3(F.spot.x - p.x, 0, F.spot.z - p.z).normalized()
+	var best := p - to_spot * 12.0; var best_d := -1.0
+	for ang in [PI, PI * 0.75, -PI * 0.75, PI / 2.0, -PI / 2.0]:
+		var c: Vector3 = p + to_spot.rotated(Vector3.UP, ang) * 12.0
+		if absf(G.world.terrain.height_at(c.x, c.z) - p.y) > 1.5: continue   # не на навале и не под уступом
+		var dmin := 1e9
+		for k in keep: dmin = minf(dmin, Vector2(k.x - c.x, k.z - c.z).length())
+		if dmin > best_d: best_d = dmin; best = c
+	return best

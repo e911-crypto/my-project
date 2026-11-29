@@ -180,7 +180,86 @@ func follow(pts: Array, reverse := false, vmax := 6.0) -> void:
 	_pts = pts; _i = 0; rev = reverse; _vmax = vmax; moving = true; parked = false; _t_move = 0.0
 	await arrived
 
+## Правило «уступи дорогу»: лёгкая машина отъезжает в сторону с пути технологического транспорта и ждёт, пока он пройдёт
+var _yield_pt = null
+var _yield_to = null
+var _yield_t := 0.0
+var _yield_wait := false
+var _yield_clear := 0.0
+func give_way(to) -> bool:
+	if _yield_pt != null or trailer != null: return false
+	var tz: Vector3 = to.global_transform.basis.z
+	var h := Vector2(tz.x, tz.z).normalized() * (-1.0 if to.get("reverse") else 1.0); var n := Vector2(-h.y, h.x)
+	var tp2 := Vector2(to.global_position.x, to.global_position.z)
+	var rel := Vector2(global_position.x, global_position.z) - tp2
+	var side := 1.0 if rel.dot(n) >= 0.0 else -1.0
+	var T: Terrain = G.world.terrain
+	for cand in [[side, 14.0], [-side, 14.0], [side, 20.0], [-side, 20.0]]:
+		var c: Vector2 = tp2 + h * (rel.dot(h) + 6.0) + n * float(cand[0]) * float(cand[1])
+		if absf(T.height_at(c.x, c.y) - global_position.y) > 1.5: continue   # не на навал и не под уступ
+		_yield_pt = Vector3(c.x, 0, c.y); _yield_to = to; _yield_t = 0.0; _yield_wait = false
+		status_text = "Уступает дорогу №%s" % to.number
+		return true
+	return false
+
+func _do_yield(dt: float) -> void:
+	_yield_t += dt
+	var p := global_position; var p2 := Vector2(p.x, p.z)
+	if not _yield_wait:
+		var t2 := Vector2(_yield_pt.x, _yield_pt.z) - p2
+		if t2.length() < 3.0 or _yield_t > 25.0: _yield_wait = true; v_cur = 0.0; return
+		var f := fwd(); var h := Vector2(f.x, f.z).normalized()
+		var alpha := wrapf(atan2(t2.x, t2.y) - atan2(h.x, h.y), -PI, PI)
+		var back := absf(alpha) > PI * 0.6          # точка сзади — сдаёт задним ходом
+		if back: alpha = wrapf(alpha + PI, -PI, PI)
+		var st := clampf(atan2(2.0 * wheelbase * sin(alpha), maxf(1.0, t2.length())), -0.6, 0.6) * (-1.0 if back else 1.0)
+		_steer = move_toward(_steer, st, dt * 1.5)
+		v_cur = move_toward(v_cur, 3.0, dt * 1.5)
+		var sgn := -1.0 if back else 1.0
+		var yaw := atan2(f.x, f.z) + sgn * v_cur / wheelbase * tan(_steer) * dt
+		_pose(p + Vector3(sin(yaw), 0, cos(yaw)) * sgn * v_cur * dt, yaw)
+	else:
+		v_cur = 0.0
+		# ждём в стороне, пока вся горная техника рядом не разъедется, и только потом спокойно проезжаем
+		var clear := true
+		for o in G.world.vehicles:
+			if o == self or not is_instance_valid(o) or not _is_mining_unit(o) or not _unit_moving(o): continue
+			if o.global_position.distance_to(p) < 30.0: clear = false; break
+		_yield_clear = (_yield_clear + dt) if clear else 0.0
+		if _yield_clear > 5.0 or _yield_t > 300.0: _yield_pt = null; _yield_to = null; _yield_clear = 0.0
+
+## В карьере главная техника — горное оборудование (экскаваторы, самосвалы, бульдозеры, погрузчики, грейдеры, буровые станки).
+## Служебный и вспомогательный транспорт (УАЗ, пикапы, автобусы, ПРМ) в карьере всегда уступает ему дорогу.
+const MINING_KINDS := ["haul", "excavator", "dozer", "loader", "grader", "drill"]
+func is_mining() -> bool: return kind in MINING_KINDS or self is DrillRig
+func in_pit() -> bool: return global_position.y < -4.0
+static func _is_mining_unit(o) -> bool:
+	if o is AuxVehicle: return o.is_mining()
+	return str(o.get("kind")) in MINING_KINDS
+static func _unit_moving(o) -> bool:
+	if o is AuxVehicle: return o.moving and absf(o.v_cur) > 0.2
+	return o.has_method("speed") and absf(o.speed()) > 0.3
+
+var _scan_t := 0.0
+## Горная техника идёт на нас (мы у неё на пути) — заранее съезжаем в сторону
+func _scan_mining() -> void:
+	var p2 := Vector2(global_position.x, global_position.z)
+	for o in G.world.vehicles:
+		if o == self or not is_instance_valid(o) or not _is_mining_unit(o) or not _unit_moving(o): continue
+		var oz: Vector3 = o.global_transform.basis.z
+		var oh := Vector2(oz.x, oz.z).normalized() * (-1.0 if o.get("reverse") or o.get("rev") else 1.0)
+		var rel := p2 - Vector2(o.global_position.x, o.global_position.z)
+		var along := rel.dot(oh)
+		if along < 0.0 or along > 38.0: continue
+		if absf(rel.x * oh.y - rel.y * oh.x) > (dims.x + o.dims.x) * 0.5 + 2.0: continue
+		if give_way(o): return
+
 func _physics_process(dt: float) -> void:
+	if _yield_pt != null: _do_yield(dt); return
+	if not is_mining() and not parked and trailer == null and in_pit():
+		_scan_t -= dt
+		if _scan_t <= 0.0: _scan_t = 0.4; _scan_mining()
+		if _yield_pt != null: return
 	if not moving: return
 	var p := global_position; var p2 := Vector2(p.x, p.z)
 	var f := fwd(); var h := Vector2(f.x, f.z).normalized() * (-1.0 if rev else 1.0)
@@ -195,6 +274,16 @@ func _physics_process(dt: float) -> void:
 		if acc >= Ld: break
 		tp = _pts[k]; acc += Vector2(_pts[k].x - _pts[k - 1].x, _pts[k].z - _pts[k - 1].z).length()
 	var t2 := Vector2(tp.x, tp.z) - p2
+	# объезд стоящей техники: цель смещается вбок от помехи, пока не поравняемся с ней
+	if _bypass != null and is_instance_valid(_bypass):
+		var brel := Vector2(_bypass.global_position.x, _bypass.global_position.z) - p2
+		var balong := brel.dot(h)
+		if brel.length() > 45.0 or balong < -((dims.z + _bypass.dims.z) * 0.5 + 2.0): _bypass = null
+		elif balong > 1.0:
+			var nrm := Vector2(-h.y, h.x)
+			var side := -1.0 if brel.dot(nrm) >= 0.0 else 1.0
+			t2 = brel + nrm * side * ((dims.x + _bypass.dims.x) * 0.5 + 1.8)
+	else: _bypass = null
 	var alpha := wrapf(atan2(t2.x, t2.y) - atan2(h.x, h.y), -PI, PI)
 	var st := clampf(atan2(2.0 * wheelbase * sin(alpha), maxf(1.0, t2.length())), -0.6, 0.6)
 	if absf(alpha) > PI / 2.0: st = signf(alpha) * 0.6
@@ -213,6 +302,15 @@ func _physics_process(dt: float) -> void:
 			var rel := Vector2(blocking.global_position.x, blocking.global_position.z) - p2
 			if absf(wrapf(atan2(t2.x, t2.y) - atan2(rel.x, rel.y), -PI, PI)) > 0.6: vg = 1.5
 		vt = minf(vt, vg)
+	# стоим за неподвижной помехой дольше 12 с — объезжаем её сбоку
+	# неподвижность помехи — по фактическому перемещению (застрявший в манёвре самосвал тоже «стоит»)
+	if blocking != _blk_ref or (blocking != null and blocking.global_position.distance_to(_blk_pos) > 1.5):
+		_blk_ref = blocking; _blk_t = 0.0
+		if blocking != null: _blk_pos = blocking.global_position
+	_blk_t = (_blk_t + dt) if (blocking != null and absf(v_cur) < 0.05) else 0.0
+	if blocking != null and not is_mining() and in_pit() and _is_mining_unit(blocking) and _unit_moving(blocking): give_way(blocking)
+	if _blk_t > 12.0: _bypass = blocking; _blk_t = 0.0
+	if _bypass != null: vt = minf(vt, 2.5)
 	v_cur = move_toward(v_cur, vt, dt * (1.2 if vt > v_cur else 2.5))
 	var s := v_cur * (-1.0 if rev else 1.0)
 	var yaw := atan2(f.x, f.z) + s / wheelbase * tan(_steer) * dt
@@ -239,10 +337,18 @@ func _pose(np: Vector3, yaw: float) -> void:
 
 var blocking = null   # машина, перед которой стоим
 var _t_near := 0.0
+var _blk_t := 0.0
+var _bypass = null    # стоящая машина, которую объезжаем
+var _blk_ref = null
+var _blk_pos := Vector3.ZERO
+func _is_static(o) -> bool:
+	if o is AuxVehicle: return not o.moving
+	var sp = o.get("linear_velocity")
+	return sp == null or (sp is Vector3 and sp.length() < 0.3)
 func _gap_ahead(h: Vector2) -> float:
 	var best := 1e9; var p2 := Vector2(global_position.x, global_position.z); blocking = null
 	for o in G.world.vehicles:
-		if o == self or not is_instance_valid(o) or (trailer and o == trailer) or o.get("parked") == true: continue   # стоящие на стоянке не мешают проезду и заезду на место
+		if o == self or o == _bypass or not is_instance_valid(o) or (trailer and o == trailer) or o.get("parked") == true: continue   # стоящие на стоянке не мешают проезду и заезду на место
 		var rel := Vector2(o.global_position.x, o.global_position.z) - p2
 		var along := rel.dot(h)
 		if along <= 0.0 or along > 40.0: continue
