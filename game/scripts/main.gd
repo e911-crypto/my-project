@@ -146,6 +146,9 @@ func _ready() -> void:
 	if args.has("payday"): payroll.call_deferred("pay_day")   # отладка: день зарплаты
 	if args.has("tbaudit"): safety.call_deferred("run", true)   # отладка: ускоренный четверговый обход ТБ
 	if args.has("invest"): development.call_deferred("buy", str(args.invest))   # отладка: покупка позиции каталога
+	if args.has("quick"): components.quick = float(args.quick); faults.supply_quick = float(args.quick)   # отладка: долгие сроки (поставки, капремонт) короче в N раз
+	if args.has("incident"): faults.incident_now = true
+	if args.has("wearout"): wear.call_deferred("debug_wearout")
 	if args.has("overhaul"): components.call_deferred("force", str(args.overhaul))   # отладка: агрегат на пределе ресурса
 	if args.has("blast"):   # отладка: ускоренная процедура БВР для забоя (EX1/EX2)
 		var bf: Dictionary = mining.faces.get(str(args.blast), {})

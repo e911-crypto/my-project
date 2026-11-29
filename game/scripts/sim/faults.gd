@@ -137,12 +137,15 @@ func _on_stage(v, f: Dictionary, w: Dictionary, s: Dictionary) -> void:
 		return
 	_breakdown(v, f, s)
 
+var supply_quick := 1.0      # отладка (--quick=N): сроки поставки запчастей короче в N раз
+var incident_now := false    # отладка (--incident): простой сразу считается длиннее суток — запускается расследование
 func _breakdown(v, f: Dictionary, s: Dictionary) -> void:
 	if cases.any(func(c): return c.unit == v.number and c.status != "Закрыт"): return
 	var c := {"n": _n, "unit": v.number, "model": v.model_name, "kind": v.kind, "fault": f.id, "name": f.name, "level": s.level, "symptom": s.symptom,
 		"t0": G.minutes, "t0s": G.format_time(), "place": "x %d, z %d, отм. %.0f м" % [v.global_position.x, v.global_position.z, v.global_position.y],
 		"hours": v.engine_hours, "status": "Неисправность зафиксирована", "docs": {}, "photos": [], "act3": false, "inc24": false, "supply_late": false, "eta": 0.0}
 	_n += 1; cases.append(c)
+	if incident_now: c.t0 -= 1441.0
 	v.fault = {"name": f.name, "engine_off": true}
 	if v.has_method("set_route") and v is WheeledVehicle: v.engine_force = 0.0
 	G.add_log("Диспетчер", "№%s остановлен: %s. Сообщено в РМУ" % [v.number, s.symptom], "bad")
@@ -219,7 +222,7 @@ func _purchase(c: Dictionary, key: String, q: float, mech: Dictionary) -> void:
 	G.add_log("Снабжение", "Закупка согласована, заказ %s у «%s», срок %d сут." % [zp.no, best.name, best.days], "info")
 	var plan_days: float = best.days
 	var real_days: float = plan_days + (randf_range(0.5, 2.0) if randf() < 0.15 else 0.0)   # иногда поставщик задерживает
-	c.eta = G.minutes + real_days * 1440.0
+	c.eta = G.minutes + real_days * 1440.0 / supply_quick
 	var warned := false
 	while G.minutes < c.eta:
 		if not warned and G.minutes > zp.m + plan_days * 1440.0:

@@ -33,6 +33,13 @@ func on_load(v, t: float, mat: String) -> void:
 	var abr := 1.5 if mat == "ore" else 1.0
 	w.liner["Днище"] -= t * 1.3e-5 * abr; w.liner["Борта"] -= t * 0.6e-5 * abr; w.liner["Козырёк"] -= t * 0.3e-5 * abr
 
+## Отладка (--wearout): изношенная шина у первого самосвала и зубья ковша у экскаваторов — замена на ближайшем часовом шаге
+func debug_wearout() -> void:
+	for n in trucks:
+		trucks[n].tires[0].tread = TREAD_MIN - 0.1; break
+	for v in G.world.vehicles:
+		if v is Excavator: v.health.bucket_teeth = 0.2
+
 func _on_hour(_d: Dictionary) -> void:
 	var cold: bool = G.world.env_ctrl and G.world.env_ctrl.temp < -20.0
 	for n in trucks:
