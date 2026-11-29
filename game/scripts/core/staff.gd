@@ -55,6 +55,8 @@ func _init() -> void:
 	for r in MECH_ROSTER:
 		if r[0] == "": vacancies.append({"position": r[1], "crew": r[2], "dept": "rmb"}); continue
 		_add(r[0], r[1], r[2], {"note": r[3]}, "rmb")
+		if r[0] in ["Казаев Глеб Андреевич", "Вохтомин Александр Павлович"]: people.back().merge({"beard": true, "look": "С бородой"}, true)
+		if r[0] == "Романько Андрей Геннадиевич": people.back().merge({"height_k": 1.15, "build": 1.35, "look": "Двухметровый, крупного телосложения"}, true)
 	# руководство и ИТР (дневной режим)
 	_add("Рахимов Талгат Куатович", "Руководитель проекта", "day", {}, "admin")
 	_add("Гузий Филипп Владиславович", "Начальник ГТУ", "day", {}, "pit")

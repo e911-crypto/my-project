@@ -231,6 +231,9 @@ class Worker extends Node3D:
 			k.sphere(skin, 0.115, Vector3(0, 0.76, 0), Vector3(0.95, 1.05, 1.0))
 			k.sphere(hm, 0.135, Vector3(0, 0.84, 0), Vector3(1.0, 0.72, 1.08))
 			k.box(hm, Vector3(0.22, 0.02, 0.1), Vector3(0, 0.79, 0.15))
+			if p.get("beard", false):   # борода
+				var bm := StandardMaterial3D.new(); bm.albedo_color = Color(0.2, 0.14, 0.1); bm.roughness = 0.95
+				k.sphere(bm, 0.095, Vector3(0, 0.69, 0.05), Vector3(1.0, 0.85, 0.75)); k.box(bm, Vector3(0.16, 0.025, 0.04), Vector3(0, 0.735, 0.105))
 		k.build(torso)
 		# руки: плечевой и локтевой шарниры
 		for sx in [-1.0, 1.0]:
@@ -250,6 +253,8 @@ class Worker extends Node3D:
 			legs.append(hip); shins.append(kn)
 		var nm := Label3D.new(); nm.text = "%s\n%s" % [G.staff.short(p), p.position]; nm.pixel_size = 0.003; nm.font_size = 48
 		nm.billboard = BaseMaterial3D.BILLBOARD_ENABLED; nm.position = Vector3(0, 2.15, 0); nm.outline_size = 6; nm.visibility_range_end = 35.0; add_child(nm)
+		if not p.get("female", false): torso.scale = Vector3(p.get("build", 1.0), 1.0, p.get("build", 1.0))   # телосложение
+		scale = Vector3(1, p.get("height_k", 1.0), 1) * (1.0 + (p.get("height_k", 1.0) - 1.0) * 0.3)   # рост
 	func hold(mesh: Mesh) -> void:
 		if carry: carry.queue_free(); carry = null
 		if mesh:

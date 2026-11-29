@@ -85,7 +85,10 @@ func run(F: Dictionary, quick: bool) -> void:
 	_evacuate(center, true)
 	var ex = F.ex
 	if ex: ex.set("blast_hold", true)
-	if ex and not instant: await _move_ex(ex, -F.f * 70.0)
+	if ex:   # отъезд за пределы разлёта кусков (по дну карьера)
+		if instant: ex.global_position = ex.global_position - F.f * 150.0; ex.global_position.y = G.world.terrain.height_at(ex.global_position.x, ex.global_position.z)
+		else: await _move_ex(ex, -F.f * 150.0)
+		active["ex_back"] = 150.0
 	# ожидание освобождения опасной зоны
 	var waited := 0.0
 	while not instant and (_in_zone(center).size() > 0 or _rigs_in_zone(center)) and waited < 40.0:
@@ -118,7 +121,7 @@ func run(F: Dictionary, quick: bool) -> void:
 	_say(jl, "Сигнал", "Сигнал «ОТБОЙ» (3 коротких). Работы в забое возобновить.")
 	_show_sign(center, "ОТБОЙ")
 	_evacuate(center, false)
-	if ex: await _move_ex(ex, F.f * 70.0); ex.set("blast_hold", false)
+	if ex: await _move_ex(ex, F.f * float(active.get("ex_back", 150.0))); ex.set("blast_hold", false)
 	active.stage = "Завершено"
 	G.add_log("Горный мастер", "Массовый взрыв на %s выполнен: %d м³, акт %s" % [F.name, int(vol), act.no], "good")
 	await _wait_min(5.0)
@@ -196,6 +199,7 @@ func _explode(F: Dictionary, holes: int) -> void:
 	var c: Vector3 = F.pile.global_position + f * 6.0
 	var n := clampi(holes, 12, 36)
 	var rows := 3
+	_shockwave(c)
 	if G.world.args.has("blastshot"): _blast_shots(c, str(G.world.args.blastshot))
 	for i in n:
 		var row := i % rows; var col := i / rows
@@ -212,7 +216,7 @@ func _explode(F: Dictionary, holes: int) -> void:
 ## Отладка: камера на блок и 3 кадра взрыва (0,8 / 2,5 / 6 с)
 func _blast_shots(c: Vector3, base: String) -> void:
 	G.world.hud._set_speed(1)
-	G.world.rig.set_view(c + Vector3(0, 8, 0), atan2(-G.world.mining.faces.values()[0].f.x, -G.world.mining.faces.values()[0].f.z) + 0.9, deg_to_rad(14.0), 210.0)
+	G.world.rig.set_view(c + Vector3(0, 8, 0), atan2(-G.world.mining.faces.values()[0].f.x, -G.world.mining.faces.values()[0].f.z) + 0.9, deg_to_rad(10.0), 150.0)
 	for t in [0.8, 1.7, 3.5]:
 		await get_tree().create_timer(t, false, false, true).timeout
 		var path := base.replace(".png", "_%d.png" % int(t * 10))
@@ -220,22 +224,67 @@ func _blast_shots(c: Vector3, base: String) -> void:
 	get_tree().quit()
 
 func _burst(p: Vector3) -> void:
-	var L := OmniLight3D.new(); L.light_color = Color(1.0, 0.75, 0.4); L.light_energy = 16.0; L.omni_range = 90.0; add_child(L); L.global_position = p + Vector3(0, 4, 0)
-	var tw := create_tween(); tw.tween_property(L, "light_energy", 0.0, 0.45); tw.tween_callback(L.queue_free)
-	G.world.fx.dust(p + Vector3(0, 2, 0), 70, 4.0)
+	# огненная вспышка
+	var L := OmniLight3D.new(); L.light_color = Color(1.0, 0.7, 0.35); L.light_energy = 40.0; L.omni_range = 150.0; add_child(L); L.global_position = p + Vector3(0, 6, 0)
+	var tw := create_tween(); tw.tween_property(L, "light_energy", 0.0, 0.6); tw.tween_callback(L.queue_free)
+	var fb := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; fb.mesh = sm
+	var fm := StandardMaterial3D.new(); fm.albedo_color = Color(1.0, 0.55, 0.15, 0.9); fm.emission_enabled = true; fm.emission = Color(1.0, 0.5, 0.1); fm.emission_energy_multiplier = 6.0
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fb.material_override = fm
+	add_child(fb); fb.global_position = p + Vector3(0, 3, 0)
+	var t2 := create_tween(); t2.set_parallel(true); t2.tween_property(fb, "scale", Vector3.ONE * 10.0, 0.35); t2.tween_property(fm, "albedo_color:a", 0.0, 0.6)
+	t2.chain().tween_callback(fb.queue_free)
+	# столб пыли и газов
+	var d := GPUParticles3D.new(); d.amount = 220; d.lifetime = 22.0; d.one_shot = true; d.explosiveness = 0.92; d.local_coords = false
+	d.visibility_aabb = AABB(Vector3(-200, -50, -200), Vector3(400, 300, 400))
+	var pm := ParticleProcessMaterial.new(); pm.direction = Vector3(0, 1, 0); pm.spread = 28.0; pm.initial_velocity_min = 15.0; pm.initial_velocity_max = 40.0
+	pm.gravity = Vector3(1.5, -1.2, 0.5); pm.damping_min = 2.0; pm.damping_max = 4.5; pm.scale_min = 0.6; pm.scale_max = 1.6
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; pm.emission_sphere_radius = 3.0
+	var cv := Curve.new(); cv.add_point(Vector2(0, 0.5)); cv.add_point(Vector2(0.3, 1.6)); cv.add_point(Vector2(1, 3.0)); var ct := CurveTexture.new(); ct.curve = cv; pm.scale_curve = ct
+	var g := Gradient.new(); g.set_color(0, Color(0.35, 0.28, 0.22, 0.95)); g.set_color(1, Color(0.62, 0.58, 0.52, 0.0)); var gt := GradientTexture1D.new(); gt.gradient = g; pm.color_ramp = gt
+	d.process_material = pm
+	var q := QuadMesh.new(); q.size = Vector2(9, 9)
+	var qm := StandardMaterial3D.new(); qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; qm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; qm.vertex_color_use_as_albedo = true
+	qm.albedo_texture = Effects._soft_tex(); qm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL; qm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; q.material = qm
+	d.draw_pass_1 = q
+	add_child(d); d.global_position = p + Vector3(0, 1, 0); d.emitting = true
+	get_tree().create_timer(30.0, false).timeout.connect(d.queue_free)
 	for i in 18: G.world.fx.spark(p + Vector3(randf_range(-2, 2), 1.5, randf_range(-2, 2)))
-	for i in 5: _rock(p)
+	for i in 6: _rock(p)
+
+## Ударная волна — расширяющееся кольцо у земли
+func _shockwave(c: Vector3) -> void:
+	var r := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.9; tm.outer_radius = 1.0; r.mesh = tm
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.85, 0.8, 0.72, 0.55); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; r.material_override = m
+	add_child(r); r.global_position = c + Vector3(0, 1.5, 0); r.scale = Vector3(5, 3, 5)
+	var tw := create_tween(); tw.set_parallel(true); tw.tween_property(r, "scale", Vector3(140, 6, 140), 2.2); tw.tween_property(m, "albedo_color:a", 0.0, 2.2)
+	tw.chain().tween_callback(r.queue_free)
 
 func _rock(p: Vector3) -> void:
-	var rb := RigidBody3D.new(); var r := randf_range(0.25, 0.9)
+	var rb := RigidBody3D.new(); var r := randf_range(0.4, 1.4)
 	var cs := CollisionShape3D.new(); var sh := SphereShape3D.new(); sh.radius = r; cs.shape = sh; rb.add_child(cs)
 	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3.ONE * r * 1.6; mi.mesh = bm; mi.rotation = Vector3(randf(), randf(), randf()) * TAU
 	mi.material_override = Kit.mats().rock; rb.add_child(mi)
 	rb.mass = 2700.0 * r * r * r * 4.0
 	add_child(rb); rb.global_position = p + Vector3(randf_range(-2, 2), 2.0, randf_range(-2, 2))
-	rb.linear_velocity = Vector3(randf_range(-9, 9), randf_range(12, 26), randf_range(-9, 9))
+	rb.linear_velocity = Vector3(randf_range(-14, 14), randf_range(18, 38), randf_range(-14, 14))
 	rb.angular_velocity = Vector3(randf_range(-5, 5), randf_range(-5, 5), randf_range(-5, 5))
+	rb.contact_monitor = true; rb.max_contacts_reported = 2
+	rb.body_entered.connect(_rock_hit.bind(rb))
 	rocks.append(rb)
+
+## Попадание куска породы в технику — повреждение, неисправность, акт происшествия
+var _hit_units := {}
+func _rock_hit(body: Node, rb: RigidBody3D) -> void:
+	var v = body
+	while v and not (v is WheeledVehicle or v is Excavator or v is AuxVehicle): v = v.get_parent()
+	if v == null or _hit_units.has(v.number) or rb.linear_velocity.length() < 6.0: return
+	_hit_units[v.number] = true
+	var what := "разбито остекление кабины" if randf() < 0.5 else "повреждена облицовка / вмятина"
+	if v.get("fault") == null: v.fault = {"name": "Повреждение от разлёта кусков при взрыве: " + what, "engine_off": false}
+	var a: Dictionary = G.docs.create("incident_act", {"unit": v.number, "fields": {"Происшествие": "попадание куска горной массы при массовом взрыве", "Повреждение": what,
+		"Причина": "техника находилась в зоне разлёта кусков (нарушение границ опасной зоны)", "Меры": "ремонт, внеплановый инструктаж, пересмотр мест укрытия техники"}})
+	G.docs.sign(a, G.staff.by_position("Инженер по охране труда и промбезопасности", "day"), "Составил")
+	G.add_log("Охрана труда", "№%s: повреждение от разлёта кусков при взрыве (%s) — акт %s" % [v.number, what, a.no], "bad")
 
 ## Камни ложатся и «засыпают»; мелкие через время убираются в развал, крупные (негабарит) остаются
 func _cleanup_rocks() -> void:
