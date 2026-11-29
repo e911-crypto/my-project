@@ -72,4 +72,5 @@ func _process(dt: float) -> void:
 			s.eng.pitch_scale = 1.15 if v.working else 0.8
 			s.hyd.stream_paused = not v.working
 	if G.world.get("env_ctrl") and G.world.env_ctrl.get("wind") != null:
-		wind.volume_db = lerpf(-30.0, -10.0, clampf(float(G.world.env_ctrl.wind) / 15.0, 0.0, 1.0))
+		var wv = G.world.env_ctrl.wind; var ws: float = (wv.length() if (wv is Vector3 or wv is Vector2) else float(wv))
+		wind.volume_db = lerpf(-30.0, -10.0, clampf(ws / 15.0, 0.0, 1.0))

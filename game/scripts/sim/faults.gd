@@ -244,8 +244,10 @@ func _failure_act(c: Dictionary) -> void:
 	var mech := G.staff.on_duty("Механик 2-й категории")
 	var shots := []
 	if v: shots = await photo.shoot_vehicle(v, "%s_%d" % [c.unit, c.n])
+	var fd: Dictionary = db.get(c.fault, {})
+	if v and not fd.is_empty(): shots += await photo.shoot_part(v, fd, c.symptom, "%s_%d" % [c.unit, c.n])   # крупный план дефекта и шильдик детали
 	c.photos = shots
-	var a: Dictionary = G.docs.create("failure_act", {"unit": c.unit, "fields": {"Предприятие": Documents.ORG, "Модель": c.model, "Обнаружено": c.t0s, "Место": c.place, "Моточасы": "%.0f" % c.hours, "Описание": c.symptom, "Предварительная причина": c.name, "Продолжительность простоя": "%.1f ч" % ((G.minutes - c.t0) / 60.0), "Диагностика": c.docs.get("defects", "выполняется"), "Мероприятия": "Замена неисправного узла", "Фото": "%d снимк." % shots.size()}, "links": [c.docs.get("defects", "")]})
+	var a: Dictionary = G.docs.create("failure_act", {"unit": c.unit, "fields": {"Предприятие": Documents.ORG, "Модель": c.model, "Обнаружено": c.t0s, "Место": c.place, "Моточасы": "%.0f" % c.hours, "Описание": c.symptom, "Предварительная причина": c.name, "Продолжительность простоя": "%.1f ч" % ((G.minutes - c.t0) / 60.0), "Диагностика": c.docs.get("defects", "выполняется"), "Мероприятия": "Замена неисправного узла", "Фото": "%d снимк.: общий вид машины (4), неисправная деталь крупным планом, шильдик детали (кат. № %s, сер. № %s)" % [shots.size(), str((fd.get("parts", [{}]) as Array)[0].get("catNo", "—")) if not (fd.get("parts", []) as Array).is_empty() else "—", PhotoService.serial_for(v, str((fd.get("parts", [{}]) as Array)[0].get("catNo", ""))) if v and not (fd.get("parts", []) as Array).is_empty() else "—"]}, "links": [c.docs.get("defects", "")]})
 	a.photos = shots
 	G.docs.sign(a, mech, "Механик"); G.docs.sign(a, G.staff.on_duty("Главный механик"), "Рассмотрел")
 	c.docs.failure_act = a.no
