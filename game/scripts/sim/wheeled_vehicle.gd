@@ -172,6 +172,7 @@ func _physics_process(dt: float) -> void:
 	if target_v > 1.0 and absf(v) < 0.3 and wait_reason == "": _stall_t += dt
 	else: _stall_t = maxf(0.0, _stall_t - dt * 2.0)
 	if _stall_t > 8.0 and _recover_t <= 0.0: _recover_t = 4.0; _stall_t = 0.0
+	_check_rescue(dt, v, target_v)
 	if _recover_t > 0.0:
 		_recover_t -= dt
 		steer_target = -steer_target
@@ -330,6 +331,41 @@ func _check_traffic(dt: float):
 		ghost_t -= dt
 		return null
 	return stop_at
+
+## Страховка от застревания: машина тянет, но стоит (завалилась на вал/кромку, села на днище) либо
+## съехала с маршрута — возвращается на ближайшую точку дороги по маршруту.
+var _rescue_t := 0.0
+var _rescue_chk := 0.0
+func _check_rescue(dt: float, v: float, target_v: float) -> void:
+	if route.is_empty() or is_arrived or ri >= route.size(): _rescue_t = 0.0; return
+	if target_v > 1.0 and absf(v) < 0.3: _rescue_t += dt
+	elif absf(v) > 1.0: _rescue_t = 0.0
+	_rescue_chk += dt
+	var lost := false
+	if _rescue_chk > 2.0:
+		_rescue_chk = 0.0
+		var gy: float = G.world.terrain.height_at(global_position.x, global_position.z)
+		var up := global_transform.basis.y.y
+		var rp: Vector3 = route[ri].p
+		var off := Vector2(rp.x, rp.z).distance_to(pos2())
+		lost = global_position.y - gy > 1.6 + (dims.y * 0.0) or up < 0.5 or off > 45.0
+	if _rescue_t > 45.0 or lost:
+		_rescue_t = 0.0; _stall_t = 0.0; _recover_t = 0.0
+		_return_to_road()
+
+func _return_to_road() -> void:
+	var i := clampi(ri, 0, route.size() - 1)
+	var a: Vector3 = route[maxi(i - 1, 0)].p; var b: Vector3 = route[i].p
+	var seg := Vector2(b.x - a.x, b.z - a.z)
+	var t := 0.0
+	if seg.length() > 0.1: t = clampf((pos2() - Vector2(a.x, a.z)).dot(seg) / seg.length_squared(), 0.0, 1.0)
+	var q := a.lerp(b, t)
+	var dir := seg if seg.length() > 0.1 else Vector2(fwd().x, fwd().z)
+	var heading := atan2(dir.x, dir.y) + (PI if reverse else 0.0)
+	freeze = false
+	place(q, heading)
+	_steer_cmd = 0.0
+	G.add_log("Диспетчер", "№%s: застрял вне полосы — возвращён на дорогу" % number, "warn")
 
 func release_locks() -> void:
 	for nd in locks.keys(): G.world.roads.release(nd, self)
