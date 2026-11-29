@@ -209,7 +209,7 @@ func _purchase(c: Dictionary, key: String, q: float, mech: Dictionary) -> void:
 	G.add_log("Снабжение", "%s по №%s: %s — %s" % ["Аварийная заявка" if emergency else "Заявка", c.unit, it.name, zz.no], "warn")
 	await _wait_h(0.5 if emergency else 4.0)
 	var sg: Dictionary = G.docs.create("purchase_approval", {"unit": c.unit, "fields": {"Заявка": zz.no, "Выбран поставщик": best.name, "Решение": "Согласовано"}})
-	G.docs.sign(sg, G.staff.on_duty("Директор проекта"), "Утвердил"); G.docs.sign(sg, G.staff.on_duty("Начальник отдела снабжения"), "Снабжение")
+	G.docs.sign(sg, G.staff.on_duty("Руководитель проекта"), "Утвердил"); G.docs.sign(sg, G.staff.on_duty("Начальник отдела снабжения"), "Снабжение")
 	var zp: Dictionary = G.docs.create("supplier_order", {"unit": c.unit, "fields": {"Поставщик": best.name, "Деталь": it.name, "Кол-во": str(q), "Срок поставки": "%d сут." % best.days, "Приоритет": "аварийный" if emergency else "обычный"}, "links": [zz.no, sg.no]})
 	G.add_money("parts", 0.0)
 	c.docs.order = zp.no; c.status = "Запчасть в пути (%s)" % best.name
@@ -258,7 +258,7 @@ func _incident(c: Dictionary) -> void:
 	var si: Dictionary = G.docs.create("incident_report", {"unit": c.unit, "fields": {"Номер инцидента": "И-%03d" % c.n, "Возникновение": c.t0s, "Техника": "%s №%s" % [c.model, c.unit], "Простой": "%.1f ч" % ((G.minutes - c.t0) / 60.0), "Обстоятельства": c.symptom, "Предварительная причина": c.name, "Последствия": "Снижение вывоза горной массы" if c.kind == "haul" else "Ограничение вспомогательных работ", "Ход ремонта": c.status}, "links": [c.docs.get("failure_act", "")]})
 	G.docs.sign(si, hse, "Составил")
 	var pk: Dictionary = G.docs.create("commission_order", {"fields": {"Председатель": G.staff.short(G.staff.on_duty("Главный механик")), "Члены": "%s, %s" % [G.staff.short(hse), G.staff.short(G.staff.on_duty("Горный мастер"))]}, "links": [si.no]})
-	G.docs.sign(pk, G.staff.on_duty("Директор проекта"), "Директор")
+	G.docs.sign(pk, G.staff.on_duty("Руководитель проекта"), "Директор")
 	G.add_log("Охрана труда", "Простой №%s более 24 ч — сообщение об инциденте %s, назначена комиссия %s" % [c.unit, si.no, pk.no], "warn")
 	# расследование по доказательствам
 	var f: Dictionary = db[c.fault]; var v = _veh(c.unit)
@@ -289,7 +289,7 @@ func _incident(c: Dictionary) -> void:
 	G.docs.sign(zk, G.staff.on_duty("Главный механик"), "Председатель комиссии")
 	for g in guilty:
 		var pd: Dictionary = G.docs.create("discipline_order", {"fields": {"Работник": "%s, %s" % [g[0].name, g[0].position], "Основание": zk.no, "Мера": g[1], "Обстоятельства": g[2]}})
-		G.docs.sign(pd, G.staff.on_duty("Директор проекта"), "Директор")
+		G.docs.sign(pd, G.staff.on_duty("Руководитель проекта"), "Директор")
 		if not g[0].has("record"): g[0]["record"] = []
 		g[0].record.append({"t": G.format_time(), "measure": g[1], "doc": pd.no})
 	var pkm: Dictionary = G.docs.create("corrective_plan", {"fields": {"Мероприятия": "Контроль устранения замечаний из журнала; входной контроль запчастей; резерв критичных узлов на складе"}, "links": [zk.no]})

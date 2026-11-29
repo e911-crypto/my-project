@@ -89,7 +89,7 @@ func _ready() -> void:
 		var ty := float(c[1]) if float(c[1]) > -900.0 else terrain.height_at(float(c[0]), float(c[2])) + 2.0   # -999 = по рельефу
 		rig.set_view(Vector3(float(c[0]), ty, float(c[2])), deg_to_rad(float(c[3])), deg_to_rad(float(c[4])), float(c[5]))
 	world_ready = true
-	G.add_log("Директор", "Смена началась. Техника выходит на линию.", "good")
+	G.add_log("Руководитель проекта", "Смена началась. Техника выходит на линию.", "good")
 	if args.has("to"):   # отладка: внеочередной цикл ТО сегодня (номера через запятую, вид ТО — первый по графику)
 		for item in str(args.to).split(","):   # «715», «716:ТО2» или «716:ТО2:field» (полевое ТО)
 			var parts: PackedStringArray = item.split(":"); var board: String = parts[0]; var want: String = parts[1] if parts.size() > 1 else ""

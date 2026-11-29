@@ -5,7 +5,7 @@ extends Node
 ## по характеру и ожиданиям: доволен / нормально / недоволен / злится / идёт разбираться к руководству;
 ## обращения к директору, расчётные листки с разъяснением, иногда — заявление на увольнение. Ставки условные.
 
-const SALARY := {"Директор проекта": 2400000, "Главный механик": 1500000, "Старший механик": 1150000, "Механик 2-й категории": 900000, "Инженер по планированию и учету": 850000,
+const SALARY := {"Руководитель проекта": 2400000, "Начальник ГТУ": 1600000, "Главный механик": 1500000, "Старший механик": 1150000, "Механик 2-й категории": 900000, "Инженер по планированию и учету": 850000,
 	"Инженер по охране труда и промбезопасности": 900000, "Горный мастер": 950000, "Горный диспетчер": 650000, "Водитель карьерного самосвала": 780000, "Машинист экскаватора": 880000,
 	"Машинист бульдозера": 760000, "Машинист погрузчика": 620000, "Автоэлектрик 5 разряда": 640000, "Электрогазосварщик 6 разряда": 700000, "Электрогазосварщик 5 разряда": 640000,
 	"Кладовщик": 420000, "Шиномонтажник": 520000, "Водитель вахтового автобуса": 480000, "Фельдшер медпункта": 450000, "Повар столовой": 380000}
@@ -74,7 +74,7 @@ func pay_day() -> void:
 		last[p.id] = {"mood": mood, "net": net, "expected": expected, "why": why_low}
 		if mood in ["angry", "admin", "happy"] and randf() < 0.35: G.add_log(G.staff.short(p), "«%s»" % SAY[mood][randi() % SAY[mood].size()], "bad" if mood in ["angry", "admin"] else "good")
 		if mood == "admin": admins.append(p)
-	G.docs.sign(reg, G.staff.by_position("Директор проекта", "day"), "Утвердил")
+	G.docs.sign(reg, G.staff.by_position("Руководитель проекта", "day"), "Утвердил")
 	G.add_money("salary", -total, "Заработная плата за месяц (условно)")
 	_show_emotions()
 	G.add_log("Бухгалтерия", "Выплачена заработная плата: %s ₸ (%s). Недовольных: %d, идут разбираться: %d" % [G.fmt_money(total), reg.no, last.values().filter(func(x): return x.mood in ["unhappy", "angry", "admin"]).size(), admins.size()], "info")
@@ -96,11 +96,11 @@ func _complaint(p: Dictionary) -> void:
 	await get_tree().create_timer(randf_range(1800.0, 5400.0), false).timeout
 	var info: Dictionary = last[p.id]
 	var c: Dictionary = G.docs.create("employee_appeal", {"responsible": {"name": p.name, "position": p.position},
-		"text": "Директору проекта «Ёшлик-1». Прошу разъяснить начисление заработной платы за ноябрь: к выплате %s ₸, что значительно ниже ожидаемого. %s" % [G.fmt_money(info.net), ("Считаю, что " + info.why + " — не моя вина.") if info.why != "" else "Прошу проверить расчёт ночных и премии."]})
+		"text": "Руководителю проекта «Ёшлик-1». Прошу разъяснить начисление заработной платы за ноябрь: к выплате %s ₸, что значительно ниже ожидаемого. %s" % [G.fmt_money(info.net), ("Считаю, что " + info.why + " — не моя вина.") if info.why != "" else "Прошу проверить расчёт ночных и премии."]})
 	G.docs.sign(c, p, "Заявитель")
 	var slip: Dictionary = G.docs.create("payslip", {"responsible": {"name": p.name, "position": p.position}, "links": [c.no],
 		"fields": {"Работник": "%s, %s" % [p.name, p.position], "К выплате": G.fmt_money(info.net) + " ₸", "Разъяснение": (info.why if info.why != "" else "расчёт проверен, ошибок не выявлено") + "; удержания по законодательству РК (ИПН, ОПВ, ВОСМС)"}})
-	G.docs.sign(slip, G.staff.by_position("Директор проекта", "day"), "Разъяснил")
+	G.docs.sign(slip, G.staff.by_position("Руководитель проекта", "day"), "Разъяснил")
 	if p.get("stamina", 0.7) < 0.6 and randf() < 0.35:
 		var q: Dictionary = G.docs.create("resignation", {"responsible": {"name": p.name, "position": p.position}, "links": [c.no, slip.no],
 			"text": "Прошу уволить меня по собственному желанию по окончании вахты. Причина — несогласие с размером заработной платы."})

@@ -36,7 +36,7 @@ func run(F: Dictionary, quick: bool) -> void:
 			"Схема взрывания": "порядная, короткозамедленная (интервал 25–42 мс), неэлектрическая система инициирования",
 			"Опасная зона": "для людей — 300 м, для техники — %d м" % int(R_DANGER), "Время взрыва": "в обеденный перерыв 12:00–13:00"},
 		"text": "[i]Параметры — расчётные (игровые); подлежат уточнению по проекту БВР предприятия.[/i]"})
-	G.docs.sign(plan, boss, "Составил"); G.docs.sign(plan, G.staff.by_position("Директор проекта", "day"), "Утвердил")
+	G.docs.sign(plan, boss, "Составил"); G.docs.sign(plan, G.staff.by_position("Начальник ГТУ", "day"), "Согласовал (начальник ГТУ)"); G.docs.sign(plan, G.staff.by_position("Руководитель проекта", "day"), "Утвердил")
 	active.docs.plan = plan.no
 	var instant: bool = G.world.args.has("blastnow")   # отладка: сразу к взрыву (для съёмки)
 	# бурение блока — подрядчик ТОО «Ken Group», 2 станка Epiroc DML HP; затем заряжание

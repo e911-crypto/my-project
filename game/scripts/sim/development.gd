@@ -37,7 +37,7 @@ func buy(id: String) -> void:
 	_run_order(o, it)
 
 func _run_order(o: Dictionary, it: Dictionary) -> void:
-	var dir := G.staff.by_position("Директор проекта", "day"); var sup := G.staff.by_position("Начальник отдела снабжения", "day")
+	var dir := G.staff.by_position("Руководитель проекта", "day"); var sup := G.staff.by_position("Начальник отдела снабжения", "day")
 	var req: Dictionary = G.docs.create("invest_request", {"fields": {"Предмет": it.name, "Обоснование": "развитие производства (уровень %d «%s»)" % [level(), LEVELS[level() - 1][0]], "Ориентировочная стоимость": "%s ₸ (условно)" % G.fmt_money(it.price)}})
 	G.docs.sign(req, sup, "Инициатор"); G.docs.sign(req, dir, "Согласовал"); o.docs.append(req.no)
 	if it.price > 0.0:
@@ -66,7 +66,7 @@ func _run_order(o: Dictionary, it: Dictionary) -> void:
 	_commission(o, it)
 
 func _commission(o: Dictionary, it: Dictionary) -> void:
-	var dir := G.staff.by_position("Директор проекта", "day")
+	var dir := G.staff.by_position("Руководитель проекта", "day")
 	match o.id:
 		"modules": beds_extra += 10
 		"rmu_post": rmu_posts += 1

@@ -69,7 +69,7 @@ func run(quick: bool) -> void:
 	var order: Dictionary = G.docs.create("tb_commission", {"responsible": _r(chair), "columns": ["Участок проверки", "Член комиссии", "Должность", "Ответственный за участок"], "rows": rows,
 		"fields": {"Основание": "еженедельный (четверговый) обход по ОТ и ПБ", "Председатель комиссии": "%s, %s" % [chair.get("name", "—"), chair.get("position", "")], "Секретарь": "%s, горный диспетчер" % secr.get("name", "—"),
 			"Время обхода": "10:00–17:00", "Планёрка": "18:00, АБК (доклад каждого члена комиссии с фотоотчётом)"}})
-	G.docs.sign(order, G.staff.by_position("Директор проекта", "day"), "Утвердил"); G.docs.sign(order, chair, "Председатель")
+	G.docs.sign(order, G.staff.by_position("Руководитель проекта", "day"), "Утвердил"); G.docs.sign(order, chair, "Председатель")
 	for m in members: G.docs.sign(order, m, "Ознакомлен")
 	G.add_log("Охрана труда", "Четверговый обход ТБ: комиссия %d чел., %d участков (%s)" % [members.size() + 1, areas.size(), order.no], "info")
 	if not quick:
