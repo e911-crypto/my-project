@@ -193,7 +193,8 @@ var handover := false
 var vhms_hold := false
 var evacuate := false   # БВР: покинуть опасную зону   # выгрузка данных VHMS — выезд задержан
 var service_node := "RMB_YARD"   # куда ехать на ТО: пост РМУ или площадка полевого ТО
-var service_spot = null   # пересменка: возврат на линию готовности
+var service_spot = null
+var service_label := ""    # текст статуса на время работ на площадке (сварка и т. п.)   # пересменка: возврат на линию готовности
 var _recover_t := 0.0
 func _apply_drive(target: float, v: float, dt: float) -> void:
 	var m := mass

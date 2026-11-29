@@ -10,6 +10,8 @@ extends Node
 ## Площадка полевого ТО и ремонта на дне карьера (гор. −96), рядом с петлёй разворота
 const SPOT := Vector3(-392, -96, -222)
 const SPOT_YAW := PI / 2.0     # машина стоит носом на восток
+## Отдельная площадка сварочного ремонта (западная часть), чтобы не занимать площадку полевого ТО
+const SPOT_W := Vector3(-450, -96, -222)
 
 var pmu: Pmu
 var psp: Psp
@@ -128,6 +130,15 @@ func finish_to(c: Dictionary) -> void:
 
 # ---------- длительный сварочный ремонт в карьере: ПСП + 2 АДД «Искра» ----------
 func weld_repair(v, hours: float, what := "Сварочный ремонт рамы/кузова") -> void:
+	# машина своим ходом выходит на площадку полевого ремонта в карьере (если может двигаться)
+	var moved := false
+	if v is WheeledVehicle and (v.fault == null or not v.fault.get("immobile", false)):
+		var keep = v.fault; v.fault = null
+		v.service_label = "Сварочный ремонт в карьере (ПСП, АДД)"
+		v.service_node = G.world.roads.nearest_node(SPOT_W); v.service_spot = SPOT_W; v.service = true
+		while not v.get("at_service"): await get_tree().create_timer(5.0, false).timeout
+		if keep != null: v.fault = keep
+		moved = true
 	var site_v: Vector3 = v.global_position
 	var f: Vector3 = v.global_transform.basis.z; var s := Vector3(-f.z, 0, f.x)
 	var permit: Dictionary = G.docs.create("hot_work_permit", {"unit": v.number, "responsible": _resp(G.staff.on_duty("Механик 2-й категории")),
@@ -187,6 +198,7 @@ func weld_repair(v, hours: float, what := "Сварочный ремонт ра�
 	G.docs.sign(act, G.staff.on_duty("Механик 2-й категории"), "Принял")
 	for w in ws: G.world.workers.erase(w); w.queue_free()
 	retrieve(psp, "ZL50G-1"); retrieve(adds[0], "УАЗ-1"); retrieve(adds[1], tow2)
+	if moved: v.service = false; v.service_label = ""
 
 func _wait_all(list: Array) -> void:
 	while not list.all(func(t): return t.get_meta("at_site", false)): await get_tree().create_timer(5.0, false).timeout

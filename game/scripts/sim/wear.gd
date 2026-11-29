@@ -71,9 +71,10 @@ func _liner_repair(v, zone: String) -> void:
 	var w: Dictionary = trucks[v.number]
 	var dv: Dictionary = G.docs.create("defect_list", {"unit": v.number, "fields": {"Узел": "Футеровка кузова — " + zone, "Остаточная толщина": "%.1f мм (предел %.0f мм)" % [w.liner[zone], LINER_MIN], "Заключение": "наплавка/замена изношенных листов"}})
 	G.docs.sign(dv, G.staff.on_duty("Механик 2-й категории"), "Механик")
-	v.fault = {"name": "Ремонт футеровки кузова (%s)" % zone, "engine_off": true}
 	if G.world.get("field"): await G.world.field.weld_repair(v, 6.0, "Ремонт футеровки кузова: %s (замена листов, наплавка)" % zone)
-	else: await get_tree().create_timer(6.0 * 3600.0, false).timeout
+	else:
+		v.fault = {"name": "Ремонт футеровки кузова (%s)" % zone, "engine_off": true}
+		await get_tree().create_timer(6.0 * 3600.0, false).timeout
 	w.liner[zone] = LINER_NEW
 	v.fault = null; busy[v.number] = false
 

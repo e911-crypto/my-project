@@ -232,7 +232,7 @@ var blocking = null   # машина, перед которой стоим
 func _gap_ahead(h: Vector2) -> float:
 	var best := 1e9; var p2 := Vector2(global_position.x, global_position.z); blocking = null
 	for o in G.world.vehicles:
-		if o == self or not is_instance_valid(o) or (trailer and o == trailer): continue
+		if o == self or not is_instance_valid(o) or (trailer and o == trailer) or o.get("parked") == true: continue   # стоящие на стоянке не мешают проезду и заезду на место
 		var rel := Vector2(o.global_position.x, o.global_position.z) - p2
 		var along := rel.dot(h)
 		if along <= 0.0 or along > 40.0: continue

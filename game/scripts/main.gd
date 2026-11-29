@@ -57,7 +57,7 @@ func _ready() -> void:
 	var sv: Dictionary = G.load_save() if args.has("fromsave") else ({} if (args.has("shot") or args.has("newgame")) else G.load_save())
 	if not sv.is_empty():
 		G.minutes = sv.minutes; G.balance = sv.balance; G.month_totals = sv.get("month_totals", {})
-		G.inv.from_dict(sv.inv); G.docs.docs = sv.docs.docs; G.docs.counters = sv.docs.counters
+		G.inv.from_dict(sv.inv); G.docs.docs = sv.docs.docs; G.docs.counters = sv.docs.counters; G.photo_queue = sv.get("photo_queue", [])
 	var infra := Infrastructure.new(); infra.name = "Infrastructure"; add_child(infra); infra.build()
 	var props := SiteProps.new(); props.name = "SiteProps"; add_child(props); props.build()
 	warehouse = Warehouse.new(); warehouse.name = "Warehouse"; add_child(warehouse)
@@ -212,6 +212,7 @@ func _doc_shots(dir: String) -> void:
 	var vp := get_viewport().get_visible_rect().size
 	hud.panel.offset_top = -vp.y + 50; hud.panel.offset_bottom = -8; hud.panel.offset_right = minf(vp.x - 10, 980)
 	hud.panel.visible = true
+	if not G.photo_queue.is_empty() and faults: await faults.photo.flush_queue()   # досъёмка отложенных фото для актов
 	G.save_game()   # состояние сохранено — документы можно переснять без новой симуляции (--fromsave)
 	for f in ["normal_font_size", "bold_font_size", "italics_font_size", "bold_italics_font_size", "mono_font_size"]: hud.panel_text.add_theme_font_size_override(f, 19)
 	var seen := {}

@@ -13,6 +13,7 @@ const DIM := [31,28,31,30,31,30,31,31,30,31,30,31]
 ## 1 секунда симуляции = 10 игровых секунд при скорости 1×
 const GAME_SEC_PER_SIM_SEC := 1.0   # реальный масштаб: движение и часы согласованы; ускорение — кнопками 1×…50×
 
+var photo_queue: Array = []   # отложенные снимки для актов (прогон без графики)
 var minutes := 0.0            # игровые минуты с начала
 var start_year := 2026
 var start_month := 11         # декабрь (0..11)
@@ -216,7 +217,7 @@ static func fmt_money(n: float) -> String:
 const SAVE_PATH := "user://save_v1.json"
 func save_game() -> void:
 	if world == null or not world.get("maintenance"): return
-	var d := {"minutes": minutes, "balance": balance, "inv": inv.to_dict(), "docs": docs.to_dict(), "maint": world.maintenance.to_dict(), "faults": world.faults.to_dict() if world.get("faults") else {}, "shifts": world.shifts.to_dict() if world.get("shifts") else {}, "components": world.components.to_dict() if world.get("components") else {}, "wear": world.wear.to_dict() if world.get("wear") else {}, "development": world.development.to_dict() if world.get("development") else {}, "month_totals": month_totals}
+	var d := {"minutes": minutes, "balance": balance, "inv": inv.to_dict(), "docs": docs.to_dict(), "maint": world.maintenance.to_dict(), "faults": world.faults.to_dict() if world.get("faults") else {}, "shifts": world.shifts.to_dict() if world.get("shifts") else {}, "components": world.components.to_dict() if world.get("components") else {}, "wear": world.wear.to_dict() if world.get("wear") else {}, "development": world.development.to_dict() if world.get("development") else {}, "month_totals": month_totals, "photo_queue": photo_queue}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(d)); f.close()
 

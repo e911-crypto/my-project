@@ -39,7 +39,8 @@ func start_round() -> void:
 	running = true; rows = []
 	var eng := _engineer()
 	if eng.is_empty(): running = false; return
-	var units := _komatsu()
+	# самосвалы — только стоящие на линии готовности (машина на ровной площадке, двигатель на ХХ); на ремонте — при следующем объезде
+	var units := _komatsu().filter(func(v): return v.kind != "haul" or v.get("at_park"))
 	G.add_log("Планирование", "Съём данных VHMS (раз в вахту): %s, техника Komatsu — %d ед." % [G.staff.short(eng), units.size()], "info")
 	# самосвалы на линии готовности задерживаются до выгрузки данных (машина на ровной площадке, двигатель на ХХ)
 	for v in units: if v.kind == "haul": v.set("vhms_hold", true)
@@ -74,7 +75,7 @@ func start_round() -> void:
 func _visit(v, car) -> void:
 	var b: Basis = v.global_transform.basis; var p: Vector3 = v.global_position
 	# подъезд на УАЗ «Фермер» к машине (стоянка сбоку на безопасном расстоянии)
-	var stop: Vector3 = p + b.x * -11.0 + b.z * 4.0
+	var stop: Vector3 = (Vector3(p.x + 4.0, 0, p.z + 17.0) if v.get("at_park") else p + b.x * -11.0 + b.z * 4.0)   # у линии готовности — в проезде перед машинами
 	if car:
 		car.status_text = "Съём VHMS: следует к №%s" % v.number
 		worker.visible = false

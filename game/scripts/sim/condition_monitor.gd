@@ -131,10 +131,13 @@ static func _fmt_val(ch: Array, val: float) -> String:
 	return ("%.2f" % val) if absf(val) < 2.0 else ("%.1f" % val if absf(val) < 50.0 else "%.0f" % val)
 
 static func _photo(v, spot: String, name: String) -> String:
-	if DisplayServer.get_name() == "headless" or G.world.faults == null: return ""
+	if G.world.faults == null: return ""
 	var sp: Array = SPOT.get(spot, [Vector3(0, 2, 0), 1.0])
 	var b: Basis = v.global_transform.basis
 	var target: Vector3 = v.global_transform * (sp[0] as Vector3)
 	var side: float = sp[1]
 	var out: Vector3 = (b.x * side * 4.5 + b.z * 1.5) if side != 0.0 else b.z * 5.0
-	return await G.world.faults.photo._snap(target, target + out + Vector3(0, 1.2, 0), "user://photos/%s.png" % name)
+	var path := "user://photos/%s.png" % name
+	if DisplayServer.get_name() == "headless":
+		PhotoService.enqueue(path, v, target, target + out + Vector3(0, 1.2, 0)); return path
+	return await G.world.faults.photo._snap(target, target + out + Vector3(0, 1.2, 0), path)
