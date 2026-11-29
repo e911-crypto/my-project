@@ -280,7 +280,7 @@ func _rmu(o: Vector3) -> void:
 	k.box(pw, Vector3(0.1, 1.0, 3.9), Vector3(ax, y + 0.7, az + 3.25)); k.box(gl, Vector3(0.06, 1.4, 3.9), Vector3(ax, y + 1.9, az + 3.25)); k.box(pw, Vector3(0.1, 2.8, 0.1), Vector3(ax, y + 1.6, az))
 	k.box(pw, Vector3(0.1, 0.4, 5.2), Vector3(ax, y + 2.8, az + 2.6)); k.box(pw, Vector3(8.5, 0.08, 5.3), Vector3((ax + x1) / 2.0, y + 3.04, az + 2.6))
 	k.box(_m(Color(0.4, 0.28, 0.18)), Vector3(0.9, 2.0, 0.05), Vector3(ax - 0.47, y + 1.2, az + 1.27))        # дверь открыта настежь (вдоль прохода, проём свободен)
-	_plate(Vector3(ax + 2.2, y + 2.8, az - 0.06), PI, 3.2, 0.3, M.blue, "СТАРШИЙ МЕХАНИК · ОППЕРМАН В.В.", 0.15)
+	_plate(Vector3(ax - 0.06, y + 2.8, az + 2.9), -PI / 2, 3.6, 0.3, M.blue, "СТАРШИЙ МЕХАНИК · ОППЕРМАН В.В.", 0.15)   # над дверью, на стене со стороны бокса
 	var dx := x1 - 2.4; var dz := az + 1.6
 	k.box(_m(Color(0.72, 0.58, 0.4)), Vector3(1.6, 0.05, 0.8), Vector3(dx, y + 0.95, dz)); for e in [-0.75, 0.75]: k.box(_m(Color(0.66, 0.52, 0.36)), Vector3(0.05, 0.75, 0.75), Vector3(dx + e, y + 0.57, dz))
 	k.box(M.black_paint, Vector3(0.55, 0.34, 0.03), Vector3(dx - 0.2, y + 1.25, dz + 0.2), Vector3(0, PI, 0)); k.box(M.black_paint, Vector3(0.2, 0.02, 0.15), Vector3(dx - 0.2, y + 0.99, dz + 0.2)); k.box(M.dark_grey, Vector3(0.42, 0.02, 0.14), Vector3(dx - 0.2, y + 0.99, dz - 0.1))
@@ -364,8 +364,11 @@ func _office_erkabaev(x1: float, zn: float, y: float, pw: Material, gl: Material
 			var cm: Material = [_m(Color(0.3, 0.7, 0.35)), _m(Color(0.95, 0.75, 0.2)), _m(Color(0.85, 0.3, 0.25)), M.white][(r * 5 + c * 3) % 4]
 			k.box(cm, Vector3(0.006, 0.09, 0.1), Vector3(bw - 0.02, y + 1.68 + r * 0.12, dz - 0.66 + c * 0.12))
 	_text("ГРАФИК ППР · ДЕКАБРЬ 2026", Vector3(bw - 0.03, y + 2.4, dz), -PI / 2, 0.07, Color(0.1, 0.1, 0.3))
-	k.cyl(M.chrome, 0.012, 0.012, 0.12, Vector3(xw + 0.12, y + 1.9, zs + 2.6), Vector3(0, 0, PI / 2), 6)
-	k.box(_m(Color(1.0, 0.45, 0.0), 0.9), Vector3(0.12, 0.7, 0.45), Vector3(xw + 0.2, y + 1.5, zs + 2.6)); k.box(_m(Color(0.9, 0.9, 0.3), 0.6), Vector3(0.125, 0.06, 0.46), Vector3(xw + 0.2, y + 1.45, zs + 2.6))   # сигнальная куртка
+	# напольная вешалка в углу у восточной стены: стойка, крючки, сигнальная куртка (не на стекле)
+	var hx := x1 - 0.45; var hz := zs + 0.45
+	k.cyl(plast, 0.22, 0.24, 0.03, Vector3(hx, y + 0.22, hz), Vector3.ZERO, 12); k.cyl(M.chrome, 0.02, 0.02, 1.75, Vector3(hx, y + 1.1, hz), Vector3.ZERO, 8)
+	for a4 in 4: k.cyl(M.chrome, 0.008, 0.008, 0.16, Vector3(hx + cos(a4 * PI / 2) * 0.07, y + 1.9, hz + sin(a4 * PI / 2) * 0.07), Vector3(0, -a4 * PI / 2, PI / 2 - 0.4), 5)
+	k.box(_m(Color(1.0, 0.45, 0.0), 0.9), Vector3(0.42, 0.7, 0.14), Vector3(hx - 0.02, y + 1.5, hz + 0.12)); k.box(_m(Color(0.9, 0.9, 0.3), 0.6), Vector3(0.43, 0.06, 0.145), Vector3(hx - 0.02, y + 1.45, hz + 0.12))   # сигнальная куртка
 
 # ============================== Мойка ==============================
 func _wash(o: Vector3) -> void:
