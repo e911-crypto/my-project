@@ -68,10 +68,10 @@ func _gate(o: Vector3) -> void:
 	k.box(plinth, Vector3(4.7, 0.35, 3.3), Vector3(bx, y + 0.175, bz))
 	k.box(wall, Vector3(4.6, 2.6, 3.2), Vector3(bx, y + 1.65, bz))
 	k.box(band, Vector3(4.64, 0.35, 3.24), Vector3(bx, y + 0.75, bz))
-	k.box(M.glass, Vector3(3.6, 1.0, 3.26), Vector3(bx, y + 1.95, bz))                      # окна на дорогу и во двор
-	k.box(M.glass, Vector3(4.66, 1.0, 2.2), Vector3(bx, y + 1.95, bz))                      # окна в торцах
+	k.box(M.glass, Vector3(3.6, 1.0, 3.28), Vector3(bx, y + 1.95, bz))                      # окна на дорогу и во двор
+	k.box(M.glass, Vector3(4.68, 1.0, 2.2), Vector3(bx, y + 1.95, bz))                      # окна в торцах
 	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]: k.box(wall, Vector3(0.5, 2.6, 0.5), Vector3(bx + sx * 2.07, y + 1.65, bz + sz * 1.37))   # угловые простенки
+		for sz in [-1.0, 1.0]: k.box(wall, Vector3(0.5, 2.6, 0.5), Vector3(bx + sx * 2.06, y + 1.65, bz + sz * 1.36))   # угловые простенки
 	for sz in [-1.0, 1.0]: k.box(M.steel_light, Vector3(0.06, 1.0, 0.04), Vector3(bx, y + 1.95, bz + sz * 1.64))       # импосты
 	# односкатная синяя кровля со свесом, водосток
 	k.box(band, Vector3(5.4, 0.14, 4.0), Vector3(bx, y + 3.1, bz), Vector3(0.06, 0, 0))
@@ -112,7 +112,7 @@ func _gate(o: Vector3) -> void:
 	# стоп-линия, «лежачие полицейские», отбойники у будки
 	for dx in [-6.0, 6.0]:
 		for i in 8: k.box(M.yellow if i % 2 == 0 else M.black_paint, Vector3(0.5, 0.07, 1.0), Vector3(px + dx, _y(px + dx, pz - 4.3) + 0.035, pz - 0.6 - i * 1.0))
-	for dx in [-2.6, 2.6]: k.box(M.white, Vector3(0.3, 0.02, 8.0), Vector3(px + dx, _y(px + dx, pz - 4.3) + 0.012, pz - 4.4))
+	for dx in [-2.6, 2.6]: k.box(M.white, Vector3(0.3, 0.03, 8.0), Vector3(px + dx, _y(px + dx, pz - 4.3) + 0.04, pz - 4.4))
 	for dz in [-1.9, -2.7]:
 		for dx in [-2.2, 2.2]: _bollard(bx + dx, bz + dz, 0.9)
 	# проходная для пешеходов: калитка-турникет в ограждении рядом с будкой
@@ -206,7 +206,7 @@ func _rmu(o: Vector3) -> void:
 	# фасад: ригель с вывеской, поднятые секционные ворота, отбойники у колонн
 	k.box(M.yellow, Vector3(26.2, 1.4, 0.3), Vector3(o.x, y + 9.3, zf))
 	_text("РМУ · РЕМОНТНО-МЕХАНИЧЕСКИЙ УЧАСТОК", Vector3(o.x, y + 9.3, zf - 0.17), PI, 0.75, Color(0.1, 0.1, 0.1))
-	for x in range(-12, 13, 6):
+	for x in [-12, 12]:   # отбойники только у крайних колонн — проходы для людей и техники свободны
 		_bollard(o.x + x - 0.6, zf - 0.6, 1.2); _bollard(o.x + x + 0.6, zf - 0.6, 1.2)
 	for b in 4: k.box(M.steel_light, Vector3(5.5, 0.9, 0.5), Vector3(o.x - 9.0 + b * 6.0, y + 8.1, zf + 0.45))    # короба поднятых ворот
 	# кран-балка 5 т: подкрановые пути, мост, тельфер с крюком
@@ -223,8 +223,8 @@ func _rmu(o: Vector3) -> void:
 			k.cyl(_glow(Color(1, 0.97, 0.9), 1.2), 0.26, 0.26, 0.02, Vector3(o.x + x, y + 8.77, o.z + z), Vector3.ZERO, 12)
 	for lx in [-8.0, 0.0, 8.0]: _lamp(Vector3(o.x + lx, y + 7.5, o.z + 1.0), 3.0, 22.0, true)
 	# разметка: проходы, зона ремонта
-	for sx in [-1.0, 1.0]: k.box(M.yellow, Vector3(0.12, 0.02, 15.0), Vector3(o.x + sx * 4.6, y + 0.215, o.z - 1.0))
-	k.box(M.yellow, Vector3(9.3, 0.02, 0.12), Vector3(o.x, y + 0.215, o.z + 6.5))
+	for sx in [-1.0, 1.0]: k.box(M.yellow, Vector3(0.12, 0.02, 15.0), Vector3(o.x + sx * 4.6, y + 0.235, o.z - 1.0))
+	k.box(M.yellow, Vector3(9.3, 0.02, 0.12), Vector3(o.x, y + 0.235, o.z + 6.5))
 	# западная стена: верстаки с тисками, перфопанель с инструментом, инструментальные тележки
 	var wx := x0 + 0.75
 	for i in 2:
@@ -271,7 +271,7 @@ func _rmu(o: Vector3) -> void:
 	# домкрат, подставки, поддон с запчастями, ведро с ветошью
 	k.box(M.red, Vector3(0.5, 0.25, 1.1), Vector3(o.x - 2.5, y + 0.33, o.z + 2.0)); k.cyl(M.steel, 0.02, 0.02, 1.1, Vector3(o.x - 2.5, y + 0.8, o.z + 2.7), Vector3(-0.7, 0, 0), 6)
 	for i in 3: k.cyl(M.yellow, 0.1, 0.2, 0.6, Vector3(o.x - 1.2 + i * 0.5, y + 0.5, o.z + 2.4), Vector3.ZERO, 8)
-	k.box(_m(Color(0.6, 0.48, 0.3)), Vector3(1.2, 0.14, 0.8), Vector3(o.x + 7.5, y + 0.27, o.z - 4.0)); k.box(M.steel, Vector3(0.9, 0.4, 0.6), Vector3(o.x + 7.5, y + 0.54, o.z - 4.0)); k.cyl(M.rubber, 0.35, 0.35, 0.25, Vector3(o.x + 8.6, y + 0.33, o.z - 4.0), Vector3.ZERO, 14)
+	k.box(_m(Color(0.6, 0.48, 0.3)), Vector3(1.2, 0.14, 0.8), Vector3(o.x + 5.0, y + 0.27, o.z - 6.5)); k.box(M.steel, Vector3(0.9, 0.4, 0.6), Vector3(o.x + 5.0, y + 0.54, o.z - 6.5)); k.cyl(M.rubber, 0.35, 0.35, 0.25, Vector3(o.x + 6.1, y + 0.33, o.z - 6.5), Vector3.ZERO, 14)
 	# кабинет старшего механика в северо-восточном углу: перегородки со стеклом, дверь, стол, стул, компьютер, шкаф
 	var ax := x1 - 8.4; var az := zb - 5.2           # угол кабинета (x: ax..x1, z: az..zb)
 	var pw := _m(Color(0.88, 0.9, 0.92))
@@ -279,7 +279,7 @@ func _rmu(o: Vector3) -> void:
 	k.box(pw, Vector3(8.4, 1.0, 0.1), Vector3((ax + x1) / 2.0, y + 0.7, az)); k.box(gl, Vector3(8.4, 1.4, 0.06), Vector3((ax + x1) / 2.0, y + 1.9, az)); k.box(pw, Vector3(8.4, 0.4, 0.1), Vector3((ax + x1) / 2.0, y + 2.8, az))
 	k.box(pw, Vector3(0.1, 1.0, 3.9), Vector3(ax, y + 0.7, az + 3.25)); k.box(gl, Vector3(0.06, 1.4, 3.9), Vector3(ax, y + 1.9, az + 3.25)); k.box(pw, Vector3(0.1, 2.8, 0.1), Vector3(ax, y + 1.6, az))
 	k.box(pw, Vector3(0.1, 0.4, 5.2), Vector3(ax, y + 2.8, az + 2.6)); k.box(pw, Vector3(8.5, 0.08, 5.3), Vector3((ax + x1) / 2.0, y + 3.04, az + 2.6))
-	k.box(_m(Color(0.4, 0.28, 0.18)), Vector3(0.06, 2.0, 0.9), Vector3(ax - 0.3, y + 1.2, az + 0.75), Vector3(0, 0.6, 0))        # приоткрытая дверь
+	k.box(_m(Color(0.4, 0.28, 0.18)), Vector3(0.9, 2.0, 0.05), Vector3(ax - 0.47, y + 1.2, az + 1.27))        # дверь открыта настежь (вдоль прохода, проём свободен)
 	_plate(Vector3(ax + 2.2, y + 2.8, az - 0.06), PI, 3.2, 0.3, M.blue, "СТАРШИЙ МЕХАНИК · ОППЕРМАН В.В.", 0.15)
 	var dx := x1 - 2.4; var dz := az + 1.6
 	k.box(_m(Color(0.72, 0.58, 0.4)), Vector3(1.6, 0.05, 0.8), Vector3(dx, y + 0.95, dz)); for e in [-0.75, 0.75]: k.box(_m(Color(0.66, 0.52, 0.36)), Vector3(0.05, 0.75, 0.75), Vector3(dx + e, y + 0.57, dz))
@@ -289,6 +289,83 @@ func _rmu(o: Vector3) -> void:
 	k.box(_m(Color(0.6, 0.62, 0.65)), Vector3(0.9, 1.9, 0.45), Vector3(x1 - 0.4, y + 1.17, az + 0.8), Vector3(0, PI / 2, 0))     # шкаф для документов
 	k.box(M.red, Vector3(0.3, 0.3, 0.1), Vector3(ax + 0.12, y + 1.3, az + 4.4)); k.box(M.white, Vector3(0.2, 0.06, 0.02), Vector3(ax + 0.18, y + 1.3, az + 4.4))     # аптечка
 	_lamp(Vector3((ax + x1) / 2.0, y + 2.6, az + 2.6), 1.6, 8.0, true)
+	_office_erkabaev(x1, az, y, pw, gl)
+
+## Кабинет инженера по планированию и учёту Еркабаева А.Е. — рядом с кабинетом старшего механика (общая перегородка),
+## вдоль восточной стены: офисный стол, кресло, ноутбук, принтер, стеллажи с папками документации, доска с графиком ППР.
+func _office_erkabaev(x1: float, zn: float, y: float, pw: Material, gl: Material) -> void:
+	var xw := x1 - 6.2; var zs := zn - 5.0        # кабинет: x от xw до x1, z от zs до zn (zn — перегородка кабинета Оппермана)
+	var xc := (xw + x1) / 2.0; var zc := (zs + zn) / 2.0
+	# перегородки: южная и западная (с дверью), потолок
+	k.box(pw, Vector3(6.2, 1.0, 0.1), Vector3(xc, y + 0.7, zs)); k.box(gl, Vector3(6.2, 1.4, 0.06), Vector3(xc, y + 1.9, zs)); k.box(pw, Vector3(6.2, 0.4, 0.1), Vector3(xc, y + 2.8, zs))
+	k.box(pw, Vector3(0.1, 1.0, 3.8), Vector3(xw, y + 0.7, zs + 1.9)); k.box(gl, Vector3(0.06, 1.4, 3.8), Vector3(xw, y + 1.9, zs + 1.9)); k.box(pw, Vector3(0.1, 0.4, 5.0), Vector3(xw, y + 2.8, zc))
+	k.box(pw, Vector3(0.1, 2.8, 0.1), Vector3(xw, y + 1.6, zs)); k.box(pw, Vector3(0.1, 2.8, 0.1), Vector3(xw, y + 1.6, zs + 3.8))
+	k.box(pw, Vector3(6.3, 0.08, 5.1), Vector3(xc, y + 3.04, zc))
+	k.box(_m(Color(0.4, 0.28, 0.18)), Vector3(0.9, 2.0, 0.05), Vector3(xw - 0.47, y + 1.2, zs + 3.83))        # дверь открыта настежь, проём свободен
+	_plate(Vector3(xw - 0.06, y + 2.8, zs + 1.9), -PI / 2, 3.6, 0.3, M.blue, "ИНЖЕНЕР ПО ПЛАНИРОВАНИЮ И УЧЁТУ · ЕРКАБАЕВ А.Е.", 0.13)
+	_lamp(Vector3(xc, y + 2.6, zc), 1.6, 8.0, true)
+	k.box(_glow(Color(1, 0.98, 0.92), 1.0), Vector3(1.2, 0.04, 0.3), Vector3(xc, y + 2.98, zc))                                 # потолочный светильник
+	var wood := _m(Color(0.74, 0.6, 0.42)); var wood_d := _m(Color(0.62, 0.48, 0.32)); var plast := _m(Color(0.16, 0.17, 0.19), 0.5)
+	# офисный стол (Г-образный) у восточной стены, тумба с ящиками
+	var dx := x1 - 1.0; var dz := zc
+	k.box(wood, Vector3(0.8, 0.04, 2.0), Vector3(dx, y + 0.96, dz)); k.box(wood, Vector3(1.4, 0.04, 0.7), Vector3(dx - 1.0, y + 0.96, dz + 0.65))
+	for e in [-0.98, 0.98]: k.box(wood_d, Vector3(0.76, 0.75, 0.04), Vector3(dx, y + 0.58, dz + e))
+	k.box(wood_d, Vector3(0.04, 0.75, 0.66), Vector3(dx - 1.68, y + 0.58, dz + 0.65))
+	k.box(wood_d, Vector3(0.5, 0.62, 0.55), Vector3(dx + 0.1, y + 0.52, dz - 0.6)); for d in 3: k.box(M.chrome, Vector3(0.02, 0.02, 0.2), Vector3(dx - 0.16, y + 0.35 + d * 0.19, dz - 0.6))
+	# ноутбук (раскрыт, экран светится), мышь, телефон, лотки с бумагами, настольная лампа, кружка, ключи от УАЗ
+	k.box(plast, Vector3(0.26, 0.018, 0.36), Vector3(dx - 0.05, y + 0.99, dz + 0.1)); k.box(plast, Vector3(0.016, 0.25, 0.36), Vector3(dx + 0.1, y + 1.11, dz + 0.1), Vector3(0, 0, -0.25))
+	k.box(_glow(Color(0.55, 0.75, 1.0), 0.9), Vector3(0.004, 0.21, 0.32), Vector3(dx + 0.088, y + 1.11, dz + 0.1), Vector3(0, 0, -0.25))
+	k.box(plast, Vector3(0.1, 0.03, 0.06), Vector3(dx - 0.1, y + 0.995, dz - 0.2))
+	k.box(plast, Vector3(0.16, 0.06, 0.2), Vector3(dx + 0.15, y + 1.01, dz + 0.7)); k.box(plast, Vector3(0.05, 0.04, 0.2), Vector3(dx + 0.08, y + 1.06, dz + 0.7))
+	for t in 3: k.box(_m(Color(0.25, 0.27, 0.3)), Vector3(0.25, 0.012, 0.33), Vector3(dx - 1.1, y + 1.0 + t * 0.07, dz + 0.7)); 
+	for t in 3: k.box(M.white, Vector3(0.22, 0.03, 0.3), Vector3(dx - 1.1, y + 1.02 + t * 0.07, dz + 0.7))
+	k.cyl(plast, 0.07, 0.09, 0.02, Vector3(dx + 0.2, y + 0.99, dz - 0.75), Vector3.ZERO, 12); k.cyl(M.chrome, 0.008, 0.008, 0.4, Vector3(dx + 0.2, y + 1.19, dz - 0.75), Vector3(0, 0, 0.2), 6)
+	k.cyl(plast, 0.03, 0.07, 0.09, Vector3(dx + 0.11, y + 1.4, dz - 0.75), Vector3(0, 0, 1.0), 10)
+	k.cyl(_m(Color(0.1, 0.35, 0.7)), 0.04, 0.035, 0.1, Vector3(dx - 0.2, y + 1.03, dz + 0.45), Vector3.ZERO, 10)
+	k.box(M.chrome, Vector3(0.05, 0.006, 0.02), Vector3(dx - 0.25, y + 0.985, dz - 0.45)); k.box(plast, Vector3(0.03, 0.012, 0.04), Vector3(dx - 0.29, y + 0.988, dz - 0.45))
+	# офисное кресло: пятилучевая база на роликах, газлифт, сиденье, спинка, подлокотники
+	var cx := dx - 0.85; var cz := dz - 0.05
+	for a5 in 5:
+		var ang := a5 * TAU / 5.0
+		k.box(plast, Vector3(0.3, 0.03, 0.05), Vector3(cx + cos(ang) * 0.15, y + 0.28, cz + sin(ang) * 0.15), Vector3(0, -ang, 0)); k.cyl(plast, 0.03, 0.03, 0.04, Vector3(cx + cos(ang) * 0.3, y + 0.23, cz + sin(ang) * 0.3), Vector3(PI / 2, 0, 0), 8)
+	k.cyl(M.chrome, 0.025, 0.025, 0.3, Vector3(cx, y + 0.45, cz), Vector3.ZERO, 8)
+	var cloth := _m(Color(0.12, 0.14, 0.2), 0.9)
+	k.box(cloth, Vector3(0.5, 0.09, 0.5), Vector3(cx, y + 0.65, cz)); k.box(cloth, Vector3(0.08, 0.6, 0.46), Vector3(cx - 0.24, y + 1.02, cz), Vector3(0, 0, 0.12))
+	for e in [-0.27, 0.27]:
+		k.box(plast, Vector3(0.3, 0.03, 0.05), Vector3(cx, y + 0.86, cz + e)); k.box(plast, Vector3(0.03, 0.2, 0.03), Vector3(cx + 0.05, y + 0.76, cz + e))
+	# принтер (МФУ) на тумбе у южной перегородки: корпус, лоток с бумагой, панель, пачки бумаги
+	var px := xw + 1.0; var pz := zs + 0.5
+	k.box(wood_d, Vector3(0.9, 0.7, 0.5), Vector3(px, y + 0.55, pz)); k.box(M.chrome, Vector3(0.2, 0.02, 0.02), Vector3(px, y + 0.7, pz + 0.26))
+	k.box(_m(Color(0.9, 0.9, 0.88), 0.5), Vector3(0.5, 0.3, 0.42), Vector3(px, y + 1.05, pz)); k.box(plast, Vector3(0.5, 0.06, 0.42), Vector3(px, y + 1.23, pz)); k.box(plast, Vector3(0.52, 0.02, 0.44), Vector3(px, y + 0.91, pz))
+	k.box(M.white, Vector3(0.3, 0.012, 0.22), Vector3(px, y + 1.0, pz + 0.3)); k.box(_glow(Color(0.3, 0.9, 0.5), 0.8), Vector3(0.06, 0.03, 0.005), Vector3(px + 0.18, y + 1.12, pz + 0.212))
+	for r in 2: k.box(M.white, Vector3(0.22, 0.055, 0.3), Vector3(px + 0.55, y + 0.93 + r * 0.06, pz + 0.05)); 
+	k.cyl(plast, 0.13, 0.11, 0.3, Vector3(px + 1.2, y + 0.35, pz + 0.05), Vector3.ZERO, 10)                                      # корзина для бумаг
+	# стеллажи с папками документации вдоль северной перегородки: 2 секции по 4 полки, папки-регистраторы с корешками
+	var folder_cols: Array = [M.blue, M.red, _m(Color(0.1, 0.45, 0.2)), _m(Color(0.15, 0.15, 0.17)), M.white, _m(Color(0.85, 0.65, 0.1))]
+	for sec in 2:
+		var sx := xw + 1.0 + sec * 1.5; var sz := zn - 0.28
+		for e in [-0.6, 0.6]: k.box(wood, Vector3(0.03, 2.0, 0.34), Vector3(sx + e, y + 1.2, sz))
+		k.box(wood_d, Vector3(1.2, 2.0, 0.02), Vector3(sx, y + 1.2, sz + 0.16))
+		for sh in 5: k.box(wood, Vector3(1.2, 0.03, 0.34), Vector3(sx, y + 0.22 + sh * 0.49, sz))
+		for sh in 4:
+			var n := 9 if (sh + sec) % 2 == 0 else 7
+			for f in n:
+				var fc: Material = folder_cols[(f * 3 + sh + sec * 2) % folder_cols.size()]
+				var lean := 0.0 if f < n - 1 or n == 9 else 0.22
+				k.box(fc, Vector3(0.075, 0.32, 0.26), Vector3(sx - 0.5 + f * 0.085 + lean * 0.3, y + 0.4 + sh * 0.49, sz - 0.02), Vector3(0, 0, -lean))
+				k.box(M.white, Vector3(0.05, 0.1, 0.004), Vector3(sx - 0.5 + f * 0.085 + lean * 0.3, y + 0.44 + sh * 0.49, sz - 0.152), Vector3(0, 0, -lean))   # ярлык на корешке
+			if n == 7: k.box(_m(Color(0.72, 0.58, 0.4)), Vector3(0.3, 0.2, 0.24), Vector3(sx + 0.35, y + 0.34 + sh * 0.49, sz - 0.02))   # архивный короб
+	_text("ППР · ТО · VHMS · Акты · Списание · Наряды", Vector3(xw + 1.75, y + 2.32, zn - 0.47), PI, 0.09, Color(0.2, 0.2, 0.2))
+	# доска с графиком ППР на восточной стене над столом, календарь, вешалка с курткой
+	var bw := x1 - 0.08
+	k.box(M.white, Vector3(0.03, 0.9, 1.6), Vector3(bw, y + 2.0, dz)); k.box(M.steel_light, Vector3(0.035, 0.96, 1.66), Vector3(bw + 0.005, y + 2.0, dz))
+	for r in 6:
+		for c in 12:
+			var cm: Material = [_m(Color(0.3, 0.7, 0.35)), _m(Color(0.95, 0.75, 0.2)), _m(Color(0.85, 0.3, 0.25)), M.white][(r * 5 + c * 3) % 4]
+			k.box(cm, Vector3(0.006, 0.09, 0.1), Vector3(bw - 0.02, y + 1.68 + r * 0.12, dz - 0.66 + c * 0.12))
+	_text("ГРАФИК ППР · ДЕКАБРЬ 2026", Vector3(bw - 0.03, y + 2.4, dz), -PI / 2, 0.07, Color(0.1, 0.1, 0.3))
+	k.cyl(M.chrome, 0.012, 0.012, 0.12, Vector3(xw + 0.12, y + 1.9, zs + 2.6), Vector3(0, 0, PI / 2), 6)
+	k.box(_m(Color(1.0, 0.45, 0.0), 0.9), Vector3(0.12, 0.7, 0.45), Vector3(xw + 0.2, y + 1.5, zs + 2.6)); k.box(_m(Color(0.9, 0.9, 0.3), 0.6), Vector3(0.125, 0.06, 0.46), Vector3(xw + 0.2, y + 1.45, zs + 2.6))   # сигнальная куртка
 
 # ============================== Мойка ==============================
 func _wash(o: Vector3) -> void:
@@ -307,10 +384,10 @@ func _wash(o: Vector3) -> void:
 		for sx in [-6.8, 6.8]:
 			for n in 5: k.cyl(M.chrome, 0.03, 0.05, 0.15, Vector3(o.x + sx * 0.985, y + 1.5 + n * 1.3, o.z + sz), Vector3(0, 0, PI / 2), 6)
 	for sz in [-5.0, 0.0, 5.0]:
-		k.box(M.dark_grey, Vector3(13.0, 0.04, 0.5), Vector3(o.x, y + 0.31, o.z + sz))
-		for g in 26: k.box(M.steel, Vector3(0.05, 0.05, 0.5), Vector3(o.x - 6.25 + g * 0.5, y + 0.33, o.z + sz))
+		k.box(M.dark_grey, Vector3(13.0, 0.04, 0.5), Vector3(o.x, y + 0.325, o.z + sz))
+		for g in 26: k.box(M.steel, Vector3(0.05, 0.05, 0.5), Vector3(o.x - 6.25 + g * 0.5, y + 0.35, o.z + sz))
 	var water := _m(Color(0.35, 0.45, 0.55, 0.55), 0.02); water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	k.cyl(water, 2.6, 2.6, 0.01, Vector3(o.x + 1.0, y + 0.312, o.z - 2.0), Vector3.ZERO, 20); k.cyl(water, 1.5, 1.5, 0.01, Vector3(o.x - 2.5, y + 0.312, o.z + 2.8), Vector3.ZERO, 16)
+	k.cyl(water, 1.8, 1.8, 0.01, Vector3(o.x + 1.0, y + 0.33, o.z - 2.5), Vector3.ZERO, 20); k.cyl(water, 1.4, 1.4, 0.01, Vector3(o.x - 2.5, y + 0.33, o.z + 2.7), Vector3.ZERO, 16)
 	# насосная станция высокого давления, бак оборотной воды, катушки шлангов с пистолетами
 	var px := o.x + 9.6
 	k.box(M.blue, Vector3(1.4, 1.3, 2.2), Vector3(px, y + 0.8, o.z - 3.0)); k.box(M.black_paint, Vector3(0.02, 0.4, 0.5), Vector3(px - 0.71, y + 1.1, o.z - 3.0)); k.cyl(M.dark_grey, 0.25, 0.25, 0.6, Vector3(px, y + 1.6, o.z - 2.5), Vector3(PI / 2, 0, 0), 12)
@@ -365,10 +442,10 @@ func _store(o: Vector3) -> void:
 		k.cyl(_glow(Color(1, 0.97, 0.9), 1.2), 0.26, 0.26, 0.02, Vector3(o.x + x, y + 5.67, o.z), Vector3.ZERO, 12)
 		_lamp(Vector3(o.x + x, y + 5.2, o.z), 2.4, 18.0, true)
 	# разметка проходов между стеллажами и зоны погрузки у ворот
-	for z in [3.5, -0.5]: k.box(M.yellow, Vector3(17.0, 0.02, 0.1), Vector3(o.x - 6.0, y + 0.012, o.z + z))
-	k.box(M.yellow, Vector3(12.0, 0.02, 0.1), Vector3(o.x, y + 0.012, o.z - 4.2)); for sx in [-6.0, 6.0]: k.box(M.yellow, Vector3(0.1, 0.02, 3.8), Vector3(o.x + sx, y + 0.012, o.z - 6.1))
+	for z in [3.5, -0.5]: k.box(M.yellow, Vector3(17.0, 0.02, 0.1), Vector3(o.x - 6.0, y + 0.035, o.z + z))
+	k.box(M.yellow, Vector3(12.0, 0.02, 0.1), Vector3(o.x, y + 0.035, o.z - 4.2)); for sx in [-6.0, 6.0]: k.box(M.yellow, Vector3(0.1, 0.02, 3.8), Vector3(o.x + sx, y + 0.035, o.z - 6.1))
 	# поддон-уловитель под бочками масел, знак «не курить»
-	k.box(M.yellow, Vector3(8.0, 0.05, 9.6), Vector3(o.x + 9.25, y + 0.03, o.z + 2.2)); for sx in [-4.0, 4.0]: k.box(M.yellow, Vector3(0.1, 0.18, 9.6), Vector3(o.x + 9.25 + sx, y + 0.09, o.z + 2.2))
+	k.box(M.yellow, Vector3(8.0, 0.06, 9.6), Vector3(o.x + 9.25, y + 0.045, o.z + 2.2)); for sx in [-4.0, 4.0]: k.box(M.yellow, Vector3(0.1, 0.18, 9.6), Vector3(o.x + 9.25 + sx, y + 0.09, o.z + 2.2))
 	for sz in [-4.8, 4.8]: k.box(M.yellow, Vector3(8.1, 0.18, 0.1), Vector3(o.x + 9.25, y + 0.09, o.z + 2.2 + sz))
 	_plate(Vector3(o.x + 15.9, y + 3.2, o.z + 2.0), -PI / 2, 3.0, 0.7, M.red, "ГСМ · ОГНЕОПАСНО
 Курить запрещено", 0.24)

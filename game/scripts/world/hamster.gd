@@ -586,8 +586,9 @@ func _feed() -> void:
 	var own: bool = p.get("name", "") == keeper
 	if p.is_empty(): return
 	var w := Warehouse.Worker.new(p, Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1)); get_parent().add_child(w)
-	w.global_position = global_position + Vector3(-3.0, 0, 1.5)
-	await w.walk_to(w.position + Vector3(2.4, 0, -1.0))
+	# вход через дверь кабинета (западная перегородка), затем к стеллажу с вольером — не сквозь стены
+	w.global_position = Vector3(global_position.x - 5.6, global_position.y - 0.2, global_position.z - 3.0)
+	await w.walk_path([w.position + Vector3(1.6, 0, 0), Vector3(global_position.x - 0.6, w.position.y, global_position.z - 1.1)])
 	w.look_at(global_position, Vector3.UP)
 	await w.work(90.0)
 	for lo in leftovers: if is_instance_valid(lo): lo.queue_free()   # убрал ножки богомола

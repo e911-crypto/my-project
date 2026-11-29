@@ -33,6 +33,12 @@ func setup(inventory: Inventory) -> void:
 	_build_waste()
 	inv.changed.connect(func(): _dirty = true)
 
+## Маршрут между складом и боксом РМУ: ворота склада → площадка → проём бокса РМУ → стеллаж выданных комплектов
+func route_store_to_rmu() -> Array:
+	return [_gy(origin + Vector3(4, 0, -6.5)), _gy(origin + Vector3(0, 0, -10.5)), _gy(Vector3(137.0, 0, 86.5)), _gy(Vector3(137.0, 0, 100.0)), rmu_point]
+func route_rmu_to_store() -> Array:
+	var r := route_store_to_rmu(); r.reverse(); return r
+
 func _label(text: String, pos: Vector3, size := 0.5, col := Color.WHITE, parent: Node3D = self) -> Label3D:
 	var l := Label3D.new(); l.text = text; l.pixel_size = size / 64.0; l.font_size = 64; l.modulate = col
 	l.outline_size = 8; l.outline_modulate = Color(0, 0, 0, 0.8); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position = pos
@@ -292,6 +298,9 @@ class Worker extends Node3D:
 		tw.tween_property(self, "position", p, d.length() / (1.0 if carry else 1.3))
 		await tw.finished
 		walking = false
+	## Проход по цепочке точек (через ворота и двери — не сквозь стены)
+	func walk_path(pts: Array) -> void:
+		for p in pts: await walk_to(p)
 	func work(sec: float) -> void:
 		working = true
 		await get_tree().create_timer(sec, false).timeout

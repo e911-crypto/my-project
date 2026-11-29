@@ -207,9 +207,9 @@ func _issue(c: Dictionary) -> void:
 	G.docs.sign(vp, G.staff.on_duty("Механик 2-й категории"), "Принял")
 	c.trb.status = "Выдано" if c.short.is_empty() else "Выдано частично"
 	c.docs.issue = rn.no; c.docs.move = vp.no
-	await sk.walk_to(wh.rmu_point)    # передача комплекта в РМУ
+	await sk.walk_path(wh.route_store_to_rmu())    # передача комплекта в РМУ — через ворота склада и проём бокса
 	await sk.work(30.0)
-	await sk.walk_to(wh.pick_point)
+	await sk.walk_path(wh.route_rmu_to_store())
 	busy_store = false
 	c.stage = "Материалы в РМУ, ожидание ТО"
 	G.add_log("Склад", "Кладовщик %s выдал материалы по %s (%s), перемещение %s → РМУ" % [G.staff.short(sk.person), c.docs.requisition, rn.no, vp.no], "info")
