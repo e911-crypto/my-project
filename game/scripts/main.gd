@@ -114,6 +114,9 @@ func _ready() -> void:
 	if args.has("moth") or args.has("mantis"):   # отладка: насекомые в вольере Свинёнка
 		var hmk = warehouse.get_node_or_null("Hamster")
 		if hmk: hmk.call_deferred("spawn_moth" if args.has("moth") else "spawn_mantis")
+	if args.has("hampose"):   # отладка: поза Свинёнка для крупного плана
+		var hp = warehouse.get_node_or_null("Hamster")
+		if hp: hp.call_deferred("debug_pose", str(args.hampose))
 	if args.has("accountant"): accountant.call_deferred("visit")   # отладка: приезд бухгалтера
 	if args.has("payday"): payroll.call_deferred("pay_day")   # отладка: день зарплаты
 	if args.has("tbaudit"): safety.call_deferred("run", true)   # отладка: ускоренный четверговый обход ТБ
