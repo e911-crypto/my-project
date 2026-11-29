@@ -184,8 +184,8 @@ func _physics_process(dt: float) -> void:
 		# конечная точка сбоку в пределах 3 м — машина встала (иначе бесконечное кружение вокруг точки)
 		var side_close := ri >= route.size() - 1 and dist_end < 3.0 and absf(alpha) > 0.6
 		# кружение у конечной точки дольше 45 с (не хватает радиуса поворота) — машина останавливается рядом с ней
-		_orbit_t = (_orbit_t + dt) if (ri >= route.size() - 1 and dist_end < 16.0) else 0.0
-		if _orbit_t > 45.0 and dist_end < 9.0: side_close = true
+		_orbit_t = (_orbit_t + dt) if (ri >= route.size() - 1 and dist_end < 24.0) else 0.0
+		if _orbit_t > 45.0 and dist_end < 14.0: side_close = true
 		if side_close or dist_end < 1.0: _orbit_t = 0.0
 		if dist_end < 1.0 or side_close or (ri >= route.size() - 1 and Vector2(end_p.x, end_p.z).distance_to(p2) < 1.5) or (not stop_at_end and dist_end < 4.0):
 			if route.back().node != "": node_id = route.back().node
