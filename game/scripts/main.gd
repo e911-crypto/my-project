@@ -121,12 +121,13 @@ func _ready() -> void:
 		var lp: PackedStringArray = str(args.lineup).split(",")
 		var lx := float(lp[0]); var lz := float(lp[1]); var li := 0
 		var want := ["Еркабаев", "Опперман", "Рассказов", "Вохтомин", "Досбергенов", "Колодин", "Томчук", "Петров", "Казаев", "Романько", "Жахина", "Иванова"]
+		if args.has("lineupnames"): want = str(args.lineupnames).split(",")   # --lineupnames=Еркабаев,Жахина — только эти сотрудники
 		for nm in want:
 			for pp in G.staff.people:
 				if str(pp.name).begins_with(nm):
 					var lw := Warehouse.Worker.new(pp, Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1)); add_child(lw)
-					lw.position = Vector3(lx + li * 0.85, terrain.height_at(lx + li * 0.85, lz), lz); lw.rotation.y = PI; li += 1; break
-	if args.has("lineup"):
+					lw.position = Vector3(lx + li * 0.85, terrain.height_at(lx + li * 0.85, lz), lz); lw.rotation.y = PI if not args.has("lineupwalk") else PI * 0.72; lw.walking = args.has("lineupwalk"); li += 1; break
+	if args.has("lineup") and not args.has("lineupnames"):
 		var lp2: PackedStringArray = str(args.lineup).split(",")
 		var cw := Warehouse.Worker.new(accountant.person, Color(0.12, 0.12, 0.16), Color(0.12, 0.12, 0.16)); add_child(cw)
 		cw.position = Vector3(float(lp2[0]) + 12 * 0.85, terrain.height_at(float(lp2[0]) + 12 * 0.85, float(lp2[1])), float(lp2[1])); cw.rotation.y = PI

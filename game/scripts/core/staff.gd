@@ -44,7 +44,7 @@ var rng := RandomNumberGenerator.new()
 func _init() -> void:
 	rng.seed = 2026
 	# ключевые постоянные персонажи
-	_add("Жахина Сабина Жахсылыковна", "Горный диспетчер", "А", {"look": "Молодая девушка, шатенка, удлинённое каре до плеч с прямым пробором, кончики светлее; слегка полноватая (не толстая); бордовый вязаный свитер", "female": true, "hair": Color(0.2, 0.13, 0.09), "build": 1.12}, "dispatch")
+	_add("Жахина Сабина Жахсылыковна", "Горный диспетчер", "А", {"look": "Молодая девушка, шатенка, удлинённое каре до плеч с прямым пробором, кончики светлее; слегка полноватая (не толстая); бордовый вязаный свитер", "female": true, "hair": Color(0.2, 0.13, 0.09), "build": 1.12, "legs": 1.1}, "dispatch")
 	people.back().merge({"hair_style": "bob_long", "skin": Color(0.84, 0.68, 0.56), "casual": Color(0.35, 0.16, 0.2)}, true)
 	_add("Иванова Елизавета Викторовна", "Горный диспетчер", "Б", {"look": "Молодая девушка, пепельная блондинка, длинные волосы ниже плеч (прямые или слегка волнистые), светлая кожа, полноватая фигура; чёрная кофта, тёмно-синие рабочие брюки с жёлтой полосой", "female": true, "hair": Color(0.76, 0.66, 0.48), "build": 1.12}, "dispatch")
 	people.back().merge({"hair_style": "long_wavy", "skin": Color(0.9, 0.75, 0.66), "casual": Color(0.05, 0.05, 0.06), "pants": Color(0.08, 0.1, 0.22)}, true)
@@ -101,7 +101,7 @@ func _name() -> String:
 func _add(name: String, pos: String, crew: String, extra: Dictionary, dept: String) -> void:
 	var p := {
 		"id": people.size() + 1, "name": name, "position": pos, "crew": crew, "dept": dept, "unit": extra.get("unit", ""),
-		"female": extra.get("female", false), "look": extra.get("look", ""), "build": extra.get("build", 1.0), "hair": extra.get("hair", Color(0.15, 0.1, 0.07)), "note": extra.get("note", ""),
+		"female": extra.get("female", false), "look": extra.get("look", ""), "build": extra.get("build", 1.0), "legs": extra.get("legs", -1.0), "hair": extra.get("hair", Color(0.15, 0.1, 0.07)), "note": extra.get("note", ""),
 		# характер (0..1)
 		"diligence": rng.randf_range(0.35, 1.0),   # добросовестность
 		"cunning": rng.randf_range(0.0, 0.8),      # склонность хитрить и отлынивать
@@ -139,6 +139,23 @@ static func height_cm(p: Dictionary) -> int:
 	var nm: String = str(p.get("name", ""))
 	for k in HEIGHTS: if nm.begins_with(k): return HEIGHTS[k]
 	return 168 + absi(nm.hash()) % 17
+
+## Индивидуальная осанка, поза и походка: детерминированно по имени (у каждого свои); у женщин — свои пропорции движений.
+## lean — наклон корпуса вперёд, slouch — сутулость (плечи вперёд), sh_tilt — перекос плеч, head_pitch/head_roll — наклон и поворот головы,
+## arms_out — разведение рук в покое, elbow — сгиб локтей, cadence — темп (0…1), stride — размах бедра, knee — сгиб колена при выносе,
+## swing — размах рук, twist — скручивание корпуса, sway — переваливание с боку на бок, bounce — пружинистость, foot_turn — разворот стоп наружу,
+## asym — разница длины шагов правой и левой ноги, stance — какая нога в покое выставлена вперёд.
+static func pose(p: Dictionary) -> Dictionary:
+	var h: int = absi(str(p.get("name", "")).hash()); var fem: bool = p.get("female", false)
+	var r := func(i: int, a: float, b: float) -> float: return lerpf(a, b, float((h >> (i * 5)) & 31) / 31.0)
+	var pos: String = str(p.get("position", ""))
+	var heavy: float = float(p.get("build", 1.0))
+	return {"lean": r.call(0, -0.01, 0.09), "slouch": r.call(1, 0.0, 0.2), "sh_tilt": r.call(2, -0.04, 0.04), "head_pitch": r.call(3, -0.03, 0.1),
+		"head_roll": r.call(4, -0.05, 0.05), "arms_out": r.call(5, 0.03, 0.13) * (0.8 if fem else 1.0), "elbow": r.call(6, 0.1, 0.3),
+		"cadence": r.call(7, 0.0, 1.0), "stride": r.call(8, 0.4, 0.62) * (0.88 if fem else 1.0) * (0.92 if heavy > 1.2 else 1.0), "knee": r.call(9, 0.8, 1.15),
+		"swing": r.call(10, 0.25, 0.55) * (0.85 if fem else 1.0), "twist": r.call(11, 0.04, 0.1) * (1.35 if fem else 1.0),
+		"sway": r.call(12, 0.01, 0.035) * (1.3 if heavy > 1.2 else 1.0) * (1.25 if fem else 1.0), "bounce": r.call(13, 0.012, 0.035) * (0.85 if fem else 1.0),
+		"foot_turn": r.call(14, 0.03, 0.2), "asym": r.call(15, 0.9, 1.1), "stance": r.call(16, -1.0, 1.0)}
 
 func short(p: Dictionary) -> String:
 	var parts: PackedStringArray = p.name.split(" ")

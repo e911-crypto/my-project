@@ -191,6 +191,9 @@ class Worker extends Node3D:
 	var t := 0.0
 	var arms: Array = []      # [плечо, предплечье] ×2
 	var shins: Array = []
+	var feet: Array = []      # стопы (шарнир в голеностопе)
+	var head_node: Node3D     # голова (для компенсации скручивания корпуса)
+	var gait: Dictionary = {}  # индивидуальная осанка и походка (Staff.pose)
 	var torso: Node3D
 	var working := false
 	func _col(c: Color, r := 0.8) -> StandardMaterial3D:
@@ -202,10 +205,12 @@ class Worker extends Node3D:
 	## Куртка спецодежды: ИТР — зелёная с жёлтым воротником, клапанами карманов, кокеткой на спине и поясом;
 	## рабочие — синяя с оранжевой кокеткой. Световозвращающая полоса по груди и спине.
 	## ---- Тело: плавный торс из эллиптических сечений (плечи → грудь → талия → бёдра), без «коробок» ----
-	const _KM := [[-0.09, 0.172, 0.112, 0.0], [0.03, 0.192, 0.124, 0.0], [0.2, 0.17, 0.108, 0.0], [0.36, 0.192, 0.122, 0.006],
-		[0.49, 0.214, 0.128, 0.006], [0.565, 0.2, 0.106, 0.0], [0.6, 0.086, 0.07, 0.0], [0.64, 0.06, 0.058, 0.0]]
-	const _KF := [[-0.09, 0.16, 0.108, 0.0], [0.03, 0.188, 0.122, 0.0], [0.2, 0.122, 0.09, 0.0], [0.36, 0.146, 0.112, 0.006],
-		[0.49, 0.162, 0.13, 0.014], [0.565, 0.152, 0.1, 0.0], [0.6, 0.07, 0.06, 0.0], [0.64, 0.055, 0.052, 0.0]]
+	const _KM := [[-0.09, 0.17, 0.11, 0.0], [0.03, 0.19, 0.122, 0.0], [0.14, 0.178, 0.112, 0.0], [0.22, 0.168, 0.106, 0.0], [0.36, 0.19, 0.12, 0.004],
+		[0.42, 0.2, 0.128, 0.008], [0.47, 0.208, 0.126, 0.006], [0.54, 0.205, 0.114, 0.0], [0.575, 0.165, 0.092, 0.0], [0.6, 0.105, 0.072, 0.0],
+		[0.625, 0.066, 0.062, 0.0], [0.65, 0.058, 0.056, 0.0]]
+	const _KF := [[-0.09, 0.184, 0.118, 0.0], [0.03, 0.208, 0.13, 0.0], [0.14, 0.172, 0.112, 0.0], [0.22, 0.12, 0.088, 0.0], [0.33, 0.13, 0.1, 0.004],
+		[0.41, 0.152, 0.138, 0.024], [0.46, 0.158, 0.142, 0.024], [0.52, 0.15, 0.112, 0.006], [0.56, 0.138, 0.092, 0.0], [0.585, 0.096, 0.072, 0.0],
+		[0.61, 0.058, 0.056, 0.0], [0.65, 0.05, 0.05, 0.0]]
 	func _prof(y: float, fem: bool) -> Vector3:
 		var K: Array = _KF if fem else _KM
 		if y <= K[0][0]: return Vector3(K[0][1], K[0][2], K[0][3])
@@ -243,7 +248,7 @@ class Worker extends Node3D:
 	## Торс с одеждой: ИТР — зелёная куртка с жёлтыми воротником, поясом, кокеткой на спине и клапанами карманов; рабочие — синяя с оранжевой кокеткой;
 	## у всех световозвращающая полоса. Без спецодежды — торс в цвете одежды (жилет — если задан).
 	func _body(k: Kit, cloth: Material, kind: String, fem: bool, sx: float, vest: Material) -> void:
-		_loft(k, cloth, -0.09, 0.64, 0.0, fem, sx)
+		_loft(k, cloth, -0.09, 0.65, 0.0, fem, sx, 0.0, TAU, 16, 32)
 		var st := _refl()
 		if kind == "itr":
 			var y := _col(Color(0.96, 0.76, 0.05))
@@ -253,27 +258,133 @@ class Worker extends Node3D:
 		elif kind == "work":
 			_loft(k, _col(Color(0.98, 0.42, 0.03)), 0.5, 0.585, 0.012, fem, sx)                                # оранжевая кокетка
 			_loft(k, st, 0.435, 0.48, 0.014, fem, sx); _loft(k, _col(Color(0.11, 0.15, 0.4)), 0.58, 0.625, 0.012, fem, sx)
+		if kind != "":
+			var dk := _col(Color(0.03, 0.09, 0.07) if kind == "itr" else Color(0.05, 0.07, 0.24))
+			for yy in [0.06, 0.2, 0.34, 0.47]:                                                                  # планка застёжки-молнии
+				var pf := _prof(yy, fem); k.box(dk, Vector3(0.016, 0.145, 0.008), Vector3(0, yy, pf.z + pf.y + 0.004))
+			if kind == "work":
+				for sg in [-1.0, 1.0]:                                                                           # накладные карманы
+					var pf2 := _prof(0.37, fem); k.box(dk, Vector3(0.095 * sx, 0.105, 0.012), Vector3(sg * 0.088 * sx, 0.37, pf2.z + pf2.y + 0.004))
+			for sg in [-1.0, 1.0]:                                                                               # боковые карманы
+				var pf3 := _prof(0.08, fem); k.box(dk, Vector3(0.085 * sx, 0.012, 0.01), Vector3(sg * 0.1 * sx, 0.1, pf3.z + pf3.y - 0.002))
+		if kind != "" and false: pass
 		elif vest != null:
 			_loft(k, vest, 0.17, 0.52, 0.011, fem, sx); _loft(k, Kit.mats().white, 0.21, 0.245, 0.016, fem, sx); _loft(k, Kit.mats().white, 0.36, 0.395, 0.016, fem, sx)
-	## Каска (СОМЗ-55): купол с тремя рёбрами жёсткости, ободок, козырёк. Материал двусторонний.
-	func _helmet(kh: Kit, hm: StandardMaterial3D, y: float) -> void:
+	## Каска (СОМЗ-55) по посадке на голове: ободок на уровне лба на ширину двух пальцев над бровями, спереди выше, сзади опускается к затылку;
+	## корпус эллиптический (≈ 22 × 27 см), купол с тремя рёбрами жёсткости, короткий козырёк. Материал двусторонний.
+	func _helmet(torso_node: Node3D, hm: StandardMaterial3D, eye_y: float) -> void:
 		hm.cull_mode = BaseMaterial3D.CULL_DISABLED; hm.roughness = 0.3
-		var prof := PackedVector2Array([Vector2(0.124, 0.0), Vector2(0.127, 0.012), Vector2(0.125, 0.036), Vector2(0.118, 0.063), Vector2(0.105, 0.089), Vector2(0.083, 0.11), Vector2(0.053, 0.123), Vector2(0.021, 0.129), Vector2(0.0, 0.13)])
-		kh.lathe(hm, prof, Vector3(0, y, -0.004), 36, Vector3(0, 0, PI / 2))
-		kh.cyl(hm, 0.131, 0.134, 0.013, Vector3(0, y + 0.004, -0.004), Vector3.ZERO, 36)                                           # ободок
-		kh.sphere(hm, 0.12, Vector3(0, y + 0.004, 0.082), Vector3(0.93, 0.07, 0.62), 20)                                           # козырёк
-		for off in [-0.03, 0.0, 0.03]:                                                                                           # рёбра жёсткости вдоль купола
+		var piv := Node3D.new(); piv.position = Vector3(0, eye_y + 0.034, -0.012); piv.rotation.x = -0.1; piv.scale = Vector3(0.88, 1.0, 1.06); torso_node.add_child(piv)
+		var kh := Kit.new()
+		var prof := PackedVector2Array([Vector2(0.118, -0.012), Vector2(0.122, 0.008), Vector2(0.12, 0.034), Vector2(0.113, 0.062), Vector2(0.101, 0.088), Vector2(0.08, 0.109), Vector2(0.051, 0.122), Vector2(0.02, 0.128), Vector2(0.0, 0.129)])
+		kh.lathe(hm, prof, Vector3.ZERO, 40, Vector3(0, 0, PI / 2))
+		kh.cyl(hm, 0.124, 0.127, 0.012, Vector3(0, -0.004, 0), Vector3.ZERO, 40)                                                   # ободок
+		kh.sphere(hm, 0.115, Vector3(0, -0.004, 0.085), Vector3(0.95, 0.06, 0.55), 20)                                              # козырёк
+		for off in [-0.03, 0.0, 0.03]:                                                                                            # рёбра жёсткости вдоль купола
 			var pts := []
-			for q in 9:
-				var a := lerpf(-1.28, 1.28, float(q) / 8.0)
-				pts.append(Vector3(off, y + 0.002 + cos(a) * 0.128 * (0.92 if off != 0.0 else 1.0), -0.004 + sin(a) * 0.122 + 0.002))
+			for q in 11:
+				var a := lerpf(-1.32, 1.32, float(q) / 10.0)
+				pts.append(Vector3(off, cos(a) * 0.126 * (0.93 if off != 0.0 else 1.0) + 0.001, sin(a) * 0.12 + 0.002))
 			kh.tube(hm, pts, 0.0055, 6)
+		kh.build(piv)
 	## Голова по фотографии: линия зрачков на высоте 0,79 м от основания торса; каска — куполом над бровями (на рабочем месте все в касках)
 	func _attach_head(scene: PackedScene, hm: Material, helmet: bool) -> void:
-		var hd: Node3D = scene.instantiate(); hd.position = Vector3(0, 0.79, 0); torso.add_child(hd)
+		var hd: Node3D = scene.instantiate(); hd.position = Vector3(0, 0.79, 0); torso.add_child(hd); head_node = hd
 		if not helmet: return
-		var kh := Kit.new(); _helmet(kh, hm as StandardMaterial3D, 0.822)
-		kh.build(torso)
+		_helmet(torso, hm as StandardMaterial3D, 0.79)
+	## ============ Скелетная фигура (Blender → GLB): 49 костей, пальцы, каска; голова с лицом по фото крепится к кости head ============
+	var skel: Skeleton3D
+	var bi := {}
+	var head_off := Transform3D.IDENTITY
+	var head_idx := -1
+	func _init_skeleton(p: Dictionary, scene: PackedScene, kind: String, head_scene: PackedScene, vest: Color, helmet_col: Color) -> void:
+		var model: Node3D = scene.instantiate(); add_child(model)
+		skel = model.find_children("*", "Skeleton3D", true, false)[0]
+		for i in skel.get_bone_count(): bi[skel.get_bone_name(i)] = i
+		var fem: bool = p.get("female", false)
+		var helmet_on: bool = kind != "" or (not fem and p.get("dept", "") != "accounting")
+		var skin_c: Color = p.get("skin", Color(0.8, 0.62, 0.5))
+		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			for sidx in mi.mesh.get_surface_count():
+				var src: Material = mi.mesh.surface_get_material(sidx); if src == null: continue
+				var m: StandardMaterial3D = (src as StandardMaterial3D).duplicate(); var nm: String = String(src.resource_name)
+				m.metallic = 0.0; m.metallic_specular = 0.35; m.roughness = 0.85; m.albedo_texture = null
+				match nm:
+					"m_main": m.albedo_color = (Color(0.10, 0.40, 0.27) if kind == "itr" else (Color(0.12, 0.22, 0.58) if kind == "work" else vest))
+					"m_zone": m.albedo_color = (Color(0.96, 0.76, 0.05) if kind == "itr" else (Color(0.98, 0.42, 0.03) if kind == "work" else vest))
+					"m_reflect": m.albedo_color = Color(0.84, 0.85, 0.86); m.metallic = 0.2
+					"m_skin": m.albedo_color = skin_c
+					"m_helmet":
+						m.albedo_color = (Color(0.95, 0.95, 0.95) if kind == "itr" else Color(0.98, 0.45, 0.05)); m.cull_mode = BaseMaterial3D.CULL_DISABLED
+						if not helmet_on: m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
+				mi.set_surface_override_material(sidx, m)
+		gait = Staff.pose(p)
+		head_idx = bi["head"]
+		if head_scene != null:
+			var hd: Node3D = head_scene.instantiate(); skel.add_child(hd); head_node = hd
+			head_off = skel.get_bone_global_rest(head_idx).affine_inverse() * Transform3D(Basis.IDENTITY, Vector3(0, 1.74, 0))   # линия зрачков 1,74 м
+		var bw := float(p.get("build", 1.0))
+		if absf(bw - 1.0) > 0.02:                                                    # телосложение: корпус шире/уже, голова не искажается
+			skel.set_bone_pose_scale(bi["pelvis"], Vector3(bw, 1.0, bw)); skel.set_bone_pose_scale(head_idx, Vector3(1.0 / bw, 1.0, 1.0 / bw))
+		var legs := float(p.get("legs", -1.0)); if legs < 0.0: legs = 1.0 + (bw - 1.0) * 0.5                        # полнота ног: бёдра толще (голень и стопа наследуют масштаб родителя)
+		if absf(legs - 1.0) > 0.01 or absf(bw - 1.0) > 0.02:
+			for sd in ["L", "R"]:
+				skel.set_bone_pose_scale(bi["thigh." + sd], Vector3(legs, 1.0, legs))
+				var fk := 1.0 / (bw * legs); skel.set_bone_pose_scale(bi["foot." + sd], Vector3(fk, 1.0, fk))
+		var nml := Label3D.new(); nml.text = "%s\n%s" % [G.staff.short(p), p.position]; nml.pixel_size = 0.0016; nml.font_size = 48
+		nml.billboard = BaseMaterial3D.BILLBOARD_ENABLED; nml.position = Vector3(0, 2.08, 0); nml.outline_size = 8; nml.visibility_range_end = 35.0; add_child(nml)
+		var hf: float = float(Staff.height_cm(p)) / 186.0
+		var wf := 1.0 + (hf - 1.0) * 0.35
+		scale = Vector3(wf, hf, wf)
+		torso = Node3D.new(); add_child(torso)
+		for sd in ["L", "R"]:                                                         # руки в покое чуть опущены к телу
+			_wr("upperarm." + sd, Basis.from_euler(Vector3(0, 0, (1.0 if sd == "L" else -1.0) * (float(gait.arms_out) - 0.07))))
+	## Поворот кости в мировых осях модели (относительно позы покоя): учитывает ориентацию кости из Blender
+	func _wr(bname: String, r: Basis) -> void:
+		var i: int = bi[bname]; var par := skel.get_bone_parent(i)
+		var pg: Basis = skel.get_bone_global_rest(par).basis if par >= 0 else Basis.IDENTITY
+		var rb: Basis = skel.get_bone_rest(i).basis
+		skel.set_bone_pose_rotation(i, (pg.inverse() * r * pg * rb).get_rotation_quaternion())   # в Godot 4 поза кости абсолютна (равна rest при покое)
+	func _e(x := 0.0, y := 0.0, z := 0.0) -> Basis: return Basis.from_euler(Vector3(x, y, z))
+	func _process_skel(dt: float) -> void:
+		var g := gait; var k := minf(1.0, dt * 4.0)
+		t += dt * ((6.0 + 2.4 * float(g.cadence)) if walking else 1.5)
+		var fem: bool = person.get("female", false)
+		var pelvis_off := Vector3.ZERO; var spine_x := float(g.lean); var chest_y := 0.0; var chest_z := float(g.sh_tilt); var pelv_y := 0.0
+		var hx := float(g.head_pitch); var hy := 0.0; var hz := float(g.head_roll)
+		if walking:
+			var tw := sin(t) * float(g.twist)
+			for i in 2:
+				var sd := "L" if i == 0 else "R"; var sgx := 1.0 if i == 0 else -1.0
+				var ph := t + i * PI; var sp_ := sin(ph)
+				var asy := float(g.asym) if i == 0 else 2.0 - float(g.asym)
+				_wr("thigh." + sd, _e(sp_ * float(g.stride) * asy + 0.03, sgx * float(g.foot_turn) * 0.5 + tw * 0.4, -sgx * 0.025 * (1.0 + 0.5 * float(fem))))
+				var knee := maxf(0.0, -sin(ph + 0.9)) * float(g.knee) + 0.04
+				_wr("shin." + sd, _e(knee))
+				_wr("foot." + sd, _e(sp_ * (0.42 if sp_ < 0.0 else 0.62) - knee * 0.45))
+				_wr("upperarm." + sd, _e(-sp_ * float(g.swing) * (1.1 if i == 1 else 0.95) + float(g.slouch) * 0.35, 0.0, sgx * (float(g.arms_out) + 0.03 * absf(sp_) - 0.07)))
+				_wr("forearm." + sd, _e(-0.18 - float(g.elbow) - maxf(0.0, sp_) * 0.28 * float(g.swing) * 2.0))
+			chest_y = -tw; pelv_y = tw * 0.6
+			chest_z = sin(t) * float(g.sway) + float(g.sh_tilt); spine_x = float(g.lean) + 0.035
+			pelvis_off = Vector3(sin(t) * float(g.sway) * 0.55, absf(sin(t)) * float(g.bounce) - 0.01, 0.0)
+			hx = float(g.head_pitch) - 0.03 - absf(sin(t)) * 0.015; hy = tw * 0.9; hz = float(g.head_roll) - sin(t) * float(g.sway) * 0.8
+		else:
+			for i in 2:
+				var sd2 := "L" if i == 0 else "R"; var sgx2 := 1.0 if i == 0 else -1.0
+				var off: float = 0.035 * float(g.stance) * sgx2
+				_wr("thigh." + sd2, _e(off, sgx2 * float(g.foot_turn), 0.0)); _wr("shin." + sd2, _e(0.03 + absf(off) * 0.8)); _wr("foot." + sd2, _e(-off * 0.5))
+				if working:   # работа инструментом: руки перед собой, ритмичные движения
+					_wr("upperarm." + sd2, _e((-1.1 if i == 0 else -1.0) + sin(t * 3.0 + i * 0.8) * 0.22, 0.0, sgx2 * (-0.1))); _wr("forearm." + sd2, _e(-0.6 - 0.1 * i))
+				else:
+					_wr("upperarm." + sd2, _e(float(g.slouch) * 0.35 + sin(t + i) * 0.02, 0.0, sgx2 * (float(g.arms_out) - 0.07))); _wr("forearm." + sd2, _e(-0.1 - float(g.elbow) * 0.6))
+			chest_z = float(g.sh_tilt) + sin(t * 0.4) * 0.012 + 0.012 * float(g.stance)
+			pelvis_off = Vector3(0.012 * float(g.stance), sin(t) * 0.005, 0.0)
+			hy = sin(t * 0.3) * 0.06
+		_wr("pelvis", _e(0.0, pelv_y, 0.0)); _wr("spine", _e(spine_x * 0.5)); _wr("chest", _e(spine_x * 0.5, chest_y, chest_z))
+		_wr("neck", _e(hx * 0.3, hy * 0.3, hz * 0.3)); _wr("head", _e(hx * 0.7, hy * 0.7, hz * 0.7))
+		var pi_: int = bi["pelvis"]
+		skel.set_bone_pose_position(pi_, skel.get_bone_rest(pi_).origin + pelvis_off)
+		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 	func _apron() -> StandardMaterial3D:
 		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.85, 0.2, 0.25); return m
 	func _cap(mat: Material, r: float, h: float) -> MeshInstance3D:
@@ -293,6 +404,10 @@ class Worker extends Node3D:
 		var boots := StandardMaterial3D.new(); boots.albedo_color = Color(0.1, 0.08, 0.07)
 		var hid: String = Staff.head_id(p)               # голова по фотографии (Blender → GLB) вместо шара
 		var head_scene: PackedScene = load("res://assets/heads/%s.glb" % hid) if hid != "" and ResourceLoader.exists("res://assets/heads/%s.glb" % hid) else null
+		var bpath := "res://assets/bodies/%s_%s.glb" % ["female" if p.get("female", false) else "male", "itr" if kind == "itr" else "work"]
+		if ResourceLoader.exists(bpath):               # тело из Blender со скелетом (рабочая версия); ниже — запасная фигура из примитивов
+			_init_skeleton(p, load(bpath), kind, head_scene, vest, hm.albedo_color)
+			return
 		# корпус (покачивается при ходьбе): куртка, жилет со светоотражающими полосами, голова, каска с козырьком
 		torso = Node3D.new(); torso.position = Vector3(0, 0.95, 0); add_child(torso)
 		var k := Kit.new()
@@ -330,45 +445,71 @@ class Worker extends Node3D:
 				k.sphere(bm, 0.095, Vector3(0, 0.69, 0.05), Vector3(1.0, 0.85, 0.75)); k.box(bm, Vector3(0.16, 0.025, 0.04), Vector3(0, 0.735, 0.105))
 		k.build(torso)
 		if head_scene != null: _attach_head(head_scene, hm, kind != "" or not fem and p.get("dept", "") != "accounting")
-		# руки: плечевой и локтевой шарниры; плечо и предплечье сужаются к запястью, на плече — дельтовидная, на локте — сустав
-		var skin_hand := skin
+		# руки: плечо с дельтовидной и двуглавой, предплечье сужается к запястью, кисть с пальцами и большим пальцем
 		for sx in [-1.0, 1.0]:
-			var sh := Node3D.new(); sh.position = Vector3(sx * (0.226 if fem else 0.248) * (1.0 if fem else 1.0), 0.55, 0); torso.add_child(sh)
-			var ka := Kit.new()
-			ka.sphere(cloth, 0.064 if not fem else 0.052, Vector3(0, -0.005, 0), Vector3(1.0, 1.05, 1.0), 14)                 # дельтовидная
-			ka.cyl(cloth, 0.058 if not fem else 0.048, 0.044 if not fem else 0.037, 0.31, Vector3(0, -0.15, 0), Vector3.ZERO, 14)  # плечо
+			var sh := Node3D.new(); sh.position = Vector3(sx * (0.19 if fem else 0.236), 0.53, 0); torso.add_child(sh)
+			var ka := Kit.new(); var ar := 0.84 if fem else 1.0
+			ka.sphere(cloth, 0.054 * ar, Vector3(0, -0.018, 0), Vector3(1.0, 1.0, 1.0), 14)                                         # дельтовидная
+			ka.cyl(cloth, 0.056 * ar, 0.049 * ar, 0.17, Vector3(0, -0.09, 0), Vector3.ZERO, 14)                                      # плечо, верх
+			ka.cyl(cloth, 0.049 * ar, 0.043 * ar, 0.17, Vector3(0, -0.25, 0), Vector3.ZERO, 14)                                      # плечо, низ
+			ka.sphere(cloth, 0.05 * ar, Vector3(0, -0.15, 0.008), Vector3(0.9, 1.5, 0.9), 12)                                       # двуглавая
 			ka.build(sh)
-			var el := Node3D.new(); el.position = Vector3(0, -0.3, 0); sh.add_child(el)
+			var el := Node3D.new(); el.position = Vector3(0, -0.33, 0); sh.add_child(el)
 			var kf := Kit.new()
-			kf.sphere(cloth, 0.046 if not fem else 0.038, Vector3.ZERO, Vector3.ONE, 12)                                        # локоть
-			kf.cyl(cloth, 0.045 if not fem else 0.037, 0.034 if not fem else 0.029, 0.28, Vector3(0, -0.14, 0), Vector3.ZERO, 14)   # предплечье
-			kf.sphere(boots, 0.036, Vector3(0, -0.285, 0.004), Vector3(1.0, 1.35, 0.8), 12)                                      # кисть в перчатке
-			kf.sphere(boots, 0.017, Vector3(-sx * 0.026, -0.265, 0.014), Vector3(0.8, 1.6, 0.8), 8)                              # большой палец
+			kf.sphere(cloth, 0.045 * ar, Vector3.ZERO, Vector3.ONE, 12)                                                              # локоть
+			kf.cyl(cloth, 0.046 * ar, 0.038 * ar, 0.15, Vector3(0, -0.085, 0), Vector3.ZERO, 14)                                     # предплечье, верх (мышечное)
+			kf.cyl(cloth, 0.038 * ar, 0.03 * ar, 0.15, Vector3(0, -0.22, 0), Vector3.ZERO, 14)                                       # предплечье, низ
+			var hs := 0.88 if fem else 1.0
+			kf.sphere(skin, 0.036 * hs, Vector3(0, -0.345 * 1.0, 0.003), Vector3(1.0, 1.3, 0.5), 12)                                  # ладонь
+			for fi in 4:                                                                                                              # пальцы: две фаланги с лёгким сгибом
+				var fx := (fi - 1.5) * 0.0165 * hs; var fl := (0.05 if fi != 3 else 0.043) * hs * (1.06 if fi == 1 or fi == 2 else 1.0)
+				kf.cyl(skin, 0.0082 * hs, 0.0074 * hs, fl * 0.55, Vector3(fx, -0.375 - fl * 0.27, 0.007), Vector3(0.18, 0, 0), 8)
+				kf.cyl(skin, 0.0074 * hs, 0.0062 * hs, fl * 0.5, Vector3(fx, -0.375 - fl * 0.72, 0.017), Vector3(0.45, 0, 0), 8)
+			kf.cyl(skin, 0.0105 * hs, 0.008 * hs, 0.04 * hs, Vector3(-sx * 0.031 * hs, -0.345, 0.014), Vector3(0.5, 0, sx * 0.5), 8)    # большой палец
 			kf.build(el)
 			if kind != "":
-				el.add_child(_band(0.04, 0.04, Vector3(0, -0.12, 0), _refl()))                                                   # световозвращающая полоса на рукаве
-				if kind == "itr": sh.add_child(_band(0.05, 0.04, Vector3(0, -0.14, 0), _refl())); el.add_child(_band(0.037, 0.032, Vector3(0, -0.245, 0), _col(Color(0.96, 0.76, 0.05))))   # вторая полоса и жёлтая манжета
+				el.add_child(_band(0.043 * ar, 0.04, Vector3(0, -0.14, 0), _refl()))                                                 # световозвращающая полоса на рукаве
+				if kind == "itr": sh.add_child(_band(0.056 * ar, 0.04, Vector3(0, -0.14, 0), _refl())); el.add_child(_band(0.034 * ar, 0.034, Vector3(0, -0.285, 0), _col(Color(0.96, 0.76, 0.05))))
 			arms.append([sh, el])
-		# ноги: тазобедренный и коленный шарниры; бедро и голень сужаются к колену и щиколотке, ботинок — с носком, подошвой и каблуком
+		# ноги: бедро (квадрицепс), колено, голень с икрой, голеностоп; стопа — отдельный шарнир: рабочий ботинок на шнуровке с носком, подошвой и каблуком
 		for sx in [-1.0, 1.0]:
-			var hip := Node3D.new(); hip.position = Vector3(sx * (0.108 if fem else 0.1), 0.93, 0); add_child(hip)
-			var kt := Kit.new()
-			kt.cyl(cloth, 0.088 if not fem else 0.084, 0.062, 0.46, Vector3(0, -0.22, 0), Vector3.ZERO, 14)                     # бедро
+			var hip := Node3D.new(); hip.position = Vector3(sx * (0.112 if fem else 0.1), 0.93, 0); add_child(hip)
+			var kt := Kit.new(); var lr := 0.92 if fem else 1.0
+			kt.cyl(cloth, 0.092 * lr, 0.074 * lr, 0.23, Vector3(0, -0.115, 0), Vector3.ZERO, 14)                                    # бедро, верх
+			kt.cyl(cloth, 0.074 * lr, 0.06 * lr, 0.23, Vector3(0, -0.335, 0), Vector3.ZERO, 14)                                     # бедро, низ
 			kt.build(hip)
 			var kn := Node3D.new(); kn.position = Vector3(0, -0.45, 0); hip.add_child(kn)
 			var ks := Kit.new()
-			ks.sphere(cloth, 0.064, Vector3.ZERO, Vector3.ONE, 12)                                                               # колено
-			ks.cyl(cloth, 0.06, 0.042, 0.43, Vector3(0, -0.215, 0), Vector3.ZERO, 14)                                            # голень
-			ks.sphere(boots, 0.06, Vector3(0, -0.435, 0.052), Vector3(0.88, 0.75, 2.05), 14)                                     # ботинок
-			ks.box(M.rubber, Vector3(0.108, 0.025, 0.27), Vector3(0, -0.465, 0.05))                                              # подошва
+			ks.sphere(cloth, 0.062 * lr, Vector3.ZERO, Vector3.ONE, 12)                                                              # колено
+			ks.cyl(cloth, 0.058 * lr, 0.044 * lr, 0.2, Vector3(0, -0.1, 0), Vector3.ZERO, 14)                                        # голень, верх
+			ks.cyl(cloth, 0.044 * lr, 0.038 * lr, 0.23, Vector3(0, -0.31, 0), Vector3.ZERO, 14)                                      # голень, низ
+			ks.sphere(cloth, 0.052 * lr, Vector3(0, -0.12, -0.022), Vector3(0.95, 1.5, 0.95), 12)                                    # икра
+			if kind != "": ks.box(_col(Color(0.03, 0.09, 0.07) if kind == "itr" else Color(0.05, 0.07, 0.24)), Vector3(0.09, 0.13, 0.012), Vector3(0, -0.03, 0.062))   # наколенник
 			ks.build(kn)
 			if kind != "":
-				kn.add_child(_band(0.052, 0.045, Vector3(0, -0.25, 0), _refl()))                                                 # полосы на брюках ниже колена
-				if kind == "itr": kn.add_child(_band(0.052, 0.045, Vector3(0, -0.34, 0), _refl()))
+				kn.add_child(_band(0.048 * lr, 0.045, Vector3(0, -0.25, 0), _refl()))                                                # полосы на брюках ниже колена
+				if kind == "itr": kn.add_child(_band(0.048 * lr, 0.045, Vector3(0, -0.34, 0), _refl()))
+			var ft := Node3D.new(); ft.position = Vector3(0, -0.43, 0); kn.add_child(ft); ft.rotation.y = 0.0
+			var kb := Kit.new(); var fs := 0.9 if fem else 1.0
+			kb.cyl(boots, 0.052 * fs, 0.049 * fs, 0.15, Vector3(0, 0.03, -0.004), Vector3.ZERO, 14)                                 # голенище поверх штанины
+			kb.cyl(cloth, 0.05 * fs, 0.05 * fs, 0.012, Vector3(0, 0.1, -0.004), Vector3.ZERO, 14)
+			kb.sphere(boots, 0.05 * fs, Vector3(0, -0.04, 0.062), Vector3(1.0, 0.82, 2.05), 14)                                      # подъём и носок
+			kb.sphere(boots, 0.044 * fs, Vector3(0, -0.03, 0.15 * fs), Vector3(1.05, 0.72, 1.15), 12)                                # защитный носок
+			kb.sphere(boots, 0.048 * fs, Vector3(0, -0.05, -0.03), Vector3(1.0, 0.8, 1.1), 12)                                       # пятка
+			kb.box(M.rubber, Vector3(0.094 * fs, 0.022, 0.225 * fs), Vector3(0, -0.092, 0.05 * fs))                                   # подошва с протектором
+			kb.box(M.rubber, Vector3(0.1 * fs, 0.03, 0.06), Vector3(0, -0.086, -0.045))                                              # каблук
+			for li in 3: kb.box(M.chrome, Vector3(0.05 * fs, 0.006, 0.008), Vector3(0, 0.008 + li * 0.026, 0.047 + li * 0.002), Vector3(-0.3, 0, 0))   # шнуровка
+			kb.build(ft)
+			feet.append(ft)
 			legs.append(hip); shins.append(kn)
 		var nm := Label3D.new(); nm.text = "%s\n%s" % [G.staff.short(p), p.position]; nm.pixel_size = 0.003; nm.font_size = 48
 		nm.billboard = BaseMaterial3D.BILLBOARD_ENABLED; nm.position = Vector3(0, 2.15, 0); nm.outline_size = 6; nm.visibility_range_end = 35.0; add_child(nm)
 		if not p.get("female", false): torso.scale = Vector3(p.get("build", 1.0), 1.0, p.get("build", 1.0))   # телосложение
+		gait = Staff.pose(p)
+		torso.rotation.x = gait.lean                                   # осанка: наклон корпуса, сутулость, перекос плеч
+		for i2 in 2:
+			arms[i2][0].rotation.x = gait.slouch * 0.35; arms[i2][0].rotation.z = (1.0 if i2 == 1 else -1.0) * gait.arms_out
+		if head_node != null: head_node.rotation = Vector3(gait.head_pitch, 0.0, gait.head_roll)
 		var hf: float = float(Staff.height_cm(p)) / 186.0           # модель до верха головы ≈ 186 см; рост задан в сантиметрах
 		var wf := 1.0 + (hf - 1.0) * 0.35
 		scale = Vector3(wf, hf, wf)
@@ -377,24 +518,55 @@ class Worker extends Node3D:
 		if mesh:
 			carry = MeshInstance3D.new(); carry.mesh = mesh; carry.position = Vector3(0, 1.0, 0.32); add_child(carry)
 	func _process(dt: float) -> void:
-		t += dt * (7.0 if walking else 2.0)
+		if skel != null: _process_skel(dt); return
+		if gait.is_empty(): return
+		var g := gait
+		t += dt * ((6.0 + 2.4 * float(g.cadence)) if walking else 1.5)
+		var fem: bool = person.get("female", false)
 		if walking:
+			var tw := sin(t) * float(g.twist)
 			for i in 2:
+				var sd := -1.0 if i == 0 else 1.0                                  # сторона тела (i=0 — левая)
 				var ph := t + i * PI
-				legs[i].rotation.x = sin(ph) * 0.5
-				shins[i].rotation.x = maxf(0.0, -sin(ph + 0.6)) * 0.9          # колено сгибается при выносе ноги
-				arms[i][0].rotation.x = -sin(ph) * 0.45                          # руки в противофазе ногам
-				arms[i][1].rotation.x = -0.25 - maxf(0.0, sin(ph)) * 0.3
-			torso.position.y = 0.95 + absf(sin(t)) * 0.025
+				var asy := float(g.asym) if i == 0 else 2.0 - float(g.asym)         # у человека правый и левый шаг чуть различаются
+				legs[i].rotation.x = sin(ph) * float(g.stride) * asy + 0.03
+				legs[i].rotation.y = lerpf(legs[i].rotation.y, sd * float(g.foot_turn) * 0.5 + tw * 0.4, minf(1.0, dt * 8.0))   # стопы развёрнуты наружу, таз поворачивается
+				legs[i].rotation.z = lerpf(legs[i].rotation.z, -sd * 0.025 * (1.0 + 0.5 * float(fem)), minf(1.0, dt * 8.0)) # бёдра сходятся к линии шага
+				shins[i].rotation.x = maxf(0.0, -sin(ph + 0.9)) * float(g.knee) + 0.04  # колено сгибается при выносе ноги
+				var sp := sin(ph)
+				feet[i].rotation.x = sp * (0.42 if sp < 0.0 else 0.62) - shins[i].rotation.x * 0.45   # пятка → перекат → отталкивание носком
+				arms[i][0].rotation.x = -sin(ph) * float(g.swing) * (1.1 if i == 1 else 0.95) + float(g.slouch) * 0.35   # руки в противофазе ногам
+				arms[i][0].rotation.z = -sd * (float(g.arms_out) + 0.03 * absf(sin(ph)))
+				arms[i][1].rotation.x = -0.18 - float(g.elbow) - maxf(0.0, sin(ph)) * 0.28 * float(g.swing) * 2.0
+			torso.rotation.y = -tw                                                 # плечи скручиваются против таза
+			torso.rotation.z = sin(t) * float(g.sway) + float(g.sh_tilt)            # перенос веса с ноги на ногу
+			torso.rotation.x = float(g.lean) + 0.035
+			torso.position.x = sin(t) * float(g.sway) * 0.55
+			torso.position.y = 0.95 + absf(sin(t)) * float(g.bounce) - 0.01
+			if head_node != null: head_node.rotation = Vector3(float(g.head_pitch) - 0.03 - absf(sin(t)) * 0.015, tw * 0.9, float(g.head_roll) - sin(t) * float(g.sway) * 0.8)   # голова стабилизируется
 		else:
+			var k := minf(1.0, dt * 4.0)
 			for i in 2:
-				legs[i].rotation.x = lerpf(legs[i].rotation.x, 0.0, minf(1.0, dt * 6.0)); shins[i].rotation.x = lerpf(shins[i].rotation.x, 0.0, minf(1.0, dt * 6.0))
+				var sd := -1.0 if i == 0 else 1.0
+				var off: float = 0.035 * float(g.stance) * sd                       # в покое одна нога чуть выставлена вперёд, вес на другой
+				legs[i].rotation.x = lerpf(legs[i].rotation.x, off, k); legs[i].rotation.y = lerpf(legs[i].rotation.y, sd * float(g.foot_turn), k)
+				legs[i].rotation.z = lerpf(legs[i].rotation.z, 0.0, k)
+				shins[i].rotation.x = lerpf(shins[i].rotation.x, 0.03 + absf(off) * 0.8, k); feet[i].rotation.x = lerpf(feet[i].rotation.x, -off * 0.5, k)
 			if working:   # работа инструментом: руки перед собой, ритмичные движения
 				arms[0][0].rotation.x = -1.1 + sin(t * 3.0) * 0.25; arms[1][0].rotation.x = -1.0 + sin(t * 3.0 + 0.8) * 0.2
 				arms[0][1].rotation.x = -0.6; arms[1][1].rotation.x = -0.7
 			else:
-				for i in 2: arms[i][0].rotation.x = lerpf(arms[i][0].rotation.x, sin(t) * 0.03, minf(1.0, dt * 4.0)); arms[i][1].rotation.x = lerpf(arms[i][1].rotation.x, -0.12, minf(1.0, dt * 4.0))
-			torso.position.y = 0.95 + sin(t) * 0.006                           # дыхание
+				for i in 2:
+					var sd2 := -1.0 if i == 0 else 1.0
+					arms[i][0].rotation.x = lerpf(arms[i][0].rotation.x, float(g.slouch) * 0.35 + sin(t + i) * 0.02, k)
+					arms[i][0].rotation.z = lerpf(arms[i][0].rotation.z, -sd2 * float(g.arms_out), k)
+					arms[i][1].rotation.x = lerpf(arms[i][1].rotation.x, -0.1 - float(g.elbow) * 0.6, k)
+			torso.rotation.y = lerpf(torso.rotation.y, 0.0, k)
+			torso.rotation.x = lerpf(torso.rotation.x, float(g.lean), k)
+			torso.rotation.z = lerpf(torso.rotation.z, float(g.sh_tilt) + sin(t * 0.4) * 0.012 + 0.012 * float(g.stance), k)   # лёгкое покачивание, вес на опорной ноге
+			torso.position.x = lerpf(torso.position.x, 0.012 * float(g.stance), k)
+			torso.position.y = 0.95 + sin(t) * 0.005                               # дыхание
+			if head_node != null: head_node.rotation = head_node.rotation.lerp(Vector3(float(g.head_pitch), sin(t * 0.3) * 0.06, float(g.head_roll)), k)
 	## Пешком к точке (1,3 м/с; с тележкой/грузом — 1,0 м/с)
 	func walk_to(p: Vector3) -> void:
 		var d := Vector2(p.x - position.x, p.z - position.z)

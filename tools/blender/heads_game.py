@@ -14,11 +14,13 @@ OUT = os.path.join(H.ROOT, "game/assets/heads")
 
 def build_neck(B, m_skin):
     """Шея от основания черепа до ворота: сечения из Body.section (суперэллипс), без бюста."""
-    z0 = B.F.chin_z + 0.045; z1 = B.F.chin_z - 0.075
+    z0 = B.F.chin_z + 0.045; z1 = B.F.chin_z - 0.13        # шея уходит глубоко под воротник куртки (тело даёт плечи)
+    k = B.p["neck"]; rmax = 0.064 * k; rmaxy = 0.066 * k    # цилиндр без «юбки» трапеций: радиус не больше обхвата шеи
     bm = bmesh.new(); seg = 28; rings = []
-    for i in range(9):
-        z = z0 + (z1 - z0) * i / 8.0
+    for i in range(12):
+        z = z0 + (z1 - z0) * i / 11.0
         yc, rx, ry = B.section(z)
+        rx = min(rx, rmax); ry = min(ry, rmaxy)
         rings.append([bm.verts.new((math.sin(2 * math.pi * k / seg) * rx, yc + math.cos(2 * math.pi * k / seg) * ry, z)) for k in range(seg)])
     for r0, r1 in zip(rings, rings[1:]):
         for k in range(seg): bm.faces.new((r0[k], r0[(k + 1) % seg], r1[(k + 1) % seg], r1[k]))

@@ -27,7 +27,7 @@ PEOPLE = {
     "opperman":    {"hair": "receding",     "hc": (0.3, 0.24, 0.18),    "cloth": (0.03, 0.16, 0.12),   "fem": False, "neck": 1.0,  "gain": 1.0, "outfit": "itr"},
     "rasskazov":   {"hair": "side_combed",  "hc": (0.27, 0.21, 0.15),   "cloth": (0.05, 0.07, 0.2),    "fem": False, "neck": 1.05, "gain": 1.0, "tint": (1.07, 1.0, 0.93), "outfit": "workwear"},
     "vokhtomin":   {"hair": "buzz",         "hc": (0.17, 0.13, 0.1),    "cloth": (0.03, 0.16, 0.12), "fem": False, "neck": 1.12, "gain": 1.0, "outfit": "itr"},
-    "zhakhina":    {"hair": "bob",          "hc": (0.16, 0.1, 0.07),    "cloth": (0.03, 0.16, 0.12),    "fem": True,  "neck": 0.95, "gain": 1.08, "face_k": 0.87, "outfit": "itr", "volume": 2.0},
+    "zhakhina":    {"hair": "bob",          "hc": (0.16, 0.1, 0.07),    "cloth": (0.03, 0.16, 0.12),    "fem": True,  "neck_len": 0.4, "neck": 0.95, "gain": 1.08, "face_k": 0.87, "outfit": "itr", "volume": 2.0},
     "ivanova":     {"hair": "long_wavy",    "hc": (0.52, 0.43, 0.3),    "cloth": (0.03, 0.16, 0.12), "fem": True,  "neck": 0.95, "gain": 1.0, "outfit": "itr"},
     "dosbergenov": {"hair": "crew",         "hc": (0.03, 0.03, 0.035),  "cloth": (0.03, 0.16, 0.12),    "fem": False, "neck": 0.92, "gain": 1.0, "lum": 150.0, "outfit": "itr"},
     "chepeleva":   {"hair": "long_wavy",    "hc": (0.17, 0.1, 0.07),    "cloth": (0.09, 0.09, 0.12),   "fem": True,  "neck": 0.9,  "gain": 1.0},
