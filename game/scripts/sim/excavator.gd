@@ -81,7 +81,7 @@ func dig_once() -> void:
 	await _tween_pose(0.2, -0.6, -0.75, 3.2, 0.0)
 	working = true
 	await _tween_pose(0.32, 0.35, 0.95, 3.0)
-	var got: float = face.pile.take(bucket_cap)
+	var got: float = face.pile.take(bucket_cap * WearSystem.fill_k(health.bucket_teeth))   # изношенные зубья — неполное наполнение
 	bucket_t = got; bucket_load.visible = got > 0.0
 	# износ рабочего оборудования зависит от абразивности породы
 	var abr := 1.4 if face.material == "ore" else 1.0

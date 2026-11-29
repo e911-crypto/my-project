@@ -26,6 +26,7 @@ var vhms: VhmsService
 var transport: TransportService
 var blasting: BlastService
 var components: ComponentSystem
+var wear: WearSystem
 var args := {}
 
 func _ready() -> void:
@@ -66,6 +67,7 @@ func _ready() -> void:
 	transport = TransportService.new(); transport.name = "Transport"; add_child(transport)
 	blasting = BlastService.new(); blasting.name = "Blasting"; add_child(blasting)
 	components = ComponentSystem.new(); components.name = "Components"; add_child(components); components.call_deferred("setup")
+	wear = WearSystem.new(); wear.name = "Wear"; add_child(wear); wear.call_deferred("setup")
 	if not sv.is_empty(): maintenance.from_dict(sv.maint); G.add_log("Система", "Учёт восстановлен из сохранения", "info")
 	G.day_passed.connect(func(_d): G.save_game())
 	hud = Hud.new(); hud.name = "HUD"; add_child(hud)

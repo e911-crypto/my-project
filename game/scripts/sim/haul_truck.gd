@@ -70,6 +70,7 @@ func _process(_dt: float) -> void:
 
 func add_load(t: float, mat: String) -> void:
 	load_t += t; load_type = mat
+	if G.world.get("wear"): G.world.wear.on_load(self, t, mat)   # износ футеровки кузова
 	mass = empty_mass + load_t * 1000.0
 	_update_load()
 

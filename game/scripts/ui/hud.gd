@@ -229,6 +229,9 @@ func _render_sel() -> void:
 	if not is_instance_valid(v): select(null); return
 	var t := "[b][color=#f4b400]%s №%s[/color][/b]\n%s\n\n" % [v.kind_name, v.number, v.model_name]
 	t += "Состояние: %s\n" % _st(v)
+	if G.world.get("wear"):
+		var ws: String = G.world.wear.summary(v)
+		if ws != "": t += ws + "\n"
 	if v is WheeledVehicle:
 		t += "Скорость: %d км/ч\n" % int(absf(v.speed()) * 3.6)
 		if v.capacity > 0.0: t += "Загрузка: %d / %d т · масса %d т\n" % [int(v.load_t), int(v.capacity), int(v.mass / 1000.0)]
