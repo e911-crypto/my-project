@@ -8,7 +8,7 @@ extends Node
 const SALARY := {"Руководитель проекта": 2400000, "Начальник ГТУ": 1600000, "Главный механик": 1500000, "Старший механик": 1150000, "Механик 2-й категории": 900000, "Инженер по планированию и учету": 850000,
 	"Инженер по охране труда и промбезопасности": 900000, "Горный мастер": 950000, "Горный диспетчер": 650000, "Водитель карьерного самосвала": 780000, "Машинист экскаватора": 880000,
 	"Машинист бульдозера": 760000, "Машинист погрузчика": 620000, "Автоэлектрик 5 разряда": 640000, "Электрогазосварщик 6 разряда": 700000, "Электрогазосварщик 5 разряда": 640000,
-	"Кладовщик": 420000, "Шиномонтажник": 520000, "Водитель вахтового автобуса": 480000, "Фельдшер медпункта": 450000, "Повар столовой": 380000}
+	"Кладовщик": 420000, "Шиномонтажник": 520000, "Водитель вахтового автобуса": 480000, "Фельдшер медпункта": 450000, "Повар столовой": 380000, "Электромеханик": 820000}
 const FACE := {"happy": "😊", "ok": "😐", "unhappy": "😒", "angry": "😠", "admin": "😤"}
 const SAY := {
 	"happy": ["В этот раз хорошо вышло!", "Премия полная — отлично.", "Нормально заработали, можно домой отправить.", "Рейсов много было — и деньги есть."],
@@ -62,13 +62,14 @@ func pay_day() -> void:
 		total += gross
 		rows.append([G.staff.short(p), p.position, G.fmt_money(base + vahta + night), G.fmt_money(prem), ("%d %%" % int(cut * 100.0)) if cut > 0.0 else "—", G.fmt_money(hold), G.fmt_money(net)])
 		# ожидание и реакция по характеру
-		var expected: float = (base + vahta + night + base * 0.3) * 0.78 * (1.0 + p.get("cunning", 0.3) * 0.15)
+		var expected: float = (base + vahta + night + base * 0.3) * 0.78 * (1.0 + p.get("cunning", 0.3) * 0.15 + p.get("touchy", 0.0) * 0.12)   # обидчивые ждут больше
 		var r: float = net / maxf(1.0, expected)
 		var mood := "ok"
 		if r >= 1.02: mood = "happy"
 		elif r < 0.8: mood = "angry"
 		elif r < 0.95: mood = "unhappy"
-		if mood == "angry" and (p.get("sociable", 0.5) > 0.55 or p.get("cunning", 0.3) > 0.5): mood = "admin"
+		if mood == "unhappy" and p.get("temper", 0.0) > 0.7: mood = "angry"   # вспыльчивый — сразу злится
+		if mood == "angry" and (p.get("sociable", 0.5) > 0.55 or p.get("cunning", 0.3) > 0.5 or p.get("temper", 0.0) > 0.7): mood = "admin"
 		p.mood = {"happy": 0.6, "ok": 0.1, "unhappy": -0.3, "angry": -0.6, "admin": -0.8}[mood]
 		p.mood_icon = FACE[mood]
 		last[p.id] = {"mood": mood, "net": net, "expected": expected, "why": why_low}

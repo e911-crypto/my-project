@@ -54,7 +54,8 @@ static func is_major(to_code: String) -> bool:
 static func run(c: Dictionary, v, tree: SceneTree) -> Dictionary:
 	var diag: Dictionary = G.staff.by_position("Инженер-диагност", "day")
 	var mech: Dictionary = G.staff.on_duty("Механик 2-й категории")
-	var el: Dictionary = G.staff.on_duty("Автоэлектрик 5 разряда")
+	var el: Dictionary = G.staff.by_position("Электромеханик", "day")
+	if el.is_empty(): el = G.staff.on_duty("Автоэлектрик 5 разряда")
 	c.stage = "Мониторинг технического состояния"
 	G.add_log("РМУ", "№%s: мониторинг технического состояния (%s по графику ППР)" % [c.board, c.to_name], "info")
 	# инструментальная диагностика и отбор проб: ≈ 1,5–2,5 ч игрового времени
