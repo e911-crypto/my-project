@@ -269,6 +269,8 @@ func _menu_shot() -> void:
 	for i in 12: await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(str(args.menushot)); get_tree().quit()
 
+var _jam := {}
+var _jam_last := -1
 func _auto_shot() -> void:
 	if args.has("until_h"):   # симуляция до заданного игрового времени (в часах от старта), затем съёмка
 		var target: float = G.minutes + float(args.until_h) * 60.0
@@ -276,6 +278,18 @@ func _auto_shot() -> void:
 		while G.minutes < target:
 			await get_tree().create_timer(1.0, true, false, true).timeout
 			if int(G.minutes) % 30 == 0: print("ПРОГРЕСС ", G.format_time(), " документов: ", G.docs.docs.size())
+			if args.has("jamlog") and int(G.minutes) % 10 == 0 and int(G.minutes) != _jam_last:   # отладка: кто стоит на месте дольше 20 минут
+				_jam_last = int(G.minutes)
+				for v in vehicles:
+					if not is_instance_valid(v) or v.get("parked") == true or v.get("at_park") == true: continue
+					var key: String = str(v.number); var pos: Vector3 = v.global_position
+					var rec: Array = _jam.get(key, [pos, G.minutes])
+					if pos.distance_to(rec[0]) > 2.0: rec = [pos, G.minutes]
+					_jam[key] = rec
+					if G.minutes - float(rec[1]) >= 20.0:
+						var bl = v.get("blocker") if v.get("blocker") != null else v.get("blocking")
+						print("  СТОИТ ", G.format_time(), " №", key, " ", int(G.minutes - float(rec[1])), " мин | ", v.get("status_text"), " | ", Vector3i(pos), " | причина: ", v.get("wait_reason"),
+							(" | помеха: №%s (%s)" % [bl.number, bl.get("status_text")]) if bl != null and is_instance_valid(bl) else "", " | уступает: ", v.get("_yield_pt") != null)
 			if args.has("watch") and int(G.minutes) % 10 == 0:   # отладка: состояние выбранных машин
 				for v in G.world.vehicles:
 					if is_instance_valid(v) and str(v.get("number")) in str(args.watch).split(","):
