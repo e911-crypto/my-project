@@ -2,3 +2,7 @@ node_modules/
 .DS_Store
 build/
 game/.godot/
+
+# головы персонажей с текстурами лиц по фотографиям — в репозиторий не выкладываются без согласия заказчика
+game/assets/heads/
+shots/faces/
