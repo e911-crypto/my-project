@@ -71,6 +71,7 @@ func register_dump(v, site: Dictionary, t: float, mat: String) -> void:
 	else:
 		set_rom(rom_t + t); ore_t += t; day_ore += t
 		G.add_money("ore", G.PRICES.ore * t, "Руда %d т (№%s)" % [int(t), v.number])
+	ShiftDocs.trip(v, site, t)
 	G.world.fx.dust(p + Vector3(0, 2, 0), 30, 2.0)
 
 func request_blast(F: Dictionary) -> void:

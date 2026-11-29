@@ -147,6 +147,7 @@ func run() -> void:
 		if face.loading == self: face.loading = null
 		node_id = face.queue_node; assigned = null
 		G.world.dispatcher.trips += 1
+		ShiftDocs.loaded(self, str(face.ex.number))
 
 func _dump_load() -> void:
 	var mining: Mining = G.world.mining

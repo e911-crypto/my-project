@@ -8,4 +8,5 @@ func _init(pts: Array) -> void: slots = SlotSet.new(pts)
 func slot_for(v) -> Vector3: return slots.slot_for(v)
 func dispense(l: float, v) -> void:
 	stock -= l; slots.release(v)
+	ShiftDocs.fuel(v, l, stock)
 	G.add_money("fuel", -l * G.PRICES.diesel, "Заправка №%s: %d л" % [v.number, int(l)])

@@ -54,15 +54,18 @@ func _physics_process(_dt: float) -> void:
 	if _first:
 		_first = false; last_kind = si.kind
 		if si.kind != "handover":
+			ShiftDocs.shift_start(si, true)
 			for v in _units(): _start_eo(v, si.crew, true)   # начало игры: смена уже принята, осмотр короткий
 	if si.kind != last_kind:
 		if si.kind == "handover":
+			ShiftDocs.shift_end()      # послесменный медосмотр, закрытие путевых листов, сменный рапорт
 			for v in _units():
 				v.set("handover", true)
 				_transfer_sheet(v)
 			G.add_log("Диспетчер", "Пересменка: техника возвращается на линию готовности, оформление листов передачи смены", "info")
 		else:
 			release_doc = {}
+			ShiftDocs.shift_start(si)  # медосмотр, инструктаж, наряд-задание, приём смены
 			for v in _units():
 				v.set("handover", false)
 				_start_eo(v, si.crew, false)
@@ -143,6 +146,9 @@ func _finish_eo(n: String, e: Dictionary) -> void:
 		G.docs.sign(release_doc, G.staff.on_duty("Механик 2-й категории"), "Механик, выпуск на линию")
 	G.docs.add_row(release_doc, [G.format_time().right(5), n, G.staff.short(drv) if not drv.is_empty() else "—", d.no, ", ".join(e.remarks) if e.remarks else "нет", "не выпущена" if block else "выпущена"])
 	if found: G.add_log("Механик", "№%s: ЕО — %s (%s)" % [n, ", ".join(e.remarks), d.no], "bad" if block else "info")
+	if not block:                                   # самосвал выпущен на линию — выписывается путевой лист
+		for wv in _units():
+			if wv.number == n and str(wv.kind) == "haul": ShiftDocs.waybill(wv)
 
 static func _related(item: String, what: String) -> bool:
 	var a := item.to_lower(); var b := what.to_lower()

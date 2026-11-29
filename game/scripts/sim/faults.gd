@@ -146,6 +146,7 @@ func _breakdown(v, f: Dictionary, s: Dictionary) -> void:
 	v.fault = {"name": f.name, "engine_off": true}
 	if v.has_method("set_route") and v is WheeledVehicle: v.engine_force = 0.0
 	G.add_log("Диспетчер", "№%s остановлен: %s. Сообщено в РМУ" % [v.number, s.symptom], "bad")
+	c.docs.request = ShiftDocs.repair_request(c, str(s.symptom)).no
 	_flow(c, v, f)
 
 func _wait_h(h: float) -> void:
@@ -177,6 +178,7 @@ func _flow(c: Dictionary, v, f: Dictionary) -> void:
 		G.add_money("parts", -q * float(G.inv.items[key].price), "Запчасть на ремонт №%s" % c.unit)
 	c.status = "Ремонт выполняется"
 	var rh: float = float(f.get("repair_h", f.get("repair", {}).get("hours", 2.0)))
+	c.docs.work_order = ShiftDocs.work_order(c, mech, f.get("repair", {}).get("ops", ["Замена неисправного узла", "Проверка работы"]), rh, dv.no).no
 	var sk: float = mech.get("skill", 0.7)
 	await _wait_h(rh * (1.25 - sk * 0.4) * (G.world.shifts.helper_k(c.unit) if G.world.get("shifts") else 1.0))   # помощь водителей, прикомандированных к РМУ
 	var poor: float = 0.0 if randf() < 0.3 + sk * 0.6 else 0.6   # некачественный ремонт возможен у слабого исполнителя
@@ -188,6 +190,7 @@ func _flow(c: Dictionary, v, f: Dictionary) -> void:
 	var st := _state(v); var w: Dictionary = st.w[f.id]
 	w.p = randf_range(0.0, 0.1); w.stage = -1; w.poor = poor
 	v.fault = null
+	c.docs.downtime = ShiftDocs.downtime_act(c, mech).no
 	c.status = "Закрыт"; c.t1 = G.minutes
 	if not history.has(c.unit): history[c.unit] = []
 	history[c.unit].append({"t": c.t0s, "name": c.name, "hours": (G.minutes - c.t0) / 60.0, "docs": c.docs.duplicate()})
