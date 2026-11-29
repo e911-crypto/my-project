@@ -134,7 +134,7 @@ func _photo(area: String, i: int) -> String:
 ## Ответственный устраняет нарушение (успеет ли в срок — по характеру)
 func _fix_later(it: Dictionary, quick: bool) -> void:
 	var p: Dictionary = it.resp
-	var ok_p: float = clampf(0.55 + 0.4 * p.get("diligence", 0.7) - 0.25 * p.get("cunning", 0.3), 0.1, 0.97)
+	var ok_p: float = clampf(0.55 + 0.4 * p.get("diligence", 0.7) - 0.25 * p.get("cunning", 0.3) + float(p.get("mood", 0.0)) * 0.1, 0.1, 0.97)
 	var window: float = it.deadline_m - G.minutes
 	if randf() < ok_p:
 		await get_tree().create_timer(randf_range(0.2, 0.9) * window * 60.0, false).timeout

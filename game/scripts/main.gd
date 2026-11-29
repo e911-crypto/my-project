@@ -31,6 +31,7 @@ var development: Development
 var audio: AudioCtrl
 var npc: NpcLife
 var safety: SafetyAudit
+var payroll: Payroll
 var args := {}
 
 func _ready() -> void:
@@ -76,6 +77,7 @@ func _ready() -> void:
 	audio = AudioCtrl.new(); audio.name = "Audio"; add_child(audio)
 	npc = NpcLife.new(); npc.name = "NpcLife"; add_child(npc); npc.call_deferred("setup")
 	safety = SafetyAudit.new(); safety.name = "Safety"; add_child(safety)
+	payroll = Payroll.new(); payroll.name = "Payroll"; add_child(payroll)
 	if not sv.is_empty(): maintenance.from_dict(sv.maint); G.add_log("Система", "Учёт восстановлен из сохранения", "info")
 	G.day_passed.connect(func(_d): G.save_game())
 	hud = Hud.new(); hud.name = "HUD"; add_child(hud)
@@ -98,6 +100,7 @@ func _ready() -> void:
 					var e: Dictionary = e0.duplicate(); e.day = G.date().day; e.field = parts.size() > 2 and parts[2] == "field"
 					maintenance.call_deferred("_start_cycle", u, e, "%s|%s|%d|%d" % [board, e.code, int(e0.day), G.date().month])
 					break
+	if args.has("payday"): payroll.call_deferred("pay_day")   # отладка: день зарплаты
 	if args.has("tbaudit"): safety.call_deferred("run", true)   # отладка: ускоренный четверговый обход ТБ
 	if args.has("invest"): development.call_deferred("buy", str(args.invest))   # отладка: покупка позиции каталога
 	if args.has("overhaul"): components.call_deferred("force", str(args.overhaul))   # отладка: агрегат на пределе ресурса

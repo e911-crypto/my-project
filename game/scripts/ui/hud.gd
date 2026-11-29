@@ -141,6 +141,7 @@ func _render() -> void:
 			t += "15-го числа: 08:00–14:00 работает бывшая дневная бригада, с 14:00 — бывшая ночная (уже дневная), с 20:00 бывшая дневная выходит в ночь.\n"
 			if w.shifts: t += w.shifts.render()
 			if w.get("transport"): t += w.transport.render()
+			if w.get("payroll"): t += w.payroll.render()
 		"tb":
 			t = w.safety.render() if w.get("safety") else ""
 		"dev":

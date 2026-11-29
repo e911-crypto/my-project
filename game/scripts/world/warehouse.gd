@@ -191,6 +191,7 @@ class Worker extends Node3D:
 		var mi := MeshInstance3D.new(); var c := CapsuleMesh.new(); c.radius = r; c.height = h; c.radial_segments = 10; c.rings = 3; c.material = mat; mi.mesh = c; return mi
 	func _init(p: Dictionary, vest: Color, helmet: Color) -> void:
 		person = p
+		add_to_group("workers_all")
 		var M := Kit.mats()
 		var skin := StandardMaterial3D.new(); skin.albedo_color = Color(0.78, 0.6, 0.48)
 		var vm := StandardMaterial3D.new(); vm.albedo_color = vest

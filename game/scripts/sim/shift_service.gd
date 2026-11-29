@@ -97,7 +97,7 @@ func _finish_eo(n: String, e: Dictionary) -> void:
 	if v == null: eo.erase(n); return
 	var drv: Dictionary = {}
 	for p in G.staff.people: if p.id == e.driver: drv = p
-	var dil: float = drv.get("diligence", 0.7); var sk: float = drv.get("skill", 0.7)
+	var dil: float = clampf(drv.get("diligence", 0.7) + float(drv.get("mood", 0.0)) * 0.12, 0.0, 1.0); var sk: float = drv.get("skill", 0.7)   # настроение влияет на внимательность
 	var p_find: float = clampf(0.25 + 0.65 * dil * sk, 0.1, 0.95)
 	var found := []; var block := false
 	# скрытые развивающиеся дефекты: находит тот, кто осматривает добросовестно
