@@ -117,7 +117,10 @@ func _camp_sh(o: Vector3) -> void:
 		k.box(M.steel_light, Vector3(0.25, 0.25, 0.08), Vector3(x + 0.7, y0 + 2.3, bz - MOD_L * 0.5 - 0.05))  # вентрешётка
 	k.box(corr, Vector3(CAMP_N_BAR * CAMP_W, MOD_H, CAMP_W), Vector3(o.x, y0 + MOD_H * 0.5, (cz0 + cz1) * 0.5))
 	for i in int(CAMP_N_BAR / 3): k.box(M.glass, Vector3(1.0, 0.8, 0.05), Vector3(o.x - half_bar + 4.0 + i * 3.0 * CAMP_W, y0 + 1.6, cz1 + 0.02))
-	_block_shell(k, Rect2(o.x - half_bar, bz - MOD_L * 0.5, CAMP_N_BAR * CAMP_W, cz1 - (bz - MOD_L * 0.5)), y0, top, plinth, trim)
+	var bar_r := Rect2(o.x - half_bar, bz - MOD_L * 0.5, CAMP_N_BAR * CAMP_W, cz1 - (bz - MOD_L * 0.5))
+	_block_shell(k, bar_r, y0, top, plinth, trim)
+	_gable_roof(k, bar_r, top, false)
+	for i in CAMP_N_BAR + 1: k.box(trim, Vector3(0.1, MOD_H, 0.06), Vector3(o.x - half_bar + i * CAMP_W, y0 + MOD_H * 0.5, bz - MOD_L * 0.5 - 0.03))   # синие стыки модулей
 	# выходы на торцах перекладины (запад и восток)
 	_exit(k, Vector3(o.x - half_bar, y0, (bz + cz1) * 0.5 - 1.0), Vector3(-1, 0, 0), "ВЫХОД · Санитарно-бытовой блок")
 	_exit(k, Vector3(o.x + half_bar, y0, (bz + cz1) * 0.5 - 1.0), Vector3(1, 0, 0), "ВЫХОД · Санитарно-бытовой блок")
@@ -140,7 +143,11 @@ func _camp_sh(o: Vector3) -> void:
 				kl.box(lit, Vector3(0.02, 0.9, 1.0), Vector3(ex + sx * 0.05, y0 + 1.55, z))                    # тёплый свет в окне ночью
 				k.box(M.white, Vector3(0.28, 0.45, 0.7), Vector3(ex + sx * 0.16, y0 + 2.25, z + 0.55))      # наружный блок кондиционера
 		k.box(corr, Vector3(CAMP_W, MOD_H, wl), Vector3(wx, y0 + MOD_H * 0.5, cz1 + wl * 0.5))
-		_block_shell(k, Rect2(wx - off - MOD_L * 0.5, cz1, (off + MOD_L * 0.5) * 2.0, wl), y0, top, plinth, trim)
+		var wr := Rect2(wx - off - MOD_L * 0.5, cz1, (off + MOD_L * 0.5) * 2.0, wl)
+		_block_shell(k, wr, y0, top, plinth, trim)
+		_gable_roof(k, Rect2(wr.position.x, bar_r.position.y, wr.size.x, wr.end.y - bar_r.position.y), top, true)   # кровля крыла продолжается до фасада перекладины (пересечение скатов)
+		for i in CAMP_N_WING + 1:
+			for sx in [-1.0, 1.0]: k.box(trim, Vector3(0.06, MOD_H, 0.1), Vector3(wx + sx * (off + MOD_L * 0.5 + 0.03), y0 + MOD_H * 0.5, cz1 + i * CAMP_W))
 		_exit(k, Vector3(wx, y0, cz1 + wl), Vector3(0, 0, 1), "ВЫХОД · Жилое крыло %d" % (wi + 1))
 	k.build(self); _flush_mm()
 	var lw := kl.build(self, false); lw.add_to_group("night_lights")   # свет в окнах включается в тёмное время
@@ -155,15 +162,49 @@ func _camp_sh(o: Vector3) -> void:
 	for wi in 3: _sign("Жилое крыло %d" % (wi + 1), Vector3(wing_x[wi], top + 0.8, cz1 + wl + 0.3), 0.45)
 	var cd := CampDecor.new(); cd.name = "CampDecor"; add_child(cd); cd.decorate(o, wing_x, cz1, wl, half_bar, bz - MOD_L * 0.5)
 
-## Оболочка блока: сплошной цоколь, карниз и парапет по периметру (блок читается единым зданием)
+## Оболочка блока: тёмный фундамент-цоколь, синие полосы обвязки внизу и под карнизом (единое здание)
 func _block_shell(k: Kit, r: Rect2, y0: float, top: float, plinth: Material, trim: Material) -> void:
 	var cx := r.position.x + r.size.x * 0.5; var cz := r.position.y + r.size.y * 0.5
 	for e in [[Vector3(r.size.x + 0.1, 0, 0.08), Vector3(cx, 0, r.position.y - 0.04)], [Vector3(r.size.x + 0.1, 0, 0.08), Vector3(cx, 0, r.end.y + 0.04)],
 			[Vector3(0.08, 0, r.size.y + 0.1), Vector3(r.position.x - 0.04, 0, cz)], [Vector3(0.08, 0, r.size.y + 0.1), Vector3(r.end.x + 0.04, 0, cz)]]:
 		var sz: Vector3 = e[0]; var p: Vector3 = e[1]
-		k.box(plinth, Vector3(sz.x, 0.5, sz.z), Vector3(p.x, y0 - 0.12, p.z))                              # цоколь (закрывает опоры)
-		k.box(trim, Vector3(sz.x, 0.9, sz.z), Vector3(p.x, top + 0.42, p.z))                                 # карниз-парапет (скрывает вентиляцию модулей)
-	k.box(_mat(Color(0.42, 0.44, 0.46), 0.8), Vector3(r.size.x, 0.1, r.size.y), Vector3(cx, top + 0.7, cz))    # общая кровля над модулями
+		k.box(plinth, Vector3(sz.x, 0.5, sz.z), Vector3(p.x, y0 - 0.12, p.z))                              # фундамент-цоколь
+		k.box(trim, Vector3(sz.x + 0.02, 0.16, sz.z + 0.02), Vector3(p.x, y0 + 0.1, p.z))                    # нижняя синяя обвязка
+		k.box(trim, Vector3(sz.x + 0.02, 0.18, sz.z + 0.02), Vector3(p.x, top - 0.09, p.z))                  # верхняя синяя обвязка
+
+## Двускатная кровля из синего профлиста (уклон ~20°): белые фронтоны с жалюзийным окном, свесы, конёк, ветровые планки.
+## r — прямоугольник в плане, ridge_z — конёк вдоль оси z (иначе вдоль x)
+func _gable_roof(k: Kit, r: Rect2, y: float, ridge_z: bool) -> void:
+	var span: float = r.size.x if ridge_z else r.size.y
+	var length: float = r.size.y if ridge_z else r.size.x
+	var pitch := deg_to_rad(20.0); var h := span * 0.5 * tan(pitch); var ov := 0.45
+	var c := Vector3(r.position.x + r.size.x * 0.5, y, r.position.y + r.size.y * 0.5)
+	var basis := Basis(Vector3.UP, PI / 2.0) if ridge_z else Basis.IDENTITY     # профиль вытягивается вдоль x → вдоль конька
+	var along: Vector3 = Vector3(0, 0, 1) if ridge_z else Vector3(1, 0, 0)
+	var across: Vector3 = Vector3(1, 0, 0) if ridge_z else Vector3(0, 0, 1)
+	var roof := _mat(Color(0.1, 0.25, 0.72), 0.45); roof.metallic = 0.45
+	var gable := _mat(Color(0.93, 0.94, 0.95), 0.6); var blue := _mat(Color(0.12, 0.3, 0.7), 0.5)
+	# объём чердака с треугольными фронтонами
+	k.profile(gable, PackedVector2Array([Vector2(-span * 0.5, 0), Vector2(span * 0.5, 0), Vector2(0, h)]), length - 0.02, 0.0, 0.0, Transform3D(basis, c))
+	# скаты кровли со свесами
+	var w := (span * 0.5 + ov) / cos(pitch)
+	for sd in [-1.0, 1.0]:
+		var mid: Vector3 = c + across * sd * (span * 0.25 + ov * 0.5) + Vector3(0, h * 0.5 - ov * 0.5 * tan(pitch) + 0.06, 0)
+		var tilt := Basis(along, -sd * pitch) if ridge_z else Basis(along, sd * pitch)
+		var sz := Vector3(length + ov * 2.0, 0.07, w) if not ridge_z else Vector3(w, 0.07, length + ov * 2.0)
+		k.box(roof, sz, mid, tilt.get_euler())
+		# ветровые планки по скатам на фронтонах
+		for e in [-1.0, 1.0]:
+			var ep: Vector3 = mid + along * e * (length * 0.5 + ov) + Vector3(0, -0.06, 0)
+			var bsz := Vector3(0.12, 0.22, w) if not ridge_z else Vector3(w, 0.22, 0.12)
+			k.box(blue, bsz, ep, tilt.get_euler())
+	k.box(blue, (Vector3(length + ov * 2.0, 0.14, 0.4) if not ridge_z else Vector3(0.4, 0.14, length + ov * 2.0)), c + Vector3(0, h + 0.1, 0))   # конёк
+	# жалюзийное окно на каждом фронтоне
+	for e in [-1.0, 1.0]:
+		var gp: Vector3 = c + along * e * (length * 0.5 + 0.01) + Vector3(0, h * 0.42, 0)
+		var gs := Vector3(0.05, 0.9, 0.7) if not ridge_z else Vector3(0.7, 0.9, 0.05)
+		k.box(M.dark_grey, gs, gp)
+		for i in 5: k.box(M.steel_light, (Vector3(0.07, 0.04, 0.72) if not ridge_z else Vector3(0.72, 0.04, 0.07)), gp + Vector3(0, -0.36 + i * 0.18, 0))
 
 ## Выход: тамбур с дверью, крыльцо со ступенями и пандусом, козырёк, фонарь, табличка
 func _exit(k: Kit, p: Vector3, dir: Vector3, label: String) -> void:
