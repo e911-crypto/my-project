@@ -112,6 +112,16 @@ func _add(name: String, pos: String, crew: String, extra: Dictionary, dept: Stri
 	}
 	people.append(p)
 
+## Вид спецодежды по должности: "itr" — ИТР (диспетчеры, механики, инженеры, руководство, мастера): тёмно-зелёный костюм
+## с жёлтыми вставками; "work" — рабочие (водители, машинисты, слесари, сварщики и др.): тёмно-синий с оранжевой кокеткой.
+## Пустая строка — без спецодежды (столовая, медпункт, бухгалтерия).
+static func uniform_kind(p: Dictionary) -> String:
+	var pos: String = str(p.get("position", "")).to_lower(); var dept: String = str(p.get("dept", ""))
+	if dept in ["canteen", "med", "accounting"]: return ""
+	for w in ["диспетчер", "механик", "инженер", "руководитель", "начальник", "мастер", "маркшейдер", "комендант"]:
+		if pos.contains(w): return "itr"
+	return "work"
+
 func short(p: Dictionary) -> String:
 	var parts: PackedStringArray = p.name.split(" ")
 	if parts.size() >= 3: return "%s %s.%s." % [parts[0], parts[1].substr(0, 1), parts[2].substr(0, 1)]
