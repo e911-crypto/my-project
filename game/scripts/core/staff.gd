@@ -28,7 +28,7 @@ const MECH_ROSTER := [
 	["Казаев Глеб Андреевич", "Слесарь (агрегатчик)", "А", ""],
 	["Романько Андрей Геннадиевич", "Слесарь-ремонтник (ШМР) 5 разряда", "А", ""],
 	["Томчук Максим Александрович", "Электрогазосварщик 6 разряда", "А", ""],
-	["Каразов Абай Омирович", "Электрогазосварщик 5 разряда", "А", ""],
+	["Петров Семён", "Электрогазосварщик 5 разряда", "А", "вместо Каразова; отчество требует уточнения"],
 	["Сверчков Эдуард Алексеевич", "Старший механик", "Б", ""],
 	["", "Инженер по планированию и учету", "Б", ""],
 	["Калистратов Дмитрий Андреевич", "Механик 2-й категории", "Б", ""],
@@ -58,9 +58,10 @@ func _init() -> void:
 		if r[0] == "": vacancies.append({"position": r[1], "crew": r[2], "dept": "rmb"}); continue
 		_add(r[0], r[1], r[2], {"note": r[3]}, "rmb")
 		if r[0] in ["Казаев Глеб Андреевич", "Вохтомин Александр Павлович"]: people.back().merge({"beard": true, "look": "С бородой"}, true)
-		if r[0] == "Романько Андрей Геннадиевич": people.back().merge({"height_k": 1.15, "build": 1.35, "look": "Двухметровый, крупного телосложения"}, true)
+		if r[0] == "Казаев Глеб Андреевич": people.back().merge({"beard_color": Color(0.03, 0.03, 0.035), "hair": Color(0.03, 0.03, 0.035)}, true)   # чёрная борода
+		if r[0] == "Романько Андрей Геннадиевич": people.back().merge({"build": 1.35, "look": "Двухметровый, плотного телосложения"}, true)
 		# внешность по фотографиям заказчика (признаки для фигуры: волосы, щетина, брови, телосложение, тон кожи, одежда вне смены)
-		if r[0] == "Еркабаев Азат Ермекович": people.back().merge({"hair": Color(0.04, 0.04, 0.05), "hair_style": "short_textured", "stubble": true, "brows": true, "build": 1.2,
+		if r[0] == "Еркабаев Азат Ермекович": people.back().merge({"hair": Color(0.04, 0.04, 0.05), "hair_style": "short_textured", "stubble": true, "brows": true, "build": 1.25,
 			"skin": Color(0.8, 0.64, 0.52), "casual": Color(0.06, 0.06, 0.07), "look": "Короткая чёрная стрижка, густые тёмные брови, щетина с усами, плотное телосложение, чёрная футболка"}, true)
 		if r[0] == "Опперман Владимир Владимирович": people.back().merge({"hair": Color(0.42, 0.33, 0.24), "hair_style": "very_short_receding", "stubble": false, "build": 1.0,
 			"skin": Color(0.86, 0.7, 0.6), "casual": Color(0.1, 0.13, 0.25), "look": "Очень короткая русая стрижка, высокий лоб, гладко выбрит, светлая кожа, среднее телосложение"}, true)
@@ -121,6 +122,23 @@ static func uniform_kind(p: Dictionary) -> String:
 	for w in ["диспетчер", "механик", "инженер", "руководитель", "начальник", "мастер", "маркшейдер", "комендант"]:
 		if pos.contains(w): return "itr"
 	return "work"
+
+## Идентификатор модели головы по фотографии (game/assets/heads/<id>.glb); пусто — у человека простая голова-шар
+const HEADS := {"Еркабаев": "erkabaev", "Опперман": "opperman", "Рассказов": "rasskazov", "Вохтомин": "vokhtomin",
+	"Жахина": "zhakhina", "Иванова": "ivanova", "Досбергенов": "dosbergenov", "Чепелева": "chepeleva",
+	"Колодин": "kolodin", "Томчук": "tomchuk", "Петров": "petrov", "Казаев": "kazaev", "Романько": "romanko"}
+static func head_id(p: Dictionary) -> String:
+	var nm: String = str(p.get("name", ""))
+	for k in HEADS: if nm.begins_with(k): return HEADS[k]
+	return ""
+
+## Рост сотрудников, см (по данным заказчика); остальным — детерминированно 168–184 см по имени
+const HEIGHTS := {"Еркабаев": 173, "Опперман": 180, "Досбергенов": 173, "Петров": 172, "Томчук": 177, "Колодин": 185, "Казаев": 177,
+	"Романько": 200, "Рассказов": 177, "Вохтомин": 175, "Жахина": 170, "Иванова": 170, "Сиротина": 175}
+static func height_cm(p: Dictionary) -> int:
+	var nm: String = str(p.get("name", ""))
+	for k in HEIGHTS: if nm.begins_with(k): return HEIGHTS[k]
+	return 168 + absi(nm.hash()) % 17
 
 func short(p: Dictionary) -> String:
 	var parts: PackedStringArray = p.name.split(" ")

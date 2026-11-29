@@ -201,27 +201,79 @@ class Worker extends Node3D:
 		var mi := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = r; c.bottom_radius = r; c.height = h; c.radial_segments = 10; c.material = mat; mi.mesh = c; mi.position = pos; return mi
 	## Куртка спецодежды: ИТР — зелёная с жёлтым воротником, клапанами карманов, кокеткой на спине и поясом;
 	## рабочие — синяя с оранжевой кокеткой. Световозвращающая полоса по груди и спине.
-	## Женский силуэт: плечи уже, талия заметно тоньше, бёдра шире (без выраженной груди)
-	func _fem_body(k: Kit, cloth: Material, w: float, d: float) -> void:
-		k.box(cloth, Vector3(w * 0.96, 0.27, d * 0.96), Vector3(0, 0.455, 0))                  # грудной отдел и плечи
-		k.box(cloth, Vector3(w * 0.8, 0.15, d * 0.84), Vector3(0, 0.255, 0))                   # талия
-		k.box(cloth, Vector3(w * 1.12, 0.2, d * 1.08), Vector3(0, 0.08, 0))                    # бёдра
-	func _uniform_torso(k: Kit, cloth: Material, kind: String, w: float, d: float, fem := false) -> void:
-		if fem: _fem_body(k, cloth, w, d)
-		else: k.box(cloth, Vector3(w, 0.58, d), Vector3(0, 0.3, 0)); k.box(cloth, Vector3(w + 0.02, 0.2, d + 0.02), Vector3(0, 0.07, 0))
+	## ---- Тело: плавный торс из эллиптических сечений (плечи → грудь → талия → бёдра), без «коробок» ----
+	const _KM := [[-0.09, 0.172, 0.112, 0.0], [0.03, 0.192, 0.124, 0.0], [0.2, 0.17, 0.108, 0.0], [0.36, 0.192, 0.122, 0.006],
+		[0.49, 0.214, 0.128, 0.006], [0.565, 0.2, 0.106, 0.0], [0.6, 0.086, 0.07, 0.0], [0.64, 0.06, 0.058, 0.0]]
+	const _KF := [[-0.09, 0.16, 0.108, 0.0], [0.03, 0.188, 0.122, 0.0], [0.2, 0.122, 0.09, 0.0], [0.36, 0.146, 0.112, 0.006],
+		[0.49, 0.162, 0.13, 0.014], [0.565, 0.152, 0.1, 0.0], [0.6, 0.07, 0.06, 0.0], [0.64, 0.055, 0.052, 0.0]]
+	func _prof(y: float, fem: bool) -> Vector3:
+		var K: Array = _KF if fem else _KM
+		if y <= K[0][0]: return Vector3(K[0][1], K[0][2], K[0][3])
+		for i in range(1, K.size()):
+			if y <= K[i][0]:
+				var t: float = smoothstep(0.0, 1.0, (y - K[i - 1][0]) / (K[i][0] - K[i - 1][0]))
+				return Vector3(lerpf(K[i - 1][1], K[i][1], t), lerpf(K[i - 1][2], K[i][2], t), lerpf(K[i - 1][3], K[i][3], t))
+		return Vector3(K[-1][1], K[-1][2], K[-1][3])
+	## Слой одежды на торсе от высоты y0 до y1 с «толщиной» grow; th0..th1 — сектор по окружности (0 — вперёд, π — назад)
+	func _loft(k: Kit, mat: Material, y0: float, y1: float, grow: float, fem: bool, sx := 1.0, th0 := 0.0, th1 := TAU, rings := 10, seg := 28) -> void:
+		var P: Array = []
+		for i in rings + 1:
+			var y := lerpf(y0, y1, float(i) / rings); var pr := _prof(y, fem); var row: Array = []
+			for j in seg + 1:
+				var th := lerpf(th0, th1, float(j) / seg); var sn := sin(th); var cs := cos(th)
+				var ex := signf(sn) * pow(absf(sn), 2.0 / 2.6); var ez := signf(cs) * pow(absf(cs), 2.0 / 2.6)
+				row.append(Vector3((pr.x * sx + grow) * ex, y, pr.z + (pr.y + grow) * ez - 0.0))
+			P.append(row)
+		var vs := PackedVector3Array(); var ns := PackedVector3Array(); var uv := PackedVector2Array(); var ind := PackedInt32Array()
+		for i in rings + 1:
+			for j in seg + 1:
+				var a: Vector3 = P[i][j]; var up: Vector3 = P[mini(i + 1, rings)][j] - P[maxi(i - 1, 0)][j]; var rt: Vector3 = P[i][mini(j + 1, seg)] - P[i][maxi(j - 1, 0)]
+				var n := rt.cross(up).normalized()
+				if n.dot(Vector3(a.x, 0.0, a.z - _prof(a.y, fem).z)) < 0.0: n = -n
+				vs.append(a); ns.append(n); uv.append(Vector2.ZERO)
+		for i in rings:
+			for j in seg:
+				var a := i * (seg + 1) + j; var b := a + 1; var c := a + seg + 2; var d := a + seg + 1
+				for tri in [[a, b, c], [a, c, d]]:
+					var g: Vector3 = (vs[tri[1]] - vs[tri[0]]).cross(vs[tri[2]] - vs[tri[0]])
+					if g.dot(ns[tri[0]]) > 0.0: ind.append_array([tri[0], tri[2], tri[1]])
+					else: ind.append_array(tri)
+		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ind
+		k._append(mat, arr, Transform3D.IDENTITY)
+	## Торс с одеждой: ИТР — зелёная куртка с жёлтыми воротником, поясом, кокеткой на спине и клапанами карманов; рабочие — синяя с оранжевой кокеткой;
+	## у всех световозвращающая полоса. Без спецодежды — торс в цвете одежды (жилет — если задан).
+	func _body(k: Kit, cloth: Material, kind: String, fem: bool, sx: float, vest: Material) -> void:
+		_loft(k, cloth, -0.09, 0.64, 0.0, fem, sx)
 		var st := _refl()
 		if kind == "itr":
 			var y := _col(Color(0.96, 0.76, 0.05))
-			k.box(y, Vector3(w * 0.5, 0.05, d * 0.85), Vector3(0, 0.6, 0))                                  # воротник-стойка
-			k.box(st, Vector3(w + 0.014, 0.05, d + 0.014), Vector3(0, 0.455, 0))                            # полоса по груди и спине
-			k.box(y, Vector3(w + 0.008, 0.09, 0.012), Vector3(0, 0.53, -d / 2.0 - 0.002))                   # кокетка на спине
-			for sx in [-1.0, 1.0]: k.box(y, Vector3(w * 0.3, 0.045, 0.012), Vector3(sx * w * 0.25, 0.4, d / 2.0 + 0.003))   # клапаны карманов
-			k.box(y, Vector3(w + 0.03, 0.05, d + 0.03), Vector3(0, -0.01, 0))                               # пояс куртки
-		else:
-			var o := _col(Color(0.98, 0.42, 0.03))
-			k.box(o, Vector3(w + 0.012, 0.11, d + 0.012), Vector3(0, 0.535, 0))                             # оранжевая кокетка
-			k.box(st, Vector3(w + 0.016, 0.045, d + 0.016), Vector3(0, 0.457, 0))                           # полоса под кокеткой
-			k.box(cloth, Vector3(w * 0.5, 0.04, d * 0.85), Vector3(0, 0.605, 0))                            # отложной воротник
+			_loft(k, st, 0.4, 0.445, 0.013, fem, sx); _loft(k, y, 0.575, 0.625, 0.012, fem, sx); _loft(k, y, -0.09, -0.045, 0.012, fem, sx)
+			_loft(k, y, 0.5, 0.575, 0.012, fem, sx, PI * 0.5, PI * 1.5)                                       # жёлтая кокетка на спине
+			for sg in [-1.0, 1.0]: k.box(y, Vector3(0.1 * sx, 0.04, 0.012), Vector3(sg * 0.085 * sx, 0.355, _prof(0.355, fem).z + 0.006 + 0.002))   # клапаны карманов
+		elif kind == "work":
+			_loft(k, _col(Color(0.98, 0.42, 0.03)), 0.5, 0.585, 0.012, fem, sx)                                # оранжевая кокетка
+			_loft(k, st, 0.435, 0.48, 0.014, fem, sx); _loft(k, _col(Color(0.11, 0.15, 0.4)), 0.58, 0.625, 0.012, fem, sx)
+		elif vest != null:
+			_loft(k, vest, 0.17, 0.52, 0.011, fem, sx); _loft(k, Kit.mats().white, 0.21, 0.245, 0.016, fem, sx); _loft(k, Kit.mats().white, 0.36, 0.395, 0.016, fem, sx)
+	## Каска (СОМЗ-55): купол с тремя рёбрами жёсткости, ободок, козырёк. Материал двусторонний.
+	func _helmet(kh: Kit, hm: StandardMaterial3D, y: float) -> void:
+		hm.cull_mode = BaseMaterial3D.CULL_DISABLED; hm.roughness = 0.3
+		var prof := PackedVector2Array([Vector2(0.124, 0.0), Vector2(0.127, 0.012), Vector2(0.125, 0.036), Vector2(0.118, 0.063), Vector2(0.105, 0.089), Vector2(0.083, 0.11), Vector2(0.053, 0.123), Vector2(0.021, 0.129), Vector2(0.0, 0.13)])
+		kh.lathe(hm, prof, Vector3(0, y, -0.004), 36, Vector3(0, 0, PI / 2))
+		kh.cyl(hm, 0.131, 0.134, 0.013, Vector3(0, y + 0.004, -0.004), Vector3.ZERO, 36)                                           # ободок
+		kh.sphere(hm, 0.12, Vector3(0, y + 0.004, 0.082), Vector3(0.93, 0.07, 0.62), 20)                                           # козырёк
+		for off in [-0.03, 0.0, 0.03]:                                                                                           # рёбра жёсткости вдоль купола
+			var pts := []
+			for q in 9:
+				var a := lerpf(-1.28, 1.28, float(q) / 8.0)
+				pts.append(Vector3(off, y + 0.002 + cos(a) * 0.128 * (0.92 if off != 0.0 else 1.0), -0.004 + sin(a) * 0.122 + 0.002))
+			kh.tube(hm, pts, 0.0055, 6)
+	## Голова по фотографии: линия зрачков на высоте 0,79 м от основания торса; каска — куполом над бровями (на рабочем месте все в касках)
+	func _attach_head(scene: PackedScene, hm: Material, helmet: bool) -> void:
+		var hd: Node3D = scene.instantiate(); hd.position = Vector3(0, 0.79, 0); torso.add_child(hd)
+		if not helmet: return
+		var kh := Kit.new(); _helmet(kh, hm as StandardMaterial3D, 0.822)
+		kh.build(torso)
 	func _apron() -> StandardMaterial3D:
 		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.85, 0.2, 0.25); return m
 	func _cap(mat: Material, r: float, h: float) -> MeshInstance3D:
@@ -236,9 +288,11 @@ class Worker extends Node3D:
 		var cloth: Material = M.dark_grey
 		var kind: String = Staff.uniform_kind(p)          # спецодежда по образцам заказчика
 		if kind != "":
-			var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.05, 0.2, 0.15) if kind == "itr" else Color(0.07, 0.09, 0.24); cm.roughness = 0.85; cloth = cm
+			var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.07, 0.27, 0.2) if kind == "itr" else Color(0.1, 0.14, 0.4); cm.roughness = 0.85; cloth = cm
 			hm.albedo_color = Color(0.95, 0.95, 0.95) if kind == "itr" else Color(0.98, 0.45, 0.05)   # каски: ИТР — белые, рабочие — оранжевые
 		var boots := StandardMaterial3D.new(); boots.albedo_color = Color(0.1, 0.08, 0.07)
+		var hid: String = Staff.head_id(p)               # голова по фотографии (Blender → GLB) вместо шара
+		var head_scene: PackedScene = load("res://assets/heads/%s.glb" % hid) if hid != "" and ResourceLoader.exists("res://assets/heads/%s.glb" % hid) else null
 		# корпус (покачивается при ходьбе): куртка, жилет со светоотражающими полосами, голова, каска с козырьком
 		torso = Node3D.new(); torso.position = Vector3(0, 0.95, 0); add_child(torso)
 		var k := Kit.new()
@@ -246,69 +300,78 @@ class Worker extends Node3D:
 		if fem and p.get("dept", "") != "canteen":   # женская фигура в рабочей одежде: куртка, светоотражающий жилет, причёска
 			var hair2 := StandardMaterial3D.new(); hair2.albedo_color = p.get("hair", Color(0.15, 0.1, 0.07)); hair2.roughness = 0.5
 			var bw: float = p.get("build", 1.0)   # телосложение
-			if kind != "":
-				_uniform_torso(k, cloth, kind, 0.34 * bw, 0.21 * bw, true)
-				k.sphere(hm, 0.128, Vector3(0, 0.83, 0), Vector3(1.0, 0.7, 1.08)); k.box(hm, Vector3(0.2, 0.02, 0.09), Vector3(0, 0.785, 0.14))   # на рабочем месте все в касках
-			else:
-				_fem_body(k, cloth, 0.34 * bw, 0.21 * bw); k.box(vm, Vector3(0.33 * bw, 0.3, 0.215 * bw), Vector3(0, 0.45, 0))
-				if p.get("dept", "") != "accounting":   # у офисной одежды нет светоотражающих полос
-					k.box(M.white, Vector3(0.38 * bw, 0.04, 0.24 * bw + 0.01), Vector3(0, 0.22, 0)); k.box(M.white, Vector3(0.38 * bw, 0.04, 0.24 * bw + 0.01), Vector3(0, 0.37, 0))
-			k.cyl(skin, 0.045, 0.05, 0.08, Vector3(0, 0.62, 0)); k.sphere(skin, 0.105, Vector3(0, 0.75, 0), Vector3(0.92, 1.08, 1.0))
-			k.sphere(hair2, 0.114, Vector3(0, 0.79, -0.015)); k.sphere(hair2, 0.07, Vector3(0, 0.7, -0.12), Vector3(0.9, 1.5, 0.8))
+			_body(k, cloth, kind, true, bw, vm if kind == "" and p.get("dept", "") != "accounting" else null)
+			if head_scene == null:
+				k.cyl(skin, 0.045, 0.05, 0.08, Vector3(0, 0.62, 0)); k.sphere(skin, 0.105, Vector3(0, 0.75, 0), Vector3(0.92, 1.08, 1.0))
+				k.sphere(hair2, 0.114, Vector3(0, 0.79, -0.015)); k.sphere(hair2, 0.07, Vector3(0, 0.7, -0.12), Vector3(0.9, 1.5, 0.8))
 		elif fem:   # женская фигура: стройнее, поварская форма с фартуком, косынка, причёска
 			var white := StandardMaterial3D.new(); white.albedo_color = Color(0.96, 0.96, 0.97)
 			var hair := StandardMaterial3D.new(); hair.albedo_color = p.get("hair", Color(0.15, 0.1, 0.07)); hair.roughness = 0.5
 			cloth = white
-			_fem_body(k, white, 0.34, 0.21)
-			k.box(_apron(), Vector3(0.3, 0.55, 0.02), Vector3(0, 0.12, 0.115))
+			_body(k, white, "", true, 1.0, null)
+			k.box(_apron(), Vector3(0.24, 0.5, 0.016), Vector3(0, 0.15, 0.128))
 			k.cyl(skin, 0.045, 0.05, 0.08, Vector3(0, 0.62, 0))
 			k.sphere(skin, 0.105, Vector3(0, 0.75, 0), Vector3(0.92, 1.08, 1.0))
 			k.sphere(hair, 0.112, Vector3(0, 0.78, -0.015), Vector3(1.0, 1.0, 1.0))
 			k.sphere(white, 0.115, Vector3(0, 0.83, 0.0), Vector3(1.0, 0.55, 1.05))                       # косынка
 			k.sphere(hair, 0.06, Vector3(0, 0.74, -0.12), Vector3(0.9, 1.3, 0.9))                          # хвост / пучок
 		else:
-			if kind != "": _uniform_torso(k, cloth, kind, 0.4 * float(p.get("build", 1.0)), 0.24 * float(p.get("build", 1.0)))
-			else:
-				k.box(cloth, Vector3(0.4, 0.58, 0.24), Vector3(0, 0.3, 0))
-				k.box(vm, Vector3(0.43, 0.46, 0.26), Vector3(0, 0.32, 0))
-				k.box(M.white, Vector3(0.44, 0.045, 0.27), Vector3(0, 0.2, 0)); k.box(M.white, Vector3(0.44, 0.045, 0.27), Vector3(0, 0.36, 0))
-			k.cyl(skin, 0.05, 0.06, 0.08, Vector3(0, 0.63, 0))
-			k.sphere(skin, 0.115, Vector3(0, 0.76, 0), Vector3(0.95, 1.05, 1.0))
-			k.sphere(hm, 0.135, Vector3(0, 0.84, 0), Vector3(1.0, 0.72, 1.08))
-			k.box(hm, Vector3(0.22, 0.02, 0.1), Vector3(0, 0.79, 0.15))
-			if p.get("brows", false):   # чёрные прямые волосы из-под каски, тонкие брови
+			_body(k, cloth, kind, false, 1.0, vm if kind == "" else null)
+			if head_scene == null:
+				k.cyl(skin, 0.05, 0.06, 0.08, Vector3(0, 0.63, 0))
+				k.sphere(skin, 0.115, Vector3(0, 0.76, 0), Vector3(0.95, 1.05, 1.0))
+				k.sphere(hm, 0.135, Vector3(0, 0.84, 0), Vector3(1.0, 0.72, 1.08))
+				k.box(hm, Vector3(0.22, 0.02, 0.1), Vector3(0, 0.79, 0.15))
+			if head_scene == null and p.get("brows", false):   # чёрные прямые волосы из-под каски, тонкие брови
 				var hm2 := StandardMaterial3D.new(); hm2.albedo_color = p.get("hair", Color(0.05, 0.05, 0.05))
 				k.box(hm2, Vector3(0.2, 0.05, 0.04), Vector3(0, 0.79, -0.1)); k.box(hm2, Vector3(0.05, 0.012, 0.01), Vector3(-0.04, 0.785, 0.11)); k.box(hm2, Vector3(0.05, 0.012, 0.01), Vector3(0.04, 0.785, 0.11))
-			if p.get("beard", false):   # борода
+			if head_scene == null and p.get("beard", false):   # борода
 				var bm := StandardMaterial3D.new(); bm.albedo_color = Color(0.2, 0.14, 0.1); bm.roughness = 0.95
 				k.sphere(bm, 0.095, Vector3(0, 0.69, 0.05), Vector3(1.0, 0.85, 0.75)); k.box(bm, Vector3(0.16, 0.025, 0.04), Vector3(0, 0.735, 0.105))
 		k.build(torso)
-		# руки: плечевой и локтевой шарниры
+		if head_scene != null: _attach_head(head_scene, hm, kind != "" or not fem and p.get("dept", "") != "accounting")
+		# руки: плечевой и локтевой шарниры; плечо и предплечье сужаются к запястью, на плече — дельтовидная, на локте — сустав
+		var skin_hand := skin
 		for sx in [-1.0, 1.0]:
-			var sh := Node3D.new(); sh.position = Vector3(sx * (0.225 if fem else 0.25), 0.55, 0); torso.add_child(sh)
-			var up := _cap(cloth, 0.055, 0.32); up.position = Vector3(0, -0.15, 0); sh.add_child(up)
+			var sh := Node3D.new(); sh.position = Vector3(sx * (0.226 if fem else 0.248) * (1.0 if fem else 1.0), 0.55, 0); torso.add_child(sh)
+			var ka := Kit.new()
+			ka.sphere(cloth, 0.064 if not fem else 0.052, Vector3(0, -0.005, 0), Vector3(1.0, 1.05, 1.0), 14)                 # дельтовидная
+			ka.cyl(cloth, 0.058 if not fem else 0.048, 0.044 if not fem else 0.037, 0.31, Vector3(0, -0.15, 0), Vector3.ZERO, 14)  # плечо
+			ka.build(sh)
 			var el := Node3D.new(); el.position = Vector3(0, -0.3, 0); sh.add_child(el)
-			var fo := _cap(cloth, 0.05, 0.3); fo.position = Vector3(0, -0.14, 0); el.add_child(fo)
+			var kf := Kit.new()
+			kf.sphere(cloth, 0.046 if not fem else 0.038, Vector3.ZERO, Vector3.ONE, 12)                                        # локоть
+			kf.cyl(cloth, 0.045 if not fem else 0.037, 0.034 if not fem else 0.029, 0.28, Vector3(0, -0.14, 0), Vector3.ZERO, 14)   # предплечье
+			kf.sphere(boots, 0.036, Vector3(0, -0.285, 0.004), Vector3(1.0, 1.35, 0.8), 12)                                      # кисть в перчатке
+			kf.sphere(boots, 0.017, Vector3(-sx * 0.026, -0.265, 0.014), Vector3(0.8, 1.6, 0.8), 8)                              # большой палец
+			kf.build(el)
 			if kind != "":
-				el.add_child(_band(0.054, 0.04, Vector3(0, -0.1, 0), _refl()))                       # световозвращающая полоса на рукаве
-				if kind == "itr": sh.add_child(_band(0.059, 0.04, Vector3(0, -0.12, 0), _refl())); el.add_child(_band(0.054, 0.035, Vector3(0, -0.25, 0), _col(Color(0.96, 0.76, 0.05))))   # вторая полоса и жёлтая манжета
-			var hd := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.05; sm.height = 0.1; sm.material = boots; hd.mesh = sm; hd.position = Vector3(0, -0.3, 0); el.add_child(hd)   # перчатка
+				el.add_child(_band(0.04, 0.04, Vector3(0, -0.12, 0), _refl()))                                                   # световозвращающая полоса на рукаве
+				if kind == "itr": sh.add_child(_band(0.05, 0.04, Vector3(0, -0.14, 0), _refl())); el.add_child(_band(0.037, 0.032, Vector3(0, -0.245, 0), _col(Color(0.96, 0.76, 0.05))))   # вторая полоса и жёлтая манжета
 			arms.append([sh, el])
-		# ноги: тазобедренный и коленный шарниры, ботинки
+		# ноги: тазобедренный и коленный шарниры; бедро и голень сужаются к колену и щиколотке, ботинок — с носком, подошвой и каблуком
 		for sx in [-1.0, 1.0]:
 			var hip := Node3D.new(); hip.position = Vector3(sx * (0.108 if fem else 0.1), 0.93, 0); add_child(hip)
-			var th := _cap(cloth, 0.075, 0.48); th.position = Vector3(0, -0.22, 0); hip.add_child(th)
+			var kt := Kit.new()
+			kt.cyl(cloth, 0.088 if not fem else 0.084, 0.062, 0.46, Vector3(0, -0.22, 0), Vector3.ZERO, 14)                     # бедро
+			kt.build(hip)
 			var kn := Node3D.new(); kn.position = Vector3(0, -0.45, 0); hip.add_child(kn)
-			var sn := _cap(cloth, 0.065, 0.46); sn.position = Vector3(0, -0.21, 0); kn.add_child(sn)
+			var ks := Kit.new()
+			ks.sphere(cloth, 0.064, Vector3.ZERO, Vector3.ONE, 12)                                                               # колено
+			ks.cyl(cloth, 0.06, 0.042, 0.43, Vector3(0, -0.215, 0), Vector3.ZERO, 14)                                            # голень
+			ks.sphere(boots, 0.06, Vector3(0, -0.435, 0.052), Vector3(0.88, 0.75, 2.05), 14)                                     # ботинок
+			ks.box(M.rubber, Vector3(0.108, 0.025, 0.27), Vector3(0, -0.465, 0.05))                                              # подошва
+			ks.build(kn)
 			if kind != "":
-				kn.add_child(_band(0.069, 0.045, Vector3(0, -0.24, 0), _refl()))                    # полосы на брюках ниже колена
-				if kind == "itr": kn.add_child(_band(0.069, 0.045, Vector3(0, -0.34, 0), _refl()))
-			var ft := MeshInstance3D.new(); var fb := BoxMesh.new(); fb.size = Vector3(0.12, 0.09, 0.26); fb.material = boots; ft.mesh = fb; ft.position = Vector3(0, -0.44, 0.05); kn.add_child(ft)
+				kn.add_child(_band(0.052, 0.045, Vector3(0, -0.25, 0), _refl()))                                                 # полосы на брюках ниже колена
+				if kind == "itr": kn.add_child(_band(0.052, 0.045, Vector3(0, -0.34, 0), _refl()))
 			legs.append(hip); shins.append(kn)
 		var nm := Label3D.new(); nm.text = "%s\n%s" % [G.staff.short(p), p.position]; nm.pixel_size = 0.003; nm.font_size = 48
 		nm.billboard = BaseMaterial3D.BILLBOARD_ENABLED; nm.position = Vector3(0, 2.15, 0); nm.outline_size = 6; nm.visibility_range_end = 35.0; add_child(nm)
 		if not p.get("female", false): torso.scale = Vector3(p.get("build", 1.0), 1.0, p.get("build", 1.0))   # телосложение
-		scale = Vector3(1, p.get("height_k", 1.0), 1) * (1.0 + (p.get("height_k", 1.0) - 1.0) * 0.3)   # рост
+		var hf: float = float(Staff.height_cm(p)) / 186.0           # модель до верха головы ≈ 186 см; рост задан в сантиметрах
+		var wf := 1.0 + (hf - 1.0) * 0.35
+		scale = Vector3(wf, hf, wf)
 	func hold(mesh: Mesh) -> void:
 		if carry: carry.queue_free(); carry = null
 		if mesh:

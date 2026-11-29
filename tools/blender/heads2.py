@@ -31,6 +31,11 @@ PEOPLE = {
     "ivanova":     {"hair": "long_wavy",    "hc": (0.52, 0.43, 0.3),    "cloth": (0.03, 0.16, 0.12), "fem": True,  "neck": 0.95, "gain": 1.0, "outfit": "itr"},
     "dosbergenov": {"hair": "crew",         "hc": (0.03, 0.03, 0.035),  "cloth": (0.03, 0.16, 0.12),    "fem": False, "neck": 0.92, "gain": 1.0, "lum": 150.0, "outfit": "itr"},
     "chepeleva":   {"hair": "long_wavy",    "hc": (0.17, 0.1, 0.07),    "cloth": (0.09, 0.09, 0.12),   "fem": True,  "neck": 0.9,  "gain": 1.0},
+    "kolodin":     {"hair": "short_fringe", "hc": (0.2, 0.15, 0.1),     "cloth": (0.07, 0.09, 0.24),  "fem": False, "neck": 1.15, "gain": 1.0, "outfit": "workwear", "neck_len": 0.6},
+    "tomchuk":     {"hair": "buzz",         "hc": (0.22, 0.17, 0.12),   "cloth": (0.07, 0.09, 0.24),  "fem": False, "neck": 1.0,  "gain": 1.0, "outfit": "workwear"},
+    "petrov":      {"hair": "buzz",         "hc": (0.2, 0.2, 0.19),     "cloth": (0.07, 0.09, 0.24),  "fem": False, "neck": 1.1,  "gain": 1.0, "outfit": "workwear"},
+    "kazaev":      {"hair": "buzz",         "hc": (0.025, 0.025, 0.03), "cloth": (0.07, 0.09, 0.24),  "fem": False, "neck": 1.05, "gain": 1.0, "outfit": "workwear", "beard": (0.025, 0.025, 0.03)},
+    "romanko":     {"hair": "receding",     "hc": (0.62, 0.52, 0.36),   "cloth": (0.07, 0.09, 0.24),  "fem": False, "neck": 1.25, "gain": 1.0, "outfit": "workwear", "face_k": 1.05, "w": 1.0},
 }
 
 def material(name, color, rough=0.6, image=None):
