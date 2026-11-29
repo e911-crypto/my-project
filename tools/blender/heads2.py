@@ -8,7 +8,7 @@ import sys, os, json, math, random
 import numpy as np
 import bpy, bmesh
 from mathutils import Vector
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 U = "/root/.claude/uploads/83ff0ee6-57b6-59a3-9e42-da0c7213531e/"
@@ -86,8 +86,10 @@ class Face:
         g = max(0.85, min(1.6, p.get("lum", 168.0) / max(lum, 1.0))) * p["gain"]
         a = a * g * np.array(p.get("tint", (1.0, 1.0, 1.0)), dtype=np.float32)
         im = Image.fromarray(np.clip(255.0 * (np.clip(a, 0, 255) / 255.0) ** (0.94 if g > 1.1 else 1.0), 0, 255).astype(np.uint8))
+        # чёткость: текстура берётся в родном разрешении фото; нерезкая маска возвращает мелкий рельеф кожи, ресниц и губ, смазанный камерой
+        im = im.filter(ImageFilter.UnsharpMask(radius=max(1.2, im.width / 900.0), percent=120, threshold=2))
         os.makedirs(TEX, exist_ok=True)
-        self.tex_path = os.path.join(TEX, pid + "_photo.jpg"); im.save(self.tex_path, quality=95)
+        self.tex_path = os.path.join(TEX, pid + "_photo.jpg"); im.save(self.tex_path, quality=97, subsampling=0)
         self.uv = np.stack([(lm[:, 0] - bx0) / (bx1 - bx0), 1.0 - (lm[:, 1] - by0) / (by1 - by0)], axis=1)
         A = np.concatenate([self.P[:468], np.ones((468, 1))], axis=1)
         self.proj, *_ = np.linalg.lstsq(A, self.uv[:468], rcond=None)      # (X, Y, Z, 1) → (u, v)

@@ -322,6 +322,12 @@ class Worker extends Node3D:
 		head_idx = bi["head"]
 		if head_scene != null:
 			var hd: Node3D = head_scene.instantiate(); skel.add_child(hd); head_node = hd
+			for hm_ in hd.find_children("*", "MeshInstance3D", true, false):    # кожа лица: анизотропная фильтрация — чёткая текстура под острым углом и вблизи
+				for si in hm_.mesh.get_surface_count():
+					var sm_ := hm_.mesh.surface_get_material(si)
+					if sm_ is StandardMaterial3D and (sm_ as StandardMaterial3D).albedo_texture != null:
+						var fm: StandardMaterial3D = (sm_ as StandardMaterial3D).duplicate(); fm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+						hm_.set_surface_override_material(si, fm)
 			head_off = skel.get_bone_global_rest(head_idx).affine_inverse() * Transform3D(Basis.IDENTITY, Vector3(0, 1.74, 0))   # линия зрачков 1,74 м
 		var bw := float(p.get("build", 1.0)); var hk := Staff.head_k(p)
 		var hd := Staff.head_drop(p)
