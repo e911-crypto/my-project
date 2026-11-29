@@ -48,6 +48,42 @@ func _ready() -> void:
 	toasts = VBoxContainer.new(); toasts.position = Vector2(12, 56); toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(toasts)
 	G.log_added.connect(_toast)
 	_set_speed(1)
+	_start_panel(root)
+
+## Стартовый экран беты: продолжить сохранённую игру или начать новую, подсказка по управлению
+const VERSION := "Бета 0.5"
+var start_box: Control
+func _start_panel(root: Control) -> void:
+	if DisplayServer.get_name() == "headless": return
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("--shot") or str(a).begins_with("--docshots"): return
+	var has_save := FileAccess.file_exists(G.SAVE_PATH)
+	_set_speed(0)   # пауза до выбора
+	start_box = ColorRect.new(); (start_box as ColorRect).color = Color(0.02, 0.03, 0.05, 0.72); start_box.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(start_box)
+	var cc := CenterContainer.new(); cc.set_anchors_preset(Control.PRESET_FULL_RECT); start_box.add_child(cc)
+	var pc := PanelContainer.new(); pc.add_theme_stylebox_override("panel", _sb(Color(0.08, 0.1, 0.13, 0.97))); pc.custom_minimum_size = Vector2(620, 0); cc.add_child(pc)
+	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 10); pc.add_child(vb)
+	var t := Label.new(); t.text = "Mining Industry Simulator"; t.add_theme_font_size_override("font_size", 30); t.add_theme_color_override("font_color", Color(0.96, 0.71, 0.0)); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(t)
+	var st := Label.new(); st.text = "Проект «Ёшлик-1» · ТОО «Горно-рудные технологии» · %s" % VERSION; st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(st)
+	var help := Label.new(); help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.text = "Управление:\n• W A S D или стрелки — перемещение камеры, Q / E — поворот\n• колесо мыши — приближение, правая кнопка — вращение, левая или средняя — сдвиг\n• двойной щелчок по самосвалу или экскаватору — карточка машины\n• кнопки вверху — пауза и скорость времени (1×–50×)\n• вкладки внизу — диспетчерская, производство, финансы, смены, агрегаты, развитие, ТБ, график ТО, склад, простои, документы, журнал\n\nИгра сохраняется автоматически раз в игровые сутки и при закрытии окна."
+	help.add_theme_color_override("font_color", Color(0.85, 0.87, 0.9)); vb.add_child(help)
+	var hb := HBoxContainer.new(); hb.alignment = BoxContainer.ALIGNMENT_CENTER; hb.add_theme_constant_override("separation", 14); vb.add_child(hb)
+	if has_save:
+		var bc := Button.new(); bc.text = "  Продолжить (%s)  " % G.format_time(); bc.pressed.connect(_start_close); hb.add_child(bc)
+	var bn := Button.new(); bn.text = "  Новая игра  " if has_save else "  Начать игру  "; bn.pressed.connect(_start_new.bind(has_save)); hb.add_child(bn)
+	var bq := Button.new(); bq.text = "  Выход  "; bq.pressed.connect(func(): get_tree().quit()); hb.add_child(bq)
+
+func _start_close() -> void:
+	if start_box: start_box.queue_free(); start_box = null
+	_set_speed(1)
+
+## Новая игра: сохранение удаляется, приложение перезапускается с чистого состояния
+func _start_new(had_save: bool) -> void:
+	if not had_save: _start_close(); return
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(G.SAVE_PATH))
+	OS.set_restart_on_exit(true, OS.get_cmdline_args())
+	get_tree().quit()
 
 func _sb(c: Color) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(8); s.set_content_margin_all(8); return s

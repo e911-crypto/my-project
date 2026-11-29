@@ -144,6 +144,7 @@ func _ready() -> void:
 				var f: Dictionary = FaultSystem.MAIN_FAULTS[0] if v.kind == "haul" else faults.applicable(v)[0]
 				faults.call_deferred("_breakdown", v, f, f.stages[f.stages.size() - 1])
 	if args.has("shot"): _auto_shot()
+	elif args.has("menushot"): _menu_shot()
 
 func _gy(p: Vector3) -> Vector3:
 	return Vector3(p.x, terrain.height_at(p.x, p.z), p.z)
@@ -262,6 +263,11 @@ func _doc_shots(dir: String) -> void:
 			get_viewport().get_texture().get_image().save_png(path)
 			print("DOCSHOT ", path, " | ", d.title)
 	get_tree().quit()
+
+## Отладка: снимок стартового экрана (обычный запуск с сохранением или без)
+func _menu_shot() -> void:
+	for i in 12: await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(str(args.menushot)); get_tree().quit()
 
 func _auto_shot() -> void:
 	if args.has("until_h"):   # симуляция до заданного игрового времени (в часах от старта), затем съёмка
