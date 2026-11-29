@@ -29,6 +29,7 @@ var components: ComponentSystem
 var wear: WearSystem
 var development: Development
 var audio: AudioCtrl
+var npc: NpcLife
 var args := {}
 
 func _ready() -> void:
@@ -72,6 +73,7 @@ func _ready() -> void:
 	wear = WearSystem.new(); wear.name = "Wear"; add_child(wear); wear.call_deferred("setup")
 	development = Development.new(); development.name = "Development"; add_child(development)
 	audio = AudioCtrl.new(); audio.name = "Audio"; add_child(audio)
+	npc = NpcLife.new(); npc.name = "NpcLife"; add_child(npc); npc.call_deferred("setup")
 	if not sv.is_empty(): maintenance.from_dict(sv.maint); G.add_log("Система", "Учёт восстановлен из сохранения", "info")
 	G.day_passed.connect(func(_d): G.save_game())
 	hud = Hud.new(); hud.name = "HUD"; add_child(hud)
