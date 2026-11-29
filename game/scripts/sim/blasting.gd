@@ -217,7 +217,7 @@ func _explode(F: Dictionary, holes: int) -> void:
 func _blast_shots(c: Vector3, base: String) -> void:
 	G.world.hud._set_speed(1)
 	G.world.rig.set_view(c + Vector3(0, 8, 0), atan2(-G.world.mining.faces.values()[0].f.x, -G.world.mining.faces.values()[0].f.z) + 0.9, deg_to_rad(10.0), 150.0)
-	for t in [0.8, 1.7, 3.5]:
+	for t in [2.0, 6.0, 8.0]:
 		await get_tree().create_timer(t, false, false, true).timeout
 		var path := base.replace(".png", "_%d.png" % int(t * 10))
 		get_viewport().get_texture().get_image().save_png(path); print("BLASTSHOT ", path)
