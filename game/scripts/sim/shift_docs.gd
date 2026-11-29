@@ -126,6 +126,7 @@ static func shift_end() -> void:
 		rows.append([hhmm, G.staff.short(p), p.position, "%d/%d" % [_rng.randi_range(110, 138), _rng.randi_range(70, 88)], str(_rng.randi_range(60, 86)), "жалоб нет", "здоров"])
 	var mp: Dictionary = G.docs.create("med_post", {"responsible": _resp(med), "fields": {"Осмотрено": "%d чел." % rows.size()},
 		"columns": ["Время", "Работник", "Должность", "АД, мм рт. ст.", "Пульс", "Жалобы", "Заключение"], "rows": rows})
+	mp.shift = "%s, бригада %s" % [cur.label, cur.crew]      # документ относится к сдающей смене, а не к пересменке
 	G.docs.sign(mp, med, "Фельдшер")
 	var urows := []
 	for no in cur.wb:
@@ -137,6 +138,7 @@ static func shift_end() -> void:
 		"Рейсов": str(int(cur.trips)), "Руда, т": "%.0f" % float(cur.ore), "Вскрыша, т": "%.0f" % float(cur.over), "Отпущено ДТ, л": "%.0f" % float(cur.fuel),
 		"Простои техники, ч": ("%.1f" % (float(cur.down) / 60.0)).replace(".", ","), "Происшествия и травмы": "нет"},
 		"columns": ["Самосвал", "Водитель", "Рейсов", "Перевезено, т", "Путевой лист"], "rows": urows})
+	rep.shift = "%s, бригада %s" % [cur.label, cur.crew]
 	G.docs.sign(rep, master, "Горный мастер"); G.docs.sign(rep, disp, "Горный диспетчер")
 	cur = {}
 
