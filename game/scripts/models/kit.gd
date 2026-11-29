@@ -191,6 +191,27 @@ func tube(mat: Material, pts: Array, r: float, seg := 6) -> Kit:
 		_append(mat, m.get_mesh_arrays(), Transform3D(basis, (a + b) / 2.0))
 	return self
 
+## Эллипсоид: масштаб в локальных осях, затем поворот (для ушей, лапок, крыльев)
+func ellipsoid(mat: Material, r: float, pos: Vector3, scl: Vector3, rot: Vector3, seg := 12) -> Kit:
+	var m := SphereMesh.new(); m.radius = r; m.height = r * 2; m.radial_segments = seg; m.rings = seg / 2
+	_append(mat, m.get_mesh_arrays(), Transform3D(Basis.from_euler(rot) * Basis.from_scale(scl), pos)); return self
+
+## Сплошная конечность: конусы между узлами + сферы в суставах (без разрывов, плавное сужение)
+func chain(mat: Material, pts: Array, radii: Array, seg := 10) -> Kit:
+	for i in pts.size():
+		var r: float = radii[i]
+		var sm := SphereMesh.new(); sm.radius = r; sm.height = r * 2; sm.radial_segments = seg; sm.rings = maxi(seg / 2, 4)
+		_append(mat, sm.get_mesh_arrays(), Transform3D(Basis.IDENTITY, pts[i]))
+		if i == 0: continue
+		var a: Vector3 = pts[i - 1]; var b: Vector3 = pts[i]; var d := b - a; var L := d.length()
+		if L < 0.00001: continue
+		var m := CylinderMesh.new(); m.top_radius = r; m.bottom_radius = radii[i - 1]; m.height = L; m.radial_segments = seg; m.rings = 1
+		m.cap_top = false; m.cap_bottom = false
+		var dir := d / L
+		var bs := Basis(Vector3.RIGHT, PI) if dir.dot(Vector3.UP) < -0.9999 else Basis(Quaternion(Vector3.UP, dir))
+		_append(mat, m.get_mesh_arrays(), Transform3D(bs, (a + b) / 2.0))
+	return self
+
 func build(parent: Node3D = null, cast := true) -> MeshInstance3D:
 	var am := ArrayMesh.new()
 	var mats_list := []
