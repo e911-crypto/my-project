@@ -6,3 +6,10 @@ game/.godot/
 # головы персонажей с текстурами лиц по фотографиям — в репозиторий не выкладываются без согласия заказчика
 game/assets/heads/
 shots/faces/
+
+# отладочные кадры с лицами сотрудников и черновые листы тел — не публикуем
+shots/pair_*.png
+shots/nopose.png
+shots/side.png
+shots/x.png
+shots/blender_*.png
