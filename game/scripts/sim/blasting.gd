@@ -96,7 +96,9 @@ func run(F: Dictionary, quick: bool) -> void:
 	var left := _in_zone(center)
 	if left.size() > 0 and not instant:
 		_say(jl, "Горный мастер", "Нарушение: в опасной зоне остаются %s — взрыв задержан до выезда" % ", ".join(left.map(func(v): return str(v.number))))
-		while _in_zone(center).size() > 0: await _wait_min(1.0)
+		while _in_zone(center).size() > 0:
+			if G.world.args.has("watch") and int(G.minutes) % 10 == 0: print("  БВР ждёт выезда: ", _in_zone(center).map(func(v): return "№%s %s %s" % [v.number, v.get("status_text"), Vector3i(v.global_position)]))
+			await _wait_min(1.0)
 	var ev: Dictionary = G.docs.create("evac_confirm", {"unit": F.name, "links": [permit.no], "fields": {"Опасная зона": "%d м" % int(R_DANGER), "Техника выведена": "да, проверено горным мастером", "Посты оцепления": "выставлены, связь проверена"}})
 	G.docs.sign(ev, master, "Горный мастер"); active.docs.evac = ev.no
 	_say(jl, "Сигнал", "ПРЕДУПРЕДИТЕЛЬНЫЙ сигнал (1 продолжительный). Посты оцепления выставлены.")
