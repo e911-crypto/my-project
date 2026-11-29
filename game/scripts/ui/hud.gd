@@ -132,6 +132,7 @@ func _render() -> void:
 			t += "Ближайшая «горбатая» (смена чередования): [b]%s[/b]\n" % G.next_hump_text()
 			t += "15-го числа: 08:00–14:00 работает бывшая дневная бригада, с 14:00 — бывшая ночная (уже дневная), с 20:00 бывшая дневная выходит в ночь.\n"
 			if w.shifts: t += w.shifts.render()
+			if w.get("transport"): t += w.transport.render()
 		"docview": return
 		"store":
 			var ms: MaintenanceService = w.maintenance

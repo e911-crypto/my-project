@@ -23,6 +23,7 @@ var faults: FaultSystem
 var shifts: ShiftService
 var field: FieldService
 var vhms: VhmsService
+var transport: TransportService
 var args := {}
 
 func _ready() -> void:
@@ -60,6 +61,7 @@ func _ready() -> void:
 	shifts = ShiftService.new(); shifts.name = "Shifts"; add_child(shifts)
 	field = FieldService.new(); field.name = "Field"; add_child(field); field.setup()
 	vhms = VhmsService.new(); vhms.name = "VHMS"; add_child(vhms)
+	transport = TransportService.new(); transport.name = "Transport"; add_child(transport)
 	if not sv.is_empty(): maintenance.from_dict(sv.maint); G.add_log("Система", "Учёт восстановлен из сохранения", "info")
 	G.day_passed.connect(func(_d): G.save_game())
 	hud = Hud.new(); hud.name = "HUD"; add_child(hud)
@@ -82,6 +84,7 @@ func _ready() -> void:
 					var e: Dictionary = e0.duplicate(); e.day = G.date().day; e.field = parts.size() > 2 and parts[2] == "field"
 					maintenance.call_deferred("_start_cycle", u, e, "%s|%s|%d|%d" % [board, e.code, int(e0.day), G.date().month])
 					break
+	if args.has("bus"): transport.call_deferred("_on_hour", {"hour": 7})   # отладка: рейс автобусов
 	if args.has("vhms"): vhms.call_deferred("start_round")   # отладка: внеплановый съём VHMS
 	if args.has("weld"):   # отладка: длительный сварочный ремонт в карьере «715:6» (номер:часы)
 		var wp: PackedStringArray = str(args.weld).split(":")
