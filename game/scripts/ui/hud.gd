@@ -33,7 +33,7 @@ func _ready() -> void:
 	l_money = _lbl(top, Color(0.37, 0.83, 0.55)); l_weather = _lbl(top, Color.WHITE); l_prod = _lbl(top, Color(0.85, 0.85, 0.85))
 	# вкладки внизу
 	var bar := HBoxContainer.new(); bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); bar.position = Vector2(10, -48); bar.anchor_top = 1.0; bar.anchor_bottom = 1.0; bar.offset_top = -48; root.add_child(bar)
-	for t in [["disp", "🚛 Диспетчерская"], ["prod", "⛏ Производство"], ["fin", "₸ Финансы"], ["shifts", "👷 Смены"], ["comp", "🔩 Агрегаты"], ["sched", "📅 График ТО"], ["store", "📦 Склад и ТО"], ["down", "⚠ Простои"], ["docs", "📄 Документы"], ["log", "📋 Журнал"]]:
+	for t in [["disp", "🚛 Диспетчерская"], ["prod", "⛏ Производство"], ["fin", "₸ Финансы"], ["shifts", "👷 Смены"], ["comp", "🔩 Агрегаты"], ["dev", "📈 Развитие"], ["sched", "📅 График ТО"], ["store", "📦 Склад и ТО"], ["down", "⚠ Простои"], ["docs", "📄 Документы"], ["log", "📋 Журнал"]]:
 		var b := Button.new(); b.text = t[1]; b.focus_mode = Control.FOCUS_NONE; b.pressed.connect(_open.bind(t[0])); bar.add_child(b)
 	panel = PanelContainer.new(); panel.add_theme_stylebox_override("panel", _sb(Color(0.07, 0.09, 0.12, 0.93)))
 	panel.anchor_top = 1.0; panel.anchor_bottom = 1.0; panel.offset_top = -470; panel.offset_bottom = -56; panel.offset_left = 10; panel.offset_right = 760; panel.visible = false; root.add_child(panel)
@@ -141,6 +141,8 @@ func _render() -> void:
 			t += "15-го числа: 08:00–14:00 работает бывшая дневная бригада, с 14:00 — бывшая ночная (уже дневная), с 20:00 бывшая дневная выходит в ночь.\n"
 			if w.shifts: t += w.shifts.render()
 			if w.get("transport"): t += w.transport.render()
+		"dev":
+			t = w.development.render() if w.get("development") else ""
 		"comp":
 			t = w.components.render() if w.get("components") else ""
 		"docview": return
@@ -213,6 +215,7 @@ func _on_meta(meta) -> void:
 					var img := Image.load_from_file(ph)
 					if img: panel_text.add_image(ImageTexture.create_from_image(img), 360, 225); panel_text.add_text("  ")
 				return
+	if str(meta).begins_with("inv:"): G.world.development.buy(str(meta).substr(4)); _render(); return
 	if str(meta).begins_with("sign:"):
 		for d in G.docs.docs: if d.no == str(meta).substr(5): G.docs.request_sign(d); _on_meta("doc:" + d.no)
 		return

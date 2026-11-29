@@ -27,6 +27,7 @@ var transport: TransportService
 var blasting: BlastService
 var components: ComponentSystem
 var wear: WearSystem
+var development: Development
 var args := {}
 
 func _ready() -> void:
@@ -68,6 +69,7 @@ func _ready() -> void:
 	blasting = BlastService.new(); blasting.name = "Blasting"; add_child(blasting)
 	components = ComponentSystem.new(); components.name = "Components"; add_child(components); components.call_deferred("setup")
 	wear = WearSystem.new(); wear.name = "Wear"; add_child(wear); wear.call_deferred("setup")
+	development = Development.new(); development.name = "Development"; add_child(development)
 	if not sv.is_empty(): maintenance.from_dict(sv.maint); G.add_log("Система", "Учёт восстановлен из сохранения", "info")
 	G.day_passed.connect(func(_d): G.save_game())
 	hud = Hud.new(); hud.name = "HUD"; add_child(hud)
@@ -90,6 +92,7 @@ func _ready() -> void:
 					var e: Dictionary = e0.duplicate(); e.day = G.date().day; e.field = parts.size() > 2 and parts[2] == "field"
 					maintenance.call_deferred("_start_cycle", u, e, "%s|%s|%d|%d" % [board, e.code, int(e0.day), G.date().month])
 					break
+	if args.has("invest"): development.call_deferred("buy", str(args.invest))   # отладка: покупка позиции каталога
 	if args.has("overhaul"): components.call_deferred("force", str(args.overhaul))   # отладка: агрегат на пределе ресурса
 	if args.has("blast"):   # отладка: ускоренная процедура БВР для забоя (EX1/EX2)
 		var bf: Dictionary = mining.faces.get(str(args.blast), {})
