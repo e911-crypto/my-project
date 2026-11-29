@@ -206,7 +206,13 @@ func _physics_process(dt: float) -> void:
 	vt = minf(vt, sqrt(2.0 * 0.9 * maxf(0.0, rest - 0.5)))
 	if absf(alpha) > 0.8: vt = minf(vt, 1.8)
 	var gap := _gap_ahead(h)
-	if gap < 1e9: vt = minf(vt, sqrt(2.0 * 1.5 * maxf(0.0, gap - 6.0)))
+	if gap < 1e9:
+		var vg := sqrt(2.0 * 1.5 * maxf(0.0, gap - 6.0))
+		# помеха стоит, а маршрут уводит в сторону от неё — медленно выруливаем, а не ждём
+		if vg < 1.5 and blocking != null and gap > 0.8 and t2.length() > 0.5:
+			var rel := Vector2(blocking.global_position.x, blocking.global_position.z) - p2
+			if absf(wrapf(atan2(t2.x, t2.y) - atan2(rel.x, rel.y), -PI, PI)) > 0.6: vg = 1.5
+		vt = minf(vt, vg)
 	v_cur = move_toward(v_cur, vt, dt * (1.2 if vt > v_cur else 2.5))
 	var s := v_cur * (-1.0 if rev else 1.0)
 	var yaw := atan2(f.x, f.z) + s / wheelbase * tan(_steer) * dt
