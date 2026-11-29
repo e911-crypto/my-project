@@ -36,8 +36,21 @@ class Rig:
 
 # Пропорции по антропометрии (Drillis–Contini 1966; ANSUR II), рост модели 1,86 м: акромион 0,818H, локоть 0,63H, запястье 0,485H,
 # большой вертел/тазобедренный сустав 0,53H, колено 0,285H (0,53 м), подбородок 0,87H, глаза 0,936H. Ширина плеч (бидельтовидная) 0,26H у мужчин, 0,25H у женщин.
-HIP_Z = 0.98; KNEE_Z = 0.53; SH_Z = 1.47; ARM_DEG = 4.0; UA = 0.345; FA = 0.27
+HIP_Z = 0.98; KNEE_Z = 0.53; SH_Z = 1.46; ARM_DEG = 4.0; UA = 0.345; FA = 0.27
 SH_X = {False: 0.19, True: 0.183}
+LEG_X = {False: (0.100, 0.088, 0.098), True: (0.094, 0.072, 0.082)}   # ось ноги по x: бедро, колено, щиколотка (по чертежам: бёдра и колени вплотную)
+FEM_LEG = [(1.0, 0.094, 0.098), (0.94, 0.094, 0.098), (0.86, 0.094, 0.097), (0.77, 0.092, 0.089), (0.67, 0.088, 0.081), (0.58, 0.080, 0.071),
+           (0.53, 0.074, 0.066), (0.49, 0.074, 0.064), (0.44, 0.075, 0.065), (0.38, 0.075, 0.064), (0.30, 0.072, 0.054), (0.22, 0.069, 0.046),
+           (0.14, 0.067, 0.042), (0.09, 0.068, 0.046)]
+def leg_x(fem, z):
+    if fem:
+        for (z0, c0, _), (z1, c1, _) in zip(FEM_LEG, FEM_LEG[1:]):
+            if z >= z1: return lerp(c1, c0, (z - z1) / (z0 - z1))
+        return FEM_LEG[-1][1]
+    h, k, a = LEG_X[fem]
+    if z >= HIP_Z: return h
+    if z >= KNEE_Z: return lerp(k, h, (z - KNEE_Z) / (HIP_Z - KNEE_Z))
+    return lerp(a, k, max(0.0, (z - 0.07) / (KNEE_Z - 0.07)))
 def build_rig(fem):
     R = Rig(); sh = SH_X[fem]
     R.add("pelvis", (0, 0.01, HIP_Z), (0, 0.01, HIP_Z + 0.07))
@@ -57,9 +70,9 @@ def build_rig(fem):
         tp = Hd - d * 0.06 + Vector((0, -0.03 * hs, 0)) + Vector((-sg, 0, 0)) * 0.004; tdir = (d * 0.55 + Vector((0, -0.62, 0)) + Vector((-sg, 0, 0)) * 0.2).normalized(); prev = "hand." + sd
         for j, L in enumerate((0.03, 0.028, 0.024)):
             nm = "thumb%d.%s" % (j + 1, sd); tq = tp + tdir * L; R.add(nm, tp, tq, prev); prev = nm; tp = tq; tdir = (tdir + Vector((-sg, 0, 0)) * 0.12 + d * 0.02).normalized()
-        H = Vector((sg * (0.112 if fem else 0.10), 0, HIP_Z)); K = Vector((H.x, 0.0, KNEE_Z)); A = Vector((H.x, 0.0, 0.07))
+        H = Vector((sg * LEG_X[fem][0], 0, HIP_Z)); K = Vector((sg * LEG_X[fem][1], 0.0, KNEE_Z)); A = Vector((sg * LEG_X[fem][2], 0.0, 0.07))
         R.add("thigh." + sd, H, K, "pelvis"); R.add("shin." + sd, K, A, "thigh." + sd)
-        R.add("foot." + sd, A, (H.x, -0.15, 0.03), "shin." + sd); R.add("toe." + sd, (H.x, -0.15, 0.03), (H.x, -0.25, 0.03), "foot." + sd)
+        R.add("foot." + sd, A, (A.x, -0.15, 0.03), "shin." + sd); R.add("toe." + sd, (A.x, -0.15, 0.03), (A.x, -0.25, 0.03), "foot." + sd)
     return R
 
 # пальцы: имя, смещение по Y (вперёд — минус), длины фаланг; большой палец отдельно (см. ниже)
@@ -121,11 +134,12 @@ def tube(M, pts, rad, wts, mat, seg=20, n=2.4, mats=None, cap=(False, False), fl
     return rings
 
 # ------------------------------------------------------------------ данные анатомии
-KM = [(0.84, 0.15, 0.113, 0.0), (0.93, 0.168, 0.121, 0.0), (0.99, 0.172, 0.122, 0.0), (1.07, 0.162, 0.114, 0.0), (1.15, 0.151, 0.108, 0.0),
-      (1.24, 0.153, 0.114, 0.0), (1.31, 0.16, 0.12, 0.004), (1.37, 0.168, 0.128, 0.008), (1.43, 0.174, 0.122, 0.004), (1.475, 0.19, 0.108, 0.0),
+# половина ширины корпуса (без рук) по высоте: мужчина — чертёж «А» (контур, вид спереди), женщина — трёхмерный чертёж (рост 1,86 м, запас на одежду 1,2 см)
+KM = [(0.84, 0.158, 0.113, 0.0), (0.93, 0.17, 0.121, 0.0), (0.99, 0.166, 0.122, 0.0), (1.07, 0.152, 0.114, 0.0), (1.15, 0.143, 0.108, 0.0),
+      (1.24, 0.138, 0.114, 0.0), (1.31, 0.15, 0.12, 0.004), (1.37, 0.158, 0.128, 0.008), (1.43, 0.166, 0.122, 0.004), (1.475, 0.19, 0.108, 0.0),
       (1.505, 0.186, 0.094, 0.0), (1.535, 0.125, 0.078, 0.0), (1.565, 0.078, 0.064, 0.0), (1.6, 0.056, 0.056, 0.0)]
-KF = [(0.84, 0.17, 0.115, 0.0), (0.93, 0.198, 0.128, 0.0), (0.99, 0.2, 0.13, 0.0), (1.07, 0.178, 0.116, 0.0), (1.15, 0.131, 0.098, 0.0),
-      (1.24, 0.128, 0.098, 0.002), (1.30, 0.138, 0.112, 0.010), (1.37, 0.146, 0.134, 0.024), (1.42, 0.15, 0.128, 0.016), (1.47, 0.172, 0.104, 0.004),
+KF = [(0.84, 0.18, 0.115, 0.0), (0.93, 0.188, 0.128, 0.0), (0.99, 0.17, 0.13, 0.0), (1.07, 0.153, 0.116, 0.0), (1.15, 0.127, 0.098, 0.0),
+      (1.23, 0.1145, 0.095, 0.002), (1.30, 0.128, 0.112, 0.010), (1.37, 0.14, 0.134, 0.024), (1.42, 0.148, 0.128, 0.016), (1.47, 0.172, 0.104, 0.004),
       (1.50, 0.168, 0.09, 0.0), (1.53, 0.115, 0.074, 0.0), (1.56, 0.07, 0.06, 0.0), (1.6, 0.05, 0.05, 0.0)]
 def torso_prof(z, fem):
     K = KF if fem else KM
@@ -149,7 +163,7 @@ def sleeves(M, fem, ease, zone_cuff, tone=1.0):
     for sd, sg in (("L", 1.0), ("R", -1.0)):
         S, d, E, W = arm_pts(sg, fem)
         # плечо: дельтовидная, двуглавая, локоть
-        sp_ = [(-0.03, 0.03), (0.0, 0.044), (0.03, 0.05), (0.06, 0.053), (0.12, 0.052), (0.2, 0.047), (0.27, 0.043), (0.345, 0.04)]
+        sp_ = [(-0.03, 0.026), (0.0, 0.04), (0.03, 0.049), (0.06, 0.053), (0.12, 0.052), (0.2, 0.047), (0.27, 0.043), (0.345, 0.04)]
         pts = [S + d * s for s, _ in sp_]; rad = [((r + ease) * ar, (r + ease) * ar, (r + ease) * ar, 0.0) for _, r in sp_]
         wt = [{"chest": 0.7, "upperarm." + sd: 0.3}, {"chest": 0.4, "upperarm." + sd: 0.6}, {"chest": 0.15, "upperarm." + sd: 0.85}, {"upperarm." + sd: 1.0}, {"upperarm." + sd: 1.0}, {"upperarm." + sd: 1.0}, {"upperarm." + sd: 0.85, "forearm." + sd: 0.15}, {"upperarm." + sd: 0.5, "forearm." + sd: 0.5}]
         tube(M, pts, rad, wt, mi("m_main"), seg=18, cap=(True, False))
@@ -164,7 +178,7 @@ def sleeves(M, fem, ease, zone_cuff, tone=1.0):
 
 def jacket(M, fem, kind, bw):
     """Куртка: торс по сечениям + кокетка/воротник/пояс/полосы по виду спецодежды."""
-    z0, z1 = 0.95, 1.58; zs = [z0 + (z1 - z0) * i / 30.0 for i in range(31)]
+    z0, z1 = 0.90, 1.58; zs = [z0 + (z1 - z0) * i / 30.0 for i in range(31)]
     pts = []; rad = []; wts = []; mats = []
     for z in zs:
         a, rz, cz = torso_prof(z, fem); e = 0.012
@@ -175,7 +189,7 @@ def jacket(M, fem, kind, bw):
         zc = (zs[i] + zs[i + 1]) / 2
         m = mi("m_main")
         if kind == "itr":
-            if zc < 0.998: m = mi("m_zone")                          # жёлтый пояс куртки
+            if zc < 0.95: m = mi("m_zone")                          # жёлтый пояс куртки
             elif 1.395 < zc < 1.44: m = mi("m_reflect")              # полоса по груди и спине
             elif zc > 1.555: m = mi("m_zone")                        # воротник
         else:
@@ -197,15 +211,16 @@ def trousers(M, fem, kind, bw):
     zs = [0.84 + 0.30 * i / 8 for i in range(9)]
     pts = [(0, 0.0, z) for z in zs]; rad = []; wts = [{"pelvis": 1.0}] * len(zs)
     for z in zs:
-        a, rz, cz = torso_prof(z, fem); rad.append((a * bw + 0.008, rz + cz + 0.008, rz - cz + 0.012 + 0.014 * sm(1.0, 0.88, z), cz))
+        a, rz, cz = torso_prof(z, fem); rad.append((a * bw + 0.003 + 0.005 * sm(0.96, 0.86, z), rz + cz + 0.004 + 0.004 * sm(0.96, 0.86, z), rz - cz + 0.006 + 0.014 * sm(1.0, 0.88, z), cz))
     tube(M, pts, rad, wts, mi("m_main"), seg=36, n=2.6)
     ar = 0.92 if fem else 0.95
     for sd, sg in (("L", 1.0), ("R", -1.0)):
         x = sg * (0.112 if fem else 0.10)
         zs = [1.0, 0.94, 0.86, 0.77, 0.67, 0.58, 0.53, 0.49, 0.44, 0.38, 0.30, 0.22, 0.14, 0.09]
         R = [0.100, 0.099, 0.094, 0.086, 0.076, 0.066, 0.060, 0.059, 0.060, 0.058, 0.050, 0.043, 0.041, 0.050]
+        if fem: R = [(r - 0.008) / 0.92 for z_, c_, r in FEM_LEG]   # радиусы женских ног заданы уже с запасом на одежду (см. FEM_LEG)
         dyk = [0.0, 0.0, 0.004, 0.004, 0.0, -0.004, -0.004, -0.006, -0.014, -0.012, -0.006, 0.0, 0.0, 0.0]
-        pts = [(x, 0.0, z) for z in zs]; rad = []; wt = []; mats = []
+        pts = [(sg * leg_x(fem, z), 0.0, z) for z in zs]; rad = []; wt = []; mats = []
         for z, r, dy in zip(zs, R, dyk):
             e = 0.008
             rad.append(((r + e) * ar, (r + e) * ar + (0.004 if 0.55 < z < 0.86 else 0), (r + e) * ar, dy))
@@ -222,7 +237,7 @@ def boots(M, fem):
     """Рабочий ботинок: голенище, подъём на шнуровке, защитный носок, подошва с протектором, каблук."""
     fs = 0.92 if fem else 1.0
     for sd, sg in (("L", 1.0), ("R", -1.0)):
-        x = sg * (0.112 if fem else 0.10)
+        x = sg * LEG_X[fem][2]
         # голенище
         zs = [0.20, 0.17, 0.13, 0.095, 0.065]
         pts = [(x, 0.02, z) for z in zs]; rad = [(0.049 * fs, 0.05 * fs, 0.052 * fs, 0.0), (0.05 * fs, 0.052 * fs, 0.054 * fs, 0.0), (0.05 * fs, 0.054 * fs, 0.056 * fs, 0.0), (0.052 * fs, 0.058 * fs, 0.058 * fs, 0.0), (0.054 * fs, 0.06 * fs, 0.058 * fs, 0.0)]
@@ -269,31 +284,80 @@ def boots(M, fem):
             pts = [(x - 0.03 * fs, y, z - 0.012), (x + 0.03 * fs, y, z - 0.012)]
             tube(M, [(x - 0.034 * fs, y, 0.083 - i * 0.004), (x + 0.034 * fs, y, 0.083 - i * 0.004)], [(0.0045, 0.0045, 0.0045, 0)] * 2, [{"foot." + sd: 1.0}] * 2, mi("m_lace"), seg=6, cap=(True, True))
 
+def catmull(pts, per=5):
+    """Плавная кривая Катмулла–Рома через точки pts (первая и последняя дублируются)."""
+    P = [pts[0]] + list(pts) + [pts[-1]]; out = []
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        for k in range(per):
+            t = k / per; t2 = t * t; t3 = t2 * t
+            out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3))
+    out.append(Vector(pts[-1])); return out
+
+def smooth_digit(M, joints, r0, r1, bones, mat, nail_out=None, nail_w=0.7, buried=0.012):
+    """Один палец одним плавным трубчатым мешем: кривая через суставы, утолщения в суставах, закруглённый кончик,
+    веса костей плавно перетекают через суставы. joints = [основание, сустав1, сустав2, кончик]; bones — 3 кости."""
+    base_dir = (joints[1] - joints[0]).normalized()
+    pre = joints[0] - base_dir * buried
+    line = catmull([pre] + list(joints), per=6)
+    # длина вдоль пальца от основания (s=0 в joints[0]); участок «внутри ладони» даёт s<0
+    seg_end = []; acc = 0.0
+    for a, b in zip(joints, joints[1:]): acc += (b - a).length; seg_end.append(acc)
+    total = seg_end[-1]
+    s_of = []; s = -buried
+    for i, q in enumerate(line):
+        if i: s += (q - line[i - 1]).length
+        s_of.append(s)
+    scale = (total + buried) / max(1e-6, s_of[-1] + buried) if s_of[-1] != total else 1.0
+    s_of = [x * scale if x > 0 else x for x in s_of]
+    pts = []; rad = []; wts = []
+    for q, sv in zip(line, s_of):
+        u = max(0.0, sv) / total
+        r = r0 + (r1 - r0) * u
+        for je in seg_end[:-1]: r += 0.0005 * math.exp(-((sv - je) / 0.0045) ** 2)          # утолщения суставов
+        rad.append((r * 0.9, r, r * 0.97, 0.0)); pts.append(q)
+        b1, b2, b3 = bones; w = {}
+        j1, j2 = seg_end[0], seg_end[1]; bl = 0.007
+        w1 = 1.0 - sm(j1 - bl, j1 + bl, sv); w3 = sm(j2 - bl, j2 + bl, sv); w2 = 1.0 - w1 - w3
+        for b, wv in ((b1, w1), (b2, w2), (b3, w3)):
+            if wv > 0.001: w[b] = wv
+        wts.append(w)
+    # закруглённый кончик: три кольца с радиусом по полусфере
+    tip = Vector(line[-1]); tdir = (line[-1] - line[-2]).normalized(); rt = rad[-1][1]
+    for t in (0.55, 0.85, 0.99):
+        pts.append(tip + tdir * (rt * 0.9 * t)); k = math.sqrt(max(0.0, 1 - t * t)); rad.append((rt * 0.9 * k, rt * k, rt * 0.97 * k, 0.0)); wts.append({bones[2]: 1.0})
+    tube(M, pts, rad, wts, mi(mat), seg=12, n=2.2, cap=(False, True))
+    if nail_out is not None:   # ноготь на тыльной стороне у кончика
+        a = tip - tdir * 0.011 + nail_out * rt * 0.82; b = tip - tdir * 0.0015 + nail_out * rt * 0.7
+        tube(M, [a, b], [(0.0011, rt * nail_w, rt * nail_w, 0.0)] * 2, [{bones[2]: 1.0}] * 2, mi("m_nail"), seg=10, n=2.0)
+
 def hands(M, fem):
+    """Кисть по чертежам: ладонь (длина = длине среднего пальца, правило «а = б»), дуга пястных суставов, бугор большого пальца,
+    пальцы — один плавный меш на палец, расслабленный изгиб внутрь к ладони, лёгкий веер."""
     hs = 0.9 if fem else 1.0
     for sd, sg in (("L", 1.0), ("R", -1.0)):
-        S, d, E, W = arm_pts(sg, fem); Hd = W + d * 0.095
-        # ладонь: уплощённая трубка от запястья
-        pts = [W + d * s for s in (-0.01, 0.02, 0.055, 0.095)]
-        rad = [(0.026 * hs, 0.021 * hs, 0.021 * hs, 0), (0.039 * hs, 0.023 * hs, 0.021 * hs, -0.003), (0.043 * hs, 0.019 * hs, 0.017 * hs, -0.002), (0.040 * hs, 0.014 * hs, 0.013 * hs, 0)]
-        tube(M, pts, rad, [{"forearm." + sd: 0.5, "hand." + sd: 0.5}] + [{"hand." + sd: 1.0}] * 3, mi("m_skin"), seg=14, cap=(False, True))
-        # длинные пальцы со сгибом: расслабленная кисть, пальцы чуть согнуты внутрь
-        curl = [0.5, 0.9, 0.75]; inward = Vector((-sg, 0, 0))
+        S, d, E, W = arm_pts(sg, fem); Hd = W + d * 0.095; inward = Vector((-sg, 0, 0)); outward = -inward
+        # ладонь: плоская в направлении «вперёд–назад» (ось Y), тонкая по X (к бедру); ширина по костяшкам ≈ 8 см
+        ps = [(-0.014, 0.0158, 0.025, 0.023, 0.0), (0.0, 0.0165, 0.027, 0.025, -0.001), (0.024, 0.0185, 0.034, 0.028, -0.004), (0.052, 0.0185, 0.039, 0.032, -0.003),
+              (0.082, 0.0160, 0.041, 0.035, 0.0), (0.098, 0.0125, 0.038, 0.033, 0.0)]
+        tube(M, [W + d * q[0] for q in ps], [(q[1] * hs, q[2] * hs, q[3] * hs, q[4] * hs) for q in ps],
+             [{"forearm." + sd: 0.5, "hand." + sd: 0.5}] + [{"hand." + sd: 1.0}] * 5, mi("m_skin"), seg=18, n=2.3, cap=(False, True))
+        # пальцы
+        TH = [0.22, 0.52, 0.30]   # расслабленный изгиб: добавочные углы в суставах (рад.)
         for name, off, lens in FINGERS:
-            p = Hd + Vector((0, off, 0)) - d * MCP_DROP[name]; dirv = (d + Vector((sg * FAN[name], 0, 0))).normalized(); jp = []
+            base = Hd + Vector((0, off * hs, 0)) - d * MCP_DROP[name]
+            dirv = (d + Vector((0, -FAN[name], 0))).normalized(); js = [base]; q = base
             for j, L in enumerate(lens):
-                bone = "%s%d.%s" % (name, j + 1, sd); q = p + dirv * L; r0 = 0.0092 * hs * (1.0 - 0.1 * j); r1 = 0.0085 * hs * (1.0 - 0.12 * j) if j < 2 else 0.0058 * hs
-                tube(M, [p, p + dirv * L * 0.5, q], [(r0, r0, r0, 0), (r0 * 0.98, r0 * 0.98, r0 * 0.98, 0), (r1, r1, r1, 0)], [{bone: 1.0}] * 3, mi("m_skin"), seg=10, cap=(j == 0 and False, j == 2))
-                if j == 2:   # ноготь
-                    tube(M, [q - dirv * L * 0.55 + Vector((0, -r1 * 0.6, 0)), q + Vector((0, -r1 * 0.6, 0))], [(r1 * 0.9, 0.0012, 0.0012, 0)] * 2, [{bone: 1.0}] * 2, mi("m_nail"), seg=8)
-                p = q; dirv = (dirv + inward * curl[j] * (0.55 + 0.1 * off * (-1 if sg > 0 else 1) * 10) + Vector((0, -0.12 * (j + 1) * 0.5, 0))).normalized()
-        # большой палец
-        p = Hd - d * 0.06 + Vector((0, -0.03 * hs, 0)) + inward * 0.004; dirv = (d * 0.55 + Vector((0, -0.62, 0)) + inward * 0.2).normalized()
+                th = TH[j] * (1.0 + 0.12 * (name == "pinky")); dirv = (dirv * math.cos(th) + inward * math.sin(th)).normalized()
+                q = q + dirv * L * hs; js.append(q)
+            r0 = {"index": 0.0095, "middle": 0.0098, "ring": 0.0092, "pinky": 0.0078}[name] * hs
+            smooth_digit(M, js, r0, r0 * 0.68, ["%s%d.%s" % (name, k, sd) for k in (1, 2, 3)], "m_skin", nail_out=outward)
+        # большой палец: от бугра у запястья; плавная дуга
+        tp = Hd - d * 0.06 + Vector((0, -0.03 * hs, 0)) + inward * 0.004; td = (d * 0.55 + Vector((0, -0.62, 0)) + inward * 0.2).normalized()
+        js = [tp]; q = tp
         for j, L in enumerate((0.03, 0.028, 0.024)):
-            bone = "thumb%d.%s" % (j + 1, sd)
-            q = p + dirv * L; r0 = (0.0138 - 0.0012 * j) * hs
-            tube(M, [p, p + dirv * L * 0.5, q], [(r0, r0, r0, 0), (r0 * 0.98, r0 * 0.98, r0 * 0.98, 0), (r0 * 0.9, r0 * 0.9, r0 * 0.9, 0)], [{bone: 1.0}] * 3, mi("m_skin"), seg=10, cap=(False, j == 2))
-            p = q; dirv = (dirv + inward * 0.12 + d * 0.02).normalized()
+            q = q + td * L * hs; js.append(q); td = (td + inward * 0.16 + d * 0.05).normalized()
+        smooth_digit(M, js, 0.0135 * hs, 0.0092 * hs, ["thumb1." + sd, "thumb2." + sd, "thumb3." + sd], "m_skin", nail_out=outward, nail_w=0.85, buried=0.02)
 
 def neck_skin(M, fem, nk):
     zs = [1.48, 1.52, 1.56, 1.60, 1.64]; r = (0.05 if fem else 0.056) * nk
@@ -388,7 +452,7 @@ def render_test(path, ao):
         l = bpy.data.lights.new(nm, 'AREA'); l.energy = e; l.size = 2.0; o = bpy.data.objects.new(nm, l); sc.collection.objects.link(o); o.location = loc
         o.rotation_euler = (Vector((0, 0, 0.9)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
     bpy.ops.mesh.primitive_plane_add(size=10, location=(0, 0, 0))
-    for nm, pos, tg in (("front", (0.0, -5.6, 1.0), (0, 0, 0.93)), ("side", (5.6, 0.0, 1.0), (0, 0, 0.93)), ("upper", (1.1, -1.9, 1.35), (0.1, 0, 1.2)), ("hand", (0.75, -0.8, 0.95), (0.23, 0, 0.84))):
+    for nm, pos, tg in (("front", (0.0, -5.6, 1.0), (0, 0, 0.93)), ("side", (5.6, 0.0, 1.0), (0, 0, 0.93)), ("upper", (1.1, -1.9, 1.35), (0.1, 0, 1.2)), ("hand", (0.75, -0.8, 0.95), (0.23, 0, 0.84)), ("hand2", (1.05, -0.25, 0.9), (0.23, 0, 0.8))):
         cam.location = pos; cam.rotation_euler = (Vector(tg) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = path.replace(".png", "_%s.png" % nm); bpy.ops.render.render(write_still=True)
 
