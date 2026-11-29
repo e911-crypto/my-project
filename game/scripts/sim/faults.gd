@@ -178,7 +178,7 @@ func _flow(c: Dictionary, v, f: Dictionary) -> void:
 	c.status = "Ремонт выполняется"
 	var rh: float = float(f.get("repair_h", f.get("repair", {}).get("hours", 2.0)))
 	var sk: float = mech.get("skill", 0.7)
-	await _wait_h(rh * (1.25 - sk * 0.4))
+	await _wait_h(rh * (1.25 - sk * 0.4) * (G.world.shifts.helper_k(c.unit) if G.world.get("shifts") else 1.0))   # помощь водителей, прикомандированных к РМУ
 	var poor: float = 0.0 if randf() < 0.3 + sk * 0.6 else 0.6   # некачественный ремонт возможен у слабого исполнителя
 	var ra: Dictionary = G.docs.create("repair_act", {"unit": c.unit, "fields": {"Неисправность": c.name, "Выполнено": ", ".join(f.get("repair", {}).get("ops", ["Замена неисправного узла", "Проверка работы"])), "Исполнитель": G.staff.short(mech), "Простой": "%.1f ч" % ((G.minutes - c.t0) / 60.0)}, "links": [c.docs.defects]})
 	G.docs.sign(ra, mech, "Исполнитель"); G.docs.sign(ra, G.staff.on_duty("Главный механик"), "Принял")

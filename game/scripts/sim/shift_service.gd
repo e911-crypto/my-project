@@ -174,7 +174,69 @@ func _meter_fault_act(v, drv: Dictionary) -> void:
 	G.add_log("Механик", "№%s: неисправен счётчик моточасов, учёт по рапортам (%s)" % [v.number, a.no], "info")
 	m["replace_at"] = G.minutes + randf_range(600.0, 2400.0)   # поставка и замена: 10–40 ч
 
+# ---------- водители техники в длительном ремонте / ожидании запчастей — на работах в РМУ ----------
+var rmu_helpers := {}   # номер машины → {person, doc, since, worker}
+
+func _long_down(v) -> bool:
+	if v.get("fault") == null: return false
+	var nm := str(v.fault.get("name", ""))
+	if nm.begins_with("Капремонт") or nm.contains("Нет экипажа"): return not nm.contains("Нет экипажа")
+	var fs = G.world.faults
+	if fs:
+		for c in fs.cases:
+			if c.unit == v.number and c.status != "Закрыт":
+				return (G.minutes - c.t0) >= 120.0 or str(c.status).contains("Запчасть") or str(c.status).contains("Ожидание")
+	return false
+
+func _update_rmu_helpers() -> void:
+	var si: Dictionary = G.shift_info()
+	if si.kind == "handover": return
+	for v in _units():
+		var n: String = v.number
+		var down := _long_down(v)
+		var cur: Dictionary = rmu_helpers.get(n, {})
+		var drv: Dictionary = G.staff.by_unit(n, si.crew)
+		if down and not drv.is_empty() and (cur.is_empty() or cur.person.id != drv.id):
+			if not cur.is_empty(): _release_helper(n, "смена бригады")
+			var d: Dictionary = G.docs.create("rmu_assign", {"unit": n, "responsible": {"name": drv.name, "position": drv.position},
+				"fields": {"Работник": "%s, %s" % [drv.name, drv.position], "Основание": "простой закреплённой техники №%s (%s)" % [n, str(v.fault.get("name", ""))],
+					"Место работ": "участок РМУ", "Виды работ": "помощь слесарям при ремонте и ТО, мойка и подготовка техники, перенос запчастей и ТМЦ, разборка узлов под руководством механика, уборка рабочих мест",
+					"Срок": "до ввода техники в эксплуатацию", "Инструктаж": "целевой инструктаж по ОТ на участке РМУ проведён"},
+				"columns": ["Дата и время", "Событие"], "rows": [[G.format_time(), "Направлен на участок РМУ"]]})
+			G.docs.sign(d, G.staff.on_duty("Старший механик"), "Распорядился"); G.docs.sign(d, drv, "Ознакомлен")
+			var w := Warehouse.Worker.new(drv, Color(1.0, 0.85, 0.1), Color(1.0, 0.6, 0.1))
+			G.world.warehouse.add_child(w); w.position = G.world.warehouse.rmu_point + Vector3(randf_range(-4, 4), 0, randf_range(2, 5))
+			rmu_helpers[n] = {"person": drv, "doc": d, "since": G.minutes, "worker": w}
+			G.add_log("РМУ", "Водитель %s (№%s в простое) направлен на работы в РМУ (%s)" % [G.staff.short(drv), n, d.no], "info")
+			_helper_loop(n, w)
+		elif not down and not cur.is_empty():
+			_release_helper(n, "техника введена в эксплуатацию")
+
+func _release_helper(n: String, why: String) -> void:
+	var cur: Dictionary = rmu_helpers.get(n, {})
+	if cur.is_empty(): return
+	G.docs.add_row(cur.doc, [G.format_time(), "Возвращён на технику №%s: %s (на РМУ %.1f ч)" % [n, why, (G.minutes - cur.since) / 60.0]])
+	if is_instance_valid(cur.worker): cur.worker.queue_free()
+	rmu_helpers.erase(n)
+
+## Работа прикомандированного водителя на РМУ: переходы между постом ТО, стеллажами и мойкой, перенос ТМЦ
+func _helper_loop(n: String, w) -> void:
+	var wh = G.world.warehouse
+	var spots := [wh.rmu_point, wh.bay + Vector3(4, 0, 0), wh.bay + Vector3(-4, 0, 2), wh.origin + Vector3(-6, 0, -9), Vector3(190, 0, 46)]
+	while rmu_helpers.has(n) and is_instance_valid(w):
+		var p: Vector3 = spots[randi() % spots.size()] + Vector3(randf_range(-1.5, 1.5), 0, randf_range(-1.5, 1.5))
+		await w.walk_to(p)
+		if not is_instance_valid(w): return
+		await w.work(randf_range(240.0, 900.0))
+
+## Коэффициент длительности ремонта/ТО: свой водитель помогает (−15 %), каждый прикомандированный ускоряет РМУ (−3 %, до −15 %)
+func helper_k(unit: String) -> float:
+	var k := 1.0 - minf(0.15, rmu_helpers.size() * 0.03)
+	if rmu_helpers.has(unit): k *= 0.85
+	return k
+
 func _on_hour(_d: Dictionary) -> void:
+	_update_rmu_helpers()
 	for v in _units():
 		if randf() < 1.0 / 40000.0: fail_meter(v)   # редкий отказ
 		var m := _meter(v)
@@ -210,6 +272,9 @@ func render() -> String:
 		var col := "#8ee0b0" if e.get("status", "") == "ok" and e.get("crew", "") == si.crew else ("#ff8a80" if e.get("status", "") == "blocked" else "#cccccc")
 		var mt := "" if _meter(v).ok else " · [color=#ffb74d]счётчик неисправен[/color]"
 		t += "%s №%s: [color=%s]%s[/color]%s%s%s\n" % [v.get("model_name"), v.number, col, status_text(v), rm, link, mt]
+	if not rmu_helpers.is_empty():
+		t += "\n[b]Прикомандированы к РМУ (техника в простое):[/b]\n"
+		for n in rmu_helpers: t += "%s (№%s) — на РМУ %s, [url=doc:%s]%s[/url]\n" % [G.staff.short(rmu_helpers[n].person), n, "%.0f ч" % ((G.minutes - rmu_helpers[n].since) / 60.0), rmu_helpers[n].doc.no, rmu_helpers[n].doc.no]
 	if not release_doc.is_empty(): t += "\nЖурнал выпуска: [url=doc:%s]%s[/url]\n" % [release_doc.no, release_doc.no]
 	return t
 

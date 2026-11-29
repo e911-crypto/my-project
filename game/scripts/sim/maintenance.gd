@@ -259,9 +259,9 @@ func _service(c: Dictionary) -> void:
 				var k := clampf(0.55 + 0.45 * randf(), 0.0, 1.0)
 				fact = rep + snappedf(top_up * k, 0.5)
 				if fact < q - 0.01: explain.append("%s: долито %s %s при норме %s — по фактическому уровню" % [it.name, _fmt(fact - rep), it.unit, _fmt(top_up)])
-			await m.work((60.0 + q * 0.5) * G.world.shifts.crew_k(c.board))
+			await m.work((60.0 + q * 0.5) * G.world.shifts.crew_k(c.board) * G.world.shifts.helper_k(""))
 		else:
-			await m.work(30.0 * q * G.world.shifts.crew_k(c.board))
+			await m.work(30.0 * q * G.world.shifts.crew_k(c.board) * G.world.shifts.helper_k(""))
 			for i in int(q): removed.append(it)
 		used[it.key] = fact
 	if field:
