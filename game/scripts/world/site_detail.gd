@@ -199,6 +199,28 @@ func _fuel(o: Vector3) -> void:
 		k.cyl(M.steel, 0.04, 0.04, 2.4, Vector3(sx, y + 1.2, sz - 5.0), Vector3.ZERO, 6)
 		_plate(Vector3(sx, y + 2.2, sz - 5.0), PI / 2 if sx < o.x else -PI / 2, 1.5, 0.45, M.yellow, sg[2], 0.17, Color.BLACK)
 
+## Офисное кресло: пятилучевая база на роликах, газлифт, сиденье, спинка, подлокотники. yaw — куда смотрит сидящий.
+func _office_chair(c: Vector3, yaw: float) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var plast := _m(Color(0.16, 0.17, 0.19), 0.5); var cloth := _m(Color(0.12, 0.14, 0.2), 0.9)
+	for a5 in 5:
+		var ang := a5 * TAU / 5.0
+		k.box(plast, Vector3(0.3, 0.03, 0.05), c + Vector3(cos(ang) * 0.15, 0.08, sin(ang) * 0.15), Vector3(0, -ang, 0)); k.cyl(plast, 0.03, 0.03, 0.04, c + Vector3(cos(ang) * 0.3, 0.03, sin(ang) * 0.3), Vector3(PI / 2, 0, 0), 8)
+	k.cyl(M.chrome, 0.025, 0.025, 0.3, c + Vector3(0, 0.25, 0), Vector3.ZERO, 8)
+	k.box(cloth, Vector3(0.5, 0.09, 0.5), c + Vector3(0, 0.45, 0), Vector3(0, yaw, 0))
+	k.box(cloth, Vector3(0.46, 0.6, 0.08), c + b * Vector3(0, 0.82, -0.24), Vector3(-0.12, yaw, 0))          # спинка — позади сидящего
+	for e in [-0.27, 0.27]:
+		k.box(plast, Vector3(0.05, 0.03, 0.3), c + b * Vector3(e, 0.66, 0), Vector3(0, yaw, 0)); k.box(plast, Vector3(0.03, 0.2, 0.03), c + b * Vector3(e, 0.56, 0.05), Vector3(0, yaw, 0))
+
+## Раскрытый ноутбук на столе: p — центр клавиатурной части на столешнице, yaw — куда обращён экран (к сидящему)
+func _laptop(p: Vector3, yaw: float) -> void:
+	var b := Basis(Vector3.UP, yaw); var plast := _m(Color(0.16, 0.17, 0.19), 0.5)
+	k.box(plast, Vector3(0.36, 0.018, 0.26), p + Vector3(0, 0.009, 0), Vector3(0, yaw, 0))
+	k.box(_m(Color(0.3, 0.31, 0.33), 0.6), Vector3(0.3, 0.004, 0.13), p + b * Vector3(0, 0.02, -0.03), Vector3(0, yaw, 0))      # клавиатура
+	k.box(plast, Vector3(0.36, 0.25, 0.016), p + b * Vector3(0, 0.13, -0.155), Vector3(-0.25, yaw, 0))                         # крышка с экраном, отклонена назад
+	k.box(_glow(Color(0.55, 0.75, 1.0), 0.9), Vector3(0.32, 0.21, 0.004), p + b * Vector3(0, 0.13, -0.145), Vector3(-0.25, yaw, 0))
+	k.box(plast, Vector3(0.06, 0.03, 0.1), p + b * Vector3(0.28, 0.015, 0.02), Vector3(0, yaw, 0))                              # мышь
+
 # ============================== РМУ (оснащение бокса) ==============================
 func _rmu(o: Vector3) -> void:
 	var y := _y(o.x, o.z)
@@ -283,9 +305,9 @@ func _rmu(o: Vector3) -> void:
 	_plate(Vector3(ax - 0.06, y + 2.8, az + 2.9), -PI / 2, 3.6, 0.3, M.blue, "СТАРШИЙ МЕХАНИК · ОППЕРМАН В.В.", 0.15)   # над дверью, на стене со стороны бокса
 	var dx := x1 - 2.4; var dz := az + 1.6
 	k.box(_m(Color(0.72, 0.58, 0.4)), Vector3(1.6, 0.05, 0.8), Vector3(dx, y + 0.95, dz)); for e in [-0.75, 0.75]: k.box(_m(Color(0.66, 0.52, 0.36)), Vector3(0.05, 0.75, 0.75), Vector3(dx + e, y + 0.57, dz))
-	k.box(M.black_paint, Vector3(0.55, 0.34, 0.03), Vector3(dx - 0.2, y + 1.25, dz + 0.2), Vector3(0, PI, 0)); k.box(M.black_paint, Vector3(0.2, 0.02, 0.15), Vector3(dx - 0.2, y + 0.99, dz + 0.2)); k.box(M.dark_grey, Vector3(0.42, 0.02, 0.14), Vector3(dx - 0.2, y + 0.99, dz - 0.1))
+	_laptop(Vector3(dx - 0.2, y + 0.975, dz + 0.05), 0.0)       # экран обращён к сидящему (кресло с южной стороны стола, лицом на север)
 	k.box(M.white, Vector3(0.3, 0.02, 0.21), Vector3(dx + 0.45, y + 0.99, dz - 0.05), Vector3(0, 0.2, 0)); k.cyl(M.red, 0.04, 0.035, 0.1, Vector3(dx + 0.6, y + 1.03, dz + 0.25), Vector3.ZERO, 10)   # бумаги, кружка
-	k.box(M.dark_grey, Vector3(0.5, 0.08, 0.5), Vector3(dx - 0.1, y + 0.67, dz - 0.75)); k.box(M.dark_grey, Vector3(0.5, 0.6, 0.07), Vector3(dx - 0.1, y + 1.0, dz - 1.0)); k.cyl(M.chrome, 0.03, 0.03, 0.42, Vector3(dx - 0.1, y + 0.43, dz - 0.75), Vector3.ZERO, 8)
+	_office_chair(Vector3(dx - 0.1, y + 0.2, dz - 0.8), 0.0)
 	k.box(_m(Color(0.6, 0.62, 0.65)), Vector3(0.9, 1.9, 0.45), Vector3(x1 - 0.4, y + 1.17, az + 0.8), Vector3(0, PI / 2, 0))     # шкаф для документов
 	k.box(M.red, Vector3(0.3, 0.3, 0.1), Vector3(ax + 0.12, y + 1.3, az + 4.4)); k.box(M.white, Vector3(0.2, 0.06, 0.02), Vector3(ax + 0.18, y + 1.3, az + 4.4))     # аптечка
 	_lamp(Vector3((ax + x1) / 2.0, y + 2.6, az + 2.6), 1.6, 8.0, true)
