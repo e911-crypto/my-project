@@ -128,7 +128,7 @@ func run() -> void:
 				truck.load_done = true; face.loading = null
 		else:
 			status = "work" if face.queue.size() > 0 else "idle"
-			status_text = "Ожидание установки самосвала" if face.queue.size() > 0 else "Простой: нет самосвалов"
+			status_text = "Блок готовится к массовому взрыву — погрузка приостановлена" if face.get("blast_block", false) and face.queue.is_empty() else ("Ожидание установки самосвала" if face.queue.size() > 0 else "Простой: нет самосвалов")
 			if bucket_t <= 0.0: await dig_once()
 			else:
 				working = false
