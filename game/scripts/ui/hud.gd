@@ -68,11 +68,62 @@ func _start_panel(root: Control) -> void:
 	var help := Label.new(); help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.text = "Управление:\n• W A S D или стрелки — перемещение камеры, Q / E — поворот\n• колесо мыши — приближение, правая кнопка — вращение, левая или средняя — сдвиг\n• двойной щелчок по самосвалу или экскаватору — карточка машины\n• кнопки вверху — пауза и скорость времени (1×–50×)\n• вкладки внизу — диспетчерская, производство, финансы, смены, агрегаты, развитие, ТБ, график ТО, склад, простои, документы, журнал\n\nИгра сохраняется автоматически раз в игровые сутки и при закрытии окна."
 	help.add_theme_color_override("font_color", Color(0.85, 0.87, 0.9)); vb.add_child(help)
+	_load_settings(); _settings_row(vb)
 	var hb := HBoxContainer.new(); hb.alignment = BoxContainer.ALIGNMENT_CENTER; hb.add_theme_constant_override("separation", 14); vb.add_child(hb)
 	if has_save:
 		var bc := Button.new(); bc.text = "  Продолжить (%s)  " % G.format_time(); bc.pressed.connect(_start_close); hb.add_child(bc)
 	var bn := Button.new(); bn.text = "  Новая игра  " if has_save else "  Начать игру  "; bn.pressed.connect(_start_new.bind(has_save)); hb.add_child(bn)
 	var bq := Button.new(); bq.text = "  Выход  "; bq.pressed.connect(func(): get_tree().quit()); hb.add_child(bq)
+
+# ---------- настройки: качество графики, громкость, полный экран (хранятся в user://settings.cfg) ----------
+const SETTINGS_PATH := "user://settings.cfg"
+var settings := {"gfx": 2, "volume": 80, "fullscreen": false}
+var _gfx_orig := {}
+
+func _load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(SETTINGS_PATH) == OK:
+		for k in settings: settings[k] = cf.get_value("main", k, settings[k])
+	_apply_settings()
+
+func _save_settings() -> void:
+	var cf := ConfigFile.new()
+	for k in settings: cf.set_value("main", k, settings[k])
+	cf.save(SETTINGS_PATH)
+
+## Качество графики: 0 — низкое (слабые ноутбуки), 1 — среднее, 2 — высокое (как задумано)
+func _apply_settings() -> void:
+	var vp := get_viewport(); var lvl := int(settings.gfx)
+	vp.scaling_3d_scale = [0.6, 0.8, 1.0][lvl]
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][lvl] if lvl < 2 else (_gfx_orig.get("msaa", vp.msaa_3d) as Viewport.MSAA)
+	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][lvl], true)
+	for we: WorldEnvironment in get_tree().root.find_children("*", "WorldEnvironment", true, false):
+		var env := we.environment
+		if env == null: continue
+		if _gfx_orig.is_empty(): _gfx_orig = {"ssao": env.ssao_enabled, "glow": env.glow_enabled, "fog": env.volumetric_fog_enabled, "sdfgi": env.sdfgi_enabled, "ssil": env.ssil_enabled, "msaa": vp.msaa_3d}
+		env.ssao_enabled = bool(_gfx_orig.ssao) and lvl >= 1
+		env.ssil_enabled = bool(_gfx_orig.ssil) and lvl >= 2
+		env.sdfgi_enabled = bool(_gfx_orig.sdfgi) and lvl >= 2
+		env.volumetric_fog_enabled = bool(_gfx_orig.fog) and lvl >= 1
+		env.glow_enabled = bool(_gfx_orig.glow) and lvl >= 1
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(settings.volume) / 100.0)))
+	AudioServer.set_bus_mute(0, int(settings.volume) <= 0)
+	var want_fs := bool(settings.fullscreen)
+	if (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN) != want_fs:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if want_fs else DisplayServer.WINDOW_MODE_WINDOWED)
+
+func _settings_row(vb: VBoxContainer) -> void:
+	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 10); vb.add_child(row)
+	var l1 := Label.new(); l1.text = "Графика:"; row.add_child(l1)
+	var ob := OptionButton.new()
+	for nm in ["Низкая (слабый ноутбук)", "Средняя", "Высокая"]: ob.add_item(nm)
+	ob.selected = int(settings.gfx)
+	ob.item_selected.connect(func(i: int): settings.gfx = i; _apply_settings(); _save_settings()); row.add_child(ob)
+	var l2 := Label.new(); l2.text = "   Громкость:"; row.add_child(l2)
+	var sl := HSlider.new(); sl.min_value = 0; sl.max_value = 100; sl.step = 5; sl.value = float(settings.volume); sl.custom_minimum_size = Vector2(120, 0); sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sl.value_changed.connect(func(v: float): settings.volume = int(v); _apply_settings(); _save_settings()); row.add_child(sl)
+	var cb := CheckButton.new(); cb.text = "Полный экран"; cb.button_pressed = bool(settings.fullscreen)
+	cb.toggled.connect(func(on: bool): settings.fullscreen = on; _apply_settings(); _save_settings()); row.add_child(cb)
 
 func _start_close() -> void:
 	if start_box: start_box.queue_free(); start_box = null
