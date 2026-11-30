@@ -91,6 +91,7 @@ func run(F: Dictionary, quick: bool) -> void:
 	_say(jl, "Радио", "Внимание всем! Через 30 минут массовый взрыв на %s. Технике покинуть опасную зону (%d м)." % [F.name, int(R_DANGER)])
 	active.stage = "Эвакуация техники"; print("БВР: эвакуация ", G.format_time())
 	var center: Vector3 = F.pile.global_position
+	active["center"] = center
 	_evacuate(center, true)
 	var ex = F.ex
 	if ex: ex.set("blast_hold", true)

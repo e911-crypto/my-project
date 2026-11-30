@@ -35,8 +35,12 @@ func on_load(v, t: float, mat: String) -> void:
 
 ## Отладка (--wearout): изношенная шина у первого самосвала и зубья ковша у экскаваторов — замена на ближайшем часовом шаге
 func debug_wearout() -> void:
+	var k := 0
 	for n in trucks:
-		trucks[n].tires[0].tread = TREAD_MIN - 0.1; break
+		if k == 0: trucks[n].tires[0].tread = TREAD_MIN - 0.1
+		elif k == 1: trucks[n].liner["Днище"] = LINER_MIN - 0.1     # второй самосвал — изношенная футеровка днища
+		else: break
+		k += 1
 	for v in G.world.vehicles:
 		if v is Excavator: v.health.bucket_teeth = 0.2
 

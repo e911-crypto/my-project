@@ -12,6 +12,11 @@ var s_hyd: AudioStreamWAV
 var s_wind: AudioStreamWAV
 var s_car: AudioStreamWAV
 var s_rain: AudioStreamWAV
+var s_workshop: AudioStreamWAV
+var s_canteen: AudioStreamWAV
+var s_step_snow: AudioStreamWAV
+var s_step_floor: AudioStreamWAV
+var amb := {}     # звуки зданий: имя → плеер
 var rain: AudioStreamPlayer
 var _hp := 0.0
 var src := {}      # машина → {eng, beep}
@@ -36,6 +41,28 @@ func _ready() -> void:
 	s_rain = _make(2.0, func(t: float) -> float:          # дождь: высокочастотный шум с редкими каплями
 		var n := randf() * 2.0 - 1.0; _hp = n - _hp * 0.6
 		return 0.35 * _hp + (0.5 * (randf() * 2.0 - 1.0) if randf() < 0.002 else 0.0))
+	# цех РМУ: гайковёрт очередями, удары по металлу, гул компрессора
+	var ws := [0.0]
+	s_workshop = _make(4.0, func(t: float) -> float:
+		ws[0] = lerpf(ws[0], randf() * 2.0 - 1.0, 0.08)
+		var v: float = 0.08 * sin(TAU * 50.0 * t) + 0.05 * ws[0]                                    # компрессор, фон цеха
+		if t > 0.3 and t < 0.95: v += 0.35 * signf(sin(TAU * 180.0 * t)) * (0.6 + 0.4 * sin(TAU * 23.0 * t)) * (randf() * 0.4 + 0.6)   # гайковёрт
+		for hit in [2.1, 2.55, 3.3]:
+			if t >= hit: v += exp(-(t - hit) * 18.0) * (0.5 * sin(TAU * 920.0 * t) + 0.3 * sin(TAU * 1530.0 * t))   # удар молотка
+		return v)
+	# столовая: негромкий гомон голосов и звон посуды
+	var cs := [0.0, 0.0]
+	s_canteen = _make(5.0, func(t: float) -> float:
+		cs[0] = lerpf(cs[0], randf() * 2.0 - 1.0, 0.18); cs[1] = lerpf(cs[1], cs[0], 0.25)
+		var env := 0.5 + 0.25 * sin(TAU * 1.3 * t) + 0.2 * sin(TAU * 2.9 * t + 1.0)
+		var v: float = cs[1] * 1.6 * env * (0.6 + 0.4 * sin(TAU * 140.0 * t + 3.0 * sin(TAU * 4.0 * t)))
+		for clink in [0.7, 2.2, 3.9, 4.4]:
+			if t >= clink: v += 0.25 * exp(-(t - clink) * 30.0) * sin(TAU * 2700.0 * t)
+		return v)
+	# шаги: хруст снега и стук по твёрдому полу
+	s_step_snow = _make(0.22, func(t: float) -> float: return (randf() * 2.0 - 1.0) * (0.7 if randf() < 0.35 else 0.15) * exp(-t * 14.0) * minf(1.0, t * 200.0))
+	s_step_floor = _make(0.12, func(t: float) -> float: return (0.6 * sin(TAU * 110.0 * t) + 0.3 * (randf() * 2.0 - 1.0)) * exp(-t * 45.0))
+	for s in [s_step_snow, s_step_floor]: s.loop_mode = AudioStreamWAV.LOOP_DISABLED
 	wind = AudioStreamPlayer.new(); wind.stream = s_wind; wind.volume_db = -22.0; add_child(wind)
 	rain = AudioStreamPlayer.new(); rain.stream = s_rain; rain.volume_db = -60.0; add_child(rain)
 	if DisplayServer.get_name() != "headless": wind.play(); rain.play()
@@ -73,6 +100,29 @@ func boom(pos: Vector3) -> void:
 	s.loop_mode = AudioStreamWAV.LOOP_DISABLED
 	one_shot(pos, s, 260.0, 10.0)
 
+## Шаг человека в виде от первого лица (вызывается из PlayerFP)
+func step(pos: Vector3, indoor: bool) -> void:
+	if DisplayServer.get_name() == "headless": return
+	var p := AudioStreamPlayer.new(); p.stream = s_step_floor if indoor else s_step_snow
+	p.volume_db = -14.0 if indoor else -10.0; p.pitch_scale = randf_range(0.85, 1.15)
+	add_child(p); p.play(); p.finished.connect(p.queue_free)
+
+## Звуки зданий: цех РМУ — днём и во время ТО, столовая — в часы приёма пищи
+func _ambience() -> void:
+	if amb.is_empty():
+		var inf = G.world.get_node_or_null("Infrastructure")
+		if inf == null: return
+		var pl: Dictionary = inf.places
+		var spots := {"rmu": [Vector3(140, 0, 98), s_workshop, 14.0, -4.0]}
+		if pl.has("canteen"): spots["canteen"] = [pl.canteen, s_canteen, 7.0, -10.0]
+		for k in spots:
+			var n := Node3D.new(); G.world.add_child(n)
+			var sp: Vector3 = spots[k][0]; sp.y = G.world.terrain.height_at(sp.x, sp.z) + 2.0; n.global_position = sp
+			amb[k] = _player(n, spots[k][1], spots[k][2], spots[k][3]); amb[k].max_distance = 120.0
+	var h := G.hour_f()
+	if amb.has("rmu"): amb.rmu.stream_paused = not (h >= 8.0 and h < 20.0)
+	if amb.has("canteen"): amb.canteen.stream_paused = not ((h >= 6.5 and h < 8.5) or (h >= 12.0 and h < 14.0) or (h >= 18.5 and h < 21.0))
+
 ## Синтез зацикленного звука: f(t) → [-1..1], 16 бит, моно
 func _make(sec: float, f: Callable) -> AudioStreamWAV:
 	var n := int(RATE * sec)
@@ -95,6 +145,7 @@ func _process(dt: float) -> void:
 		_t = 0.5
 		var cam := get_viewport().get_camera_3d()
 		if cam == null: return
+		_ambience()
 		var near: Array = G.world.vehicles.filter(func(v): return is_instance_valid(v) and (v is HaulTruck or v is Excavator or v is AuxVehicle))
 		near.sort_custom(func(a, b): return a.global_position.distance_squared_to(cam.global_position) < b.global_position.distance_squared_to(cam.global_position))
 		near = near.slice(0, MAX_SRC)

@@ -62,8 +62,13 @@ func _physics_process(dt: float) -> void:
 				velocity.y = 0.0; apply_floor_snap()
 	# покачивание головы при ходьбе — едва заметное, как у идущего человека
 	var hs := Vector2(velocity.x, velocity.z).length()
+	var pb := _bob
 	_bob += dt * hs * 5.2
 	var bob := sin(_bob) * 0.025 * clampf(hs / WALK, 0.0, 1.5)
+	# шаг — каждый раз, когда голова в нижней точке; под крышей — стук по полу, снаружи — хруст снега
+	if hs > 0.4 and is_on_floor() and floor(pb / PI) != floor(_bob / PI) and G.world and G.world.get("audio"):
+		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.0, 0), global_position + Vector3(0, 8.0, 0)); q.exclude = [get_rid()]
+		G.world.audio.step(global_position, not get_world_3d().direct_space_state.intersect_ray(q).is_empty())
 	cam.position.y = EYE - 0.6 * _crouch + bob
 	cam.rotation = Vector3(pitch, yaw, 0.0)
 	# страховка: провалился под рельеф — на поверхность

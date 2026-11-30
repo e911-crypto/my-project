@@ -385,7 +385,7 @@ func _doc_shots(dir: String) -> void:
 	var vp := get_viewport().get_visible_rect().size
 	hud.panel.offset_top = -vp.y + 50; hud.panel.offset_bottom = -8; hud.panel.offset_right = minf(vp.x - 10, 980)
 	hud.panel.visible = true
-	if not G.photo_queue.is_empty() and faults: await faults.photo.flush_queue()   # досъёмка отложенных фото для актов
+	if not G.photo_queue.is_empty() and faults and not args.has("nophotos"): await faults.photo.flush_queue()   # досъёмка отложенных фото для актов
 	G.save_game()   # состояние сохранено — документы можно переснять без новой симуляции (--fromsave)
 	for f in ["normal_font_size", "bold_font_size", "italics_font_size", "bold_italics_font_size", "mono_font_size"]: hud.panel_text.add_theme_font_size_override(f, 19)
 	var seen := {}

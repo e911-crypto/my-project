@@ -122,7 +122,12 @@ func run() -> void:
 			node_id = "J_PK"
 		if evacuate:   # БВР: выезд из карьера за пределы опасной зоны и ожидание сигнала «Отбой»
 			status = "idle"; status_text = "Эвакуация: массовый взрыв (ожидание отбоя)"
-			if global_position.y < -5.0 and not at_park: await drive("PIT_TOP")
+			# выезд за пределы опасной зоны: сначала наверх, а если и там зона (радиус считается по горизонтали) — на линию готовности
+			var bc = G.world.blasting.active.get("center") if G.world.get("blasting") else null
+			var inz := func() -> bool: return bc != null and Vector2(global_position.x - bc.x, global_position.z - bc.z).length() < BlastService.R_DANGER + 30.0
+			if (global_position.y < -5.0 or inz.call()) and not at_park: await drive("PIT_TOP")
+			if inz.call() and not at_park:
+				await drive("PARK", _park_pts()); at_park = true
 			await wait_until(func(): return not evacuate)
 			continue
 		var face = G.world.dispatcher.assign_truck(self)

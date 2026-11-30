@@ -86,7 +86,7 @@ func dig_once() -> void:
 	bucket_t = got; bucket_load.visible = got > 0.0
 	# износ рабочего оборудования зависит от абразивности породы
 	var abr := 1.4 if face.material == "ore" else 1.0
-	health.bucket_teeth = maxf(0.0, health.bucket_teeth - 0.00004 * abr * got)
+	health.bucket_teeth = maxf(0.0, health.bucket_teeth - 0.000006 * abr * got)   # ресурс зубьев ≈ 2–3 недели работы (≈ 85–125 тыс. т)
 	health.cutting_edge = maxf(0.0, health.cutting_edge - 0.00002 * abr * got)
 	G.world.fx.dust(face.pile.global_position + Vector3(0, 2, 0), 12, 1.0)
 	await _tween_pose(-0.45, 0.15, 1.0, 2.2)

@@ -49,11 +49,13 @@ const BLD := "res://assets/models/buildings/"
 var _mm := {}   # модель → [Transform3D] (модули городка — MultiMesh, одна отрисовка на тип)
 
 ## Детальная модель здания (Blender) вместо коробок; фасад со входом — в −z. false — модели нет.
+var places := {}      # здание → точка (для звуков и подсказок)
 func _glb(name: String, o: Vector3, rot_y := 0.0) -> bool:
 	var path := BLD + name + ".glb"
 	if not ResourceLoader.exists(path): return false
 	var mi := GlbModel.load_merged(path)
 	var y := _gy(o.x, o.z)
+	places[name] = Vector3(o.x, y, o.z)
 	mi.position = Vector3(o.x, y, o.z); mi.rotation.y = rot_y
 	add_child(mi)
 	TexLib.apply(mi)                                   # отделка интерьеров: фототекстуры вместо простых цветов
