@@ -185,7 +185,8 @@ func _ready() -> void:
 				var off := Vector3(float(cv[1]), float(cv[2]), float(cv[3])) if cv.size() >= 4 else Vector3(-6.0, 2.4, 7.5)
 				rig.set_process(false); rig.set_physics_process(false)
 				rig.cam.global_position = av.global_transform * off
-				rig.cam.look_at(av.global_transform * Vector3(0, 1.3, 0), Vector3.UP); rig.cam.near = 0.05
+				var lk := Vector3(float(cv[4]), float(cv[5]), float(cv[6])) if cv.size() >= 7 else Vector3(0, 1.3, 0)   # точка взгляда (для вида из салона)
+				rig.cam.look_at(av.global_transform * lk, Vector3.UP); rig.cam.near = 0.05
 				print("CAMVEH ", av.kind, " ", av.global_position)
 				break
 	world_ready = true

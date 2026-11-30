@@ -139,7 +139,7 @@ func _process(_dt: float) -> void:
 		driver_fig.visible = moving or v_cur > 0.05 or status != "idle" or G.world.args.has("seatshow")      # на стоянке кабина пустая (--seatshow — отладка)
 
 ## Водитель в кабине (пикапы, автобусы): кресло, руль и пол берутся из габаритов деталей модели (<модель>_body.glb.parts.json)
-const SEAT_KINDS := ["hilux", "l200", "patriot", "paz", "kamaz_bus"]
+const SEAT_KINDS := ["hilux", "l200", "patriot", "uaz", "paz", "kamaz_bus"]
 var driver_fig = null
 static func seat_def(dir: String) -> Dictionary:
 	var f := FileAccess.open("res://assets/models/%s/%s_body.glb.parts.json" % [dir, dir], FileAccess.READ)
@@ -152,8 +152,8 @@ static func seat_def(dir: String) -> Dictionary:
 		return AABB(Vector3(float(o[9]) + float(l[0]), float(o[10]) + float(l[1]), float(o[11]) + float(l[2])), Vector3(float(l[3]), float(l[4]), float(l[5])))
 	for e in parts:
 		var n: String = str(e.name)
-		if (n.begins_with("seat_front_cushion") or n.begins_with("cab_seat_cushion")) and box.call(e).get_center().x > 0.0: cush = e
-		if n.begins_with("cab_steering_wheel") or n.begins_with("cab_steering_rim"): rim = e
+		if (n.begins_with("seat_front_cushion") or n.begins_with("cab_seat_cushion") or n.begins_with("uaz_int_seat_cushion")) and box.call(e).get_center().x > 0.0: cush = e
+		if n.begins_with("cab_steering_wheel") or n.begins_with("cab_steering_rim") or n.begins_with("uaz_int_wheel_rim"): rim = e
 	if cush.is_empty() or rim.is_empty(): return {}
 	var cb: AABB = box.call(cush); var rb: AABB = box.call(rim); var c := cb.get_center()
 	var bus := str(cush.name).begins_with("cab_seat")
@@ -161,9 +161,15 @@ static func seat_def(dir: String) -> Dictionary:
 	return {"bus": bus, "hip": Vector3(c.x, cb.end.y - (0.0 if bus else 0.03), c.z - 0.12), "wheel": rb.get_center(), "wheel_up": up, "wheel_r": rb.size.x * 0.5 - 0.017,
 		"floor": c.y - (0.49 if bus else 0.2), "pedal_z": c.z + (0.66 if bus else 0.52)}
 func _setup_driver() -> void:
-	if not (kind in SEAT_KINDS) or G.staff == null: return
+	if not (kind in SEAT_KINDS): return
 	var sd := seat_def(kind)
 	if sd.is_empty(): return
+	# мягкая подсветка салона рассеянным светом из окон (в Godot нет переотражений — без неё кабина изнутри чёрная);
+	# считается, только когда камера рядом с машиной
+	var il := InteriorLights.new(); il.radius = 8.0; add_child(il)
+	var ol := OmniLight3D.new(); ol.light_energy = 0.55; ol.omni_range = 2.4; ol.light_color = Color(0.92, 0.95, 1.0)
+	ol.shadow_enabled = false; ol.light_specular = 0.2; ol.position = Vector3(sd.hip.x * 0.4, sd.hip.y + 0.95, sd.hip.z + 0.35); il.add_child(ol)
+	if G.staff == null: return
 	var p: Dictionary = G.staff.by_position("Водитель вахтового автобуса", "day") if kind in ["paz", "kamaz_bus"] else {}
 	if p.is_empty() or kind == "paz":
 		var keys: Array = ["Водитель вахтового", "автобус"] if kind == "paz" else ["мастер", "Механик", "механик", "Начальник", "инженер", "Инженер"]   # служебными пикапами ездят ИТР
