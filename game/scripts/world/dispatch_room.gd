@@ -21,13 +21,11 @@ func setup() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE; vp.transparent_bg = false; add_child(vp)
 		var c := Screen.new(); c.kind = kind; c.size = Vector2(vp.size); vp.add_child(c)
 		views[kind] = {"vp": vp, "ctl": c}
-	# пульт: два АРМ (кресла в модели на x = ±1,2, z = −1,55, лицом к −z); мониторы за клавиатурами
-	for ws in [[-1.2, ["map", "fleet", "kpi"]], [1.2, ["kpi", "map", "log"]]]:
-		var x0: float = ws[0]
-		for i in 3:
-			var x := x0 + (i - 1) * 0.56
-			var yaw := (1 - i) * 0.28              # крайние мониторы повёрнуты к креслу
-			_monitor(Vector3(O.x + x, floor_y + 0.72, O.z - 2.62), yaw, ws[1][i], Vector2(0.54, 0.33))
+	# живое изображение — на экраны пяти мониторов пульта из модели здания (центры x = −2,2…2,2, наклон 0,15 рад)
+	var kinds := ["kpi", "map", "fleet", "log", "kpi"]
+	for i in 5:
+		var scr := _quad(views[kinds[i]].vp, Vector2(0.54, 0.32)); add_child(scr)
+		scr.global_position = Vector3(O.x - 2.2 + i * 1.1, floor_y - YH + 4.48, O.z - 2.567); scr.rotation.x = -0.15
 	# большой экран на стойке у правой стены (в модели — тёмная заглушка): поверх — живая схема
 	var big := _quad(views.map.vp, Vector2(1.80, 1.0)); add_child(big)
 	big.global_position = Vector3(O.x + 3.2 - 0.04, floor_y + 1.75, O.z + 0.3); big.rotation.y = -PI / 2
@@ -53,17 +51,12 @@ func _monitor(base: Vector3, yaw: float, kind: String, sz: Vector2) -> void:
 
 ## Дежурный диспетчер (бригада на смене) и горный мастер днём — за пультом
 func _staff() -> void:
-	var si: Dictionary = G.shift_info(); var crew: String = si.crew if si.crew != "" else G.day_crew_at(G.total_minutes())
-	if crew == _crew and not people.is_empty(): return
-	_crew = crew
-	for w in people: if is_instance_valid(w): G.world.workers.erase(w); w.queue_free()
-	people = []
-	var disp: Dictionary = G.staff.by_position("Горный диспетчер", crew)
-	if not disp.is_empty(): _seat(disp, -1.2, 0.0)
-	var day := G.hour_f() >= 8.0 and G.hour_f() < 20.0
-	if day:
-		var gm: Dictionary = G.staff.by_position("Горный мастер", crew)
-		if not gm.is_empty(): _seat(gm, 1.2, 13.0)
+	if not people.is_empty(): return
+	# за пультом — оба горных диспетчера: Сабина (Жахина С. Ж.) и Лиза (Иванова Е. В.)
+	var sab: Array = G.staff.people.filter(func(q): return str(q.name).begins_with("Жахина"))
+	var liz: Array = G.staff.people.filter(func(q): return str(q.name).begins_with("Иванова Елизавета"))
+	if not sab.is_empty(): _seat(sab[0], -1.2, 0.0)
+	if not liz.is_empty(): _seat(liz[0], 1.2, 13.0)
 
 func _seat(p: Dictionary, x: float, phase: float) -> void:
 	var w = Warehouse.Worker.new(p, Color(0.15, 0.3, 0.2), Color(0.95, 0.75, 0.1)); add_child(w); w.indoor()

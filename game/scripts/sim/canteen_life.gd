@@ -110,7 +110,7 @@ func _pick_person() -> Dictionary:
 	var busy := {}
 	if G.world.get("npc"):
 		for n in G.world.npc.npcs: busy[n.person.name] = true
-	var pool: Array = G.staff.people.filter(func(q): return q.crew in ["А", "Б"] and q.dept != "canteen" and not busy.has(q.name) and not _used.has(q.name))
+	var pool: Array = G.staff.people.filter(func(q): return q.crew in ["А", "Б"] and q.dept != "canteen" and q.position != "Горный диспетчер" and not busy.has(q.name) and not _used.has(q.name))
 	if pool.is_empty(): return {}
 	return pool[randi() % pool.size()]
 
