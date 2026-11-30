@@ -89,7 +89,7 @@ class Screen extends Control:
 		draw_rect(Rect2(Vector2.ZERO, size), BG)
 		if G.world == null: return
 		draw_rect(Rect2(0, 0, size.x, 34), Color(0.06, 0.16, 0.3))
-		var hdr := {"map": "СХЕМА КАРЬЕРА «ЁШЛИК-1» · ДВИЖЕНИЕ ТЕХНИКИ", "fleet": "ТЕХНИКА НА ЛИНИИ", "kpi": "ПРОИЗВОДСТВЕННЫЕ ПОКАЗАТЕЛИ", "log": "ЭЛЕКТРОННЫЙ ЖУРНАЛ ДИСПЕТЧЕРА"}[kind]
+		var hdr: String = {"map": "СХЕМА КАРЬЕРА «ЁШЛИК-1» · ДВИЖЕНИЕ ТЕХНИКИ", "fleet": "ТЕХНИКА НА ЛИНИИ", "kpi": "ПРОИЗВОДСТВЕННЫЕ ПОКАЗАТЕЛИ", "log": "ЭЛЕКТРОННЫЙ ЖУРНАЛ ДИСПЕТЧЕРА"}[kind]
 		_txt(hdr, Vector2(12, 24), 19, Color(1, 1, 1)); _txt(G.format_time(), Vector2(size.x - 250, 24), 17, Color(0.96, 0.71, 0.0))
 		match kind:
 			"map": _map()

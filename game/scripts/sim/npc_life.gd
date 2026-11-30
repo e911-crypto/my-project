@@ -15,9 +15,7 @@ func setup() -> void:
 	spots = {"exit": [Vector3(o.x - 26.8, 0, tip + 4), Vector3(o.x, 0, tip + 4), Vector3(o.x + 26.8, 0, tip + 4), Vector3(o.x - 38, 0, 161), Vector3(o.x + 38, 0, 161)],
 		"smoke": [Vector3(o.x - 40, 0, tip + 13), Vector3(o.x + 40, 0, tip + 13)], "gazebo": [Vector3(o.x - 13, 0, tip + 15)], "sport": [Vector3(o.x + 13, 0, tip + 14)],
 		"yard": [Vector3(o.x - 13.4, 0, 185), Vector3(o.x - 13.4, 0, 205), Vector3(o.x + 13.4, 0, 190), Vector3(o.x + 13.4, 0, 210)]}
-	for p in G.staff.people.filter(func(x): return x.dept == "canteen" and x.position == "Повар"):
-		var cw := Warehouse.Worker.new(p, Color(0.96, 0.96, 0.97), Color(0.96, 0.96, 0.97)); cw.visible = false; add_child(cw)
-		_cook(p, cw)
+	# повара работают внутри столовой (CanteenLife) — снаружи не дублируются
 	var pool: Array = G.staff.people.filter(func(p): return p.crew in ["А", "Б"] and p.dept != "canteen")
 	pool.shuffle()
 	for p in pool.slice(0, 18):

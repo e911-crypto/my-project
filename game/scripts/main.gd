@@ -143,6 +143,7 @@ func _ready() -> void:
 	development = Development.new(); development.name = "Development"; add_child(development)
 	audio = AudioCtrl.new(); audio.name = "Audio"; add_child(audio)
 	npc = NpcLife.new(); npc.name = "NpcLife"; add_child(npc); npc.call_deferred("setup")
+	var canteen := CanteenLife.new(); canteen.name = "CanteenLife"; add_child(canteen); canteen.call_deferred("setup")   # очередь, раздача, обед, кухня
 	var shw := ShowerService.new(); shw.name = "Showers"; add_child(shw); shw.call_deferred("setup", infra)
 	safety = SafetyAudit.new(); safety.name = "Safety"; add_child(safety)
 	payroll = Payroll.new(); payroll.name = "Payroll"; add_child(payroll)
