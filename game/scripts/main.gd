@@ -62,6 +62,8 @@ func _lunch(p: Vector3) -> Node3D:
 
 ## Вид от первого лица: F — войти в точке, куда смотрит камера управления; F или Esc — вернуться
 var fp: PlayerFP = null
+var goals: DailyGoals = null
+var inspection: InspectionService = null
 func _unhandled_input(ev: InputEvent) -> void:
 	if not (ev is InputEventKey and ev.pressed and not ev.echo): return
 	if ev.keycode == KEY_F: toggle_fp()
@@ -145,6 +147,9 @@ func _ready() -> void:
 	safety = SafetyAudit.new(); safety.name = "Safety"; add_child(safety)
 	payroll = Payroll.new(); payroll.name = "Payroll"; add_child(payroll)
 	accountant = AccountantVisit.new(); accountant.name = "Accountant"; add_child(accountant)
+	goals = DailyGoals.new(); goals.name = "DailyGoals"; add_child(goals)
+	inspection = InspectionService.new(); inspection.name = "Inspection"; add_child(inspection); inspection.force = args.has("inspect")
+	if not sv.is_empty() and sv.has("goals"): goals.from_dict(sv.goals)
 	if not sv.is_empty(): maintenance.from_dict(sv.maint); G.add_log("Система", "Учёт восстановлен из сохранения", "info")
 	G.day_passed.connect(func(_d): G.save_game())
 	hud = Hud.new(); hud.name = "HUD"; add_child(hud)
@@ -208,6 +213,7 @@ func _ready() -> void:
 		var hp = warehouse.get_node_or_null("Hamster")
 		if hp: hp.call_deferred("debug_pose", str(args.hampose))
 	if args.has("jamlog"): AuxVehicle.log_yield = true
+	if args.has("printlog"): G.log_added.connect(func(e): print("ЖУРНАЛ ", e.t, " · ", e.who, ": ", e.text))   # отладка: журнал в консоль
 	if args.has("headcheck"):   # отладка: у каждого ли сотрудника есть своя голова
 		var hmiss := 0; var hused := {}
 		for hp in G.staff.people:
@@ -412,7 +418,7 @@ func _auto_shot() -> void:
 		hud._set_speed(int(args.get("speed", "50")))
 		while G.minutes < target:
 			await get_tree().create_timer(1.0, true, false, true).timeout
-			if int(G.minutes) % 30 == 0: print("ПРОГРЕСС ", G.format_time(), " документов: ", G.docs.docs.size())
+			if int(G.minutes) % 30 == 0: print("ПРОГРЕСС ", G.format_time(), " документов: ", G.docs.docs.size(), " руда: ", int(mining.ore_t), " т, вскрыша: ", int(mining.dumped_t), " т")
 			if args.has("jamlog") and int(G.minutes) % 10 == 0 and int(G.minutes) != _jam_last:   # отладка: кто стоит на месте дольше 20 минут
 				_jam_last = int(G.minutes)
 				for v in vehicles:

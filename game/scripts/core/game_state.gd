@@ -29,7 +29,7 @@ var _last_month := -1
 const CATEGORY := {
 	"ore": "Реализация руды", "fuel": "Топливо (ДТ)", "salary": "Заработная плата", "parts": "Запасные части и материалы",
 	"oil": "Масла и техжидкости", "repair": "Ремонт и сервис", "scrap": "Сдача металлолома", "used_oil": "Сдача отработанного масла",
-	"waste": "Вывоз ТБО", "penalty": "Штрафы и ущерб", "build": "Строительство", "bonus": "Премии", "blast": "Буровзрывные работы", "other": "Прочее",
+	"waste": "Вывоз ТБО", "penalty": "Штрафы и ущерб", "build": "Строительство", "bonus": "Премии", "customer_bonus": "Премии заказчика за суточное задание", "blast": "Буровзрывные работы", "other": "Прочее",
 }
 ## Цены, ₸. Помеченные «условно» — не предоставлены заказчиком, подлежат уточнению.
 const PRICES := {
@@ -218,7 +218,7 @@ static func fmt_money(n: float) -> String:
 const SAVE_PATH := "user://save_v1.json"
 func save_game() -> void:
 	if world == null or not world.get("maintenance"): return
-	var d := {"minutes": minutes, "balance": balance, "inv": inv.to_dict(), "docs": docs.to_dict(), "maint": world.maintenance.to_dict(), "faults": world.faults.to_dict() if world.get("faults") else {}, "shifts": world.shifts.to_dict() if world.get("shifts") else {}, "components": world.components.to_dict() if world.get("components") else {}, "wear": world.wear.to_dict() if world.get("wear") else {}, "development": world.development.to_dict() if world.get("development") else {}, "safety": world.safety.to_dict() if world.get("safety") else {}, "month_totals": month_totals, "photo_queue": photo_queue}
+	var d := {"minutes": minutes, "balance": balance, "inv": inv.to_dict(), "docs": docs.to_dict(), "maint": world.maintenance.to_dict(), "faults": world.faults.to_dict() if world.get("faults") else {}, "shifts": world.shifts.to_dict() if world.get("shifts") else {}, "components": world.components.to_dict() if world.get("components") else {}, "wear": world.wear.to_dict() if world.get("wear") else {}, "development": world.development.to_dict() if world.get("development") else {}, "safety": world.safety.to_dict() if world.get("safety") else {}, "goals": world.goals.to_dict() if world.get("goals") else {}, "month_totals": month_totals, "photo_queue": photo_queue}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(d)); f.close()
 

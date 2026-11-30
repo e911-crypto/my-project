@@ -177,7 +177,7 @@ func _process(dt: float) -> void:
 	l_money.text = "Счёт: " + G.fmt_money(G.balance)
 	var env: EnvironmentCtrl = w.env_ctrl
 	l_weather.text = "%s %+d°C" % [env.WEATHER_NAMES[env.weather], int(env.temp)]
-	l_prod.text = "Руда: %d т · Вскрыша: %d т · FPS %d" % [int(w.mining.ore_t), int(w.mining.dumped_t), Engine.get_frames_per_second()]
+	l_prod.text = "Руда: %d т · Вскрыша: %d т%s · FPS %d" % [int(w.mining.ore_t), int(w.mining.dumped_t), (" · Задание дня: %d/%d" % [w.goals.done_count(), w.goals.goals.size()]) if w.get("goals") and not w.goals.goals.is_empty() else "", Engine.get_frames_per_second()]
 	if tab != "": _render()
 	if selected: _render_sel()
 
@@ -210,6 +210,7 @@ func _render() -> void:
 		"prod":
 			var m: Mining = w.mining
 			t = "[b][color=#f4b400]Производство[/color][/b]\n\nДобыто руды: [b]%d т[/b]\nВскрыша на отвал: [b]%d т[/b]\nРуда за сутки: %d т · Вскрыша за сутки: %d т\nОстаток на рудном складе: %d т\nТопливо на АЗС: %s %d л\nРасход ДТ всего: %d л\n\n" % [int(m.ore_t), int(m.dumped_t), int(m.day_ore), int(m.day_over), int(m.rom_t), _bar(w.fuel_station.stock / w.fuel_station.cap), int(w.fuel_station.stock), int(G.fuel_liters)]
+			if w.get("goals"): t += w.goals.render()
 			for F in m.faces.values(): t += "%s: развал %s %d т · очередь %d\n" % [F.name, _bar(F.pile.tonnes / F.pile.max_t), int(F.pile.tonnes), F.queue.size()]
 			if w.get("blasting"): t += w.blasting.render()
 		"fin":
