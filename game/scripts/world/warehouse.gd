@@ -934,6 +934,7 @@ class Worker extends Node3D:
 			carry = MeshInstance3D.new(); carry.mesh = mesh; carry.position = Vector3(0, 1.0, 0.32); add_child(carry)
 	func _process(dt: float) -> void:
 		if not is_visible_in_tree(): return                      # скрытая фигура (в кабине, в здании) не анимируется
+		if not walking and seat.is_empty() and not climbing: position = on_ground(position)   # стоит — на покрытии, не в нём
 		var cam_ := get_viewport().get_camera_3d()
 		if cam_ != null and global_position.distance_squared_to(cam_.global_position) > 14400.0: return    # дальше 120 м движения конечностей не видны
 		if skel != null: _process_skel(dt); return
@@ -991,10 +992,23 @@ class Worker extends Node3D:
 		if d.length() < 0.2: return
 		rotation.y = atan2(d.x, d.y)
 		walking = true
-		var tw := create_tween()
-		tw.tween_property(self, "position", p, d.length() / (1.0 if carry else 1.3))
+		var a := position
+		var tw := create_tween()      # шаг по видимой поверхности: на дороге и площадке ступни на покрытии, а не в нём
+		tw.tween_method(func(f: float) -> void: position = on_ground(a.lerp(p, f)), 0.0, 1.0, d.length() / (1.0 if carry else 1.3))
 		await tw.finished
 		walking = false
+	## Точка (в координатах родителя) поднята на покрытие дороги/площадки, если стоит на уровне рельефа;
+	## на этаже, крыльце, ступени, в кабине (выше рельефа на 0,2 м и более) высота не меняется
+	func on_ground(p: Vector3) -> Vector3:
+		var par := get_parent() as Node3D
+		if par == null or G.world == null or G.world.get("roads") == null: return p
+		var gp: Vector3 = par.global_transform * p
+		var h: float = G.world.terrain.height_at(gp.x, gp.z)
+		if gp.y > h + 0.2 or gp.y < h - 0.35: return p
+		var gy: float = G.world.ground_at(gp.x, gp.z)
+		if gp.y >= gy - 0.004: return p
+		gp.y = gy
+		return par.global_transform.affine_inverse() * gp
 	## Проход по цепочке точек (через ворота и двери — не сквозь стены)
 	func walk_path(pts: Array) -> void:
 		for p in pts: await walk_to(p)

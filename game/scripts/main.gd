@@ -302,6 +302,9 @@ func _ready() -> void:
 
 func _gy(p: Vector3) -> Vector3:
 	return Vector3(p.x, terrain.height_at(p.x, p.z), p.z)
+## Высота видимой поверхности: рельеф + покрытие дороги или площадки (на нём стоят люди, колёса лёгкой техники)
+func ground_at(x: float, z: float) -> float:
+	return terrain.height_at(x, z) + (roads.lift_at(x, z) if roads != null else 0.0)
 
 var _yard_i := 0
 var _lots := {"heavy": {"x": 110.0, "x0": 110.0, "z": 44.0, "heading": 0.0, "stalls": [], "title": "СТОЯНКА СПЕЦТЕХНИКИ"}, "lv": {"x": 106.0, "x0": 106.0, "z": 154.5, "heading": PI, "stalls": [], "title": "СТОЯНКА СЛУЖЕБНОГО ТРАНСПОРТА И АВТОБУСОВ"}}

@@ -276,7 +276,7 @@ func build_visual(T) -> void:
 		var mi := MeshInstance3D.new(); mi.mesh = st.commit()
 		mi.material_override = mats.get(e.type, mats.haul)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi); e.mesh = mi
+		add_child(mi); e.mesh = mi; _surface_body(mi)
 		if e.type == "haul": _berms(e, T)
 	for id in nodes: _junction(T, id, trim, mats)
 	# площадки, слитые с дорогами в единое покрытие (без разрывов): [x0, z0, x1, z1, тип]
@@ -297,17 +297,55 @@ func _pad(T, x0: float, z0: float, x1: float, z1: float, m: Material) -> void:
 		var row := []
 		for i in xs.size():
 			var edge: float = 0.0 if i == 0 or j == 0 or i == xs.size() - 1 or j == zs.size() - 1 else 1.0
-			var v := Vector3(xs[i], T.height_at(xs[i], zs[j]) + 0.11, zs[j])
+			var v := Vector3(xs[i], T.height_at(xs[i], zs[j]) + LIFT_PAD, zs[j])
 			row.append([v, Vector2(0.5, 0.0), Color(edge, 0.0, 0.0), _nrm(T, xs[i], zs[j])])
 		g.append(row)
 	for j in range(1, zs.size()):
 		for i in range(1, xs.size()): _quad(st, g[j - 1][i - 1], g[j - 1][i], g[j][i], g[j][i - 1])
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _surface_body(mi)
+
+## Колёса физической техники и камни катятся по видимому покрытию (оно на 11–13 см выше сетки рельефа)
+func _surface_body(mi: MeshInstance3D) -> void:
+	var sb := StaticBody3D.new(); sb.collision_layer = 1; sb.collision_mask = 0
+	var cs := CollisionShape3D.new(); var sh := mi.mesh.create_trimesh_shape(); sh.backface_collision = true; cs.shape = sh
+	sb.add_child(cs); mi.add_child(sb)
 
 var road_mats := {}
 const EDGE_W := 1.7   # ширина кромки с плавным сходом в грунт
 var _cums := {}
+
+## Подъём видимого покрытия над сеткой рельефа: лента дороги и сопряжения узлов — +0,13 м, площадки — +0,11 м, вне покрытия — 0.
+## По нему ставятся люди, лёгкая техника и прицепы — иначе ступни и колёса «тонут» в покрытии на 11–13 см.
+const LIFT_ROAD := 0.13
+const LIFT_PAD := 0.11
+const LIFT_CELL := 24.0
+var _lift_hash := {}      # ячейка 24×24 м → [[A: Vector2, B: Vector2, полуширина]] — отрезки осей дорог и круги узлов
+func _lift_build() -> void:
+	for e in edges:
+		var pts: Array = e.pts; var hw: float = e.w / 2.0
+		for i in range(1, pts.size()): _lift_add(Vector2(pts[i - 1].x, pts[i - 1].z), Vector2(pts[i].x, pts[i].z), hw)
+	for id in nodes:
+		var hwm := 0.0
+		for r in adj[id]: hwm = maxf(hwm, r.e.w / 2.0)
+		var c := Vector2(nodes[id].pos.x, nodes[id].pos.z)
+		_lift_add(c, c, hwm + 2.5)                                   # сопряжение у узла шире ветвей
+func _lift_add(a: Vector2, b: Vector2, r: float) -> void:
+	for i in range(int(floor((minf(a.x, b.x) - r) / LIFT_CELL)), int(floor((maxf(a.x, b.x) + r) / LIFT_CELL)) + 1):
+		for j in range(int(floor((minf(a.y, b.y) - r) / LIFT_CELL)), int(floor((maxf(a.y, b.y) + r) / LIFT_CELL)) + 1):
+			var k := Vector2i(i, j)
+			if not _lift_hash.has(k): _lift_hash[k] = []
+			_lift_hash[k].append([a, b, r])
+func lift_at(x: float, z: float) -> float:
+	if _lift_hash.is_empty(): _lift_build()
+	var P := Vector2(x, z)
+	var cell = _lift_hash.get(Vector2i(int(floor(x / LIFT_CELL)), int(floor(z / LIFT_CELL))))
+	if cell != null:
+		for s in cell:
+			if P.distance_squared_to(Geometry2D.get_closest_point_to_segment(P, s[0], s[1])) <= s[2] * s[2]: return LIFT_ROAD
+	for pd in Layout.PAVED:
+		if x >= pd[0] and x <= pd[2] and z >= pd[1] and z <= pd[3]: return LIFT_PAD
+	return 0.0
 
 func _cum(e: Dictionary) -> void:
 	var c := PackedFloat32Array([0.0])
@@ -329,7 +367,7 @@ func _at(e: Dictionary, s: float) -> Array:
 	return [p, d.normalized() if d.length() > 0.01 else Vector2(1, 0)]
 
 func _v3(T, x: float, z: float) -> Vector3:
-	return Vector3(x, T.height_at(x, z) + 0.13, z)
+	return Vector3(x, T.height_at(x, z) + LIFT_ROAD, z)
 
 func _nrm(T, x: float, z: float) -> Vector3:
 	return Vector3(T.height_at(x - 1.0, z) - T.height_at(x + 1.0, z), 2.0, T.height_at(x, z - 1.0) - T.height_at(x, z + 1.0)).normalized()
@@ -392,7 +430,7 @@ func _junction(T, id: String, trim: Dictionary, mats: Dictionary) -> void:
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit()
 	mi.material_override = mats.get(wide.type, mats.haul)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
+	add_child(mi); _surface_body(mi)
 
 ## точка лежит на проезжей части другой дороги или на площадке узла (вал там не ставится)
 func _on_other_road(x: float, z: float, e: Dictionary) -> bool:

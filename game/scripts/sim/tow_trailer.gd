@@ -32,7 +32,7 @@ func _collider(size: Vector3, pos: Vector3) -> void:
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = size; cs.shape = bs; cs.position = pos; sb.add_child(cs); add_child(sb)
 
 func place(p: Vector3, yaw: float) -> void:
-	var y: float = G.world.terrain.height_at(p.x, p.z)
+	var y: float = G.world.ground_at(p.x, p.z)
 	global_transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, y, p.z))
 
 func eye() -> Vector3: return global_transform * Vector3(0, eye_h, L)
@@ -45,7 +45,7 @@ func follow_tow(t) -> void:
 	if d.length() < 0.01: return
 	d = d.normalized()
 	var a2 := Vector2(H.x, H.z) - d * L
-	var y: float = G.world.terrain.height_at(a2.x, a2.y)
+	var y: float = G.world.ground_at(a2.x, a2.y)
 	var pitch := atan2(H.y - eye_h - y, L)
 	global_transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)) * Basis(Vector3.RIGHT, -pitch), Vector3(a2.x, y, a2.y))
 

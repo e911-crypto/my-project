@@ -180,7 +180,7 @@ func _setup_driver() -> void:
 	w.seat = sd; add_child(w); w.visible = false; driver_fig = w
 
 func place(p: Vector3, heading: float) -> void:
-	var y: float = G.world.terrain.height_at(p.x, p.z)
+	var y: float = G.world.ground_at(p.x, p.z)
 	global_transform = Transform3D(Basis(Vector3.UP, heading), Vector3(p.x, y, p.z))
 
 func run() -> void:
@@ -392,7 +392,7 @@ func _physics_process(dt: float) -> void:
 func _pose(np: Vector3, yaw: float) -> void:
 	var T: Terrain = G.world.terrain
 	var dir := Vector3(sin(yaw), 0, cos(yaw)); var half := wheelbase * 0.5
-	var yf: float = T.height_at(np.x + dir.x * half, np.z + dir.z * half); var yr: float = T.height_at(np.x - dir.x * half, np.z - dir.z * half)
+	var yf: float = G.world.ground_at(np.x + dir.x * half, np.z + dir.z * half); var yr: float = G.world.ground_at(np.x - dir.x * half, np.z - dir.z * half)   # колёса на покрытии дороги, а не в нём
 	var pitch := atan2(yf - yr, wheelbase)
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -pitch)
 	global_transform = Transform3D(b, Vector3(np.x, lerpf(global_position.y, (yf + yr) * 0.5, 0.3), np.z))
