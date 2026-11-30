@@ -47,6 +47,10 @@ func _ready() -> void:
 	var bc := Button.new(); bc.text = "✕"; bc.pressed.connect(func(): select(null)); hb.add_child(bc)
 	toasts = VBoxContainer.new(); toasts.position = Vector2(12, 56); toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(toasts)
 	G.log_added.connect(_toast)
+	var quiet := false        # снимки и прогоны без окна — без помощника
+	for a2 in OS.get_cmdline_user_args(): if str(a2).begins_with("--shot=") and str(a2) != "--shot=none" and not OS.get_cmdline_user_args().has("--guide"): quiet = true
+	if not quiet:
+		var gd := Guide.new(); gd.hud = self; gd.name = "Guide"; root.add_child(gd)
 	_set_speed(1)
 	_start_panel(root)
 
@@ -66,7 +70,7 @@ func _start_panel(root: Control) -> void:
 	var t := Label.new(); t.text = "Mining Industry Simulator"; t.add_theme_font_size_override("font_size", 30); t.add_theme_color_override("font_color", Color(0.96, 0.71, 0.0)); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(t)
 	var st := Label.new(); st.text = "Проект «Ёшлик-1» · ТОО «Горно-рудные технологии» · %s" % VERSION; st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(st)
 	var help := Label.new(); help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	help.text = "Управление:\n• W A S D или стрелки — перемещение камеры, Q / E — поворот\n• колесо мыши — приближение, правая кнопка — вращение, левая или средняя — сдвиг\n• двойной щелчок по самосвалу или экскаватору — карточка машины\n• кнопки вверху — пауза и скорость времени (1×–50×)\n• вкладки внизу — диспетчерская, производство, финансы, смены, агрегаты, развитие, ТБ, график ТО, склад, простои, документы, журнал\n\nИгра сохраняется автоматически раз в игровые сутки и при закрытии окна."
+	help.text = "Управление:\n• W A S D или стрелки — перемещение камеры, Q / E — поворот\n• колесо мыши — приближение, правая кнопка — вращение, левая или средняя — сдвиг\n• двойной щелчок по самосвалу или экскаватору — карточка машины\n• F — вид от первого лица (ходьба, вход в здания), H — помощник новичка\n• кнопки вверху — пауза и скорость времени (1×–50×)\n• вкладки внизу — диспетчерская, производство, финансы, смены, агрегаты, развитие, ТБ, график ТО, склад, простои, документы, журнал\n\nИгра сохраняется автоматически раз в игровые сутки и при закрытии окна."
 	help.add_theme_color_override("font_color", Color(0.85, 0.87, 0.9)); vb.add_child(help)
 	_load_settings(); _settings_row(vb)
 	var hb := HBoxContainer.new(); hb.alignment = BoxContainer.ALIGNMENT_CENTER; hb.add_theme_constant_override("separation", 14); vb.add_child(hb)
