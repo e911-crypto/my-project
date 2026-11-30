@@ -137,7 +137,10 @@ func _ready() -> void:
 			for pp in G.staff.people:
 				if str(pp.name).begins_with(nm):
 					var lw := Warehouse.Worker.new(pp, Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1)); add_child(lw)
-					lw.position = Vector3(lx + li * 0.85, terrain.height_at(lx + li * 0.85, lz), lz); lw.rotation.y = PI if not args.has("lineupwalk") else PI * 0.72; lw.walking = args.has("lineupwalk"); li += 1; break
+					lw.position = Vector3(lx + li * 0.85, terrain.height_at(lx + li * 0.85, lz), lz); lw.rotation.y = (deg_to_rad(float(args.lineuprot)) if args.has("lineuprot") else PI) if not args.has("lineupwalk") else PI * 0.72; lw.walking = args.has("lineupwalk"); lw.pose_test = str(args.get("lineuppose", ""))
+					if args.has("nolabels"):   # снимок без табличек с именем
+						for lb in lw.find_children("*", "Label3D", true, false): lb.visible = false
+					li += 1; break
 	if args.has("lineup") and not args.has("lineupnames"):
 		var lp2: PackedStringArray = str(args.lineup).split(",")
 		var cw := Warehouse.Worker.new(accountant.person, Color(0.12, 0.12, 0.16), Color(0.12, 0.12, 0.16)); add_child(cw)
@@ -349,6 +352,7 @@ func _auto_shot() -> void:
 	if args.has("docshots"): await _doc_shots(str(args.docshots)); return
 	if args.has("blastshot"): hud._set_speed(int(args.get("speed", "20"))); return   # кадры снимет служба БВР в момент взрыва и закроет игру
 	if args.has("tab"): hud.tab = ""; hud._open(str(args.tab))   # отладка: открыть вкладку на скриншоте
+	if args.has("nohud"): hud.visible = false   # отладка: снимок без интерфейса
 	if args.has("shotres"):   # отладка: прогон шёл в маленьком окне (быстрее), снимок — в полном разрешении «1920x1080»
 		var rs: PackedStringArray = str(args.shotres).split("x")
 		get_window().size = Vector2i(int(rs[0]), int(rs[1]))

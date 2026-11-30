@@ -1,11 +1,11 @@
-"""УАЗ Патриот (рестайлинг 2016+) — служебный внедорожник-универсал, белый (Blender bpy).
+"""УАЗ Пикап (на базе «Патриота», рестайлинг 2016+) — служебный пикап с двойной кабиной, белый (Blender bpy).
 Запуск:  python tools/blender/patriot.py -- <папка_превью>
 Выход (game/assets/models/patriot/): patriot_body.glb, patriot_door_fl/fr/rl/rr.glb, patriot_hood.glb,
-patriot_tailgate.glb (распашная дверь багажника с запаской, петли справа), patriot_wheel.glb.
+patriot_tailgate.glb (откидной задний борт грузового кузова), patriot_wheel.glb.
 Godot: x — левый борт, y — вверх, z — вперёд, y = 0 — грунт. Руль слева (x > 0).
 
-Размеры (auto.ru, autospot.ru + справочные): длина 4785 (с запаской), ширина 1900 (по расширителям арок),
-высота 1910 по крыше / ≈2000 по рейлингам, база 2760, колея 1600, клиренс 210, шины 245/70R16 (Ø 749 мм).
+Размеры (УАЗ-23632, справочные): длина 5125, ширина 1915, высота 1915, база 3000, колея 1600, клиренс 210,
+грузовая платформа ≈ 1,4 × 1,5 м, шины 245/70R16 (Ø 749 мм). Передок, капот и двери кабины — как у «Патриота».
 Свесы и высотные отметки — по фото (оценка)."""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -13,26 +13,27 @@ from carlib import *
 from types import SimpleNamespace as NS
 
 OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else '/tmp/patriot'
-K = NS(name="patriot", kind="suv",
-       R=0.3745, TW=0.245, RR=0.203, WX=0.80, FZ=1.38, RZ=-1.38, ARCH=0.455,
-       ZN=2.17, ZT=-2.16, W=0.90, BULGE=0.008, RPN=0.16, RPT=0.08, RB=0.06,
-       ZWS0=0.90, ZWS1=0.36, ZDF1=0.79, ZDF0=-0.19, ZDR1=-0.26, ZDR0=-0.92,
+K = NS(name="patriot", kind="pickup",
+       R=0.3745, TW=0.245, RR=0.203, WX=0.80, FZ=1.38, RZ=-1.62, ARCH=0.455,
+       ZN=2.17, ZT=-2.955, W=0.90, BULGE=0.008, RPN=0.16, RPT=0.08, RB=0.06,
+       ZWS0=0.90, ZWS1=0.36, ZDF1=0.79, ZDF0=-0.19, ZDR1=-0.26, ZDR0=-0.92, ZCB=-1.30,
        ZH0=1.03, ZH1=2.17, HW=0.80,
-       YS=[(-2.16, 0.50), (2.20, 0.50)],
+       YS=[(-2.975, 0.66), (-1.33, 0.66), (-1.30, 0.50), (2.20, 0.50)],
        YSC=[(0.7, 0.62), (1.95, 0.62), (2.02, 0.45), (2.20, 0.45)],
-       YB=[(-2.16, 1.35), (-0.92, 1.345), (0.79, 1.33), (0.90, 1.325), (2.20, 1.20)],
+       YB=[(-2.975, 1.255), (-1.34, 1.265), (-1.30, 1.35), (-0.92, 1.345), (0.79, 1.33), (0.90, 1.325), (2.20, 1.20)],
        YH=[(0.79, 1.325), (0.90, 1.30), (1.03, 1.28), (2.0, 1.21), (2.20, 1.185)],
        CRH=[(0.8, 0.0), (1.05, 0.02), (2.20, 0.012)], RTH=0.03, APIL=0.31,
-       YT=[(-2.16, 1.915), (-1.6, 1.925), (0.36, 1.925), (0.42, 1.915), (0.90, 1.375)],
-       RT=[(-2.16, 0.10), (0.36, 0.10), (0.90, 0.05)], CROWN=0.015,
-       WT=[(-2.16, 0.84), (0.36, 0.85), (0.90, 0.87)],
-       NSY=0.75, NSL=0.12, YD=0.56, YFL=0.68, FRY0=0.48, FRY1=0.62, FRX=0.45, FRZ0=-1.96, FRZ1=1.93,
-       TGT=0.05, YTG0=0.62, DRV_X=0.38, AUTO=False, ZRS=-0.52, ZFS=0.10)
+       YT=[(-1.30, 1.90), (-0.9, 1.925), (0.36, 1.925), (0.42, 1.915), (0.90, 1.375)],
+       RT=[(-1.30, 0.10), (0.36, 0.10), (0.90, 0.05)], CROWN=0.015,
+       WT=[(-1.30, 0.84), (0.36, 0.85), (0.90, 0.87)],
+       NSY=0.75, NSL=0.12, YD=0.56, YFL=0.68, FRY0=0.48, FRY1=0.62, FRX=0.45, FRZ0=-2.80, FRZ1=1.93,
+       TGT=0.05, YTG0=0.665, YBF=0.84, DRV_X=0.38, AUTO=False, ZRS=-0.52, ZFS=0.10)
 
 reset()
-M = car_mats((0.85, 0.86, 0.86), rim_rgb=(0.5, 0.51, 0.53))     # белый «Арктика»
+M = car_mats((0.012, 0.012, 0.014), rim_rgb=(0.5, 0.51, 0.53))     # чёрный металлик
 car = Car(K)
 car.build_body(M)
+car.build_bed(M, "UAZ")
 car.build_chassis(M, front_solid=True)
 car.build_hood(M)
 car.build_door(M, "fl", K.ZDF0, K.ZDF1, 1, mirror=True)
@@ -95,29 +96,26 @@ for sx in (-1, 1):
     for key, z0, z1 in (("fl", K.ZDF0, K.ZDF1), ("rl", K.ZDR0, K.ZDR1)):
         D = car.col("door_" + key if sx > 0 else "door_" + key.replace("l", "r"))
         car.side_patch(D, "door_molding", z0 + 0.012, z1 - 0.012, K.YD + 0.03, K.YD + 0.13, BK, sx=sx, off=0.012, thick=0.014, nz=6, ny=2)
-    # окна задних боковин (тонированные) в чёрных рамках
-    zq0, zq1 = K.ZT + 0.22, K.ZDR0 - 0.09
-    yb = lambda z: lt(K.YB, z) + 0.01; yt = lambda z: car.ytr(z) - 0.06
-    car.side_patch(C, "body_quarter_frame", zq0 - 0.03, zq1 + 0.03, lambda z: yb(z) - 0.03, lambda z: yt(z) + 0.03, BK, sx=sx, off=0.004, thick=0.008, nz=6, ny=3, top="cab")
-    car.side_patch(C, "glass_quarter", zq0, zq1, yb, yt, M["glass_dark"], sx=sx, off=0.009, thick=0.006, nz=6, ny=3, top="cab")
-    # рейлинги
+    # рейлинги над кабиной
     xr = lt(K.WT, -1.0) - 0.13
     ry = lambda z: car.top_y(z, xr, "cab")
-    tube(C, "body_roof_rail", [(sx * xr, ry(z) + 0.07, z) for z in lin(K.ZT + 0.18, K.ZWS1 - 0.08, 8)], 0.017, BK, seg=8)
-    for z in (K.ZT + 0.18, (K.ZT + K.ZWS1) / 2, K.ZWS1 - 0.08):
+    tube(C, "body_roof_rail", [(sx * xr, ry(z) + 0.07, z) for z in lin(K.ZCB + 0.18, K.ZWS1 - 0.08, 6)], 0.017, BK, seg=8)
+    for z in (K.ZCB + 0.18, (K.ZCB + K.ZWS1) / 2, K.ZWS1 - 0.08):
         box(C, "body_roof_rail_post", (0.04, 0.075, 0.07), (sx * xr, ry(z) + 0.035, z), BK, bevel=0.01)
-    # задние фонари по углам кормы
-    hwl = car.side_x(K.ZT, 1.2, "cab")
-    box(C, "lights_tail_housing", (0.09, 0.42, 0.025), (sx * (hwl - 0.065), 1.13, K.ZT - 0.0135), BK, bevel=0.008)
-    box(C, "lights_tail", (0.08, 0.2, 0.01), (sx * (hwl - 0.07), 1.22, K.ZT - 0.028), M["tail"], bevel=0.003)
-    box(C, "lights_tail_amber", (0.08, 0.09, 0.01), (sx * (hwl - 0.07), 1.06, K.ZT - 0.028), M["amber"], bevel=0.003)
-    box(C, "lights_tail_reverse", (0.08, 0.07, 0.01), (sx * (hwl - 0.07), 0.97, K.ZT - 0.028), M["light"], bevel=0.003)
-    box(C, "frame_bumper_bracket", (0.06, 0.06, K.FRZ0 - K.ZT + 0.03), (sx * K.FRX, 0.53, (K.FRZ0 + K.ZT - 0.03) / 2), BK, bevel=0.0)
+    # задние фонари на торцах бортов грузового кузова
+    xo = car.side_x(K.ZT, 1.0)
+    box(C, "lights_tail_housing", (0.08, 0.38, 0.03), (sx * (xo - 0.036), 1.0, K.ZT - 0.017), BK, bevel=0.01)
+    box(C, "lights_tail", (0.07, 0.2, 0.012), (sx * (xo - 0.036), 1.075, K.ZT - 0.035), M["tail"], bevel=0.004)
+    box(C, "lights_tail_amber", (0.07, 0.07, 0.012), (sx * (xo - 0.036), 0.93, K.ZT - 0.035), M["amber"], bevel=0.004)
+    box(C, "lights_tail_reverse", (0.07, 0.06, 0.012), (sx * (xo - 0.036), 0.86, K.ZT - 0.035), M["light"], bevel=0.004)
+    box(C, "frame_bumper_bracket", (0.06, 0.06, K.FRZ0 - K.ZT + 0.03), (sx * K.FRX, 0.55, (K.FRZ0 + K.ZT - 0.03) / 2), BK, bevel=0.0)
 # задний бампер, номер, стоп-сигнал
-box(C, "body_bumper_rear", (2 * (K.W - 0.04), 0.17, 0.09), (0, 0.53, K.ZT - 0.05), BK, bevel=0.025)
-box(C, "body_plate_rear", (0.52, 0.11, 0.01), (0, 0.53, K.ZT - 0.1), M["white"], bevel=0.003)
+box(C, "body_bumper_rear", (2 * (K.W - 0.04), 0.16, 0.08), (0, 0.555, K.ZT - 0.045), BK, bevel=0.025)
+box(C, "body_bumper_rear_step", (0.6, 0.02, 0.09), (0, 0.645, K.ZT - 0.05), M["trim"], bevel=0.005)
+box(C, "body_plate_rear", (0.52, 0.11, 0.01), (0, 0.54, K.ZT - 0.09), M["white"], bevel=0.003)
+box(C, "lights_brake_third", (0.3, 0.035, 0.03), (0, lt(K.YT, K.ZCB) - 0.03, K.ZCB - 0.015), M["tail"], bevel=0.008)
 face_plate("body_plate_front", [(0.47, 0.26), (0.57, 0.26)], 0.078, 0.008, M["white"], nx=3)
-cyl(C, "body_fuel_door", 0.075, 0.008, (-(car.side_x(-1.95, 1.05) + 0.002), 1.05, -1.95), P, 'x', 24, 0.003)
+cyl(C, "body_fuel_door", 0.075, 0.008, (-(car.side_x(-2.3, 1.0) + 0.002), 1.0, -2.3), P, 'x', 24, 0.003)
 for xp in (0.55, -0.08):
     pts = []
     for t in lin(0.0, 1.0, 6):
@@ -126,34 +124,9 @@ for xp in (0.55, -0.08):
     tube(C, "body_wiper", pts, 0.006, BK, seg=6)
     tube(C, "body_wiper_arm", [(xp, car.top_y(K.ZWS0 - 0.015, xp, "cab") + 0.008, K.ZWS0 - 0.015), pts[2]], 0.005, BK, seg=6)
 
-# ---------------- распашная дверь багажника с запасным колесом (петли справа, x < 0) ----------------
-T = car.col("tailgate")
-zc = K.ZT - 0.03
-ytop = lt(K.YT, K.ZT) - 0.06
-hwf = lambda y: car.side_x(K.ZT, y, "cab") - 0.115
-rows = [[(x, y, zc) for x in lin(-hwf(y), hwf(y), 9)] for y in lin(K.YTG0, ytop, 8)]
-tg = loft(T, "tailgate_panel", rows, P, thickness=0.05, smooth=40)
-hw, ya, yb = car.rear_win
-cut(tg, box(T, "cut", (2 * hw, yb - ya, 0.2), (0, (ya + yb) / 2, zc), P, bevel=0.0))
-box(T, "glass_tailgate", (2 * hw + 0.01, yb - ya + 0.01, 0.008), (0, (ya + yb) / 2, zc - 0.012), M["glass"], bevel=0.003)
-box(T, "tailgate_glass_seal", (2 * hw + 0.04, 0.02, 0.01), (0, yb + 0.012, zc - 0.03), BK, bevel=0.003)
-box(T, "tailgate_handle", (0.14, 0.035, 0.03), (hwf(1.0) - 0.12, 1.0, zc - 0.04), M["handle"], bevel=0.008)
-box(T, "tailgate_stop_light", (0.36, 0.03, 0.02), (0, yb + 0.04, zc - 0.035), M["tail"], bevel=0.006)
-SPZ = zc - 0.025 - 0.045 - 0.13
-SPY = 0.93
-box(T, "tailgate_spare_bracket", (0.16, 0.16, 0.045), (0, SPY, zc - 0.025 - 0.0225), BK, bevel=0.01)
-cyl(T, "tailgate_spare_cover", K.R + 0.01, 0.26, (0, SPY, SPZ), BK, 'z', 40, 0.03)
-cyl(T, "tailgate_spare_cover_ring", K.R - 0.06, 0.01, (0, SPY, SPZ - 0.13 - 0.004), M["trim"], 'z', 40, 0.004)
-text3d(T, "tailgate_badge", "PATRIOT", 0.09, (0, SPY, SPZ - 0.143), (0, math.pi, 0), M["badge"], depth=0.004)
-xh = -hwf(1.0)
-for y in (0.85, 1.45):
-    box(T, "tailgate_hinge", (0.07, 0.07, 0.03), (xh - 0.0, y, zc), BK, bevel=0.008)
-car.hinges["tailgate"] = (xh - 0.035, 1.0, zc)
-# дверь не выше бампера и не пересекается с фонарями: фонари на углах кормы x ≥ hwf+
-
 car.finish(OUT, [
     ("patriot_front_left.png", (0, 1.0, 0.2), (5.2, 2.0, 6.2), {}),
-    ("patriot_rear_left.png", (0, 1.0, -0.5), (4.6, 2.5, -6.2), {}),
-    ("patriot_ortho_side.png", (0, 1.0, 0.0), (60.0, 1.0, 0.0), dict(ortho=5.6, res=(1500, 750))),
+    ("patriot_rear_left.png", (0, 1.0, -0.6), (4.8, 2.5, -6.8), {}),
+    ("patriot_ortho_side.png", (0, 1.0, -0.4), (60.0, 1.0, -0.4), dict(ortho=6.0, res=(1500, 750))),
     ("patriot_ortho_front.png", (0, 1.0, 0.0), (0.0, 1.0, 60.0), dict(ortho=2.4, res=(900, 900))),
 ])

@@ -93,6 +93,36 @@ func _start_eo(v, crew: String, quick: bool) -> void:
 	var dil: float = drv.get("diligence", 0.7)
 	var dur_min: float = 3.0 if quick else lerpf(9.0, 20.0, dil) * (1.0 + drv.get("fatigue", 0.1) * 0.3)
 	eo[v.number] = {"status": "running", "crew": crew, "t_end": G.minutes + dur_min, "driver": drv.get("id", 0), "remarks": [], "doc": ""}
+	if not quick: _eo_walk(v, drv, dur_min)
+
+## Ежесменный осмотр на глазах: водитель обходит машину, осматривает её с четырёх сторон и поднимается по лестнице в кабину
+var eo_workers := {}
+func _eo_walk(v, drv: Dictionary, dur_min: float) -> void:
+	if drv.is_empty() or not is_instance_valid(v) or not v.is_inside_tree() or v.get("dims") == null: return
+	var w = eo_workers.get(v.number)
+	if w == null or not is_instance_valid(w) or w.person.get("id") != drv.get("id"):
+		if w != null and is_instance_valid(w): w.queue_free()
+		w = Warehouse.Worker.new(drv, Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1)); G.world.add_child(w); eo_workers[v.number] = w
+	var T: Terrain = G.world.terrain
+	var f: Vector3 = v.global_transform.basis.z; f.y = 0.0; f = f.normalized()
+	var s: Vector3 = v.global_transform.basis.x; s.y = 0.0; s = s.normalized()      # влево от машины
+	var c: Vector3 = v.global_position; var hw: float = v.dims.x * 0.5 + 1.1; var hl: float = v.dims.z * 0.5 + 1.2
+	var gp := func(a: float, b: float) -> Vector3:
+		var p: Vector3 = c + s * a + f * b
+		return Vector3(p.x, T.height_at(p.x, p.z), p.z)
+	w.position = gp.call(hw + 2.5, hl + 1.0); w.visible = true
+	var pause := clampf(dur_min * 60.0 / 8.0, 8.0, 40.0)
+	for pt in [gp.call(hw, hl), gp.call(hw, -hl), gp.call(-hw, -hl), gp.call(-hw, hl)]:
+		if not is_instance_valid(v) or not is_instance_valid(w): return
+		await w.walk_to(pt)
+		w.rotation.y = atan2(c.x - w.position.x, c.z - w.position.z)             # лицом к машине: осмотр колёс, подвески, утечек
+		await w.work(pause)
+	if not is_instance_valid(v) or not is_instance_valid(w): return
+	var ladder: Vector3 = gp.call(v.dims.x * 0.5 + 0.35, v.dims.z * 0.5 - 1.3)       # лестница — спереди слева
+	await w.walk_to(gp.call(hw, hl)); await w.walk_to(ladder)
+	w.rotation.y = atan2(c.x - w.position.x, c.z - w.position.z)
+	await w.climb(maxf(1.2, v.dims.y * 0.6), 9.0)
+	if is_instance_valid(w): w.visible = false
 
 func _finish_eo(n: String, e: Dictionary) -> void:
 	var v = null

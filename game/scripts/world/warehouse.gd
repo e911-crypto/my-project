@@ -364,7 +364,58 @@ class Worker extends Node3D:
 		var rb: Basis = skel.get_bone_rest(i).basis
 		skel.set_bone_pose_rotation(i, (pg.inverse() * r * pg * rb).get_rotation_quaternion())   # в Godot 4 поза кости абсолютна (равна rest при покое)
 	func _e(x := 0.0, y := 0.0, z := 0.0) -> Basis: return Basis.from_euler(Vector3(x, y, z))
+	## Подъём по лестнице в кабину: руки поочерёдно перехватывают поручни, ноги переступают по ступеням
+	var climbing := false
+	func climb(height: float, sec: float) -> void:
+		climbing = true; walking = false; working = false
+		var tw := create_tween()
+		tw.tween_property(self, "position:y", position.y + height, sec)
+		await tw.finished
+		climbing = false
+	func _pose_climb(dt: float) -> void:
+		t += dt * 4.2
+		for i in 2:
+			var sd := "L" if i == 0 else "R"; var sgx := 1.0 if i == 0 else -1.0
+			var ph := t + i * PI; var sn := sin(ph)
+			_wr("upperarm." + sd, _e(-1.7 + 0.35 * sn, 0.0, sgx * -0.1))      # рука поднята к поручню, тянется вверх и подтягивает
+			_wr("forearm." + sd, _e(-0.95 + 0.35 * sn))
+			_wr("thigh." + sd, _e(-0.4 - 0.45 * sn, sgx * 0.08, 0.0))            # колено поднимается на следующую ступень
+			_wr("shin." + sd, _e(0.75 + 0.55 * sn))
+			_wr("foot." + sd, _e(-0.2))
+		_wr("pelvis", _e()); _wr("spine", _e(0.1)); _wr("chest", _e(0.08, 0.0, sin(t) * 0.04))
+		_wr("neck", _e(-0.12)); _wr("head", _e(-0.2))                          # смотрит вверх на ступени
+		var pi2: int = bi["pelvis"]
+		skel.set_bone_pose_position(pi2, skel.get_bone_rest(pi2).origin)
+		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
+		_face_anim(dt)
+	## Сгиб пальцев кисти: 0 — расслаблены (поза покоя), 1 — сжаты в кулак или охватывают поручень. Большой палец противопоставляется.
+	func _fingers(sd: String, curl: float) -> void:
+		var sg := 1.0 if sd == "L" else -1.0
+		var i := 0
+		for nm in ["index", "middle", "ring", "pinky"]:
+			var k := 1.0 + 0.1 * i; i += 1               # мизинец сгибается чуть сильнее указательного
+			_wr("%s1.%s" % [nm, sd], _e(0.0, 0.0, -sg * curl * 0.85 * k))
+			_wr("%s2.%s" % [nm, sd], _e(0.0, 0.0, -sg * curl * 1.05 * k))
+			_wr("%s3.%s" % [nm, sd], _e(0.0, 0.0, -sg * curl * 0.6 * k))
+		_wr("thumb1." + sd, _e(0.0, sg * curl * 0.35, -sg * curl * 0.25)); _wr("thumb2." + sd, _e(0.0, sg * curl * 0.3, 0.0)); _wr("thumb3." + sd, _e(0.0, sg * curl * 0.25, 0.0))
+	## Отладочная поза (--lineuppose=elegant): спокойная стойка с опорой на одну ногу, рука на поясе
+	var pose_test := ""
+	func _pose_elegant(dt: float) -> void:
+		t += dt * 1.2
+		var br := sin(t) * 0.008
+		_wr("pelvis", _e(0.0, 0.10, 0.04)); _wr("spine", _e(0.02, -0.04, -0.03)); _wr("chest", _e(br, -0.10, -0.04))
+		_wr("thigh.L", _e(0.03, 0.02, -0.03)); _wr("shin.L", _e(0.02)); _wr("foot.L", _e(-0.03, 0.10, 0.0))
+		_wr("thigh.R", _e(-0.20, -0.22, -0.06)); _wr("shin.R", _e(0.32)); _wr("foot.R", _e(-0.10, -0.15, 0.0))
+		_wr("upperarm.L", _e(0.2, 0.0, 0.72)); _wr("forearm.L", _e(-0.15, 0.0, -1.42)); _wr("hand.L", _e(0.0, 0.0, 0.3)); _fingers("L", 0.25)   # кисть лежит на боку бедра, не входя в тело
+		_wr("upperarm.R", _e(0.06, 0.0, -0.10)); _wr("forearm.R", _e(-0.28)); _wr("hand.R", _e()); _fingers("R", 0.12)
+		_wr("neck", _e(0.0, 0.10, 0.03)); _wr("head", _e(-0.03, 0.14, 0.05))
+		var pi3: int = bi["pelvis"]
+		skel.set_bone_pose_position(pi3, skel.get_bone_rest(pi3).origin)
+		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
+		_face_anim(dt)
 	func _process_skel(dt: float) -> void:
+		if climbing or pose_test == "climb": _pose_climb(dt); return
+		if pose_test == "elegant": _pose_elegant(dt); return
 		var g := gait; var k := minf(1.0, dt * 4.0)
 		t += dt * ((6.0 + 2.4 * float(g.cadence)) if walking else 1.5)
 		var fem: bool = person.get("female", false)

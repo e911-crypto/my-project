@@ -26,7 +26,7 @@ const LIST := [
 	{"number": "В-2", "kind": "paz", "model": "Автобус ПАЗ-32053 (белый)", "base": "RMB_YARD"},
 	{"number": "С-1", "kind": "hilux", "model": "Toyota Hilux (белый)", "base": "RMB_YARD", "assigned": "Руководитель проекта"},
 	{"number": "С-2", "kind": "l200", "model": "Mitsubishi L200 (чёрный)", "base": "RMB_YARD", "assigned": "Главный механик"},
-	{"number": "С-3", "kind": "patriot", "model": "УАЗ Патриот (белый)", "base": "RMB_YARD", "assigned": "Горный мастер"},
+	{"number": "С-3", "kind": "patriot", "model": "УАЗ Пикап (чёрный)", "base": "RMB_YARD", "assigned": "Горный мастер"},
 	{"number": "121", "kind": "grader", "model": "Автогрейдер СДМ-25", "color": "yellow", "base": "RMB_YARD"},
 	{"number": "128", "kind": "grader", "model": "Автогрейдер СДМ-25", "color": "orange", "base": "RMB_YARD"},
 ]
