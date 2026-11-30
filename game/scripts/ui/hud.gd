@@ -152,6 +152,8 @@ func _set_speed(s: int) -> void:
 		G.paused = false; G.speed = s
 		# фиксированный шаг физики 1/60 с при любом ускорении — стабильность подвески и сцепления
 		Engine.physics_ticks_per_second = 60 * s; Engine.max_physics_steps_per_frame = maxi(8, s + 4); Engine.time_scale = s
+		# отладочная съёмка без видеокарты (--shotres): кадр рисуется секунды — за кадр считается много шагов физики, иначе время почти стоит
+		if G.world and G.world.get("args") and G.world.args.has("shotres") and G.world.args.has("until_h"): Engine.max_physics_steps_per_frame = 2000
 	get_tree().paused = false
 	for k in speed_btns: speed_btns[k].button_pressed = (k == 0 and G.paused) or (k == int(G.speed) and not G.paused and k != 0)
 	Engine.time_scale = 0.0001 if G.paused else G.speed
