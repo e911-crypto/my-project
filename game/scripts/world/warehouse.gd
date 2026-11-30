@@ -427,11 +427,26 @@ class Worker extends Node3D:
 		skel = model.find_children("*", "Skeleton3D", true, false)[0]
 		for i in skel.get_bone_count(): bi[skel.get_bone_name(i)] = i
 		_soft_init()
+		# дальние планы: облегчённая копия тела на том же скелете (вблизи — полное тело)
+		var lod_path := scene.resource_path.replace(".glb", "_lod.glb")
+		if ResourceLoader.exists(lod_path):
+			var lod_scene: PackedScene = load(lod_path)
+			var lm: Node3D = lod_scene.instantiate()
+			for lmi: MeshInstance3D in lm.find_children("*", "MeshInstance3D", true, false):
+				var sk := lmi.skin
+				lmi.get_parent().remove_child(lmi); skel.add_child(lmi); lmi.skin = sk; lmi.skeleton = NodePath("..")
+				lmi.set_meta("lod", true)
+			lm.queue_free()
 		var fem: bool = p.get("female", false)
 		var helmet_on: bool = kind != "" or (not fem and p.get("dept", "") != "accounting")
 		var skin_c: Color = p.get("skin", Color(0.8, 0.62, 0.5))
+		var has_lod := not model.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.has_meta("lod")).is_empty()
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			mi.visibility_range_end = 45.0 if String(mi.name).begins_with("logo") else 420.0; mi.visibility_range_end_margin = 10.0   # дальность отрисовки фигуры и логотипа
+			if has_lod:                                                  # полное тело до 18 м, облегчённое — дальше
+				if mi.has_meta("lod"): mi.visibility_range_begin = 18.0; mi.visibility_range_begin_margin = 2.0
+				else: mi.visibility_range_end = 18.0; mi.visibility_range_end_margin = 2.0
+				mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 			for sidx in mi.mesh.get_surface_count():
 				var src: Material = mi.mesh.surface_get_material(sidx); if src == null: continue
 				var m: StandardMaterial3D = (src as StandardMaterial3D).duplicate(); var nm: String = String(src.resource_name)
@@ -460,18 +475,26 @@ class Worker extends Node3D:
 						var skt: Texture2D = PBR.tex("skin", "female_diff" if fem else "male_diff")
 						if skt != null:
 							var avg := Vector3(0.81, 0.618, 0.494) if fem else Vector3(0.781, 0.609, 0.508)
-							m.albedo_texture = skt; m.albedo_color = Color(clampf(skin_c.r / avg.x, 0.3, 1.6), clampf(skin_c.g / avg.y, 0.3, 1.6), clampf(skin_c.b / avg.z, 0.3, 1.6))
+							# тон кистей: по яркости кожи персонажа (не по каналам — иначе синий усиливается и кисти бледнеют),
+							# тёплый оттенок фототекстуры сохраняется; кисти чуть темнее и теплее лица, как у живого человека
+							var lum_s := skin_c.r * 0.2126 + skin_c.g * 0.7152 + skin_c.b * 0.0722
+							var lum_a := avg.x * 0.2126 + avg.y * 0.7152 + avg.z * 0.0722
+							var k := minf(1.05, lum_s / lum_a) * 0.93
+							var hue := Vector3(skin_c.r / avg.x, skin_c.g / avg.y, skin_c.b / avg.z) / maxf(0.01, lum_s / lum_a)
+							var tint := Vector3.ONE.lerp(hue, 0.25) * k
+							m.albedo_texture = skt; m.albedo_color = Color(clampf(tint.x * 1.02, 0.3, 1.3), clampf(tint.y, 0.3, 1.3), clampf(tint.z * 0.96, 0.3, 1.3))
 							m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 						else: m.albedo_color = skin_c
 						m.roughness = 0.6
-						m.subsurf_scatter_enabled = true; m.subsurf_scatter_strength = 0.35; m.subsurf_scatter_skin_mode = true   # кожа пропускает свет: живой оттенок кистей
+						m.subsurf_scatter_enabled = true; m.subsurf_scatter_strength = 0.22; m.subsurf_scatter_skin_mode = true   # кожа пропускает свет: живой оттенок кистей
 					"m_helmet":
 						m.albedo_color = (Color(0.95, 0.95, 0.95) if kind == "itr" else Color(0.98, 0.45, 0.05)); m.cull_mode = BaseMaterial3D.CULL_DISABLED
 						helmet_mats.append(m)
 						if not helmet_on: m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
 					"m_lace": helmet_mats.append(m)      # ремешок каски (и шнурки) — в помещении скрывается вместе с каской
 				if nm in ["m_main", "m_zone", "m_yoke", "m_reflect"] and mi.mesh.get_blend_shape_count() >= 0:
-					mi.set_surface_override_material(sidx, _cloth_mat(m.albedo_color, nm == "m_reflect")); cloth_mi = mi
+					mi.set_surface_override_material(sidx, _cloth_mat(m.albedo_color, nm == "m_reflect"))
+					if not mi.has_meta("lod"): cloth_mi = mi
 					continue
 				mi.set_surface_override_material(sidx, m)
 		gait = Staff.pose(p)

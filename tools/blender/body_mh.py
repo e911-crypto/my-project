@@ -1101,3 +1101,10 @@ if __name__ == "__main__":
                 bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_apply=True, export_yup=True, export_skins=True,
                                           export_vertex_color="ACTIVE", export_all_vertex_colors=True, export_active_vertex_color_when_no_material=True)
                 print("ЭКСПОРТ", path, os.path.getsize(path) // 1024, "КБ")
+                bo = bpy.data.objects["body"]                          # облегчённая копия для дальних планов (без сглаживания)
+                for md in bo.modifiers:
+                    if md.type == "SUBSURF": md.levels = 0; md.render_levels = 0
+                lp = os.path.join(B.OUT, "%s_%s_lod.glb" % (sex, kind))
+                bpy.ops.export_scene.gltf(filepath=lp, export_format="GLB", export_apply=True, export_yup=True, export_skins=True,
+                                          export_vertex_color="ACTIVE", export_all_vertex_colors=True, export_active_vertex_color_when_no_material=True)
+                print("ЭКСПОРТ", lp, os.path.getsize(lp) // 1024, "КБ")
