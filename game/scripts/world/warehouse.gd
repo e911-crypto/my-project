@@ -301,6 +301,47 @@ class Worker extends Node3D:
 	var cloth_mi: MeshInstance3D = null
 	var hair_mi: Array = []
 	static var _cloth_cache := {}
+	static var _strand_cache := {}
+	## Сетка волос → отдельные пряди: связные ленты (объединение по треугольникам); цвет вершины: R — случайное число пряди,
+	## G — положение вдоль пряди (0 у корня, 1 у кончика). Шейдер волос качает каждую прядь по-своему.
+	static func _hair_strands(src: Mesh) -> Mesh:
+		if src == null: return src
+		if _strand_cache.has(src): return _strand_cache[src]
+		var am := ArrayMesh.new()
+		for si in src.get_surface_count():
+			var arr := src.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			var n := v.size()
+			var par := PackedInt32Array(); par.resize(n)
+			for i in n: par[i] = i
+			for k in range(0, idx.size(), 3):
+				for e in 2:
+					var a := idx[k]; var b := idx[k + 1 + e]
+					while par[a] != a: par[a] = par[par[a]]; a = par[a]
+					while par[b] != b: par[b] = par[par[b]]; b = par[b]
+					if a != b: par[maxi(a, b)] = mini(a, b)
+			var root := PackedInt32Array(); root.resize(n)
+			var ytop := {}; var ybot := {}
+			for i in n:
+				var r := i
+				while par[r] != r: r = par[r]
+				root[i] = r
+				ytop[r] = maxf(float(ytop.get(r, -1e9)), v[i].y); ybot[r] = minf(float(ybot.get(r, 1e9)), v[i].y)
+			var col := PackedColorArray(); col.resize(n)
+			for i in n:
+				var r := root[i]; var top: float = ytop[r]; var bot: float = ybot[r]
+				var rnd := float(abs(hash(r * 7919)) % 1000) / 1000.0
+				col[i] = Color(rnd, clampf((top - v[i].y) / maxf(0.01, top - bot), 0.0, 1.0), 0.0, 1.0)
+			arr[Mesh.ARRAY_COLOR] = col
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			am.surface_set_material(si, src.surface_get_material(si))
+		_strand_cache[src] = am
+		return am
+	## Лак для ногтей сотрудницы (по имени — постоянный): нюдовый розовый, красный, бордовый, пудровый, френч (a = 2)
+	static func _polish(p: Dictionary) -> Color:
+		var pal := [Color(0.86, 0.56, 0.55, 1.0), Color(0.72, 0.04, 0.08, 1.0), Color(0.40, 0.04, 0.12, 1.0), Color(0.92, 0.66, 0.68, 1.0), Color(0.93, 0.78, 0.74, 2.0)]
+		return pal[abs(hash(str(p.get("name", "")))) % pal.size()]
 	## Материал ткани спецовки: фото саржи по развёртке + вторичная динамика (ветер, инерция, заломы на сгибах)
 	static func _cloth_mat(col: Color, reflect: bool) -> ShaderMaterial:
 		var key := "%s_%s" % [col.to_html(), reflect]
@@ -403,13 +444,26 @@ class Worker extends Node3D:
 					"m_main": m.albedo_color = (Color(0.09, 0.40, 0.29) if kind == "itr" else (Color(0.11, 0.17, 0.42) if kind == "work" else vest))
 					"m_zone": m.albedo_color = (Color(1.0, 0.80, 0.04) if kind == "itr" else (Color(0.97, 0.48, 0.12) if kind == "work" else vest))
 					"m_reflect": m.albedo_color = Color(0.84, 0.85, 0.86); m.metallic = 0.2; m.roughness_texture = null; m.roughness = 0.38
-					"m_nail":                                   # ноготь: розоватый, с естественным блеском
-						m.albedo_color = Color(skin_c.r * 1.02, skin_c.g * 0.86, skin_c.b * 0.86); m.roughness = 0.3; m.metallic_specular = 0.55
-					"m_lunula": m.albedo_color = skin_c.lightened(0.35); m.roughness = 0.35; m.metallic_specular = 0.5   # лунка — светлее
-					"m_nail_tip": m.albedo_color = Color(0.93, 0.91, 0.86); m.roughness = 0.42                           # свободный край ногтя
+					"m_nail", "m_lunula", "m_nail_tip":
+						var pol := _polish(p)
+						if fem and pol.a > 0.0:                    # маникюр: блестящий лак по всей пластине (лунка под лаком)
+							m.albedo_color = Color(pol.r, pol.g, pol.b); m.roughness = 0.06; m.metallic_specular = 0.7
+							m.clearcoat_enabled = true; m.clearcoat = 1.0; m.clearcoat_roughness = 0.03
+							if nm == "m_nail_tip" and pol.a > 1.5: m.albedo_color = Color(0.97, 0.96, 0.94)   # френч — белый край
+						elif nm == "m_nail": m.albedo_color = Color(skin_c.r * 1.02, skin_c.g * 0.86, skin_c.b * 0.86); m.roughness = 0.3; m.metallic_specular = 0.55
+						elif nm == "m_lunula": m.albedo_color = skin_c.lightened(0.35); m.roughness = 0.35; m.metallic_specular = 0.5
+						else: m.albedo_color = Color(0.93, 0.91, 0.86); m.roughness = 0.42
 					"m_metal": m.metallic = 0.85; m.roughness = 0.35                                                      # люверсы, крючки
-					"m_skin":
-						m.albedo_color = skin_c; m.roughness = 0.6
+					"m_sole", "m_sole2": m.roughness = 0.9; m.metallic_specular = 0.3                                     # резина подошвы
+					"m_stitch", "m_lining": m.roughness = 0.9
+					"m_skin":                                  # кожа: фотофактура MakeHuman (CC0), тон — под цвет кожи персонажа
+						var skt: Texture2D = PBR.tex("skin", "female_diff" if fem else "male_diff")
+						if skt != null:
+							var avg := Vector3(0.81, 0.618, 0.494) if fem else Vector3(0.781, 0.609, 0.508)
+							m.albedo_texture = skt; m.albedo_color = Color(clampf(skin_c.r / avg.x, 0.3, 1.6), clampf(skin_c.g / avg.y, 0.3, 1.6), clampf(skin_c.b / avg.z, 0.3, 1.6))
+							m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+						else: m.albedo_color = skin_c
+						m.roughness = 0.6
 						m.subsurf_scatter_enabled = true; m.subsurf_scatter_strength = 0.35; m.subsurf_scatter_skin_mode = true   # кожа пропускает свет: живой оттенок кистей
 					"m_helmet":
 						m.albedo_color = (Color(0.95, 0.95, 0.95) if kind == "itr" else Color(0.98, 0.45, 0.05)); m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -443,19 +497,24 @@ class Worker extends Node3D:
 					if sm1 is StandardMaterial3D: src_c = (sm1 as StandardMaterial3D).albedo_color
 					if npc_hair: src_c = p.hair
 					var hsm := ShaderMaterial.new(); hsm.shader = HAIR_SH; hsm.set_shader_parameter("hair_color", src_c); hsm.set_shader_parameter("rough", 0.5)
+					hm_.mesh = _hair_strands(hm_.mesh)                          # пряди по отдельности: номер пряди и положение вдоль неё
 					hm_.material_override = hsm; hm_.set_instance_shader_parameter("phase", randf() * 20.0); hair_mi.append(hm_)
 				var ib := hm_.find_blend_shape_by_name("blink"); var ij := hm_.find_blend_shape_by_name("jaw")
 				if ib >= 0 or ij >= 0: face_bs.append([hm_, ib, ij])
 				if String(hm_.name).begins_with("eye_L") or String(hm_.name).begins_with("eye_R"): eyes.append([hm_, hm_.transform.basis])
 			blink_t = randf_range(0.5, 4.0)
-			head_off = skel.get_bone_global_rest(head_idx).affine_inverse() * Transform3D(Basis.IDENTITY, Vector3(0, 1.74, 0))   # линия зрачков 1,74 м
-		var bw := float(p.get("build", 1.0)); var hk := Staff.head_k(p)
+			var eye_pt := Vector3(0, 1.74, 0)                                      # линия зрачков 1,74 м
+			if bi.has("eyes"): eye_pt = skel.get_bone_global_rest(bi["eyes"]).origin   # анатомическое тело: глаза по модели (голова ровно на шее)
+			head_off = skel.get_bone_global_rest(head_idx).affine_inverse() * Transform3D(Basis.IDENTITY, eye_pt)
+		var bw := 1.0 + (float(p.get("build", 1.0)) - 1.0) * 0.4; var hk := Staff.head_k(p)   # анатомическое тело уже в природных пропорциях — поправка телосложения мягче
 		var hd := Staff.head_drop(p)
-		skel.set_bone_pose_position(head_idx, skel.get_bone_rest(head_idx).origin + Vector3(0.0, -(hd + NECK_DROP), 0.0))   # голова ниже: шея короче (каска на кости головы опускается вместе с ней)
+		var nd := 0.0 if bi.has("eyes") else NECK_DROP                         # у анатомического тела шея природной длины
+		skel.set_bone_pose_position(head_idx, skel.get_bone_rest(head_idx).origin + Vector3(0.0, -(hd + nd), 0.0))
 		if absf(hk - 1.0) > 0.01: skel.set_bone_pose_scale(head_idx, Vector3(hk, hk, hk))   # крупнее голова (и каска на ней)
 		if absf(bw - 1.0) > 0.02:                                                    # телосложение: корпус шире/уже, голова не искажается
 			skel.set_bone_pose_scale(bi["pelvis"], Vector3(bw, 1.0, bw)); skel.set_bone_pose_scale(head_idx, Vector3(hk / bw, hk, hk / bw))
-		var legs := float(p.get("legs", -1.0)); if legs < 0.0: legs = 1.0 + (bw - 1.0) * 0.5                        # полнота ног: бёдра толще (голень и стопа наследуют масштаб родителя)
+		var legs := float(p.get("legs", -1.0)); if legs < 0.0: legs = 1.0 + (bw - 1.0) * 0.5
+		else: legs = 1.0 + (legs - 1.0) * 0.4                                                                        # полнота ног: бёдра чуть толще
 		if absf(legs - 1.0) > 0.01 or absf(bw - 1.0) > 0.02:
 			for sd in ["L", "R"]:
 				skel.set_bone_pose_scale(bi["thigh." + sd], Vector3(legs, 1.0, legs))

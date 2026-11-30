@@ -12,21 +12,26 @@ instance uniform float wind_k = 1.0;
 instance uniform float phase = 0.0;
 
 void vertex() {
-	float w = smoothstep(0.07, -0.24, VERTEX.y);          // 0 у корней (макушка, виски) → 1 у кончиков
-	w = w * w * (0.6 + 0.4 * smoothstep(0.05, -0.12, VERTEX.z));   // пряди на спине свободнее, у лица — меньше
+	// прядь: R — случайное число пряди (своя фаза, частота, сила), G — положение вдоль пряди (0 корень → 1 кончик)
+	float rnd = COLOR.r;
+	float tt = COLOR.g;
+	float w = tt * tt * (0.6 + 0.4 * smoothstep(0.05, -0.12, VERTEX.z));
 	vec3 wl = inverse(mat3(MODEL_MATRIX)) * wind_vec * wind_k;
 	float ws = length(wl);
-	float gust = 0.55 + 0.45 * sin(TIME * 1.9 + phase + VERTEX.y * 7.0) * sin(TIME * 0.63 + phase * 1.7);
-	vec3 flutter = wl * 0.011 * gust;                     // ×5 к прежнему: пряди заметно развеваются
-	// мелкое трепетание отдельных прядей (частота растёт с силой ветра)
-	flutter += vec3(sin(TIME * (5.0 + ws * 0.6) + VERTEX.x * 47.0 + phase), 0.35 * sin(TIME * 4.3 + VERTEX.z * 31.0),
-		cos(TIME * (4.6 + ws * 0.5) + VERTEX.y * 39.0 + phase)) * 0.00175 * ws;
-	// второй, более медленный «вал» по длине прядей — волосы колышутся волной, а не целиком
-	flutter += wl * 0.004 * sin(TIME * 2.7 + VERTEX.y * 14.0 + VERTEX.x * 9.0 + phase) * smoothstep(0.0, -0.2, VERTEX.y);
-	vec3 d = (sway + flutter) * w;
-	float dl = length(d); if (dl > 0.14 * w + 0.0001) d *= (0.14 * w) / dl;   // не дальше 14 см у кончиков
-	d.z = max(d.z, -0.05 * w);                            // кончики не уходят внутрь спины
-	// у висков и лица пряди не заходят на лицо: смещение к центру лица ограничено
+	vec3 wd = ws > 0.01 ? wl / ws : vec3(0.0, 0.0, -1.0);
+	vec3 side = normalize(cross(wd, vec3(0.0, 1.0, 0.0)) + vec3(0.0001));
+	float ph = phase + rnd * 43.0;
+	float fq = 0.75 + rnd * 0.6;
+	// ветер: у каждой пряди свои порывы и сила отклика — пряди расходятся
+	float gust = 0.55 + 0.45 * sin(TIME * 1.9 * fq + ph + tt * 3.0) * sin(TIME * 0.63 + ph * 1.7);
+	vec3 flutter = wl * 0.011 * gust * (0.55 + 0.9 * rnd);
+	// боковое трепетание пряди (поперёк ветра) и волна от корня к кончику
+	flutter += side * sin(TIME * (3.0 + 2.5 * rnd) * fq - tt * 7.0 + ph) * 0.0045 * ws * (0.4 + rnd);
+	flutter += vec3(0.0, 1.0, 0.0) * sin(TIME * (2.2 + 1.5 * rnd) - tt * 5.0 + ph * 0.7) * 0.0012 * ws;
+	// инерция головы — тоже у каждой пряди по-своему (тяжёлые/лёгкие пряди)
+	vec3 d = (sway * (0.7 + 0.6 * rnd) + flutter) * w;
+	float dl = length(d); if (dl > 0.14 * w + 0.0001) d *= (0.14 * w) / dl;
+	d.z = max(d.z, -0.05 * w);
 	if (VERTEX.z > 0.02) d.x = mix(d.x, d.x * 0.3, smoothstep(0.02, 0.08, VERTEX.z) * step(0.0, -d.x * sign(VERTEX.x)));
 	VERTEX += d;
 }
