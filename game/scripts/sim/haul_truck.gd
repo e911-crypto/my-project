@@ -87,7 +87,7 @@ func run() -> void:
 			status = "broken"; status_text = "Неисправность: " + fault.name
 			await wait_until(func(): return fault == null); continue
 		if service and load_t <= 1.0:
-			status = "service"; status_text = "Следует на ТО (пост РМУ)"
+			status = "service"; status_text = ("Следует: " + service_label.to_lower()) if service_label != "" else "Следует на ТО (пост РМУ)"
 			if at_park: at_park = false; G.world.parking.release(self)
 			var rmu_post: bool = service_spot == null
 			if rmu_post:   # пост ТО перед боксом РМУ: заезд по прямой с западного въезда двора (с восточной стороны не хватает радиуса поворота)
