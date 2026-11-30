@@ -215,9 +215,9 @@ func room_residents() -> Dictionary:
 	var women: Array = people.filter(func(p): return bool(p.get("female", false)))
 	var men: Array = people.filter(func(p): return not bool(p.get("female", false)))
 	women.sort_custom(func(a, b): return key.call(a) < key.call(b)); men.sort_custom(func(a, b): return key.call(a) < key.call(b))
-	var rooms := []
-	for wi in 3:
-		for i in 44: rooms.append((wi + 1) * 100 + i + 1)
+	var rooms := []          # по очереди во всех трёх крыльях — заселены все крылья, свободные комнаты в дальних концах
+	for i in 44:
+		for wi in 3: rooms.append((wi + 1) * 100 + i + 1)
 	var ri := 0
 	for grp in [women, men]:
 		for j in range(0, grp.size(), 2):

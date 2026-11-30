@@ -34,7 +34,7 @@ def shell(G, C, P, kind, label, win="room"):
         if kind != "living": G.wall("int_lining", P["int_plaster_paint"], ax, c, -sg, 0.01, a0, a1, 2.0, CEIL, ops)
     window(G, 'z', L, 1, *wo, mull=1 if win == "room" else 0, glass=P["glass"] if win == "room" else P["poly"], blind=0.0)
     door(G, 'z', -L, -1, *dr, P["int_wood_pine"] if kind == "living" else P["white"], name="door", hside=1)
-    sign(G, C, label, (-L - 0.008, 2.2, 0.0), 0.9, 0.2, -PI / 2, P["white"], P["blue"] if kind in ("living", "laundry") else P["sky"], th=0.07, name="sign_room")
+    # табличка у двери — в игре (game/scripts/world/infrastructure.gd, _door_sign): чёткий текст и фамилии проживающих
     return dr
 
 
@@ -107,6 +107,13 @@ def room_living(G, C, P):
     for i in range(3): cy(H, "furn_coat_hook", P["stainless"], _f((-2.95, FLy, -0.6 + i * 0.2), 0), (0, 1.7, 0), (0.06, 1.75, 0), 0.008, 10)
     bx(H, "furn_jacket", P["orange"], _f((-2.88, FLy, -0.4), -PI / 2), -PI / 2, (0.4, 0.7, 0.08), (0, 1.35, 0), bv=0.035)
     wall_clock(H, P, (0.15, FLy - 0.4, ZI1 - 0.01), 0.0)
+    # цветок в горшке на подоконнике и растение у стола
+    H.cyl("furn_pot", P["white"], (XI1 - 0.13, FLy + 0.68, -0.45), (XI1 - 0.13, FLy + 0.82, -0.45), 0.07, 32, r2=0.09)
+    rnd2 = random.Random(31)
+    for i in range(18):
+        a = rnd2.uniform(0, 2 * PI); L = rnd2.uniform(0.1, 0.2)
+        H.box("furn_leaf", P["green"], (0.05, 0.006, 0.1), (XI1 - 0.13 + L * math.cos(a), FLy + 0.86 + rnd2.uniform(0, 0.12), -0.45 + L * math.sin(a)), (rnd2.uniform(-0.5, 0.3), -a, 0), bv=0.002)
+    plant(H, P, (1.95, FLy, 0.95), h=0.9)
     H.done()
     return dict(parts={"room_living_int": (I, (0, 0, 0))})
 
@@ -186,3 +193,85 @@ def room_shower_m(G, C): return room_shower(G, C, MT, True)
 def room_shower_f(G, C): return room_shower(G, C, MT, False)
 def room_living_fn(G, C): return room_living(G, C, MT)
 def room_laundry_fn(G, C): return room_laundry(G, C, MT)
+
+
+# ================================================================ украшения городка (отдельные модели, в игре — расставляются по коридорам)
+def deco_ficus(G, C):
+    """Фикус в напольном кашпо: кашпо — тело вращения с ободом, ствол, 3 яруса веток, 60 листьев эллиптической формы."""
+    P = MT; rnd = random.Random(21)
+    G.cyl("furn_pot", P["white"], (0, 0, 0), (0, 0.42, 0), 0.19, 40, r2=0.23); G.cyl("furn_pot_rim", P["white"], (0, 0.42, 0), (0, 0.46, 0), 0.245, 40)
+    G.cyl("furn_soil", P["wood"], (0, 0.43, 0), (0, 0.44, 0), 0.22, 40)
+    G.cyl("furn_trunk", P["wood"], (0, 0.44, 0), (0.03, 1.35, 0.02), 0.025, 16, r2=0.015)
+    for i in range(60):
+        a = rnd.uniform(0, 2 * PI); h = rnd.uniform(0.75, 1.6); rr = 0.12 + (1.6 - h) * 0.35 + rnd.uniform(-0.05, 0.05)
+        p = (rr * math.cos(a), h, rr * math.sin(a))
+        G.cyl("furn_leaf_stem", P["green"], (0.02, h - 0.05, 0.0), p, 0.005, 6)
+        G.box("furn_leaf", P["green"], (0.07, 0.008, 0.15), p, (rnd.uniform(-0.6, 0.2), -a + PI / 2, rnd.uniform(-0.3, 0.3)), bv=0.003)
+
+
+def deco_plant_stand(G, C):
+    """Цветок на подставке: металлическая подставка, горшок, раскидистые листья (хлорофитум)."""
+    P = MT; rnd = random.Random(7)
+    for i in range(3):
+        a = 2 * PI * i / 3
+        G.cyl("furn_stand_leg", P["black"], (0.16 * math.cos(a), 0, 0.16 * math.sin(a)), (0.1 * math.cos(a), 0.6, 0.1 * math.sin(a)), 0.01, 10)
+    G.cyl("furn_stand_ring", P["black"], (0, 0.6, 0), (0, 0.62, 0), 0.13, 32)
+    G.cyl("furn_pot", P["orange"], (0, 0.62, 0), (0, 0.8, 0), 0.1, 32, r2=0.13)
+    for i in range(40):
+        a = rnd.uniform(0, 2 * PI); L = rnd.uniform(0.25, 0.45); tip = (L * math.cos(a), 0.8 + rnd.uniform(-0.15, 0.15), L * math.sin(a))
+        mid = (L * 0.45 * math.cos(a), 0.95, L * 0.45 * math.sin(a))
+        G.cyl("furn_leaf_blade", P["green"], (0, 0.8, 0), mid, 0.012, 6); G.cyl("furn_leaf_blade", P["green"], mid, tip, 0.008, 6)
+
+
+def deco_bench(G, C):
+    """Мягкая скамья для коридора: каркас из трубы, сиденье и спинка с обивкой."""
+    P = MT
+    G.box("furn_bench_seat", P["int_leather"], (1.4, 0.1, 0.45), (0, 0.46, 0), bv=0.035)
+    G.box("furn_bench_back", P["int_leather"], (1.4, 0.38, 0.08), (0, 0.78, 0.22), (-0.12, 0, 0), bv=0.035)
+    for sx in (-1, 1):
+        G.cyl("furn_bench_frame", P["stainless"], (sx * 0.62, 0, -0.18), (sx * 0.62, 0.42, -0.18), 0.018, 16)
+        G.cyl("furn_bench_frame", P["stainless"], (sx * 0.62, 0, 0.18), (sx * 0.62, 0.95, 0.26), 0.018, 16)
+        G.cyl("furn_bench_frame", P["stainless"], (sx * 0.62, 0.41, -0.2), (sx * 0.62, 0.41, 0.2), 0.016, 16)
+
+
+def deco_board(G, C):
+    """Доска объявлений: пробковое поле в деревянной раме, листы с кнопками, заголовок."""
+    P = MT; rnd = random.Random(4)
+    G.box("furn_board_frame", P["int_wood_pine"], (1.24, 0.94, 0.035), (0, 1.5, 0.0), bv=0.008)
+    G.box("furn_board_cork", P["cork"], (1.16, 0.86, 0.02), (0, 1.5, -0.012), bv=0.002)
+    for i in range(7):
+        x = -0.45 + (i % 4) * 0.3 + rnd.uniform(-0.03, 0.03); y = 1.65 - (i // 4) * 0.36
+        G.box("furn_board_paper", P["white"], (0.21, 0.297, 0.002), (x, y, -0.024), (0, 0, rnd.uniform(-0.06, 0.06)), bv=0.0)
+        G.cyl("furn_board_pin", (P["red"], P["blue"], P["green"])[i % 3], (x, y + 0.13, -0.025), (x, y + 0.13, -0.035), 0.008, 12)
+        for k in range(5): G.box("furn_board_lines", P["steel"], (0.15, 0.006, 0.001), (x, y + 0.08 - k * 0.04, -0.0255), (0, 0, 0), bv=0.0)
+    G.box("furn_board_title", P["blue"], (0.7, 0.08, 0.003), (0, 1.89, -0.024), bv=0.0)
+
+
+def deco_cooler(G, C):
+    P = MT
+    G.box("furn_cooler", P["white"], (0.32, 1.0, 0.34), (0, 0.5, 0), bv=0.03)
+    G.cyl("furn_cooler_bottle", P["poly"], (0, 1.0, 0), (0, 1.38, 0), 0.135, 40); G.cyl("furn_cooler_bottle", P["poly"], (0, 1.38, 0), (0, 1.47, 0), 0.135, 40, r2=0.05)
+    for sx, col in ((-0.06, P["blue"]), (0.06, P["red"])): G.box("furn_cooler_tap", col, (0.03, 0.05, 0.04), (sx, 0.82, -0.18), bv=0.008)
+    G.box("furn_cooler_tray", P["steel"], (0.26, 0.02, 0.1), (0, 0.6, -0.15), bv=0.004)
+    G.cyl("furn_cup_stack", P["white"], (0.2, 0.75, 0), (0.2, 0.95, 0), 0.035, 20, r2=0.03)
+
+
+def deco_shoerack(G, C):
+    """Обувница у выхода: решётчатые полки, рабочая обувь, коврик."""
+    P = MT; rnd = random.Random(9)
+    for y in (0.08, 0.36): G.box("furn_shoerack_shelf", P["steel"], (1.2, 0.02, 0.32), (0, y, 0), bv=0.004)
+    for sx in (-1, 1): G.box("furn_shoerack_side", P["steel"], (0.02, 0.5, 0.32), (sx * 0.6, 0.25, 0), bv=0.004)
+    for y in (0.1, 0.38):
+        for i in range(4):
+            x = -0.45 + i * 0.3
+            for d in (-0.05, 0.05): G.box("furn_boot", P["black"], (0.09, 0.14, 0.27), (x + d, y + 0.07, 0), (0, rnd.uniform(-0.1, 0.1), 0), bv=0.03)
+    G.box("furn_mat", P["rubber"], (1.2, 0.012, 0.6), (0, 0.006, -0.55), bv=0.004)
+
+
+def deco_frame(G, C):
+    """Багетная рама 0,8 × 0,6 м под картину: профиль со скосом; холст — материал «canvas» (в игре — изображение картины)."""
+    P = MT; Wd, Hd, b = 0.8, 0.6, 0.06
+    for (sx, sy, w, h) in ((0, Hd / 2 + b / 2, Wd + 2 * b, b), (0, -Hd / 2 - b / 2, Wd + 2 * b, b), (Wd / 2 + b / 2, 0, b, Hd), (-Wd / 2 - b / 2, 0, b, Hd)):
+        G.box("furn_frame", P["wood"], (w, h, 0.04), (sx, sy, 0.0), bv=0.012)
+        G.box("furn_frame_gilt", P["yellow"], (w * 0.98 if w > b else 0.012, h * 0.98 if h > b else 0.012, 0.042), (sx * 0.9, sy * 0.9, -0.002), bv=0.003)
+    G.box("canvas", mat("canvas", (0.8, 0.78, 0.72), 0.7), (Wd, Hd, 0.01), (0, 0, 0.012), bv=0.0)

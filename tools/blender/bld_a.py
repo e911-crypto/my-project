@@ -1,7 +1,7 @@
 """Здания промплощадки, часть А: АБК, диспетчерская, столовая, модули-контейнеры."""
 import math, random
 from blib import *
-from bld_int import abk_interior
+from bld_int import abk_interior, dispatch_interior
 PI = math.pi
 
 # =============================================================== АБК 30×12
@@ -98,7 +98,7 @@ def dispatch(G, C):
     P = MT; rnd = random.Random(5)
     G.e("ground_apron", P["concrete_l"], -4.7, 4.7, 0, 0.06, -4.2, 4.2)
     G.e("wall_plinth", P["concrete"], -4.03, 4.03, 0, 0.3, -3.53, 3.53)
-    G.e("interior_core", P["dark"], -3.78, 3.78, 0.3, 3.2, -3.28, 3.28)
+    G.e("int_slab", P["concrete"], -3.85, 3.85, 3.2, 3.4, -3.35, 3.35)       # перекрытие над первым этажом
     facade(G, "wall_front", 'x', -3.5, -1, -4, 4, 0.3, 3.2, [(0.4, 2.8, 1.2, 2.5)], [(-2.9, -1.9, 0.3, 2.4)], rnd=rnd, seam=1.0, joint=0, mull=2)
     facade(G, "wall_back", 'x', 3.5, 1, -4, 4, 0.3, 3.2, [(-2.8, -0.8, 1.2, 2.5), (0.8, 2.8, 1.2, 2.5)], rnd=rnd, seam=1.0, joint=0)
     facade(G, "wall_side_l", 'z', -4, -1, -3.35, 3.35, 0.3, 3.2, [(-1.0, 1.0, 1.2, 2.5)], rnd=rnd, seam=1.0, joint=0)
@@ -129,7 +129,7 @@ def dispatch(G, C):
     G.e("wall_hall_band", P["panel_blue"], -hx - 0.02, hx + 0.02, Y1 - 0.12, Y1 + 0.03, -hz - 0.02, -hz + 0.1)
     G.e("wall_hall_band", P["panel_blue"], -hx - 0.02, hx + 0.02, Y1 - 0.12, Y1 + 0.03, hz - 0.1, hz + 0.02)
     G.e("wall_hall_band", P["panel_blue"], -hx - 0.02, -hx + 0.1, Y1 - 0.12, Y1 + 0.03, -hz, hz); G.e("wall_hall_band", P["panel_blue"], hx - 0.1, hx + 0.02, Y1 - 0.12, Y1 + 0.03, -hz, hz)
-    G.e("interior_floor", P["floor"], -hx + 0.1, hx - 0.1, 3.4, 3.43, -hz + 0.1, hz - 0.1)
+    G.e("interior_floor", P["int_laminate"], -hx + 0.1, hx - 0.1, 3.4, 3.43, -hz + 0.1, hz - 0.1)
     faces = [((-hx, -hz), (hx, -hz), (0, -1), 4), ((hx, -hz), (hx, hz), (1, 0), 3), ((hx, hz), (-hx, hz), (0, 1), 4), ((-hx, hz), (-hx, -hz), (-1, 0), 3)]
     for fi, (A, Bp, n, N) in enumerate(faces):
         L = math.hypot(Bp[0] - A[0], Bp[1] - A[1]); t = ((Bp[0] - A[0]) / L, (Bp[1] - A[1]) / L)
@@ -159,9 +159,7 @@ def dispatch(G, C):
         G.box("interior_monitor", P["black"], (0.6, 0.38, 0.04), (x, 4.48, -2.6), (-0.15, 0, 0), 0.005)
         G.box("interior_monitor_screen", P["lcd"] if x in (-1.1, 1.1) else P["sky"], (0.54, 0.32, 0.01), (x, 4.48, -2.575), (-0.15, 0, 0))
         G.cyl("interior_monitor", P["black"], (x, 4.18, -2.62), (x, 4.32, -2.62), 0.025, 6)
-    for x in (-1.2, 1.2):
-        G.cyl("interior_chair", P["black"], (x, 3.43, -1.5), (x, 3.85, -1.5), 0.04, 8); G.cyl("interior_chair", P["black"], (x, 3.43, -1.5), (x, 3.47, -1.5), 0.28, 10)
-        G.e("interior_chair", P["black"], x - 0.25, x + 0.25, 3.85, 3.95, -1.75, -1.25, 0.02); G.e("interior_chair", P["black"], x - 0.24, x + 0.24, 3.95, 4.55, -1.3, -1.22, 0.02)
+    dispatch_interior(G, C, P)              # оба этажа: tools/blender/bld_int.py
     G.e("interior_rack", P["steel"], -3.4, -2.7, 3.43, 5.3, 2.2, 2.9, 0.01)
     for i in range(6): G.e("interior_rack", P["lcd"] if i % 2 else P["galv"], -2.72, -2.69, 3.6 + i * 0.27, 3.8 + i * 0.27, 2.3, 2.8)
     # кровля: мачта связи, антенны, прожекторы, сирена

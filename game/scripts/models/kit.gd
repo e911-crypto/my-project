@@ -223,7 +223,7 @@ func build(parent: Node3D = null, cast := true) -> MeshInstance3D:
 		mats_list.append(mat)
 	for k in mats_list.size(): am.surface_set_material(k, mats_list[k])
 	var mi := MeshInstance3D.new(); mi.mesh = am
-	mi.set_meta("part_boxes", part_boxes.duplicate())
+	mi.set_meta("part_boxes", part_boxes.duplicate()); mi.set_meta("kit", true)
 	part_boxes.clear()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if parent: parent.add_child(mi)

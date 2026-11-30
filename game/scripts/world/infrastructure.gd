@@ -159,24 +159,112 @@ func _flush_rooms() -> void:
 		_lights(model, xf.origin, xf.basis.get_euler().y, 22.0)
 	_rooms.clear()
 
-## Табличка у двери жилой комнаты (со стороны коридора): номер и фамилии проживающих
+## Табличка у двери жилой комнаты: номер и фамилии проживающих
 func _room_plate(xf: Transform3D, number: int, residents: Dictionary) -> void:
 	var names: Array = residents.get(number, [])
-	var txt := "Комната № %d" % number
-	if names.is_empty(): txt += "\nсвободна"
-	for p in names: txt += "\n" + G.staff.short(p)
-	var plate := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.012, 0.3, 0.42); plate.mesh = bm
-	var pm := StandardMaterial3D.new(); pm.albedo_color = Color(0.93, 0.94, 0.95); pm.roughness = 0.4; plate.material_override = pm
-	plate.transform = xf * Transform3D(Basis.IDENTITY, Vector3(-MOD_L * 0.5 - 0.012, 1.62, 0.78)); add_child(plate)
-	var lb := Label3D.new(); lb.text = txt; lb.font_size = 40; lb.pixel_size = 0.0011; lb.modulate = Color(0.06, 0.14, 0.38)
-	lb.outline_size = 0; lb.double_sided = false; lb.visibility_range_end = 14.0
-	lb.transform = xf * Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(-MOD_L * 0.5 - 0.02, 1.62, 0.78)); add_child(lb)
+	var lines := []
+	for p in names: lines.append(G.staff.short(p))
+	if lines.is_empty(): lines.append("свободна")
+	_door_sign(xf, "Комната %d" % number, lines, "living")
+
+## Дверная табличка (как в общежитии): алюминиевая рамка, белое поле, цветная полоса по назначению, пиктограмма М/Ж,
+## чёткий текст. Крепится на торцевую стену модуля справа от двери, на высоте 1,6 м. kind: living | m | f | laundry
+func _door_sign(xf: Transform3D, title: String, lines: Array, kind: String) -> void:
+	var band: Color = {"living": Color(0.1, 0.45, 0.25), "m": Color(0.1, 0.3, 0.7), "f": Color(0.75, 0.15, 0.2), "laundry": Color(0.4, 0.42, 0.45)}[kind]
+	var root := Node3D.new(); root.transform = xf * Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(-MOD_L * 0.5 - 0.004, 1.6, 0.8))
+	add_child(root)          # локально: +z — к человеку в коридоре, x — вдоль стены, y — вверх
+	var h := 0.2 + 0.035 * maxi(0, lines.size() - 1)
+	var mk := func(size: Vector3, pos: Vector3, col: Color, metal := 0.0, rough := 0.5) -> void:
+		var mi := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; mi.mesh = b; mi.position = pos
+		var m := StandardMaterial3D.new(); m.albedo_color = col; m.metallic = metal; m.roughness = rough; mi.material_override = m
+		mi.visibility_range_end = 25.0; root.add_child(mi)
+	mk.call(Vector3(0.32, h + 0.02, 0.008), Vector3(0, 0, 0.004), Color(0.75, 0.76, 0.78), 0.85, 0.3)       # рамка (анодированный алюминий)
+	mk.call(Vector3(0.3, h, 0.004), Vector3(0, 0, 0.01), Color(0.97, 0.97, 0.96), 0.0, 0.25)                 # белое поле
+	mk.call(Vector3(0.3, 0.045, 0.002), Vector3(0, h * 0.5 - 0.0225, 0.0125), band, 0.0, 0.4)                 # цветная полоса
+	var lbl := func(txt: String, pos: Vector3, fs: int, col: Color, al := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+		var l := Label3D.new(); l.text = txt; l.font_size = fs; l.pixel_size = 0.0005; l.modulate = col; l.outline_size = 0
+		l.horizontal_alignment = al; l.double_sided = false; l.position = pos; l.visibility_range_end = 12.0; l.no_depth_test = false
+		root.add_child(l)
+	lbl.call(title, Vector3(0, h * 0.5 - 0.0225, 0.0145), 56, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER)
+	var y := h * 0.5 - 0.07
+	var x_text := -0.135
+	if kind == "m" or kind == "f":                 # пиктограмма в кружке
+		var c := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.045; cm.bottom_radius = 0.045; cm.height = 0.003; cm.radial_segments = 40
+		c.mesh = cm; c.rotation.x = PI / 2.0; c.position = Vector3(-0.1, y - 0.03, 0.0135)
+		var m2 := StandardMaterial3D.new(); m2.albedo_color = band; c.material_override = m2; root.add_child(c)
+		lbl.call("М" if kind == "m" else "Ж", Vector3(-0.1, y - 0.03, 0.0155), 120, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER)
+		x_text = -0.04
+	for t in lines:
+		lbl.call(str(t), Vector3(x_text + (0.0 if kind == "living" else 0.0), y, 0.0145), 44, Color(0.08, 0.1, 0.16))
+		y -= 0.035
+
+## Украшения городка: модель (deco_*.glb) в точке, видна вблизи; столкновение (слой 2 — только человек) по габаритам
+static var _deco_cache := {}
+func _deco(name: String, xf: Transform3D, scl := 1.0) -> MeshInstance3D:
+	var path := BLD + name + ".glb"
+	if not ResourceLoader.exists(path): return null
+	if not _deco_cache.has(name):
+		var m: Mesh = GlbModel.load_merged(path).mesh; TexLib.apply_mesh(m); _deco_cache[name] = m
+	var mi := MeshInstance3D.new(); mi.mesh = _deco_cache[name]; mi.transform = xf.scaled_local(Vector3.ONE * scl)
+	mi.visibility_range_end = 40.0; add_child(mi)
+	if name != "deco_frame":
+		var sb := StaticBody3D.new(); sb.collision_layer = 2; sb.collision_mask = 0
+		var cs := CollisionShape3D.new(); var b := BoxShape3D.new(); var bb: AABB = mi.mesh.get_aabb()
+		b.size = bb.size * scl; cs.shape = b; cs.position = bb.get_center() * scl; sb.add_child(cs); mi.add_child(sb)
+	return mi
+
+## Картина в багетной раме: холст — изображение из assets/art (классика пейзажа, общественное достояние); каждая своя
+static var _art := []
+static var _art_i := 0
+func _painting(xf: Transform3D, scl := 1.0) -> void:
+	var mi := _deco("deco_frame", xf, scl)
+	if mi == null: return
+	if _art.is_empty():
+		for i in 40:
+			var ap := "res://assets/art/painting_%02d.jpg" % i
+			if ResourceLoader.exists(ap): _art.append(load(ap))
+	if _art.is_empty(): return
+	var tex: Texture2D = _art[_art_i % _art.size()]; _art_i += 1
+	for i in mi.mesh.get_surface_count():
+		var sm := mi.mesh.surface_get_material(i)
+		if sm != null and str(sm.resource_name).begins_with("canvas"):
+			var cm := StandardMaterial3D.new(); cm.albedo_texture = tex; cm.roughness = 0.75
+			# холст 0,8 × 0,6: изображение вписывается по ширине (UV куба — по граням; переводим в мировые координаты рамы)
+			cm.uv1_triplanar = true; cm.uv1_world_triplanar = false; cm.uv1_scale = Vector3(1.25, -1.6667, 1.0); cm.uv1_offset = Vector3(0.5, 0.5, 0.0)
+			mi.set_surface_override_material(i, cm)
+
+## Украшение коридоров городка: картины, скамьи, растения, доски объявлений, кулер, обувницы у выходов
+func _camp_decor_inside(o: Vector3, y0: float, half_bar: float, cz0: float, cz1: float, wing_x: Array, wl: float) -> void:
+	var nz := cz1 - 0.07                                      # внутренняя грань северной стены перекладины
+	var face_s := Basis(Vector3.UP, PI)                       # «лицом» к −z (в коридор от северной стены)
+	var x0 := o.x - half_bar; var x1 := o.x + half_bar
+	var cuts := [x0]
+	for wx in wing_x: cuts.append(wx - CAMP_W * 0.5); cuts.append(wx + CAMP_W * 0.5)
+	cuts.append(x1)
+	for k in range(0, cuts.size(), 2):
+		var a: float = cuts[k]; var b: float = cuts[k + 1]; var L: float = b - a
+		var nwin := int(L / 6.0)
+		for i in nwin - 1:                                    # простенки между окнами: картина и скамья
+			var xp := a + L * (i + 1.0) / nwin
+			_painting(Transform3D(face_s, Vector3(xp, y0 + 1.6, nz - 0.02)))
+			_deco("deco_bench", Transform3D(Basis.IDENTITY, Vector3(xp, y0, nz - 0.3)))
+		if k > 0: _deco("deco_ficus", Transform3D(Basis.IDENTITY, Vector3(a + 0.35, y0, nz - 0.32)))
+		if k < cuts.size() - 2: _deco("deco_ficus", Transform3D(Basis.IDENTITY, Vector3(b - 0.35, y0, nz - 0.32)))
+	for sx in [-1.0, 1.0]:                                    # у выходов перекладины: обувница, доска объявлений
+		var xe: float = o.x + sx * (half_bar - 0.9)
+		_deco("deco_shoerack", Transform3D(Basis.IDENTITY, Vector3(xe, y0, nz - 0.2)))
+		_deco("deco_board", Transform3D(face_s, Vector3(o.x + sx * (half_bar - 2.6), y0 - 0.1, nz - 0.01)))
+	_deco("deco_cooler", Transform3D(Basis.IDENTITY, Vector3(o.x + 4.0, y0, nz - 0.22)))
+	for wx in wing_x:                                         # крылья: цветы у выхода, обувница
+		var ze: float = cz1 + wl - 0.45
+		for sx in [-1.0, 1.0]: _deco("deco_plant_stand", Transform3D(Basis.IDENTITY, Vector3(wx + sx * 0.95, y0, ze)))
+		_deco("deco_shoerack", Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(wx - 0.98, y0, ze - 1.6)), 0.85)
 
 ## Полый коридор городка: пол (линолеум), потолок, светильники; продольные стены — торцы комнат с дверями.
 ## along_z — коридор вдоль z (крыло) или вдоль x (перекладина: северная стена с окнами и проёмами в крылья opens=[[x0,x1],…])
 func _corridor(c: Vector3, length: float, width: float, along_z: bool, opens: Array) -> void:
 	var k := Kit.new()
-	var fl: Material = TexLib.mat("lino_old"); var wl: Material = TexLib.mat("plaster_paint"); var ce: Material = TexLib.mat("plaster")
+	var fl: Material = TexLib.mat("lino_old"); var wl: Material = TexLib.mat("plaster_paint"); var ce: Material = TexLib.mat("plaster_paint")
 	var sz := Vector3(width, 0.04, length) if along_z else Vector3(length, 0.04, width)
 	var y0 := c.y
 	k.box(fl, sz, Vector3(c.x, y0 - 0.01, c.z)); k.box(ce, sz, Vector3(c.x, y0 + 2.22, c.z))
@@ -191,13 +279,27 @@ func _corridor(c: Vector3, length: float, width: float, along_z: bool, opens: Ar
 		var srt := opens.duplicate(); srt.sort_custom(func(p, q): return p[0] < q[0])
 		for op in srt: segs.append([a, op[0]]); a = op[1]
 		segs.append([a, c.x + length * 0.5])
+		var zw := zn - 0.02          # стена чуть внутрь — наружная обвязка фасада не проступает в коридор
 		for sgm in segs:
 			var L2: float = sgm[1] - sgm[0]; var xm: float = (sgm[0] + sgm[1]) * 0.5
-			k.box(wl, Vector3(L2, 2.22, 0.1), Vector3(xm, y0 + 1.1, zn + 0.05)); col.call(Vector3(L2, 2.3, 0.12), Vector3(xm, y0 + 1.15, zn + 0.05))
+			col.call(Vector3(L2, 2.3, 0.12), Vector3(xm, y0 + 1.15, zw))
+			# стена с настоящими оконными проёмами: низ (до подоконника), верх (над окном), простенки; в проёме — стеклопакет, рама, подоконник
 			var nwin := int(L2 / 6.0)
-			for i in nwin:
-				var wx2: float = sgm[0] + L2 * (i + 0.5) / nwin
-				k.box(M.glass, Vector3(1.0, 0.8, 0.02), Vector3(wx2, y0 + 1.45, zn + 0.11)); k.box(M.white, Vector3(1.1, 0.05, 0.16), Vector3(wx2, y0 + 1.03, zn + 0.03))
+			var wins := []
+			for i in nwin: wins.append(sgm[0] + L2 * (i + 0.5) / nwin)
+			k.box(wl, Vector3(L2, 1.05, 0.1), Vector3(xm, y0 + 0.525, zw)); k.box(wl, Vector3(L2, 0.37, 0.1), Vector3(xm, y0 + 2.035, zw))
+			var a2: float = sgm[0]
+			for wx2 in wins:
+				var pl: float = (wx2 - 0.5) - a2
+				if pl > 0.01: k.box(wl, Vector3(pl, 0.8, 0.1), Vector3(a2 + pl * 0.5, y0 + 1.45, zw))
+				a2 = wx2 + 0.5
+				k.box(M.glass, Vector3(1.0, 0.8, 0.02), Vector3(wx2, y0 + 1.45, zw))
+				k.box(M.white, Vector3(1.0, 0.05, 0.06), Vector3(wx2, y0 + 1.07, zw)); k.box(M.white, Vector3(1.0, 0.05, 0.06), Vector3(wx2, y0 + 1.83, zw))
+				k.box(M.white, Vector3(0.04, 0.8, 0.06), Vector3(wx2, y0 + 1.45, zw))
+				k.box(M.white, Vector3(1.1, 0.03, 0.22), Vector3(wx2, y0 + 1.04, zw - 0.08))       # подоконник внутри
+				k.box(M.steel_light, Vector3(1.1, 0.02, 0.16), Vector3(wx2, y0 + 1.03, zw + 0.12))  # отлив снаружи
+			var pr: float = sgm[1] - a2
+			if pr > 0.01: k.box(wl, Vector3(pr, 0.8, 0.1), Vector3(a2 + pr * 0.5, y0 + 1.45, zw))
 		for sx in [-1.0, 1.0]:      # торцы перекладины — с проёмом выхода
 			var xe: float = c.x + sx * length * 0.5
 			for zz in [[c.z - width * 0.5, c.z - 0.65], [c.z + 0.65, c.z + width * 0.5]]:
@@ -261,7 +363,15 @@ func _camp_sh(o: Vector3) -> void:
 	# перекладина: санитарно-бытовые модули встык
 	for i in CAMP_N_BAR:
 		var x: float = o.x - half_bar + CAMP_W * 0.5 + i * CAMP_W
-		_room(BAR_ROOMS[i % BAR_ROOMS.size()], Vector3(x, _gy(x, bz), bz), PI / 2.0)       # вход из коридора с севера
+		var rm: String = BAR_ROOMS[i % BAR_ROOMS.size()]
+		_room(rm, Vector3(x, _gy(x, bz), bz), PI / 2.0)       # вход из коридора с севера
+		var bxf := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(x, _gy(x, bz), bz))
+		match rm:
+			"room_wc_m": _door_sign(bxf, "Туалет", ["мужской"], "m")
+			"room_wc_f": _door_sign(bxf, "Туалет", ["женский"], "f")
+			"room_shower_m": _door_sign(bxf, "Душевая", ["мужская", "06:00–23:00"], "m")
+			"room_shower_f": _door_sign(bxf, "Душевая", ["женская", "06:00–23:00"], "f")
+			"room_laundry": _door_sign(bxf, "Прачечная", ["стирка и сушка", "08:00–22:00"], "laundry")
 	var wing_x := [o.x - CAMP_WING_DX, o.x, o.x + CAMP_WING_DX]
 	var bar_open := []
 	for wx in wing_x: bar_open.append([wx - CAMP_W * 0.5, wx + CAMP_W * 0.5])
@@ -286,6 +396,9 @@ func _camp_sh(o: Vector3) -> void:
 				var rxf := Transform3D(Basis(Vector3.UP, PI if sx < 0.0 else 0.0), Vector3(rx, _gy(rx, z), z))
 				_room("room_living", rxf.origin, PI if sx < 0.0 else 0.0)        # дверь — в коридор крыла, окно — наружу
 				_room_plate(rxf, (wi + 1) * 100 + i * 2 + (1 if sx < 0.0 else 2), residents)
+				if i % 2 == 0:   # в коридоре — небольшая картина по другую сторону двери от таблички
+					_painting(rxf * Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(-MOD_L * 0.5 - 0.012, 1.55, -0.8)), 0.55)
+				_painting(rxf * Transform3D(Basis(Vector3.UP, PI), Vector3(1.5, 0.36 + 1.55, 1.126)), 0.6)   # в комнате — над тумбочкой
 				var ex: float = wx + sx * (off + MOD_L * 0.5 + 0.03)
 				k.box(M.white, Vector3(0.28, 0.45, 0.7), Vector3(ex + sx * 0.16, y0 + 2.25, z + 0.55))      # наружный блок кондиционера
 		_corridor(Vector3(wx, y0, cz1 + wl * 0.5), wl, CAMP_W, true, [])
@@ -296,6 +409,7 @@ func _camp_sh(o: Vector3) -> void:
 			for sx in [-1.0, 1.0]: k.box(trim, Vector3(0.06, MOD_H, 0.1), Vector3(wx + sx * (off + MOD_L * 0.5 + 0.03), y0 + MOD_H * 0.5, cz1 + i * CAMP_W))
 		_exit(k, Vector3(wx, y0, cz1 + wl), Vector3(0, 0, 1), "ВЫХОД · Жилое крыло %d" % (wi + 1))
 	k.build(self); _flush_mm(); _flush_rooms()
+	_camp_decor_inside(o, y0, half_bar, cz0, cz1, wing_x, CAMP_N_WING * CAMP_W)
 	var lw := kl.build(self, false); lw.add_to_group("night_lights")   # свет в окнах включается в тёмное время
 	# дорожка вдоль перекладины и освещение
 	var kk := Kit.new()

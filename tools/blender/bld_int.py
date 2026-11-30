@@ -538,3 +538,73 @@ def abk_interior(G, C, P):
     G.e("int_stair_landing", P["concrete"], -2.45, 2.45, 1.75, 1.9, 3.5, 5.85); G.e("int_floor", P["int_granite"], -2.45, 2.45, 1.9, 1.912, 3.5, 5.85)
     stairs(G, (1.8, 1.9, 3.5), (0, -1), 1.1, 1.5, 9, m=P["steel"], name="stairs_int", rails=(0, 1), rm=P["stainless"])
     railing(G, [(-2.4, Y2, 1.32), (1.2, Y2, 1.32)], 1.0, P["stainless"], name="rails_stairwell", post=1.0, mid=2)
+
+
+def dispatch_interior(G, C, P):
+    """Диспетчерская. 1-й этаж: вход и комната отдыха диспетчеров (кухонный уголок, диван, стол), радиорубка с серверной
+    стойкой и ИБП, санузел. Операторский зал: отделка, кресла операторов, клавиатуры и рации на пульте, большой экран схемы
+    карьера, принтер, метеостанция, кулер, часы, растение."""
+    Y = 0.3; YC = 3.18
+    for (ax, c, sg, a0, a1) in (('x', -3.35, -1, -3.85, 3.85), ('x', 3.35, 1, -3.85, 3.85), ('z', -3.85, -1, -3.35, 3.35), ('z', 3.85, 1, -3.35, 3.35)):
+        G.wall("int_lining", P["int_plaster_paint"], ax, c, -sg, 0.01, a0, a1, Y, YC)
+    # перегородки: x = 0,6 (с двумя дверями), z = 0,4 (между радиорубкой и санузлом)
+    partition(G, P, 'z', 0.6, -3.35, 3.35, Y, YC, doors=[(-2.1, -1.2), (1.7, 2.55)])
+    G.wall("int_partition", P["int_plaster_paint"], 'x', 0.45, 1, 0.1, 0.65, 3.85, Y, YC)
+    room_shell(G, P, -3.85, 0.55, -3.35, 3.35, Y, YC, P["int_lino"], light_step=2.5)
+    room_shell(G, P, 0.65, 3.85, -3.35, 0.35, Y, YC, P["int_concrete_paint"], ceil="flat", light_step=3.0)
+    room_shell(G, P, 0.65, 3.85, 0.45, 3.35, Y, YC, P["int_tile_floor"], ceil="flat", light_step=3.0)
+    # комната отдыха
+    sofa(G, P, (-3.3, Y, 0.6), -PI / 2, w=1.8)
+    table(G, P, (-1.6, Y, 1.3), 0.0, w=1.1, d=0.7)
+    for sx in (-1, 1): chair(G, P, (-1.6 + sx * 0.75, Y, 1.3), sx * PI / 2)
+    G.e("furn_counter", P["white"], -1.5, 0.5, Y, Y + 0.88, 2.7, 3.33, 0.006); G.e("furn_counter_top", P["int_granite"], -1.52, 0.52, Y + 0.88, Y + 0.92, 2.67, 3.34, 0.006)
+    bx(G, "furn_microwave", P["black"], _f((-1.0, Y + 0.92, 3.0), PI), PI, (0.48, 0.28, 0.36), (0, 0.14, 0), bv=0.015)
+    cy(G, "furn_kettle", P["white"], _f((-0.3, Y + 0.92, 3.0), 0), (0, 0, 0), (0, 0.22, 0), 0.08, 28, r2=0.07)
+    bx(G, "furn_fridge", P["white"], _f((0.15, Y, 2.95), PI), PI, (0.6, 1.8, 0.62), (0, 0.9, 0), bv=0.03)
+    for i in range(4): cy(G, "furn_coat_hook", P["stainless"], _f((-3.83, Y, -2.2 + i * 0.25), 0), (0, 1.7, 0), (0.07, 1.75, 0), 0.008, 10)
+    plant(G, P, (-3.5, Y, -1.0))
+    # радиорубка: серверная стойка, базовая радиостанция, ИБП, стол с журналом связи
+    for k in range(2):
+        x = 1.2 + k * 0.75
+        bx(G, "furn_server_rack", P["black"], _f((x, Y, -3.0), PI), PI, (0.6, 2.0, 0.8), (0, 1.0, 0), bv=0.008)
+        for i in range(10):
+            cy(G, "furn_el_led", (P["lcd"], P["lamp_amber"])[i % 2], _f((x, Y, -2.6), 0), (-0.2 + (i % 5) * 0.1, 0.6 + (i // 5) * 0.8, 0), (-0.2 + (i % 5) * 0.1, 0.6 + (i // 5) * 0.8, -0.01), 0.01, 12)
+    desk(G, P, (2.9, Y, -0.6), PI / 2, w=1.2, pc=True)
+    office_chair(G, P, (2.25, Y, -0.6), PI / 2)
+    bx(G, "furn_radio_base", P["black"], _f((3.4, Y + 0.75, -1.0), -PI / 2), -PI / 2, (0.35, 0.12, 0.25), (0, 0.06, 0), bv=0.015)
+    cy(G, "furn_radio_mic", P["black"], _f((3.2, Y + 0.75, -1.15), 0), (0, 0, 0), (0, 0.18, 0), 0.012, 12)
+    bx(G, "furn_ups", P["black"], _f((3.4, Y, -2.9), -PI / 2), -PI / 2, (0.45, 0.7, 0.6), (0, 0.35, 0), bv=0.01)
+    # санузел
+    toilet(G, P, (3.3, Y, 2.9), PI / 2 + PI / 2 * 0)
+    washbasin(G, P, (1.1, Y, 3.05), 0.0)
+    G.wall("int_lining", P["int_tile_wall"], 'x', 3.33, -1, 0.012, 0.65, 3.85, Y, Y + 2.0)
+    # ---------------- операторский зал (пол 3,43)
+    YH = 3.43
+    for (ax, c, sg, a0, a1, ops) in (('x', -3.08, -1, -3.58, 3.58, []), ('x', 3.08, 1, -3.58, 3.58, [(1.95, 2.95, YH, 4.2)]), ('z', -3.58, -1, -3.08, 3.08, []), ('z', 3.58, 1, -3.08, 3.08, [])):
+        G.wall("int_lining", P["int_plaster_paint"], ax, c, -sg, 0.01, a0, a1, YH, 4.2, ops)
+    for x in (-1.2, 1.2):
+        office_chair(G, P, (x, YH, -1.55), PI)
+    for x in (-2.2, -1.1, 0.0, 1.1, 2.2):
+        bx(G, "furn_keyboard", P["black"], _f((x, YH + 0.72, -2.3), 0), 0, (0.44, 0.018, 0.14), (0, 0.009, 0), bv=0.004)
+    for i in range(4):
+        x = -2.6 + i * 0.18
+        bx(G, "furn_radio_charger", P["black"], _f((x, YH + 0.75, -2.75), 0), 0, (0.1, 0.05, 0.1), (0, 0.025, 0), bv=0.01)
+        bx(G, "furn_radio", P["black"], _f((x, YH + 0.8, -2.75), 0), 0, (0.06, 0.17, 0.04), (0, 0.085, 0), bv=0.012)
+        cy(G, "furn_radio_antenna", P["black"], _f((x + 0.02, YH + 0.97, -2.75), 0), (0, 0, 0), (0, 0.1, 0), 0.006, 10)
+    bx(G, "furn_phone", P["black"], _f((2.7, YH + 0.75, -2.5), 0), 0, (0.18, 0.06, 0.2), (0, 0.03, 0), bv=0.02)
+    # большой экран схемы карьера на стойке у правой стены
+    f = _f((3.2, YH, 0.3), -PI / 2)
+    bx(G, "furn_bigscreen", P["black"], f, -PI / 2, (1.9, 1.1, 0.06), (0, 1.75, 0), bv=0.012)
+    bx(G, "furn_bigscreen_img", P["lcd"], f, -PI / 2, (1.82, 1.02, 0.004), (0, 1.75, -0.032), bv=0.0)
+    for (lx, ly, w) in ((-0.5, 1.9, 0.6), (0.2, 1.6, 0.8), (0.5, 2.0, 0.3)):
+        bx(G, "furn_bigscreen_route", P["yellow"], f, -PI / 2, (w, 0.02, 0.002), (lx, ly, -0.035), bv=0.0, rot=(0, 0, 0.4))
+    cy(G, "furn_bigscreen_stand", P["steel"], f, (0, 0, 0.1), (0, 1.2, 0.1), 0.04, 20)
+    bx(G, "furn_bigscreen_stand", P["steel"], f, -PI / 2, (0.7, 0.03, 0.5), (0, 0.015, 0.1), bv=0.01)
+    bx(G, "furn_printer", P["white"], _f((-1.5, YH + 0.75, 2.7), PI), PI, (0.45, 0.3, 0.4), (0, 0.15, 0), bv=0.02)
+    table(G, P, (-1.5, YH, 2.7), 0.0, w=0.9, d=0.55)
+    bx(G, "furn_weather", P["white"], _f((-3.55, YH, -0.5), -PI / 2 * -1), PI / 2, (0.3, 0.2, 0.04), (0, 1.6, 0), bv=0.01)
+    bx(G, "furn_weather_lcd", P["lcd"], _f((-3.53, YH, -0.5), PI / 2), PI / 2, (0.26, 0.15, 0.004), (0, 1.6, 0), bv=0.0)
+    G.e("hall_cooler", P["white"], 0.4, 0.75, YH, YH + 1.0, 2.7, 3.05, 0.02)
+    cy(G, "hall_cooler_bottle", P["poly"], _f((0.575, YH + 1.0, 2.875), 0), (0, 0, 0), (0, 0.45, 0), 0.14, 28)
+    plant(G, P, (3.2, YH, 2.7))
+    wall_clock(G, P, (-0.5, YH - 0.55, 3.07), 0.0)

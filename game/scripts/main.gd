@@ -66,10 +66,29 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if not (ev is InputEventKey and ev.pressed and not ev.echo): return
 	if ev.keycode == KEY_F: toggle_fp()
 	elif ev.keycode == KEY_ESCAPE and fp != null: toggle_fp()
+## Столкновения для сооружений, построенных кодом (РМУ, склад, АЗС, мойка, КПП, городок, благоустройство): создаются один раз
+## при первом входе в вид от первого лица, слой 2 — сталкивается только человек (технику не задевают, её маршруты не меняются)
+var _fp_cols_done := false
+func _fp_collisions() -> void:
+	if _fp_cols_done: return
+	_fp_cols_done = true
+	var t0 := Time.get_ticks_msec(); var n := 0
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		if not mi.has_meta("kit") or mi.mesh == null or mi.mesh.get_surface_count() == 0: continue
+		var skip := false; var p: Node = mi.get_parent()
+		while p != null and p != self:
+			if p is VehicleBody3D or p is AuxVehicle or p is Warehouse.Worker or p is PlayerFP or p is RigidBody3D: skip = true; break
+			p = p.get_parent()
+		if skip: continue
+		var sb := StaticBody3D.new(); sb.collision_layer = 2; sb.collision_mask = 0
+		var cs := CollisionShape3D.new(); cs.shape = mi.mesh.create_trimesh_shape(); sb.add_child(cs)
+		mi.add_child(sb); n += 1
+	print("FP: столкновения сооружений — %d сеток за %d мс" % [n, Time.get_ticks_msec() - t0])
 func toggle_fp(at := Vector3.INF, heading := INF) -> void:
 	if fp == null:
 		var p: Vector3 = rig._smooth_target if at == Vector3.INF else at
 		p.y = terrain.height_at(p.x, p.z) + 0.6          # сверху — опускается на пол здания или грунт
+		_fp_collisions()
 		fp = PlayerFP.new(); fp.name = "PlayerFP"; add_child(fp)
 		fp.enter(p, rig.yaw if heading == INF else heading)
 		rig.set_process(false); rig.set_process_unhandled_input(false)

@@ -48,7 +48,7 @@ func _label(text: String, pos: Vector3, size := 0.5, col := Color.WHITE, parent:
 func _build_shed() -> void:
 	var k := Kit.new(); var o := origin
 	var W := 32.0; var D := 16.0; var H := 7.0
-	k.box(M.grey, Vector3(W + 1, 0.2, D + 1), o + Vector3(0, 0.1, 0))                       # бетонный пол
+	k.box(TexLib.mat("concrete_shop"), Vector3(W + 1, 0.2, D + 1), o + Vector3(0, 0.1, 0))   # бетонный пол (фототекстура)
 	for x in range(-16, 17, 8):
 		for z in [-8.0, 8.0]: k.box(M.steel, Vector3(0.3, H, 0.3), o + Vector3(x, H / 2, z))  # колонны
 	k.box(M.grey, Vector3(W, H, 0.12), o + Vector3(0, H / 2, D / 2))                      # задняя стена
@@ -105,7 +105,7 @@ func _mm(it: Dictionary, small: bool) -> MultiMeshInstance3D:
 ## Бокс РМУ: стеллаж склада РМУ (выданные комплекты), пост ТО
 func _build_rmu() -> void:
 	var k := Kit.new(); var o := _gy(Vector3(140, 0, 98))
-	k.box(M.grey, Vector3(26, 0.2, 18), o + Vector3(0, 0.1, 0))
+	k.box(TexLib.mat("concrete_shop"), Vector3(26, 0.2, 18), o + Vector3(0, 0.1, 0))       # пол бокса РМУ (фототекстура)
 	for x in range(-12, 13, 6):
 		for z in [-8.5, 8.5]: k.box(M.steel, Vector3(0.35, 10, 0.35), o + Vector3(x, 5, z))
 	k.box(M.grey, Vector3(26, 10, 0.12), o + Vector3(0, 5, 9)); for sx in [-1, 1]: k.box(M.grey, Vector3(0.12, 10, 18), o + Vector3(sx * 13, 5, 0))

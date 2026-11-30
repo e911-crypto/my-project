@@ -31,6 +31,13 @@ REG = {
     "room_shower_m": ("bld_camp", "room_shower_m", [("", (0, 1.4, 0), (-6.5, 2.4, -1.5)), ("_in", (1.5, 1.2, 0), (-2.6, 1.75, 0.3))]),
     "room_shower_f": ("bld_camp", "room_shower_f", [("", (0, 1.4, 0), (-6.5, 2.4, -1.5)), ("_in", (1.5, 1.2, 0), (-2.6, 1.75, 0.3))]),
     "room_laundry": ("bld_camp", "room_laundry_fn", [("", (0, 1.4, 0), (-6.5, 2.4, -1.5)), ("_in", (1.5, 1.2, 0), (-2.6, 1.75, 0.3))]),
+    "deco_ficus": ("bld_camp", "deco_ficus", [("", (0, 0.9, 0), (2.2, 1.5, -2.6))]),
+    "deco_plant_stand": ("bld_camp", "deco_plant_stand", [("", (0, 0.9, 0), (2.2, 1.5, -2.6))]),
+    "deco_bench": ("bld_camp", "deco_bench", [("", (0, 0.9, 0), (2.2, 1.5, -2.6))]),
+    "deco_board": ("bld_camp", "deco_board", [("", (0, 0.9, 0), (2.2, 1.5, -2.6))]),
+    "deco_cooler": ("bld_camp", "deco_cooler", [("", (0, 0.9, 0), (2.2, 1.5, -2.6))]),
+    "deco_shoerack": ("bld_camp", "deco_shoerack", [("", (0, 0.9, 0), (2.2, 1.5, -2.6))]),
+    "deco_frame": ("bld_camp", "deco_frame", [("", (0, 0.9, 0), (2.2, 1.5, -2.6))]),
 }
 
 def export_doors(name):
