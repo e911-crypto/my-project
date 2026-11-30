@@ -9,6 +9,7 @@ uniform vec3 hair_color : source_color = vec3(0.2, 0.14, 0.07);
 uniform float rough = 0.5;
 global uniform vec3 wind_vec;
 instance uniform vec3 sway = vec3(0.0);
+instance uniform vec3 sway_v = vec3(0.0);     // скорость отклонения: у каждой пряди своё запаздывание
 instance uniform float wind_k = 1.0;
 instance uniform float phase = 0.0;
 
@@ -30,7 +31,8 @@ void vertex() {
 	flutter += side * sin(anim_time * (3.0 + 2.5 * rnd) * fq - tt * 7.0 + ph) * 0.0045 * ws * (0.4 + rnd);
 	flutter += vec3(0.0, 1.0, 0.0) * sin(anim_time * (2.2 + 1.5 * rnd) - tt * 5.0 + ph * 0.7) * 0.0012 * ws;
 	// инерция головы — тоже у каждой пряди по-своему (тяжёлые/лёгкие пряди)
-	vec3 d = (sway * (0.7 + 0.6 * rnd) + flutter) * w;
+	// и своё запаздывание (x(t − τ) ≈ x − v·τ, τ = 15…75 мс): при толчке, в полёте и при приземлении пряди расходятся
+	vec3 d = (sway * (0.7 + 0.6 * rnd) - sway_v * (0.015 + 0.06 * rnd) + flutter) * w;
 	float dl = length(d); if (dl > 0.14 * w + 0.0001) d *= (0.14 * w) / dl;
 	d.z = max(d.z, -0.05 * w);
 	if (VERTEX.z > 0.02) d.x = mix(d.x, d.x * 0.3, smoothstep(0.02, 0.08, VERTEX.z) * step(0.0, -d.x * sign(VERTEX.x)));

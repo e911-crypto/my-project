@@ -377,6 +377,7 @@ class Worker extends Node3D:
 		var cam_ := get_viewport().get_camera_3d()
 		var near := cam_ != null and global_position.distance_squared_to(cam_.global_position) < 1600.0     # ближе 40 м
 		var gp := global_position
+		if skel != null and bi.has("pelvis"): gp = skel.global_transform * skel.get_bone_global_pose(bi["pelvis"]).origin   # таз: присед, толчок, приземление
 		if not _dyn_init: _p_prev = gp; _v_prev = Vector3.ZERO; _dyn_init = true
 		var vel := (gp - _p_prev) / dt; var acc := (vel - _v_prev) / dt
 		_p_prev = gp; _v_prev = _v_prev.lerp(vel, minf(1.0, dt * 12.0))
@@ -400,7 +401,8 @@ class Worker extends Node3D:
 			_hr_vel += (-_hr_off * w1 * w1 - _hr_vel * 2.0 * 0.22 * w1 - ha * 2.5) * dt      # отклик на движение головы ×2,5
 			_hr_off = (_hr_off + _hr_vel * dt).limit_length(0.12)
 			var loc: Vector3 = head_node.global_transform.basis.orthonormalized().inverse() * _hr_off
-			for h: MeshInstance3D in hair_mi: h.set_instance_shader_parameter("sway", loc)
+			var locv: Vector3 = head_node.global_transform.basis.orthonormalized().inverse() * _hr_vel
+			for h: MeshInstance3D in hair_mi: h.set_instance_shader_parameter("sway", loc); h.set_instance_shader_parameter("sway_v", locv)
 		# мягкие ткани: пружины на ускорение родительской кости (шаг, остановка, поворот); дальше 40 м — в покое
 		for sb in soft:
 			if not near:
@@ -463,8 +465,9 @@ class Worker extends Node3D:
 				m.metallic = 0.0; m.metallic_specular = 0.35; m.roughness = 0.85; m.albedo_texture = null
 				m.vertex_color_use_as_albedo = false     # цвет вершин в теле — параметры ткани для шейдера, а не окраска
 				if nm == "m_boot":                                     # кожа ботинка: зернистая (бугорки ≈ 2 мм), как у образца
-					PBR.dress(m, "pebbled_leather", 0.06, false, 0.9)
+					PBR.dress(m, "pebbled_leather", 0.06, false, 0.45)
 					m.uv1_triplanar = false; m.uv1_scale = Vector3(18.0, 18.0, 1.0)
+					m.roughness_texture = null; m.roughness = 0.62; m.metallic_specular = 0.4          # зерно матовое, без «блёсток»
 				match nm:
 					"m_main": m.albedo_color = (Color(0.09, 0.40, 0.29) if kind == "itr" else (Color(0.11, 0.17, 0.42) if kind == "work" else vest))
 					"m_zone": m.albedo_color = (Color(1.0, 0.80, 0.04) if kind == "itr" else (Color(0.97, 0.48, 0.12) if kind == "work" else vest))
@@ -843,39 +846,49 @@ class Worker extends Node3D:
 		skel.set_bone_pose_position(pi3, skel.get_bone_rest(pi3).origin)
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_face_anim(dt)
-	## Отладочный прыжок (--lineuppose=jump): присед с отведением рук назад → толчок с махом рук вверх → полёт →
-	## приземление с амортизацией в коленях → возврат в стойку; цикл 1,6 с. Стопы при приседе остаются на месте
-	## (таз опускается и уходит назад по длинам бедра и голени); корень фигуры летит по параболе (g = 9,81 м/с²).
+	## Отладочный прыжок (--lineuppose=jump): присед с отведением рук назад → толчок с махом рук вверх и подъёмом на носки →
+	## полёт → касание носками → амортизация в коленях → стойка; цикл 1,6 с. Углы сгибов — относительно родительской кости
+	## (поворот в _wr накапливается по цепочке): голень от вертикали = бедро + колено, стопа держится ровно на опоре.
+	## Пока стопы на земле, таз опускается и уходит назад ровно на величину сгиба ног (длины бедра, голени, стопы — по скелету);
+	## в полёте корень фигуры летит по параболе (g = 9,81 м/с², 0,45 с — прыжок на 25 см).
 	var _jt := 0.0
 	var _jbase := INF
+	# [время, бедро (− вперёд), колено (+ сгиб), носок (+ вниз), спина (+ наклон), плечо (+ назад, − вверх), локоть (− сгиб)]
+	const JUMP_K := [[0.00, 0.00, 0.04, 0.00, 0.02, 0.00, -0.10], [0.30, -0.95, 1.45, 0.00, 0.50, 0.75, -0.15],
+		[0.48, 0.05, 0.03, 0.50, 0.05, -2.30, -0.25], [0.70, -0.35, 0.55, 0.30, 0.05, -2.00, -0.30],
+		[0.93, -0.10, 0.15, 0.45, 0.05, -0.90, -0.35], [1.08, -0.75, 1.15, 0.00, 0.35, -0.35, -0.50],
+		[1.40, 0.00, 0.04, 0.00, 0.02, 0.00, -0.10], [1.60, 0.00, 0.04, 0.00, 0.02, 0.00, -0.10]]
+	func _jump_key(u: float) -> Array:
+		var a: Array = JUMP_K[0]; var b: Array = JUMP_K[1]
+		for i in range(JUMP_K.size() - 1):
+			if u >= float(JUMP_K[i][0]) and u <= float(JUMP_K[i + 1][0]): a = JUMP_K[i]; b = JUMP_K[i + 1]; break
+		var f := (u - float(a[0])) / maxf(0.001, float(b[0]) - float(a[0])); f = f * f * (3.0 - 2.0 * f)
+		var r := []
+		for j in range(1, 7): r.append(lerpf(float(a[j]), float(b[j]), f))
+		return r
+	## смещение таза при опоре на стопы: x — по высоте (сгиб ног вниз, подъём на носки вверх), y — назад
+	func _jump_pelvis(q: Array) -> Vector2:
+		var Lt: float = skel.get_bone_rest(bi["shin.L"]).origin.length(); var Ls: float = skel.get_bone_rest(bi["foot.L"]).origin.length()
+		var Lf: float = skel.get_bone_rest(bi["toe.L"]).origin.length()
+		var th: float = q[0]; var sa: float = float(q[0]) + float(q[1])        # бедро и голень от вертикали
+		return Vector2(-((Lt + Ls) - (Lt * cos(th) + Ls * cos(sa))) + Lf * sin(maxf(0.0, float(q[2]))), Lt * sin(-th) - Ls * sin(sa))
 	func _pose_jump(dt: float) -> void:
 		_jt = fmod(_jt + dt, 1.6)
-		if _jbase == INF: _jbase = position.y
+		if _jbase == INF: _jbase = on_ground(position).y                  # на покрытии площадки, а не на рельефе под ним
 		var u := _jt
-		# ключевые позы: [время, бедро, голень, стопа, спина, плечо (рука), предплечье]
-		var K := [[0.00, 0.00, 0.04, 0.00, 0.02, 0.00, -0.10], [0.30, -0.80, 1.40, -0.40, 0.45, 0.70, -0.25],
-			[0.48, 0.05, 0.03, 0.45, 0.05, -2.10, -0.20], [0.70, -0.30, 0.45, 0.20, 0.05, -1.50, -0.30],
-			[0.93, -0.10, 0.12, 0.25, 0.05, -0.80, -0.30], [1.05, -0.65, 1.05, -0.30, 0.30, -0.10, -0.40],
-			[1.40, 0.00, 0.04, 0.00, 0.02, 0.00, -0.10], [1.60, 0.00, 0.04, 0.00, 0.02, 0.00, -0.10]]
-		var a: Array = K[0]; var b: Array = K[1]
-		for i in range(K.size() - 1):
-			if u >= float(K[i][0]) and u <= float(K[i + 1][0]): a = K[i]; b = K[i + 1]; break
-		var f := (u - float(a[0])) / maxf(0.001, float(b[0]) - float(a[0])); f = f * f * (3.0 - 2.0 * f)
-		var th := lerpf(a[1], b[1], f); var sh := lerpf(a[2], b[2], f); var ft := lerpf(a[3], b[3], f)
-		var sp := lerpf(a[4], b[4], f); var ua := lerpf(a[5], b[5], f); var fa := lerpf(a[6], b[6], f)
+		var q := _jump_key(u)
+		var th: float = q[0]; var kn: float = q[1]; var pf: float = q[2]; var sp: float = q[3]; var ua: float = q[4]; var fa: float = q[5]
 		for sd in ["L", "R"]:
-			_wr("thigh." + sd, _e(th)); _wr("shin." + sd, _e(th + sh)); _wr("foot." + sd, _e(ft))
+			_wr("thigh." + sd, _e(th)); _wr("shin." + sd, _e(kn)); _wr("foot." + sd, _e(-(th + kn) + pf))
 			var sg := 1.0 if sd == "L" else -1.0
-			_wr("upperarm." + sd, _e(ua, 0.0, sg * 0.12)); _wr("forearm." + sd, _e(ua + fa)); _wr("hand." + sd, _e(ua + fa))
+			_wr("upperarm." + sd, _e(ua, 0.0, sg * 0.12)); _wr("forearm." + sd, _e(fa)); _wr("hand." + sd, _e(fa * 0.3))
 			_fingers_to(sd, 0.35, dt)
 		_wr("pelvis", _e()); _wr("spine", _e(sp * 0.5)); _wr("chest", _e(sp * 0.5)); _wr("neck", _e(-sp * 0.3)); _wr("head", _e(-sp * 0.3))
-		# стопы на месте: таз ниже и назад на величину сгиба ног (длины бедра и голени — по скелету)
-		var Lt: float = skel.get_bone_rest(bi["shin.L"]).origin.length(); var Ls: float = skel.get_bone_rest(bi["foot.L"]).origin.length()
-		var drop := (Lt + Ls) - (Lt * cos(-th) + Ls * cos(sh))
-		var back := Lt * sin(-th) - Ls * sin(sh)
-		var pi_: int = bi["pelvis"]
 		var air := u > 0.48 and u < 0.93
-		skel.set_bone_pose_position(pi_, skel.get_bone_rest(pi_).origin + Vector3(0.0, -drop if not air else -drop * 0.3, -back if not air else 0.0))
+		var off := _jump_pelvis(q)
+		if air: off = _jump_pelvis(_jump_key(0.48)).lerp(_jump_pelvis(_jump_key(0.93)), (u - 0.48) / 0.45)   # в полёте ноги свободны
+		var pi_: int = bi["pelvis"]
+		skel.set_bone_pose_position(pi_, skel.get_bone_rest(pi_).origin + Vector3(0.0, off.x, -off.y))
 		var tf := u - 0.48; var T_f := 0.45; var v0 := 9.81 * T_f * 0.5
 		position.y = _jbase + (v0 * tf - 0.5 * 9.81 * tf * tf if air else 0.0)
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
