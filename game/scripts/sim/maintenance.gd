@@ -145,6 +145,8 @@ func _start_cycle(u: Dictionary, e: Dictionary, id: String) -> void:
 	# требование кладовщику + резерв
 	var trows := []
 	for it in need:
+		if str(G.world.args.get("shortage", "")) == str(c.board) and need.find(it) == 0:      # отладка (--shortage=номер): первой позиции нет на складе
+			G.inv.write_off(it.key, G.inv.home(it.key), G.inv.available(it.key), "проверка нехватки")
 		var r := G.inv.reserve(it.key, it.qty)
 		it.reserved = r
 		if r + 1e-6 < it.qty: c.short[it.key] = it.qty - r
@@ -371,8 +373,9 @@ func _put_waste(cat: String, q: float, c: Dictionary) -> void:
 	G.docs.add_row(j, [G.format_time(), "%s №%s" % [c.to_name, c.board], w.title, "%s %s" % [_fmt(q), w.unit], "%d%%" % int(w.cur / w.cap * 100.0)])
 	var jt: Dictionary = G.docs.journal("waste_transfer_tmp", "waste_journal", {"columns": ["Время", "Отход", "Кол-во", "Место хранения"]})
 	G.docs.add_row(jt, [G.format_time(), w.title, "%s %s" % [_fmt(q), w.unit], "Площадка отходов РМУ"])
-	if w.cur >= w.cap * 0.9 and not _pickup.has(cat):
-		_pickup[cat] = G.minutes + 1440.0
+	var rare: bool = G.world.args.has("rare")      # отладка: вывоз отходов заказывается сразу и приезжает через час
+	if w.cur >= w.cap * (0.0 if rare else 0.9) and not _pickup.has(cat):
+		_pickup[cat] = G.minutes + (60.0 if rare else 1440.0)
 		G.add_log("Экология", "%s заполнен на %d%% — заявка на вывоз специализированной организацией" % [w.title, int(w.cur / w.cap * 100.0)], "warn")
 	_update_waste_vis()
 
@@ -391,6 +394,13 @@ func _update_waste_vis() -> void:
 		wh.update_waste(cat, w.cur / w.cap, "%s / %s %s" % [_fmt(w.cur), _fmt(w.cap), w.unit])
 
 ## Корректировка норматива уполномоченным сотрудником — с сохранением истории
+## Отладка (--normchange): корректировка первой позиции норматива — проверка оформления документа
+func debug_norm() -> void:
+	for m in norms:
+		for f in norms[m].filters:
+			for code in f.perTO:
+				adjust_norm(m, f.catNo, code, float(f.perTO[code]) + 1.0, "по результатам анализа фактического расхода (проверочная корректировка)"); return
+
 func adjust_norm(model: String, cat_no: String, to_code: String, new_qty: float, reason: String) -> void:
 	for f in norms[model].filters:
 		if f.catNo == cat_no:

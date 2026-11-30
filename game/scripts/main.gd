@@ -148,6 +148,12 @@ func _ready() -> void:
 	if args.has("ore"): mining.set_deferred("ore_t", float(args.ore))   # отладка: накопленная добыча руды (уровень предприятия)
 	if args.has("invest"):
 		for inv_id in str(args.invest).split(","): development.call_deferred("buy", inv_id)   # отладка: покупка позиции каталога
+	if args.has("normchange"): maintenance.call_deferred("debug_norm")
+	if args.has("faultnote"):   # отладка: водитель сообщает о первых признаках неисправности (запись о замечании)
+		for fv in vehicles:
+			if fv.number == str(args.faultnote):
+				var ff: Dictionary = FaultSystem.MAIN_FAULTS[0] if fv.kind == "haul" else faults.applicable(fv)[0]
+				faults.call_deferred("_on_stage", fv, ff, faults._state(fv).w[ff.id], ff.stages[0])
 	if args.has("quick"): components.quick = float(args.quick); faults.supply_quick = float(args.quick)   # отладка: долгие сроки (поставки, капремонт) короче в N раз
 	if args.has("incident"): faults.incident_now = true
 	if args.has("wearout"): wear.call_deferred("debug_wearout")

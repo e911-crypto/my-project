@@ -178,7 +178,7 @@ func _meter_fault_act(v, drv: Dictionary) -> void:
 	G.docs.sign(a, G.staff.on_duty("Механик 2-й категории"), "Механик")
 	m.act = a.no
 	G.add_log("Механик", "№%s: неисправен счётчик моточасов, учёт по рапортам (%s)" % [v.number, a.no], "info")
-	m["replace_at"] = G.minutes + randf_range(600.0, 2400.0)   # поставка и замена: 10–40 ч
+	m["replace_at"] = G.minutes + randf_range(600.0, 2400.0) / (20.0 if G.world.args.has("rare") else 1.0)   # поставка и замена: 10–40 ч
 
 # ---------- водители техники в длительном ремонте / ожидании запчастей — на работах в РМУ ----------
 var rmu_helpers := {}   # номер машины → {person, doc, since, worker}

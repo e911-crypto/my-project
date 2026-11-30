@@ -109,7 +109,7 @@ func _complaint(p: Dictionary) -> void:
 	var slip: Dictionary = G.docs.create("payslip", {"responsible": {"name": p.name, "position": p.position}, "links": [c.no],
 		"fields": {"Работник": "%s, %s" % [p.name, p.position], "К выплате": G.fmt_money(info.net) + " ₸", "Разъяснение": (info.why if info.why != "" else "расчёт проверен, ошибок не выявлено") + "; удержания по законодательству РК (ИПН, ОПВ, ВОСМС)"}})
 	G.docs.sign(slip, G.staff.by_position("Руководитель проекта", "day"), "Разъяснил")
-	if p.get("stamina", 0.7) < 0.6 and randf() < 0.35:
+	if (p.get("stamina", 0.7) < 0.6 and randf() < 0.35) or G.world.args.has("rare"):
 		var q: Dictionary = G.docs.create("resignation", {"responsible": {"name": p.name, "position": p.position}, "links": [c.no, slip.no],
 			"text": "Прошу уволить меня по собственному желанию по окончании вахты. Причина — несогласие с размером заработной платы."})
 		G.docs.sign(q, p, "Заявитель")
