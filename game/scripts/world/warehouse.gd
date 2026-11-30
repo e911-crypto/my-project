@@ -350,7 +350,7 @@ class Worker extends Node3D:
 				skel.set_bone_pose_scale(bi["thigh." + sd], Vector3(legs, 1.0, legs))
 				var fk := 1.0 / (bw * legs); skel.set_bone_pose_scale(bi["foot." + sd], Vector3(fk, 1.0, fk))
 		var nml := Label3D.new(); nml.text = "%s\n%s" % [G.staff.short(p), p.position]; nml.pixel_size = 0.0016; nml.font_size = 48
-		nml.billboard = BaseMaterial3D.BILLBOARD_ENABLED; nml.position = Vector3(0, 2.08, 0); nml.outline_size = 8; nml.visibility_range_end = 35.0; add_child(nml)
+		nml.billboard = BaseMaterial3D.BILLBOARD_ENABLED; nml.position = Vector3(0, 2.08, 0); nml.outline_size = 8; nml.visibility_range_end = 35.0; add_child(nml); name_label = nml
 		var hf: float = float(Staff.height_cm(p)) / 186.0
 		var wf := 1.0 + (hf - 1.0) * 0.35
 		scale = Vector3(wf, hf, wf)
@@ -463,15 +463,17 @@ class Worker extends Node3D:
 		return D2
 	## Посадка за руль: seat — цели в координатах машины-родителя (таз, руль, пол, педали); всё считается по габаритам деталей модели
 	var seat := {}
+	var name_label: Label3D = null
 	var _seat_placed := false
 	func _veh_to_skel(p: Vector3) -> Vector3:
 		return skel.global_transform.affine_inverse() * (get_parent().global_transform * p)
 	func _pose_sit(dt: float) -> void:
 		t += dt
 		var bus: bool = seat.get("bus", false)
-		_wr("pelvis", _e()); _wr("spine", _e(0.04 if bus else -0.06)); _wr("chest", _e(0.02 if bus else -0.04, 0.0, sin(t * 0.7) * 0.01))
+		_wr("pelvis", _e()); _wr("spine", _e(-0.10 if bus else -0.24)); _wr("chest", _e(-0.06 if bus else -0.12, 0.0, sin(t * 0.7) * 0.01))   # спина на откинутой спинке (≈25° в легковой)
 		var pi4: int = bi["pelvis"]
 		skel.set_bone_pose_position(pi4, skel.get_bone_rest(pi4).origin)
+		if name_label != null: name_label.visible = false      # в кабине табличка с именем не нужна
 		if not _seat_placed:      # таз — точно над подушкой кресла (смещение считается один раз, дальше фигура едет вместе с машиной)
 			var pel: Vector3 = skel.global_transform * skel.get_bone_global_rest(pi4).origin
 			global_position += get_parent().global_transform * (seat.hip as Vector3) - pel
@@ -492,7 +494,7 @@ class Worker extends Node3D:
 			var Dfa := _ik2("upperarm." + sd, "forearm." + sd, "hand." + sd, _veh_to_skel(wrist), Vector3(sg * 0.8, -1.0, -0.3))
 			_wr("hand." + sd, Dfa.inverse() * Dfa * _e(0.0, 0.0, -sg * 0.25)) # кисть по оси предплечья, ладонь повёрнута к ободу
 			_fingers_to(sd, 0.85, dt)                                            # обхват обода
-		_wr("neck", _e(-0.02 if bus else 0.06)); _wr("head", _e(0.0, sin(t * 0.25) * 0.12, 0.0))   # смотрит на дорогу, изредка по сторонам
+		_wr("neck", _e(0.12 if bus else 0.22)); _wr("head", _e(0.06 if bus else 0.12, sin(t * 0.25) * 0.12, 0.0))   # голова прямо, взгляд на дорогу   # смотрит на дорогу, изредка по сторонам
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_face_anim(dt)
 	## Отладочная поза (--lineuppose=elegant): спокойная стойка с опорой на одну ногу, рука на поясе

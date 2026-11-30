@@ -158,7 +158,7 @@ static func seat_def(dir: String) -> Dictionary:
 	var cb: AABB = box.call(cush); var rb: AABB = box.call(rim); var c := cb.get_center()
 	var bus := str(cush.name).begins_with("cab_seat")
 	var up := Vector3(0, rb.size.y, rb.size.z).normalized()
-	return {"bus": bus, "hip": Vector3(c.x, cb.end.y + 0.09, c.z - 0.08), "wheel": rb.get_center(), "wheel_up": up, "wheel_r": rb.size.x * 0.5 - 0.017,
+	return {"bus": bus, "hip": Vector3(c.x, cb.end.y - (0.0 if bus else 0.03), c.z - 0.12), "wheel": rb.get_center(), "wheel_up": up, "wheel_r": rb.size.x * 0.5 - 0.017,
 		"floor": c.y - (0.49 if bus else 0.2), "pedal_z": c.z + (0.66 if bus else 0.52)}
 func _setup_driver() -> void:
 	if not (kind in SEAT_KINDS) or G.staff == null: return
@@ -166,7 +166,8 @@ func _setup_driver() -> void:
 	if sd.is_empty(): return
 	var p: Dictionary = G.staff.by_position("Водитель вахтового автобуса", "day") if kind in ["paz", "kamaz_bus"] else {}
 	if p.is_empty() or kind == "paz":
-		var pool: Array = G.staff.people.filter(func(q): return str(q.get("position", "")).find("Водитель") >= 0 or str(q.get("position", "")).find("мастер") >= 0)
+		var keys: Array = ["Водитель вахтового", "автобус"] if kind == "paz" else ["мастер", "Механик", "механик", "Начальник", "инженер", "Инженер"]   # служебными пикапами ездят ИТР
+		var pool: Array = G.staff.people.filter(func(q): return keys.any(func(k): return str(q.get("position", "")).find(k) >= 0))
 		if pool.is_empty(): return
 		p = pool[abs(hash(number)) % pool.size()]
 	var w = Warehouse.Worker.new(p, Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1))
