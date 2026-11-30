@@ -95,6 +95,19 @@ for sx in (-1, 1):   # ниши передних колёс
     cut(cab, cyl(C, "cut", 0.465, 0.6, (sx * 0.80, WY, FZ), PAINT, 'x', 40, 0.0))
 bpy.context.view_layer.objects.active = cab; cab.select_set(True)
 bpy.ops.object.shade_smooth_by_angle(angle=math.radians(32)); cab.select_set(False)
+# салон: оболочка полая (пол 0,72), окна прорезаны — внутри салон по фото «За рулём» (tools/blender/cab_int.py)
+CAB_FLR = 0.72
+cut(cab, box(C, "tmp", (2 * (W0 - 0.07), 1.98 - CAB_FLR, 2.02 - ZB - 0.06), (0, (1.98 + CAB_FLR) / 2, (ZB + 2.02) / 2 + 0.01), PAINT, bevel=0))
+cut(cab, box(C, "tmp", (2 * (W0 - 0.2), 0.5, 0.36), (0, 1.0, 2.2), PAINT, bevel=0))                 # ниша под панелью в носу
+_w, _wt, _yt, _yb, _rt, _belt = sec_params(1.0)
+_phi = math.atan2(_w - _wt, _yt - _rt - _belt); _ya, _yb2 = _belt + 0.06, _yt - _rt - 0.02
+_yc = (_ya + _yb2) / 2; _hg = (_yb2 - _ya) / math.cos(_phi); _xc = _w - (_yc - _belt) * math.tan(_phi)
+for _sx in (-1, 1):
+    for (_z0, _z1) in ((1.32, 1.90), (0.47, 0.82), (0.84, 1.16)):
+        cut(cab, box(C, "tmp", (0.3, _hg, _z1 - _z0), (_sx * _xc, _yc, (_z0 + _z1) / 2), PAINT, rot=(0, 0, _sx * _phi), bevel=0))
+cut(cab, box(C, "tmp", (1.42, 0.24, 0.62), (0, 1.66, 2.12), PAINT, rot=(1.12, 0, 0), bevel=0))         # проём лобового стекла
+from cab_int import uaz_farmer_interior
+SEAT_PT = uaz_farmer_interior(C, M, W0, CAB_FLR, BK)
 
 def side_pt(z, y, off=0.004):
     """Точка на боковине кабины (x>0) на высоте y."""
@@ -321,6 +334,12 @@ print("EXPORT OK", GAME)
 if os.environ.get("PREVIEW", "1") == "1":
     for o in Wc.objects: o.hide_render = True
     s = int(os.environ.get("PREVIEW_SAMPLES", "24"))
+    ld = bpy.data.lights.new("cablight", 'POINT'); ld.energy = 60.0; lo_ = bpy.data.objects.new("cablight", ld); lo_.location = B(0.0, 1.8, 1.2)
+    bpy.context.scene.collection.objects.link(lo_)
+    preview(os.path.join(OUT, "uaz_cab_dash.png"), (0.0, 1.25, 2.05), (0.15, 1.75, 0.95), samples=s)        # как фото 2 «За рулём»
+    preview(os.path.join(OUT, "uaz_cab_rear.png"), (0.0, 1.0, 0.4), (0.3, 1.75, 1.75), samples=s)          # задний ряд
+    bpy.data.objects.remove(lo_, do_unlink=True)
+    if os.environ.get("CABONLY"): sys.exit(0)
     preview(os.path.join(OUT, "uaz_front_left.png"), (0, 1.0, 0.2), (5.6, 2.4, 6.4), samples=s)
     preview(os.path.join(OUT, "uaz_rear_left.png"), (0, 1.0, -0.6), (5.0, 2.6, -6.5), samples=s)
     preview(os.path.join(OUT, "uaz_front_right.png"), (0, 1.0, 0.8), (-4.8, 1.6, 6.5), samples=s)

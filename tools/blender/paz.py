@@ -254,17 +254,12 @@ for (z0, z1) in (DF,):
         box(C, "body_step_wall", (0.6, 0.56, 0.024), (-0.935, 0.64, zz), DASH, bevel=0.003)
 # место водителя: панель, руль, сиденье, перегородка, кожух двигателя
 profile(C, "cab_dashboard", [(2.98, 0.95), (3.39, 0.95), (3.39, 1.13), (3.27, 1.30), (2.98, 1.30)], 1.86, 0.05, DASH, bevel=0.02)
-box(C, "cab_instrument_hood", (0.6, 0.12, 0.2), (0.72, 1.35, 3.08), DASH, bevel=0.03)
-for dx in (-0.12, 0.12):
-    cyl(C, "cab_gauge", 0.06, 0.01, (0.72 + dx, 1.32, 2.975), M["white"], 'z', 16, 0.0)
 end = steering(C, (0.72, 1.62, 2.94), 0.6, DASH, column_len=0.42)
 driver_seat(C, 0.72, FLOOR, 2.55, SEAT, ST)
 box(C, "cab_partition", (0.78, 0.95, 0.03), (0.81, FLOOR + 0.475, 2.22), DASH, bevel=0.01)
-box(C, "cab_engine_cover", (0.68, 0.42, 0.72), (0.06, FLOOR + 0.21, 2.62), DASH, bevel=0.07, seg=3)
-tube(C, "cab_gear_lever", [(0.3, FLOOR + 0.42, 2.7), (0.33, FLOOR + 0.75, 2.62)], 0.012, BK, seg=6)
-sphere(C, "cab_gear_knob", 0.03, (0.33, FLOOR + 0.77, 2.62), BK)
-for (dx, ln) in ((0.62, 0.1), (0.85, 0.1)):
-    box(C, "cab_pedal", (0.07, 0.12, 0.02), (dx, FLOOR + 0.1, 3.18), ST, rot=(-0.6, 0, 0), bevel=0.005)
+# органы управления по руководству ПАЗ-32053 (рис. 2-1, 2-5): tools/blender/cab_int.py
+from cab_int import paz_driver
+paz_driver(C, M, DASH, ST, BK, FLOOR)
 # сиденья 2+2
 SW = 0.44
 LX = [WIN - 0.03 - SW / 2, WIN - 0.03 - 1.5 * SW]
@@ -342,4 +337,8 @@ if os.environ.get("PREVIEW", "1") == "1":
     preview(os.path.join(OUT, "paz_front.png"), (0, 1.45, 0.0), (1.5, 1.8, 11.0), samples=s)
     preview(os.path.join(OUT, "paz_ortho_side.png"), (0, 1.5, 0.0), (-60.0, 1.5, 0.0), samples=10, ortho=7.8, res=(1600, 800))
     preview(os.path.join(OUT, "paz_interior.png"), (0.0, 1.3, 2.5), (0.15, 1.75, -3.1), samples=s)
+    ld = bpy.data.lights.new("drvlight", 'POINT'); ld.energy = 80.0; lo_ = bpy.data.objects.new("drvlight", ld); lo_.location = B(0.6, 2.3, 2.6)
+    bpy.context.scene.collection.objects.link(lo_)
+    preview(os.path.join(OUT, "paz_driver.png"), (0.75, 1.12, 3.0), (0.33, 1.9, 2.42), samples=s)      # как рис. 2-1 руководства
+    preview(os.path.join(OUT, "paz_panel.png"), (0.7, 1.14, 2.98), (0.72, 1.52, 2.72), samples=s)      # щиток приборов (рис. 2-5)
     print("PREVIEW OK")

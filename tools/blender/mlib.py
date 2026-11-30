@@ -1,3 +1,4 @@
+import os
 """Библиотека построения моделей техники в Blender (bpy) для игры «Mining Industry Simulator».
 
 Координаты задаются в системе Godot: x — влево (сторона кабины), y — вверх, z — вперёд (нос машины).
@@ -288,6 +289,9 @@ def preview(path, target=(0, 2.5, 0), cam=(14, 6, 16), res=(1280, 800), samples=
     scn.view_settings.view_transform = 'AgX'
     try: scn.view_settings.look = 'AgX - Medium High Contrast'
     except Exception: pass
+    sb = os.environ.get("SAVEBLEND")
+    if sb and not os.path.exists(sb): bpy.ops.wm.save_as_mainfile(filepath=sb, copy=True)   # сцена для быстрой подстройки ракурсов
+    if os.environ.get("NORENDER"): return
     bpy.ops.render.render(write_still=True)
     bpy.data.objects.remove(co, do_unlink=True)
 

@@ -184,8 +184,11 @@ CZ0, CZ1 = 0.55, 2.62
 CAB_Y1 = 2.19                    # верх кабины 3,94 м над грунтом
 box(P, "cab_base", (cw_ + 0.04, 0.32, CZ1 - CZ0 + 0.04), (cxm, DECK + 0.16, (CZ0 + CZ1) / 2), Y, bevel=0.04)
 CAB = [(CZ0, 0.94), (CZ1, 0.94), (CZ1 + 0.06, 1.25), (CZ1 - 0.1, CAB_Y1), (CZ0 + 0.1, CAB_Y1), (CZ0, CAB_Y1 - 0.1)]
-profile(P, "cab_shell", CAB, cw_, cxm, BK, bevel=0.05, seg=3)
-box(P, "cab_lower_panel", (cw_ + 0.01, 0.3, CZ1 - CZ0 - 0.1), (cxm, 1.1, (CZ0 + CZ1) / 2), Y, bevel=0.03)
+shell = profile(P, "cab_shell", CAB, cw_, cxm, BK, bevel=0.05, seg=3)
+CAB_FL = 1.0                     # пол кабины (салон по фото брошюры PC1250-11R)
+cut(shell, box(P, "tmp", (cw_ - 0.12, CAB_Y1 - CAB_FL - 0.06, CZ1 - CZ0 - 0.12), (cxm, (CAB_Y1 - 0.06 + CAB_FL) / 2, (CZ0 + CZ1) / 2), BK, bevel=0))
+lp = box(P, "cab_lower_panel", (cw_ + 0.01, 0.3, CZ1 - CZ0 - 0.1), (cxm, 1.1, (CZ0 + CZ1) / 2), Y, bevel=0.03)
+cut(lp, box(P, "tmp", (cw_ - 0.1, 0.4, CZ1 - CZ0 - 0.2), (cxm, 1.1, (CZ0 + CZ1) / 2), Y, bevel=0))
 box(P, "cab_roof", (cw_ + 0.08, 0.08, CZ1 - CZ0 + 0.08), (cxm, CAB_Y1 + 0.03, (CZ0 + CZ1) / 2 - 0.02), Y, bevel=0.03)
 # остекление (рамы — чёрные стойки корпуса)
 ang = math.atan2(0.16, CAB_Y1 - 1.25)
@@ -201,11 +204,8 @@ for (a, b) in (((CZ0 + 0.1, 0.96), (CZ0 + 0.1, CAB_Y1 - 0.05)), ((CZ0 + 1.0, 0.9
     tube(P, "cab_door_seam", [(CX1 + 0.012, a[1], a[0]), (CX1 + 0.012, b[1], b[0])], 0.012, DG, seg=6)
 box(P, "cab_door_handle", (0.04, 0.04, 0.2), (CX1 + 0.03, 1.2, CZ0 + 0.85), CH, bevel=0.01)
 # интерьер: кресло, пульты
-box(P, "cab_seat", (0.55, 0.18, 0.55), (cxm, 1.18, 1.45), DG, bevel=0.05)
-box(P, "cab_seat_back", (0.55, 0.7, 0.14), (cxm, 1.55, 1.12), DG, rot=(-0.15, 0, 0), bevel=0.05)
-for sx in (-1, 1):
-    box(P, "cab_console", (0.25, 0.35, 0.6), (cxm + sx * 0.42, 1.12, 1.5), DG, bevel=0.03)
-box(P, "cab_dash", (0.9, 0.3, 0.2), (cxm, 1.1, 2.35), DG, bevel=0.03)
+from cab_int import pc1250_interior
+SEAT_PT = pc1250_interior(P, M, CX0, CX1, CZ0, CZ1, CAB_FL, CAB_Y1, BK)
 # огни и маячок на крыше кабины
 for xx in (CX0 + 0.25, CX1 - 0.25):
     box(P, "lights_cab", (0.26, 0.16, 0.14), (xx, CAB_Y1 + 0.15, CZ1 - 0.15), BK, bevel=0.02)
@@ -409,6 +409,16 @@ if os.environ.get("PREVIEW", "1") == "1":
     views = os.environ.get("VIEWS", "front_left,side,rear").split(",")
     V = {"front_left": ((0, 3.5, 3.5), (15, 7, 17)), "side": ((0, 4.0, 3.0), (-24, 4.5, 3)), "rear": ((0, 2.6, -1.0), (-13, 6, -15)),
          "right34": ((0, 3.2, 1.0), (-15, 5, 12)), "close_cab": ((1.3, 3.0, 2.0), (8, 4.5, 8))}
+    if os.environ.get("CABONLY"):
+        sx_, sy_, sz_ = SEAT_PT; um = mats["upper"]
+        lts = []
+        for (lp_, e) in (((cxm, CAB_Y1 - 0.2, (CZ0 + CZ1) / 2), 50.0), ((CX1 + 1.2, 1.6, CZ0 + 0.8), 250.0), ((cxm, 1.8, CZ1 + 1.5), 250.0)):
+            ld = bpy.data.lights.new("cablight", 'POINT'); ld.energy = e; o_ = bpy.data.objects.new("cablight", ld); o_.location = B(*wpt(um, lp_))
+            bpy.context.scene.collection.objects.link(o_); lts.append(o_)
+        # как фото брошюры (стр. 7): от двери слева-сзади на кресло и правую переднюю стойку
+        preview(os.path.join(OUT, "cab_pc.png"), wpt(um, (CX0 + 0.35, sy_ + 0.2, CZ1 - 0.4)), wpt(um, (CX1 - 0.14, sy_ + 0.6, sz_ - 0.1)), samples=s)   # от двери внутрь
+        preview(os.path.join(OUT, "cab_pc_front.png"), wpt(um, (sx_ - 0.05, sy_ + 0.25, CZ1 - 0.1)), wpt(um, (sx_ + 0.02, sy_ + 0.58, sz_ + 0.02)), samples=s)   # глаза оператора (ниже потолка)
+        sys.exit(0)
     for v in views:
         preview(os.path.join(OUT, "preview_pc_%s.png" % v), V[v][0], V[v][1], samples=s)
     bpy.data.collections.remove(PV)

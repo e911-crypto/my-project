@@ -133,7 +133,9 @@ BLUE = mat("komatsu_blue", (0.02, 0.07, 0.38), 0.4)
 cxm, cw = (CX0 + CX1) / 2, CX1 - CX0
 CAB_LO = [(2.165, DECK), (4.36, DECK), (4.36, 3.40), (4.31, 3.71), (2.395, 3.71)]
 CAB_UP = [(2.388, 3.69), (4.302, 3.69), (4.135, 4.199), (3.984, CY1), (2.78, CY1), (2.586, 4.195)]
-profile(C, "cab_lower", CAB_LO, cw, cxm, Y, bevel=0.04, seg=2)
+lo = profile(C, "cab_lower", CAB_LO, cw, cxm, Y, bevel=0.04, seg=2)
+CAB_FL = DECK + 0.07                       # пол кабины (низ кабины полый — салон по фото брошюры)
+cut(lo, box(C, "tmp", (cw - 0.12, 0.8, CZ1 - CZ0 - 0.12), (cxm, CAB_FL + 0.4, (CZ0 + CZ1) / 2), BK, bevel=0))
 up = profile(C, "cab_shell", CAB_UP, cw, cxm, BK, bevel=0.035, seg=2)
 inner = [(z, 3.55 if y < 3.8 else y) for (z, y) in inset_poly(CAB_UP, 0.06)]
 cut(up, profile(C, "tmp", inner, cw - 0.12, cxm, BK, bevel=0))
@@ -156,11 +158,10 @@ for yy in (3.35, 3.6): cyl(C, "cab_hinge", 0.035, 0.14, (CX1 + 0.03, yy, 3.18), 
 text3d(C, "decals_maker", "KOMATSU", 0.17, (CX1 + 0.006, 3.33, 3.7), (0, math.pi / 2, 0), BLUE, depth=0.008)
 for i in (-0.35, 0.35):
     box(C, "cab_wiper", (0.025, 0.012, 0.6), (cxm + i, 3.76, 4.255), BK, bevel=0)
-# интерьер (виден через стёкла)
-box(C, "cab_seat", (0.55, 0.12, 0.55), (cxm + 0.15, 3.76, 3.15), BK, bevel=0.04)
-box(C, "cab_seat_back", (0.55, 0.65, 0.14), (cxm + 0.15, 4.05, 2.88), BK, bevel=0.05)
-box(C, "cab_dash", (cw - 0.3, 0.14, 0.3), (cxm, 3.78, 4.08), BK, bevel=0.03)
-cyl(C, "cab_wheel", 0.2, 0.04, (cxm + 0.15, 3.98, 3.9), BK, 'z', 24, 0.01, rot=(0.5, 0, 0))
+# салон по фото брошюры Komatsu HD785-7 (tools/blender/cab_int.py)
+from cab_int import hd785_interior
+SEAT_PT, WHEEL_PT = hd785_interior(C, M, CX0, CX1, CZ0, 4.30, CAB_FL, BK)
+print("CAB seat", SEAT_PT, "wheel", WHEEL_PT)
 cyl(C, "cab_beacon", 0.1, 0.15, (DW - 0.05, DECK + 1.1, 4.58), M["amber"], 'y', 16, 0.01)
 # воздухоочистители, впуск, выхлоп
 for x in (-2.3, -1.55):
@@ -380,6 +381,16 @@ if os.environ.get("PREVIEW", "1") == "1":
         hoist_cylinder(PV, (sx * HC_FRAME[0], HC_FRAME[1], HC_FRAME[2]), (sx * HC_BODY[0], HC_BODY[1] + PIV[1], HC_BODY[2] + PIV[2]))
     for o in list(Wo.objects) + list(Wi.objects): o.hide_render = True
     s = int(os.environ.get("PREVIEW_SAMPLES", "40"))
+    sx, sy, sz = SEAT_PT
+    FLc = CAB_FL
+    lts = []
+    for (lx, ly, lz, e) in ((cxm, FLc + 1.2, 3.2, 60.0), (cxm, FLc + 0.9, 4.0, 35.0), (CX1 + 1.5, FLc + 1.0, 3.3, 300.0)):   # плафон, свет через лобовое и дверное стекло
+        ld = bpy.data.lights.new("cablight", 'POINT'); ld.energy = e; ld.shadow_soft_size = 0.3
+        lo_ = bpy.data.objects.new("cablight", ld); lo_.location = B(lx, ly, lz); bpy.context.scene.collection.objects.link(lo_); lts.append(lo_)
+    preview(os.path.join(OUT, "cab_dash.png"), (sx - 0.4, FLc + 0.45, 4.2), (sx - 0.02, FLc + 1.18, sz - 0.18), samples=s)        # как фото брошюры (стр. 7, внизу)
+    preview(os.path.join(OUT, "cab_seats.png"), (sx - 0.1, FLc + 0.5, sz + 0.25), (CX0 + 0.32, FLc + 1.26, CZ0 + 0.7), samples=s)   # как фото брошюры (стр. 7, вверху)
+    for o in lts: bpy.data.objects.remove(o, do_unlink=True)
+    if os.environ.get("CABONLY"): sys.exit(0)
     preview(os.path.join(OUT, "preview_front_left.png"), (0, 2.6, 0.5), (11.5, 5.0, 14.0), samples=s)
     preview(os.path.join(OUT, "preview_rear_right.png"), (0, 2.6, -0.5), (-12.0, 5.5, -13.0), samples=s)
     preview(os.path.join(OUT, "preview_side.png"), (0, 2.7, 0.0), (19.0, 3.2, 0.5), samples=s)

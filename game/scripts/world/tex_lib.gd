@@ -15,7 +15,7 @@ const LIB := {
 	"wood_light": ["hinoki_planks", 1.6, Color(1, 1, 1), 0.0],          # светлое дерево (полки, столешницы, скамьи)
 	"wood_pine": ["coated_pine", 1.6, Color(1, 1, 1), 0.0],             # сосна под лаком (мебель, двери)
 	"laminate": ["laminate_floor_02", 2.0, Color(1, 1, 1), 0.0],        # ламинат кабинетов АБК
-	"plaster": ["plaster_grey_04", 2.5, Color(1, 1, 1), 0.0],           # штукатурка, окрашенная светлым
+	"plaster": ["painted_plaster_wall", 3.0, Color(1.0, 1.0, 1.0), 0.0],   # потолки: светлая окрашенная штукатурка
 	"plaster_paint": ["painted_plaster_wall", 2.5, Color(0.93, 0.95, 0.97), 0.0],   # стены, окрашенные краской
 	"concrete_shop": ["hangar_concrete_floor", 4.0, Color(1, 1, 1), 0.0],  # бетонный пол цеха РМУ, склада
 	"concrete_paint": ["painted_concrete", 3.0, Color(1, 1, 1), 0.0],   # окрашенный бетон (пол бытовок, лестницы)
