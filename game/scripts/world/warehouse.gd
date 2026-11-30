@@ -301,6 +301,10 @@ class Worker extends Node3D:
 		var model: Node3D = scene.instantiate(); add_child(model)
 		skel = model.find_children("*", "Skeleton3D", true, false)[0]
 		for i in skel.get_bone_count(): bi[skel.get_bone_name(i)] = i
+		# шея вдвое короче: голова ближе к плечам (кость головы смещается к основанию шеи)
+		if bi.has("head"):
+			var hb: int = bi["head"]; var rr: Transform3D = skel.get_bone_rest(hb)
+			rr.origin *= 0.5; skel.set_bone_rest(hb, rr); skel.set_bone_pose_position(hb, rr.origin)
 		var fem: bool = p.get("female", false)
 		var helmet_on: bool = kind != "" or (not fem and p.get("dept", "") != "accounting")
 		var skin_c: Color = p.get("skin", Color(0.8, 0.62, 0.5))
@@ -786,6 +790,18 @@ class Worker extends Node3D:
 	func indoor() -> void:
 		for m in helmet_mats:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
+		# у мужских голов под каской волосы только по кругу — без каски добавляется короткая стрижка по форме черепа
+		if head_node != null and not person.get("female", false) and not has_meta("hair_cap"):
+			set_meta("hair_cap", true)
+			var sk: Array = head_node.find_children("skull*", "MeshInstance3D", true, false)
+			if not sk.is_empty():
+				var mi: MeshInstance3D = sk[0]; var bb: AABB = mi.get_aabb()
+				var cap := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.5; sm.height = 1.0; sm.is_hemisphere = true; sm.radial_segments = 32; sm.rings = 10
+				var hm := StandardMaterial3D.new(); hm.albedo_color = (person.get("hair", Color(0.13, 0.1, 0.08)) as Color); hm.roughness = 0.95
+				sm.material = hm; cap.mesh = sm
+				cap.scale = Vector3(bb.size.x * 1.04, bb.size.y * 0.62, bb.size.z * 1.04)
+				cap.position = bb.get_center() + Vector3(0, bb.size.y * 0.06, -bb.size.z * 0.04)
+				mi.add_child(cap)
 		if G.world and G.world.get("args") and G.world.args.has("nolabels"):
 			for lb in find_children("*", "Label3D", true, false): lb.visible = false
 	func _init(p: Dictionary, vest: Color, helmet: Color) -> void:
