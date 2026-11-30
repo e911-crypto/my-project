@@ -559,7 +559,7 @@ def boots_massive(M, body, rig, J, fem):
                 if s <= b: return W / 2 * B.lerp(va, vb, B.sm(a, b, s))
             return W / 2 * 0.36
         def zt(s):
-            pts = [(0.0, 0.112), (0.18, 0.118), (0.36, 0.122), (0.5, 0.104), (0.62, 0.092), (0.74, 0.088), (0.86, 0.086), (0.94, 0.074), (1.0, 0.05)]
+            pts = [(0.0, 0.112), (0.18, 0.118), (0.36, 0.124), (0.5, 0.114), (0.6, 0.106), (0.7, 0.090), (0.8, 0.081), (0.9, 0.078), (0.95, 0.068), (1.0, 0.046)]   # по силуэту образца
             for (a, va), (b, vb) in zip(pts, pts[1:]):
                 if s <= b: return B.lerp(va, vb, B.sm(a, b, s))
             return 0.05
@@ -622,7 +622,7 @@ def boots_massive(M, body, rig, J, fem):
         # подошва: промежуточная (чёрная) и подмётка (серая) с каблуком, выемкой под сводом и загибом носка
         NP = 44
         def zb(s):
-            return 0.010 * B.sm(0.31, 0.36, s) * (1.0 - B.sm(0.53, 0.58, s)) + 0.013 * B.sm(0.88, 1.0, s)
+            return 0.010 * B.sm(0.27, 0.31, s) * (1.0 - B.sm(0.45, 0.50, s)) + 0.014 * B.sm(0.86, 1.0, s)   # выемка под сводом и загиб носка — по образцу
         outline = [(i / NP, y0 + 0.005 - (Lb + 0.01) * (i / NP), wf(i / NP) + 0.007) for i in range(NP + 1)]
         def slab(zlo, zhi, mat, inset=0.0):
             vt = []; vb = []
@@ -644,7 +644,7 @@ def boots_massive(M, body, rig, J, fem):
         # грунтозацепы по боковине подмётки (каблук и носок), шаг 1,3 см
         for i in range(1, NP, 2):
             s, y, hw = outline[i]
-            if 0.32 < s < 0.57: continue
+            if 0.28 < s < 0.49: continue
             for side in (-1.0, 1.0):
                 p_ = Vector((cx + side * (hw + 0.0012), y, zb(s) + 0.006))
                 B.tube(M, [p_ - Vector((0, 0.0045, 0)), p_ + Vector((0, 0.0045, 0))], [(0.0022, 0.0055, 0.0055, 0)] * 2, [wt(s)] * 2, mi("m_sole2"), seg=6, cap=(True, True))
@@ -889,7 +889,8 @@ def _bands(M, rig, J, kind, fem, bvh_t, yc):
             L = (Bp - A).length
             if seg == "fore":
                 B.surf_patch(M, surf, wf, 0.10, 0.14, 0.0, 2 * math.pi, "m_reflect", 0.003, nz=2, nt=40)
-                B.surf_patch(M, surf, wf, L - 0.03, L - 0.003, 0.0, 2 * math.pi, "m_zone" if kind == "itr" else "m_main", 0.0025, nz=2, nt=40)
+                Le = L - 0.012                                              # край рукава (подрезан на 12 мм до запястья)
+                B.surf_patch(M, surf, wf, Le - 0.03, Le - 0.002, 0.0, 2 * math.pi, "m_zone" if kind == "itr" else "m_main", 0.0025, nz=2, nt=48)
             elif kind == "itr":
                 B.surf_patch(M, surf, wf, L - 0.20, L - 0.16, 0.0, 2 * math.pi, "m_reflect", 0.003, nz=2, nt=40)
 

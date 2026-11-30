@@ -359,13 +359,18 @@ class Worker extends Node3D:
 	var _cl_off := Vector3.ZERO; var _cl_vel := Vector3.ZERO
 	var _hr_prev := Vector3.ZERO; var _hr_vprev := Vector3.ZERO; var _hr_off := Vector3.ZERO; var _hr_vel := Vector3.ZERO
 	var soft: Array = []
+	## Параметры мягких тканей по биомеханике ходьбы в плотной одежде: у женщин ткани легче и подвижнее — ниже частота,
+	## мягче затухание, больше смещение (грудь до 2 см, ягодицы до 1,8 см); у мужчин — до 0,8 см, жёстче.
+	const SOFT_F := {"soft_chest": [3.2, 0.16, 0.020], "soft_belly": [3.6, 0.22, 0.012], "soft_glute.L": [3.8, 0.18, 0.018], "soft_glute.R": [3.8, 0.18, 0.018]}
+	const SOFT_M := {"soft_chest": [5.0, 0.30, 0.008], "soft_belly": [3.6, 0.22, 0.012], "soft_glute.L": [5.5, 0.30, 0.008], "soft_glute.R": [5.5, 0.30, 0.008]}
 	func _soft_init() -> void:
+		var fem: bool = person.get("female", false)
 		for nm in ["soft_chest", "soft_belly", "soft_glute.L", "soft_glute.R"]:
 			if not bi.has(nm): continue
 			var idx: int = bi[nm]
-			var fq: float = {"soft_chest": 4.2, "soft_belly": 3.6, "soft_glute.L": 4.8, "soft_glute.R": 4.8}[nm]
+			var pr: Array = (SOFT_F if fem else SOFT_M)[nm]
 			soft.append({"i": idx, "par": skel.get_bone_parent(idx), "rest": skel.get_bone_rest(idx).origin, "x": Vector3.ZERO, "v": Vector3.ZERO,
-				"w": TAU * fq, "z": 0.22, "pp": Vector3.ZERO, "pv": Vector3.ZERO, "ok": false})
+				"w": TAU * float(pr[0]), "z": float(pr[1]), "lim": float(pr[2]), "pp": Vector3.ZERO, "pv": Vector3.ZERO, "ok": false})
 	func _dyn(dt: float) -> void:
 		if dt <= 0.0: return
 		dt = minf(dt, 0.05)
@@ -409,7 +414,7 @@ class Worker extends Node3D:
 			var al: Vector3 = pg.basis.orthonormalized().inverse() * pa
 			var w2: float = sb.w
 			sb.v += (-sb.x * w2 * w2 - sb.v * 2.0 * float(sb.z) * w2 - al) * dt
-			sb.x = (sb.x + sb.v * dt).limit_length(0.012)
+			sb.x = (sb.x + sb.v * dt).limit_length(float(sb.lim))
 			skel.set_bone_pose_position(sb.i, sb.rest + sb.x)
 	## Сгиб локтей и колен (0 — прямо, 1 — около 90°) для заломов ткани
 	func _bends() -> Vector4:
@@ -434,7 +439,7 @@ class Worker extends Node3D:
 			var lm: Node3D = lod_scene.instantiate()
 			for lmi: MeshInstance3D in lm.find_children("*", "MeshInstance3D", true, false):
 				var sk := lmi.skin
-				lmi.get_parent().remove_child(lmi); skel.add_child(lmi); lmi.skin = sk; lmi.skeleton = NodePath("..")
+				lmi.owner = null; lmi.get_parent().remove_child(lmi); skel.add_child(lmi); lmi.skin = sk; lmi.skeleton = NodePath("..")
 				lmi.set_meta("lod", true)
 			lm.queue_free()
 		var fem: bool = p.get("female", false)
@@ -452,9 +457,9 @@ class Worker extends Node3D:
 				var m: StandardMaterial3D = (src as StandardMaterial3D).duplicate(); var nm: String = String(src.resource_name)
 				m.metallic = 0.0; m.metallic_specular = 0.35; m.roughness = 0.85; m.albedo_texture = null
 				m.vertex_color_use_as_albedo = false     # цвет вершин в теле — параметры ткани для шейдера, а не окраска
-				if nm == "m_boot":                                     # кожа ботинка: фото кожи, образец 40 см
-					PBR.dress(m, "brown_leather", 0.4, false, 0.7)
-					m.uv1_triplanar = false; m.uv1_scale = Vector3(2.5, 2.5, 1.0)
+				if nm == "m_boot":                                     # кожа ботинка: зернистая (бугорки ≈ 2 мм), как у образца
+					PBR.dress(m, "pebbled_leather", 0.06, false, 0.9)
+					m.uv1_triplanar = false; m.uv1_scale = Vector3(18.0, 18.0, 1.0)
 				match nm:
 					"m_main": m.albedo_color = (Color(0.09, 0.40, 0.29) if kind == "itr" else (Color(0.11, 0.17, 0.42) if kind == "work" else vest))
 					"m_zone": m.albedo_color = (Color(1.0, 0.80, 0.04) if kind == "itr" else (Color(0.97, 0.48, 0.12) if kind == "work" else vest))
