@@ -286,9 +286,16 @@ func _rock(p: Vector3) -> void:
 	rb.contact_monitor = true; rb.max_contacts_reported = 2
 	rb.body_entered.connect(_rock_hit.bind(rb))
 	rocks.append(rb)
+	if force_hit:   # отладка (--rockhit): проверка оформления акта происшествия — кусок «попадает» в ближайшую технику
+		force_hit = false
+		var best = null; var bd := 1.0e9
+		for v in G.world.vehicles:
+			if is_instance_valid(v) and v.global_position.distance_to(p) < bd: bd = v.global_position.distance_to(p); best = v
+		if best: _rock_hit(best, rb)
 
 ## Попадание куска породы в технику — повреждение, неисправность, акт происшествия
 var _hit_units := {}
+var force_hit := false
 func _rock_hit(body: Node, rb: RigidBody3D) -> void:
 	var v = body
 	while v and not (v is WheeledVehicle or v is Excavator or v is AuxVehicle): v = v.get_parent()

@@ -212,7 +212,7 @@ func _ready() -> void:
 	if args.has("hampose"):   # отладка: поза Свинёнка для крупного плана
 		var hp = warehouse.get_node_or_null("Hamster")
 		if hp: hp.call_deferred("debug_pose", str(args.hampose))
-	if args.has("jamlog"): AuxVehicle.log_yield = true
+	if args.has("jamlog"): AuxVehicle.log_yield = true; WheeledVehicle.log_rescue = true
 	if args.has("printlog"): G.log_added.connect(func(e): print("ЖУРНАЛ ", e.t, " · ", e.who, ": ", e.text))   # отладка: журнал в консоль
 	if args.has("headcheck"):   # отладка: у каждого ли сотрудника есть своя голова
 		var hmiss := 0; var hused := {}
@@ -260,6 +260,7 @@ func _ready() -> void:
 	if args.has("blast"):   # отладка: ускоренная процедура БВР для забоя (EX1/EX2)
 		var bf: Dictionary = mining.faces.get(str(args.blast), {})
 		if not bf.is_empty(): blasting.call_deferred("run", bf, true)
+		blasting.force_hit = args.has("rockhit")
 	if args.has("carve"):   # отладка: рельеф забоя после N взрывов (--carve=EX1:3)
 		var cp: PackedStringArray = str(args.carve).split(":"); var cf: Dictionary = mining.faces.get(cp[0], {})
 		if not cf.is_empty():

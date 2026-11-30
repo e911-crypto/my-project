@@ -361,6 +361,8 @@ func _check_traffic(dt: float):
 ## съехала с маршрута — возвращается на ближайшую точку дороги по маршруту.
 var _rescue_t := 0.0
 var _rescue_chk := 0.0
+var _rescue_why := ""
+static var log_rescue := false     # отладка (--jamlog): причина и место каждого возврата на дорогу
 func _check_rescue(dt: float, v: float, target_v: float) -> void:
 	if route.is_empty() or is_arrived or ri >= route.size(): _rescue_t = 0.0; return
 	if target_v > 1.0 and absf(v) < 0.3: _rescue_t += dt
@@ -374,7 +376,9 @@ func _check_rescue(dt: float, v: float, target_v: float) -> void:
 		var rp: Vector3 = route[ri].p
 		var off := Vector2(rp.x, rp.z).distance_to(pos2())
 		lost = global_position.y - gy > 1.6 + (dims.y * 0.0) or up < 0.5 or off > 45.0
+		if lost: _rescue_why = "над рельефом %.1f м" % (global_position.y - gy) if global_position.y - gy > 1.6 else ("крен, верт. %.2f" % up if up < 0.5 else "далеко от маршрута %d м" % int(off))
 	if _rescue_t > 45.0 or lost:
+		if not lost: _rescue_why = "стоит 45 с, хотя должна ехать (%s)" % str(get("status_text"))
 		_rescue_t = 0.0; _stall_t = 0.0; _recover_t = 0.0
 		_return_to_road()
 
@@ -387,6 +391,7 @@ func _return_to_road() -> void:
 	var q := a.lerp(b, t)
 	var dir := seg if seg.length() > 0.1 else Vector2(fwd().x, fwd().z)
 	var heading := atan2(dir.x, dir.y) + (PI if reverse else 0.0)
+	if log_rescue: print("  ВОЗВРАТ ", G.format_time(), " №", number, " ", Vector3i(global_position), " → ", Vector3i(q), " | ", _rescue_why)
 	freeze = false
 	place(q, heading)
 	_steer_cmd = 0.0

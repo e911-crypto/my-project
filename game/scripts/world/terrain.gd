@@ -271,6 +271,9 @@ func _fill_patch(P: Dictionary, a0: int, b0: int, a1: int, b1: int) -> void:
 
 func set_snow(v: float) -> void:
 	if material: material.set_shader_parameter("snow", v)
+	# предохранительный вал присыпан снегом так же, как рельеф вокруг (иначе в тени он выглядел почти чёрным пятном)
+	if G.world and G.world.get("roads") and G.world.roads.get("_berm_mat"):
+		G.world.roads._berm_mat.albedo_color = Color(0.55, 0.45, 0.36).lerp(Color(0.86, 0.88, 0.92), clampf(v, 0.0, 1.0) * 0.75)
 
 ## перестроение изменённых участков (вызывается не чаще раза в кадр)
 func refresh() -> void:
