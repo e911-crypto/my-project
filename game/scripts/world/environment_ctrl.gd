@@ -89,7 +89,10 @@ func pick_weather() -> String:
 
 var _wt := 0.0
 var wind_now := Vector3.ZERO   # ветер с порывами в этот момент (флаги, ткань, волосы)
+var anim_t := 0.0
 func _process(dt: float) -> void:
+	if G.fixed_dt > 0.0: dt = G.fixed_dt
+	anim_t += dt; RenderingServer.global_shader_parameter_set("anim_time", anim_t)
 	_wt += dt      # ветер для ткани и волос: направление погоды, порывы (медленная огибающая) — общий параметр шейдеров
 	wind_now = wind * (0.75 + 0.4 * sin(_wt * 0.37) * sin(_wt * 0.13 + 1.3) + 0.15 * sin(_wt * 1.7))
 	RenderingServer.global_shader_parameter_set("wind_vec", wind_now)

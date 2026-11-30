@@ -476,12 +476,14 @@ func _auto_shot() -> void:
 	if args.has("doc"): hud._on_meta("doc:" + str(args.doc))
 	for i in int(args.get("wait", "20")): await get_tree().process_frame
 	if args.shot != "none" and args.has("seq"):   # серия кадров (для анимации): --seq=N --seqdt=0.1 → <имя>_00.png …
-		var nseq := int(args.seq); var sdt := float(args.get("seqdt", "0.1"))
+		var nseq := int(args.seq)
+		G.fixed_dt = 1.0 / float(args.get("seqfps", "24"))      # каждый кадр — ровно 1/24 с анимации (независимо от скорости рендера)
 		for i in nseq:
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
 			var im := get_viewport().get_texture().get_image()
 			im.save_png(str(args.shot).replace(".png", "_%02d.png" % i))
-			await get_tree().create_timer(sdt, true, false, true).timeout
-			await get_tree().process_frame
+		G.fixed_dt = 0.0
 	elif args.shot != "none":
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(args.shot)

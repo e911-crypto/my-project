@@ -3,6 +3,7 @@ shader_type spatial;
 // у свободного края полощется сильнее, при слабом ветре полотнище провисает вдоль флагштока. Разворот по ветру — в скрипте.
 // Нормали — по конечным разностям смещения (правильный свет на складках), ткань просвечивает на контровом свете.
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+global uniform float anim_time;   // время анимации (в пошаговой съёмке — ровный шаг)
 
 uniform sampler2D flag_tex : source_color, filter_linear_mipmap;
 uniform float L = 1.8;
@@ -15,7 +16,7 @@ vec3 disp(vec2 p) {
 	float xs = clamp(p.x / L, 0.0, 1.0);
 	float ang = (1.0 - e) * 1.25 * pow(xs, 0.85);                  // провисание к свободному краю
 	vec3 q = vec3(p.x * cos(ang * 0.6), p.y - p.x * sin(ang * 0.6), 0.0);
-	float t = TIME;
+	float t = anim_time;
 	float w = 2.6 + wind_s * 0.75;                                  // частота полоскания
 	float amp = (0.03 + 0.12 * e) * pow(xs, 1.1);
 	q.z += amp * sin(xs * 7.0 - t * w + phase)

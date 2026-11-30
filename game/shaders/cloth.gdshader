@@ -4,6 +4,7 @@ shader_type spatial;
 // B — у колена, A — в паху/на поясе. Ткань колышется на ветру (общий параметр wind_vec, порывы и бегущая рябь),
 // отстаёт по инерции от корпуса (sway — пружина в Worker) и мнётся гармошкой на сгибах (bend — углы суставов).
 render_mode diffuse_burley, specular_schlick_ggx;
+global uniform float anim_time;   // время анимации (в пошаговой съёмке — ровный шаг)
 
 uniform vec3 cloth_color : source_color = vec3(0.1, 0.4, 0.3);
 uniform sampler2D fab_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -26,7 +27,7 @@ void vertex() {
 	float fl = COLOR.r;
 	vec3 wl = inverse(mat3(MODEL_MATRIX)) * wind_vec * wind_k;
 	float ws = length(wl);
-	float t = TIME;
+	float t = anim_time;
 	// порыв: медленная огибающая + бегущая по ткани волна (от наветренной стороны)
 	float gust = 0.6 + 0.4 * sin(t * 0.7 + phase) * sin(t * 1.9 + phase * 1.3);
 	float wave = sin(t * (2.6 + ws * 0.3) - dot(VERTEX, normalize(wl + vec3(0.0001))) * 9.0 + VERTEX.y * 6.0 + phase);

@@ -20,6 +20,7 @@ var start_month := 11         # декабрь (0..11)
 var start_day := 1
 var start_hour := 9
 var speed := 1.0
+var fixed_dt := 0.0             # пошаговая съёмка анимаций: каждый кадр продвигает анимацию на это время (0 — обычный режим)
 var paused := false
 var _last_hour := -1
 var _last_day := -1

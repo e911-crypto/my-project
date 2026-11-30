@@ -3,6 +3,7 @@ shader_type spatial;
 // точки у кончиков волос) и колышутся на ветру с порывами. Ветер — общий параметр сцены wind_vec (м/с, мировые оси);
 // в помещении wind_k = 0. Смещение задаётся в координатах головы (начало — линия зрачков, +Y вверх, +Z — лицо).
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+global uniform float anim_time;   // время анимации (в пошаговой съёмке — ровный шаг)
 
 uniform vec3 hair_color : source_color = vec3(0.2, 0.14, 0.07);
 uniform float rough = 0.5;
@@ -23,11 +24,11 @@ void vertex() {
 	float ph = phase + rnd * 43.0;
 	float fq = 0.75 + rnd * 0.6;
 	// ветер: у каждой пряди свои порывы и сила отклика — пряди расходятся
-	float gust = 0.55 + 0.45 * sin(TIME * 1.9 * fq + ph + tt * 3.0) * sin(TIME * 0.63 + ph * 1.7);
+	float gust = 0.55 + 0.45 * sin(anim_time * 1.9 * fq + ph + tt * 3.0) * sin(anim_time * 0.63 + ph * 1.7);
 	vec3 flutter = wl * 0.011 * gust * (0.55 + 0.9 * rnd);
 	// боковое трепетание пряди (поперёк ветра) и волна от корня к кончику
-	flutter += side * sin(TIME * (3.0 + 2.5 * rnd) * fq - tt * 7.0 + ph) * 0.0045 * ws * (0.4 + rnd);
-	flutter += vec3(0.0, 1.0, 0.0) * sin(TIME * (2.2 + 1.5 * rnd) - tt * 5.0 + ph * 0.7) * 0.0012 * ws;
+	flutter += side * sin(anim_time * (3.0 + 2.5 * rnd) * fq - tt * 7.0 + ph) * 0.0045 * ws * (0.4 + rnd);
+	flutter += vec3(0.0, 1.0, 0.0) * sin(anim_time * (2.2 + 1.5 * rnd) - tt * 5.0 + ph * 0.7) * 0.0012 * ws;
 	// инерция головы — тоже у каждой пряди по-своему (тяжёлые/лёгкие пряди)
 	vec3 d = (sway * (0.7 + 0.6 * rnd) + flutter) * w;
 	float dl = length(d); if (dl > 0.14 * w + 0.0001) d *= (0.14 * w) / dl;

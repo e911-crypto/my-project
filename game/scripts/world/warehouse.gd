@@ -843,10 +843,49 @@ class Worker extends Node3D:
 		skel.set_bone_pose_position(pi3, skel.get_bone_rest(pi3).origin)
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_face_anim(dt)
+	## Отладочный прыжок (--lineuppose=jump): присед с отведением рук назад → толчок с махом рук вверх → полёт →
+	## приземление с амортизацией в коленях → возврат в стойку; цикл 1,6 с. Стопы при приседе остаются на месте
+	## (таз опускается и уходит назад по длинам бедра и голени); корень фигуры летит по параболе (g = 9,81 м/с²).
+	var _jt := 0.0
+	var _jbase := INF
+	func _pose_jump(dt: float) -> void:
+		_jt = fmod(_jt + dt, 1.6)
+		if _jbase == INF: _jbase = position.y
+		var u := _jt
+		# ключевые позы: [время, бедро, голень, стопа, спина, плечо (рука), предплечье]
+		var K := [[0.00, 0.00, 0.04, 0.00, 0.02, 0.00, -0.10], [0.30, -0.80, 1.40, -0.40, 0.45, 0.70, -0.25],
+			[0.48, 0.05, 0.03, 0.45, 0.05, -2.10, -0.20], [0.70, -0.30, 0.45, 0.20, 0.05, -1.50, -0.30],
+			[0.93, -0.10, 0.12, 0.25, 0.05, -0.80, -0.30], [1.05, -0.65, 1.05, -0.30, 0.30, -0.10, -0.40],
+			[1.40, 0.00, 0.04, 0.00, 0.02, 0.00, -0.10], [1.60, 0.00, 0.04, 0.00, 0.02, 0.00, -0.10]]
+		var a: Array = K[0]; var b: Array = K[1]
+		for i in range(K.size() - 1):
+			if u >= float(K[i][0]) and u <= float(K[i + 1][0]): a = K[i]; b = K[i + 1]; break
+		var f := (u - float(a[0])) / maxf(0.001, float(b[0]) - float(a[0])); f = f * f * (3.0 - 2.0 * f)
+		var th := lerpf(a[1], b[1], f); var sh := lerpf(a[2], b[2], f); var ft := lerpf(a[3], b[3], f)
+		var sp := lerpf(a[4], b[4], f); var ua := lerpf(a[5], b[5], f); var fa := lerpf(a[6], b[6], f)
+		for sd in ["L", "R"]:
+			_wr("thigh." + sd, _e(th)); _wr("shin." + sd, _e(th + sh)); _wr("foot." + sd, _e(ft))
+			var sg := 1.0 if sd == "L" else -1.0
+			_wr("upperarm." + sd, _e(ua, 0.0, sg * 0.12)); _wr("forearm." + sd, _e(ua + fa)); _wr("hand." + sd, _e(ua + fa))
+			_fingers_to(sd, 0.35, dt)
+		_wr("pelvis", _e()); _wr("spine", _e(sp * 0.5)); _wr("chest", _e(sp * 0.5)); _wr("neck", _e(-sp * 0.3)); _wr("head", _e(-sp * 0.3))
+		# стопы на месте: таз ниже и назад на величину сгиба ног (длины бедра и голени — по скелету)
+		var Lt: float = skel.get_bone_rest(bi["shin.L"]).origin.length(); var Ls: float = skel.get_bone_rest(bi["foot.L"]).origin.length()
+		var drop := (Lt + Ls) - (Lt * cos(-th) + Ls * cos(sh))
+		var back := Lt * sin(-th) - Ls * sin(sh)
+		var pi_: int = bi["pelvis"]
+		var air := u > 0.48 and u < 0.93
+		skel.set_bone_pose_position(pi_, skel.get_bone_rest(pi_).origin + Vector3(0.0, -drop if not air else -drop * 0.3, -back if not air else 0.0))
+		var tf := u - 0.48; var T_f := 0.45; var v0 := 9.81 * T_f * 0.5
+		position.y = _jbase + (v0 * tf - 0.5 * 9.81 * tf * tf if air else 0.0)
+		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
+		_dyn(dt)
+		_face_anim(dt)
 	func _process_skel(dt: float) -> void:
 		if not seat.is_empty(): _pose_sit(dt); _dyn(dt); return
 		if climbing or pose_test == "climb": _pose_climb(dt); return
 		if pose_test == "elegant": _pose_elegant(dt); return
+		if pose_test == "jump": _pose_jump(dt); return
 		if pose_test == "work": working = true                      # отладочные позы для снимков (--lineuppose=work|carry|talk)
 		elif pose_test == "carry" and carry == null:
 			var bx := BoxMesh.new(); bx.size = Vector3(0.40, 0.30, 0.34); var bm := StandardMaterial3D.new(); bm.albedo_color = Color(0.7, 0.55, 0.35); bx.material = bm; hold(bx)
@@ -1176,8 +1215,9 @@ class Worker extends Node3D:
 		if mesh:
 			carry = MeshInstance3D.new(); carry.mesh = mesh; carry.position = Vector3(0, 1.0, 0.32); add_child(carry)
 	func _process(dt: float) -> void:
+		if G.fixed_dt > 0.0: dt = G.fixed_dt                    # пошаговая съёмка анимации: ровный шаг
 		if not is_visible_in_tree(): return                      # скрытая фигура (в кабине, в здании) не анимируется
-		if not walking and seat.is_empty() and not climbing: position = on_ground(position)   # стоит — на покрытии, не в нём
+		if not walking and seat.is_empty() and not climbing and pose_test != "jump": position = on_ground(position)   # стоит — на покрытии, не в нём
 		var cam_ := get_viewport().get_camera_3d()
 		if cam_ != null and global_position.distance_squared_to(cam_.global_position) > 14400.0: return    # дальше 120 м движения конечностей не видны
 		if skel != null: _process_skel(dt); return
