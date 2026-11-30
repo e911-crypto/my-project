@@ -12,6 +12,11 @@ instance uniform vec3 sway = vec3(0.0);
 instance uniform vec3 sway_v = vec3(0.0);     // скорость отклонения: у каждой пряди своё запаздывание
 instance uniform float wind_k = 1.0;
 instance uniform float phase = 0.0;
+// упрощённая форма шеи и верха спины для отталкивания прядей: перевод из осей сетки волос в оси грудной кости (строки 3×4) и обратно;
+// профиль — глубина спины за осью груди на высотах −0,10 / +0,05 / +0,20 / +0,35 м (обмер тел игры)
+instance uniform vec4 ci0 = vec4(0.0); instance uniform vec4 ci1 = vec4(0.0); instance uniform vec4 ci2 = vec4(0.0);
+instance uniform vec4 co0 = vec4(0.0); instance uniform vec4 co1 = vec4(0.0); instance uniform vec4 co2 = vec4(0.0);
+instance uniform vec4 bprof = vec4(0.0);
 
 void vertex() {
 	// прядь: R — случайное число пряди (своя фаза, частота, сила), G — положение вдоль пряди (0 корень → 1 кончик)
@@ -33,10 +38,37 @@ void vertex() {
 	// инерция головы — тоже у каждой пряди по-своему (тяжёлые/лёгкие пряди)
 	// и своё запаздывание (x(t − τ) ≈ x − v·τ, τ = 15…75 мс): при толчке, в полёте и при приземлении пряди расходятся
 	vec3 d = (sway * (0.7 + 0.6 * rnd) - sway_v * (0.015 + 0.06 * rnd) + flutter) * w;
+	// движение по дуге, как у маятника: прядь не тянется — при отклонении в сторону кончик приподнимается, при «всплытии»
+	// (невесомость в полёте) прядь раскрывается веером от головы, а не едет вверх; вниз прядь почти не растягивается
+	float L = max(0.06, tt * 0.34);
+	vec3 outw = normalize(vec3(VERTEX.x, 0.0, VERTEX.z + 0.02) + vec3(0.0001));
+	float up = d.y;
+	d.y = up > 0.0 ? up * 0.45 : up * 0.35;
+	d += outw * max(up, 0.0) * 0.55;
+	d.y += dot(d.xz, d.xz) / (2.0 * L);
 	float dl = length(d); if (dl > 0.14 * w + 0.0001) d *= (0.14 * w) / dl;
-	d.z = max(d.z, -0.05 * w);
 	if (VERTEX.z > 0.02) d.x = mix(d.x, d.x * 0.3, smoothstep(0.02, 0.08, VERTEX.z) * step(0.0, -d.x * sign(VERTEX.x)));
-	VERTEX += d;
+	vec3 p = VERTEX + d;
+	// пряди не проходят сквозь шею и спину: эллиптическое сечение корпуса за осью груди (ширина 0,165 м, глубина — по профилю),
+	// выше плеч — шея (0,072 м); точка внутри выталкивается на поверхность с запасом на толщину пряди
+	if (bprof.x > 0.0 && w > 0.0) {
+		vec3 q = vec3(dot(ci0.xyz, p) + ci0.w, dot(ci1.xyz, p) + ci1.w, dot(ci2.xyz, p) + ci2.w);
+		if (q.y > -0.40 && q.y < 0.44 && q.z < 0.0) {
+			float bd = q.y < 0.05 ? mix(bprof.x, bprof.y, clamp((q.y + 0.10) / 0.15, 0.0, 1.0))
+				: (q.y < 0.20 ? mix(bprof.y, bprof.z, (q.y - 0.05) / 0.15) : mix(bprof.z, bprof.w, clamp((q.y - 0.20) / 0.15, 0.0, 1.0)));
+			float tn = smoothstep(0.30, 0.40, q.y);
+			float az = mix(bd, 0.072, tn) + 0.010;
+			float ax = mix(0.165, 0.072, tn) + 0.010;
+			vec2 e = vec2(q.x / ax, q.z / az);
+			float r = length(e);
+			if (r < 1.0) {
+				e = e / max(r, 0.0001);
+				q.x = e.x * ax; q.z = e.y * az;
+				p = vec3(dot(co0.xyz, q) + co0.w, dot(co1.xyz, q) + co1.w, dot(co2.xyz, q) + co2.w);
+			}
+		}
+	}
+	VERTEX = p;
 }
 
 void fragment() {

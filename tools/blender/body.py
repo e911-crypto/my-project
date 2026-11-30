@@ -308,10 +308,18 @@ def surf_patch(M, surf, wfun, z0, z1, t0, t1, mat, lift=0.003, nz=6, nt=12):
             f = M.face(q, mi(mat), uv)
             if f: faces.append(f)
     if faces:
+        # лицевая сторона — наружу: голосование всех граней по нормали поверхности под каждой (у кольцевых лент и поясов
+        # прежняя проверка по одной грани сравнивала с нормалью на противоположной стороне кольца — лента выворачивалась
+        # наизнанку и в игре (с отсечением задних граней) пропадала)
         bmesh.ops.recalc_face_normals(M.bm, faces=faces)
-        mid = rows[nz // 2][nt // 2].co; _, n0 = surf(lerp(z0, z1, 0.5), lerp(t0, t1, 0.5))
-        f0 = faces[len(faces) // 2]
-        if f0.normal.dot(n0) < 0: bmesh.ops.reverse_faces(M.bm, faces=faces)
+        vote = 0.0
+        for i in range(nz):
+            for j in range(nt):
+                f = next((ff for ff in faces if ff.is_valid and rows[i][j] in ff.verts and rows[i + 1][j + 1] in ff.verts), None)
+                if f is None: continue
+                _, nn = surf(lerp(z0, z1, (i + 0.5) / nz), lerp(t0, t1, (j + 0.5) / nt))
+                f.normal_update(); vote += 1.0 if f.normal.dot(nn) > 0 else -1.0
+        if vote < 0: bmesh.ops.reverse_faces(M.bm, faces=faces)
 
 def torso_surf(fem, bw, e=0.012):
     """Поверхность куртки (как в jacket()): сечение — суперэллипс."""

@@ -357,11 +357,11 @@ class Worker extends Node3D:
 	var _dyn_init := false
 	var _p_prev := Vector3.ZERO; var _v_prev := Vector3.ZERO
 	var _cl_off := Vector3.ZERO; var _cl_vel := Vector3.ZERO
-	var _hr_prev := Vector3.ZERO; var _hr_vprev := Vector3.ZERO; var _hr_off := Vector3.ZERO; var _hr_vel := Vector3.ZERO
+	var _hr_prev := Vector3.ZERO; var _hr_vprev := Vector3.ZERO; var _hr_off := Vector3.ZERO; var _hr_vel := Vector3.ZERO; var _hr_acc := Vector3.ZERO
 	var soft: Array = []
 	## Параметры мягких тканей по биомеханике ходьбы в плотной одежде: у женщин ткани легче и подвижнее — ниже частота,
 	## мягче затухание, больше смещение (грудь до 2 см, ягодицы до 1,8 см); у мужчин — до 0,8 см, жёстче.
-	const SOFT_F := {"soft_chest": [3.2, 0.16, 0.020], "soft_belly": [3.6, 0.22, 0.012], "soft_glute.L": [3.8, 0.18, 0.018], "soft_glute.R": [3.8, 0.18, 0.018]}
+	const SOFT_F := {"soft_chest": [3.2, 0.16, 0.060], "soft_belly": [3.6, 0.22, 0.036], "soft_glute.L": [3.8, 0.18, 0.054], "soft_glute.R": [3.8, 0.18, 0.054]}   # ход кости; поверхность (веса 0,4–0,6) — 2–3,5 см
 	const SOFT_M := {"soft_chest": [5.0, 0.30, 0.008], "soft_belly": [3.6, 0.22, 0.012], "soft_glute.L": [5.5, 0.30, 0.008], "soft_glute.R": [5.5, 0.30, 0.008]}
 	func _soft_init() -> void:
 		var fem: bool = person.get("female", false)
@@ -397,12 +397,33 @@ class Worker extends Node3D:
 			var hv := (tip - _hr_prev) / dt; var ha := ((hv - _hr_vprev) / dt).limit_length(40.0)
 			if _hr_prev == Vector3.ZERO: ha = Vector3.ZERO
 			_hr_prev = tip; _hr_vprev = _hr_vprev.lerp(hv, minf(1.0, dt * 15.0))
-			var w1 := TAU * 1.6
-			_hr_vel += (-_hr_off * w1 * w1 - _hr_vel * 2.0 * 0.22 * w1 - ha * 2.5) * dt      # отклик на движение головы ×2,5
-			_hr_off = (_hr_off + _hr_vel * dt).limit_length(0.12)
-			var loc: Vector3 = head_node.global_transform.basis.orthonormalized().inverse() * _hr_off
-			var locv: Vector3 = head_node.global_transform.basis.orthonormalized().inverse() * _hr_vel
-			for h: MeshInstance3D in hair_mi: h.set_instance_shader_parameter("sway", loc); h.set_instance_shader_parameter("sway_v", locv)
+			# плавная пружина: ускорение сглажено, шаг интегрирования ≤ 8 мс, мягкий предел (без упора — движение по дуге, без рывков)
+			_hr_acc = _hr_acc.lerp(ha, minf(1.0, dt * 18.0))
+			var w1 := TAU * 1.35
+			var nsub := maxi(1, ceili(dt / 0.008)); var hdt := dt / float(nsub)
+			for _k in nsub:
+				_hr_vel += (-_hr_off * w1 * w1 - _hr_vel * 2.0 * 0.26 * w1 - _hr_acc * 2.5) * hdt      # отклик на движение головы ×2,5
+				_hr_off += _hr_vel * hdt
+				if _hr_off.length() > 0.30: _hr_off = _hr_off.limit_length(0.30); _hr_vel *= 0.6
+			var ol := _hr_off.length()
+			var vis_off: Vector3 = _hr_off * (0.12 * tanh(ol / 0.12) / ol) if ol > 1e-5 else Vector3.ZERO
+			var hb := head_node.global_transform.basis.orthonormalized().inverse()
+			var loc: Vector3 = hb * vis_off
+			var locv: Vector3 = hb * _hr_vel * (1.0 / (1.0 + ol / 0.12))
+			# оси грудной кости (в покое совпадают с осями тела) — для отталкивания прядей от шеи и спины
+			var cg: Transform3D = skel.global_transform * skel.get_bone_global_pose(bi["chest"]) * Transform3D(skel.get_bone_global_rest(bi["chest"]).basis.inverse(), Vector3.ZERO) if skel != null and bi.has("chest") else Transform3D()
+			var bp := Vector4(0.096, 0.087, 0.124, 0.095) if person.get("female", false) else Vector4(0.086, 0.083, 0.095, 0.054)
+			for h: MeshInstance3D in hair_mi:
+				h.set_instance_shader_parameter("sway", loc); h.set_instance_shader_parameter("sway_v", locv)
+				if skel != null and bi.has("chest"):
+					var ci: Transform3D = cg.affine_inverse() * h.global_transform; var co: Transform3D = h.global_transform.affine_inverse() * cg
+					h.set_instance_shader_parameter("ci0", Vector4(ci.basis.x.x, ci.basis.y.x, ci.basis.z.x, ci.origin.x))
+					h.set_instance_shader_parameter("ci1", Vector4(ci.basis.x.y, ci.basis.y.y, ci.basis.z.y, ci.origin.y))
+					h.set_instance_shader_parameter("ci2", Vector4(ci.basis.x.z, ci.basis.y.z, ci.basis.z.z, ci.origin.z))
+					h.set_instance_shader_parameter("co0", Vector4(co.basis.x.x, co.basis.y.x, co.basis.z.x, co.origin.x))
+					h.set_instance_shader_parameter("co1", Vector4(co.basis.x.y, co.basis.y.y, co.basis.z.y, co.origin.y))
+					h.set_instance_shader_parameter("co2", Vector4(co.basis.x.z, co.basis.y.z, co.basis.z.z, co.origin.z))
+					h.set_instance_shader_parameter("bprof", bp)
 		# мягкие ткани: пружины на ускорение родительской кости (шаг, остановка, поворот); дальше 40 м — в покое
 		for sb in soft:
 			if not near:
@@ -502,6 +523,7 @@ class Worker extends Node3D:
 						m.subsurf_scatter_enabled = true; m.subsurf_scatter_strength = 0.22; m.subsurf_scatter_skin_mode = true   # кожа пропускает свет: живой оттенок кистей
 					"m_helmet":
 						m.albedo_color = (Color(0.95, 0.95, 0.95) if kind == "itr" else Color(0.98, 0.45, 0.05)); m.cull_mode = BaseMaterial3D.CULL_DISABLED
+						m.roughness = 0.28; m.metallic_specular = 0.5; m.clearcoat_enabled = true; m.clearcoat = 0.6; m.clearcoat_roughness = 0.2   # глянцевый ударопрочный пластик
 						helmet_mats.append(m)
 						if not helmet_on: m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
 					"m_lace": helmet_mats.append(m)      # ремешок каски (и шнурки) — в помещении скрывается вместе с каской
@@ -539,7 +561,7 @@ class Worker extends Node3D:
 				if ib >= 0 or ij >= 0: face_bs.append([hm_, ib, ij])
 				if String(hm_.name).begins_with("eye_L") or String(hm_.name).begins_with("eye_R"): eyes.append([hm_, hm_.transform.basis])
 			blink_t = randf_range(0.5, 4.0)
-			if not helmet_on and not fem: call_deferred("_haircut_attach", true)
+			if not fem: call_deferred("_hair_natural")                       # настоящая стрижка из прядей (и под каской — видна ниже ободка)
 			var eye_pt := Vector3(0, 1.74, 0)                                      # линия зрачков 1,74 м
 			if bi.has("eyes"): eye_pt = skel.get_bone_global_rest(bi["eyes"]).origin   # анатомическое тело: глаза по модели (голова ровно на шее)
 			head_off = skel.get_bone_global_rest(head_idx).affine_inverse() * Transform3D(Basis.IDENTITY, eye_pt)
@@ -1079,11 +1101,14 @@ class Worker extends Node3D:
 			head_node.add_child(hc); haircut = hc
 		haircut.visible = show
 	func indoor() -> void:
-		_haircut_attach(true)                                                  # без каски — настоящая стрижка
 		for m in helmet_mats:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
 		if cloth_mi != null: cloth_mi.set_instance_shader_parameter("wind_k", 0.0)      # в помещении ветра нет
 		for h: MeshInstance3D in hair_mi: h.set_instance_shader_parameter("wind_k", 0.0)
+		_hair_natural()
+	## Мужская стрижка: пряди MakeHuman по своду черепа; гладкая заготовка волос модели головы — матовая, в цвет волос (под прядями)
+	func _hair_natural() -> void:
+		_haircut_attach(true)                                                  # настоящая стрижка (и под каской — ниже ободка)
 		# у мужских коротких стрижек зона роста волос окрашена под каску (смесь кожи и волос) — без каски она в цвет волос
 		if head_node != null and not person.get("female", false) and not has_meta("hair_cap"):
 			set_meta("hair_cap", true)
@@ -1099,6 +1124,10 @@ class Worker extends Node3D:
 					if sm1 is StandardMaterial3D and String(sm1.resource_name) == "scalp":
 						var sc: StandardMaterial3D = (sm1 as StandardMaterial3D).duplicate(); sc.albedo_color = hair_c * 0.9; sc.albedo_color.a = 1.0; sc.roughness = 0.9
 						mi2.set_surface_override_material(si, sc)
+					elif sm1 is StandardMaterial3D and String(sm1.resource_name) == "hair":      # заготовка волос — матовая (не «чёрный шлем»)
+						var hs_: StandardMaterial3D = (sm1 as StandardMaterial3D).duplicate(); hs_.albedo_color = hair_c * 0.85; hs_.albedo_color.a = 1.0
+						hs_.roughness = 0.92; hs_.metallic_specular = 0.2; hs_.clearcoat_enabled = false
+						mi2.set_surface_override_material(si, hs_)
 	func _init(p: Dictionary, vest: Color, helmet: Color) -> void:
 		person = p
 		add_to_group("workers_all")

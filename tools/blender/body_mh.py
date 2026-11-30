@@ -617,8 +617,9 @@ def boots_massive(M, body, rig, J, fem):
         tq = [Vector((An.x, cy - 0.06, 0.182)), Vector((An.x, cy - 0.066, 0.15)), Vector((An.x, An.y - 0.035, 0.122)), Vector((An.x, An.y - 0.075, 0.106))]
         B.tube(M, tq, [(0.024, 0.006, 0.004, 0)] * 4, [{"shin." + sd: 1.0}, {"shin." + sd: 0.5, "foot." + sd: 0.5}, {"foot." + sd: 1.0}, {"foot." + sd: 1.0}], mi("m_boot"), seg=12, cap=(True, True))
         # задник
-        B.tube(M, [Vector((cx, y0 - 0.003, 0.045)), Vector((cx, y0 + 0.003, 0.09)), Vector((An.x, cy + 0.064, 0.12))],
-               [(0.032, 0.0035, 0.0035, 0)] * 3, [{"foot." + sd: 1.0}] * 2 + [{"shin." + sd: 1.0}], mi("m_boot"), seg=10, cap=(True, True))
+        # (верх задника — ниже нижней полосы брюк и вплотную к голенищу: раньше плоский край на 12 см прорезал брюки сзади)
+        B.tube(M, [Vector((cx, y0 - 0.003, 0.045)), Vector((cx, y0 + 0.002, 0.08)), Vector((An.x, cy + 0.057, 0.103))],
+               [(0.032, 0.0032, 0.0032, 0)] * 3, [{"foot." + sd: 1.0}] * 2 + [{"foot." + sd: 0.6, "shin." + sd: 0.4}], mi("m_boot"), seg=10, cap=(True, True))
         # подошва: промежуточная (чёрная) и подмётка (серая) с каблуком, выемкой под сводом и загибом носка
         NP = 44
         def zb(s):
@@ -855,7 +856,7 @@ def _trouser_details(M, rig, J, kind, fem):
                 WS = surf_ray(bvh_w, lambda z: Vector((0.0, J["pelvis"].y, z)), 0.5)
                 B.surf_patch(M, WS, lambda z: {"pelvis": 1.0}, TR_TOP[fem] - 0.045, TR_TOP[fem] - 0.004, 0.0, 2 * math.pi, "m_main", 0.0025, nz=2, nt=72)
         bands = ((0.115, 0.165), (0.215, 0.265)) if kind == "itr" else ((0.235, 0.29),)
-        for za, zb in bands: B.surf_patch(M, LS, lw, za, zb, 0.0, 2 * math.pi, "m_reflect", 0.003, nz=2, nt=40)
+        for za, zb in bands: B.surf_patch(M, LS, lw, za, zb, 0.0, 2 * math.pi, "m_reflect", 0.0036, nz=4, nt=72)
         kz = Kn.z
         B.surf_patch(M, LS, lw, kz - 0.09, kz + 0.09, math.pi / 2 - 0.9, math.pi / 2 + 0.9, "m_sole" if kind == "itr" else "m_main", 0.0028, nz=8, nt=12)
         if kind == "itr":
@@ -888,11 +889,11 @@ def _bands(M, rig, J, kind, fem, bvh_t, yc):
             wf = lambda z, bone=bone: {bone: 1.0}
             L = (Bp - A).length
             if seg == "fore":
-                B.surf_patch(M, surf, wf, 0.10, 0.14, 0.0, 2 * math.pi, "m_reflect", 0.003, nz=2, nt=40)
+                B.surf_patch(M, surf, wf, 0.10, 0.14, 0.0, 2 * math.pi, "m_reflect", 0.0034, nz=3, nt=64)
                 Le = L - 0.012                                              # край рукава (подрезан на 12 мм до запястья)
                 B.surf_patch(M, surf, wf, Le - 0.03, Le - 0.002, 0.0, 2 * math.pi, "m_zone" if kind == "itr" else "m_main", 0.0025, nz=2, nt=48)
             elif kind == "itr":
-                B.surf_patch(M, surf, wf, L - 0.20, L - 0.16, 0.0, 2 * math.pi, "m_reflect", 0.003, nz=2, nt=40)
+                B.surf_patch(M, surf, wf, L - 0.20, L - 0.16, 0.0, 2 * math.pi, "m_reflect", 0.0034, nz=3, nt=64)
 
 def mh_cloth_weights(M, rig, J, fem):
     """Цвет вершин для шейдера ткани (как body.cloth_weights, по суставам анатомической модели): R — подвижность
@@ -965,18 +966,110 @@ def surf_ray(bvh, center_fn, rmax):
         return hit[0], n
     return surf
 
+def _seat_folds(tr, J, amp=0.0015):
+    """Мягкие складки ткани брюк под сиденьем (у всех одинаковые): при стойке саржа собирается в пологую ложбину по линии
+    под ягодицей с невысоким валиком по краям; линия поднимается к наружной стороне бедра. Глубина ≈1,5 мм."""
+    tr.normal_update(); n = 0
+    for v in tr.verts:
+        sg = 1.0 if v.co.x > 0 else -1.0
+        hip = J["l-upper-leg"] if sg > 0 else J["r-upper-leg"]
+        xo = (v.co.x - hip.x) * sg                                   # наружу от оси бедра
+        if abs(xo) > 0.11 or v.co.y < hip.y: continue               # только сзади
+        by = B.sm(hip.y, hip.y + 0.06, v.co.y)
+        zc = hip.z - 0.08 + 0.035 * max(0.0, min(1.0, (xo + 0.03) / 0.12)) ** 2
+        u = (v.co.z - zc) / 0.016
+        if abs(u) > 4.0: continue
+        g = math.exp(-(xo / 0.075) ** 2)
+        d = -amp * math.exp(-u * u * 0.5) * math.cos(1.9 * u) * g * by
+        if abs(d) > 1e-6: v.co += v.normal * d; n += 1
+    print("складки под сиденьем:", n, "вершин")
+
+def _trousers_over_boots(M, J):
+    """Брючины и полосы на них — поверх ботинка: точка ткани ближе 5 мм к ботинку (или внутри него) выталкивается наружу
+    от оси голени (кант голенища и задник больше не проступают сквозь брюки)."""
+    boot_m = {B.mi(m) for m in ("m_boot", "m_lining", "m_sole", "m_sole2", "m_lace", "m_metal", "m_stitch")}
+    cloth_m = {B.mi(m) for m in ("m_main", "m_zone", "m_reflect", "m_yoke")}
+    M.bm.normal_update(); M.bm.verts.index_update()
+    bf = [f for f in M.bm.faces if f.material_index in boot_m]
+    bvh = BVHTree.FromPolygons([v.co.copy() for v in M.bm.verts], [[v.index for v in f.verts] for f in bf])
+    moved = 0
+    for v in M.bm.verts:
+        if v.co.z > 0.26 or v.co.z < 0.03: continue
+        mats = {f.material_index for f in v.link_faces}
+        if not (mats & cloth_m) or (mats & boot_m): continue
+        hit = bvh.find_nearest(v.co, 0.04)
+        if hit[0] is None: continue
+        an = J["l-ankle"] if v.co.x > 0 else J["r-ankle"]
+        out = Vector((hit[0].x - an.x, hit[0].y - an.y, 0.0))
+        if out.length < 1e-6: continue
+        out.normalize(); d = (v.co - hit[0]).dot(out)
+        if d < 0.005: v.co += out * (0.005 - d); moved += 1
+    print("брюки поверх ботинок: сдвинуто", moved, "вершин")
+
+def surf_ray_ok(bvh, center_fn, rmax):
+    """Как surf_ray, но промах и скользящее попадание (край ткани, плечо) — None: такие точки в накладку не берутся."""
+    def surf(z, th):
+        c = center_fn(z); d = Vector((math.cos(th), -math.sin(th), 0.0))
+        hit = bvh.ray_cast(c + d * rmax, -d, rmax * 1.5)
+        if hit[0] is None: return None
+        n = hit[1] if hit[1].dot(d) > 0 else -hit[1]
+        if n.dot(d) < 0.3: return None
+        return hit[0], n
+    return surf
+
+def dense_patch(M, surf_ok, wfun, z0, z1, t0, t1, mat, lift=0.003, step=0.0065, r_est=0.17, min_lift=0.0032):
+    """Накладка (кокетка, вставка, карман, полоса) с шагом ≈6 мм: повторяет складки ткани, поэтому ткань куртки не прорезает
+    её насквозь (раньше сетка 5×16 срезала изгибы спины — зелёные пятна на жёлтой кокетке). Столбец идёт вверх, пока луч
+    попадает в куртку «в лоб»; верхняя кромка сглаживается (без рваных кусков у плеч). Каждая грань — лицом наружу."""
+    lift = max(lift, min_lift)
+    nz = max(2, math.ceil((z1 - z0) / step)); nt = max(2, math.ceil(abs(t1 - t0) * r_est / step))
+    ths = [B.lerp(t0, t1, j / nt) for j in range(nt + 1)]
+    ztop = []
+    for th in ths:
+        zt = z0 - 1.0
+        for i in range(nz + 1):
+            z = B.lerp(z0, z1, i / nz)
+            if surf_ok(z, th) is None: break
+            zt = z
+        ztop.append(zt)
+    k = 3
+    zmin = [min(ztop[max(0, j - k): j + k + 1]) for j in range(len(ztop))]
+    zsm = [sum(zmin[max(0, j - k): j + k + 1]) / len(zmin[max(0, j - k): j + k + 1]) for j in range(len(zmin))]
+    cols = []
+    for j, th in enumerate(ths):
+        zt = min(zsm[j], ztop[j])
+        if zt < z0 + 2 * step: cols.append(None); continue
+        smp = [surf_ok(B.lerp(z0, zt, i / nz), th) for i in range(nz + 1)]
+        if any(r is None for r in smp): cols.append(None); continue
+        cols.append([(M.vert(p + n * lift, wfun(B.lerp(z0, zt, i / nz))), n) for i, (p, n) in enumerate(smp)])
+    faces = []
+    for j in range(nt):
+        a, b = cols[j], cols[j + 1]
+        if a is None or b is None: continue
+        for i in range(nz):
+            q = (a[i][0], b[i][0], b[i + 1][0], a[i + 1][0])
+            f = M.face(q, B.mi(mat), [((w.co.x - w.co.y) * 0.7071, w.co.z) for w in q])
+            if f is None: continue
+            f.normal_update()
+            if f.normal.dot(a[i][1] + b[i + 1][1]) < 0: f.normal_flip()
+            faces.append(f)
+    return faces
+
 # ------------------------------------------------------------------ предпросмотр (Workbench)
 EXTRA_CAMS = []
 def preview(path, objs):
     sc = bpy.context.scene; sc.render.engine = "BLENDER_WORKBENCH"; sc.display.shading.light = "STUDIO"
     sc.display.shading.color_type = "MATERIAL"; sc.render.resolution_x = 900; sc.render.resolution_y = 1100
     sc.display.shading.show_specular_highlight = False          # предпросмотр без студийного блеска (ткань матовая)
+    sc.display.shading.show_backface_culling = True             # как в игре: вывернутые наизнанку детали не видны
     w = bpy.data.worlds.new("w"); w.color = (0.42, 0.45, 0.5); sc.world = w   # светлый фон — видны тёмные ботинки
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.lens = 55
     cams = (("front", (0.0, -4.6, 1.0), (0, 0, 0.93)), ("side", (4.6, 0.0, 1.0), (0, 0, 0.93)), ("back", (0.0, 4.6, 1.0), (0, 0, 0.93)),
                         ("hand", (0.55, -0.55, 0.85), (0.22, 0, 0.75)), ("upper", (0.9, -1.6, 1.4), (0.05, 0, 1.3)),
                         ("boot", (0.42, -0.55, 0.16), (0.1, -0.06, 0.07)), ("legs", (0.6, -1.5, 0.6), (0.0, 0, 0.45)),
-                        ("bootside", (0.75, -0.05, 0.12), (0.1, -0.05, 0.07))) + tuple(EXTRA_CAMS)
+                        ("bootside", (0.75, -0.05, 0.12), (0.1, -0.05, 0.07)),
+                        ("legsback", (0.0, 1.05, 0.30), (0.0, 0.0, 0.17)), ("upback", (0.0, 1.25, 1.50), (0.0, 0.0, 1.38)),
+                        ("waistback", (0.0, 1.1, 1.0), (0.0, 0.0, 0.93))) + tuple(EXTRA_CAMS)
     if "--handcams" in sys.argv: cams = tuple(c for c in cams if c[0].startswith("h_"))
     for nm, pos, tg in cams:
         hd_ = bpy.data.objects.get("handdbg")
@@ -1011,6 +1104,7 @@ if __name__ == "__main__":
                 h, t, par = rig.bones[nm]; bb = ao.data.bones[nm]; rig.bones[nm] = (bb.head_local.copy(), bb.tail_local.copy(), par)
             dense = tights_dense(tights, 2)
             jk, tr = garment(dense, rig, fem, J)
+            _seat_folds(tr, J)
             # верх брюк — строго внутри куртки (под подгибом), зазор 5 мм: сглаживание ткани не даёт им проступить
             jk.normal_update(); bvh_j = BVHTree.FromBMesh(jk); moved_tr = 0
             for v in tr.verts:
@@ -1021,6 +1115,17 @@ if __name__ == "__main__":
                 if d_ > -0.005: v.co = v.co - nrm * (d_ + 0.005); moved_tr += 1
             tr.normal_update()
             print("брюки убраны под куртку:", moved_tr, "вершин")
+            # подол куртки — ровный горизонтальный срез (раньше край шёл по граням и сзади, над ложбинкой между ягодицами,
+            # провисал жёлтым «языком» на брюки)
+            gi_h = {b: i for i, b in enumerate(rig.order)}; dl_h = jk.verts.layers.deform.verify()
+            armw = lambda f: sum(_w(v[dl_h], gi_h, ["upperarm.L", "upperarm.R", "forearm.L", "forearm.R"]) for v in f.verts) / len(f.verts)
+            tors_h = [f for f in jk.faces if armw(f) < 0.4]
+            bmesh.ops.bisect_plane(jk, geom=list({v for f in tors_h for v in f.verts}) + list({e for f in tors_h for e in f.edges}) + tors_h,
+                                   plane_co=(0, 0, HEM[fem]), plane_no=(0, 0, 1))
+            cut_h = [f for f in jk.faces if f.calc_center_median().z < HEM[fem] and armw(f) < 0.4]
+            bmesh.ops.delete(jk, geom=cut_h, context="FACES")
+            bmesh.ops.delete(jk, geom=[v for v in jk.verts if not v.link_faces], context="VERTS")
+            print("подол: ровный срез, убрано граней", len(cut_h))
             zones(jk, "jacket", kind, fem, rig, J); zones(tr, "trousers", kind, fem, rig, J)
             if kind == "itr":                                         # жёлтый подгиб ИТР: ровный разрез куртки на высоте ленты
                 gi_ = {b: i for i, b in enumerate(rig.order)}; dlj = jk.verts.layers.deform.verify()
@@ -1046,11 +1151,13 @@ if __name__ == "__main__":
             bvh_t = BVHTree.FromPolygons([v.co.copy() for v in M.bm.verts], [[v.index for v in f.verts] for f in tors]) if (M.bm.verts.index_update() or True) else None
             yc = lambda z: Vector((0.0, J["spine-2"].y if z > 1.15 else J["pelvis"].y, z))
             _sr = surf_ray(bvh_t, yc, 0.6); _hz = HEM[fem] + 0.075                  # детали — выше ленты подгиба
+            _sr_ok = surf_ray_ok(bvh_t, yc, 0.6)
             B.torso_surf = lambda fem_, bw_, e=0.0: _sr
             _orig_patch = B.surf_patch
-            def _clip_patch(M_, surf_, wf_, z0, z1, *a, **kw):                     # деталь ниже подгиба — обрезается, а не сплющивается
+            def _clip_patch(M_, surf_, wf_, z0, z1, t0, t1, mat, lift=0.003, nz=6, nt=12):   # ниже подгиба — обрезается, а не сплющивается
                 if z1 <= _hz: return
-                return _orig_patch(M_, surf_, wf_, max(z0, _hz), z1, *a, **kw)
+                if surf_ is _sr: return dense_patch(M_, _sr_ok, wf_, max(z0, _hz), z1, t0, t1, mat, lift)
+                return _orig_patch(M_, surf_, wf_, max(z0, _hz), z1, t0, t1, mat, lift, nz, nt)
             B.surf_patch = _clip_patch
             if kind == "itr": B.jacket_itr_details(M, fem, 1.0)
             else: B.jacket_work_details(M, fem, 1.0)
@@ -1063,6 +1170,7 @@ if __name__ == "__main__":
             dy = Vector(rig.bones["eyes"][0]).y                         # каска — по привязке головы (была рассчитана на y = 0)
             for i in range(nv0, len(M.bm.verts)): M.bm.verts[i].co.y += dy
             boots_massive(M, body, rig, J, fem)
+            _trousers_over_boots(M, J)
             nails(M, rig, J, fem)
             mh_cloth_weights(M, rig, J, fem)
             print("ГОТОВО", sex, kind, "вершин", len(M.bm.verts), "граней", len(M.bm.faces))
