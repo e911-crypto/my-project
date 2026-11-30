@@ -1,6 +1,7 @@
 """Здания промплощадки, часть А: АБК, диспетчерская, столовая, модули-контейнеры."""
 import math, random
 from blib import *
+from bld_int import abk_interior
 PI = math.pi
 
 # =============================================================== АБК 30×12
@@ -8,7 +9,7 @@ def abk(G, C):
     P = MT; rnd = random.Random(3)
     G.e("ground_apron", P["concrete_l"], -15.8, 15.8, 0, 0.06, -6.8, 6.8)
     G.e("wall_plinth", P["concrete"], -15.03, 15.03, 0, 0.4, -6.03, 6.03)
-    G.e("interior_core", P["dark"], -14.78, 14.78, 0.4, 6.4, -5.78, 5.78)
+    abk_interior(G, C, P)                     # 2 этажа: коридор, 22 помещения, лестница (tools/blender/bld_int.py)
     mods = [-13.75 + 2.5 * i for i in range(12)]
     F1, F2 = (1.3, 2.7), (4.3, 5.7)
     wf = [(x - 0.7, x + 0.7, *F2) for x in mods] + [(x - 0.7, x + 0.7, *F1) for i, x in enumerate(mods) if i not in (5, 6, 10)]
@@ -296,7 +297,7 @@ def canteen_interior(G, C, P, FLr, vf, kf, ve, wb, kb, ke):
     for i in range(3): G.box("kitchen_sack", P["white"], (0.45, 0.25, 0.65), (9.5, FLr + 0.13 + i * 0.25, 4.3), (0, 0.1 * i, 0), bv=0.05)
     # освещение кухни
     for (x, z) in ((4.0, 0.8), (6.5, 0.8), (8.5, -3.5), (4.0, 4.3), (7.0, 4.3)):
-        G.e("light_ceiling", P["lamp"], x - 0.3, x + 0.3, 3.74, 3.765, z - 0.6, z + 0.6)
+        G.e("light_ceiling", P["lamp"], x - 0.3, x + 0.3, 3.74, 3.765, z - 0.6, z + 0.6); LIGHTS.append((x, 3.68, z))
     # ---------------- зал: детали
     # часы, телевизор с меню, кулер, вешалка у входа, стенд «Уголок потребителя», шторы-жалюзи
     G.cyl("hall_clock", P["white"], (-2.5, 3.0, 5.83), (-2.5, 3.0, 5.79), 0.17, 24); G.cyl("hall_clock_rim", BK, (-2.5, 3.0, 5.835), (-2.5, 3.0, 5.825), 0.18, 24)
@@ -352,7 +353,7 @@ def canteen(G, C):
     for sz in (-1, 1): G.e("roof_fascia", P["orange"], -10.06, 10.06, 3.8, 4.25, sz * 5.9, sz * 6.06)
     for sx in (-1, 1): G.e("roof_fascia", P["orange"], sx * 9.9, sx * 10.06, 3.8, 4.25, -5.9, 5.9)
     for (x, z) in ((-7, -3), (-3.5, -3), (-7, 1.5), (-3.5, 1.5), (-0.5, -3), (-0.5, 1.5), (-5, 4.5), (0, 4.5)):
-        G.e("light_ceiling", P["lamp"], x - 0.3, x + 0.3, 3.76, 3.8, z - 0.6, z + 0.6)
+        G.e("light_ceiling", P["lamp"], x - 0.3, x + 0.3, 3.76, 3.8, z - 0.6, z + 0.6); LIGHTS.append((x, 3.7, z))
     # перегородка зал/кухня с окном раздачи
     G.wall("interior_partition", P["int_plaster_paint"], 'z', 2.0, -1, 0.12, -5.85, 5.85, FLr, 3.8, [(-3.6, 2.6, 1.25, 2.3), (4.0, 5.0, FLr, 2.4)])
     canteen_interior(G, C, P, FLr, vf, kf, ve, wb, kb, ke)

@@ -25,6 +25,8 @@ func setup(mi: MeshInstance3D) -> void:
 func _near() -> Vector3:
 	var best := Vector3.INF; var bd := 1.7
 	var me := global_position + global_transform.basis * (_free_dir * 0.45)
+	var cam := get_viewport().get_camera_3d()
+	if cam != null and cam.global_position.distance_squared_to(me) > 1600.0 and goal == 0.0: return best    # дальше 40 м от камеры дверь не открываем — не видно
 	var fp = G.world.get("fp") if G.world else null
 	if fp != null and is_instance_valid(fp):
 		var d: float = Vector2(fp.global_position.x - me.x, fp.global_position.z - me.z).length()
@@ -38,7 +40,7 @@ func _near() -> Vector3:
 func _physics_process(dt: float) -> void:
 	_chk -= dt
 	if _chk <= 0.0:
-		_chk = 0.15
+		_chk = 0.15 + randf() * 0.1
 		var p := _near()
 		if p != Vector3.INF:
 			if goal == 0.0:

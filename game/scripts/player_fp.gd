@@ -49,7 +49,17 @@ func _physics_process(dt: float) -> void:
 	velocity.x = lerpf(velocity.x, hv.x, minf(1.0, dt * 12.0)); velocity.z = lerpf(velocity.z, hv.z, minf(1.0, dt * 12.0))
 	if not is_on_floor(): velocity.y -= 9.8 * dt
 	else: velocity.y = maxf(velocity.y, -0.1)
+	var pre := global_transform
 	move_and_slide()
+	# подъём на ступень, порог, крыльцо (до 0,38 м): если упёрлись в препятствие — пробуем шагнуть поверх
+	var hmv := Vector3(hv.x, 0, hv.z) * dt
+	if is_on_wall() and hmv.length() > 0.0005 and is_on_floor():
+		var lift := Vector3(0, 0.38, 0)
+		if not test_move(pre, lift):
+			var up := pre.translated(lift)
+			if not test_move(up, hmv * 3.0):
+				global_position = up.origin + hmv * 3.0
+				velocity.y = 0.0; apply_floor_snap()
 	# покачивание головы при ходьбе — едва заметное, как у идущего человека
 	var hs := Vector2(velocity.x, velocity.z).length()
 	_bob += dt * hs * 5.2

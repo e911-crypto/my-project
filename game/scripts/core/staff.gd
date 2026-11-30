@@ -207,6 +207,26 @@ func by_unit(unit: String, crew: String) -> Dictionary:
 	for p in people: if p.unit == unit and p.crew == crew: return p
 	return {}
 
+## Заселение городка: по двое, женщины отдельно от мужчин, соседи — из одной смены и близких должностей.
+## Комнаты: крыло 1 — 101…144, крыло 2 — 201…244, крыло 3 — 301…344. Возвращает {номер: [сотрудники]}; номер — в p.room
+func room_residents() -> Dictionary:
+	var out := {}
+	var key := func(p: Dictionary) -> String: return "%s|%s|%s" % [str(p.get("crew", "")), str(p.get("position", "")), str(p.get("name", ""))]
+	var women: Array = people.filter(func(p): return bool(p.get("female", false)))
+	var men: Array = people.filter(func(p): return not bool(p.get("female", false)))
+	women.sort_custom(func(a, b): return key.call(a) < key.call(b)); men.sort_custom(func(a, b): return key.call(a) < key.call(b))
+	var rooms := []
+	for wi in 3:
+		for i in 44: rooms.append((wi + 1) * 100 + i + 1)
+	var ri := 0
+	for grp in [women, men]:
+		for j in range(0, grp.size(), 2):
+			if ri >= rooms.size(): break
+			var n: int = rooms[ri]; ri += 1
+			out[n] = grp.slice(j, j + 2)
+			for p in out[n]: p["room"] = n
+	return out
+
 func by_position(pos: String, crew: String) -> Dictionary:
 	for p in people: if p.position == pos and (p.crew == crew or p.crew == "day"): return p
 	return {}

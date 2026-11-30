@@ -25,6 +25,12 @@ REG = {
     "gate": ("bld_c", "gate", [("", (3.5, 1.5, 0), (12, 4.5, -11)), ("_booth", (0.5, 1.5, 0), (5.5, 2.4, -6))]),
     "bus_stop": ("bld_c", "bus_stop", [("", (0, 1.3, 0), (5.5, 2.6, -7))]),
     "smoking": ("bld_c", "smoking", [("", (0, 1.2, 0), (3.5, 2.2, -5))]),
+    "room_living": ("bld_camp", "room_living_fn", [("", (0, 1.4, 0), (-6.5, 2.4, -1.5)), ("_in", (1.5, 1.2, 0), (-2.6, 1.75, 0.3))]),
+    "room_wc_m": ("bld_camp", "room_wc_m", [("", (0, 1.4, 0), (-6.5, 2.4, -1.5)), ("_in", (1.5, 1.2, 0), (-2.6, 1.75, 0.3))]),
+    "room_wc_f": ("bld_camp", "room_wc_f", [("", (0, 1.4, 0), (-6.5, 2.4, -1.5)), ("_in", (1.5, 1.2, 0), (-2.6, 1.75, 0.3))]),
+    "room_shower_m": ("bld_camp", "room_shower_m", [("", (0, 1.4, 0), (-6.5, 2.4, -1.5)), ("_in", (1.5, 1.2, 0), (-2.6, 1.75, 0.3))]),
+    "room_shower_f": ("bld_camp", "room_shower_f", [("", (0, 1.4, 0), (-6.5, 2.4, -1.5)), ("_in", (1.5, 1.2, 0), (-2.6, 1.75, 0.3))]),
+    "room_laundry": ("bld_camp", "room_laundry_fn", [("", (0, 1.4, 0), (-6.5, 2.4, -1.5)), ("_in", (1.5, 1.2, 0), (-2.6, 1.75, 0.3))]),
 }
 
 def export_doors(name):
@@ -65,7 +71,7 @@ def run(name):
     from blib import setup, Geo, collection, bake, add_sun, export_glb, render_view, B
     modn, fn, views = REG[name]
     setup()
-    blib.DOOR_SEP[0] = True; blib.DOORS.clear()
+    blib.DOOR_SEP[0] = True; blib.DOORS.clear(); blib.LIGHTS.clear()
     C = collection(name); G = Geo(C)
     extra = getattr(importlib.import_module(modn), fn)(G, C) or {}
     G.done()
@@ -82,6 +88,10 @@ def run(name):
     export_glb(C, os.path.join(GAME, name + ".glb"))
     for pn, (pc, pos) in parts.items(): export_glb(pc, os.path.join(GAME, pn + ".glb"))
     export_doors(name)
+    import json
+    lp = os.path.join(GAME, name + ".lights.json")
+    if blib.LIGHTS: json.dump([[round(v, 3) for v in p] for p in blib.LIGHTS], open(lp, "w"))
+    elif os.path.exists(lp): os.remove(lp)
     nv = sum(len(o.data.vertices) for o in C.objects if o.type == 'MESH')
     print("EXPORT OK", name, "objects", len(C.objects), "verts", nv, flush=True)
     if os.environ.get("PREVIEW", "1") == "1":

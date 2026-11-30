@@ -46,6 +46,24 @@ static func mat(key: String) -> StandardMaterial3D:
 	_cache[key] = m
 	return m
 
+## То же для общей сетки (MultiMesh городка, обстановка комнат): материалы меняются в самой сетке, один раз
+static func apply_mesh(mesh: Mesh) -> int:
+	var n := 0
+	if mesh == null or mesh.has_meta("texlib"): return 0
+	mesh.set_meta("texlib", true)
+	for i in mesh.get_surface_count():
+		var sm: Material = mesh.surface_get_material(i)
+		if sm == null or not str(sm.resource_name).begins_with("int_"): continue
+		var key := str(sm.resource_name).substr(4)
+		if key.find(".") > 0: key = key.substr(0, key.find("."))
+		var m := mat(key)
+		if m == null: continue
+		var src := sm as BaseMaterial3D
+		if src != null and src.vertex_color_use_as_albedo:
+			var mc: StandardMaterial3D = m.duplicate(); mc.vertex_color_use_as_albedo = true; m = mc
+		mesh.surface_set_material(i, m); n += 1
+	return n
+
 ## Замена материалов «int_<ключ>» в сетке на текстурные (поверх материалов из Blender); возвращает число замен
 static func apply(mi: MeshInstance3D) -> int:
 	var n := 0

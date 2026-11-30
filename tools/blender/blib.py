@@ -165,7 +165,8 @@ class Geo:
             s.c.objects.link(ob)
             bpy.context.view_layer.objects.active = ob; ob.select_set(True)
             if bv > 0:
-                md = ob.modifiers.new("bevel", 'BEVEL'); md.width = bv; md.segments = 1; md.limit_method = 'ANGLE'; md.angle_limit = math.radians(40)
+                md = ob.modifiers.new("bevel", 'BEVEL'); md.width = bv; md.segments = 3 if name.startswith(("furn_", "san_", "kitchen_", "hall_", "int_")) else 1   # мебель и интерьер — скругления в 3 сегмента
+                md.limit_method = 'ANGLE'; md.angle_limit = math.radians(40)
                 bpy.ops.object.modifier_apply(modifier=md.name)
             bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40)); ob.select_set(False)
             out.append(ob)
@@ -246,6 +247,7 @@ def window(G, ax, c, sg, u0, u1, v0, v1, mull=1, trans=None, glass=None, blind=0
     if sill: G.w(name + "_sill", MT["galv"], ax, c + sg * 0.05, c - sg * 0.06, u0 - 0.04, u1 + 0.04, v0 - 0.025, v0)
     if blind > 0: G.w(name + "_blinds", MT["blind"], ax, c - sg * 0.135, c - sg * 0.145, u0, u1, v1 - (v1 - v0) * blind, v1)
 
+LIGHTS = []          # точки потолочных светильников интерьера (x, y, z в координатах Godot) → <здание>.lights.json
 DOOR_SEP = [False]   # True — створки выносятся в отдельные сетки (<здание>_doors.glb) и открываются в игре
 DOORS = []           # [{"geo": Geo, "coll": коллекция створки, "hinge": (x, y, z) в координатах Godot}]
 
