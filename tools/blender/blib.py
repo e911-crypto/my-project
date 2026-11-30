@@ -66,6 +66,15 @@ def setup():
         glass_dark=glass_mat("bld_glass_dark", (0.03, 0.05, 0.07), 0.82),
         poly=glass_mat("bld_polycarbonate", (0.35, 0.45, 0.5), 0.55, 0.3),
     )
+    # отделка интерьеров: в игре материал «int_<ключ>» заменяется фототекстурой (game/scripts/world/tex_lib.gd);
+    # здесь — средний цвет текстуры для превью и запекания затенения
+    for k, col, r, mtl in (("tile_int", (0.72, 0.69, 0.63), 0.35, 0.0), ("tile_floor", (0.58, 0.58, 0.57), 0.35, 0.0), ("tile_wall", (0.86, 0.87, 0.87), 0.2, 0.0),
+                           ("tile_antiskid", (0.45, 0.43, 0.41), 0.7, 0.0), ("lino", (0.42, 0.3, 0.2), 0.5, 0.0), ("lino_old", (0.5, 0.45, 0.38), 0.55, 0.0),
+                           ("wood_light", (0.74, 0.6, 0.44), 0.55, 0.0), ("wood_pine", (0.62, 0.44, 0.24), 0.45, 0.0), ("laminate", (0.55, 0.42, 0.3), 0.4, 0.0),
+                           ("plaster", (0.78, 0.78, 0.76), 0.85, 0.0), ("plaster_paint", (0.82, 0.84, 0.86), 0.8, 0.0), ("concrete_shop", (0.5, 0.5, 0.48), 0.85, 0.0),
+                           ("concrete_paint", (0.42, 0.48, 0.44), 0.7, 0.0), ("steel_plate", (0.55, 0.56, 0.58), 0.45, 0.85), ("fabric", (0.5, 0.5, 0.56), 0.95, 0.0),
+                           ("leather", (0.3, 0.18, 0.1), 0.5, 0.0), ("profile", (0.75, 0.77, 0.8), 0.45, 0.6), ("granite", (0.55, 0.55, 0.53), 0.4, 0.0)):
+        d["int_" + k] = mat("int_" + k, col, r, mtl)
     MT.update(d)
     return MT
 
@@ -237,17 +246,28 @@ def window(G, ax, c, sg, u0, u1, v0, v1, mull=1, trans=None, glass=None, blind=0
     if sill: G.w(name + "_sill", MT["galv"], ax, c + sg * 0.05, c - sg * 0.06, u0 - 0.04, u1 + 0.04, v0 - 0.025, v0)
     if blind > 0: G.w(name + "_blinds", MT["blind"], ax, c - sg * 0.135, c - sg * 0.145, u0, u1, v1 - (v1 - v0) * blind, v1)
 
+DOOR_SEP = [False]   # True — створки выносятся в отдельные сетки (<здание>_doors.glb) и открываются в игре
+DOORS = []           # [{"geo": Geo, "coll": коллекция створки, "hinge": (x, y, z) в координатах Godot}]
+
 def door(G, ax, c, sg, u0, u1, v0, v1, m=None, leaves=1, glaz=None, name="door", fm=None, hside=1):
-    """Дверь в проёме: коробка, полотно(а) утоплены, ручки, отбойная пластина. glaz: None | 'top' | 'full'."""
+    """Дверь в проёме: коробка, полотно(а) утоплены, ручки, отбойная пластина. glaz: None | 'top' | 'full'.
+    При DOOR_SEP каждая створка строится в своей коллекции; петля — у края, противоположного ручке."""
     m = m or MT["door"]; fm = fm or MT["steel"]; fw = 0.06
     G.w(name + "_frame", fm, ax, c - sg * 0.02, c - sg * 0.13, u0, u0 + fw, v0, v1)
     G.w(name + "_frame", fm, ax, c - sg * 0.02, c - sg * 0.13, u1 - fw, u1, v0, v1)
     G.w(name + "_frame", fm, ax, c - sg * 0.02, c - sg * 0.13, u0 + fw, u1 - fw, v1 - fw, v1)
     G.w(name + "_threshold", MT["galv"], ax, c + sg * 0.02, c - sg * 0.13, u0, u1, v0 - 0.02, v0 + 0.015)
     a, b = u0 + fw, u1 - fw; lw = (b - a) / leaves
+    G0 = G
     for i in range(leaves):
         l0, l1 = a + lw * i + 0.006, a + lw * (i + 1) - 0.006
         nA, nB = c - sg * 0.06, c - sg * 0.11
+        hs = hside if leaves == 1 else (1 if i == 0 else -1)
+        G = G0
+        if DOOR_SEP[0]:
+            lc = collection("doorleaf_%d" % len(DOORS)); G = Geo(lc)
+            hu_ = l0 if hs > 0 else l1                                   # петля — с противоположной ручке стороны
+            DOORS.append({"geo": G, "coll": lc, "hinge": WP(ax, hu_, c - sg * 0.085, v0)})
         if glaz == 'full':
             for (p, q, r_, t_) in ((l0, l0 + 0.07, v0 + 0.02, v1 - fw), (l1 - 0.07, l1, v0 + 0.02, v1 - fw), (l0, l1, v0 + 0.02, v0 + 0.2), (l0, l1, v1 - fw - 0.08, v1 - fw), (l0, l1, v0 + 1.0, v0 + 1.07)):
                 G.w(name + "_leaf", m, ax, nA, nB, p, q, r_, t_)
@@ -258,7 +278,6 @@ def door(G, ax, c, sg, u0, u1, v0, v1, m=None, leaves=1, glaz=None, name="door",
             if glaz == 'top':
                 G.w(name + "_pane", MT["glass_dark"], ax, c - sg * 0.052, c - sg * 0.118, l0 + 0.15, l1 - 0.15, v0 + 1.15, v1 - fw - 0.2)
         # ручка-скоба
-        hs = hside if leaves == 1 else (1 if i == 0 else -1)
         hu = l1 - 0.09 if hs > 0 else l0 + 0.09
         for n_ in (c - sg * 0.02, c - sg * 0.15):
             G.cyl(name + "_handle", MT["stainless"], WP(ax, hu, n_, v0 + 0.9), WP(ax, hu, n_, v0 + 1.25), 0.014, 8)

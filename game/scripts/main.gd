@@ -35,6 +35,26 @@ var payroll: Payroll
 var accountant: AccountantVisit
 var args := {}
 
+## Вид от первого лица: F — войти в точке, куда смотрит камера управления; F или Esc — вернуться
+var fp: PlayerFP = null
+func _unhandled_input(ev: InputEvent) -> void:
+	if not (ev is InputEventKey and ev.pressed and not ev.echo): return
+	if ev.keycode == KEY_F: toggle_fp()
+	elif ev.keycode == KEY_ESCAPE and fp != null: toggle_fp()
+func toggle_fp(at := Vector3.INF, heading := INF) -> void:
+	if fp == null:
+		var p: Vector3 = rig._smooth_target if at == Vector3.INF else at
+		p.y = terrain.height_at(p.x, p.z) + 0.6          # сверху — опускается на пол здания или грунт
+		fp = PlayerFP.new(); fp.name = "PlayerFP"; add_child(fp)
+		fp.enter(p, rig.yaw if heading == INF else heading)
+		rig.set_process(false); rig.set_process_unhandled_input(false)
+		hud.visible = false
+	else:
+		fp.queue_free(); fp = null
+		rig.cam.current = true; rig.set_process(true); rig.set_process_unhandled_input(true)
+		hud.visible = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
 func _ready() -> void:
 	G.world = self
 	for a in OS.get_cmdline_user_args():
@@ -99,6 +119,10 @@ func _ready() -> void:
 			vv.append(terrain.height_at(float(q[i - 1]), float(q[i + 1])) + float(t.substr(1)) if t.begins_with("g") else float(t))
 		rig.set_process(false); rig.set_physics_process(false)
 		rig.cam.global_position = Vector3(vv[0], vv[1], vv[2]); rig.cam.look_at(Vector3(vv[3], vv[4], vv[5]), Vector3.UP); rig.cam.near = 0.02
+	if args.has("fp"):   # отладка: вид от первого лица в точке x,z (курс и наклон взгляда в градусах)
+		var fq: PackedStringArray = str(args.fp).split(",")
+		toggle_fp(Vector3(float(fq[0]), 0, float(fq[1])), deg_to_rad(float(fq[2])) if fq.size() > 2 else 0.0)
+		if fq.size() > 3: fp.pitch = deg_to_rad(float(fq[3]))
 	if args.has("camveh"):   # отладка: камера у первой машины вида: --camveh=paz,dx,dy,dz (смещение в осях машины, +z — вперёд)
 		var cv: PackedStringArray = str(args.camveh).split(",")
 		for av in vehicles:

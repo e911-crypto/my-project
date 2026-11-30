@@ -27,6 +27,37 @@ REG = {
     "smoking": ("bld_c", "smoking", [("", (0, 1.2, 0), (3.5, 2.2, -5))]),
 }
 
+def export_doors(name):
+    """Створки дверей: по одному объекту «dleaf_<n>» на створку, начало координат — на оси петли (в игре створка вращается вокруг неё)."""
+    import bpy, blib
+    from mathutils import Matrix
+    from blib import B
+    path = os.path.join(GAME, name + "_doors.glb")
+    if not blib.DOORS:
+        if os.path.exists(path): os.remove(path)
+        return
+    bpy.ops.object.select_all(action='DESELECT'); out = []
+    for i, d in enumerate(blib.DOORS):
+        objs = [o for o in d["coll"].objects if o.type == 'MESH']
+        if not objs: continue
+        dup = []
+        for o in objs:
+            c = o.copy(); c.data = o.data.copy(); bpy.context.scene.collection.objects.link(c); dup.append(c)
+        bpy.ops.object.select_all(action='DESELECT')
+        for c in dup: c.select_set(True)
+        bpy.context.view_layer.objects.active = dup[0]
+        if len(dup) > 1: bpy.ops.object.join()
+        j = bpy.context.view_layer.objects.active; j.name = "dleaf_%d" % i
+        h = B(*d["hinge"])
+        j.data.transform(Matrix.Translation(-h)); j.location = h
+        out.append(j)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in out: o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format='GLB', export_apply=True,
+                              export_vertex_color='ACTIVE', export_normals=True, export_materials='EXPORT', export_yup=True)
+    for o in out: bpy.data.objects.remove(o, do_unlink=True)
+    print("DOORS", name, len(out), flush=True)
+
 def run(name):
     import bpy, importlib
     from mathutils import Matrix
@@ -34,19 +65,23 @@ def run(name):
     from blib import setup, Geo, collection, bake, add_sun, export_glb, render_view, B
     modn, fn, views = REG[name]
     setup()
+    blib.DOOR_SEP[0] = True; blib.DOORS.clear()
     C = collection(name); G = Geo(C)
     extra = getattr(importlib.import_module(modn), fn)(G, C) or {}
     G.done()
+    door_objs = []
+    for d in blib.DOORS: door_objs += d["geo"].done()
     parts = extra.get("parts", {}) if isinstance(extra, dict) else {}   # отдельные glb: имя → (коллекция, точка установки)
     moved = []
     for pn, (pc, pos) in parts.items():
         for o in pc.objects:
             o.matrix_world = Matrix.Translation(B(*pos)) @ o.matrix_world; moved.append((o, pos))
     AO = int(os.environ.get("AO_SAMPLES", "8"))
-    bake(C, [o for o, _ in moved], samples=AO)
+    bake(C, [o for o, _ in moved] + door_objs, samples=AO)
     for o, pos in moved: o.matrix_world = Matrix.Translation(-B(*pos)) @ o.matrix_world
     export_glb(C, os.path.join(GAME, name + ".glb"))
     for pn, (pc, pos) in parts.items(): export_glb(pc, os.path.join(GAME, pn + ".glb"))
+    export_doors(name)
     nv = sum(len(o.data.vertices) for o in C.objects if o.type == 'MESH')
     print("EXPORT OK", name, "objects", len(C.objects), "verts", nv, flush=True)
     if os.environ.get("PREVIEW", "1") == "1":

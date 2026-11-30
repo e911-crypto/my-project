@@ -56,11 +56,33 @@ func _glb(name: String, o: Vector3, rot_y := 0.0) -> bool:
 	var y := _gy(o.x, o.z)
 	mi.position = Vector3(o.x, y, o.z); mi.rotation.y = rot_y
 	add_child(mi)
-	var bb: AABB = mi.mesh.get_aabb()
-	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new()
-	bs.size = bb.size; cs.shape = bs; cs.position = bb.get_center(); sb.add_child(cs)
+	TexLib.apply(mi)                                   # отделка интерьеров: фототекстуры вместо простых цветов
+	# столкновения по точной сетке (стены, перегородки, мебель, дверные проёмы) — внутрь можно войти от первого лица
+	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new()
+	cs.shape = mi.mesh.create_trimesh_shape(); sb.add_child(cs)
 	sb.position = mi.position; sb.rotation.y = rot_y; add_child(sb)
+	_doors(name, mi.position, rot_y)
 	return true
+
+## Створки дверей здания (<имя>_doors.glb): каждая — на своей петле, открывается от подошедшего
+func _doors(name: String, pos: Vector3, rot_y: float) -> void:
+	var path := BLD + name + "_doors.glb"
+	if not ResourceLoader.exists(path): return
+	var root := Node3D.new(); root.name = name + "_doors"; root.position = pos; root.rotation.y = rot_y; add_child(root)
+	var sc: Node = (load(path) as PackedScene).instantiate()
+	for ch in sc.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = ch
+		var xf: Transform3D = mi.transform
+		var p := mi.get_parent()
+		while p != null and p != sc:
+			if p is Node3D: xf = (p as Node3D).transform * xf
+			p = p.get_parent()
+		mi.get_parent().remove_child(mi); mi.owner = null
+		for i in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(i, GlbModel._material(mi.mesh.surface_get_material(i)))   # затенение из Blender — в цвет
+		mi.transform = Transform3D.IDENTITY
+		var d := AutoDoor.new(); d.transform = xf; root.add_child(d); d.add_child(mi); d.setup(mi)
+	sc.queue_free()
 
 func _flush_mm() -> void:
 	for name in _mm:
