@@ -71,7 +71,16 @@ func run(F: Dictionary, quick: bool) -> void:
 	if not instant: await _wait_min(10.0 if quick else 90.0)
 	# ожидание окна взрыва (обеденный перерыв)
 	if not quick:
-		while not (G.hour_f() >= 11.9 and G.hour_f() < 12.6): await _wait_min(5.0)
+		var noted := false
+		while true:   # окно взрыва; в туман и метель взрыв запрещён — не видно оцепления и разлёта (переносится на следующий день)
+			var win := G.hour_f() >= 11.9 and G.hour_f() < 12.6
+			var wth: String = G.world.env_ctrl.weather if G.world.env_ctrl else "clear"
+			if win and not (wth in ["fog", "blizzard"]): break
+			if win and not noted:
+				G.add_log("Горный мастер", "Массовый взрыв на %s перенесён: %s, видимость недостаточна для оцепления и наблюдения за разлётом. Повтор — в следующий обеденный перерыв." % [F.name, str(EnvironmentCtrl.WEATHER_NAMES[wth]).to_lower()], "warn")
+				noted = true
+			if not win: noted = false
+			await _wait_min(5.0)
 	var permit: Dictionary = G.docs.create("blast_permit", {"unit": F.name, "links": [plan.no], "responsible": _r(boss),
 		"fields": {"Работы": "массовый взрыв на блоке «%s»" % F.name, "Исполнители": "мастер взрывных работ, взрывники (2 чел.)", "Посты оцепления": "3 поста на въездах в опасную зону",
 			"Сигналы": "1 продолжительный — предупредительный; 2 продолжительных — боевой; 3 коротких — отбой"}})
@@ -102,10 +111,10 @@ func run(F: Dictionary, quick: bool) -> void:
 	var ev: Dictionary = G.docs.create("evac_confirm", {"unit": F.name, "links": [permit.no], "fields": {"Опасная зона": "%d м" % int(R_DANGER), "Техника выведена": "да, проверено горным мастером", "Посты оцепления": "выставлены, связь проверена"}})
 	G.docs.sign(ev, master, "Горный мастер"); active.docs.evac = ev.no
 	_say(jl, "Сигнал", "ПРЕДУПРЕДИТЕЛЬНЫЙ сигнал (1 продолжительный). Посты оцепления выставлены.")
-	_show_sign(center, "⚠ ПРЕДУПРЕДИТЕЛЬНЫЙ СИГНАЛ")
+	_show_sign(center, "⚠ ПРЕДУПРЕДИТЕЛЬНЫЙ СИГНАЛ"); G.world.audio.siren(center, "warn")
 	await _wait_min(0.02 if instant else 5.0)
 	_say(jl, "Сигнал", "БОЕВОЙ сигнал (2 продолжительных). Взрыв!")
-	_show_sign(center, "⚠ БОЕВОЙ СИГНАЛ — ВЗРЫВ")
+	_show_sign(center, "⚠ БОЕВОЙ СИГНАЛ — ВЗРЫВ"); G.world.audio.siren(center, "fire")
 	active.stage = "Взрыв"; print("БВР: взрыв ", G.format_time())
 	await _explode(F, holes)
 	active.stage = "Выдержка, проветривание"
@@ -125,7 +134,7 @@ func run(F: Dictionary, quick: bool) -> void:
 		"Загазованность": "в норме после проветривания", "Решение": "допуск людей и техники разрешён"}})
 	G.docs.sign(ins, boss, "Осмотрел"); G.docs.sign(ins, master, "Принял забой")
 	_say(jl, "Сигнал", "Сигнал «ОТБОЙ» (3 коротких). Работы в забое возобновить.")
-	_show_sign(center, "ОТБОЙ")
+	_show_sign(center, "ОТБОЙ"); G.world.audio.siren(center, "clear")
 	_evacuate(center, false)
 	if ex: await _move_ex(ex, F.f * float(active.get("ex_back", 150.0))); ex.set("blast_hold", false)
 	active.stage = "Завершено"
@@ -205,7 +214,7 @@ func _explode(F: Dictionary, holes: int) -> void:
 	var c: Vector3 = F.pile.global_position + f * 6.0
 	var n := clampi(holes, 12, 36)
 	var rows := 3
-	_shockwave(c)
+	_shockwave(c); G.world.audio.boom(c)
 	if G.world.args.has("blastshot"): _blast_shots(c, str(G.world.args.blastshot))
 	for i in n:
 		var row := i % rows; var col := i / rows

@@ -52,6 +52,8 @@ func _make_precip() -> void:
 
 func set_weather(w: String) -> void:
 	weather = w; weather_timer = 600.0 + randf() * 1800.0
+	# сила ветра по погоде (м/с): от неё громкость ветра
+	wind = Vector3(0.94, 0, 0.34) * float({"clear": 2.5, "cloudy": 4.0, "rain": 5.0, "snow": 6.0, "blizzard": 15.0, "fog": 1.0}[w])
 	var snowy := w == "snow" or w == "blizzard"
 	precip.emitting = snowy or w == "rain"
 	var pm: ParticleProcessMaterial = precip.process_material

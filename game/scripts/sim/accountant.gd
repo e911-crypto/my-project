@@ -23,7 +23,7 @@ func visit() -> void:
 	var fs: FieldService = G.world.get("field")
 	# служебный автомобиль из города: въезд через КПП к АБК
 	var car := AuxVehicle.create(Fleet.spec({"number": "БУХ", "kind": "hilux", "model": "Служебный автомобиль бухгалтерии"}))
-	G.world.add_child(car); car.place(Vector3(560, 0, 112), -PI / 2.0); car.parked = false
+	G.world.add_child(car); car._setup_driver(); car.place(Vector3(560, 0, 112), -PI / 2.0); car.parked = false
 	car.status_text = "Бухгалтерия: въезд на проект"
 	G.add_log("КПП", "На проект прибыла бухгалтер Чепелева Т. — приём актов списания за отчётный период", "info")
 	await car.drive_to("DISP", [Vector3(196, 0, 150)], 10.0)

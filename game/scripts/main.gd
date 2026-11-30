@@ -267,7 +267,7 @@ func _spawn_one(s: Dictionary) -> void:
 				e.global_position = _gy(F.E); e.rotation.y = atan2(F.f.x, F.f.z)
 				vehicles.append(e); e.run.call_deferred()
 			_:
-				var a := AuxVehicle.create(s); add_child(a); vehicles.append(a)
+				var a := AuxVehicle.create(s); add_child(a); a._setup_driver(); vehicles.append(a)
 				# две стоянки: спецтехника — у РМУ (носом к проезду площадки), служебные машины и автобусы — у АБК
 				var lot: Dictionary = _lots["lv"] if s.kind in LV_KINDS else _lots["heavy"]
 				var wdt: float = STALL_W.get(s.kind, 4.0)

@@ -135,6 +135,42 @@ static func create(s: Dictionary) -> AuxVehicle:
 
 func _process(_dt: float) -> void:
 	for c in cyls: c.update()
+	if driver_fig != null and is_instance_valid(driver_fig):
+		driver_fig.visible = moving or v_cur > 0.05 or status != "idle" or G.world.args.has("seatshow")      # на стоянке кабина пустая (--seatshow — отладка)
+
+## Водитель в кабине (пикапы, автобусы): кресло, руль и пол берутся из габаритов деталей модели (<модель>_body.glb.parts.json)
+const SEAT_KINDS := ["hilux", "l200", "patriot", "paz", "kamaz_bus"]
+var driver_fig = null
+static func seat_def(dir: String) -> Dictionary:
+	var f := FileAccess.open("res://assets/models/%s/%s_body.glb.parts.json" % [dir, dir], FileAccess.READ)
+	if f == null: return {}
+	var parts = JSON.parse_string(f.get_as_text())
+	if not (parts is Array): return {}
+	var cush := {}; var rim := {}
+	var box := func(e: Dictionary) -> AABB:
+		var l: Array = e.local; var o: Array = e.xf
+		return AABB(Vector3(float(o[9]) + float(l[0]), float(o[10]) + float(l[1]), float(o[11]) + float(l[2])), Vector3(float(l[3]), float(l[4]), float(l[5])))
+	for e in parts:
+		var n: String = str(e.name)
+		if (n.begins_with("seat_front_cushion") or n.begins_with("cab_seat_cushion")) and box.call(e).get_center().x > 0.0: cush = e
+		if n.begins_with("cab_steering_wheel") or n.begins_with("cab_steering_rim"): rim = e
+	if cush.is_empty() or rim.is_empty(): return {}
+	var cb: AABB = box.call(cush); var rb: AABB = box.call(rim); var c := cb.get_center()
+	var bus := str(cush.name).begins_with("cab_seat")
+	var up := Vector3(0, rb.size.y, rb.size.z).normalized()
+	return {"bus": bus, "hip": Vector3(c.x, cb.end.y + 0.09, c.z - 0.08), "wheel": rb.get_center(), "wheel_up": up, "wheel_r": rb.size.x * 0.5 - 0.017,
+		"floor": c.y - (0.49 if bus else 0.2), "pedal_z": c.z + (0.66 if bus else 0.52)}
+func _setup_driver() -> void:
+	if not (kind in SEAT_KINDS) or G.staff == null: return
+	var sd := seat_def(kind)
+	if sd.is_empty(): return
+	var p: Dictionary = G.staff.by_position("Водитель вахтового автобуса", "day") if kind in ["paz", "kamaz_bus"] else {}
+	if p.is_empty() or kind == "paz":
+		var pool: Array = G.staff.people.filter(func(q): return str(q.get("position", "")).find("Водитель") >= 0 or str(q.get("position", "")).find("мастер") >= 0)
+		if pool.is_empty(): return
+		p = pool[abs(hash(number)) % pool.size()]
+	var w = Warehouse.Worker.new(p, Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1))
+	w.seat = sd; add_child(w); w.visible = false; driver_fig = w
 
 func place(p: Vector3, heading: float) -> void:
 	var y: float = G.world.terrain.height_at(p.x, p.z)
