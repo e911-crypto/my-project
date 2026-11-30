@@ -296,15 +296,12 @@ class Worker extends Node3D:
 	var skel: Skeleton3D
 	var bi := {}
 	var head_off := Transform3D.IDENTITY
+	const NECK_DROP := 0.05          # у всех персонажей шея короче: голова опущена на 5 см
 	var head_idx := -1
 	func _init_skeleton(p: Dictionary, scene: PackedScene, kind: String, head_scene: PackedScene, vest: Color, helmet_col: Color) -> void:
 		var model: Node3D = scene.instantiate(); add_child(model)
 		skel = model.find_children("*", "Skeleton3D", true, false)[0]
 		for i in skel.get_bone_count(): bi[skel.get_bone_name(i)] = i
-		# шея вдвое короче: голова ближе к плечам (кость головы смещается к основанию шеи)
-		if bi.has("head"):
-			var hb: int = bi["head"]; var rr: Transform3D = skel.get_bone_rest(hb)
-			rr.origin *= 0.5; skel.set_bone_rest(hb, rr); skel.set_bone_pose_position(hb, rr.origin)
 		var fem: bool = p.get("female", false)
 		var helmet_on: bool = kind != "" or (not fem and p.get("dept", "") != "accounting")
 		var skin_c: Color = p.get("skin", Color(0.8, 0.62, 0.5))
@@ -323,11 +320,13 @@ class Worker extends Node3D:
 						m.albedo_color = (Color(0.95, 0.95, 0.95) if kind == "itr" else Color(0.98, 0.45, 0.05)); m.cull_mode = BaseMaterial3D.CULL_DISABLED
 						helmet_mats.append(m)
 						if not helmet_on: m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
+					"m_lace": helmet_mats.append(m)      # ремешок каски (и шнурки) — в помещении скрывается вместе с каской
 				mi.set_surface_override_material(sidx, m)
 		gait = Staff.pose(p)
 		head_idx = bi["head"]
 		if head_scene != null:
 			var hd: Node3D = head_scene.instantiate(); skel.add_child(hd); head_node = hd
+			for nk: MeshInstance3D in hd.find_children("neck*", "MeshInstance3D", true, false): nk.scale = Vector3(0.8, 1.0, 0.8)   # шея под воротником, сзади не выступает
 			var npc_hair: bool = Staff.head_id(p).begins_with("npc_") and (p.get("hair", Color(0.15, 0.1, 0.07)) as Color) != Color(0.15, 0.1, 0.07)
 			for hm_: MeshInstance3D in hd.find_children("*", "MeshInstance3D", true, false):    # кожа лица: анизотропная фильтрация — чёткая текстура под острым углом и вблизи
 				hm_.visibility_range_end = 90.0; hm_.visibility_range_end_margin = 10.0      # дальше 90 м голова занимает несколько точек экрана — не рисуется (каска остаётся на теле)
@@ -345,7 +344,7 @@ class Worker extends Node3D:
 			head_off = skel.get_bone_global_rest(head_idx).affine_inverse() * Transform3D(Basis.IDENTITY, Vector3(0, 1.74, 0))   # линия зрачков 1,74 м
 		var bw := float(p.get("build", 1.0)); var hk := Staff.head_k(p)
 		var hd := Staff.head_drop(p)
-		if hd > 0.0: skel.set_bone_pose_position(head_idx, skel.get_bone_rest(head_idx).origin + Vector3(0.0, -hd, 0.0))   # голова ниже: шея короче (каска на кости головы опускается вместе с ней)
+		skel.set_bone_pose_position(head_idx, skel.get_bone_rest(head_idx).origin + Vector3(0.0, -(hd + NECK_DROP), 0.0))   # голова ниже: шея короче (каска на кости головы опускается вместе с ней)
 		if absf(hk - 1.0) > 0.01: skel.set_bone_pose_scale(head_idx, Vector3(hk, hk, hk))   # крупнее голова (и каска на ней)
 		if absf(bw - 1.0) > 0.02:                                                    # телосложение: корпус шире/уже, голова не искажается
 			skel.set_bone_pose_scale(bi["pelvis"], Vector3(bw, 1.0, bw)); skel.set_bone_pose_scale(head_idx, Vector3(hk / bw, hk, hk / bw))
@@ -528,7 +527,7 @@ class Worker extends Node3D:
 		var T := fmod(t, 40.0)
 		if sd == "R":
 			var mx := 0.30 + 0.025 * sin(t * 0.9) + 0.01 * sin(t * 3.1); var mz := pz - 0.02 + 0.02 * sin(t * 0.7)
-			var D2 := _ik2("upperarm.R", "forearm.R", "hand.R", _veh_to_skel(Vector3(-mx, ty + 0.045, mz)), Vector3(-0.8, -1.0, -0.3))
+			var D2 := _ik2("upperarm.R", "forearm.R", "hand.R", _veh_to_skel(Vector3(-mx, ty + 0.045, mz)), Vector3(-1.0, -0.3, -0.2))
 			_wr("hand.R", _e(-0.1, 0.0, 0.3)); _fingers_to("R", 0.35 + 0.1 * maxf(0.0, sin(t * 2.3)), dt)
 		else:
 			var key := _veh_to_skel(Vector3(0.10 + 0.04 * sin(t * 1.7), ty + 0.035 + 0.012 * absf(sin(t * 11.0)), pz - 0.02))
@@ -540,7 +539,7 @@ class Worker extends Node3D:
 				w = key.lerp(_mouth_skel() + Vector3(0.05, -0.07, 0.08), lift)
 				mouth_open = 0.22 * absf(sin(t * 9.0)) * lift
 			_radio(radio)
-			var D := _ik2("upperarm.L", "forearm.L", "hand.L", w, Vector3(0.8, -1.0, -0.4))
+			var D := _ik2("upperarm.L", "forearm.L", "hand.L", w, Vector3(1.0, -0.3, -0.2))
 			_wr("hand.L", _e(-0.1, 0.0, -0.3) if not radio else _e(0.2, 0.0, -1.1)); _fingers_to("L", 0.3 if not radio else 0.8, dt)
 	func _radio(on: bool) -> void:
 		if _radio_node == null and on:
@@ -563,18 +562,18 @@ class Worker extends Node3D:
 			if T < 15.0:
 				var ph := fmod(T, 5.0) / 5.0
 				up = smoothstep(0.18, 0.38, ph) * (1.0 - smoothstep(0.52, 0.72, ph))
-				var bowl := _veh_to_skel(Vector3(-0.10, ty + 0.10 + 0.015 * sin(ph * TAU * 2.0) * (1.0 - up), pz - 0.05))
+				var bowl := _veh_to_skel(Vector3(-0.10, ty + 0.12 + 0.015 * sin(ph * TAU * 2.0) * (1.0 - up), pz - 0.05))
 				w = bowl.lerp(mouth + Vector3(-0.03, -0.09, 0.05), up)
 				mouth_open = 0.35 * smoothstep(0.28, 0.4, ph) * (1.0 - smoothstep(0.45, 0.55, ph))
 				if ph > 0.5 and ph < 0.52: chew_t = 1.8
 			else:
-				w = _veh_to_skel(Vector3(-0.16, ty + 0.08, pz - 0.12)); mouth_open = 0.0 if T < 22.0 else mouth_open
-			var D2 := _ik2("upperarm.R", "forearm.R", "hand.R", w, Vector3(-0.8, -1.0, -0.3))
+				w = _veh_to_skel(Vector3(-0.17, ty + 0.06, pz - 0.02)); mouth_open = 0.0 if T < 22.0 else mouth_open
+			var D2 := _ik2("upperarm.R", "forearm.R", "hand.R", w, Vector3(-1.0, -0.25, -0.2))
 			_wr("hand.R", _e(-0.15 - 0.55 * up, 0.0, 0.5)); _fingers_to("R", 0.7, dt); _spoon(true)
 		else:
 			# левая рука: держит хлеб у тарелки; 15–18 с откусывает; 19–25 с пьёт чай
 			var w2: Vector3; var wrot := _e(0.3, 0.0, -0.6); var grip := 0.55
-			var rest := _veh_to_skel(Vector3(0.20, ty + 0.06, pz - 0.05))
+			var rest := _veh_to_skel(Vector3(0.19, ty + 0.06, pz + 0.0))
 			var glass := _veh_to_skel(Vector3(0.20, ty + 0.10, pz + 0.08))
 			_hold_left("")
 			if T >= 15.0 and T < 18.0:
@@ -592,7 +591,7 @@ class Worker extends Node3D:
 				mouth_open = 0.15 * lift
 			else:
 				w2 = rest; _hold_left("bread")
-			var D := _ik2("upperarm.L", "forearm.L", "hand.L", w2, Vector3(0.8, -1.0, -0.4))
+			var D := _ik2("upperarm.L", "forearm.L", "hand.L", w2, Vector3(1.0, -0.25, -0.2))
 			_wr("hand.L", wrot); _fingers_to("L", grip, dt)
 	## Предмет в левой руке: «bread» — кусок хлеба, «glass» — стакан чая в подстаканнике (со стола он в это время «поднят»)
 	var _left_items := {}
@@ -790,20 +789,21 @@ class Worker extends Node3D:
 	func indoor() -> void:
 		for m in helmet_mats:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
-		# у мужских голов под каской волосы только по кругу — без каски добавляется короткая стрижка по форме черепа
+		# у мужских коротких стрижек зона роста волос окрашена под каску (смесь кожи и волос) — без каски она в цвет волос
 		if head_node != null and not person.get("female", false) and not has_meta("hair_cap"):
 			set_meta("hair_cap", true)
-			var sk: Array = head_node.find_children("skull*", "MeshInstance3D", true, false)
-			if not sk.is_empty():
-				var mi: MeshInstance3D = sk[0]; var bb: AABB = mi.get_aabb()
-				var cap := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.5; sm.height = 1.0; sm.is_hemisphere = true; sm.radial_segments = 32; sm.rings = 10
-				var hm := StandardMaterial3D.new(); hm.albedo_color = (person.get("hair", Color(0.13, 0.1, 0.08)) as Color); hm.roughness = 0.95
-				sm.material = hm; cap.mesh = sm
-				cap.scale = Vector3(bb.size.x * 1.04, bb.size.y * 0.62, bb.size.z * 1.04)
-				cap.position = bb.get_center() + Vector3(0, bb.size.y * 0.06, -bb.size.z * 0.04)
-				mi.add_child(cap)
-		if G.world and G.world.get("args") and G.world.args.has("nolabels"):
-			for lb in find_children("*", "Label3D", true, false): lb.visible = false
+			var hair_c := Color(0.12, 0.09, 0.07)
+			for mi2: MeshInstance3D in head_node.find_children("*", "MeshInstance3D", true, false):
+				for si in mi2.mesh.get_surface_count():
+					var sm0: Material = mi2.mesh.surface_get_material(si)
+					if sm0 is StandardMaterial3D and String(sm0.resource_name) == "hair": hair_c = (sm0 as StandardMaterial3D).albedo_color
+			if person.has("hair"): hair_c = person.hair
+			for mi2: MeshInstance3D in head_node.find_children("*", "MeshInstance3D", true, false):
+				for si in mi2.mesh.get_surface_count():
+					var sm1: Material = mi2.get_surface_override_material(si) if mi2.get_surface_override_material(si) else mi2.mesh.surface_get_material(si)
+					if sm1 is StandardMaterial3D and String(sm1.resource_name) == "scalp":
+						var sc: StandardMaterial3D = (sm1 as StandardMaterial3D).duplicate(); sc.albedo_color = hair_c * 0.9; sc.albedo_color.a = 1.0; sc.roughness = 0.9
+						mi2.set_surface_override_material(si, sc)
 	func _init(p: Dictionary, vest: Color, helmet: Color) -> void:
 		person = p
 		add_to_group("workers_all")
