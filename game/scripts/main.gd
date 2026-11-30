@@ -35,6 +35,31 @@ var payroll: Payroll
 var accountant: AccountantVisit
 var args := {}
 
+## Обед на столе перед стулом (p — точка стола напротив стула, высота столешницы): поднос, суп, второе, хлеб, чай
+func _lunch(p: Vector3) -> Node3D:
+	var mk := func(mesh: Mesh, col: Color, pos: Vector3, rough := 0.5, scl := Vector3.ONE) -> void:
+		var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = rough; mesh.surface_set_material(0, m) if mesh.get_surface_count() > 0 else null
+		var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = m; mi.position = pos; mi.scale = scl; add_child(mi)
+	var cyl := func(r: float, h: float) -> CylinderMesh:
+		var c := CylinderMesh.new(); c.top_radius = r; c.bottom_radius = r * 0.85; c.height = h; c.radial_segments = 28; return c
+	var bx := func(sz: Vector3) -> BoxMesh:
+		var b := BoxMesh.new(); b.size = sz; return b
+	mk.call(bx.call(Vector3(0.46, 0.012, 0.34)), Color(0.85, 0.35, 0.08), p + Vector3(0.0, 0.006, 0.47), 0.4)                       # поднос
+	mk.call(cyl.call(0.095, 0.06), Color(0.95, 0.95, 0.93), p + Vector3(-0.1, 0.042, 0.43), 0.2)                                # тарелка супа
+	mk.call(cyl.call(0.085, 0.004), Color(0.62, 0.32, 0.12), p + Vector3(-0.1, 0.066, 0.43), 0.3)                               # борщ
+	mk.call(cyl.call(0.12, 0.018), Color(0.95, 0.95, 0.93), p + Vector3(0.1, 0.021, 0.52), 0.2)                                 # тарелка второго
+	var sph := SphereMesh.new(); sph.radius = 0.05; sph.height = 0.05
+	mk.call(sph, Color(0.93, 0.85, 0.55), p + Vector3(0.07, 0.04, 0.52), 0.8, Vector3(1.3, 0.6, 1.1))                          # пюре
+	mk.call(bx.call(Vector3(0.09, 0.03, 0.06)), Color(0.45, 0.25, 0.1), p + Vector3(0.14, 0.045, 0.53), 0.7)                    # котлета
+	for i in 2: mk.call(bx.call(Vector3(0.08, 0.012, 0.09)), Color(0.82, 0.62, 0.36), p + Vector3(0.17 + i * 0.012, 0.018 + i * 0.012, 0.38), 0.9)   # хлеб
+	var gn := Node3D.new(); add_child(gn)          # стакан чая в подстаканнике — его берёт в руку обедающий
+	var n0 := get_child_count()
+	mk.call(cyl.call(0.035, 0.1), Color(0.55, 0.3, 0.08, 1.0), p + Vector3(0.2, 0.062, 0.58), 0.1)                              # чай в стакане
+	mk.call(cyl.call(0.04, 0.07), Color(0.7, 0.7, 0.72), p + Vector3(0.2, 0.047, 0.58), 0.3)                                    # подстаканник
+	for i in range(get_child_count() - 1, n0 - 1, -1):
+		var c := get_child(i); remove_child(c); gn.add_child(c)
+	return gn
+
 ## Вид от первого лица: F — войти в точке, куда смотрит камера управления; F или Esc — вернуться
 var fp: PlayerFP = null
 func _unhandled_input(ev: InputEvent) -> void:
@@ -123,6 +148,16 @@ func _ready() -> void:
 		var fq: PackedStringArray = str(args.fp).split(",")
 		toggle_fp(Vector3(float(fq[0]), 0, float(fq[1])), deg_to_rad(float(fq[2])) if fq.size() > 2 else 0.0)
 		if fq.size() > 3: fp.pitch = deg_to_rad(float(fq[3]))
+	if args.has("diner"):   # отладка: сотрудник обедает в столовой (--diner=Фамилия): стол у окна, суп, второе, хлеб, чай
+		var who := str(args.diner); var pd: Dictionary = {}
+		for q in G.staff.people: if str(q.name).begins_with(who): pd = q
+		if not pd.is_empty():
+			var gy := terrain.height_at(228.0, 168.0)
+			var chair := Vector3(224.0, gy + 0.765, 163.88)
+			var dw := Warehouse.Worker.new(pd, Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1)); add_child(dw)
+			dw.sit_table(chair, 0.0, gy + 0.315, gy + 1.065)
+			dw.seat["glass_node"] = _lunch(Vector3(chair.x, gy + 1.065, chair.z))
+			if args.has("dinert"): dw.seat["freeze_t"] = float(args.dinert)
 	if args.has("camveh"):   # отладка: камера у первой машины вида: --camveh=paz,dx,dy,dz (смещение в осях машины, +z — вперёд)
 		var cv: PackedStringArray = str(args.camveh).split(",")
 		for av in vehicles:

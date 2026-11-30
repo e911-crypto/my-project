@@ -472,6 +472,7 @@ class Worker extends Node3D:
 		return skel.global_transform.affine_inverse() * (_frame() * p)
 	func _pose_sit(dt: float) -> void:
 		t += dt
+		if seat.has("freeze_t"): t = float(seat.freeze_t)      # отладка: застывший момент цикла для снимка
 		var bus: bool = seat.get("bus", false); var tbl: bool = seat.get("table", false)
 		if tbl: _wr("pelvis", _e()); _wr("spine", _e(0.10)); _wr("chest", _e(0.08 + 0.03 * maxf(0.0, sin(t * 1.3)), 0.0, 0.0))   # за столом — наклон к тарелке
 		else: _wr("pelvis", _e()); _wr("spine", _e(-0.10 if bus else -0.24)); _wr("chest", _e(-0.06 if bus else -0.12, 0.0, sin(t * 0.7) * 0.01))   # спина на откинутой спинке (≈25° в легковой)
@@ -504,23 +505,72 @@ class Worker extends Node3D:
 		else: _wr("neck", _e(0.12 if bus else 0.22)); _wr("head", _e(0.06 if bus else 0.12, sin(t * 0.25) * 0.12, 0.0))   # голова прямо, взгляд на дорогу   # смотрит на дорогу, изредка по сторонам
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_face_anim(dt)
-	## Обед за столом: левая рука держит хлеб у тарелки, правая с ложкой — от тарелки ко рту и обратно (цикл ~5 с)
+	## Обед за столом, цикл 26 с: три ложки супа (зачерпнуть → ко рту → прожевать), откусить хлеб левой рукой,
+	## отпить чай из стакана (голова чуть назад), поставить стакан. Точка рта — по текущему положению головы.
+	var _eat_phase := ""
+	func _mouth_skel() -> Vector3:
+		var hb := skel.get_bone_global_pose(bi["head"])
+		return hb.origin + _delta(bi["head"]) * Vector3(0.0, 0.035, 0.115)       # смещение рта от основания головы — в осях модели, с поворотом головы
 	func _table_arm(sd: String, sg: float, dt: float) -> void:
 		var ty: float = seat.table_y; var pz: float = seat.plate_z
-		var w: Vector3
-		if sd == "L":
-			w = Vector3(0.20, ty + 0.06, pz - 0.05)
-			var D := _ik2("upperarm.L", "forearm.L", "hand.L", _veh_to_skel(w), Vector3(0.8, -1.0, -0.4))
-			_wr("hand.L", D.inverse() * D * _e(0.3, 0.0, -0.6)); _fingers_to("L", 0.55, dt)
+		var T := fmod(t, 26.0)
+		var mouth := _mouth_skel()
+		if sd == "R":
+			# правая рука: ложка; суп 0–15 с (три захода по 5 с), дальше ложка лежит у тарелки
+			var w: Vector3
+			var up := 0.0
+			if T < 15.0:
+				var ph := fmod(T, 5.0) / 5.0
+				up = smoothstep(0.18, 0.38, ph) * (1.0 - smoothstep(0.52, 0.72, ph))
+				var bowl := _veh_to_skel(Vector3(-0.10, ty + 0.10 + 0.015 * sin(ph * TAU * 2.0) * (1.0 - up), pz - 0.05))
+				w = bowl.lerp(mouth + Vector3(-0.03, -0.09, 0.05), up)
+				mouth_open = 0.35 * smoothstep(0.28, 0.4, ph) * (1.0 - smoothstep(0.45, 0.55, ph))
+				if ph > 0.5 and ph < 0.52: chew_t = 1.8
+			else:
+				w = _veh_to_skel(Vector3(-0.16, ty + 0.08, pz - 0.12)); mouth_open = 0.0 if T < 22.0 else mouth_open
+			var D2 := _ik2("upperarm.R", "forearm.R", "hand.R", w, Vector3(-0.8, -1.0, -0.3))
+			_wr("hand.R", _e(-0.15 - 0.55 * up, 0.0, 0.5)); _fingers_to("R", 0.7, dt); _spoon(true)
 		else:
-			var ph := fmod(t, 5.0) / 5.0                                 # 0..1: зачерпнуть → поднести → вернуть
-			var up := smoothstep(0.25, 0.45, ph) * (1.0 - smoothstep(0.6, 0.8, ph))
-			var plate := Vector3(-0.08, ty + 0.10, pz)
-			var mouth := Vector3(-0.03, float(seat.hip.y) + 0.58, 0.16)
-			w = plate.lerp(mouth, up) + Vector3(0, 0.02 * sin(ph * TAU * 3.0) * (1.0 - up), 0)
-			var D2 := _ik2("upperarm.R", "forearm.R", "hand.R", _veh_to_skel(w), Vector3(-0.8, -1.0, -0.3))
-			_wr("hand.R", D2.inverse() * D2 * _e(-0.2 - 0.5 * up, 0.0, 0.5)); _fingers_to("R", 0.7, dt)
-			_spoon(true)
+			# левая рука: держит хлеб у тарелки; 15–18 с откусывает; 19–25 с пьёт чай
+			var w2: Vector3; var wrot := _e(0.3, 0.0, -0.6); var grip := 0.55
+			var rest := _veh_to_skel(Vector3(0.20, ty + 0.06, pz - 0.05))
+			var glass := _veh_to_skel(Vector3(0.20, ty + 0.10, pz + 0.08))
+			_hold_left("")
+			if T >= 15.0 and T < 18.0:
+				var b := sin(clampf((T - 15.0) / 3.0, 0.0, 1.0) * PI)
+				w2 = rest.lerp(mouth + Vector3(0.03, -0.08, 0.06), smoothstep(0.0, 0.7, b)); _hold_left("bread")
+				mouth_open = 0.3 * smoothstep(0.85, 1.0, b)
+				if T > 16.4 and T < 16.6: chew_t = 2.4
+			elif T >= 19.0 and T < 25.0:
+				var u := (T - 19.0) / 6.0
+				var reach := smoothstep(0.0, 0.15, u) * (1.0 - smoothstep(0.85, 1.0, u))      # дотянуться до стакана и вернуть
+				var lift := smoothstep(0.2, 0.4, u) * (1.0 - smoothstep(0.65, 0.85, u))       # поднести ко рту
+				w2 = rest.lerp(glass, reach).lerp(mouth + Vector3(0.0, -0.10, 0.07), lift)
+				wrot = _e(0.1 - 0.5 * lift, 0.0, -1.2); grip = 0.45
+				if reach > 0.5: _hold_left("glass")
+				mouth_open = 0.15 * lift
+			else:
+				w2 = rest; _hold_left("bread")
+			var D := _ik2("upperarm.L", "forearm.L", "hand.L", w2, Vector3(0.8, -1.0, -0.4))
+			_wr("hand.L", wrot); _fingers_to("L", grip, dt)
+	## Предмет в левой руке: «bread» — кусок хлеба, «glass» — стакан чая в подстаканнике (со стола он в это время «поднят»)
+	var _left_items := {}
+	func _hold_left(kind: String) -> void:
+		if _left_items.is_empty():
+			var ba := BoneAttachment3D.new(); ba.bone_name = "hand.L"; skel.add_child(ba)
+			var inv := skel.get_bone_global_rest(bi["hand.L"]).basis.orthonormalized().inverse()
+			var root := Node3D.new(); ba.add_child(root); root.transform = Transform3D(inv, inv * Vector3(-0.02, -0.075, 0.0))
+			var mb := StandardMaterial3D.new(); mb.albedo_color = Color(0.82, 0.62, 0.36); mb.roughness = 0.9
+			var br := MeshInstance3D.new(); var bb := BoxMesh.new(); bb.size = Vector3(0.012, 0.08, 0.07); bb.material = mb; br.mesh = bb; root.add_child(br)
+			var mg := StandardMaterial3D.new(); mg.albedo_color = Color(0.55, 0.3, 0.08); mg.roughness = 0.1
+			var mh := StandardMaterial3D.new(); mh.albedo_color = Color(0.7, 0.7, 0.72); mh.metallic = 0.8; mh.roughness = 0.3
+			var gl := Node3D.new(); root.add_child(gl); gl.position = Vector3(-0.035, 0.0, 0.02)
+			var g1 := MeshInstance3D.new(); var c1 := CylinderMesh.new(); c1.top_radius = 0.035; c1.bottom_radius = 0.03; c1.height = 0.1; c1.material = mg; g1.mesh = c1; gl.add_child(g1)
+			var g2 := MeshInstance3D.new(); var c2 := CylinderMesh.new(); c2.top_radius = 0.04; c2.bottom_radius = 0.034; c2.height = 0.07; c2.material = mh; g2.mesh = c2; g2.position.y = -0.015; gl.add_child(g2)
+			_left_items = {"bread": br, "glass": gl}
+		_left_items.bread.visible = kind == "bread"; _left_items.glass.visible = kind == "glass"
+		var tg = seat.get("glass_node")
+		if tg != null and is_instance_valid(tg): tg.visible = kind != "glass"
 	var spoon_node: Node3D = null
 	func _spoon(on: bool) -> void:
 		if spoon_node == null and on:
@@ -537,6 +587,7 @@ class Worker extends Node3D:
 		seat = {"table": true, "frame": Transform3D(Basis(Vector3.UP, yaw), chair), "hip": Vector3(0, 0.07, -0.02), "floor": floor_y - chair.y,
 			"pedal_z": 0.42, "table_y": table_y - chair.y, "plate_z": 0.5}
 		_seat_placed = false
+		global_position = chair; rotation.y = yaw      # сразу у стула (иначе вдали от камеры анимация не считается и посадка не происходит)
 	## Отладочная поза (--lineuppose=elegant): спокойная стойка с опорой на одну ногу, рука на поясе
 	var pose_test := ""
 	func _pose_elegant(dt: float) -> void:
@@ -637,6 +688,8 @@ class Worker extends Node3D:
 		tool_node.visible = on
 	## Мимика: моргание, рот при разговоре, взгляд. Формы «blink» и «jaw» и глазные яблоки приходят из головы (tools/blender/heads_game.py).
 	var face_bs: Array = []
+	var mouth_open := 0.0       # 0..1 — насколько открыт рот (еда, питьё); задаёт поза за столом
+	var chew_t := 0.0           # сколько ещё секунд жевать
 	var eyes: Array = []
 	var blink_t := 2.0
 	var jaw_v := 0.0
@@ -659,6 +712,9 @@ class Worker extends Node3D:
 		var jt := 0.0
 		if int(Staff.talk_until.get(G.staff.short(person), 0)) > Time.get_ticks_msec():     # говорит: рот открывается в такт слогам
 			jt = 0.10 + 0.40 * absf(sin(face_clock * 9.5)) * (0.55 + 0.45 * sin(face_clock * 2.3 + 1.0))
+		if mouth_open > 0.0: jt = maxf(jt, mouth_open)                                            # рот навстречу ложке, стакану, хлебу
+		elif chew_t > 0.0:                                                                         # жевание: рот почти закрыт, ритм ~1,6 Гц
+			chew_t -= dt; jt = maxf(jt, 0.04 + 0.10 * absf(sin(face_clock * 5.0)))
 		jaw_v = lerpf(jaw_v, jt, minf(1.0, dt * 16.0))
 		var goal := gaze_goal; var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 		var on_cam := false
