@@ -230,6 +230,8 @@ var _yield_to = null
 var _yield_t := 0.0
 var _yield_wait := false
 var _yield_clear := 0.0
+var _aside := false            # стоит на стоянке в стороне от путей горной техники (после повторных уступок на месте)
+var _stand_yields := 0          # сколько раз подряд уступил, стоя на месте (не в пути)
 static var log_yield := false      # отладка (--jamlog): печатать каждый случай, когда служебный транспорт уступил дорогу
 func give_way(to) -> bool:
 	if _yield_pt != null or trailer != null: return false
@@ -239,11 +241,17 @@ func give_way(to) -> bool:
 	var rel := Vector2(global_position.x, global_position.z) - tp2
 	var side := 1.0 if rel.dot(n) >= 0.0 else -1.0
 	var T: Terrain = G.world.terrain
-	for cand in [[side, 14.0], [-side, 14.0], [side, 20.0], [-side, 20.0]]:
+	# стоящая без дела машина, которой приходится уступать снова и снова (например, на разворотной петле у забоя),
+	# отъезжает на постоянную стоянку подальше от петли и больше не мешает
+	var far := not moving and _stand_yields >= 1
+	var cands: Array = [[side, 32.0], [-side, 32.0], [side, 42.0], [-side, 42.0], [side, 20.0], [-side, 20.0]] if far else [[side, 14.0], [-side, 14.0], [side, 20.0], [-side, 20.0]]
+	for cand in cands:
 		var c: Vector2 = tp2 + h * (rel.dot(h) + 6.0) + n * float(cand[0]) * float(cand[1])
 		if absf(T.height_at(c.x, c.y) - global_position.y) > 1.5: continue   # не на навал и не под уступ
 		_yield_pt = Vector3(c.x, 0, c.y); _yield_to = to; _yield_t = 0.0; _yield_wait = false
-		status_text = "Уступает дорогу №%s" % to.number
+		if not moving: _stand_yields += 1
+		if far: _aside = true
+		status_text = ("Отъезжает на стоянку в стороне от петли (уступает №%s)" if far else "Уступает дорогу №%s") % to.number
 		if log_yield: print("  УСТУПАЕТ ", G.format_time(), " ", kind, " №", number, " → №", to.number, " (", to.get("kind"), ")", " в карьере" if in_pit() else " на поверхности")
 		return true
 	return false
@@ -302,7 +310,9 @@ func _scan_mining() -> void:
 
 func _physics_process(dt: float) -> void:
 	if _yield_pt != null: _do_yield(dt); return
-	if not is_mining() and not parked and trailer == null and in_pit():
+	if moving and _aside: _aside = false; _stand_yields = 0       # поехал по делам — стоянка в стороне больше не держит
+	if moving: _stand_yields = 0
+	if not is_mining() and not parked and trailer == null and in_pit() and not _aside:
 		_scan_t -= dt
 		if _scan_t <= 0.0: _scan_t = 0.4; _scan_mining()
 		if _yield_pt != null: return
