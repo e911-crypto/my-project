@@ -111,7 +111,7 @@ func _send_out(a: Dictionary, from_unit: String) -> void:
 		a.status = "Сторонний ремонт: " + st[0]
 	var cost := float(a.get("price", 5000000.0)) * 0.42
 	G.add_money("parts", -cost, "Ремонт агрегата %s (%s)" % [a.name, a.serial])
-	var acc: Dictionary = G.docs.create("component_accept_act", {"links": [act.no], "fields": {"Агрегат": a.name, "Серийный №": a.serial, "Стоимость ремонта": "%s ₸ (условно, 42 %% цены нового)" % G.fmt_money(cost),
+	var acc: Dictionary = G.docs.create("component_accept_act", {"links": [act.no], "fields": {"Агрегат": a.name, "Серийный №": a.serial, "Стоимость ремонта": "%s (условно, 42 %% цены нового)" % G.fmt_money(cost),
 		"Входной контроль": "комплектность, отсутствие течей, протокол стендовых испытаний — в норме", "Остаточный ресурс": "75 % от нового (расчётно)"}})
 	G.docs.sign(acc, G.staff.on_duty("Старший механик"), "Принял"); G.docs.sign(acc, G.staff.by_position("Главный механик", "day"), "Утвердил")
 	outside.erase(a); a.status = "Восстановлен"; a.life_k = 0.75; a.hist.append("%s: возвращён из ремонта (%s)" % [G.format_time(), acc.no])

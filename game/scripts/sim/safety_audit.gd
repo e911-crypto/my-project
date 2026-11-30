@@ -188,4 +188,7 @@ func render() -> String:
 		t += "\n"
 	return t
 
-func to_dict() -> Dictionary: return {"items": items.map(func(i): return {"n": i.n, "area": i.area, "text": i.text, "status": i.status}), "protocols": protocols, "penalties": penalties}
+func to_dict() -> Dictionary: return {"items": items.duplicate(true), "protocols": protocols, "penalties": penalties, "n": _n}
+func from_dict(d: Dictionary) -> void:
+	items = d.get("items", []).filter(func(i): return i is Dictionary and i.has("deadline_m"))
+	protocols = d.get("protocols", protocols); penalties = d.get("penalties", penalties); _n = int(d.get("n", _n))

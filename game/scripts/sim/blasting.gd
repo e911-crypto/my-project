@@ -61,7 +61,7 @@ func run(F: Dictionary, quick: bool) -> void:
 	var da: Dictionary = G.docs.create("drill_act", {"unit": F.name, "links": [plan.no], "responsible": rep, "logo_extra": "res://assets/logo_ken.jpg",
 		"fields": {"Подрядчик": "ТОО «Ken Group»", "Оборудование": "буровые станки Epiroc DML HP: " + ", ".join(rigs.map(func(r): return r.number)),
 			"Блок": F.name, "Пробурено скважин": "%d шт. (Ø 250 мм)" % holes, "Объём бурения": "%.0f п. м (глубина 13,5 м + перебур 1,5 м)" % meters,
-			"Стоимость работ": "%s ₸ (условная цена 9 500 ₸/п. м)" % G.fmt_money(meters * 9500.0),
+			"Стоимость работ": "%s (условная цена 9 500 ₸/п. м)" % G.fmt_money(meters * 9500.0),
 			"Качество": "отклонения устьев и глубин в допуске, скважины очищены"}})
 	G.add_log("Валендер А. (Ken Group)", QUIRKS[randi() % QUIRKS.size()], "info")
 	G.docs.sign(da, rep, "Подрядчик"); G.docs.sign(da, G.staff.by_position("Участковый маркшейдер", "day"), "Замер глубин скважин"); G.docs.sign(da, master, "Принял (горный мастер)")

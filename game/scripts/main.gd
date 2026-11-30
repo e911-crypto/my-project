@@ -150,6 +150,15 @@ func _ready() -> void:
 	goals = DailyGoals.new(); goals.name = "DailyGoals"; add_child(goals)
 	inspection = InspectionService.new(); inspection.name = "Inspection"; add_child(inspection); inspection.force = args.has("inspect")
 	if not sv.is_empty() and sv.has("goals"): goals.from_dict(sv.goals)
+	if not sv.is_empty():   # развитие, износ, замечания ТБ — из сохранения
+		if sv.has("development"): development.call_deferred("from_dict", sv.development)
+		if sv.has("wear"): wear.call_deferred("from_dict", sv.wear)
+		if sv.has("safety") and safety.has_method("from_dict"): safety.from_dict(sv.safety)
+	if not sv.is_empty() and sv.has("mining"):   # добыча и вскрыша с начала работы (уровень предприятия, сводки) — из сохранения
+		var ms: Dictionary = sv.mining
+		mining.ore_t = float(ms.get("ore_t", 0.0)); mining.dumped_t = float(ms.get("dumped_t", 0.0)); mining.day_ore = float(ms.get("day_ore", 0.0))
+		mining.day_over = float(ms.get("day_over", 0.0)); mining.dump_count = int(ms.get("dump_count", 0)); mining.call_deferred("set_rom", float(ms.get("rom_t", mining.rom_t)))
+		if dispatcher: dispatcher.trips = int(ms.get("trips", 0))
 	if not sv.is_empty(): maintenance.from_dict(sv.maint); G.add_log("Система", "Учёт восстановлен из сохранения", "info")
 	G.day_passed.connect(func(_d): G.save_game())
 	hud = Hud.new(); hud.name = "HUD"; add_child(hud)

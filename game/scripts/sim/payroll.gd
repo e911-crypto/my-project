@@ -85,7 +85,7 @@ func pay_day() -> void:
 	G.docs.sign(reg, G.staff.by_position("Руководитель проекта", "day"), "Утвердил")
 	G.add_money("salary", -total, "Заработная плата за месяц (условно)")
 	_show_emotions()
-	G.add_log("Бухгалтерия", "Выплачена заработная плата: %s ₸ (%s). Недовольных: %d, идут разбираться: %d" % [G.fmt_money(total), reg.no, last.values().filter(func(x): return x.mood in ["unhappy", "angry", "admin"]).size(), admins.size()], "info")
+	G.add_log("Бухгалтерия", "Выплачена заработная плата: %s (%s). Недовольных: %d, идут разбираться: %d" % [G.fmt_money(total), reg.no, last.values().filter(func(x): return x.mood in ["unhappy", "angry", "admin"]).size(), admins.size()], "info")
 	for p in admins: _complaint(p)
 
 ## Значки эмоций над людьми на площадке и в городке (на 6 игровых часов)
@@ -104,7 +104,7 @@ func _complaint(p: Dictionary) -> void:
 	await get_tree().create_timer(randf_range(1800.0, 5400.0), false).timeout
 	var info: Dictionary = last[p.id]
 	var c: Dictionary = G.docs.create("employee_appeal", {"responsible": {"name": p.name, "position": p.position},
-		"text": "Руководителю проекта «Ёшлик-1». Прошу разъяснить начисление заработной платы за ноябрь: к выплате %s ₸, что значительно ниже ожидаемого. %s" % [G.fmt_money(info.net), ("Считаю, что " + info.why + " — не моя вина.") if info.why != "" else "Прошу проверить расчёт ночных и премии."]})
+		"text": "Руководителю проекта «Ёшлик-1». Прошу разъяснить начисление заработной платы за ноябрь: к выплате %s, что значительно ниже ожидаемого. %s" % [G.fmt_money(info.net), ("Считаю, что " + info.why + " — не моя вина.") if info.why != "" else "Прошу проверить расчёт ночных и премии."]})
 	G.docs.sign(c, p, "Заявитель")
 	var slip: Dictionary = G.docs.create("payslip", {"responsible": {"name": p.name, "position": p.position}, "links": [c.no],
 		"fields": {"Работник": "%s, %s" % [p.name, p.position], "К выплате": G.fmt_money(info.net) + " ₸", "Разъяснение": (info.why if info.why != "" else "расчёт проверен, ошибок не выявлено") + "; удержания по законодательству РК (ИПН, ОПВ, ВОСМС)"}})

@@ -115,3 +115,7 @@ func to_dict() -> Dictionary:
 	var o := {}
 	for n in trucks: o[n] = {"tires": trucks[n].tires, "liner": trucks[n].liner}
 	return o
+func from_dict(d: Dictionary) -> void:
+	for n in d:
+		if trucks.has(n):
+			trucks[n].tires = d[n].get("tires", trucks[n].tires); trucks[n].liner = d[n].get("liner", trucks[n].liner)
