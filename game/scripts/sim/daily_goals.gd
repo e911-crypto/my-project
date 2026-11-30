@@ -85,10 +85,13 @@ func _summary() -> void:
 	for g in goals: lines.append(("✔ " if ok(g) else "✘ ") + str(g.text))
 	G.add_log("Руководитель проекта", "Итог суток: выполнено %d из %d (%s)%s%s" % [n, total, "; ".join(lines),
 		(" · премия %s" % G.fmt_money(prize)) if prize > 0.0 else "", (" · серия %d дн." % streak) if streak > 1 else ""], "good" if n == total else ("info" if n > 0 else "bad"))
-	history.append({"date": G.format_time(), "ok": n, "total": total, "ore": int(ore), "over": int(over)})
+	var hrs := (G.minutes - started_m) / 60.0
+	history.append({"date": G.format_time(), "ok": n, "total": total, "ore": int(ore), "over": int(over), "full": hrs > 22.0})
 	if history.size() > 30: history.pop_front()
 	# норма на следующие сутки: чуть выше средней фактической за последние дни (не ниже 85 % прежней) — есть к чему стремиться
-	var full: Array = history.slice(maxi(0, history.size() - 3))
+	var full: Array = history.filter(func(hh): return hh.get("full", true))      # неполные сутки (первый день) норму не снижают
+	full = full.slice(maxi(0, full.size() - 3))
+	if full.is_empty(): return
 	var ao := 0.0; var av := 0.0
 	for hh in full: ao += float(hh.ore); av += float(hh.over)
 	ao /= full.size(); av /= full.size()

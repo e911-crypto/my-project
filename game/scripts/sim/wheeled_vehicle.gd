@@ -82,8 +82,10 @@ func pos2() -> Vector2: return Vector2(global_position.x, global_position.z)
 func speed() -> float: return linear_velocity.dot(fwd())
 
 # ---------- команды движения (асинхронные: await drive(...)) ----------
+var route_origin := Vector3.ZERO
 func set_route(pts: Array, rev := false, limit := 0.0, stop_end := true) -> void:
 	route = pts; ri = 0; reverse = rev; route_limit = limit; stop_at_end = stop_end
+	route_origin = global_position      # начало первого отрезка маршрута (для проверки «сошла с маршрута»)
 	is_arrived = pts.is_empty()
 
 func route_to(target: String, extra: Array = []) -> bool:
@@ -373,8 +375,10 @@ func _check_rescue(dt: float, v: float, target_v: float) -> void:
 		_rescue_chk = 0.0
 		var gy: float = G.world.terrain.height_at(global_position.x, global_position.z)
 		var up := global_transform.basis.y.y
-		var rp: Vector3 = route[ri].p
-		var off := Vector2(rp.x, rp.z).distance_to(pos2())
+		# отклонение — до отрезка маршрута (предыдущая → следующая точка), а не до следующей точки: на длинных прямых
+		# и на площадке разгрузки следующая точка бывает дальше 45 м, хотя машина идёт верно
+		var rp: Vector3 = route[ri].p; var rq: Vector3 = route[ri - 1].p if ri > 0 else route_origin
+		var off := Geometry2D.get_closest_point_to_segment(pos2(), Vector2(rq.x, rq.z), Vector2(rp.x, rp.z)).distance_to(pos2())
 		lost = global_position.y - gy > 1.6 + (dims.y * 0.0) or up < 0.5 or off > 45.0
 		if lost: _rescue_why = "над рельефом %.1f м" % (global_position.y - gy) if global_position.y - gy > 1.6 else ("крен, верт. %.2f" % up if up < 0.5 else "далеко от маршрута %d м" % int(off))
 	if _rescue_t > 45.0 or lost:
