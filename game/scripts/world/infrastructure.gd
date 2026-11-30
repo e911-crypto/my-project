@@ -127,6 +127,9 @@ func _module(k: Kit, c: Vector3, rot_y: float, body: Material, label := "", door
 	k.box(M.steel, Vector3(1.1, 0.12, 0.8), at.call(-1.8, -0.15, door_side * (MOD_W / 2.0 + 0.45)), Vector3(0, rot_y, 0))        # ступень
 
 ## Санитарный блок (перекладина «Ш»): чередование модулей — туалеты и душевые раздельно для мужчин и женщин, прачечная
+var laundry_rooms := []    # прачечные санитарного блока (Transform3D)
+var shower_rooms := []     # душевые санитарного блока: {xf, male} — для службы душевых (sim/shower_service.gd)
+var bar_corr := {}         # ось коридора санитарного блока: z, x0, x1, y (пол)
 const BAR_ROOMS := ["room_wc_m", "room_shower_m", "room_shower_m", "room_wc_m", "room_wc_f", "room_shower_f", "room_laundry"]
 var _rooms := []          # [модель, Transform3D] — для коллизий, обстановки, дверей и света
 static var _shape_cache := {}
@@ -366,16 +369,22 @@ func _camp_sh(o: Vector3) -> void:
 		var rm: String = BAR_ROOMS[i % BAR_ROOMS.size()]
 		_room(rm, Vector3(x, _gy(x, bz), bz), PI / 2.0)       # вход из коридора с севера
 		var bxf := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(x, _gy(x, bz), bz))
+		if rm.begins_with("room_shower"): shower_rooms.append({"xf": bxf, "male": rm.ends_with("_m")})
 		match rm:
 			"room_wc_m": _door_sign(bxf, "Туалет", ["мужской"], "m")
 			"room_wc_f": _door_sign(bxf, "Туалет", ["женский"], "f")
 			"room_shower_m": _door_sign(bxf, "Душевая", ["мужская", "06:00–23:00"], "m")
 			"room_shower_f": _door_sign(bxf, "Душевая", ["женская", "06:00–23:00"], "f")
-			"room_laundry": _door_sign(bxf, "Прачечная", ["стирка и сушка", "08:00–22:00"], "laundry")
+			"room_laundry":
+				laundry_rooms.append(bxf)
+				var kp: Dictionary = {}
+				for q in G.staff.people: if str(q.position).begins_with("Кастелянша"): kp = q
+				_door_sign(bxf, "Прачечная", ["08:00–20:00", "отв. " + (G.staff.short(kp) if not kp.is_empty() else "комендант")], "laundry")
 	var wing_x := [o.x - CAMP_WING_DX, o.x, o.x + CAMP_WING_DX]
 	var bar_open := []
 	for wx in wing_x: bar_open.append([wx - CAMP_W * 0.5, wx + CAMP_W * 0.5])
 	_corridor(Vector3(o.x, y0, (cz0 + cz1) * 0.5), CAMP_N_BAR * CAMP_W, CAMP_W, false, bar_open)
+	bar_corr = {"z": (cz0 + cz1) * 0.5, "x0": o.x - half_bar, "x1": o.x + half_bar, "y": y0 + 0.01}
 	var bar_r := Rect2(o.x - half_bar, bz - MOD_L * 0.5, CAMP_N_BAR * CAMP_W, cz1 - (bz - MOD_L * 0.5))
 	_block_shell(k, bar_r, y0, top, plinth, trim)
 	_gable_roof(k, bar_r, top, false)

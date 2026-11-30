@@ -94,6 +94,9 @@ func _init() -> void:
 	_add(_name(), "Мастер взрывных работ", "day", {}, "pit")
 	_add(_name(), "Комендант вахтового городка", "day", {}, "camp")
 	for i in 2: _add(_name(), "Взрывник", "day", {}, "pit")
+	_add("Старкова Елена", "Кастелянша (заведующая прачечной)", "day", {"female": true, "look": "Полная женщина около 50 лет, короткая стрижка, каштановые волосы",
+		"hair": Color(0.36, 0.22, 0.12), "build": 1.3, "age": 50}, "camp")   # прачечные городка
+	people.back().merge({"hair_style": "short_bob", "sociable": 0.75, "diligence": 0.9, "temper": 0.35}, true)
 	assign_heads()
 
 func _name() -> String:
