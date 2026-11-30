@@ -516,7 +516,12 @@ class Worker extends Node3D:
 		if not seat.is_empty(): _pose_sit(dt); return
 		if climbing or pose_test == "climb": _pose_climb(dt); return
 		if pose_test == "elegant": _pose_elegant(dt); return
+		if pose_test == "work": working = true                      # отладочные позы для снимков (--lineuppose=work|carry|talk)
+		elif pose_test == "carry" and carry == null:
+			var bx := BoxMesh.new(); bx.size = Vector3(0.40, 0.30, 0.34); var bm := StandardMaterial3D.new(); bm.albedo_color = Color(0.7, 0.55, 0.35); bx.material = bm; hold(bx)
+		elif pose_test == "talk": Staff.talk_until[G.staff.short(person)] = Time.get_ticks_msec() + 2000
 		var g := gait; var k := minf(1.0, dt * 4.0)
+		var talking := int(Staff.talk_until.get(G.staff.short(person), 0)) > Time.get_ticks_msec()
 		t += dt * ((6.0 + 2.4 * float(g.cadence)) if walking else 1.5)
 		var fem: bool = person.get("female", false)
 		var pelvis_off := Vector3.ZERO; var spine_x := float(g.lean); var chest_y := 0.0; var chest_z := float(g.sh_tilt); var pelv_y := 0.0
@@ -531,9 +536,11 @@ class Worker extends Node3D:
 				var knee := maxf(0.0, -sin(ph + 0.9)) * float(g.knee) + 0.04
 				_wr("shin." + sd, _e(knee))
 				_wr("foot." + sd, _e(sp_ * (0.42 if sp_ < 0.0 else 0.62) - knee * 0.45))
-				_wr("hand." + sd, _e(-0.06 - 0.05 * maxf(0.0, sp_), 0.0, sgx * 0.05))
-				_arm_side(sd, -sp_ * float(g.swing) * (1.1 if i == 1 else 0.95) + float(g.slouch) * 0.35, float(g.arms_out) + 0.03 * absf(sp_) - 0.07, -0.18 - float(g.elbow) - maxf(0.0, sp_) * 0.28 * float(g.swing) * 2.0, dt)
-				_fingers_to(sd, 0.34 + 0.06 * sp_, dt)                # при ходьбе пальцы полусогнуты, слегка «дышат» в такт
+				if carry != null: _carry_arm(sd, sgx, dt)
+				else:
+					_wr("hand." + sd, _e(-0.06 - 0.05 * maxf(0.0, sp_), 0.0, sgx * 0.05))
+					_arm_side(sd, -sp_ * float(g.swing) * (1.1 if i == 1 else 0.95) + float(g.slouch) * 0.35, float(g.arms_out) + 0.03 * absf(sp_) - 0.07, -0.18 - float(g.elbow) - maxf(0.0, sp_) * 0.28 * float(g.swing) * 2.0, dt)
+					_fingers_to(sd, 0.34 + 0.06 * sp_, dt)                # при ходьбе пальцы полусогнуты, слегка «дышат» в такт
 			chest_y = -tw; pelv_y = tw * 0.6
 			chest_z = sin(t) * float(g.sway) + float(g.sh_tilt); spine_x = float(g.lean) + 0.035
 			pelvis_off = Vector3(sin(t) * float(g.sway) * 0.55, absf(sin(t)) * float(g.bounce) - 0.01, 0.0)
@@ -544,8 +551,13 @@ class Worker extends Node3D:
 				var off: float = 0.035 * float(g.stance) * sgx2
 				_wr("thigh." + sd2, _e(off, sgx2 * float(g.foot_turn), 0.0)); _wr("shin." + sd2, _e(0.03 + absf(off) * 0.8)); _wr("foot." + sd2, _e(-off * 0.5))
 				if working:   # работа инструментом: руки перед собой, ритмичные движения
-					_wr("upperarm." + sd2, _e((-1.1 if i == 0 else -1.0) + sin(t * 3.0 + i * 0.8) * 0.22, 0.0, sgx2 * (-0.1))); _wr("forearm." + sd2, _e(-0.6 - 0.1 * i))
-					_wr("hand." + sd2, _e(0.0, 0.0, sgx2 * 0.12)); _fingers_to(sd2, 0.82, dt)    # охват рукояти инструмента
+					# локти согнуты, кисти перед поясом; правая проворачивает ключ (кисть и предплечье), левая придерживает деталь
+					_wr("upperarm." + sd2, _e(-0.45 + sin(t * 3.0 + i * 0.8) * 0.06, 0.0, sgx2 * 0.12)); _wr("forearm." + sd2, _e(-1.0 - 0.08 * i))
+					_wr("hand." + sd2, _e(0.0, (0.35 * sin(t * 3.0)) if i == 1 else 0.0, sgx2 * 0.12)); _fingers_to(sd2, 0.82 if i == 1 else 0.45, dt)
+				elif carry != null: _carry_arm(sd2, sgx2, dt)
+				elif i == 1 and talking:   # жест при разговоре: правая рука поднимается, кисть раскрыта, движется в такт речи
+					_wr("upperarm.R", _e(-0.18 + 0.05 * sin(t * 2.3), 0.0, -0.14)); _wr("forearm.R", _e(-1.05 + 0.2 * sin(t * 3.1)))
+					_wr("hand.R", _e(0.15 * sin(t * 2.7), -0.6, 0.15)); _fingers_to("R", 0.15, dt)      # кисть у груди, ладонь раскрыта
 				else:
 					_wr("hand." + sd2, _e(-0.05, 0.0, sgx2 * 0.06))
 					_arm_side(sd2, float(g.slouch) * 0.35 + sin(t + i) * 0.02, float(g.arms_out) - 0.07, -0.1 - float(g.elbow) * 0.6, dt)
@@ -553,12 +565,36 @@ class Worker extends Node3D:
 			chest_z = float(g.sh_tilt) + sin(t * 0.4) * 0.012 + 0.012 * float(g.stance)
 			pelvis_off = Vector3(0.012 * float(g.stance), sin(t) * 0.005, 0.0)
 			hy = sin(t * 0.3) * 0.06
+		_tool(working and not walking)
 		_wr("pelvis", _e(0.0, pelv_y, 0.0)); _wr("spine", _e(spine_x * 0.5)); _wr("chest", _e(spine_x * 0.5, chest_y, chest_z))
 		_wr("neck", _e(hx * 0.3, hy * 0.3, hz * 0.3)); _wr("head", _e(hx * 0.7, hy * 0.7, hz * 0.7))
 		var pi_: int = bi["pelvis"]
 		skel.set_bone_pose_position(pi_, skel.get_bone_rest(pi_).origin + pelvis_off)
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
+		if carry != null:   # груз держится между ладонями, а не висит в воздухе
+			var ha: Vector3 = skel.global_transform * skel.get_bone_global_pose(bi["hand.L"]).origin
+			var hb: Vector3 = skel.global_transform * skel.get_bone_global_pose(bi["hand.R"]).origin
+			carry.global_position = (ha + hb) * 0.5 + Vector3(0, -0.06, 0)
 		_face_anim(dt)
+	## Ноша двумя руками перед собой: плечи чуть вперёд и в стороны, предплечья горизонтально, ладони обхватывают бока груза
+	func _carry_arm(sd: String, sg: float, dt: float) -> void:
+		_wr("upperarm." + sd, _e(-0.42, 0.0, sg * 0.20)); _wr("forearm." + sd, _e(-1.05))
+		_wr("hand." + sd, _e(0.15, 0.0, -sg * 0.35)); _fingers_to(sd, 0.55, dt)
+	## Гаечный ключ в правой руке при работе (крепится к кости кисти, рукоять поперёк ладони — под сжатые пальцы)
+	var tool_node: Node3D = null
+	func _tool(on: bool) -> void:
+		if tool_node == null:
+			if not on: return
+			var ba := BoneAttachment3D.new(); ba.bone_name = "hand.R"; skel.add_child(ba)
+			var inv := skel.get_bone_global_rest(bi["hand.R"]).basis.orthonormalized().inverse()
+			var m := StandardMaterial3D.new(); m.albedo_color = Color(0.72, 0.73, 0.75); m.metallic = 0.85; m.roughness = 0.35
+			var root := Node3D.new(); ba.add_child(root)
+			root.transform = Transform3D(inv, inv * Vector3(0.018, -0.072, 0.0))
+			var h := MeshInstance3D.new(); var hb := BoxMesh.new(); hb.size = Vector3(0.012, 0.024, 0.20); hb.material = m; h.mesh = hb; h.position = Vector3(0, 0, 0.03); root.add_child(h)
+			var hd := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.024; cm.bottom_radius = 0.024; cm.height = 0.014; cm.material = m
+			hd.mesh = cm; hd.rotation = Vector3(0, 0, PI / 2); hd.position = Vector3(0, 0, 0.145); root.add_child(hd)
+			tool_node = ba
+		tool_node.visible = on
 	## Мимика: моргание, рот при разговоре, взгляд. Формы «blink» и «jaw» и глазные яблоки приходят из головы (tools/blender/heads_game.py).
 	var face_bs: Array = []
 	var eyes: Array = []
