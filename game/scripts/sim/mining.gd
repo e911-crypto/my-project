@@ -96,17 +96,28 @@ class MuckPile extends MeshInstance3D:
 	var F: Dictionary
 	func setup(face: Dictionary) -> void:
 		F = face
-		var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = 24; sm.rings = 12; sm.is_hemisphere = true
+		# развал: плотная полусфера с крупными «кусками» (два масштаба шума), нормали пересчитаны — объёмная светотень, а не плоская заливка
+		var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = 64; sm.rings = 24; sm.is_hemisphere = true
 		var arr := sm.get_mesh_arrays(); var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var nz := FastNoiseLite.new(); nz.frequency = 2.5; nz.seed = randi()
-		for i in v.size(): v[i] = v[i] * (0.82 + nz.get_noise_3dv(v[i]) * 0.3)
-		arr[Mesh.ARRAY_VERTEX] = v
-		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var nz := FastNoiseLite.new(); nz.frequency = 2.2; nz.seed = randi()
+		var nb := FastNoiseLite.new(); nb.noise_type = FastNoiseLite.TYPE_CELLULAR; nb.frequency = 7.0; nb.seed = randi()
+		for i in v.size():
+			var q: Vector3 = v[i]
+			var r := 0.84 + nz.get_noise_3dv(q) * 0.22 + nb.get_noise_3dv(q) * 0.07
+			if q.y < 0.02: r = 1.0 + nz.get_noise_3dv(q) * 0.15      # подошва — ровный край по площадке
+			v[i] = Vector3(q.x * r, q.y * r, q.z * r)
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in idx: st.add_vertex(v[i])
+		st.generate_normals()
+		var am := st.commit()
 		am.surface_set_material(0, Kit.mats().ore if face.material == "ore" else Kit.mats().rock)
 		mesh = am
 	func _ready() -> void:
 		var c: Vector3 = F.E + F.f * 14.0
-		global_position = Vector3(c.x, G.world.terrain.height_at(c.x, c.z) - 0.3, c.z)
+		# на уровне площадки забоя у подошвы уступа (в точке c рельеф может быть уже бровкой — навал «висел» на кромке)
+		var floor_y: float = minf(G.world.terrain.height_at(c.x, c.z), G.world.terrain.height_at(F.E.x, F.E.z))
+		global_position = Vector3(c.x, floor_y - 0.3, c.z)
 		rotation.y = atan2(F.f.x, F.f.z)
 		update_mesh()
 	func update_mesh() -> void:
