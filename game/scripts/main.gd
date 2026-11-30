@@ -148,6 +148,7 @@ func _ready() -> void:
 	payroll = Payroll.new(); payroll.name = "Payroll"; add_child(payroll)
 	accountant = AccountantVisit.new(); accountant.name = "Accountant"; add_child(accountant)
 	goals = DailyGoals.new(); goals.name = "DailyGoals"; add_child(goals)
+	var droom := DispatchRoom.new(); droom.name = "DispatchRoom"; add_child(droom); droom.call_deferred("setup")   # живые мониторы и диспетчер за пультом
 	inspection = InspectionService.new(); inspection.name = "Inspection"; add_child(inspection); inspection.force = args.has("inspect")
 	if not sv.is_empty() and sv.has("goals"): goals.from_dict(sv.goals)
 	if not sv.is_empty():   # развитие, износ, замечания ТБ — из сохранения

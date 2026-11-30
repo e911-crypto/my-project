@@ -474,7 +474,8 @@ class Worker extends Node3D:
 		t += dt
 		if seat.has("freeze_t"): t = float(seat.freeze_t)      # отладка: застывший момент цикла для снимка
 		var bus: bool = seat.get("bus", false); var tbl: bool = seat.get("table", false)
-		if tbl: _wr("pelvis", _e()); _wr("spine", _e(0.10)); _wr("chest", _e(0.08 + 0.03 * maxf(0.0, sin(t * 1.3)), 0.0, 0.0))   # за столом — наклон к тарелке
+		if tbl and seat.get("work", "") == "desk": _wr("pelvis", _e()); _wr("spine", _e(0.02)); _wr("chest", _e(0.03, 0.0, 0.0))   # за пультом — ровная посадка
+		elif tbl: _wr("pelvis", _e()); _wr("spine", _e(0.10)); _wr("chest", _e(0.08 + 0.03 * maxf(0.0, sin(t * 1.3)), 0.0, 0.0))   # за столом — наклон к тарелке
 		else: _wr("pelvis", _e()); _wr("spine", _e(-0.10 if bus else -0.24)); _wr("chest", _e(-0.06 if bus else -0.12, 0.0, sin(t * 0.7) * 0.01))   # спина на откинутой спинке (≈25° в легковой)
 		var pi4: int = bi["pelvis"]
 		skel.set_bone_pose_position(pi4, skel.get_bone_rest(pi4).origin)
@@ -483,7 +484,7 @@ class Worker extends Node3D:
 			var pel: Vector3 = skel.global_transform * skel.get_bone_global_rest(pi4).origin
 			global_position += _frame() * (seat.hip as Vector3) - pel
 			_seat_placed = true
-		var wc: Vector3 = seat.wheel; var wu: Vector3 = seat.wheel_up; var wr: float = seat.wheel_r
+		var wc: Vector3 = seat.get("wheel", Vector3.ZERO); var wu: Vector3 = seat.get("wheel_up", Vector3.UP); var wr: float = seat.get("wheel_r", 0.2)
 		for i in 2:
 			var sd := "L" if i == 0 else "R"; var sg := 1.0 if i == 0 else -1.0
 			# ноги: стопы на полу у педалей, колени вперёд-вверх, чуть разведены
@@ -501,7 +502,10 @@ class Worker extends Node3D:
 			var Dfa := _ik2("upperarm." + sd, "forearm." + sd, "hand." + sd, _veh_to_skel(wrist), Vector3(sg * 0.8, -1.0, -0.3))
 			_wr("hand." + sd, Dfa.inverse() * Dfa * _e(0.0, 0.0, -sg * 0.25)) # кисть по оси предплечья, ладонь повёрнута к ободу
 			_fingers_to(sd, 0.85, dt)                                            # обхват обода
-		if tbl: _wr("neck", _e(0.05)); _wr("head", _e(0.12 - 0.1 * maxf(0.0, sin(t * 1.3)), 0.0, 0.0))
+		if tbl and seat.get("work", "") == "desk":   # взгляд переходит между мониторами: схема карьера — таблица — показатели
+			var look: float = [-0.32, 0.0, 0.3][int(fmod(t / 6.0, 3.0))]
+			_wr("neck", _e(-0.04)); _wr("head", _e(-0.05, lerpf(0.0, look, 0.9), 0.0))
+		elif tbl: _wr("neck", _e(0.05)); _wr("head", _e(0.12 - 0.1 * maxf(0.0, sin(t * 1.3)), 0.0, 0.0))
 		else: _wr("neck", _e(0.12 if bus else 0.22)); _wr("head", _e(0.06 if bus else 0.12, sin(t * 0.25) * 0.12, 0.0))   # голова прямо, взгляд на дорогу   # смотрит на дорогу, изредка по сторонам
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_face_anim(dt)
@@ -511,7 +515,39 @@ class Worker extends Node3D:
 	func _mouth_skel() -> Vector3:
 		var hb := skel.get_bone_global_pose(bi["head"])
 		return hb.origin + _delta(bi["head"]) * Vector3(0.0, 0.035, 0.115)       # смещение рта от основания головы — в осях модели, с поворотом головы
+	## Работа за пультом (диспетчер), цикл 40 с: левая рука набирает на клавиатуре, правая — мышь;
+	## 27–35 с — радиопереговоры: левая рука подносит тангенту рации ко рту, губы двигаются
+	var _radio_node: Node3D = null
+	func _desk_arm(sd: String, sg: float, dt: float) -> void:
+		var ty: float = seat.table_y; var pz: float = seat.plate_z
+		var T := fmod(t, 40.0)
+		if sd == "R":
+			var mx := 0.30 + 0.025 * sin(t * 0.9) + 0.01 * sin(t * 3.1); var mz := pz - 0.02 + 0.02 * sin(t * 0.7)
+			var D2 := _ik2("upperarm.R", "forearm.R", "hand.R", _veh_to_skel(Vector3(-mx, ty + 0.045, mz)), Vector3(-0.8, -1.0, -0.3))
+			_wr("hand.R", _e(-0.1, 0.0, 0.3)); _fingers_to("R", 0.35 + 0.1 * maxf(0.0, sin(t * 2.3)), dt)
+		else:
+			var key := _veh_to_skel(Vector3(0.10 + 0.04 * sin(t * 1.7), ty + 0.035 + 0.012 * absf(sin(t * 11.0)), pz - 0.02))
+			var w := key
+			var radio := T >= 27.0 and T < 35.0
+			if radio:
+				var u := (T - 27.0) / 8.0
+				var lift := smoothstep(0.0, 0.15, u) * (1.0 - smoothstep(0.85, 1.0, u))
+				w = key.lerp(_mouth_skel() + Vector3(0.05, -0.07, 0.08), lift)
+				mouth_open = 0.22 * absf(sin(t * 9.0)) * lift
+			_radio(radio)
+			var D := _ik2("upperarm.L", "forearm.L", "hand.L", w, Vector3(0.8, -1.0, -0.4))
+			_wr("hand.L", _e(-0.1, 0.0, -0.3) if not radio else _e(0.2, 0.0, -1.1)); _fingers_to("L", 0.3 if not radio else 0.8, dt)
+	func _radio(on: bool) -> void:
+		if _radio_node == null and on:
+			var ba := BoneAttachment3D.new(); ba.bone_name = "hand.L"; skel.add_child(ba)
+			var inv := skel.get_bone_global_rest(bi["hand.L"]).basis.orthonormalized().inverse()
+			var m := StandardMaterial3D.new(); m.albedo_color = Color(0.06, 0.06, 0.07); m.roughness = 0.5
+			var root := Node3D.new(); ba.add_child(root); root.transform = Transform3D(inv, inv * Vector3(-0.02, -0.08, 0.0))
+			var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.03, 0.09, 0.055); bm.material = m; b.mesh = bm; root.add_child(b)
+			_radio_node = ba
+		if _radio_node != null: _radio_node.visible = on
 	func _table_arm(sd: String, sg: float, dt: float) -> void:
+		if seat.get("work", "") == "desk": _desk_arm(sd, sg, dt); return
 		var ty: float = seat.table_y; var pz: float = seat.plate_z
 		var T := fmod(t, 26.0)
 		var mouth := _mouth_skel()
