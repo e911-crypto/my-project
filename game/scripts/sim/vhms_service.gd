@@ -113,6 +113,8 @@ func _visit(v, car) -> void:
 	var tw2 := create_tween(); tw2.tween_property(worker, "position:y", worker.position.y - cab_h, 6.0)
 	await tw2.finished
 	rows.append(_row(v, mb, sec))
+	var an := _analysis(v)
+	if not an.is_empty(): rows[-1][7] = "%s · анализ %s" % [rows[-1][7], an.no]
 	v.set("vhms_hold", false)
 	if v.kind == "excavator": v.set("vhms_soon", false)
 	await worker.walk_to(car.global_position + car.global_transform.basis.x * 1.4 if car else stop)
@@ -130,6 +132,88 @@ func _row(v, mb: float, sec: float) -> Array:
 		plm = "%d / %d" % [trips, int(trips * 0.04)]
 	var rem := "отклонений трендов нет" if codes.is_empty() else "передано в план ТО"
 	return [v.number, v.model_name, "%.0f" % v.engine_hours, "%.1f" % mb, "%d мин" % int(sec / 60.0), ", ".join(codes) if codes else "нет", plm, rem]
+
+## Анализ данных VHMS по машине — по образцу отчёта VHMS / KOMTRAX Plus: тренды (шаг 20 моточасов), история кодов,
+## сводка загрузки (PLM), заключение. Значения расчётные (игровые) и связаны с развитием неисправностей в игре.
+const TREND := [   # [ключ, параметр, ед., базовое значение, рост за 1000 мч, предел, «верхний» предел (true) или нижний]
+	["blowby", "Давление картерных газов (Blow-by)", "кПа", 1.1, 0.06, 2.9, true],
+	["exh_l", "Температура выхлопных газов, левый ряд", "°C", 555.0, 1.5, 700.0, true],
+	["exh_r", "Температура выхлопных газов, правый ряд", "°C", 560.0, 1.5, 700.0, true],
+	["oil_p", "Давление масла ДВС при номинальных оборотах", "кПа", 420.0, -3.0, 250.0, false],
+	["cool_t", "Температура охлаждающей жидкости (макс.)", "°C", 88.0, 0.2, 102.0, true],
+	["boost", "Давление наддува", "кПа", 185.0, -0.8, 150.0, false],
+	["tc_t", "Температура масла гидротрансформатора (макс.)", "°C", 96.0, 0.3, 120.0, true],
+	["brk_t", "Температура масла задних тормозов (макс.)", "°C", 92.0, 0.2, 120.0, true],
+	["volt", "Напряжение бортовой сети", "В", 27.8, 0.0, 25.5, false],
+]
+const EFFECT := {   # неисправность → какие тренды сдвигает (на полную стадию развития)
+	"hd_turbo": {"boost": -55.0, "exh_l": 70.0, "exh_r": 75.0, "blowby": 0.6},
+	"hd_water_pump": {"cool_t": 13.0}, "hd_fan_belt": {"cool_t": 9.0},
+	"hd_tc_pump": {"tc_t": 22.0}, "hd_final_drive": {"brk_t": 18.0}, "hd_alt": {"volt": -2.6},
+}
+const CODES := {   # коды неисправностей в стиле классификатора Komatsu (часть — условно)
+	"hd_turbo": ["CA1633", "Давление наддува ниже нормы (условно)"], "hd_water_pump": ["B@BCNS", "Перегрев охлаждающей жидкости"],
+	"hd_fan_belt": ["B@BCNS", "Перегрев охлаждающей жидкости"], "hd_tc_pump": ["B@CENS", "Перегрев масла гидротрансформатора"],
+	"hd_alt": ["AB00KE", "Низкое напряжение зарядки"], "hd_final_drive": ["B@C7NS", "Перегрев масла тормозов (условно)"],
+	"hd_steer_pump": ["DHU2KX", "Давление в системе рулевого управления вне диапазона (условно)"], "hd_starter": ["D5ZHKZ", "Цепь стартера (условно)"],
+	"hd_front_susp": ["DGR4KX", "Датчик давления подвески вне диапазона (условно)"],
+}
+func _trend_val(v, row: Array, h: float, sev: Dictionary) -> float:
+	var r := RandomNumberGenerator.new(); r.seed = hash(str(v.number) + str(row[0]) + str(int(h / 20.0)))
+	var x: float = float(row[3]) + float(row[4]) * h / 1000.0
+	for fid in sev:
+		x += float(EFFECT.get(fid, {}).get(row[0], 0.0)) * float(sev[fid])
+	return x * (1.0 + r.randf_range(-0.012, 0.012))
+
+func _analysis(v) -> Dictionary:
+	if v.kind != "haul": return {}
+	var fs = G.world.get("faults")
+	var st: Dictionary = fs._state(v) if fs else {"w": {}}
+	var sev := {}; var sev_old := {}
+	for fid in st.w:
+		var w: Dictionary = st.w[fid]
+		var s: float = clampf(float(w.p), 0.0, 1.0) * (1.0 if int(w.stage) >= 0 else 0.35)
+		sev[fid] = s; sev_old[fid] = s * 0.55
+	var h: float = v.engine_hours
+	var trows: Array = []; var warn: Array = []
+	for row in TREND:
+		var now := _trend_val(v, row, h, sev); var old := _trend_val(v, row, maxf(0.0, h - 200.0), sev_old)
+		var d := (now - old) / maxf(0.01, absf(old))
+		var arrow := "↑" if d > 0.03 else ("↓" if d < -0.03 else "→")
+		var lim: float = row[5]; var up: bool = row[6]
+		var base: float = row[3]
+		var margin := (lim - now) / maxf(0.01, lim - base) if up else (now - lim) / maxf(0.01, base - lim)   # доля запаса от нормы до предела
+		var mark := "норма" if margin > 0.3 else ("ПРЕДЕЛ" if margin <= 0.0 else "внимание")
+		if mark != "норма": warn.append("%s: %s %s (%s %s)" % [row[1], _f(now), row[2], "предел" if mark == "ПРЕДЕЛ" else "близко к пределу", _f(lim)])
+		trows.append([row[1], row[2], _f(now), _f(old), arrow, ("≤ " if up else "≥ ") + _f(lim), mark])
+	var dl := absf(_trend_val(v, TREND[1], h, sev) - _trend_val(v, TREND[2], h, sev))
+	if dl > 20.0: warn.append("разница температур выхлопа по рядам %.0f °C — проверить датчики и форсунки" % dl)
+	# история кодов: зафиксированные стадии неисправностей
+	var hist: Array = []
+	for fid in st.w:
+		for hh in st.w[fid].hist:
+			var c: Array = CODES.get(fid, ["—", fs.db[fid].name if fs else fid])
+			hist.append("%s — %s · %s · уровень: %s" % [c[0], c[1], str(hh.get("t", "")), str(hh.get("level", ""))])
+	var r := RandomNumberGenerator.new(); r.seed = hash(str(v.number) + "plm")
+	# PLM хранит последние циклы: за период 200 мч — ≈ 2,2–2,6 рейса в моточас (до начала игры) + фактические рейсы в игре
+	var trips: int = (int(v.get("trips_done")) if v.get("trips_done") != null else 0) + int(minf(200.0, h) * r.randf_range(2.2, 2.6))
+	var avg: float = float(v.capacity) * r.randf_range(0.92, 1.0)
+	var o110 := int(round(trips * r.randf_range(0.02, 0.06))); var o120 := int(round(trips * r.randf_range(0.0, 0.01)))
+	var concl := "Тренды в пределах нормы, коды неисправностей не зафиксированы. Эксплуатация без ограничений, следующий съём — через вахту." if warn.is_empty() and hist.is_empty() else \
+		"Рекомендации: " + "; ".join(warn + (["разобрать коды по истории неисправностей и включить работы в план ТО"] if not hist.is_empty() else [])) + "."
+	var txt := "[b]История кодов неисправностей (за период)[/b]\n" + ("\n".join(hist) if not hist.is_empty() else "кодов нет") + \
+		"\n\n[b]Сводка загрузки (PLM)[/b]\nрейсов: %d · средняя загрузка: %s т (%d %% номинала) · перегруз 110–120 %%: %d · свыше 120 %%: %d · вывезено: %d т" % [trips, _f(avg), int(avg / float(v.capacity) * 100.0), o110, o120, int(trips * avg)] + \
+		"\n\n[b]Заключение[/b]\n" + concl + "\n\n[i]Значения расчётные (игровые); пределы — ориентировочные, подлежат уточнению по документации Komatsu для SAA12V140E-3.[/i]"
+	var eng := _engineer()
+	var d: Dictionary = G.docs.create("vhms_analysis", {"unit": v.number, "responsible": {"name": eng.get("name", ""), "position": eng.get("position", "")},
+		"fields": {"Машина": "%s №%s" % [v.model_name, v.number], "Двигатель": "Komatsu SAA12V140E-3, 895 кВт", "Наработка (SMR)": "%.0f мч" % h,
+			"Период данных": "%.0f–%.0f мч (шаг тренда 20 мч)" % [maxf(0.0, h - 200.0), h], "Пробег за период": "%.0f км" % (float(v.odometer) / 1000.0),
+			"Оценка состояния": "норма" if warn.is_empty() else ("требует внимания" if not warn.any(func(s): return s.find("предел ") >= 0) else "отклонение — ограничить эксплуатацию до проверки")},
+		"columns": ["Параметр", "Ед.", "Сейчас", "200 мч назад", "Тренд", "Предел", "Оценка"], "rows": trows, "text": txt})
+	G.docs.sign(d, eng, "Анализ выполнил")
+	return d
+
+func _f(x: float) -> String: return (("%.1f" % x) if absf(x) < 50.0 else ("%.0f" % x)).replace(".", ",")
 
 func to_dict() -> Dictionary: return {"done": done}
 

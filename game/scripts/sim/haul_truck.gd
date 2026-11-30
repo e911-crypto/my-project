@@ -65,6 +65,7 @@ static func _wvis(sx: float, inner: bool) -> Node3D:
 	if sx < 0.0: w.rotation.y = PI
 	return w
 
+var trips_done := 0      # рейсов с начала игры (для PLM в отчёте VHMS)
 func _process(_dt: float) -> void:
 	for c in cyls: c.update()
 
@@ -161,7 +162,7 @@ func run() -> void:
 		await drive_points([face.exit_pt], false, 3.0, false)
 		if face.loading == self: face.loading = null
 		node_id = face.queue_node; assigned = null
-		G.world.dispatcher.trips += 1
+		G.world.dispatcher.trips += 1; trips_done += 1
 		ShiftDocs.loaded(self, str(face.ex.number))
 
 func _dump_load() -> void:
