@@ -15,7 +15,7 @@ var _smooth_target := Vector3.ZERO
 var terrain = null
 
 func _ready() -> void:
-	cam = Camera3D.new(); cam.fov = 50.0; cam.near = 0.5; cam.far = 6000.0
+	cam = Camera3D.new(); cam.fov = 50.0; cam.near = 0.5; cam.far = 16000.0
 	add_child(cam); cam.current = true
 	_smooth_target = target
 

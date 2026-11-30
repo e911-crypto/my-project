@@ -19,7 +19,7 @@ func _ready() -> void:
 	cs.shape = cap; cs.position.y = 0.875; add_child(cs)
 	collision_mask = 1 | 2           # 1 — рельеф, здания из моделей, техника; 2 — сооружения, построенные кодом
 	floor_snap_length = 0.4; floor_max_angle = deg_to_rad(50.0)
-	cam = Camera3D.new(); cam.fov = 72.0; cam.near = 0.05; cam.far = 4000.0; cam.position.y = EYE; add_child(cam)
+	cam = Camera3D.new(); cam.fov = 72.0; cam.near = 0.05; cam.far = 16000.0; cam.position.y = EYE; add_child(cam)
 	var cl := CanvasLayer.new(); add_child(cl)
 	hint = Label.new(); hint.text = "Вид от первого лица · WASD — ходьба · мышь — обзор · Shift — быстрее · Ctrl — присесть · F / Esc — выход"
 	hint.position = Vector2(16, 16); hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))

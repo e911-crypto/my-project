@@ -187,6 +187,7 @@ func build_visual() -> void:
 	material.set_shader_parameter("snow", 0.0)
 	var B := Layout.PIT_BOX
 	patches = [_make_patch(Layout.WORLD_MIN, Layout.WORLD_MIN, Layout.WORLD_MAX, Layout.WORLD_MAX, 3, B), _make_patch(B.x0, B.z0, B.x1, B.z1, 1, {})]
+	_build_skirt()
 	# физическая коллизия
 	var body := StaticBody3D.new(); body.name = "TerrainBody"; body.collision_layer = 1
 	collision_shape = HeightMapShape3D.new(); collision_shape.map_width = n; collision_shape.map_depth = n; collision_shape.map_data = h
@@ -268,6 +269,44 @@ func _fill_patch(P: Dictionary, a0: int, b0: int, a1: int, b1: int) -> void:
 			cols[k] = c
 	# упакованные массивы копируются по значению — возвращаем изменённые
 	P.verts = verts; P.norms = norms; P.cols = cols; P.uv = uv; P.tang = tang
+
+## Степь за границей карты до горизонта (±14 км): пологие холмы тем же материалом и снегом, у края — точно по высоте рельефа.
+## Без неё за краем карты была видна пустая полоса «нижнего неба» — граница мира.
+func _build_skirt() -> void:
+	var W0 := Layout.WORLD_MIN; var W1 := Layout.WORLD_MAX
+	var outer: Array = [-14000.0, -9000.0, -6000.0, -4000.0, -2800.0, -2000.0, -1600.0, -1300.0, -1120.0]
+	var xs: Array = outer.duplicate()
+	var s := W0
+	while s <= W1 + 0.1: xs.append(s); s += 40.0
+	for o in outer: xs.append(-float(o))
+	xs.sort()
+	var nz := FastNoiseLite.new(); nz.frequency = 0.00045; nz.seed = 7; nz.fractal_octaves = 3
+	var nn := xs.size()
+	var verts := PackedVector3Array(); var cols := PackedColorArray(); var uvs := PackedVector2Array(); var ind := PackedInt32Array()
+	for b in nn:
+		for a in nn:
+			var x: float = xs[a]; var z: float = xs[b]
+			var cx := clampf(x, W0, W1); var cz := clampf(z, W0, W1)
+			var d := maxf(absf(x - cx), absf(z - cz))                       # удаление от края карты
+			var edge_y := height_at(cx, cz) - (0.35 if d < 1.0 else 0.0)
+			var far_y := nz.get_noise_2d(x, z) * 45.0 + 8.0
+			var y := lerpf(edge_y, far_y, smoothstep(0.0, 2500.0, d))
+			verts.append(Vector3(x, y, z)); uvs.append(Vector2(x, z))
+			var k := nz.get_noise_2d(x * 3.0, z * 3.0) * 0.5 + 0.5
+			cols.append(Color(0.55 + k * 0.12, 0.5 + k * 0.1, 0.32 + k * 0.05, 1.0))
+	for b in nn - 1:
+		for a in nn - 1:
+			var x0: float = xs[a]; var x1: float = xs[a + 1]; var z0: float = xs[b]; var z1: float = xs[b + 1]
+			if x0 >= W0 and x1 <= W1 and z0 >= W0 and z1 <= W1: continue     # внутри карты — свой рельеф
+			var k := b * nn + a
+			ind.append_array([k, k + 1, k + nn, k + 1, k + nn + 1, k + nn])
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in verts.size(): st.set_color(cols[i]); st.set_uv(uvs[i]); st.add_vertex(verts[i])
+	for i in ind: st.add_index(i)
+	st.generate_normals(); st.generate_tangents()
+	var mi := MeshInstance3D.new(); mi.name = "TerrainSkirt"; mi.mesh = st.commit(); mi.material_override = material
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 func set_snow(v: float) -> void:
 	if material: material.set_shader_parameter("snow", v)
