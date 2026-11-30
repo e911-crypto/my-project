@@ -82,17 +82,44 @@ func lamp(x: float, z: float, rot: float, light := true) -> void:
 		var L := OmniLight3D.new(); L.position = Vector3(x, y + 7.6, z) + b * Vector3(0, 0, 1.4); L.omni_range = 26.0; L.light_energy = 3.0
 		L.light_color = Color(1.0, 0.93, 0.78); L.shadow_enabled = false; L.add_to_group("night_lights"); add_child(L)
 
+var flags: Array = []        # полотнища: разворот по ветру и сила ветра для шейдера
+func _process(dt: float) -> void:
+	if flags.is_empty() or G.world == null or G.world.get("env_ctrl") == null: return
+	var w: Vector3 = G.world.env_ctrl.wind_now
+	var ws := Vector2(w.x, w.z).length()
+	for f in flags:
+		var mi: MeshInstance3D = f.mi
+		if ws > 0.3:
+			var tgt := atan2(-w.z, w.x) + sin(Time.get_ticks_msec() * 0.0007 + float(f.yaw)) * 0.12 / maxf(1.0, ws * 0.3)   # полотнище по ветру, рыскает на порывах
+			f.yaw = lerp_angle(float(f.yaw), tgt, minf(1.0, dt * 1.2))
+		mi.rotation.y = float(f.yaw)
+		f.ws = lerpf(float(f.ws), ws, minf(1.0, dt * 2.0))
+		mi.set_instance_shader_parameter("wind_s", f.ws)
+
 ## Флагшток с полотнищем (флаг предприятия — с логотипом)
 func flag(x: float, z: float, cloth: Material, logo := false, caption := "") -> void:
 	var y := _y(x, z)
 	k.cyl(m_conc, 0.3, 0.35, 0.3, Vector3(x, y + 0.15, z), Vector3.ZERO, 10)
 	k.cyl(M.steel_light, 0.045, 0.07, 9.0, Vector3(x, y + 4.5, z), Vector3.ZERO, 8)
 	k.sphere(m_yel, 0.09, Vector3(x, y + 9.05, z))
-	k.box(cloth, Vector3(1.8, 1.1, 0.02), Vector3(x + 0.95, y + 8.3, z), Vector3(0, 0.12, 0))
-	if logo:
-		k.logo(1.0, 0.5, Vector3(x + 0.95, y + 8.3, z + 0.02), 0.12); k.logo(1.0, 0.5, Vector3(x + 0.95, y + 8.3, z - 0.02), PI + 0.12)
+	# полотнище — ткань с физикой ветра (шейдер flag): рисунок (цвет, логотип или надпись) — на самой ткани
+	var col: Color = (cloth as BaseMaterial3D).albedo_color if cloth is BaseMaterial3D else Color.WHITE
+	var vp := SubViewport.new(); vp.size = Vector2i(512, 312); vp.render_target_update_mode = SubViewport.UPDATE_ONCE; vp.transparent_bg = false
+	var bg := ColorRect.new(); bg.color = col; bg.size = Vector2(512, 312); vp.add_child(bg)
+	if logo and ResourceLoader.exists("res://assets/logo.jpg"):
+		var tr := TextureRect.new(); tr.texture = load("res://assets/logo.jpg"); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.position = Vector2(56, 40); tr.size = Vector2(400, 232); vp.add_child(tr)
 	elif caption != "":
-		_text(caption, Vector3(x + 0.95, y + 8.3, z + 0.02), 0.12, 0.24, Color.WHITE, 1.7); _text(caption, Vector3(x + 0.95, y + 8.3, z - 0.02), PI + 0.12, 0.24, Color.WHITE, 1.7)
+		var lb := Label.new(); lb.text = caption; lb.add_theme_font_size_override("font_size", 46); lb.add_theme_color_override("font_color", Color.WHITE)
+		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lb.position = Vector2(24, 20); lb.size = Vector2(464, 272); vp.add_child(lb)
+	add_child(vp)
+	var q := QuadMesh.new(); q.size = Vector2(1.8, 1.1); q.subdivide_width = 28; q.subdivide_depth = 16; q.center_offset = Vector3(0.9, 0, 0)
+	var fm := ShaderMaterial.new(); fm.shader = load("res://shaders/flag.gdshader"); fm.set_shader_parameter("flag_tex", vp.get_texture())
+	fm.set_shader_parameter("L", 1.8); fm.set_shader_parameter("H", 1.1)
+	var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = fm; mi.position = Vector3(x + 0.05, y + 8.3, z)
+	mi.set_instance_shader_parameter("phase", randf() * 10.0); add_child(mi)
+	flags.append({"mi": mi, "yaw": 0.12, "ws": 3.0})
 
 func fire_shield(x: float, z: float, rot: float) -> void:
 	var y := _y(x, z); var b := Basis(Vector3.UP, rot)

@@ -20,10 +20,13 @@ def sm(a, b, x):
     t = max(0.0, min(1.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
 def lerp(a, b, t): return a + (b - a) * t
 
-MATS = ["m_main", "m_zone", "m_yoke", "m_reflect", "m_skin", "m_boot", "m_sole", "m_helmet", "m_lace", "m_nail", "m_logo_bg", "m_logo_fg"]
+MATS = ["m_main", "m_zone", "m_yoke", "m_reflect", "m_skin", "m_boot", "m_sole", "m_helmet", "m_lace", "m_nail", "m_logo_bg", "m_logo_fg",
+        "m_lunula", "m_nail_tip", "m_metal", "m_sole2", "m_stitch", "m_lining"]
 COLORS = {"m_main": (0.07, 0.27, 0.2), "m_zone": (0.96, 0.76, 0.05), "m_yoke": (0.07, 0.27, 0.2), "m_reflect": (0.84, 0.85, 0.86), "m_skin": (0.8, 0.62, 0.5),
-          "m_boot": (0.07, 0.055, 0.045), "m_sole": (0.03, 0.03, 0.03), "m_helmet": (0.95, 0.95, 0.95), "m_lace": (0.02, 0.02, 0.02), "m_nail": (0.85, 0.7, 0.65), "m_logo_bg": (0.94, 0.95, 0.96), "m_logo_fg": (0.04, 0.13, 0.44)}
-ROUGH = {"m_main": 0.85, "m_zone": 0.8, "m_yoke": 0.85, "m_reflect": 0.3, "m_skin": 0.55, "m_boot": 0.5, "m_sole": 0.9, "m_helmet": 0.3, "m_lace": 0.8, "m_nail": 0.35, "m_logo_bg": 0.6, "m_logo_fg": 0.5}
+          "m_boot": (0.035, 0.035, 0.037), "m_sole": (0.03, 0.03, 0.03), "m_helmet": (0.95, 0.95, 0.95), "m_lace": (0.02, 0.02, 0.02), "m_nail": (0.85, 0.7, 0.65), "m_logo_bg": (0.94, 0.95, 0.96), "m_logo_fg": (0.04, 0.13, 0.44),
+          "m_lunula": (0.93, 0.82, 0.78), "m_nail_tip": (0.95, 0.93, 0.88), "m_metal": (0.16, 0.16, 0.17),
+          "m_sole2": (0.30, 0.30, 0.31), "m_stitch": (0.78, 0.78, 0.74), "m_lining": (0.45, 0.45, 0.46)}
+ROUGH = {"m_main": 0.85, "m_zone": 0.8, "m_yoke": 0.85, "m_reflect": 0.3, "m_skin": 0.55, "m_boot": 0.5, "m_sole": 0.9, "m_helmet": 0.3, "m_lace": 0.8, "m_nail": 0.3, "m_logo_bg": 0.6, "m_logo_fg": 0.5, "m_lunula": 0.35, "m_nail_tip": 0.45, "m_metal": 0.4, "m_sole2": 0.9, "m_stitch": 0.8, "m_lining": 0.9}
 def mi(name): return MATS.index(name)
 
 def lin(c): return tuple(((v / 12.92) if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4) for v in c)
@@ -702,6 +705,7 @@ def make_materials():
     for m in MATS:
         mt = bpy.data.materials.new(m); mt.use_nodes = True; b = mt.node_tree.nodes.get("Principled BSDF")
         b.inputs["Base Color"].default_value = (*lin(COLORS[m]), 1.0); b.inputs["Roughness"].default_value = ROUGH[m]
+        mt.diffuse_color = (*lin(COLORS[m]), 1.0)          # цвет в предпросмотре Workbench
         MATERIALS[m] = mt
 
 def build(sex, kind="itr", bw=1.0, nk=1.0, helmet_on=True):

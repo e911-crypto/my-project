@@ -51,7 +51,9 @@ void fragment() {
 	vec2 uv = UV * uv_k;
 	vec3 arm = texture(fab_arm, uv).rgb;
 	ALBEDO = cloth_color * mix(0.86, 1.0, arm.r) * (1.0 - crease * 0.12);
-	ROUGHNESS = rough_fixed >= 0.0 ? rough_fixed : clamp(arm.g * rough_mul + rough_add, 0.0, 1.0);
+	// хлопковая саржа матовая: шероховатость 0,85–0,97, слабое зеркальное отражение; лента — гладкая, но не «мокрая»
+	ROUGHNESS = rough_fixed >= 0.0 ? rough_fixed : clamp(0.85 + arm.g * 0.12, 0.0, 1.0);
+	SPECULAR = rough_fixed >= 0.0 ? 0.4 : 0.22;
 	METALLIC = metal;
 	NORMAL_MAP = texture(fab_n, uv).rgb;
 	NORMAL_MAP_DEPTH = nscale;

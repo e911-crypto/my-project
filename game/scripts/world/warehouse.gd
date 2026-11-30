@@ -309,7 +309,7 @@ class Worker extends Node3D:
 		sm.set_shader_parameter("cloth_color", col)
 		sm.set_shader_parameter("fab_n", PBR.tex("denim_fabric", "nor")); sm.set_shader_parameter("fab_arm", PBR.tex("denim_fabric", "arm"))
 		sm.set_shader_parameter("uv_k", 10.0); sm.set_shader_parameter("nscale", 0.25 if reflect else 0.9)
-		sm.set_shader_parameter("metal", 0.2 if reflect else 0.0); sm.set_shader_parameter("rough_fixed", 0.38 if reflect else -1.0)
+		sm.set_shader_parameter("metal", 0.0); sm.set_shader_parameter("rough_fixed", 0.55 if reflect else -1.0)
 		_cloth_cache[key] = sm
 		return sm
 	# ---- вторичная динамика: ткань, волосы, мягкие ткани (пружины по ускорениям), ветер в помещении выключен
@@ -351,8 +351,8 @@ class Worker extends Node3D:
 			if _hr_prev == Vector3.ZERO: ha = Vector3.ZERO
 			_hr_prev = tip; _hr_vprev = _hr_vprev.lerp(hv, minf(1.0, dt * 15.0))
 			var w1 := TAU * 1.6
-			_hr_vel += (-_hr_off * w1 * w1 - _hr_vel * 2.0 * 0.28 * w1 - ha * 1.0 + Vector3(0, -0.0, 0)) * dt
-			_hr_off = (_hr_off + _hr_vel * dt).limit_length(0.06)
+			_hr_vel += (-_hr_off * w1 * w1 - _hr_vel * 2.0 * 0.22 * w1 - ha * 2.5) * dt      # отклик на движение головы ×2,5
+			_hr_off = (_hr_off + _hr_vel * dt).limit_length(0.12)
 			var loc: Vector3 = head_node.global_transform.basis.orthonormalized().inverse() * _hr_off
 			for h: MeshInstance3D in hair_mi: h.set_instance_shader_parameter("sway", loc)
 		# мягкие ткани: пружины на ускорение родительской кости (шаг, остановка, поворот); дальше 40 м — в покое
@@ -403,6 +403,11 @@ class Worker extends Node3D:
 					"m_main": m.albedo_color = (Color(0.09, 0.40, 0.29) if kind == "itr" else (Color(0.11, 0.17, 0.42) if kind == "work" else vest))
 					"m_zone": m.albedo_color = (Color(1.0, 0.80, 0.04) if kind == "itr" else (Color(0.97, 0.48, 0.12) if kind == "work" else vest))
 					"m_reflect": m.albedo_color = Color(0.84, 0.85, 0.86); m.metallic = 0.2; m.roughness_texture = null; m.roughness = 0.38
+					"m_nail":                                   # ноготь: розоватый, с естественным блеском
+						m.albedo_color = Color(skin_c.r * 1.02, skin_c.g * 0.86, skin_c.b * 0.86); m.roughness = 0.3; m.metallic_specular = 0.55
+					"m_lunula": m.albedo_color = skin_c.lightened(0.35); m.roughness = 0.35; m.metallic_specular = 0.5   # лунка — светлее
+					"m_nail_tip": m.albedo_color = Color(0.93, 0.91, 0.86); m.roughness = 0.42                           # свободный край ногтя
+					"m_metal": m.metallic = 0.85; m.roughness = 0.35                                                      # люверсы, крючки
 					"m_skin":
 						m.albedo_color = skin_c; m.roughness = 0.6
 						m.subsurf_scatter_enabled = true; m.subsurf_scatter_strength = 0.35; m.subsurf_scatter_skin_mode = true   # кожа пропускает свет: живой оттенок кистей
