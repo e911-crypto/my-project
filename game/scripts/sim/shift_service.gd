@@ -124,6 +124,30 @@ func _eo_walk(v, drv: Dictionary, dur_min: float) -> void:
 	await w.climb(maxf(1.2, v.dims.y * 0.6), 9.0)
 	if is_instance_valid(w): w.visible = false
 
+## Сдача смены: водитель спускается из кабины по лестнице (лицом к машине, перехватывая поручни) и идёт к автобусу на стоянку
+func driver_exit(v) -> void:
+	if not is_instance_valid(v) or not v.is_inside_tree() or v.get("dims") == null: return
+	var prev: String = G.other_crew(G.day_crew_at(G.total_minutes())) if G.hour_f() < 12.0 else G.day_crew_at(G.total_minutes())
+	var drv: Dictionary = G.staff.by_unit(v.number, prev)
+	if drv.is_empty(): return
+	var cam := get_viewport().get_camera_3d()
+	if cam != null and cam.global_position.distance_to(v.global_position) > 250.0: return     # вдали спуск не виден — не создаём фигуру
+	var T: Terrain = G.world.terrain
+	var f: Vector3 = v.global_transform.basis.z; f.y = 0.0; f = f.normalized()
+	var s: Vector3 = v.global_transform.basis.x; s.y = 0.0; s = s.normalized()
+	var lp: Vector3 = v.global_position + s * (v.dims.x * 0.5 + 0.35) + f * (v.dims.z * 0.5 - 1.3)
+	var h: float = maxf(1.2, v.dims.y * 0.6)
+	var w = Warehouse.Worker.new(drv, Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1)); G.world.add_child(w)
+	w.position = Vector3(lp.x, T.height_at(lp.x, lp.z) + h, lp.z)
+	w.rotation.y = atan2(v.global_position.x - lp.x, v.global_position.z - lp.z)
+	await w.climb(-h, 9.0)                                                     # спуск: тот же перехват поручней, вниз
+	if not is_instance_valid(w): return
+	var away: Vector3 = lp + s * 6.0 - f * 4.0
+	await w.walk_to(Vector3(away.x, T.height_at(away.x, away.z), away.z))
+	var stop: Vector3 = lp + s * 30.0
+	await w.walk_to(Vector3(stop.x, T.height_at(stop.x, stop.z), stop.z))
+	if is_instance_valid(w): w.queue_free()
+
 func _finish_eo(n: String, e: Dictionary) -> void:
 	var v = null
 	for u in _units(): if u.number == n: v = u

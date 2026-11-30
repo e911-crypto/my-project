@@ -110,6 +110,7 @@ func run() -> void:
 		if handover and not at_park:
 			status = "idle"; status_text = "Пересменка: следует на линию готовности"
 			await drive("PARK", _park_pts()); at_park = true
+			if G.world.get("shifts"): G.world.shifts.driver_exit(self)     # сдающий водитель выходит из кабины
 			continue
 		if at_park or node_id == "PARK":
 			status = "idle"; status_text = "Ожидание разрешения на выезд"
