@@ -89,7 +89,7 @@ func _build() -> void:
 		pv.add_child(dk.build())
 		var plate := Kit.plate("М" if sx < 0 else "Ж", 0.32, 0.32, Color(0.1, 0.38, 0.78), Color.WHITE); add_child(plate); plate.position = Vector3(cx, 2.45, 1.21)
 		var st := Label3D.new(); st.text = "СВОБОДНО"; st.font_size = 40; st.pixel_size = 0.004; st.modulate = Color(0.2, 0.85, 0.3); st.outline_size = 6
-		add_child(st); st.position = Vector3(cx + 0.25, 1.95, 1.21)
+		add_child(st); st.position = Vector3(cx + sign(cx) * 0.78, 1.7, 1.215)      # на стене рядом с проёмом (не на полотне двери)
 		doors.append({"pivot": pv, "busy": false, "sign": st, "x": cx})
 	var wc := Kit.plate("WC · ТУАЛЕТ", 1.2, 0.3, Color(0.1, 0.38, 0.78), Color.WHITE); add_child(wc); wc.position = Vector3(0, 2.45, 1.21)
 
@@ -100,7 +100,7 @@ func _show() -> void:
 	var pool: Array = G.staff.people.filter(func(q): return q.crew == si.crew and not q.get("female", false) and q.dept != "canteen")
 	if pool.is_empty(): return
 	var w = Warehouse.Worker.new(pool[0], Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1)); G.world.add_child(w)
-	w.position = _w(doors[0].x, 2.4); w.rotation.y = rotation.y + PI
+	w.position = _w(doors[0].x, 2.4); w.rotation.y = PI      # лицом к двери
 	if G.world.args.has("nolabels"):
 		for lb in w.find_children("*", "Label3D", true, false): lb.visible = false
 
