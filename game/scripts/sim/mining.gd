@@ -32,16 +32,86 @@ func setup() -> void:
 		F.pile = MuckPile.new(); F.pile.setup(F); add_child(F.pile)
 		faces[id] = F
 	rom_pile = MeshInstance3D.new()
-	var cm := CylinderMesh.new(); cm.top_radius = 0.05; cm.bottom_radius = 1.0; cm.height = 1.0; cm.radial_segments = 24
-	rom_pile.mesh = cm; rom_pile.material_override = Kit.mats().ore
+	rom_pile.mesh = _rom_mesh(); rom_pile.material_override = Kit.mats().ore
 	add_child(rom_pile); set_rom(rom_t)
+	_rom_complex()
 
 func _gy(p: Vector3) -> Vector3:
 	return Vector3(p.x, G.world.terrain.height_at(p.x, p.z), p.z)
 
 func set_rom(t: float) -> void:
 	rom_t = t; var r := 8.0 + sqrt(t) * 0.12; var h := 2.0 + sqrt(t) * 0.055
-	rom_pile.scale = Vector3(r, h, r); rom_pile.global_position = Vector3(Layout.ROM_DUMP.x - 8, h / 2.0 - 0.3, Layout.ROM_DUMP.z - 16)
+	# штабель растёт назад от отбойного вала (самосвалы разгружаются у вала, навал не наползает на площадку разгрузки)
+	var c := Vector3(Layout.ROM_DUMP.x - 4, 0, Layout.ROM_DUMP.z - 7.0 - r * 0.85)
+	rom_pile.scale = Vector3(r, h, r); rom_pile.global_position = Vector3(c.x, G.world.terrain.height_at(c.x, c.z) - 0.3, c.z)
+
+## Штабель руды: конус из «кусков» (шум двух масштабов, гранёная светотень), подошва неровная
+func _rom_mesh() -> ArrayMesh:
+	var nz := FastNoiseLite.new(); nz.frequency = 2.4; nz.seed = 11
+	var nb := FastNoiseLite.new(); nb.noise_type = FastNoiseLite.TYPE_CELLULAR; nb.frequency = 8.0; nb.seed = 5
+	var seg := 72; var rings := 18
+	var pts := []
+	for j in rings + 1:
+		var row := []
+		var hy := 1.0 - float(j) / rings                       # j = 0 — вершина, j = rings — подошва
+		for i in seg:
+			var a := TAU * i / seg
+			var rr := float(j) / rings
+			var q := Vector3(cos(a) * rr, hy, sin(a) * rr)
+			var k := 1.0 + nz.get_noise_3dv(q * 1.3) * 0.16 + nb.get_noise_3dv(q) * 0.05
+			var y := hy * (1.0 + nz.get_noise_3dv(q + Vector3(5, 0, 0)) * 0.1)
+			if j == rings: y = 0.0
+			row.append(Vector3(q.x * k, y, q.z * k))
+		pts.append(row)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in rings:
+		for i in seg:
+			var i2 := (i + 1) % seg
+			var a0: Vector3 = pts[j][i]; var a1: Vector3 = pts[j][i2]; var b0: Vector3 = pts[j + 1][i]; var b1: Vector3 = pts[j + 1][i2]
+			for v in [a0, b0, a1, a1, b0, b1]: st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
+
+## Рудный склад: площадка, отбойный вал из бетонных блоков у места разгрузки, табличка; приёмный бункер с колосниковой
+## решёткой, наклонная конвейерная галерея на опорах и корпус крупного дробления (руда со склада подаётся погрузчиком)
+func _rom_complex() -> void:
+	var R := Layout.ROM_DUMP; var M := Kit.mats(); var k := Kit.new()
+	var T = G.world.terrain
+	var gy := func(x: float, z: float) -> float: return T.height_at(x, z)
+	# отбойный вал: бетонные блоки 2×1,4 м вдоль линии разгрузки (5 мест по 9 м)
+	var zb := R.z - 4.5
+	for i in 25:
+		var x := R.x - 26.0 + i * 2.15
+		k.box(M.grey, Vector3(2.0, 1.4, 1.5), Vector3(x, gy.call(x, zb) + 0.7, zb), Vector3(0, randf_range(-0.03, 0.03), 0))
+		if i % 5 == 2: k.box(M.yellow, Vector3(2.02, 0.25, 1.52), Vector3(x, gy.call(x, zb) + 1.3, zb))   # жёлтая маркировка мест
+	# приёмный бункер (западнее штабеля)
+	var hx := R.x - 52.0; var hz := R.z - 34.0; var hy: float = gy.call(hx, hz)
+	for sx in [-3.5, 3.5]:
+		for sz in [-3.5, 3.5]: k.box(M.steel, Vector3(0.5, 6.0, 0.5), Vector3(hx + sx, hy + 3.0, hz + sz))
+	k.cyl(M.yellow_dirty, 6.2, 2.0, 4.5, Vector3(hx, hy + 8.2, hz), Vector3(0, PI / 4.0, 0), 4)            # воронка бункера
+	for i in 9: k.box(M.steel, Vector3(8.2, 0.18, 0.22), Vector3(hx, hy + 10.5, hz - 3.6 + i * 0.9))     # колосниковая решётка
+	k.box(M.steel, Vector3(9.0, 0.3, 9.0), Vector3(hx, hy + 6.0, hz))
+	# конвейерная галерея: от бункера к корпусу дробления, подъём 16 м, опоры каждые 12 м
+	var a := Vector3(hx, hy + 5.5, hz); var cx := R.x - 120.0; var cz := R.z - 70.0; var cy: float = gy.call(cx, cz)
+	var b := Vector3(cx + 9.0, cy + 16.0, cz + 5.0)
+	var d := b - a; var L := d.length()
+	var yaw := atan2(d.x, d.z); var pitch := -asin(d.y / L)
+	k.box(M.blue_light, Vector3(3.2, 2.6, L), (a + b) * 0.5, Vector3(pitch, yaw, 0))                     # кожух галереи
+	k.box(M.dark_grey, Vector3(3.4, 0.25, L), (a + b) * 0.5 - Vector3(0, 1.4, 0), Vector3(pitch, yaw, 0))
+	var n := int(L / 12.0)
+	for i in range(1, n):
+		var p := a.lerp(b, float(i) / n); var g: float = gy.call(p.x, p.z)
+		k.box(M.steel, Vector3(0.6, p.y - 1.4 - g, 0.6), Vector3(p.x, (p.y - 1.4 + g) * 0.5, p.z))
+	# корпус крупного дробления
+	k.box(M.blue_light, Vector3(20, 18, 16), Vector3(cx, cy + 9.0, cz))
+	k.box(M.dark_grey, Vector3(21, 0.6, 17), Vector3(cx, cy + 18.3, cz))
+	k.box(M.steel, Vector3(6, 6, 0.3), Vector3(cx, cy + 3.0, cz + 8.05))                                   # ворота
+	for i in 4: k.box(M.glass, Vector3(3.0, 1.2, 0.1), Vector3(cx - 6.0 + i * 4.0, cy + 13.0, cz + 8.05))   # ленточное остекление
+	k.build(self)
+	var pl := Kit.plate("РУДНЫЙ СКЛАД · ПРИЁМНЫЙ БУНКЕР", 7.0, 1.0, Color(0.1, 0.38, 0.78), Color.WHITE); add_child(pl)
+	pl.global_position = Vector3(R.x + 32.0, gy.call(R.x + 32.0, R.z + 6.0) + 3.2, R.z + 6.0)
+	var pl2 := Kit.plate("КОРПУС КРУПНОГО ДРОБЛЕНИЯ", 9.0, 1.2, Color(0.1, 0.38, 0.78), Color.WHITE); add_child(pl2)
+	pl2.global_position = Vector3(cx, cy + 15.5, cz + 8.2)
 
 func rom_spot() -> Dictionary:
 	var R := Layout.ROM_DUMP; var k := (rom_index % 5) - 2; rom_index += 1

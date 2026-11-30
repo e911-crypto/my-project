@@ -249,25 +249,25 @@ func _burst(p: Vector3) -> void:
 	var fm := StandardMaterial3D.new(); fm.albedo_color = Color(1.0, 0.55, 0.15, 0.9); fm.emission_enabled = true; fm.emission = Color(1.0, 0.5, 0.1); fm.emission_energy_multiplier = 6.0
 	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fb.material_override = fm
 	add_child(fb); fb.global_position = p + Vector3(0, 3, 0)
-	var t2 := create_tween(); t2.set_parallel(true); t2.tween_property(fb, "scale", Vector3.ONE * 10.0, 0.35); t2.tween_property(fm, "albedo_color:a", 0.0, 0.6)
+	var t2 := create_tween(); t2.set_parallel(true); t2.tween_property(fb, "scale", Vector3(14.0, 18.0, 14.0), 0.45); t2.tween_property(fm, "albedo_color:a", 0.0, 0.6)
 	t2.chain().tween_callback(fb.queue_free)
 	# столб пыли и газов
-	var d := GPUParticles3D.new(); d.amount = 220; d.lifetime = 22.0; d.one_shot = true; d.explosiveness = 0.92; d.local_coords = false
+	var d := GPUParticles3D.new(); d.amount = 420; d.lifetime = 26.0; d.one_shot = true; d.explosiveness = 0.92; d.local_coords = false
 	d.visibility_aabb = AABB(Vector3(-200, -50, -200), Vector3(400, 300, 400))
-	var pm := ParticleProcessMaterial.new(); pm.direction = Vector3(0, 1, 0); pm.spread = 28.0; pm.initial_velocity_min = 15.0; pm.initial_velocity_max = 40.0
+	var pm := ParticleProcessMaterial.new(); pm.direction = Vector3(0, 1, 0); pm.spread = 28.0; pm.initial_velocity_min = 18.0; pm.initial_velocity_max = 55.0
 	pm.gravity = Vector3(1.5, -1.2, 0.5); pm.damping_min = 2.0; pm.damping_max = 4.5; pm.scale_min = 0.6; pm.scale_max = 1.6
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; pm.emission_sphere_radius = 3.0
 	var cv := Curve.new(); cv.add_point(Vector2(0, 0.5)); cv.add_point(Vector2(0.3, 1.6)); cv.add_point(Vector2(1, 3.0)); var ct := CurveTexture.new(); ct.curve = cv; pm.scale_curve = ct
 	var g := Gradient.new(); g.set_color(0, Color(0.35, 0.28, 0.22, 0.95)); g.set_color(1, Color(0.62, 0.58, 0.52, 0.0)); var gt := GradientTexture1D.new(); gt.gradient = g; pm.color_ramp = gt
 	d.process_material = pm
-	var q := QuadMesh.new(); q.size = Vector2(9, 9)
+	var q := QuadMesh.new(); q.size = Vector2(13, 13)
 	var qm := StandardMaterial3D.new(); qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; qm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; qm.vertex_color_use_as_albedo = true
 	qm.albedo_texture = Effects._soft_tex(); qm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL; qm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; q.material = qm
 	d.draw_pass_1 = q
 	add_child(d); d.global_position = p + Vector3(0, 1, 0); d.emitting = true
 	get_tree().create_timer(30.0, false).timeout.connect(d.queue_free)
 	for i in 18: G.world.fx.spark(p + Vector3(randf_range(-2, 2), 1.5, randf_range(-2, 2)))
-	for i in 6: _rock(p)
+	for i in 12: _rock(p)
 
 ## Ударная волна — расширяющееся кольцо у земли
 func _shockwave(c: Vector3) -> void:
