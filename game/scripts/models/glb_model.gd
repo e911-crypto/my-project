@@ -32,6 +32,13 @@ static func _material(m: Material) -> Material:
 		out.vertex_color_use_as_albedo = true
 		out.vertex_color_is_srgb = false
 		if out.emission_enabled: out.emission_energy_multiplier = 0.0   # фары включаются системой освещения
+		# стёкла кабин и салонов прозрачные (слегка тонированные, с бликами) — из кабины видно наружу, снаружи — салон
+		if str(m.resource_name).begins_with("glass"):
+			out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			out.vertex_color_use_as_albedo = false
+			out.albedo_color = Color(0.55, 0.65, 0.7, 0.22)
+			out.metallic = 0.0; out.roughness = 0.04; out.metallic_specular = 0.9
+			out.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat_cache[m] = out
 	return out
 
