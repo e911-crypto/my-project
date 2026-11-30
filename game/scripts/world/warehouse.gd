@@ -414,8 +414,13 @@ class Worker extends Node3D:
 			var al: Vector3 = pg.basis.orthonormalized().inverse() * pa
 			var w2: float = sb.w
 			sb.v += (-sb.x * w2 * w2 - sb.v * 2.0 * float(sb.z) * w2 - al) * dt
-			sb.x = (sb.x + sb.v * dt).limit_length(float(sb.lim))
-			skel.set_bone_pose_position(sb.i, sb.rest + sb.x)
+			# мягкий ограничитель: внутреннее состояние без жёсткого упора (до 2,5 хода), видимое смещение — lim·tanh(|x|/lim)
+			var lim: float = sb.lim
+			sb.x = sb.x + sb.v * dt
+			if sb.x.length() > 2.5 * lim: sb.x = sb.x.limit_length(2.5 * lim); sb.v *= 0.5
+			var xl: float = sb.x.length()
+			var vis: Vector3 = sb.x * (lim * tanh(xl / lim) / xl) if xl > 1e-6 else Vector3.ZERO
+			skel.set_bone_pose_position(sb.i, sb.rest + vis)
 	## Сгиб локтей и колен (0 — прямо, 1 — около 90°) для заломов ткани
 	func _bends() -> Vector4:
 		var r := Vector4.ZERO
@@ -531,6 +536,7 @@ class Worker extends Node3D:
 				if ib >= 0 or ij >= 0: face_bs.append([hm_, ib, ij])
 				if String(hm_.name).begins_with("eye_L") or String(hm_.name).begins_with("eye_R"): eyes.append([hm_, hm_.transform.basis])
 			blink_t = randf_range(0.5, 4.0)
+			if not helmet_on and not fem: call_deferred("_haircut_attach", true)
 			var eye_pt := Vector3(0, 1.74, 0)                                      # линия зрачков 1,74 м
 			if bi.has("eyes"): eye_pt = skel.get_bone_global_rest(bi["eyes"]).origin   # анатомическое тело: глаза по модели (голова ровно на шее)
 			head_off = skel.get_bone_global_rest(head_idx).affine_inverse() * Transform3D(Basis.IDENTITY, eye_pt)
@@ -981,7 +987,47 @@ class Worker extends Node3D:
 		var mi := MeshInstance3D.new(); var c := CapsuleMesh.new(); c.radius = r; c.height = h; c.radial_segments = 10; c.rings = 3; c.material = mat; mi.mesh = c; return mi
 	## В помещении (столовая, диспетчерская, городок) каску снимают; табличку с именем можно скрыть для снимков
 	var helmet_mats: Array = []
+	# ---- мужские стрижки MakeHuman (CC0): видны без каски, подогнаны под череп персонажа
+	var haircut: Node3D = null
+	const HAIR_REF := {"half_w": 0.0762, "top": 0.1189, "back": 0.1183}      # опорные размеры головы MakeHuman (hair_ref.json)
+	const HAIR_BY_STYLE := {"short_textured": "short02", "very_short_receding": "short01", "side_combed": "short03", "buzz": "short01",
+		"crew": "short01", "short_fringe": "short02", "receding": "short01"}
+	func _haircut_attach(show: bool) -> void:
+		if head_node == null or person.get("female", false): return
+		if haircut == null:
+			var st := str(person.get("hair_style", ""))
+			var nm: String = HAIR_BY_STYLE.get(st, ["short01", "short02", "short03"][abs(hash(str(person.get("name", "")))) % 3])
+			var path := "res://assets/hair/%s.glb" % nm
+			if not ResourceLoader.exists(path): return
+			var hc: Node3D = (load(path) as PackedScene).instantiate()
+			var hw := 0.0; var top := 0.0; var back := 0.0
+			for mi in head_node.find_children("skull*", "MeshInstance3D", true, false):
+				var xf: Transform3D = head_node.global_transform.affine_inverse() * (mi as MeshInstance3D).global_transform
+				for si in (mi as MeshInstance3D).mesh.get_surface_count():
+					var vv: PackedVector3Array = (mi as MeshInstance3D).mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+					for q in vv:
+						var w := xf * q
+						if w.y > 0.04: hw = maxf(hw, absf(w.x))
+						top = maxf(top, w.y)
+						if w.y > -0.02: back = maxf(back, -w.z)
+			if hw > 0.03 and top > 0.05 and back > 0.05:
+				hc.scale = Vector3(hw / HAIR_REF.half_w, top / HAIR_REF.top, back / HAIR_REF.back) * 1.02   # по своду черепа (+2 % на толщину)
+			var hair_c: Color = person.get("hair", Color(0.12, 0.09, 0.07))
+			for hm in hc.find_children("*", "MeshInstance3D", true, false):
+				for si in (hm as MeshInstance3D).mesh.get_surface_count():
+					var sm0: Material = (hm as MeshInstance3D).mesh.surface_get_material(si)
+					if sm0 is StandardMaterial3D:
+						var m2: StandardMaterial3D = (sm0 as StandardMaterial3D).duplicate()
+						m2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m2.alpha_scissor_threshold = 0.35
+						m2.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+						m2.cull_mode = BaseMaterial3D.CULL_DISABLED; m2.roughness = 0.6
+						m2.albedo_color = Color(clampf(hair_c.r / 0.28, 0.1, 2.0), clampf(hair_c.g / 0.24, 0.1, 2.0), clampf(hair_c.b / 0.21, 0.1, 2.0))
+						(hm as MeshInstance3D).set_surface_override_material(si, m2)
+				(hm as MeshInstance3D).visibility_range_end = 60.0
+			head_node.add_child(hc); haircut = hc
+		haircut.visible = show
 	func indoor() -> void:
+		_haircut_attach(true)                                                  # без каски — настоящая стрижка
 		for m in helmet_mats:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
 		if cloth_mi != null: cloth_mi.set_instance_shader_parameter("wind_k", 0.0)      # в помещении ветра нет

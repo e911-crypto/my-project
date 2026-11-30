@@ -1,0 +1,3 @@
+Причёски short01…short03 — проект MakeHuman (http://www.makehumancommunity.org), системный пакет ассетов
+makehuman_system_assets_cc0 (hair/short0N), лицензия CC0 1.0. Посажены на анатомическую голову MakeHuman и переведены
+в систему координат голов игры (tools/blender/hair_mh.py); hair_ref.json — опорные размеры головы для подгонки.

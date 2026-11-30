@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://cv1vydivvq4t7"
+path="res://.godot/imported/short01_short01_diffuse.png-184ebdeaa203c1da4041aa9364dd571a.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "6d41c36857fc300b6692779db805843c"
+}
+
+[deps]
+
+source_file="res://assets/hair/short01_short01_diffuse.png"
+dest_files=["res://.godot/imported/short01_short01_diffuse.png-184ebdeaa203c1da4041aa9364dd571a.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1
