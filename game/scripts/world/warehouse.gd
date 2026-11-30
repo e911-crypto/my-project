@@ -379,6 +379,8 @@ class Worker extends Node3D:
 			var ph := t + i * PI; var sn := sin(ph)
 			_wr("upperarm." + sd, _e(-1.7 + 0.35 * sn, 0.0, sgx * -0.1))      # рука поднята к поручню, тянется вверх и подтягивает
 			_wr("forearm." + sd, _e(-0.95 + 0.35 * sn))
+			_wr("hand." + sd, _e(0.25 - 0.15 * sn))                              # кисть заведена за поручень
+			_fingers_to(sd, 0.55 + 0.33 * clampf(sn * 3.0, -1.0, 1.0), dt)    # тянет — кулак сжат вокруг поручня; тянется к следующему — раскрыт
 			_wr("thigh." + sd, _e(-0.4 - 0.45 * sn, sgx * 0.08, 0.0))            # колено поднимается на следующую ступень
 			_wr("shin." + sd, _e(0.75 + 0.55 * sn))
 			_wr("foot." + sd, _e(-0.2))
@@ -397,7 +399,46 @@ class Worker extends Node3D:
 			_wr("%s1.%s" % [nm, sd], _e(0.0, 0.0, -sg * curl * 0.85 * k))
 			_wr("%s2.%s" % [nm, sd], _e(0.0, 0.0, -sg * curl * 1.05 * k))
 			_wr("%s3.%s" % [nm, sd], _e(0.0, 0.0, -sg * curl * 0.6 * k))
-		_wr("thumb1." + sd, _e(0.0, sg * curl * 0.35, -sg * curl * 0.25)); _wr("thumb2." + sd, _e(0.0, sg * curl * 0.3, 0.0)); _wr("thumb3." + sd, _e(0.0, sg * curl * 0.25, 0.0))
+		# большой палец в модели уже прижат к кисти (tools/blender/body.py, THUMB_DIR); при сжатии ложится поверх согнутых пальцев.
+		# Поворот основания мал (≤0,3 рад), чтобы корень пальца не выходил из ладони
+		_wr("thumb1." + sd, _e(0.30 * curl, 0.0, -sg * curl * 0.18)); _wr("thumb2." + sd, _e(0.10 + 0.35 * curl)); _wr("thumb3." + sd, _e(0.08 + 0.35 * curl))
+	## Плавный сгиб пальцев: цель задаёт поза, фактическое значение догоняет её за ~0,15 с (без рывков)
+	var fcurl := {"L": 0.3, "R": 0.3}
+	func _fingers_to(sd: String, goal: float, dt: float) -> void:
+		fcurl[sd] = lerpf(float(fcurl[sd]), goal, minf(1.0, dt * 7.0))
+		_fingers(sd, float(fcurl[sd]))
+	## Кисти не входят в бёдра и таз: полуширина одетого тела по высоте (обмер тел из tools/blender/body.py, наибольшая из четырёх)
+	const BODY_HW := [[0.45, 0.13], [0.5, 0.145], [0.6, 0.165], [0.7, 0.181], [0.8, 0.194], [0.85, 0.195], [0.9, 0.212], [0.95, 0.217], [1.0, 0.217], [1.05, 0.202], [1.1, 0.182], [1.15, 0.162], [1.25, 0.157]]
+	static func _body_hw(y: float) -> float:
+		if y <= BODY_HW[0][0]: return BODY_HW[0][1]
+		for i in range(1, BODY_HW.size()):
+			if y <= BODY_HW[i][0]:
+				var a: Array = BODY_HW[i - 1]; var b: Array = BODY_HW[i]
+				return lerpf(a[1], b[1], (y - a[0]) / (b[0] - a[0]))
+		return BODY_HW[-1][1]
+	var arm_clear := {"L": 0.0, "R": 0.0}
+	## Насколько (м) кисть и пальцы заходят внутрь бока; точки: запястье, костяшки, кончик среднего пальца, большой палец
+	func _hand_depth(sd: String) -> float:
+		var sg := 1.0 if sd == "L" else -1.0; var worst := 0.0
+		for bn in ["hand.", "middle1.", "middle3.", "thumb3."]:
+			var tr := skel.get_bone_global_pose(bi[bn + sd])
+			var pnt: Vector3 = tr.origin + tr.basis.y * (0.022 if bn != "hand." else 0.0)
+			if pnt.y > 1.3 or absf(pnt.z) > 0.17: continue          # выше пояса или впереди/позади корпуса — не мешает
+			var need := _body_hw(pnt.y) + 0.026                        # полутолщина кисти в перчатке/с пальцами
+			worst = maxf(worst, need - sg * pnt.x)
+		return worst
+	## Руки вниз вдоль тела: подобрать минимальное отведение плеча, при котором кисть проходит снаружи бедра
+	func _arm_side(sd: String, x: float, z_out: float, fore: float, dt: float) -> void:
+		var sg := 1.0 if sd == "L" else -1.0
+		_wr("upperarm." + sd, _e(x, 0.0, sg * (z_out + float(arm_clear[sd]))))
+		_wr("forearm." + sd, _e(fore))
+		var d := _hand_depth(sd)
+		var add := 0.0
+		if d > 0.0: add = d / 0.62 + 0.01                              # плечо → кисть ≈ 0,62 м
+		elif d < -0.03: add = -minf(float(arm_clear[sd]), 0.01)        # кисть далеко от бока — постепенно возвращаем руку
+		if add != 0.0:
+			arm_clear[sd] = clampf(float(arm_clear[sd]) + add, 0.0, 0.35)
+			_wr("upperarm." + sd, _e(x, 0.0, sg * (z_out + float(arm_clear[sd]))))
 	## Отладочная поза (--lineuppose=elegant): спокойная стойка с опорой на одну ногу, рука на поясе
 	var pose_test := ""
 	func _pose_elegant(dt: float) -> void:
@@ -407,7 +448,7 @@ class Worker extends Node3D:
 		_wr("thigh.L", _e(0.03, 0.02, -0.03)); _wr("shin.L", _e(0.02)); _wr("foot.L", _e(-0.03, 0.10, 0.0))
 		_wr("thigh.R", _e(-0.20, -0.22, -0.06)); _wr("shin.R", _e(0.32)); _wr("foot.R", _e(-0.10, -0.15, 0.0))
 		_wr("upperarm.L", _e(0.2, 0.0, 0.72)); _wr("forearm.L", _e(-0.15, 0.0, -1.42)); _wr("hand.L", _e(0.0, 0.0, 0.3)); _fingers("L", 0.25)   # кисть лежит на боку бедра, не входя в тело
-		_wr("upperarm.R", _e(0.06, 0.0, -0.10)); _wr("forearm.R", _e(-0.28)); _wr("hand.R", _e()); _fingers("R", 0.12)
+		_wr("hand.R", _e(-0.04, 0.0, -0.06)); _arm_side("R", 0.06, 0.10, -0.28, dt); _fingers("R", 0.2)
 		_wr("neck", _e(0.0, 0.10, 0.03)); _wr("head", _e(-0.03, 0.14, 0.05))
 		var pi3: int = bi["pelvis"]
 		skel.set_bone_pose_position(pi3, skel.get_bone_rest(pi3).origin)
@@ -431,8 +472,9 @@ class Worker extends Node3D:
 				var knee := maxf(0.0, -sin(ph + 0.9)) * float(g.knee) + 0.04
 				_wr("shin." + sd, _e(knee))
 				_wr("foot." + sd, _e(sp_ * (0.42 if sp_ < 0.0 else 0.62) - knee * 0.45))
-				_wr("upperarm." + sd, _e(-sp_ * float(g.swing) * (1.1 if i == 1 else 0.95) + float(g.slouch) * 0.35, 0.0, sgx * (float(g.arms_out) + 0.03 * absf(sp_) - 0.07)))
-				_wr("forearm." + sd, _e(-0.18 - float(g.elbow) - maxf(0.0, sp_) * 0.28 * float(g.swing) * 2.0))
+				_wr("hand." + sd, _e(-0.06 - 0.05 * maxf(0.0, sp_), 0.0, sgx * 0.05))
+				_arm_side(sd, -sp_ * float(g.swing) * (1.1 if i == 1 else 0.95) + float(g.slouch) * 0.35, float(g.arms_out) + 0.03 * absf(sp_) - 0.07, -0.18 - float(g.elbow) - maxf(0.0, sp_) * 0.28 * float(g.swing) * 2.0, dt)
+				_fingers_to(sd, 0.34 + 0.06 * sp_, dt)                # при ходьбе пальцы полусогнуты, слегка «дышат» в такт
 			chest_y = -tw; pelv_y = tw * 0.6
 			chest_z = sin(t) * float(g.sway) + float(g.sh_tilt); spine_x = float(g.lean) + 0.035
 			pelvis_off = Vector3(sin(t) * float(g.sway) * 0.55, absf(sin(t)) * float(g.bounce) - 0.01, 0.0)
@@ -444,8 +486,11 @@ class Worker extends Node3D:
 				_wr("thigh." + sd2, _e(off, sgx2 * float(g.foot_turn), 0.0)); _wr("shin." + sd2, _e(0.03 + absf(off) * 0.8)); _wr("foot." + sd2, _e(-off * 0.5))
 				if working:   # работа инструментом: руки перед собой, ритмичные движения
 					_wr("upperarm." + sd2, _e((-1.1 if i == 0 else -1.0) + sin(t * 3.0 + i * 0.8) * 0.22, 0.0, sgx2 * (-0.1))); _wr("forearm." + sd2, _e(-0.6 - 0.1 * i))
+					_wr("hand." + sd2, _e(0.0, 0.0, sgx2 * 0.12)); _fingers_to(sd2, 0.82, dt)    # охват рукояти инструмента
 				else:
-					_wr("upperarm." + sd2, _e(float(g.slouch) * 0.35 + sin(t + i) * 0.02, 0.0, sgx2 * (float(g.arms_out) - 0.07))); _wr("forearm." + sd2, _e(-0.1 - float(g.elbow) * 0.6))
+					_wr("hand." + sd2, _e(-0.05, 0.0, sgx2 * 0.06))
+					_arm_side(sd2, float(g.slouch) * 0.35 + sin(t + i) * 0.02, float(g.arms_out) - 0.07, -0.1 - float(g.elbow) * 0.6, dt)
+					_fingers_to(sd2, 0.30 + 0.03 * sin(t * 0.5 + i), dt)   # в покое пальцы естественно согнуты
 			chest_z = float(g.sh_tilt) + sin(t * 0.4) * 0.012 + 0.012 * float(g.stance)
 			pelvis_off = Vector3(0.012 * float(g.stance), sin(t) * 0.005, 0.0)
 			hy = sin(t * 0.3) * 0.06

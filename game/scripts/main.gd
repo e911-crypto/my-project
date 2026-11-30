@@ -99,6 +99,16 @@ func _ready() -> void:
 			vv.append(terrain.height_at(float(q[i - 1]), float(q[i + 1])) + float(t.substr(1)) if t.begins_with("g") else float(t))
 		rig.set_process(false); rig.set_physics_process(false)
 		rig.cam.global_position = Vector3(vv[0], vv[1], vv[2]); rig.cam.look_at(Vector3(vv[3], vv[4], vv[5]), Vector3.UP); rig.cam.near = 0.02
+	if args.has("camveh"):   # отладка: камера у первой машины вида: --camveh=paz,dx,dy,dz (смещение в осях машины, +z — вперёд)
+		var cv: PackedStringArray = str(args.camveh).split(",")
+		for av in vehicles:
+			if av is AuxVehicle and av.kind == cv[0]:
+				var off := Vector3(float(cv[1]), float(cv[2]), float(cv[3])) if cv.size() >= 4 else Vector3(-6.0, 2.4, 7.5)
+				rig.set_process(false); rig.set_physics_process(false)
+				rig.cam.global_position = av.global_transform * off
+				rig.cam.look_at(av.global_transform * Vector3(0, 1.3, 0), Vector3.UP); rig.cam.near = 0.05
+				print("CAMVEH ", av.kind, " ", av.global_position)
+				break
 	world_ready = true
 	G.add_log("Руководитель проекта", "Смена началась. Техника выходит на линию.", "good")
 	if args.has("to"):   # отладка: внеочередной цикл ТО сегодня (номера через запятую, вид ТО — первый по графику)

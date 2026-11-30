@@ -93,8 +93,7 @@ static func create(s: Dictionary) -> AuxVehicle:
 			v._col(Vector3(2.5, 3.4, 8.5), Vector3(0, 1.7, 0))
 		"paz":
 			v._part("body", "paz", "paz_body.glb", Vector3.ZERO)
-			v._part("door_front", "paz", "paz_door_front.glb", Vector3(-1.25, 0.40, 3.115))
-			v._part("door_rear", "paz", "paz_door_rear.glb", Vector3(-1.25, 0.40, -2.355))
+			v._part("door_front", "paz", "paz_door_front.glb", Vector3(-1.25, 0.40, 1.215))
 			for x in [-0.97, 0.97]: v._wheel("paz", "paz_wheel.glb", x, 0.405, 1.85)
 			for x in [-0.985, 0.985]: v._wheel("paz", "paz_wheel.glb", x, 0.405, -1.75)
 			v._wheel("paz", "paz_wheel.glb", 0.705, 0.405, -1.75, true); v._wheel("paz", "paz_wheel.glb", -0.705, 0.405, -1.75, false)

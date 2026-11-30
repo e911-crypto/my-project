@@ -1,14 +1,16 @@
 """ПАЗ-32053 — белый автобус малого класса (Blender bpy).
 Запуск:  python tools/blender/paz.py -- <папка_превью>
-Выход (game/assets/models/paz/): paz_body.glb, paz_door_front.glb, paz_door_rear.glb, paz_wheel.glb.
+Выход (game/assets/models/paz/): paz_body.glb, paz_door_front.glb, paz_wheel.glb.
 Система координат Godot: x — левый борт (сторона водителя), y — вверх, z — вперёд, y = 0 — грунт.
 
 Размеры — СПРАВОЧНЫЕ (веб-поиск габаритов не дал): ПАЗ-32053 7,0 × 2,5 × 2,9 м, база 3,6 м, шины 245/70R19.5.
   колесо 245/70R19.5: R = 0,419, ширина 0,245, обод 19,5" (R 0,248); колея передняя 1,94, задняя (по центрам
   спаренных колёс) 1,69, разнос спарки 0,28
   передний мост z = +1,85, задний z = −1,75 (база 3,60); перед кузова z = +3,42, бампер +3,50; корма −3,45 / −3,50
-  пол салона y = 0,92, крыша 2,86, линия окон 1,50…2,42; двери справа: передняя (перед передним колесом)
-  z 2,42…3,12, задняя (в заднем свесе) z −3,05…−2,35, высота проёма 0,40…2,42
+  пол салона y = 0,92, крыша 2,86, линия окон 1,50…2,42; одна двустворчатая дверь справа — за передним
+  колесом (по фото ПАЗ-32053), z 0,42…1,22, высота проёма 0,40…2,42
+Передок по фото: белый бампер, три сетчатые панели решётки (в центральной — эмблема), над левой — малая
+  сетка, под боковыми панелями — круглые фары (по две) и круглый указатель поворота.
 Компоновка: двигатель спереди под кожухом справа от водителя, 24 места 2+2 + водитель."""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -26,15 +28,16 @@ ROOF, FLOOR = 2.86, 0.92
 R, TW, RR, WY = 0.419, 0.245, 0.248, 0.405
 FZ, RZ = 1.85, -1.75
 WXF, WXO, WXI = 0.97, 0.985, 0.705
-DF = (2.42, 3.12)          # передняя дверь (z)
-DR = (-3.05, -2.35)        # задняя дверь (z)
+DF = (0.42, 1.22)          # единственная дверь (z): за передним колесом, арка начинается с z = 1,33
 DY0, DY1 = 0.40, 2.42      # проём двери по высоте
 BELT, WTOP = 1.50, 2.42
+WSW = 1.04                 # полуширина лобового стекла: почти во всю ширину передка, как у ПАЗ-32053
 
 reset()
 M = std_mats()
 WHITE = mat("paint_white_bus", (0.86, 0.87, 0.87), 0.3, clearcoat=0.4)
-BUMP = mat("plastic_bumper", (0.05, 0.05, 0.055), 0.55)
+BUMP = mat("plastic_bumper", (0.05, 0.05, 0.055), 0.55)   # молдинги
+MESH = mat("grille_mesh", (0.55, 0.56, 0.57), 0.45, 0.6)
 SEAT = mat("fabric_seat", (0.025, 0.04, 0.11), 0.85)
 LINO = mat("floor_lino", (0.10, 0.10, 0.10), 0.75)
 DASH = mat("plastic_dash", (0.035, 0.035, 0.04), 0.6)
@@ -87,8 +90,8 @@ def arch_cut(zc, ro, plate, sx):
 for sx in (-1, 1):
     arch_cut(FZ, 0.52, 0.62, sx)
     arch_cut(RZ, 0.50, 0.50, sx)
-# дверные проёмы и ступенчатые колодцы (правый борт, −x)
-for (z0, z1) in (DF, DR):
+# дверной проём и ступенчатый колодец (правый борт, −x)
+for (z0, z1) in (DF,):
     cut(body, box(C, "cut", (0.3, DY1 - 0.36, z1 - z0), (-W, (DY1 + 0.36) / 2, (z0 + z1) / 2), WHITE, bevel=0.0))
     cut(body, box(C, "cut", (W + 0.1 - 0.63, 0.7, z1 - z0), (-(W + 0.1 + 0.63) / 2, 0.58, (z0 + z1) / 2), WHITE, bevel=0.0))
 # окна
@@ -96,13 +99,14 @@ LEFT_WIN = [(2.48, 3.10, 1.42)]
 n, a, b = 6, -3.08, 2.22
 L = (b - a - (n - 1) * 0.1) / n
 LEFT_WIN += [(a + i * (L + 0.1), a + i * (L + 0.1) + L, BELT) for i in range(n)]
-n, a, b = 5, -2.22, 2.30
+n, a, b = 3, -3.08, DF[0] - 0.12          # за дверью — три окна
 L = (b - a - (n - 1) * 0.1) / n
 RIGHT_WIN = [(a + i * (L + 0.1), a + i * (L + 0.1) + L, BELT) for i in range(n)]
+RIGHT_WIN += [(DF[1] + 0.12, 3.10, BELT)]  # перед дверью — одно большое окно до передней стойки (по фото)
 for sx, wins in ((1, LEFT_WIN), (-1, RIGHT_WIN)):
     for (z0, z1, y0) in wins:
         cut(body, box(C, "cut", (0.3, WTOP - y0, z1 - z0), (sx * W, (WTOP + y0) / 2, (z0 + z1) / 2), WHITE, bevel=0.05, seg=3))
-cut(body, ring_solid(C, "cut", [Z1 - 0.75, Z1 + 0.3], lambda z: rrect(0.86, 1.30, 2.62, 0.1, 0.1), WHITE))
+cut(body, ring_solid(C, "cut", [Z1 - 0.75, Z1 + 0.3], lambda z: rrect(WSW, 1.30, 2.62, 0.08, 0.08), WHITE))
 cut(body, box(C, "cut", (1.56, 0.81, 0.3), (0, 1.955, Z0), WHITE, bevel=0.06, seg=3))
 densify(body)
 
@@ -117,20 +121,20 @@ for sx, wins in ((1, LEFT_WIN), (-1, RIGHT_WIN)):
             box(C, "body_window_vent_post", (0.014, 0.28, 0.025), (sx * (W - 0.011), 2.27, zc), BK, bevel=0.004)
         else:
             box(C, "body_window_slide_post", (0.014, WTOP - y0, 0.025), (sx * (W - 0.011), (WTOP + y0) / 2, zc), BK, bevel=0.004)
-# лобовое стекло (две половины) и центральная стойка
+# лобовое стекло (две плоские половины) почти во всю ширину передка, как у ПАЗ-32053; стойки по краям узкие
 nrm = Vector((0, math.sin(WS_A), math.cos(WS_A)))
 yc = (1.30 + 2.62) / 2; Lw = (2.62 - 1.30) / math.cos(WS_A) + 0.06
 for sx in (-1, 1):
-    p = Vector((sx * 0.44, yc, ws_z(yc))) - nrm * 0.022
-    box(C, "glass_windshield", (0.88, Lw, 0.008), tuple(p), GL, rot=(-WS_A, 0, 0), bevel=0.0)
+    p = Vector((sx * WSW / 2, yc, ws_z(yc))) - nrm * 0.022
+    box(C, "glass_windshield", (WSW + 0.02, Lw, 0.008), tuple(p), GL, rot=(-WS_A, 0, 0), bevel=0.0)
 box(C, "body_windshield_post", (0.07, Lw - 0.04, 0.05), (0, yc, ws_z(yc) - 0.012), RB, rot=(-WS_A, 0, 0), bevel=0.01)
 for (y, s) in ((1.30, 1), (2.62, 1)):
-    box(C, "body_windshield_seal", (1.76, 0.035, 0.012), (0, y, ws_z(y) + 0.002), RB, rot=(-WS_A, 0, 0), bevel=0.003)
+    box(C, "body_windshield_seal", (2 * WSW, 0.035, 0.012), (0, y, ws_z(y) + 0.002), RB, rot=(-WS_A, 0, 0), bevel=0.003)
 for sx in (-1, 1):
-    box(C, "body_windshield_seal", (0.035, Lw - 0.04, 0.012), (sx * 0.86, yc, ws_z(yc) + 0.002), RB, rot=(-WS_A, 0, 0), bevel=0.003)
+    box(C, "body_windshield_seal", (0.035, Lw - 0.04, 0.012), (sx * WSW, yc, ws_z(yc) + 0.002), RB, rot=(-WS_A, 0, 0), bevel=0.003)
     # дворники
-    tube(C, "body_wiper", [(sx * 0.12, 1.36, ws_z(1.36) + 0.02), (sx * 0.68, 1.62, ws_z(1.62) + 0.02)], 0.009, BK, seg=6)
-    cyl(C, "body_wiper_pivot", 0.02, 0.04, (sx * 0.12, 1.33, ws_z(1.33) + 0.0), BK, 'z', 10)
+    tube(C, "body_wiper", [(sx * 0.40, 1.36, ws_z(1.36) + 0.02), (sx * 0.62, 2.12, ws_z(2.12) + 0.02)], 0.009, BK, seg=6)   # щётки в покое почти вертикально (по фото)
+    cyl(C, "body_wiper_pivot", 0.02, 0.04, (sx * 0.40, 1.33, ws_z(1.33) + 0.0), BK, 'z', 10)
 # маршрутоуказатель за верхом лобового стекла
 box(C, "body_route_sign", (1.3, 0.2, 0.04), (0, 2.5, ws_z(2.5) - 0.07), BK, rot=(-WS_A, 0, 0), bevel=0.01)
 box(C, "glass_rear", (1.6, 0.85, 0.008), (0, 1.955, Z0 + 0.022), GL, bevel=0.0)
@@ -148,26 +152,52 @@ def bumper(name, y0, y1, front=True, depth=0.11):
     else:
         back = [(x, Z0 + (Z1 - zf_surf(x)) + 0.03) for x in xs]
         fr = [(x, Z0 + (Z1 - zf_surf(x)) - depth + (0.05 if abs(x) > 1.15 else 0.0)) for x in reversed(xs)]
-    plan(C, name, back + fr, y0, y1, BUMP, bevel=0.025, seg=2)
-bumper("body_bumper_front", 0.42, 0.62, True)
+    plan(C, name, back + fr, y0, y1, WHITE, bevel=0.025, seg=2)
+bumper("body_bumper_front", 0.34, 0.66, True, depth=0.14)   # массивный белый бампер
 bumper("body_bumper_rear", 0.44, 0.64, False)
 for sx in (-1, 1):
-    box(C, "lights_head_bezel", (0.36, 0.17, 0.03), (sx * 0.62, 0.86, Z1 + 0.005), BK, bevel=0.01)
-    box(C, "lights_head", (0.15, 0.12, 0.02), (sx * 0.70, 0.86, Z1 + 0.018), LT, bevel=0.01)
-    box(C, "lights_head_low", (0.15, 0.12, 0.02), (sx * 0.535, 0.86, Z1 + 0.018), LT, bevel=0.01)
-    box(C, "lights_turn_front", (0.1, 0.1, 0.03), (sx * 0.86, 0.86, Z1 - 0.0), AM, bevel=0.01)
-    cyl(C, "lights_fog", 0.045, 0.03, (sx * 0.78, 0.52, zf_surf(0.78) + 0.11), LT, 'z', 16)
+    cyl(C, "lights_fog", 0.045, 0.03, (sx * 0.86, 0.50, zf_surf(0.86) + 0.141), LT, 'z', 16)
+    cyl(C, "lights_fog_rim", 0.055, 0.02, (sx * 0.86, 0.50, zf_surf(0.86) + 0.136), CH, 'z', 16)
     box(C, "lights_marker_roof_front", (0.1, 0.05, 0.06), (sx * 0.6, 2.835, Z1 - 0.6), AM, bevel=0.012)
-box(C, "body_grille", (0.66, 0.26, 0.02), (0, 0.86, Z1 + 0.004), M["grille"], bevel=0.006)
-for i in range(4):
-    box(C, "body_grille_bar", (0.68, 0.025, 0.03), (0, 0.76 + i * 0.065, Z1 + 0.012), WHITE, bevel=0.006)
-box(C, "body_emblem", (0.2, 0.08, 0.02), (0, 1.06, Z1 + 0.003), CH, bevel=0.01)
-box(C, "body_plate_front", (0.52, 0.11, 0.01), (0, 0.52, Z1 + 0.11), M["white"], bevel=0.003)
+def mesh_panel(x0, x1, y0, y1, step=0.032):
+    """Сетчатая панель решётки: тёмная подложка, рамка и частая сетка из прутков."""
+    xc, yc, w, h = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
+    box(C, "body_grille", (w, h, 0.02), (xc, yc, Z1 + 0.004), M["grille"], bevel=0.004)
+    frame_rect_z(C, "body_grille_frame", Z1 + 0.012, x0, x1, y0, y1, WHITE, w=0.022, t=0.012)
+    n = int(h / step)
+    for i in range(1, n + 1):
+        box(C, "body_grille_mesh", (w - 0.02, 0.007, 0.008), (xc, y0 + i * h / (n + 1), Z1 + 0.016), MESH, bevel=0.0)
+    n = int(w / step)
+    for i in range(1, n + 1):
+        box(C, "body_grille_mesh", (0.007, h - 0.02, 0.008), (x0 + i * w / (n + 1), yc, Z1 + 0.019), MESH, bevel=0.0)
+# три панели решётки на уровне y ≈ 0,99 и малая над правой (по ходу) половиной
+mesh_panel(-0.94, -0.36, 0.90, 1.07)
+mesh_panel(-0.31, 0.37, 0.90, 1.07)
+mesh_panel(0.42, 0.94, 0.90, 1.07)
+mesh_panel(-0.82, -0.36, 1.10, 1.17, step=0.028)
+frame_rect_z(C, "body_hood_seam", Z1 + 0.006, -0.355, 0.415, 0.875, 1.205, BK, w=0.01, t=0.006)   # контур откидной панели капота
+box(C, "body_hood_handle", (0.16, 0.025, 0.03), (0.03, 1.135, Z1 + 0.015), BK, bevel=0.008)
+cyl(C, "body_emblem", 0.042, 0.02, (0.03, 0.985, Z1 + 0.03), CH, 'z', 20)
+cyl(C, "body_emblem_core", 0.03, 0.01, (0.03, 0.985, Z1 + 0.04), BK, 'z', 20)
+# круглые фары под боковыми панелями: снаружи — указатель поворота, к центру — две фары
 for sx in (-1, 1):
-    box(C, "body_tow_hook", (0.05, 0.08, 0.1), (sx * 0.35, 0.40, Z1 + 0.02), ST, bevel=0.01)
+    for k, (xx, mt, r) in enumerate(((0.86, AM, 0.036), (0.75, LT, 0.042), (0.645, LT, 0.042))):
+        cyl(C, "lights_head_rim", r + 0.012, 0.02, (sx * xx, 0.815, Z1 + 0.008), CH, 'z', 20)
+        cyl(C, "lights_turn_front" if mt is AM else "lights_head", r, 0.02, (sx * xx, 0.815, Z1 + 0.016), mt, 'z', 20)
+# сетчатая панель на правом борту под окном перед дверью (по фото)
+SVX, SV = -(W + 0.004), (1.55, 2.25, 1.04, 1.38)
+box(C, "body_grille", (0.02, SV[3] - SV[2], SV[1] - SV[0]), (SVX, (SV[2] + SV[3]) / 2, (SV[0] + SV[1]) / 2), M["grille"], bevel=0.004)
+frame_rect(C, "body_grille_frame", SVX - 0.006, SV[2], SV[3], SV[0], SV[1], WHITE, w=0.022, t=0.012)
+for i in range(1, 10):
+    box(C, "body_grille_mesh", (0.008, 0.007, SV[1] - SV[0] - 0.02), (SVX - 0.01, SV[2] + i * (SV[3] - SV[2]) / 10, (SV[0] + SV[1]) / 2), MESH, bevel=0.0)
+for i in range(1, 22):
+    box(C, "body_grille_mesh", (0.008, SV[3] - SV[2] - 0.02, 0.007), (SVX - 0.013, (SV[2] + SV[3]) / 2, SV[0] + i * (SV[1] - SV[0]) / 22), MESH, bevel=0.0)
+box(C, "body_plate_front", (0.52, 0.11, 0.01), (0, 0.50, Z1 + 0.145), M["white"], bevel=0.003)
+for sx in (-1, 1):
+    box(C, "body_tow_hook", (0.05, 0.08, 0.1), (sx * 0.35, 0.29, Z1 + 0.02), ST, bevel=0.01)
 # зеркала-«уши» на кронштейнах над передними углами
 for sx in (-1, 1):
-    mirror_unit(C, (sx * (W - 0.01), 2.56, 2.98), [(sx * 1.40, 2.62, 3.22), (sx * 1.47, 2.3, 3.38), (sx * 1.47, 2.06, 3.38)], (sx * 1.47, 1.86, 3.38), BK, CH, size=(0.2, 0.36, 0.06))
+    mirror_unit(C, (sx * (W - 0.01), 2.56, 2.98), [(sx * 1.40, 2.62, 3.22), (sx * 1.47, 2.3, 3.38), (sx * 1.47, 2.06, 3.38)], (sx * 1.45, 1.86, 3.38), BK, CH, size=(0.24, 0.46, 0.07))
 
 # =============================== КОРМА, КРЫША, БОРТА ===============================
 for sx in (-1, 1):
@@ -179,9 +209,9 @@ for sx in (-1, 1):
     for z in (-0.4, -2.0, 1.0):
         box(C, "lights_side_marker", (0.02, 0.04, 0.08), (sx * (W + 0.006), 0.58, z), AM, bevel=0.006)
     box(C, "lights_turn_side", (0.02, 0.05, 0.1), (sx * (W + 0.006), 1.1, 2.3 if sx > 0 else 1.9), AM, bevel=0.008)
-    # нижний молдинг (справа — между дверями)
-    za, zb = (-3.12, 3.1) if sx > 0 else (DR[1] + 0.03, DF[0] - 0.03)
-    box(C, "body_rub_strip", (0.02, 0.05, zb - za), (sx * (W + 0.008), 1.0, (za + zb) / 2), BUMP, bevel=0.008)
+    # нижний молдинг (справа — с разрывом под дверь)
+    for (za, zb) in (((-3.12, 3.1),) if sx > 0 else ((-3.12, DF[0] - 0.03), (DF[1] + 0.03, 3.1))):
+        box(C, "body_rub_strip", (0.02, 0.05, zb - za), (sx * (W + 0.008), 1.0, (za + zb) / 2), BUMP, bevel=0.008)
 box(C, "body_plate_rear", (0.52, 0.11, 0.01), (0, 0.74, Z0 - 0.004), M["white"], bevel=0.003)
 for z in (1.0, -1.6):
     box(C, "body_roof_hatch", (0.62, 0.06, 0.62), (0, ROOF + 0.01, z), WHITE, bevel=0.02)
@@ -206,17 +236,17 @@ for sx in (-1, 1):
     cyl(C, "frame_hub_rear", 0.13, 0.04, (sx * 0.54, WY, RZ), ST, 'x', 20)
 box(C, "frame_engine_sump", (0.55, 0.2, 0.7), (0, UB - 0.1, 2.75), ST, bevel=0.04)
 tube(C, "frame_driveshaft", [(0.1, UB - 0.18, 2.35), (0.1, WY + 0.06, RZ + 0.2)], 0.04, ST, seg=10)
-tube(C, "frame_exhaust", [(-0.25, UB - 0.18, 2.4), (-0.6, UB - 0.18, 1.2), (-0.6, UB - 0.18, -2.6), (-0.9, 0.45, -2.9)], 0.04, ST, seg=10)
+tube(C, "frame_exhaust", [(-0.25, UB - 0.18, 2.4), (-0.25, UB - 0.18, -2.4), (-0.6, UB - 0.18, -2.75), (-0.9, 0.45, -2.95)], 0.04, ST, seg=10)
 box(C, "frame_fuel_tank", (0.42, 0.26, 0.7), (0.82, UB - 0.12, 0.2), BK, bevel=0.05)
 for z in (-0.05, 0.45):
     box(C, "frame_tank_strap", (0.44, 0.04, 0.04), (0.82, UB - 0.12, z), ST, bevel=0.004)
 
 # =============================== САЛОН ===============================
 WIN = W - T
-for (x0, x1, z0, z1) in ((-WIN + 0.02, WIN - 0.02, DR[1], DF[0]), (-0.63, WIN - 0.02, DF[0], 2.98), (-1.0, 1.0, Z0 + 0.09, DR[0]), (-0.63, WIN - 0.02, DR[0], DR[1])):
+for (x0, x1, z0, z1) in ((-WIN + 0.02, WIN - 0.02, Z0 + 0.09, DF[0]), (-0.63, WIN - 0.02, DF[0], DF[1]), (-WIN + 0.02, WIN - 0.02, DF[1], 2.98)):
     box(C, "body_floor_lino", (x1 - x0, 0.008, z1 - z0), ((x0 + x1) / 2, FLOOR + 0.004, (z0 + z1) / 2), LINO, bevel=0.0)
-# ступени дверных колодцев
-for (z0, z1) in (DF, DR):
+# ступени дверного колодца
+for (z0, z1) in (DF,):
     zc, ln = (z0 + z1) / 2, z1 - z0 - 0.01
     box(C, "body_step_low", (0.6, 0.04, ln), (-0.94, 0.38, zc), STEP, bevel=0.005)
     box(C, "body_step_mid", (0.32, 0.31, ln), (-0.79, 0.515, zc), STEP, bevel=0.005)
@@ -240,7 +270,7 @@ SW = 0.44
 LX = [WIN - 0.03 - SW / 2, WIN - 0.03 - 1.5 * SW]
 RX = [-x for x in LX]
 LROWS = [1.95, 1.2, 0.45, -0.3, -1.05, -1.8, -2.55]
-RROWS = [1.2, 0.45, -0.3, -1.05, -1.8]
+RROWS = [1.95, -0.3, -1.05, -1.8, -2.55]   # справа: ряд перед дверью и четыре за ней
 for xs, rows, sx in ((LX, LROWS, 1), (RX, RROWS, -1)):
     for z in rows:
         seat_row(C, xs, FLOOR, z, SEAT, SL, wall_x=sx * WIN, leg_x=sx * (min(abs(x) for x in xs) - 0.17), handle_x=sx * min(abs(x) for x in xs))
@@ -255,7 +285,7 @@ for sx in (-1, 1):
     for z in rows[1::2]:
         tube(C, "rails_pole", [(sx * 0.26, FLOOR, z - 0.38), (sx * 0.26, RAIL_Y, z - 0.38)], 0.017, CH, seg=10)
         cyl(C, "rails_pole_foot", 0.035, 0.02, (sx * 0.26, FLOOR + 0.01, z - 0.38), CH, 'y', 12, 0.004)
-for zp in (2.34, -2.29, -3.11):
+for zp in (DF[0] - 0.07, DF[1] + 0.07):
     tube(C, "rails_door_pole", [(-0.58, FLOOR, zp), (-0.58, RAIL_Y - 0.1, zp), (-0.48, RAIL_Y, zp), (-0.26, RAIL_Y, zp)], 0.017, CH, seg=10)
     cyl(C, "rails_pole_foot", 0.035, 0.02, (-0.58, FLOOR + 0.01, zp), CH, 'y', 12, 0.004)
 for sx in (-1, 1):
@@ -282,7 +312,6 @@ def door(name, z0, z1):
         tube(Dc, "door_grab", [(x + 0.03, 1.2, zc + s * ln / 4 - 0.1), (x + 0.06, 1.2, zc + s * ln / 4 - 0.1), (x + 0.06, 1.75, zc + s * ln / 4 - 0.1), (x + 0.03, 1.75, zc + s * ln / 4 - 0.1)], 0.012, CH, seg=8)
     return Dc, (-W, DY0, z1 - 0.005)
 DFc, HF = door("paz_door_front", *DF)
-DRc, HR = door("paz_door_rear", *DR)
 
 # =============================== КОЛЕСО ===============================
 DISC = mat("paint_disc_grey", (0.32, 0.33, 0.34), 0.4, 0.4)
@@ -295,16 +324,15 @@ for (x, z, ry) in WHEELS:
     wl.append(place(Wc, (x, WY, z), ry))
 for o in Wc.objects: o.hide_render = True
 AO = int(os.environ.get("AO_SAMPLES", "16"))
-bake_all([C, DFc, DRc], wl[0], AO, dirt=(1.2, 0.25))
+bake_all([C, DFc], wl[0], AO, dirt=(1.2, 0.25))
 for o in Wc.objects: o.hide_render = False
 
-for Dc, H in ((DFc, HF), (DRc, HR)): shift(Dc, H, -1)
+for Dc, H in ((DFc, HF),): shift(Dc, H, -1)
 export_glb(C, os.path.join(GAME, "paz_body.glb"))
 export_glb(DFc, os.path.join(GAME, "paz_door_front.glb"))
-export_glb(DRc, os.path.join(GAME, "paz_door_rear.glb"))
 export_glb(Wc, os.path.join(GAME, "paz_wheel.glb"))
-for Dc, H in ((DFc, HF), (DRc, HR)): shift(Dc, H, 1)
-print("EXPORT OK", GAME, "seats", SEATS, "hinges", HF, HR)
+for Dc, H in ((DFc, HF),): shift(Dc, H, 1)
+print("EXPORT OK", GAME, "seats", SEATS, "hinge", HF)
 
 if os.environ.get("PREVIEW", "1") == "1":
     for o in Wc.objects: o.hide_render = True
