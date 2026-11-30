@@ -296,12 +296,96 @@ class Worker extends Node3D:
 	var skel: Skeleton3D
 	var bi := {}
 	var head_off := Transform3D.IDENTITY
+	const CLOTH_SH := preload("res://shaders/cloth.gdshader")
+	const HAIR_SH := preload("res://shaders/hair.gdshader")
+	var cloth_mi: MeshInstance3D = null
+	var hair_mi: Array = []
+	static var _cloth_cache := {}
+	## Материал ткани спецовки: фото саржи по развёртке + вторичная динамика (ветер, инерция, заломы на сгибах)
+	static func _cloth_mat(col: Color, reflect: bool) -> ShaderMaterial:
+		var key := "%s_%s" % [col.to_html(), reflect]
+		if _cloth_cache.has(key): return _cloth_cache[key]
+		var sm := ShaderMaterial.new(); sm.shader = CLOTH_SH
+		sm.set_shader_parameter("cloth_color", col)
+		sm.set_shader_parameter("fab_n", PBR.tex("denim_fabric", "nor")); sm.set_shader_parameter("fab_arm", PBR.tex("denim_fabric", "arm"))
+		sm.set_shader_parameter("uv_k", 10.0); sm.set_shader_parameter("nscale", 0.25 if reflect else 0.9)
+		sm.set_shader_parameter("metal", 0.2 if reflect else 0.0); sm.set_shader_parameter("rough_fixed", 0.38 if reflect else -1.0)
+		_cloth_cache[key] = sm
+		return sm
+	# ---- вторичная динамика: ткань, волосы, мягкие ткани (пружины по ускорениям), ветер в помещении выключен
+	var _dyn_init := false
+	var _p_prev := Vector3.ZERO; var _v_prev := Vector3.ZERO
+	var _cl_off := Vector3.ZERO; var _cl_vel := Vector3.ZERO
+	var _hr_prev := Vector3.ZERO; var _hr_vprev := Vector3.ZERO; var _hr_off := Vector3.ZERO; var _hr_vel := Vector3.ZERO
+	var soft: Array = []
+	func _soft_init() -> void:
+		for nm in ["soft_chest", "soft_belly", "soft_glute.L", "soft_glute.R"]:
+			if not bi.has(nm): continue
+			var idx: int = bi[nm]
+			var fq: float = {"soft_chest": 4.2, "soft_belly": 3.6, "soft_glute.L": 4.8, "soft_glute.R": 4.8}[nm]
+			soft.append({"i": idx, "par": skel.get_bone_parent(idx), "rest": skel.get_bone_rest(idx).origin, "x": Vector3.ZERO, "v": Vector3.ZERO,
+				"w": TAU * fq, "z": 0.22, "pp": Vector3.ZERO, "pv": Vector3.ZERO, "ok": false})
+	func _dyn(dt: float) -> void:
+		if dt <= 0.0: return
+		dt = minf(dt, 0.05)
+		var cam_ := get_viewport().get_camera_3d()
+		var near := cam_ != null and global_position.distance_squared_to(cam_.global_position) < 1600.0     # ближе 40 м
+		var gp := global_position
+		if not _dyn_init: _p_prev = gp; _v_prev = Vector3.ZERO; _dyn_init = true
+		var vel := (gp - _p_prev) / dt; var acc := (vel - _v_prev) / dt
+		_p_prev = gp; _v_prev = _v_prev.lerp(vel, minf(1.0, dt * 12.0))
+		acc = acc.limit_length(25.0)
+		# ткань: подол и брючины отстают при разгоне/остановке (пружина ~2,2 Гц, демпфирование 0,35)
+		if cloth_mi != null:
+			var w0 := TAU * 2.2
+			_cl_vel += (-_cl_off * w0 * w0 - _cl_vel * 2.0 * 0.35 * w0 - acc * 0.9) * dt
+			_cl_off = (_cl_off + _cl_vel * dt).limit_length(0.045)
+			if near:
+				cloth_mi.set_instance_shader_parameter("sway", global_transform.basis.inverse() * _cl_off)
+				cloth_mi.set_instance_shader_parameter("bend", _bends())
+				cloth_mi.set_instance_shader_parameter("hip_bend", 1.0 if not seat.is_empty() else 0.0)
+		# волосы: кончики отстают от движения точки у кончиков (учитывает и повороты головы)
+		if not hair_mi.is_empty() and head_node != null and near:
+			var tip: Vector3 = head_node.global_transform * Vector3(0.0, -0.16, -0.08)
+			var hv := (tip - _hr_prev) / dt; var ha := ((hv - _hr_vprev) / dt).limit_length(40.0)
+			if _hr_prev == Vector3.ZERO: ha = Vector3.ZERO
+			_hr_prev = tip; _hr_vprev = _hr_vprev.lerp(hv, minf(1.0, dt * 15.0))
+			var w1 := TAU * 1.6
+			_hr_vel += (-_hr_off * w1 * w1 - _hr_vel * 2.0 * 0.28 * w1 - ha * 1.0 + Vector3(0, -0.0, 0)) * dt
+			_hr_off = (_hr_off + _hr_vel * dt).limit_length(0.06)
+			var loc: Vector3 = head_node.global_transform.basis.orthonormalized().inverse() * _hr_off
+			for h: MeshInstance3D in hair_mi: h.set_instance_shader_parameter("sway", loc)
+		# мягкие ткани: пружины на ускорение родительской кости (шаг, остановка, поворот); дальше 40 м — в покое
+		for sb in soft:
+			if not near:
+				if sb.x != Vector3.ZERO: sb.x = Vector3.ZERO; sb.v = Vector3.ZERO; skel.set_bone_pose_position(sb.i, sb.rest)
+				sb.ok = false; continue
+			var pg: Transform3D = skel.global_transform * skel.get_bone_global_pose(sb.par)
+			var pp: Vector3 = pg * sb.rest
+			if not sb.ok: sb.pp = pp; sb.pv = Vector3.ZERO; sb.ok = true
+			var pv: Vector3 = (pp - sb.pp) / dt; var pa: Vector3 = ((pv - sb.pv) / dt).limit_length(40.0)
+			sb.pp = pp; sb.pv = sb.pv.lerp(pv, minf(1.0, dt * 15.0))
+			var al: Vector3 = pg.basis.orthonormalized().inverse() * pa
+			var w2: float = sb.w
+			sb.v += (-sb.x * w2 * w2 - sb.v * 2.0 * float(sb.z) * w2 - al) * dt
+			sb.x = (sb.x + sb.v * dt).limit_length(0.012)
+			skel.set_bone_pose_position(sb.i, sb.rest + sb.x)
+	## Сгиб локтей и колен (0 — прямо, 1 — около 90°) для заломов ткани
+	func _bends() -> Vector4:
+		var r := Vector4.ZERO
+		var j := [["upperarm.L", "forearm.L", "hand.L"], ["upperarm.R", "forearm.R", "hand.R"], ["thigh.L", "shin.L", "foot.L"], ["thigh.R", "shin.R", "foot.R"]]
+		for k in 4:
+			var a: Vector3 = skel.get_bone_global_pose(bi[j[k][0]]).origin; var b: Vector3 = skel.get_bone_global_pose(bi[j[k][1]]).origin
+			var c: Vector3 = skel.get_bone_global_pose(bi[j[k][2]]).origin
+			r[k] = clampf((b - a).angle_to(c - b) / 1.5, 0.0, 1.0)
+		return r
 	const NECK_DROP := 0.05          # у всех персонажей шея короче: голова опущена на 5 см
 	var head_idx := -1
 	func _init_skeleton(p: Dictionary, scene: PackedScene, kind: String, head_scene: PackedScene, vest: Color, helmet_col: Color) -> void:
 		var model: Node3D = scene.instantiate(); add_child(model)
 		skel = model.find_children("*", "Skeleton3D", true, false)[0]
 		for i in skel.get_bone_count(): bi[skel.get_bone_name(i)] = i
+		_soft_init()
 		var fem: bool = p.get("female", false)
 		var helmet_on: bool = kind != "" or (not fem and p.get("dept", "") != "accounting")
 		var skin_c: Color = p.get("skin", Color(0.8, 0.62, 0.5))
@@ -311,16 +395,25 @@ class Worker extends Node3D:
 				var src: Material = mi.mesh.surface_get_material(sidx); if src == null: continue
 				var m: StandardMaterial3D = (src as StandardMaterial3D).duplicate(); var nm: String = String(src.resource_name)
 				m.metallic = 0.0; m.metallic_specular = 0.35; m.roughness = 0.85; m.albedo_texture = null
+				m.vertex_color_use_as_albedo = false     # цвет вершин в теле — параметры ткани для шейдера, а не окраска
+				if nm == "m_boot":                                     # кожа ботинка: фото кожи, образец 40 см
+					PBR.dress(m, "brown_leather", 0.4, false, 0.7)
+					m.uv1_triplanar = false; m.uv1_scale = Vector3(2.5, 2.5, 1.0)
 				match nm:
 					"m_main": m.albedo_color = (Color(0.09, 0.40, 0.29) if kind == "itr" else (Color(0.11, 0.17, 0.42) if kind == "work" else vest))
 					"m_zone": m.albedo_color = (Color(1.0, 0.80, 0.04) if kind == "itr" else (Color(0.97, 0.48, 0.12) if kind == "work" else vest))
-					"m_reflect": m.albedo_color = Color(0.84, 0.85, 0.86); m.metallic = 0.2
-					"m_skin": m.albedo_color = skin_c
+					"m_reflect": m.albedo_color = Color(0.84, 0.85, 0.86); m.metallic = 0.2; m.roughness_texture = null; m.roughness = 0.38
+					"m_skin":
+						m.albedo_color = skin_c; m.roughness = 0.6
+						m.subsurf_scatter_enabled = true; m.subsurf_scatter_strength = 0.35; m.subsurf_scatter_skin_mode = true   # кожа пропускает свет: живой оттенок кистей
 					"m_helmet":
 						m.albedo_color = (Color(0.95, 0.95, 0.95) if kind == "itr" else Color(0.98, 0.45, 0.05)); m.cull_mode = BaseMaterial3D.CULL_DISABLED
 						helmet_mats.append(m)
 						if not helmet_on: m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
 					"m_lace": helmet_mats.append(m)      # ремешок каски (и шнурки) — в помещении скрывается вместе с каской
+				if nm in ["m_main", "m_zone", "m_yoke", "m_reflect"] and mi.mesh.get_blend_shape_count() >= 0:
+					mi.set_surface_override_material(sidx, _cloth_mat(m.albedo_color, nm == "m_reflect")); cloth_mi = mi
+					continue
 				mi.set_surface_override_material(sidx, m)
 		gait = Staff.pose(p)
 		head_idx = bi["head"]
@@ -334,9 +427,18 @@ class Worker extends Node3D:
 					var sm_: Material = hm_.mesh.surface_get_material(si)
 					if sm_ is StandardMaterial3D and (sm_ as StandardMaterial3D).albedo_texture != null:
 						var fm: StandardMaterial3D = (sm_ as StandardMaterial3D).duplicate(); fm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+						if not String(hm_.name).begins_with("eye") and not String(sm_.resource_name).begins_with("hair"):   # кожа лица: подповерхностное рассеивание
+							fm.subsurf_scatter_enabled = true; fm.subsurf_scatter_strength = 0.3; fm.subsurf_scatter_skin_mode = true
 						hm_.set_surface_override_material(si, fm)
 					elif sm_ is StandardMaterial3D and npc_hair and String(sm_.resource_name) in ["hair", "scalp"]:    # цвет волос из описания сотрудника
 						var hm2: StandardMaterial3D = (sm_ as StandardMaterial3D).duplicate(); hm2.albedo_color = p.hair; hm_.set_surface_override_material(si, hm2)
+				if String(hm_.name).begins_with("hair_ribbons"):          # длинные волосы: инерция и ветер (шейдер hair)
+					var src_c := Color(0.2, 0.14, 0.07)
+					var sm1: Material = hm_.mesh.surface_get_material(0)
+					if sm1 is StandardMaterial3D: src_c = (sm1 as StandardMaterial3D).albedo_color
+					if npc_hair: src_c = p.hair
+					var hsm := ShaderMaterial.new(); hsm.shader = HAIR_SH; hsm.set_shader_parameter("hair_color", src_c); hsm.set_shader_parameter("rough", 0.5)
+					hm_.material_override = hsm; hm_.set_instance_shader_parameter("phase", randf() * 20.0); hair_mi.append(hm_)
 				var ib := hm_.find_blend_shape_by_name("blink"); var ij := hm_.find_blend_shape_by_name("jaw")
 				if ib >= 0 or ij >= 0: face_bs.append([hm_, ib, ij])
 				if String(hm_.name).begins_with("eye_L") or String(hm_.name).begins_with("eye_R"): eyes.append([hm_, hm_.transform.basis])
@@ -644,7 +746,7 @@ class Worker extends Node3D:
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_face_anim(dt)
 	func _process_skel(dt: float) -> void:
-		if not seat.is_empty(): _pose_sit(dt); return
+		if not seat.is_empty(): _pose_sit(dt); _dyn(dt); return
 		if climbing or pose_test == "climb": _pose_climb(dt); return
 		if pose_test == "elegant": _pose_elegant(dt); return
 		if pose_test == "work": working = true                      # отладочные позы для снимков (--lineuppose=work|carry|talk)
@@ -702,6 +804,7 @@ class Worker extends Node3D:
 		var pi_: int = bi["pelvis"]
 		skel.set_bone_pose_position(pi_, skel.get_bone_rest(pi_).origin + pelvis_off)
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
+		_dyn(dt)
 		if carry != null:   # груз держится между ладонями, а не висит в воздухе
 			var ha: Vector3 = skel.global_transform * skel.get_bone_global_pose(bi["hand.L"]).origin
 			var hb: Vector3 = skel.global_transform * skel.get_bone_global_pose(bi["hand.R"]).origin
@@ -789,6 +892,8 @@ class Worker extends Node3D:
 	func indoor() -> void:
 		for m in helmet_mats:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
+		if cloth_mi != null: cloth_mi.set_instance_shader_parameter("wind_k", 0.0)      # в помещении ветра нет
+		for h: MeshInstance3D in hair_mi: h.set_instance_shader_parameter("wind_k", 0.0)
 		# у мужских коротких стрижек зона роста волос окрашена под каску (смесь кожи и волос) — без каски она в цвет волос
 		if head_node != null and not person.get("female", false) and not has_meta("hair_cap"):
 			set_meta("hair_cap", true)

@@ -58,6 +58,11 @@ def build_rig(fem):
     R.add("chest", (0, 0.0, 1.22), (0, 0.0, 1.49), "spine")
     R.add("neck", (0, 0.02, 1.5), (0, 0.02, 1.6), "chest")
     R.add("head", (0, 0.02, 1.6), (0, 0.02, 1.86), "neck")
+    # «мягкие» кости (вторичное движение мягких тканей под одеждой: грудь, живот, ягодицы) — пружины считаются в игре
+    R.add("soft_chest", (0, -0.10, 1.34), (0, -0.15, 1.34), "chest")
+    R.add("soft_belly", (0, -0.10, 1.08), (0, -0.15, 1.08), "spine")
+    R.add("soft_glute.L", (0.075, 0.08, 0.87), (0.075, 0.13, 0.87), "pelvis")
+    R.add("soft_glute.R", (-0.075, 0.08, 0.87), (-0.075, 0.13, 0.87), "pelvis")
     for sd, sg in (("L", 1.0), ("R", -1.0)):
         S = Vector((sg * sh, 0, SH_ZF if fem else SH_Z)); d = Vector((sg * math.sin(math.radians(ARM_DEG)), 0, -math.cos(math.radians(ARM_DEG))))
         E = S + d * UA; W = E + d * FA; Hd = W + d * PALM_L
@@ -94,16 +99,22 @@ FINGERS = [(n, o, tuple(L * FING_K for L in ls)) for n, o, ls in [("index", -0.0
 class Mesh:
     def __init__(self, name, rig):
         self.name = name; self.bm = bmesh.new(); self.rig = rig; self.dl = self.bm.verts.layers.deform.verify()
+        self.uvl = self.bm.loops.layers.uv.verify()        # развёртка: ткань и кожа ложатся по UV без искажений (м — 1:1)
         self.gi = {b: i for i, b in enumerate(rig.order)}
     def vert(self, co, w):
         v = self.bm.verts.new(co)
         for b, val in w.items(): v[self.dl][self.gi[b]] = val
         return v
-    def face(self, vs, mat):
-        try: f = self.bm.faces.new(vs); f.material_index = mat; f.smooth = True; return f
+    def face(self, vs, mat, uvs=None):
+        try: f = self.bm.faces.new(vs); f.material_index = mat; f.smooth = True
         except ValueError: return None
+        if uvs:
+            for lp, uv in zip(f.loops, uvs): lp[self.uvl].uv = uv
+        return f
     def finish(self, parent_rig_obj, subsurf=1):
         me = bpy.data.meshes.new(self.name); self.bm.to_mesh(me); self.bm.free()
+        if len(me.color_attributes):                      # цвет вершин (параметры ткани) — активный и для экспорта
+            me.color_attributes.active_color = me.color_attributes[0]; me.color_attributes.render_color_index = 0
         for m in MATS: me.materials.append(MATERIALS[m])
         o = bpy.data.objects.new(self.name, me); bpy.context.scene.collection.objects.link(o)
         for b in self.rig.order: o.vertex_groups.new(name=b)
@@ -112,10 +123,33 @@ class Mesh:
             sb = o.modifiers.new("sub", 'SUBSURF'); sb.levels = subsurf; sb.render_levels = subsurf
         return o
 
-def tube(M, pts, rad, wts, mat, seg=20, n=2.4, mats=None, cap=(False, False), flip=False):
+def densify(pts, rad, wts, mats, step):
+    """Уплотнение трубки: между заданными кольцами — промежуточные с шагом step (м); радиусы и веса костей — линейно."""
+    P = [Vector(q) for q in pts]; op = [P[0]]; orad = [tuple(rad[0])]; ow = [dict(wts[0])]; om = []
+    for i in range(len(P) - 1):
+        m = max(1, int(math.ceil((P[i + 1] - P[i]).length / step)))
+        for k in range(1, m + 1):
+            t = k / m; op.append(P[i].lerp(P[i + 1], t)); orad.append(tuple(lerp(x, y, t) for x, y in zip(rad[i], rad[i + 1])))
+            w = {}
+            for b_ in set(wts[i]) | set(wts[i + 1]):
+                val = lerp(wts[i].get(b_, 0.0), wts[i + 1].get(b_, 0.0), t)
+                if val > 0.001: w[b_] = val
+            ow.append(w); om.append(mats[i] if mats else None)
+    return op, orad, ow, (om if mats else None)
+
+def fnoise(x, y, s=0.0):
+    """Гладкий детерминированный шум (сумма синусов) для неровности складок ткани."""
+    return math.sin(x * 1.7 + s * 3.1 + math.sin(y * 1.3 + s)) * 0.5 + math.sin(y * 2.3 - x * 0.7 + s * 1.7) * 0.3 + math.sin((x + y) * 3.1 + s * 5.3) * 0.2
+
+def tube(M, pts, rad, wts, mat, seg=20, n=2.4, mats=None, cap=(False, False), flip=False, step=None, fold=None):
     """Трубка по точкам pts; rad[i] = (a, bf, bb, dy): полуширина, глубина вперёд/назад, сдвиг вперёд. wts[i] — веса костей кольца.
-    mats[i] — материал на сегменте i→i+1 (по умолчанию mat)."""
-    rings = []
+    mats[i] — материал на сегменте i→i+1 (по умолчанию mat). step — уплотнение колец (м); fold(s, th, p) — смещение ткани
+    по радиусу (м) в точке p: складки; s — длина вдоль трубки от начала, th — угол кольца (sin>0 — перед).
+    Развёртка: U — по окружности в метрах, V — вдоль трубки в метрах (масштаб 1:1 для текстуры ткани)."""
+    if step: pts, rad, wts, mats = densify(pts, rad, wts, mats, step)
+    rings = []; svals = [0.0]
+    for i in range(1, len(pts)): svals.append(svals[-1] + (Vector(pts[i]) - Vector(pts[i - 1])).length)
+    circ = []
     for i, c in enumerate(pts):
         c = Vector(c); a_ = Vector(pts[max(i - 1, 0)]); b_ = Vector(pts[min(i + 1, len(pts) - 1)]); t = (b_ - a_).normalized()
         v = Vector((0, -1, 0)); u = v.cross(t).normalized()
@@ -123,12 +157,18 @@ def tube(M, pts, rad, wts, mat, seg=20, n=2.4, mats=None, cap=(False, False), fl
         for k in range(seg):
             th = 2 * math.pi * k / seg; cs, sn = math.cos(th), math.sin(th)
             p = c + u * a * sp(cs, n) + v * (dy + (bf if sn > 0 else bb) * sp(sn, n))
+            if fold:
+                rd = p - (c + v * dy); rd = rd.normalized() if rd.length > 1e-7 else u
+                p = p + rd * fold(svals[i], th, p)
             ring.append(M.vert(p, wts[i]))
-        rings.append(ring)
+        rings.append(ring); circ.append(math.pi * (a + (bf + bb) * 0.5))
+    C = sum(circ) / len(circ)
     faces = []
     for i in range(len(rings) - 1):
         for k in range(seg):
-            f = M.face((rings[i][k], rings[i][(k + 1) % seg], rings[i + 1][(k + 1) % seg], rings[i + 1][k]), (mats[i] if mats else mat))
+            u0 = C * k / seg; u1 = C * (k + 1) / seg
+            f = M.face((rings[i][k], rings[i][(k + 1) % seg], rings[i + 1][(k + 1) % seg], rings[i + 1][k]), (mats[i] if mats else mat),
+                       ((u0, svals[i]), (u1, svals[i]), (u1, svals[i + 1]), (u0, svals[i + 1])))
             if f: faces.append(f)
     for ri, end in ((0, cap[0]), (-1, cap[1])):
         if end:
@@ -169,6 +209,60 @@ def torso_w(z):
     if z >= 1.08: t = (z - 1.08) / 0.17; return {"spine": t, "pelvis": 1 - t}
     return {"pelvis": 1.0}
 
+# ------------------------------------------------------------------ складки ткани (по фото спецодежды: гармошка на сгибах,
+# присборка над поясом и над ботинком, косые заломы у подмышек и в паху, свободное свисание). Смещение — по нормали, метры.
+def fold_torso(p, seed=0.0):
+    x, y, z = p.x, p.y, p.z
+    ph = math.atan2(-y, x)                                          # +π/2 — перед, −π/2 — спина
+    fr = max(0.0, math.sin(ph)); bk = max(0.0, -math.sin(ph)); sd = abs(math.cos(ph))
+    off = 0.0
+    e = sm(0.975, 1.005, z) * (1.0 - sm(1.07, 1.15, z))              # над поясом: ткань присборена по бокам и на спине
+    r = math.sin(2 * math.pi * z / 0.031 + 2.0 * fnoise(ph * 3.0, z * 20, seed))
+    off += 0.0027 * e * (0.3 + 0.7 * max(sd, bk)) * (r * 0.8 - 0.3)
+    e2 = sm(1.0, 1.06, z) * (1.0 - sm(1.3, 1.4, z))                  # спереди ткань свисает от груди вертикальными заломами
+    off += 0.0015 * e2 * fr * (math.sin(ph * 15 + 1.5 * fnoise(z * 7, ph * 2, seed + 1)) * 0.8 - 0.2)
+    e3 = math.exp(-((z - 1.39) / 0.05) ** 2) * sd ** 2               # подмышки: косые складки
+    off += 0.0022 * e3 * (math.sin(2 * math.pi * z / 0.036 + ph * 3.0) * 0.8 - 0.25)
+    e4 = sm(1.2, 1.3, z) * (1.0 - sm(1.4, 1.46, z)) * bk              # спина: натяжение между лопатками
+    off += 0.0012 * e4 * (math.sin(ph * 9 + z * 40) * 0.7 - 0.2)
+    return off + 0.0005 * fnoise(ph * 9, z * 60, seed + 2)          # неровность полотна
+
+def fold_sleeve(sg, seed, upper):
+    """Рукав: гармошка у локтя (сильнее на внутреннем сгибе), косые заломы у подмышки, присборка над манжетой.
+    На стыке плеча и предплечья смещение 0 — трубки смыкаются без щели."""
+    L = 0.375
+    def f(s, th, p):
+        fr = max(0.0, math.sin(th)); inner = max(0.0, -sg * math.cos(th))
+        de = (L - s) if upper else s                                 # расстояние до локтя вдоль рукава
+        g = math.exp(-((de - 0.035) / 0.05) ** 2) * sm(0.0, 0.012, de)
+        r = math.sin(2 * math.pi * s / 0.027 + 1.2 * th + 1.4 * fnoise(s * 30, th * 2, seed))
+        off = 0.0034 * g * (0.4 + 0.6 * fr) * (r * 0.75 - 0.2)
+        if upper:
+            ga = math.exp(-((s - 0.07) / 0.05) ** 2) * inner ** 1.5
+            off += 0.0022 * ga * (math.sin(2 * math.pi * (s / 0.045 + th * 0.45)) * 0.8 - 0.25)
+        else:
+            gc = sm(0.165, 0.215, s) * (1.0 - sm(0.245, 0.262, s))
+            off += 0.0026 * gc * (math.sin(2 * math.pi * s / 0.019 + 1.8 * fnoise(th * 2.2, s * 25, seed + 2)) * 0.85 + 0.15)
+        return off + 0.0006 * fnoise(s * 70, th * 5, seed + 3) * sm(0.0, 0.01, de)
+    return f
+
+def fold_leg(sg, seed):
+    """Брючина: гармошка над ботинком (только наружу — ботинок не проступает), поперечные складки под коленом,
+    веерные заломы в паху, свободное свисание по бедру и голени."""
+    def f(s, th, p):
+        z = p.z; fr = max(0.0, math.sin(th)); bk = max(0.0, -math.sin(th)); inner = max(0.0, -sg * math.cos(th))
+        off = 0.0
+        e = sm(0.07, 0.095, z) * (1.0 - sm(0.2, 0.27, z))
+        off += 0.0036 * e * (math.sin(2 * math.pi * z / 0.024 + 1.7 * fnoise(th * 2.4, z * 30, seed)) * 0.5 + 0.5)
+        ek = math.exp(-((z - 0.515) / 0.05) ** 2) * bk ** 1.2
+        off += 0.0026 * ek * (math.sin(2 * math.pi * z / 0.022 + th * 1.3) * 0.8 - 0.2)
+        ec = math.exp(-((z - 0.85) / 0.05) ** 2) * fr * (0.3 + 0.7 * inner)
+        off += 0.002 * ec * (math.sin(2 * math.pi * (z / 0.03 - th * 0.22)) * 0.8 - 0.2)
+        ed = sm(0.27, 0.35, z) * (1.0 - sm(0.75, 0.85, z))
+        off += 0.0012 * ed * math.sin(th * 5 + fnoise(z * 6, th, seed + 1) * 2.0)
+        return off + 0.0005 * fnoise(th * 7, z * 60, seed + 2) * sm(0.2, 0.3, z)
+    return f
+
 def arm_pts(sg, fem, ext=0.0):
     S = Vector((sg * SH_X[fem], 0, SH_ZF if fem else SH_Z)); d = Vector((sg * math.sin(math.radians(ARM_DEG)), 0, -math.cos(math.radians(ARM_DEG))))
     return S, d, S + d * UA, S + d * (UA + FA)
@@ -181,15 +275,16 @@ def sleeves(M, fem, ease, zone_cuff, tone=1.0):
         sp_ = [(-0.03, 0.026), (0.0, 0.04), (0.03, 0.049), (0.06, 0.053), (0.12, 0.052), (0.2, 0.047), (0.27, 0.043), (0.345, 0.04)]
         pts = [S + d * s for s, _ in sp_]; rad = [((r + ease) * ar, (r + ease) * ar, (r + ease) * ar, 0.0) for _, r in sp_]
         wt = [{"chest": 0.7, "upperarm." + sd: 0.3}, {"chest": 0.4, "upperarm." + sd: 0.6}, {"chest": 0.15, "upperarm." + sd: 0.85}, {"upperarm." + sd: 1.0}, {"upperarm." + sd: 1.0}, {"upperarm." + sd: 1.0}, {"upperarm." + sd: 0.85, "forearm." + sd: 0.15}, {"upperarm." + sd: 0.5, "forearm." + sd: 0.5}]
-        tube(M, pts, rad, wt, mi("m_main"), seg=18, cap=(True, False), mats=([mi("m_main")] * 4 + [mi("m_reflect")] + [mi("m_main")] * 2) if zone_cuff == "m_zone" else None)
+        tube(M, pts, rad, wt, mi("m_main"), seg=32, cap=(True, False), mats=([mi("m_main")] * 4 + [mi("m_reflect")] + [mi("m_main")] * 2) if zone_cuff == "m_zone" else None,
+             step=0.006, fold=fold_sleeve(sg, 1.0 + sg, True))
         fa = [(0.0, 0.040), (0.055, 0.043), (0.12, 0.042), (0.19, 0.035), (0.25, 0.03), (0.27, 0.031)]
         pts = [E + d * s for s, _ in fa]; rad = [((r + ease + (0.006 if i == len(fa) - 1 else 0)) * ar, (r + ease + (0.006 if i == len(fa) - 1 else 0)) * ar, (r + ease) * ar, 0.0) for i, (_, r) in enumerate(fa)]
         wt = [{"upperarm." + sd: 0.5, "forearm." + sd: 0.5}] + [{"forearm." + sd: 1.0}] * 4 + [{"forearm." + sd: 0.9, "hand." + sd: 0.1}]
         mats = [mi("m_main")] * 4 + [mi(zone_cuff)]
-        tube(M, pts, rad, wt, mi("m_main"), seg=18, mats=mats, cap=(False, False))
+        tube(M, pts, rad, wt, mi("m_main"), seg=32, mats=mats, cap=(False, False), step=0.006, fold=fold_sleeve(sg, 1.0 + sg, False))
         # световозвращающая полоса на рукаве
         s0 = 0.10; pts = [E + d * s for s in (s0, s0 + 0.04)]; r_ = (0.043 + ease + 0.004) * ar
-        tube(M, pts, [(r_, r_, r_, 0)] * 2, [{"forearm." + sd: 1.0}] * 2, mi("m_reflect"), seg=18)
+        tube(M, pts, [(r_, r_, r_, 0)] * 2, [{"forearm." + sd: 1.0}] * 2, mi("m_reflect"), seg=32)
 
 
 def surf_patch(M, surf, wfun, z0, z1, t0, t1, mat, lift=0.003, nz=6, nt=12):
@@ -205,7 +300,9 @@ def surf_patch(M, surf, wfun, z0, z1, t0, t1, mat, lift=0.003, nz=6, nt=12):
     faces = []
     for i in range(nz):
         for j in range(nt):
-            f = M.face((rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]), mi(mat))
+            q = (rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j])
+            uv = [((w.co.x - w.co.y) * 0.7071, w.co.z) for w in q]       # развёртка по месту (метры): ткань детали в масштабе основной
+            f = M.face(q, mi(mat), uv)
             if f: faces.append(f)
     if faces:
         bmesh.ops.recalc_face_normals(M.bm, faces=faces)
@@ -221,7 +318,8 @@ def torso_surf(fem, bw, e=0.012):
         A = hip_cover(a * bw + e, z, fem); bf = rz + cz + e + belly; bb = rz - cz + e + 0.004 * sm(1.05, 0.95, z); dy = cz + belly * 0.5
         cs, sn = math.cos(th), math.sin(th); X = A * sp(cs, 2.6); Yv = (bf if sn > 0 else bb) * sp(sn, 2.6); B = bf if sn > 0 else bb
         n = Vector((X / (A * A), -(Yv / (B * B)), 0.0)); n = n.normalized() if n.length > 1e-6 else Vector((0, -1, 0))
-        return Vector((X, -(dy + Yv), z)), n
+        pt = Vector((X, -(dy + Yv), z))
+        return pt + n * fold_torso(pt), n
     return surf
 
 def jacket(M, fem, kind, bw):
@@ -244,7 +342,7 @@ def jacket(M, fem, kind, bw):
             elif 1.425 < zc < 1.46: m = mi("m_reflect")
             elif 1.46 <= zc < 1.55: m = mi("m_zone")                 # оранжевая кокетка
         mats.append(m)
-    tube(M, pts, rad, wts, mi("m_main"), seg=40, n=2.6, mats=mats)
+    tube(M, pts, rad, wts, mi("m_main"), seg=72, n=2.6, mats=mats, step=0.006, fold=lambda s_, th, p: fold_torso(p))
     if kind == "itr": jacket_itr_details(M, fem, bw)
     else: jacket_work_details(M, fem, bw)
     return
@@ -279,14 +377,15 @@ def jacket_work_details(M, fem, bw):
         surf_patch(M, S, W, 1.03, 1.2, t0, t1, "m_main", 0.0034, nz=5, nt=6)
     surf_patch(M, S, W, 0.955, 0.995, 0.0, 2 * P, "m_main", 0.004, nz=1, nt=36)                      # пояс куртки
 
-def leg_surface(fem, sg, zs, cs_, rs):
+def leg_surface(fem, sg, zs, cs_, rs, fold=None):
     def surf(z, th):
         z = max(zs[-1], min(zs[0], z))
         for i in range(len(zs) - 1):
             if z >= zs[i + 1]:
                 t = (zs[i] - z) / (zs[i] - zs[i + 1]); r = lerp(rs[i], rs[i + 1], t); c = lerp(cs_[i], cs_[i + 1], t); break
         n = Vector((math.cos(th), -math.sin(th), 0.0))
-        return Vector((sg * c + r * sp(math.cos(th), 2.4), -r * sp(math.sin(th), 2.4), z)), n
+        pt = Vector((sg * c + r * sp(math.cos(th), 2.4), -r * sp(math.sin(th), 2.4), z))
+        return (pt + n * fold(0.0, th, pt) if fold else pt), n
     return surf
 
 LOGO_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -314,7 +413,7 @@ def trousers(M, fem, kind, bw):
     pts = [(0, 0.0, z) for z in zs]; rad = []; wts = [{"pelvis": 1.0}] * len(zs)
     for z in zs:
         a, rz, cz = torso_prof(z, fem); rad.append((a * bw + 0.003 + 0.005 * sm(0.96, 0.86, z), rz + cz + 0.004 + 0.004 * sm(0.96, 0.86, z), rz - cz + 0.006 + 0.014 * sm(1.0, 0.88, z), cz))
-    tube(M, pts, rad, wts, mi("m_main"), seg=36, n=2.6)
+    tube(M, pts, rad, wts, mi("m_main"), seg=48, n=2.6, step=0.012)
     ar = 0.92 if fem else 0.95
     for sd, sg in (("L", 1.0), ("R", -1.0)):
         x = sg * (0.112 if fem else 0.10)
@@ -334,12 +433,13 @@ def trousers(M, fem, kind, bw):
         for i in range(len(zs) - 1):
             zc = (zs[i] + zs[i + 1]) / 2
             mats.append(mi("m_reflect") if (kind != "" and (0.205 < zc < 0.245 or (kind == "itr" and 0.285 < zc < 0.325))) else mi("m_main"))
-        tube(M, pts, rad, wt, mi("m_main"), seg=24, mats=mats)
+        FL = fold_leg(sg, 3.0 + sg)
+        tube(M, pts, rad, wt, mi("m_main"), seg=40, mats=mats, step=0.007, fold=FL)
         if kind != "":
             def lw0(z):
                 if z > 0.49: return {"thigh." + sd: 1.0}
                 return {"shin." + sd: 1.0}
-            LS0 = leg_surface(fem, sg, zs, [leg_x(fem, z) for z in zs], [a_[0] for a_ in rad])
+            LS0 = leg_surface(fem, sg, zs, [leg_x(fem, z) for z in zs], [a_[0] for a_ in rad], FL)
             for (za, zb) in (((0.115, 0.165), (0.215, 0.265)) if kind == "itr" else ((0.235, 0.29), )):      # ИТР — две полосы по голени, рабочие — одна
                 surf_patch(M, LS0, lw0, za, zb, 0.0, 2 * math.pi, "m_reflect", 0.0035, nz=2, nt=28)
             if kind == "work":                                                                         # накладки на коленях в цвет ткани
@@ -350,7 +450,7 @@ def trousers(M, fem, kind, bw):
                 if z > 0.57: return {"thigh." + sd: 1.0}
                 if z > 0.49: t = (0.57 - z) / 0.08; return {"thigh." + sd: 1 - t * 0.5, "shin." + sd: t * 0.5}
                 return {"shin." + sd: 1.0}
-            LS = leg_surface(fem, sg, zs, [leg_x(fem, z) for z in zs], [a_[0] for a_ in rad]); o = 0.0 if sg > 0 else math.pi
+            LS = leg_surface(fem, sg, zs, [leg_x(fem, z) for z in zs], [a_[0] for a_ in rad], FL); o = 0.0 if sg > 0 else math.pi
             surf_patch(M, LS, lw, 0.775, 0.835, o - 0.46, o + 0.46, "m_zone", 0.0045, nz=2, nt=8)     # карго-карман: жёлтый клапан
             surf_patch(M, LS, lw, 0.64, 0.775, o - 0.42, o + 0.42, "m_main", 0.0035, nz=5, nt=8)       # карман
             surf_patch(M, LS, lw, 0.43, 0.63, math.pi / 2 - 0.85, math.pi / 2 + 0.85, "m_sole", 0.003, nz=6, nt=10)   # чёрные наколенники
@@ -546,6 +646,57 @@ def helmet(M, fem):
     band = [T((0.088 * math.cos(th), -0.1 * math.sin(th), 0.002)) for th in [2 * math.pi * k / 24 for k in range(24)]]
     tube(M, band + [band[0]], [(0.006, 0.006, 0.006, 0)] * 25, [{"head": 1.0}] * 25, mi("m_lace"), seg=6)
 
+def soft_weights(M, fem):
+    """Доля веса вершин у «мягких» костей: эллипсоидные зоны груди (спереди), живота, ягодиц; прежние веса пропорционально уменьшаются."""
+    zones = [("soft_chest", Vector((0, -0.13, 1.34)), Vector((0.13, 0.08, 0.09)), 0.42 if fem else 0.22, lambda c: c.y < -0.03 and 1.2 < c.z < 1.47),
+             ("soft_belly", Vector((0, -0.13, 1.08)), Vector((0.12, 0.08, 0.08)), 0.28, lambda c: c.y < -0.03 and 0.95 < c.z < 1.2),
+             ("soft_glute.L", Vector((0.075, 0.12, 0.87)), Vector((0.08, 0.07, 0.08)), 0.42, lambda c: c.y > 0.02 and c.x > -0.01 and 0.76 < c.z < 0.98),
+             ("soft_glute.R", Vector((-0.075, 0.12, 0.87)), Vector((0.08, 0.07, 0.08)), 0.42, lambda c: c.y > 0.02 and c.x < 0.01 and 0.76 < c.z < 0.98)]
+    hard = {mi(m) for m in ("m_skin", "m_nail", "m_helmet", "m_boot", "m_sole", "m_lace")}
+    for v in M.bm.verts:
+        if any(f.material_index in hard for f in v.link_faces): continue
+        dw = v[M.dl]; c = v.co
+        for nm, ctr, rr, wmax, ok in zones:
+            if not ok(c): continue
+            q = Vector(((c.x - ctr.x) / rr.x, (c.y - ctr.y) / rr.y, (c.z - ctr.z) / rr.z)).length_squared
+            w = wmax * math.exp(-q)
+            if w < 0.01: continue
+            for k in list(dw.keys()): dw[k] = dw[k] * (1.0 - w)
+            dw[M.gi[nm]] = dw.get(M.gi[nm], 0.0) + w
+
+def cloth_weights(M, fem):
+    """Цвет вершин — параметры ткани для шейдера одежды в игре:
+    R — подвижность на ветру и по инерции (подол куртки, низ брючин, манжеты; у плеч, пояса и воротника 0),
+    G — зона заломов у локтей, B — у колен, A — в паху/на поясе (гармошка появляется при сгибе сустава)."""
+    cl = M.bm.loops.layers.color.new("Col")
+    hard = {mi(m) for m in ("m_skin", "m_nail", "m_helmet", "m_boot", "m_sole", "m_lace", "m_logo_bg", "m_logo_fg")}
+    elbows = []; knees = []
+    for sg in (1.0, -1.0):
+        S_, d_, E_, W_ = arm_pts(sg, fem); elbows.append(E_)
+        knees.append(Vector((sg * LEG_X[fem][1], 0.0, KNEE_Z)))
+    hips = [Vector((sg * 0.09, -0.07, 0.9)) for sg in (1.0, -1.0)]
+    for f in M.bm.faces:
+        rigid = f.material_index in hard
+        for lp in f.loops:
+            co = lp.vert.co
+            if rigid: lp[cl] = (0.0, 0.0, 0.0, 0.0); continue
+            dw = lp.vert[M.dl]; gi = M.gi
+            arm_w = sum(dw.get(gi[b], 0.0) for b in ("forearm.L", "forearm.R", "upperarm.L", "upperarm.R"))
+            leg_w = sum(dw.get(gi[b], 0.0) for b in ("shin.L", "shin.R", "thigh.L", "thigh.R"))
+            z = co.z
+            if arm_w > 0.5:
+                fa = sum(dw.get(gi[b], 0.0) for b in ("forearm.L", "forearm.R"))
+                r = 0.28 * fa
+            elif leg_w > 0.5 and z < 0.84:
+                r = 0.75 * sm(0.58, 0.1, z)
+            else:
+                r = (1.0 - sm(0.92, 1.08, z)) * (1.0 if z > 0.88 else 0.0)        # подол куртки
+                r = max(r, 0.25 * sm(1.3, 1.0, z) * (1.0 if co.y > 0.0 else 0.0) * (1.0 if z > 0.88 else 0.0))   # спинка куртки — парусит
+            g = max(math.exp(-((co - e).length / 0.065) ** 2) for e in elbows) if arm_w > 0.3 else 0.0
+            b = max(math.exp(-((co - k).length / 0.075) ** 2) for k in knees) if leg_w > 0.3 else 0.0
+            a = max(math.exp(-((co - h).length / 0.09) ** 2) for h in hips)
+            lp[cl] = (min(1.0, r), g, b, a)
+
 MATERIALS = {}
 def make_materials():
     for m in MATS:
@@ -569,7 +720,8 @@ def build(sex, kind="itr", bw=1.0, nk=1.0, helmet_on=True):
     jacket(M, fem, kind, bw); sleeves(M, fem, 0.011, "m_zone" if kind == "itr" else "m_main"); trousers(M, fem, kind, bw)
     boots(M, fem); hands(M, fem)   # шею даёт голова (GLB): единая кожа без стыка
     if helmet_on: helmet(M, fem)
-    M.finish(ao, subsurf=1)
+    soft_weights(M, fem); cloth_weights(M, fem)
+    M.finish(ao, subsurf=1)      # плотная исходная сетка со складками + сглаживание
     L = Mesh("logo", rig); add_logo(L, fem, kind, bw); L.finish(ao, subsurf=0)      # логотип ГРТ — отдельный меш без сглаживания
     return ao
 
@@ -607,5 +759,6 @@ if __name__ == "__main__":
             if "--render" in sys.argv and kind == ("work" if "--work" in sys.argv else "itr"): render_test(os.path.join(ROOT, "shots/faces/body_%s.png" % sex), ao)
             os.makedirs(OUT, exist_ok=True)
             path = os.path.join(OUT, "%s_%s.glb" % (sex, kind))
-            bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_apply=True, export_yup=True, export_skins=True)
+            bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_apply=True, export_yup=True, export_skins=True,
+                                      export_vertex_color='ACTIVE', export_all_vertex_colors=True, export_active_vertex_color_when_no_material=True)
             print("ГОТОВО", sex, kind, "костей:", len(ao.data.bones), "размер:", os.path.getsize(path) // 1024, "КБ")

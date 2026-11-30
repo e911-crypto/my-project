@@ -1,0 +1,4 @@
+Базовая модель человека, морфы и веса скелета — проект MakeHuman (http://www.makehumancommunity.org),
+лицензия CC0 1.0 (общественное достояние), см. https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md
+Файлы: base.obj.gz (базовая сетка hm08), default.mhskel (скелет), default_weights.mhw.gz (веса),
+*-young.target.gz (морфы пола/возраста: азиатский и европейский тип).

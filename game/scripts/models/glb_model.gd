@@ -37,10 +37,46 @@ static func _material(m: Material) -> Material:
 			out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			out.vertex_color_use_as_albedo = false
 			out.albedo_color = Color(0.55, 0.65, 0.7, 0.22)
-			out.metallic = 0.0; out.roughness = 0.04; out.metallic_specular = 0.9
+			out.metallic = 0.0; out.roughness = 0.03; out.metallic_specular = 1.0
 			out.cull_mode = BaseMaterial3D.CULL_DISABLED
+		else: _pbr(out, str(m.resource_name).get_slice(".", 0))
 	_mat_cache[m] = out
 	return out
+
+## Физически корректные свойства по назначению материала: лакокрасочное покрытие с лаковым слоем (блик и отражение окружения),
+## хром и полированный металл, сталь, резина, пластик, стёкла фар; на окрашенных поверхностях — едва заметная неравномерность (грязь, выгорание)
+static var _grime: Texture2D = null
+static func _grime_tex() -> Texture2D:
+	if _grime == null:
+		var nz := FastNoiseLite.new(); nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; nz.frequency = 0.012; nz.fractal_octaves = 5; nz.seed = 31
+		var t := NoiseTexture2D.new(); t.noise = nz; t.width = 512; t.height = 512; t.seamless = true
+		var g := Gradient.new(); g.set_color(0, Color(0.80, 0.78, 0.74)); g.set_color(1, Color(1.0, 1.0, 1.0)); t.color_ramp = g
+		_grime = t
+	return _grime
+static func _pbr(out: BaseMaterial3D, nm: String) -> void:
+	var paint := nm.begins_with("paint") or nm in ["komatsu_blue", "xcmg_blue", "decal_yellow", "dark_grey", "uaz_panel_paint"]
+	if paint:
+		var worn := nm.ends_with("_worn") or nm in ["paint_graphite", "paint_shantui"]
+		var car := nm == "paint_body"                     # легковые кузова: металлик под толстым лаком
+		out.metallic = 0.35 if car else 0.0
+		out.roughness = 0.32 if car else (0.62 if worn else 0.42)
+		out.clearcoat_enabled = true; out.clearcoat = 1.0 if car else (0.25 if worn else 0.55); out.clearcoat_roughness = 0.04 if car else 0.22
+		out.detail_enabled = true; out.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2; out.uv2_triplanar = true; out.uv2_world_triplanar = false
+		out.uv2_scale = Vector3(0.35, 0.35, 0.35); out.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL; out.detail_albedo = _grime_tex()
+		return
+	match nm:
+		"chrome", "trim_silver", "alu_trim", "step_alu":
+			out.metallic = 1.0; out.roughness = 0.07 if nm == "chrome" else 0.22; out.albedo_color = Color(0.9, 0.9, 0.92) if nm == "chrome" else out.albedo_color
+		"rim_alloy", "brake_rotor", "bld_stainless":
+			out.metallic = 1.0; out.roughness = 0.28
+		"steel_dark", "steel_light", "track_steel", "wear_steel", "coil_spring", "bld_galv":
+			out.metallic = 0.85; out.roughness = 0.5 if nm != "wear_steel" else 0.35
+		"rubber":
+			out.metallic = 0.0; out.roughness = 0.93; out.metallic_specular = 0.25
+		"plastic_black", "plastic_bumper", "grille_dark", "handle_black", "bedliner", "plastic_dash", "interior_plastic", "cab_plastic_dark", "cab_plastic_grey":
+			out.metallic = 0.0; out.roughness = 0.62 if nm != "bedliner" else 0.9; out.metallic_specular = 0.45
+		"lamp_lens", "tail_lens", "amber_lens", "cab_amber":
+			out.metallic = 0.0; out.roughness = 0.04; out.metallic_specular = 1.0; out.clearcoat_enabled = true; out.clearcoat = 1.0; out.clearcoat_roughness = 0.02
 
 ## Быстрый путь: модель уже склеена в Blender, габариты деталей — в <имя>.glb.parts.json
 static func _build_fast(path: String, ps: PackedScene) -> Dictionary:

@@ -244,6 +244,8 @@ func build_visual(T) -> void:
 		var m := ShaderMaterial.new(); m.shader = sh
 		m.set_shader_parameter("gravel", t_g); m.set_shader_parameter("gravel_n", t_gn); m.set_shader_parameter("noise_tex", t_n)
 		m.set_shader_parameter("tint", ty[1]); m.set_shader_parameter("track_tint", ty[2]); m.set_shader_parameter("snow", 0.45)
+		m.set_shader_parameter("road_d", PBR.tex("gravel_road", "diff")); m.set_shader_parameter("road_n", PBR.tex("gravel_road", "nor"))
+		m.set_shader_parameter("road_arm", PBR.tex("gravel_road", "arm")); m.set_shader_parameter("snow_d", PBR.tex("snow_02", "diff"))
 		mats[ty[0]] = m
 	road_mats = mats
 	# обрезка лент у узлов: место под скруглённое сопряжение

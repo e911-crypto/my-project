@@ -30,6 +30,8 @@ func _ready() -> void:
 	env.glow_enabled = true; env.glow_intensity = 0.4; env.glow_bloom = 0.05; env.glow_hdr_threshold = 1.2
 	env.fog_enabled = true; env.fog_light_color = Color(0.75, 0.8, 0.88); env.fog_density = 0.00045; env.fog_aerial_perspective = 0.6; env.fog_sky_affect = 0.25
 	env.volumetric_fog_enabled = false
+	# экранные отражения на глянце (лак кузовов, мокрый и обледенелый асфальт, полированный металл)
+	env.ssr_enabled = true; env.ssr_max_steps = 96; env.ssr_fade_in = 0.12; env.ssr_fade_out = 2.5; env.ssr_depth_tolerance = 0.25
 	env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.05
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
@@ -39,6 +41,24 @@ func _ready() -> void:
 	add_child(sun)
 	_make_precip()
 	set_weather("clear")
+	get_tree().create_timer(1.5, false).timeout.connect(_probes)
+	G.hour_passed.connect(func(_d): _refresh_probes())
+
+## Зонды отражений над площадками со стоянками техники: в кузовах, стёклах, хроме отражаются здания, соседние машины и небо.
+## Снимаются один раз и обновляются раз в игровой час (смена освещения суток), без нагрузки в каждом кадре.
+var probes: Array = []
+func _probes() -> void:
+	var T = G.world.terrain
+	for P in Layout.PAVED:
+		var c := Vector3((P[0] + P[2]) * 0.5, 0.0, (P[1] + P[3]) * 0.5)
+		var rp := ReflectionProbe.new(); rp.update_mode = ReflectionProbe.UPDATE_ONCE
+		rp.size = Vector3(P[2] - P[0] + 24.0, 40.0, P[3] - P[1] + 24.0); rp.max_distance = 600.0
+		rp.position = Vector3(c.x, T.height_at(c.x, c.z) + 2.2, c.z); rp.origin_offset = Vector3.ZERO
+		rp.intensity = 1.0; rp.blend_distance = 6.0; rp.enable_shadows = true
+		rp.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+		G.world.add_child(rp); probes.append(rp)
+func _refresh_probes() -> void:
+	for rp: ReflectionProbe in probes: rp.max_distance = 600.0 + randf() * 0.01     # изменение параметра — повторная съёмка зонда
 
 func _make_precip() -> void:
 	precip = GPUParticles3D.new(); precip.amount = 12000; precip.lifetime = 6.0; precip.visibility_aabb = AABB(Vector3(-100, -60, -100), Vector3(200, 120, 200))
@@ -67,7 +87,10 @@ func pick_weather() -> String:
 	if s == "summer": return "clear" if r < 0.55 else "cloudy" if r < 0.8 else "rain" if r < 0.95 else "fog"
 	return "clear" if r < 0.35 else "cloudy" if r < 0.6 else "rain" if r < 0.85 else "snow" if r < 0.92 else "fog"
 
+var _wt := 0.0
 func _process(dt: float) -> void:
+	_wt += dt      # ветер для ткани и волос: направление погоды, порывы (медленная огибающая) — общий параметр шейдеров
+	RenderingServer.global_shader_parameter_set("wind_vec", wind * (0.75 + 0.4 * sin(_wt * 0.37) * sin(_wt * 0.13 + 1.3) + 0.15 * sin(_wt * 1.7)))
 	var sim_dt := 0.0 if G.paused else dt * Engine.time_scale
 	weather_timer -= sim_dt
 	if weather_timer <= 0.0: set_weather(pick_weather())

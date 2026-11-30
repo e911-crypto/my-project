@@ -114,6 +114,8 @@ func _ready() -> void:
 	add_child(roads); roads.build_visual(terrain)
 	print("Мир построен за ", Time.get_ticks_msec() - t0, " мс")
 	env_ctrl = EnvironmentCtrl.new(); env_ctrl.name = "Environment"; add_child(env_ctrl)
+	if args.has("weather"): env_ctrl.set_weather(str(args.weather))      # отладка: погода для снимков (clear, cloudy, snow, blizzard, rain, fog)
+	if args.has("wind"): env_ctrl.wind = Vector3(0.94, 0, 0.34) * float(args.wind)   # отладка: сила ветра, м/с
 	fx = Effects.new(); fx.name = "Effects"; add_child(fx)
 	mining = Mining.new(); mining.name = "Mining"; add_child(mining); mining.setup()
 	dispatcher = Dispatcher.new(); dispatcher.name = "Dispatcher"; add_child(dispatcher)
@@ -473,7 +475,14 @@ func _auto_shot() -> void:
 		for i in 6: await get_tree().process_frame
 	if args.has("doc"): hud._on_meta("doc:" + str(args.doc))
 	for i in int(args.get("wait", "20")): await get_tree().process_frame
-	if args.shot != "none":
+	if args.shot != "none" and args.has("seq"):   # серия кадров (для анимации): --seq=N --seqdt=0.1 → <имя>_00.png …
+		var nseq := int(args.seq); var sdt := float(args.get("seqdt", "0.1"))
+		for i in nseq:
+			var im := get_viewport().get_texture().get_image()
+			im.save_png(str(args.shot).replace(".png", "_%02d.png" % i))
+			await get_tree().create_timer(sdt, true, false, true).timeout
+			await get_tree().process_frame
+	elif args.shot != "none":
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(args.shot)
 	if args.has("report"): _report()

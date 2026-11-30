@@ -1,2 +1,6 @@
 Текстуры в этой папке — с сайта Poly Haven (https://polyhaven.com), лицензия CC0 (общественное достояние).
 Каждая папка — один набор: diff.jpg (цвет, 2K), nor.jpg (нормали OpenGL, 2K), rough.jpg (шероховатость, 1K).
+
+Добавлены наборы (Poly Haven, CC0): asphalt_snow, blue_metal_plate, box_profile_metal_sheet, concrete_floor_worn_001, concrete_wall_003,
+denim_fabric, dirt, gravel_floor_02, gravel_road, grey_plaster, plywood, rock_face_03, rocks_ground_02, roof_09, rubber_tiles,
+rusty_metal_02, rusty_painted_metal, sandy_gravel, snow_02. В этих папках arm.jpg — упакованные карты: R — AO, G — шероховатость, B — металл.

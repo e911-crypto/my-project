@@ -183,7 +183,11 @@ func build_visual() -> void:
 	material = ShaderMaterial.new()
 	material.shader = load("res://shaders/terrain.gdshader")
 	var tex := TerrainTextures.make()
-	for key in tex: material.set_shader_parameter(key, tex[key])
+	material.set_shader_parameter("tex_grain", tex.get("tex_grain"))
+	# фотограмметрические текстуры (Poly Haven, CC0): скала, щебень, грунт, снег — цвет, нормали, AO/шероховатость
+	for pr in [["rock", "rock_face_03"], ["grav", "gravel_floor_02"], ["dirt", "dirt"], ["snow", "snow_02"]]:
+		for mp in [["_d", "diff"], ["_n", "nor"], ["_arm", "arm"]]:
+			material.set_shader_parameter(pr[0] + mp[0], PBR.tex(pr[1], mp[1]))
 	material.set_shader_parameter("snow", 0.0)
 	var B := Layout.PIT_BOX
 	patches = [_make_patch(Layout.WORLD_MIN, Layout.WORLD_MIN, Layout.WORLD_MAX, Layout.WORLD_MAX, 3, B), _make_patch(B.x0, B.z0, B.x1, B.z1, 1, {})]

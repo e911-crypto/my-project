@@ -6,6 +6,11 @@ render_mode cull_back, depth_draw_opaque;
 
 uniform sampler2D gravel : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D gravel_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+// фото грунтовой дороги (Poly Haven, CC0; образец 2 м): цвет, нормали, AO/шероховатость
+uniform sampler2D road_d : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D road_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D road_arm : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D snow_d : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 tint : source_color = vec3(0.6, 0.54, 0.47);
 uniform vec3 track_tint : source_color = vec3(0.4, 0.36, 0.32);
@@ -34,7 +39,15 @@ void fragment() {
 	tr += exp(-pow((across - 0.83 + wob) / 0.04, 2.0));
 	tr = clamp(tr, 0.0, 1.0) * COLOR.g;
 	float stone = mix(g1, g2, 0.45);
-	vec3 col = tint * (0.72 + stone * 0.5) * (0.88 + n * 0.24);
+	// фото: два масштаба (второй повёрнут) против повторов; тон дороги по типу покрытия
+	vec2 ru = wpos.xz * 0.5;
+	vec2 rr = vec2(ru.x * 0.8 - ru.y * 0.6, ru.x * 0.6 + ru.y * 0.8) * 0.41 + vec2(0.2, 0.7);
+	float mm = smoothstep(0.3, 0.7, n);
+	vec3 ph = mix(texture(road_d, ru).rgb, texture(road_d, rr).rgb, mm);
+	vec3 arm = mix(texture(road_arm, ru).rgb, texture(road_arm, rr).rgb, mm);
+	// фото даёт фактуру, цвет — тон покрытия по типу дороги (магистраль серая, технологическая — буровато-серая)
+	float lum = dot(ph, vec3(0.3, 0.59, 0.11));
+	vec3 col = mix(ph, vec3(lum), 0.8) * (tint / 0.42) * (0.92 + n * 0.16);
 	// накат: темнее, плотнее, меньше щебня
 	col = mix(col, track_tint * (0.85 + stone * 0.2), tr * (0.55 + 0.35 * n));
 	// между колеями и у кромки — рыхлая светлая россыпь
@@ -43,11 +56,12 @@ void fragment() {
 	// снег: по обочинам и пятнами между колеями, на накате — счищен
 	float sn = smoothstep(0.45, 0.85, (1.0 - edge) * 0.9 + n * 0.55 - tr * 0.9 + (1.0 - COLOR.g) * 0.05) * snow * 1.6;
 	sn = clamp(sn, 0.0, 1.0);
-	col = mix(col, vec3(0.86, 0.88, 0.92), sn);
+	col = mix(col, texture(snow_d, wpos.xz * 0.5).rgb * 1.02, sn);
 	ALBEDO = col;
-	ROUGHNESS = mix(mix(0.96, 0.78, tr * 0.6), 0.55, wet * 0.8);
-	NORMAL_MAP = texture(gravel_n, uvw).rgb;
-	NORMAL_MAP_DEPTH = 1.1 * (1.0 - sn * 0.8) * (1.0 - tr * 0.5);
+	ROUGHNESS = mix(mix(0.82 + arm.g * 0.18, 0.8, tr * 0.6), 0.55, wet * 0.8);   // сухой щебень и укатанный грунт — матовые
+	AO = arm.r; AO_LIGHT_AFFECT = 0.25;
+	NORMAL_MAP = mix(texture(road_n, ru).rgb, texture(road_n, rr).rgb, mm);
+	NORMAL_MAP_DEPTH = 0.9 * (1.0 - sn * 0.8) * (1.0 - tr * 0.5);
 	// естественная неровная кромка
 	ALPHA = edge * 1.25 + (n2 - 0.5) * 0.9;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
