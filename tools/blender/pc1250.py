@@ -199,6 +199,13 @@ for sx, xx in ((1, CX1), (-1, CX0)):
     profile(P, "cab_glass_side", [(CZ1 - 0.12, 1.3), (CZ1 - 0.2, CAB_Y1 - 0.08), (CZ0 + 1.05, CAB_Y1 - 0.08), (CZ0 + 1.05, 1.3)], 0.03, xx + sx * 0.008, GL, bevel=0.0)
     profile(P, "cab_glass_side", [(CZ0 + 0.95, 1.05 if sx > 0 else 1.3), (CZ0 + 0.95, CAB_Y1 - 0.08), (CZ0 + 0.15, CAB_Y1 - 0.08), (CZ0 + 0.1, 1.3)], 0.03, xx + sx * 0.008, GL, bevel=0.0)
 box(P, "cab_glass_rear", (cw_ - 0.3, 0.75, 0.03), (cxm, 1.72, CZ0 - 0.008), GL, bevel=0.0)
+# оконные проёмы прорезаны в корпусе: изнутри видно наружу (как на фото салона в брошюре, стр. 7)
+cut(shell, box(P, "tmp", (cw_ - 0.16, CAB_Y1 - 1.38, 0.3), (cxm, (CAB_Y1 + 1.25) / 2 + 0.01, CZ1 - 0.02), GL, rot=(-ang, 0, 0), bevel=0))
+for _o in (shell, lp): cut(_o, box(P, "tmp", (cw_ - 0.16, 0.22, 0.3), (cxm, 1.1, CZ1), GL, bevel=0))
+for xx in (CX1, CX0):
+    cut(shell, box(P, "tmp", (0.3, CAB_Y1 - 0.08 - 1.3, CZ1 - 0.2 - (CZ0 + 1.05)), (xx, (CAB_Y1 - 0.08 + 1.3) / 2, (CZ1 - 0.2 + CZ0 + 1.05) / 2), GL, bevel=0))
+    cut(shell, box(P, "tmp", (0.3, CAB_Y1 - 0.08 - 1.3, 0.8), (xx, (CAB_Y1 - 0.08 + 1.3) / 2, CZ0 + 0.55), GL, bevel=0))
+cut(shell, box(P, "tmp", (cw_ - 0.3, 0.75, 0.3), (cxm, 1.72, CZ0), GL, bevel=0))
 # дверь на левом борту: контур, ручка
 for (a, b) in (((CZ0 + 0.1, 0.96), (CZ0 + 0.1, CAB_Y1 - 0.05)), ((CZ0 + 1.0, 0.96), (CZ0 + 1.0, CAB_Y1 - 0.05)), ((CZ0 + 0.1, 0.97), (CZ0 + 1.0, 0.97))):
     tube(P, "cab_door_seam", [(CX1 + 0.012, a[1], a[0]), (CX1 + 0.012, b[1], b[0])], 0.012, DG, seg=6)

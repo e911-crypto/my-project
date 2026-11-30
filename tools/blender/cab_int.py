@@ -232,11 +232,13 @@ def paz_driver(C, M, DASH, ST, BK, FLOOR):
     RED = mat("cab_red", (0.65, 0.06, 0.04), 0.5); AMB = mat("cab_amber", (0.9, 0.5, 0.05), 0.3, emission=(0.6, 0.3, 0.0))
     UPH = mat("cab_upholstery_dark", (0.09, 0.09, 0.1), 0.85)
     zf = 2.972                                   # лицевая плоскость щитка (обращена к водителю, −z)
-    # щиток приборов: панель-основа, козырёк
-    box(C, "cab_panel_face", (0.8, 0.3, 0.02), (0.68, 1.14, zf + 0.012), PD, bevel=0.01, seg=3)
-    box(C, "cab_panel_visor", (0.82, 0.03, 0.12), (0.68, 1.3, zf - 0.03), DASH, rot=(0.2, 0, 0), bevel=0.012, seg=3)
+    # щиток приборов в корпусе над панелью (за ободом руля, как на рис. 2-1): панель-основа, козырёк
+    HB = 0.24                                    # корпус ниже плоскости обода руля (обод не касается щитка)
+    box(C, "cab_panel_housing", (0.86, 0.36, 0.14), (0.68, 1.38, zf + 0.08), DASH, bevel=0.03, seg=3)
+    box(C, "cab_panel_face", (0.8, 0.3, 0.02), (0.68, 1.14 + HB, zf + 0.012), PD, bevel=0.01, seg=3)
+    box(C, "cab_panel_visor", (0.82, 0.03, 0.07), (0.68, 1.28 + HB, zf - 0.01), DASH, rot=(0.2, 0, 0), bevel=0.012, seg=3)
     # круглые приборы (по рис. 2-5): тахометр, спидометр, комбинация с 4 указателями
-    for (x, y, r, inner) in ((1.0, 1.15, 0.062, False), (0.82, 1.15, 0.078, False), (0.6, 1.15, 0.078, True)):
+    for (x, y, r, inner) in ((1.0, 1.15 + HB, 0.062, False), (0.82, 1.15 + HB, 0.078, False), (0.6, 1.15 + HB, 0.078, True)):
         cyl(C, "cab_gauge_rim", r + 0.01, 0.014, (x, y, zf), CH, 'z', 40, 0.002)
         cyl(C, "cab_gauge_face", r, 0.01, (x, y, zf - 0.006), BK, 'z', 40, 0.0)
         for k in range(9):
@@ -247,21 +249,21 @@ def paz_driver(C, M, DASH, ST, BK, FLOOR):
             for (dx, dy) in ((-0.045, 0.03), (0.045, 0.03), (-0.04, -0.04), (0.04, -0.04)):
                 cyl(C, "cab_gauge_sub", 0.018, 0.004, (x + dx, y + dy, zf - 0.013), W, 'z', 24, 0.0)
     for i in range(14):                          # ряд контрольных ламп вверху
-        box(C, "cab_warn_lamp", (0.018, 0.018, 0.006), (1.02 - i * 0.042, 1.275, zf - 0.006), AMB if i in (3, 8, 11) else PD, bevel=0.002)
+        box(C, "cab_warn_lamp", (0.018, 0.018, 0.006), (1.02 - i * 0.042, 1.275 + HB, zf - 0.006), AMB if i in (3, 8, 11) else PD, bevel=0.002)
     for i in range(8):                           # блоки клавиш (рис. 2-5, поз. 22–31)
-        box(C, "cab_rocker", (0.032, 0.045, 0.014), (0.44 - (i % 4) * 0.04, 1.2 - (i // 4) * 0.07, zf - 0.008), BK, bevel=0.005, seg=3)
-    box(C, "cab_panel_low", (0.8, 0.06, 0.02), (0.68, 0.96, zf + 0.012), PD, bevel=0.006)
-    cyl(C, "cab_btn_battery", 0.016, 0.012, (1.02, 0.96, zf), BK, 'z', 20, 0.002)
-    box(C, "cab_switch_emergency", (0.04, 0.035, 0.012), (0.95, 0.96, zf - 0.002), RED, bevel=0.004)
-    cyl(C, "cab_btn_hazard", 0.016, 0.012, (0.88, 0.96, zf), RED, 'z', 24, 0.002)
-    cyl(C, "cab_socket", 0.014, 0.012, (0.66, 0.96, zf), BK, 'z', 20, 0.002)
-    for x in (0.47, 0.4): box(C, "cab_choke_knob", (0.022, 0.03, 0.03), (x, 0.96, zf - 0.02), BK, bevel=0.008)
+        box(C, "cab_rocker", (0.032, 0.045, 0.014), (0.44 - (i % 4) * 0.04, 1.2 + HB - (i // 4) * 0.07, zf - 0.008), BK, bevel=0.005, seg=3)
+    box(C, "cab_panel_low", (0.8, 0.06, 0.02), (0.68, 1.14, zf + 0.012), PD, bevel=0.006)
+    cyl(C, "cab_btn_battery", 0.016, 0.012, (1.02, 1.14, zf), BK, 'z', 20, 0.002)
+    box(C, "cab_switch_emergency", (0.04, 0.035, 0.012), (0.95, 1.14, zf - 0.002), RED, bevel=0.004)
+    cyl(C, "cab_btn_hazard", 0.016, 0.012, (0.88, 1.14, zf), RED, 'z', 24, 0.002)
+    cyl(C, "cab_socket", 0.014, 0.012, (0.66, 1.14, zf), BK, 'z', 20, 0.002)
+    for x in (0.47, 0.4): box(C, "cab_choke_knob", (0.022, 0.03, 0.03), (x, 1.14, zf - 0.02), BK, bevel=0.008)
     # рулевая колонка: замок зажигания, подрулевые переключатели света и стеклоочистителя
     cyl(C, "cab_ignition", 0.02, 0.03, (0.8, 1.42, 2.86), CH, 'z', 20, 0.003, rot=(-0.6, 0, 0))
     for sx in (-1, 1): tube(C, "cab_stalk", [(0.72, 1.44, 2.84), (0.72 + sx * 0.17, 1.46, 2.82)], 0.008, BK, seg=10)
     # блок предохранителей справа от колонки, заслонка вентиляции под панелью
-    box(C, "cab_fuse_block", (0.16, 0.08, 0.02), (0.42, 1.02, zf + 0.0), PD, bevel=0.006)
-    for i in range(5): box(C, "cab_vent_slat", (0.18, 0.008, 0.012), (0.6, 0.6 + i * 0.03, 2.975), BK, bevel=0.0)
+    box(C, "cab_fuse_block", (0.16, 0.08, 0.02), (0.3, 1.04, zf + 0.0), PD, bevel=0.006)
+    for i in range(5): box(C, "cab_vent_slat", (0.18, 0.008, 0.012), (0.6, 0.98 + i * 0.02, 2.975), BK, bevel=0.0)
     # капот двигателя справа от водителя: обивка с простёжкой, застёжка и ручка
     box(C, "cab_engine_cover", (0.68, 0.44, 0.74), (0.06, FLOOR + 0.22, 2.62), UPH, bevel=0.07, seg=4)
     for i in range(4):
@@ -273,7 +275,7 @@ def paz_driver(C, M, DASH, ST, BK, FLOOR):
     cyl(C, "cab_gear_boot", 0.05, 0.08, (0.32, FLOOR + 0.46, 2.72), BK, 'y', 24, 0.005, r2=0.025)
     tube(C, "cab_gear_lever", [(0.32, FLOOR + 0.48, 2.72), (0.34, FLOOR + 0.72, 2.66), (0.36, FLOOR + 0.86, 2.6)], 0.012, CH, seg=12)
     sphere(C, "cab_gear_knob", 0.032, (0.36, FLOOR + 0.89, 2.6), BK, seg=24)
-    box(C, "cab_gear_plate", (0.05, 0.04, 0.004), (0.3, 1.06, zf - 0.006), W, bevel=0.0)
+    box(C, "cab_gear_plate", (0.05, 0.04, 0.004), (0.18, 1.16, zf - 0.006), W, bevel=0.0)
     cyl(C, "cab_handbrake_base", 0.04, 0.06, (0.4, FLOOR + 0.42, 2.4), BK, 'x', 20, 0.006)
     tube(C, "cab_handbrake", [(0.4, FLOOR + 0.42, 2.4), (0.4, FLOOR + 0.6, 2.46)], 0.011, CH, seg=12)
     cyl(C, "cab_handbrake_knob", 0.02, 0.08, (0.4, FLOOR + 0.64, 2.47), RED, 'y', 20, 0.01)
@@ -292,7 +294,7 @@ def paz_driver(C, M, DASH, ST, BK, FLOOR):
     # дефростер обдува стекла (справа вверху) и рукоять цепи управления шторкой радиатора
     box(C, "cab_defroster", (0.3, 0.05, 0.1), (0.2, 1.33, 3.12), DASH, bevel=0.02, seg=3)
     for i in range(6): box(C, "cab_defroster_slat", (0.28, 0.006, 0.006), (0.2, 1.358, 3.08 + i * 0.016), BK, bevel=0.0)
-    cyl(C, "cab_shutter_ring", 0.02, 0.01, (0.32, 1.0, zf - 0.002), CH, 'z', 20, 0.002)
+    cyl(C, "cab_shutter_ring", 0.02, 0.01, (0.4, 1.06, zf - 0.002), CH, 'z', 20, 0.002)
 
 
 def uaz_farmer_interior(C, M, W0, FLR, BK):
@@ -302,29 +304,30 @@ def uaz_farmer_interior(C, M, W0, FLR, BK):
     двухспицевый; между креслами — кожух двигателя в чёрной ковровой обивке с рычагами КПП и раздаточной коробки;
     кресла серые тканевые с подголовниками; задний ряд — три сиденья с ремнями; плафон на потолке."""
     PNT = mat("uaz_panel_paint", (0.72, 0.74, 0.72), 0.45)
-    FAB = mat("uaz_fabric", (0.3, 0.31, 0.33), 0.97); FAB2 = mat("uaz_fabric_insert", (0.42, 0.43, 0.45), 0.97)
+    FAB = mat("uaz_fabric", (0.11, 0.115, 0.12), 0.97); FAB2 = mat("uaz_fabric_insert", (0.2, 0.205, 0.21), 0.97)
     CRP = mat("uaz_carpet", (0.07, 0.07, 0.075), 0.95); PD = mat("cab_plastic_dark", (0.11, 0.115, 0.12), 0.6)
     LCD = mat("cab_lcd_green", (0.05, 0.25, 0.1), 0.2, emission=(0.2, 0.8, 0.3)); CH = M.get("chrome", M["steel"]); W = M["white"]
     DZ = 2.02                                      # лицевая плоскость панели (под лобовым стеклом)
     box(C, "uaz_int_floor", (2 * (W0 - 0.06), 0.02, 2.0), (0, FLR - 0.01, 1.0), CRP, bevel=0.004)
+    FD = FLR + 0.17                                # панель — узкая полоса у нижнего края лобового стекла (фото 2)
     # панель приборов: верхняя полка, лицевая часть, нижний край
-    box(C, "uaz_int_dash", (2 * (W0 - 0.07), 0.42, 0.16), (0, FLR + 0.6, DZ + 0.08), PNT, bevel=0.03, seg=3)
-    box(C, "uaz_int_dash_top", (2 * (W0 - 0.07), 0.04, 0.26), (0, FLR + 0.82, DZ + 0.12), PD, bevel=0.012, seg=3)
+    box(C, "uaz_int_dash", (2 * (W0 - 0.07), 0.42, 0.16), (0, FD + 0.6, DZ + 0.08), PNT, bevel=0.03, seg=3)
+    box(C, "uaz_int_dash_top", (2 * (W0 - 0.07), 0.04, 0.26), (0, FD + 0.82, DZ + 0.12), PD, bevel=0.012, seg=3)
     # щиток приборов (овальный корпус): спидометр со шкалой, ЖК-дисплей, контрольные лампы
-    cyl(C, "uaz_int_cluster_hood", 0.16, 0.08, (0.0, FLR + 0.62, DZ - 0.02), PD, 'z', 40, 0.02)
-    cyl(C, "uaz_int_speedo", 0.12, 0.01, (0.0, FLR + 0.63, DZ - 0.062), BK, 'z', 40, 0.0)
+    cyl(C, "uaz_int_cluster_hood", 0.16, 0.08, (0.0, FD + 0.62, DZ - 0.02), PD, 'z', 40, 0.02)
+    cyl(C, "uaz_int_speedo", 0.12, 0.01, (0.0, FD + 0.63, DZ - 0.062), BK, 'z', 40, 0.0)
     for k in range(13):
         a = math.radians(210 - k * 20)
-        box(C, "uaz_int_tick", (0.004, 0.016, 0.002), (0.105 * math.cos(a), FLR + 0.63 + 0.105 * math.sin(a), DZ - 0.068), W, rot=(0, 0, a - PI / 2), bevel=0.0)
-    box(C, "uaz_int_lcd", (0.07, 0.03, 0.003), (0.0, FLR + 0.585, DZ - 0.07), LCD, bevel=0.0)
-    box(C, "uaz_int_needle", (0.005, 0.09, 0.002), (-0.03, FLR + 0.66, DZ - 0.072), mat("cab_needle", (0.9, 0.35, 0.05), 0.4), rot=(0, 0, 0.6), bevel=0.0)
+        box(C, "uaz_int_tick", (0.004, 0.016, 0.002), (0.105 * math.cos(a), FD + 0.63 + 0.105 * math.sin(a), DZ - 0.068), W, rot=(0, 0, a - PI / 2), bevel=0.0)
+    box(C, "uaz_int_lcd", (0.07, 0.03, 0.003), (0.0, FD + 0.585, DZ - 0.07), LCD, bevel=0.0)
+    box(C, "uaz_int_needle", (0.005, 0.09, 0.002), (-0.03, FD + 0.66, DZ - 0.072), mat("cab_needle", (0.9, 0.35, 0.05), 0.4), rot=(0, 0, 0.6), bevel=0.0)
     # блок клавиш под щитком, решётка динамика слева, прикуриватель справа
-    box(C, "uaz_int_switchblock", (0.34, 0.06, 0.02), (0.0, FLR + 0.46, DZ - 0.01), PD, bevel=0.006, seg=3)
-    for i in range(5): box(C, "uaz_int_rocker", (0.04, 0.035, 0.012), (-0.12 + i * 0.06, FLR + 0.46, DZ - 0.024), BK, bevel=0.005, seg=3)
-    box(C, "uaz_int_speaker", (0.1, 0.1, 0.01), (0.3, FLR + 0.64, DZ - 0.002), PD, bevel=0.004)
+    box(C, "uaz_int_switchblock", (0.34, 0.06, 0.02), (0.0, FD + 0.46, DZ - 0.01), PD, bevel=0.006, seg=3)
+    for i in range(5): box(C, "uaz_int_rocker", (0.04, 0.035, 0.012), (-0.12 + i * 0.06, FD + 0.46, DZ - 0.024), BK, bevel=0.005, seg=3)
+    box(C, "uaz_int_speaker", (0.1, 0.1, 0.01), (0.3, FD + 0.64, DZ - 0.002), PD, bevel=0.004)
     for i in range(5):
-        for k in range(5): cyl(C, "uaz_int_speaker_hole", 0.005, 0.004, (0.26 + i * 0.02, FLR + 0.6 + k * 0.02, DZ - 0.008), BK, 'z', 8, 0.0)
-    cyl(C, "uaz_int_lighter", 0.025, 0.012, (-0.32, FLR + 0.64, DZ - 0.002), PD, 'z', 24, 0.003)
+        for k in range(5): cyl(C, "uaz_int_speaker_hole", 0.005, 0.004, (0.26 + i * 0.02, FD + 0.6 + k * 0.02, DZ - 0.008), BK, 'z', 8, 0.0)
+    cyl(C, "uaz_int_lighter", 0.025, 0.012, (-0.32, FD + 0.64, DZ - 0.002), PD, 'z', 24, 0.003)
     # руль двухспицевый большого диаметра и колонка с кожухом, замок зажигания на кожухе
     sx = W0 - 0.48
     hub = (sx, FLR + 0.78, DZ - 0.32)
@@ -340,14 +343,14 @@ def uaz_farmer_interior(C, M, W0, FLR, BK):
     # педали
     for (dx, w) in ((0.17, 0.07), (0.02, 0.07), (-0.14, 0.06)):
         box(C, "uaz_int_pedal", (w, 0.1, 0.016), (sx + dx, FLR + 0.14, DZ - 0.12), BK, rot=(0.45, 0, 0), bevel=0.006, seg=3)
-        tube(C, "uaz_int_pedal_arm", [(sx + dx, FLR + 0.18, DZ - 0.11), (sx + dx, FLR + 0.4, DZ + 0.0)], 0.009, M["steel"], seg=8)
+        tube(C, "uaz_int_pedal_arm", [(sx + dx, FLR + 0.18, DZ - 0.11), (sx + dx, FLR + 0.3, DZ + 0.02)], 0.009, M["steel"], seg=8)
     # кожух двигателя между креслами: чёрная ковровая обивка, рычаги КПП и раздатки с чехлами
     box(C, "uaz_int_engine_cover", (0.5, 0.42, 1.0), (0.0, FLR + 0.21, 1.45), CRP, bevel=0.08, seg=4)
     box(C, "uaz_int_engine_cover_pad", (0.36, 0.04, 0.55), (0.0, FLR + 0.43, 1.35), CRP, bevel=0.02, seg=3)
-    for (x, z, h) in ((0.05, 1.82, 0.38), (-0.08, 1.7, 0.3)):
+    for (x, z, h) in ((0.05, 1.82, 0.27), (-0.08, 1.7, 0.21)):
         cyl(C, "uaz_int_lever_boot", 0.05, 0.08, (x, FLR + 0.46, z), BK, 'y', 24, 0.005, r2=0.025)
         tube(C, "uaz_int_lever", [(x, FLR + 0.48, z), (x + 0.01, FLR + 0.46 + h, z - 0.06)], 0.011, CH, seg=12)
-        sphere(C, "uaz_int_lever_knob", 0.03, (x + 0.01, FLR + 0.49 + h, z - 0.065), BK, seg=24)
+        sphere(C, "uaz_int_lever_knob", 0.024, (x + 0.01, FLR + 0.49 + h, z - 0.065), BK, seg=24)
     # кресла водителя и пассажира: серая ткань со светлыми вставками, подголовники
     for sgn in (1, -1):
         x = sgn * (W0 - 0.48)
