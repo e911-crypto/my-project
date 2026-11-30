@@ -34,6 +34,7 @@ func _vol(F: Dictionary) -> float: return F.pile.max_t / 2.6   # объём бл
 
 func run(F: Dictionary, quick: bool) -> void:
 	active = {"face": F, "stage": "Бурение и заряжание", "docs": {}}
+	F["blast_block"] = true    # на подготовленный к взрыву блок (бурение, заряжание) самосвалы под погрузку не назначаются
 	print("БВР: старт ", F.name, " ", G.format_time())
 	var master := G.staff.on_duty("Горный мастер"); var boss := G.staff.by_position("Мастер взрывных работ", "day")
 	var vol := _vol(F); var holes := int(vol / 7.0 / 7.0 / 13.5) + 1
@@ -138,6 +139,7 @@ func run(F: Dictionary, quick: bool) -> void:
 	_show_sign(center, "ОТБОЙ"); G.world.audio.siren(center, "clear")
 	_evacuate(center, false)
 	if ex: await _move_ex(ex, F.f * float(active.get("ex_back", 150.0))); ex.set("blast_hold", false)
+	F["blast_block"] = false
 	active.stage = "Завершено"
 	G.add_log("Горный мастер", "Массовый взрыв на %s выполнен: %d м³, акт %s" % [F.name, int(vol), act.no], "good")
 	await _wait_min(5.0)

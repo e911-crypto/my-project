@@ -66,7 +66,16 @@ func _tire_change(v, i: int) -> void:
 	var w: Dictionary = trucks[v.number]; var t: Dictionary = w.tires[i]
 	var req: Dictionary = G.docs.create("tire_request", {"unit": v.number, "fields": {"Позиция": t.pos, "Шина": "27.00R49, сер. № " + t.serial, "Остаточный протектор": "%.0f мм (предел %.0f мм)" % [t.tread, TREAD_MIN], "Пробег шины": "%.0f км" % t.km}})
 	G.docs.sign(req, G.staff.on_duty("Механик 2-й категории"), "Механик")
-	v.fault = {"name": "Замена шины %s (шиномонтаж)" % t.pos, "engine_off": true}
+	# после разгрузки самосвал своим ходом идёт на шиномонтажный участок (у РМУ) — не останавливается посреди дороги
+	var moved := false
+	if v is WheeledVehicle and v.fault == null:
+		var sp := Vector3(160, G.world.terrain.height_at(160.0, 38.0), 38)
+		v.service_label = "Замена шины %s (шиномонтажный участок)" % t.pos
+		v.service_node = G.world.roads.nearest_node(sp); v.service_spot = sp; v.service = true
+		while not v.get("at_service"): await get_tree().create_timer(5.0, false).timeout
+		moved = true
+	else:
+		v.fault = {"name": "Замена шины %s (шиномонтаж)" % t.pos, "engine_off": true}
 	await get_tree().create_timer(3.0 * 3600.0, false).timeout   # демонтаж/монтаж шины 27.00R49 с шиномонтажником
 	_sn += 1
 	var old: String = t.serial; t.serial = "27.00R49-%d" % _sn; var old_tread: float = t.tread; t.tread = TREAD_NEW; t.km = 0.0
@@ -74,7 +83,9 @@ func _tire_change(v, i: int) -> void:
 	var act: Dictionary = G.docs.create("tire_act", {"unit": v.number, "links": [req.no], "fields": {"Позиция": t.pos, "Снята": "%s, протектор %.0f мм — в утилизацию/восстановление" % [old, old_tread],
 		"Установлена": "%s, протектор %.0f мм (новая)" % [t.serial, TREAD_NEW], "Давление": "6,5 бар (холодная шина, расчётно)", "Затяжка гаек": "по схеме, момент по инструкции изготовителя"}})
 	G.docs.sign(act, G.staff.on_duty("Шиномонтажник"), "Исполнитель"); G.docs.sign(act, G.staff.on_duty("Механик 2-й категории"), "Принял")
-	v.fault = null; busy[v.number] = false
+	if moved: v.service = false; v.service_label = ""
+	else: v.fault = null
+	busy[v.number] = false
 	G.add_log("Шиномонтаж", "№%s: заменена шина %s (%s)" % [v.number, t.pos, act.no], "good")
 
 func _liner_repair(v, zone: String) -> void:
@@ -93,12 +104,14 @@ func _teeth_change(v) -> void:
 	busy[v.number] = true
 	var was: float = v.health.bucket_teeth
 	v.fault = {"name": "Замена зубьев и адаптеров ковша", "engine_off": true}
+	G.add_log("Механик", "№%s: износ зубьев ковша %d %% — замена зубьев (около 2 ч), самосвалы направлены на другие забои" % [v.number, int((1.0 - was) * 100.0)], "warn")
 	await get_tree().create_timer(2.0 * 3600.0, false).timeout
 	v.health.bucket_teeth = 1.0; v.health.cutting_edge = maxf(v.health.cutting_edge, 0.8)
 	G.add_money("parts", -6 * 380000.0, "Зубья ковша PC1250 ×6 (условная цена)")
 	var act: Dictionary = G.docs.create("teeth_act", {"unit": v.number, "fields": {"Состояние до замены": "износ зубьев %d %%" % int((1.0 - was) * 100.0), "Заменено": "зубья ковша — 6 шт., фиксаторы — 6 шт.", "Режущая кромка": "осмотрена, наплавка по необходимости"}})
 	G.docs.sign(act, G.staff.on_duty("Механик 2-й категории"), "Исполнитель")
 	v.fault = null; busy[v.number] = false
+	G.add_log("Механик", "№%s: зубья ковша заменены (%s), экскаватор в работе" % [v.number, act.no], "good")
 
 ## Коэффициент наполнения ковша по износу зубьев (для экскаватора)
 static func fill_k(teeth: float) -> float: return 0.78 + 0.22 * teeth

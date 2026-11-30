@@ -129,6 +129,7 @@ func _watchdog(dt: float) -> void:
 	var moving_job := not route.is_empty() and not is_arrived and fault == null and not parked and not bool(get("at_park")) and not handover and not vhms_hold and not evacuate
 	if not moving_job: _wd_t = 0.0; _wd_pos = global_position; return
 	if global_position.distance_to(_wd_pos) > 1.5: _wd_t = 0.0; _wd_pos = global_position; return
+	if blocker != null and is_instance_valid(blocker): return       # ждёт в очереди за другой машиной — не застрял
 	_wd_t += dt
 	if _wd_t < 150.0: return
 	_wd_t = 0.0
@@ -366,8 +367,10 @@ var _rescue_chk := 0.0
 var _rescue_why := ""
 static var log_rescue := false     # отладка (--jamlog): причина и место каждого возврата на дорогу
 func _check_rescue(dt: float, v: float, target_v: float) -> void:
-	if route.is_empty() or is_arrived or ri >= route.size(): _rescue_t = 0.0; return
-	if target_v > 1.0 and absf(v) < 0.3: _rescue_t += dt
+	if route.is_empty() or is_arrived or ri >= route.size() or get("fault") != null: _rescue_t = 0.0; return
+	var queued := blocker != null and is_instance_valid(blocker)    # стоит за другой машиной (очередь, дистанция) — это не застревание
+	if target_v > 1.0 and absf(v) < 0.3 and not queued: _rescue_t += dt
+	elif queued: _rescue_t = maxf(0.0, _rescue_t - dt)
 	elif absf(v) > 1.0: _rescue_t = 0.0
 	_rescue_chk += dt
 	var lost := false
@@ -379,8 +382,8 @@ func _check_rescue(dt: float, v: float, target_v: float) -> void:
 		# и на площадке разгрузки следующая точка бывает дальше 45 м, хотя машина идёт верно
 		var rp: Vector3 = route[ri].p; var rq: Vector3 = route[ri - 1].p if ri > 0 else route_origin
 		var off := Geometry2D.get_closest_point_to_segment(pos2(), Vector2(rq.x, rq.z), Vector2(rp.x, rp.z)).distance_to(pos2())
-		lost = global_position.y - gy > 1.6 + (dims.y * 0.0) or up < 0.5 or off > 45.0
-		if lost: _rescue_why = "над рельефом %.1f м" % (global_position.y - gy) if global_position.y - gy > 1.6 else ("крен, верт. %.2f" % up if up < 0.5 else "далеко от маршрута %d м" % int(off))
+		lost = global_position.y - gy > 3.0 or up < 0.5 or off > 45.0      # 3 м: колёса могут стоять на навале, отсыпке, площадке выше сетки рельефа
+		if lost: _rescue_why = "над рельефом %.1f м" % (global_position.y - gy) if global_position.y - gy > 3.0 else ("крен, верт. %.2f" % up if up < 0.5 else "далеко от маршрута %d м" % int(off))
 	if _rescue_t > 45.0 or lost:
 		if not lost: _rescue_why = "стоит 45 с, хотя должна ехать (%s)" % str(get("status_text"))
 		_rescue_t = 0.0; _stall_t = 0.0; _recover_t = 0.0

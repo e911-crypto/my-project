@@ -140,13 +140,14 @@ func run() -> void:
 		face.queue.append(self)
 		await drive(face.queue_node)
 		status_text = "В очереди у " + face.ex.number
-		await wait_until(func(): return face.queue[0] == self or fault != null or evacuate)
-		if evacuate: face.queue.erase(self); assigned = null; continue
+		var ex_down := func() -> bool: return face.ex == null or face.ex.get("fault") != null or face.get("blast_block", false)   # экскаватор встал (ремонт, зубья) — не ждать часами
+		await wait_until(func(): return face.queue[0] == self or fault != null or evacuate or ex_down.call())
+		if evacuate or ex_down.call(): face.queue.erase(self); assigned = null; continue
 		if fault: face.queue.erase(self); continue
 		await drive_points(face.wait_route, false, 4.0)
 		status_text = "Ожидание установки под " + face.ex.number
-		await wait_until(func(): return face.loading == null or fault != null or evacuate)
-		if evacuate: face.queue.erase(self); assigned = null; continue
+		await wait_until(func(): return face.loading == null or fault != null or evacuate or ex_down.call())
+		if evacuate or ex_down.call(): face.queue.erase(self); assigned = null; continue
 		face.queue.erase(self)
 		if fault: continue
 		face.loading = self; load_done = false; at_spot = false
@@ -154,7 +155,7 @@ func run() -> void:
 		await drive_points(face.uturn, false, 4.0)
 		await drive_points([face.spot], true, 2.0)
 		at_spot = true; status_text = "Погрузка (%s)" % face.ex.number
-		await wait_until(func(): return load_done or fault != null or evacuate)
+		await wait_until(func(): return load_done or fault != null or evacuate or ex_down.call())
 		at_spot = false
 		status_text = "Выезд из забоя"
 		await drive_points([face.exit_pt], false, 3.0, false)
