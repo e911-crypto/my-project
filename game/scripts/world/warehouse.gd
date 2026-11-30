@@ -317,6 +317,7 @@ class Worker extends Node3D:
 					"m_skin": m.albedo_color = skin_c
 					"m_helmet":
 						m.albedo_color = (Color(0.95, 0.95, 0.95) if kind == "itr" else Color(0.98, 0.45, 0.05)); m.cull_mode = BaseMaterial3D.CULL_DISABLED
+						helmet_mats.append(m)
 						if not helmet_on: m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
 				mi.set_surface_override_material(sidx, m)
 		gait = Staff.pose(p)
@@ -780,6 +781,13 @@ class Worker extends Node3D:
 		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.85, 0.2, 0.25); return m
 	func _cap(mat: Material, r: float, h: float) -> MeshInstance3D:
 		var mi := MeshInstance3D.new(); var c := CapsuleMesh.new(); c.radius = r; c.height = h; c.radial_segments = 10; c.rings = 3; c.material = mat; mi.mesh = c; return mi
+	## В помещении (столовая, диспетчерская, городок) каску снимают; табличку с именем можно скрыть для снимков
+	var helmet_mats: Array = []
+	func indoor() -> void:
+		for m in helmet_mats:
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
+		if G.world and G.world.get("args") and G.world.args.has("nolabels"):
+			for lb in find_children("*", "Label3D", true, false): lb.visible = false
 	func _init(p: Dictionary, vest: Color, helmet: Color) -> void:
 		person = p
 		add_to_group("workers_all")

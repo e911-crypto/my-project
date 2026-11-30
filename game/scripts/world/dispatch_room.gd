@@ -66,7 +66,7 @@ func _staff() -> void:
 		if not gm.is_empty(): _seat(gm, 1.2, 13.0)
 
 func _seat(p: Dictionary, x: float, phase: float) -> void:
-	var w = Warehouse.Worker.new(p, Color(0.15, 0.3, 0.2), Color(0.95, 0.75, 0.1)); add_child(w)
+	var w = Warehouse.Worker.new(p, Color(0.15, 0.3, 0.2), Color(0.95, 0.75, 0.1)); add_child(w); w.indoor()
 	w.sit_table(Vector3(O.x + x, floor_y + 0.47, O.z - 1.62), PI, floor_y, floor_y + 0.74)
 	w.seat["work"] = "desk"; w.seat["plate_z"] = 0.72; w.t = phase
 	people.append(w)
