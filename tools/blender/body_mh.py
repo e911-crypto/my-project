@@ -858,7 +858,7 @@ def _trouser_details(M, rig, J, kind, fem):
         bands = ((0.115, 0.165), (0.215, 0.265)) if kind == "itr" else ((0.235, 0.29),)
         for za, zb in bands: B.surf_patch(M, LS, lw, za, zb, 0.0, 2 * math.pi, "m_reflect", 0.0036, nz=4, nt=72)
         kz = Kn.z
-        LS_ok = surf_ray_ok(bvh, lambda z: Vector((axis(z).x, axis(z).y, z)), 0.13)     # наколенник и карманы — сетка ≈5 мм по ткани
+        LS_ok = surf_ray_ok(bvh, lambda z: Vector((axis(z).x, axis(z).y, z)), 0.13, faces=legs, dl=M.dl, names=rig.order)   # наколенник и карманы — сетка ≈5 мм, веса ткани под ними
         dense_patch(M, LS_ok, lw, kz - 0.09, kz + 0.09, math.pi / 2 - 0.9, math.pi / 2 + 0.9, "m_sole" if kind == "itr" else "m_main", 0.0032, step=0.005, r_est=0.075)
         if kind == "itr":
             o_ = 0.0 if sg > 0 else math.pi
@@ -1023,15 +1023,23 @@ def _trousers_over_boots(M, J):
         if d < 0.005: v.co += out * (0.005 - d); moved += 1
     print("брюки поверх ботинок: сдвинуто", moved, "вершин")
 
-def surf_ray_ok(bvh, center_fn, rmax):
-    """Как surf_ray, но промах и скользящее попадание (край ткани, плечо) — None: такие точки в накладку не берутся."""
+def surf_ray_ok(bvh, center_fn, rmax, faces=None, dl=None, names=None):
+    """Как surf_ray, но промах и скользящее попадание (край ткани, плечо) — None: такие точки в накладку не берутся.
+    С faces/dl/names — ещё и веса костей ткани под точкой (по вершинам попавшей грани, ближе — весомее): накладка гнётся
+    вместе с тканью (наколенник на сгибе колена, кокетка при поднятых руках), а не по упрощённой формуле от высоты."""
     def surf(z, th):
         c = center_fn(z); d = Vector((math.cos(th), -math.sin(th), 0.0))
         hit = bvh.ray_cast(c + d * rmax, -d, rmax * 1.5)
         if hit[0] is None: return None
         n = hit[1] if hit[1].dot(d) > 0 else -hit[1]
         if n.dot(d) < 0.3: return None
-        return hit[0], n
+        if faces is None: return hit[0], n
+        f = faces[hit[2]]; acc = {}
+        for v in f.verts:
+            k = 1.0 / ((v.co - hit[0]).length + 1e-4)
+            for g, w in v[dl].items(): acc[g] = acc.get(g, 0.0) + w * k
+        sm_ = sum(acc.values()) or 1.0
+        return hit[0], n, {names[g]: w / sm_ for g, w in acc.items() if w / sm_ > 0.003}
     return surf
 
 def dense_patch(M, surf_ok, wfun, z0, z1, t0, t1, mat, lift=0.003, step=0.0065, r_est=0.17, min_lift=0.0032):
@@ -1058,7 +1066,7 @@ def dense_patch(M, surf_ok, wfun, z0, z1, t0, t1, mat, lift=0.003, step=0.0065, 
         if zt < z0 + 2 * step: cols.append(None); continue
         smp = [surf_ok(B.lerp(z0, zt, i / nz), th) for i in range(nz + 1)]
         if any(r is None for r in smp): cols.append(None); continue
-        cols.append([(M.vert(p + n * lift, wfun(B.lerp(z0, zt, i / nz))), n) for i, (p, n) in enumerate(smp)])
+        cols.append([(M.vert(r[0] + r[1] * lift, r[2] if len(r) > 2 else wfun(B.lerp(z0, zt, i / nz))), r[1]) for i, r in enumerate(smp)])
     faces = []
     for j in range(nt):
         a, b = cols[j], cols[j + 1]
@@ -1168,7 +1176,7 @@ if __name__ == "__main__":
             bvh_t = BVHTree.FromPolygons([v.co.copy() for v in M.bm.verts], [[v.index for v in f.verts] for f in tors]) if (M.bm.verts.index_update() or True) else None
             yc = lambda z: Vector((0.0, J["spine-2"].y if z > 1.15 else J["pelvis"].y, z))
             _sr = surf_ray(bvh_t, yc, 0.6); _hz = HEM[fem] + 0.075                  # детали — выше ленты подгиба
-            _sr_ok = surf_ray_ok(bvh_t, yc, 0.6)
+            _sr_ok = surf_ray_ok(bvh_t, yc, 0.6, faces=tors, dl=M.dl, names=rig.order)
             B.torso_surf = lambda fem_, bw_, e=0.0: _sr
             _orig_patch = B.surf_patch
             def _clip_patch(M_, surf_, wf_, z0, z1, t0, t1, mat, lift=0.003, nz=6, nt=12):   # ниже подгиба — обрезается, а не сплющивается
