@@ -367,6 +367,7 @@ def jacket_itr_details(M, fem, bw):
     for sg in (1, -1):
         def rng(a, b): return (H - sg * b, H - sg * a) if sg > 0 else (H + a, H + b)
         t0, t1 = rng(0.17, 1.02);  surf_patch(M, S, W, 1.382, 1.425, *rng(0.17, 1.12), "m_reflect", 0.0035, nz=2, nt=10)      # полоса над карманом
+        if fem: continue                     # женская укороченная куртка — без нагрудных карманов (под грудью клапаны рвались)
         surf_patch(M, S, W, 1.285, 1.34, *rng(0.22, 1.0), "m_zone", 0.0042, nz=3, nt=8)        # жёлтый клапан кармана
         surf_patch(M, S, W, 1.10, 1.285, *rng(0.25, 0.97), "m_main", 0.0032, nz=6, nt=8)       # накладной карман
     for c in (0.0, P):                                                                           # жёлтые боковые вставки

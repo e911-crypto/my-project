@@ -858,11 +858,12 @@ def _trouser_details(M, rig, J, kind, fem):
         bands = ((0.115, 0.165), (0.215, 0.265)) if kind == "itr" else ((0.235, 0.29),)
         for za, zb in bands: B.surf_patch(M, LS, lw, za, zb, 0.0, 2 * math.pi, "m_reflect", 0.0036, nz=4, nt=72)
         kz = Kn.z
-        B.surf_patch(M, LS, lw, kz - 0.09, kz + 0.09, math.pi / 2 - 0.9, math.pi / 2 + 0.9, "m_sole" if kind == "itr" else "m_main", 0.0028, nz=8, nt=12)
+        LS_ok = surf_ray_ok(bvh, lambda z: Vector((axis(z).x, axis(z).y, z)), 0.13)     # наколенник и карманы — сетка ≈5 мм по ткани
+        dense_patch(M, LS_ok, lw, kz - 0.09, kz + 0.09, math.pi / 2 - 0.9, math.pi / 2 + 0.9, "m_sole" if kind == "itr" else "m_main", 0.0032, step=0.005, r_est=0.075)
         if kind == "itr":
             o_ = 0.0 if sg > 0 else math.pi
-            B.surf_patch(M, LS, lw, 0.775, 0.835, o_ - 0.46, o_ + 0.46, "m_zone", 0.004, nz=2, nt=8)
-            B.surf_patch(M, LS, lw, 0.64, 0.775, o_ - 0.42, o_ + 0.42, "m_main", 0.003, nz=5, nt=8)
+            dense_patch(M, LS_ok, lw, 0.775, 0.835, o_ - 0.46, o_ + 0.46, "m_zone", 0.004, step=0.005, r_est=0.08)
+            dense_patch(M, LS_ok, lw, 0.64, 0.775, o_ - 0.42, o_ + 0.42, "m_main", 0.0032, step=0.005, r_est=0.08)
 
 def _bands(M, rig, J, kind, fem, bvh_t, yc):
     """Ленты с ровными краями (накладки по поверхности): подгиб куртки ИТР (жёлтый), кокетка и полоса рабочей куртки,
@@ -983,6 +984,22 @@ def _seat_folds(tr, J, amp=0.0015):
         d = -amp * math.exp(-u * u * 0.5) * math.cos(1.9 * u) * g * by
         if abs(d) > 1e-6: v.co += v.normal * d; n += 1
     print("складки под сиденьем:", n, "вершин")
+
+def _jacket_off_thighs(M, rig, J, n_jk, n_tr, keep_j=0.3, keep_t=0.25):
+    """Низ куртки висит от таза: у вершин куртки доля костей бёдер (до 40 % у подола спереди — от оболочки MakeHuman)
+    снижена до 30 %, остальное — тазу; у пояса брюк (выше тазобедренного сустава) — до 25 %. Иначе при сгибе ног подол
+    гнулся вместе с бёдрами, и верх брюк проступал сквозь жёлтый подгиб."""
+    gi = {b: i for i, b in enumerate(rig.order)}; pel = gi["pelvis"]; th = [gi["thigh.L"], gi["thigh.R"]]
+    M.bm.faces.ensure_lookup_table()
+    zj = J["l-upper-leg"].z
+    for rng, keep, zmin in ((range(0, n_jk), keep_j, -1.0), (range(n_jk, n_jk + n_tr), keep_t, zj - 0.01)):
+        vs = {v for i in rng for v in M.bm.faces[i].verts}
+        for v in vs:
+            if v.co.z < zmin: continue
+            dw = v[M.dl]
+            for k in th:
+                if k in dw:
+                    w = dw[k]; dw[k] = w * keep; dw[pel] = dw.get(pel, 0.0) + w * (1.0 - keep)
 
 def _trousers_over_boots(M, J):
     """Брючины и полосы на них — поверх ботинка: точка ткани ближе 5 мм к ботинку (или внутри него) выталкивается наружу
@@ -1138,7 +1155,7 @@ if __name__ == "__main__":
                         f.material_index = B.mi("m_zone")
             collar(jk, J, kind); boundary_rim(jk); boundary_rim(tr)
             M = B.Mesh("body", rig)
-            n_jk = len(jk.faces)
+            n_jk = len(jk.faces); n_tr = len(tr.faces)
             for part in (jk, tr, hands_bm(body, rig)):
                 me2 = bpy.data.meshes.new("tmp"); part.to_mesh(me2); part.free(); M.bm.from_mesh(me2)
             M.dl = M.bm.verts.layers.deform.verify(); M.uvl = M.bm.loops.layers.uv.verify()
@@ -1172,6 +1189,7 @@ if __name__ == "__main__":
             boots_massive(M, body, rig, J, fem)
             _trousers_over_boots(M, J)
             nails(M, rig, J, fem)
+            _jacket_off_thighs(M, rig, J, n_jk, n_tr)
             mh_cloth_weights(M, rig, J, fem)
             print("ГОТОВО", sex, kind, "вершин", len(M.bm.verts), "граней", len(M.bm.faces))
             if "--preview" in sys.argv:            # отдельная кисть для крупного плана ногтей (без перекрытия одеждой)
