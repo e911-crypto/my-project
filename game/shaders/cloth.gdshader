@@ -20,7 +20,8 @@ instance uniform vec3 sway = vec3(0.0);     // инерция корпуса, м
 instance uniform float wind_k = 1.0;        // 0 — в помещении
 instance uniform float phase = 0.0;
 instance uniform vec4 bend = vec4(0.0);     // сгиб 0..1: локоть L, локоть R, колено L, колено R
-instance uniform float hip_bend = 0.0;      // сгиб в тазобедренных (сидя)
+instance uniform float hip_bend = 0.0;
+instance uniform vec2 hip_flex = vec2(0.0);  // сгиб в тазобедренных 0..1 (левый, правый) — подол куртки ложится на бёдра      // сгиб в тазобедренных (сидя)
 varying float crease;
 
 void vertex() {
@@ -40,7 +41,9 @@ void vertex() {
 	float side = step(0.0, VERTEX.x);
 	float eb = mix(bend.y, bend.x, side) * COLOR.g;
 	float kb = mix(bend.w, bend.z, side) * COLOR.b;
-	float hb = hip_bend * COLOR.a;
+	float groin = min(COLOR.a, 0.5) * 2.0;           // A ≤ 0,5 — заломы в паху
+	float flare = max(COLOR.a - 0.5, 0.0) * 2.0;     // A > 0,5 — передний низ куртки
+	float hb = hip_bend * groin;
 	float w = eb + kb + hb * 0.8;
 	float rid = sin(UV.y * 260.0 + UV.x * 25.0) * 0.6 + sin(UV.y * 150.0 - UV.x * 40.0) * 0.4;
 	d += NORMAL * rid * 0.0022 * clamp(w, 0.0, 1.0);
@@ -52,6 +55,10 @@ void vertex() {
 	float side_k = 1.0 - smoothstep(0.45, 0.75, abs(NORMAL.y));
 	float into = dot(d, -NORMAL);
 	if (into > 0.003) d += NORMAL * (into - 0.003) * side_k;
+	// корректирующая деформация (как в больших играх): при сгибе бедра передний низ куртки отходит вперёд и вверх и ложится
+	// на бёдра, а не прорезается брюками
+	float hf = mix(hip_flex.y, hip_flex.x, smoothstep(-0.03, 0.03, VERTEX.x));
+	d += vec3(0.0, 0.25, 1.0) * hf * flare * 0.075;
 	VERTEX += d;
 }
 

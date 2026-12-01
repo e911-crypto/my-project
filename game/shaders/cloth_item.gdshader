@@ -1,0 +1,65 @@
+shader_type spatial;
+// Повседневная одежда (вещи MakeHuman, CC0, с фотофактурой): та же вторичная динамика ткани, что у спецодежды
+// (cloth.gdshader: ветер с порывами, инерция подола и брючин, заломы на сгибах), цвет и рельеф — из текстур вещи.
+// Цвет вершины: R — подвижность, G — заломы у локтей, B — у колен, A — в паху (запекается в Blender, casual_mh.py).
+render_mode diffuse_burley, specular_schlick_ggx;
+global uniform float anim_time;
+global uniform vec3 wind_vec;
+
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
+uniform float use_normal = 1.0;
+uniform float rough = 0.86;
+instance uniform vec3 sway = vec3(0.0);
+instance uniform float wind_k = 1.0;
+instance uniform float phase = 0.0;
+instance uniform vec4 bend = vec4(0.0);
+instance uniform float hip_bend = 0.0;
+instance uniform vec2 hip_flex = vec2(0.0);  // сгиб в тазобедренных 0..1 (левый, правый) — подол куртки ложится на бёдра
+varying float crease;
+
+void vertex() {
+	float fl = COLOR.r;
+	vec3 wl = inverse(mat3(MODEL_MATRIX)) * wind_vec * wind_k;
+	float ws = length(wl);
+	float t = anim_time;
+	// порыв: медленная огибающая + бегущая по ткани волна (от наветренной стороны)
+	float gust = 0.6 + 0.4 * sin(t * 0.7 + phase) * sin(t * 1.9 + phase * 1.3);
+	float wave = sin(t * (2.6 + ws * 0.3) - dot(VERTEX, normalize(wl + vec3(0.0001))) * 9.0 + VERTEX.y * 6.0 + phase);
+	vec3 d = wl * 0.0011 * fl * gust * (0.75 + 0.25 * wave);
+	// трепет полотна по нормали (мелкая рябь, растёт с ветром)
+	d += NORMAL * sin(t * (6.0 + ws * 0.45) + dot(VERTEX, vec3(23.0, 31.0, 17.0)) + phase) * 0.00012 * ws * fl;
+	// инерция: подол и брючины отстают при разгоне, остановке, повороте
+	d += sway * fl;
+	// заломы на сгибах: гармошка поперёк рукава/штанины (V развёртки идёт вдоль)
+	float side = step(0.0, VERTEX.x);
+	float eb = mix(bend.y, bend.x, side) * COLOR.g;
+	float kb = mix(bend.w, bend.z, side) * COLOR.b;
+	float groin = min(COLOR.a, 0.5) * 2.0;           // A ≤ 0,5 — заломы в паху
+	float flare = max(COLOR.a - 0.5, 0.0) * 2.0;     // A > 0,5 — передний низ куртки
+	float hb = hip_bend * groin;
+	float w = eb + kb + hb * 0.8;
+	float rid = sin(UV.y * 260.0 + UV.x * 25.0) * 0.6 + sin(UV.y * 150.0 - UV.x * 40.0) * 0.4;
+	d += NORMAL * rid * 0.0022 * clamp(w, 0.0, 1.0);
+	crease = clamp(w, 0.0, 1.0) * (rid * 0.5 + 0.5);
+	// ткань не уходит внутрь тела: инерция сдвигает подол целиком, и спереди он заходил бы в живот (брюки проступали
+	// сквозь куртку) — смещение против нормали ограничено 3 мм
+	// (только для боковых поверхностей: у кромки подола нормали смотрят вниз — её не стопорим, иначе кромка отставала
+	// от ткани и рвалась «бахромой»)
+	float side_k = 1.0 - smoothstep(0.45, 0.75, abs(NORMAL.y));
+	float into = dot(d, -NORMAL);
+	if (into > 0.003) d += NORMAL * (into - 0.003) * side_k;
+	// корректирующая деформация (как в больших играх): при сгибе бедра передний низ куртки отходит вперёд и вверх и ложится
+	// на бёдра, а не прорезается брюками
+	float hf = mix(hip_flex.y, hip_flex.x, smoothstep(-0.03, 0.03, VERTEX.x));
+	d += vec3(0.0, 0.25, 1.0) * hf * flare * 0.075;
+	VERTEX += d;
+}
+
+void fragment() {
+	vec3 c = texture(albedo_tex, UV).rgb;
+	ALBEDO = c * (1.0 - crease * 0.12);
+	ROUGHNESS = rough;                     // хлопок и деним — матовые
+	SPECULAR = 0.24;
+	if (use_normal > 0.5) { NORMAL_MAP = texture(normal_tex, UV).rgb; NORMAL_MAP_DEPTH = 0.8; }
+}

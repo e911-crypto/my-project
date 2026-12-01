@@ -42,7 +42,7 @@ func _stage(n: int) -> void:
 		if p.is_empty(): break
 		_used[p.name] = true; visitors += 1
 		var c: Dictionary = pick[i]; c.busy = true
-		var w = Warehouse.Worker.new(p, Color(0.15, 0.17, 0.2), Color(0.25, 0.25, 0.3)); add_child(w); w.indoor()
+		var w = Warehouse.Worker.new(_dress(p), Color(0.15, 0.17, 0.2), Color(0.25, 0.25, 0.3)); add_child(w); w.indoor()
 		var food := _food(c)
 		w.sit_table(W(c.p.x, c.p.z) + Vector3(0, 0.45, 0), c.yaw, gy + FL, gy + FL + 0.75)
 		w.seat["glass_node"] = food.get_meta("glass"); w.t = randf() * 26.0
@@ -50,10 +50,17 @@ func _stage(n: int) -> void:
 		var p := _pick_person()
 		if p.is_empty(): break
 		_used[p.name] = true; visitors += 1
-		var w = Warehouse.Worker.new(p, Color(0.15, 0.17, 0.2), Color(0.25, 0.25, 0.3)); add_child(w); w.indoor()
+		var w = Warehouse.Worker.new(_dress(p), Color(0.15, 0.17, 0.2), Color(0.25, 0.25, 0.3)); add_child(w); w.indoor()
 		if k == 0: w.position = W(0.5, -0.4); w.rotation.y = PI / 2; w.hold(_tray_mesh()); serving_z = -0.4
 		else: w.position = _queue_pt(k - 1); w.rotation.y = 0.0
 		queue.append(w)
+
+## Бригада вне смены обедает в повседневной одежде, на обеде в смену — в спецодежде
+func _dress(p: Dictionary) -> Dictionary:
+	if str(p.get("crew", "")) in ["А", "Б"] and not G.crew_on_duty(str(p.crew)):
+		var q: Dictionary = p.duplicate(); q["outfit"] = Warehouse.Worker.casual_outfit(p)
+		return q
+	return p
 
 func W(x: float, z: float) -> Vector3: return Vector3(O.x + x, gy + FL, O.z + z)
 
@@ -116,7 +123,7 @@ func _pick_person() -> Dictionary:
 
 func _visit(p: Dictionary) -> void:
 	_used[p.name] = true; visitors += 1
-	var w = Warehouse.Worker.new(p, Color(0.15, 0.17, 0.2), Color(0.25, 0.25, 0.3)); add_child(w); w.indoor()
+	var w = Warehouse.Worker.new(_dress(p), Color(0.15, 0.17, 0.2), Color(0.25, 0.25, 0.3)); add_child(w); w.indoor()
 	w.position = W(0.0, -7.5)
 	await w.walk_to(W(0.0, -5.4))                                             # вошёл, дверь за спиной
 	queue.append(w)

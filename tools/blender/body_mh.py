@@ -855,10 +855,10 @@ def _trouser_details(M, rig, J, kind, fem):
                 bvh_w = BVHTree.FromPolygons([v.co.copy() for v in M.bm.verts], [[v.index for v in f.verts] for f in tr_f])
                 WS = surf_ray(bvh_w, lambda z: Vector((0.0, J["pelvis"].y, z)), 0.5)
                 B.surf_patch(M, WS, lambda z: {"pelvis": 1.0}, TR_TOP[fem] - 0.045, TR_TOP[fem] - 0.004, 0.0, 2 * math.pi, "m_main", 0.0025, nz=2, nt=72)
+        LS_ok = surf_ray_ok(bvh, lambda z: Vector((axis(z).x, axis(z).y, z)), 0.13, faces=legs, dl=M.dl, names=rig.order)   # полосы, наколенник, карманы — сетка ≈5–6 мм, веса ткани под ними
         bands = ((0.115, 0.165), (0.215, 0.265)) if kind == "itr" else ((0.235, 0.29),)
-        for za, zb in bands: B.surf_patch(M, LS, lw, za, zb, 0.0, 2 * math.pi, "m_reflect", 0.0036, nz=4, nt=72)
+        for za, zb in bands: dense_patch(M, LS_ok, lw, za, zb, 0.0, 2 * math.pi, "m_reflect", 0.0036, step=0.006, r_est=0.07)
         kz = Kn.z
-        LS_ok = surf_ray_ok(bvh, lambda z: Vector((axis(z).x, axis(z).y, z)), 0.13, faces=legs, dl=M.dl, names=rig.order)   # наколенник и карманы — сетка ≈5 мм, веса ткани под ними
         dense_patch(M, LS_ok, lw, kz - 0.09, kz + 0.09, math.pi / 2 - 0.9, math.pi / 2 + 0.9, "m_sole" if kind == "itr" else "m_main", 0.0032, step=0.005, r_est=0.075)
         if kind == "itr":
             o_ = 0.0 if sg > 0 else math.pi
@@ -896,7 +896,7 @@ def _bands(M, rig, J, kind, fem, bvh_t, yc):
             elif kind == "itr":
                 B.surf_patch(M, surf, wf, L - 0.20, L - 0.16, 0.0, 2 * math.pi, "m_reflect", 0.0034, nz=3, nt=64)
 
-def mh_cloth_weights(M, rig, J, fem):
+def mh_cloth_weights(M, rig, J, fem, jacket_faces=0):
     """Цвет вершин для шейдера ткани (как body.cloth_weights, по суставам анатомической модели): R — подвижность
     (низ куртки, низ брючин, манжеты), G — заломы у локтей, B — у колен, A — в паху. Жёсткие материалы — 0.
     Мягкие ткани: доля веса у костей живота и ягодиц (грудь — по весам художника MakeHuman)."""
@@ -921,7 +921,9 @@ def mh_cloth_weights(M, rig, J, fem):
             for k in list(dw.keys()): dw[k] = dw[k] * (1.0 - w)
             dw[gi[nm]] = dw.get(gi[nm], 0.0) + w
     cl = M.bm.loops.layers.color.new("Col")
-    for f in M.bm.faces:
+    M.bm.faces.ensure_lookup_table()
+    jk_set = set(range(jacket_faces))
+    for fi, f in enumerate(M.bm.faces):
         rigid = f.material_index in hard
         for lp in f.loops:
             co = lp.vert.co
@@ -936,7 +938,10 @@ def mh_cloth_weights(M, rig, J, fem):
             else: r = 0.0
             g = max(math.exp(-((co - e).length / 0.065) ** 2) for e in elbows) if arm_w > 0.3 else 0.0
             b = max(math.exp(-((co - k).length / 0.075) ** 2) for k in knees) if leg_w > 0.3 else 0.0
-            a = max(math.exp(-((co - h).length / 0.09) ** 2) for h in hips)
+            a = max(math.exp(-((co - h).length / 0.09) ** 2) for h in hips) * 0.5
+            if fi in jk_set and arm_w < 0.3:          # передний низ куртки: при сгибе в тазобедренных ложится на бёдра (шейдер)
+                fr = max(0.0, min(1.0, (J["pelvis"].y - co.y) / 0.08))
+                a = 0.5 + 0.5 * fr * (1.0 - B.sm(hem, hem + 0.20, z))
             lp[cl] = (min(1.0, r), g, b, a)
 
 def _laces(M, rig, J, fem):
@@ -1198,7 +1203,7 @@ if __name__ == "__main__":
             _trousers_over_boots(M, J)
             nails(M, rig, J, fem)
             _jacket_off_thighs(M, rig, J, n_jk, n_tr)
-            mh_cloth_weights(M, rig, J, fem)
+            mh_cloth_weights(M, rig, J, fem, jacket_faces=n_jk)
             print("ГОТОВО", sex, kind, "вершин", len(M.bm.verts), "граней", len(M.bm.faces))
             if "--preview" in sys.argv:            # отдельная кисть для крупного плана ногтей (без перекрытия одеждой)
                 hc = Vector(rig.bones["middle2.L"][0]); hb = M.bm.copy()

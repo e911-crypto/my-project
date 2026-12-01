@@ -1,0 +1,7 @@
+Тела персонажей построены на базовой модели MakeHuman (http://www.makehumancommunity.org) — CC0 1.0
+(общественное достояние): сетка hm08, морфы, веса скелета (см. tools/blender/mh/LICENSE.txt).
+Повседневная одежда (*_casual*.glb и извлечённые из них текстуры *_casual_*.jpg, *_normal.jpg) — вещи системного
+пакета ассетов MakeHuman (makehuman_system_assets_cc0.zip: clothes/male_casualsuit03, male_casualsuit06,
+female_casualsuit01, shoes02, shoes05, shoes06) — CC0 1.0; логотипы на футболках закрашены, затенение (AO)
+запечено в цвет. Посадка на тела игры — tools/blender/casual_mh.py.
+Спецодежда (*_itr.glb, *_work.glb) — собственная модель по образцам заказчика (tools/blender/body_mh.py).

@@ -297,6 +297,22 @@ class Worker extends Node3D:
 	var bi := {}
 	var head_off := Transform3D.IDENTITY
 	const CLOTH_SH := preload("res://shaders/cloth.gdshader")
+	const ITEM_SH := preload("res://shaders/cloth_item.gdshader")         # повседневная одежда (текстуры вещей)
+	static var _item_cache := {}
+	static func _item_mat(tex: Texture2D, ntex: Texture2D) -> ShaderMaterial:
+		var key := "%s_%s" % [tex.get_rid() if tex else 0, ntex.get_rid() if ntex else 0]
+		if _item_cache.has(key): return _item_cache[key]
+		var sm := ShaderMaterial.new(); sm.shader = ITEM_SH
+		sm.set_shader_parameter("albedo_tex", tex)
+		if ntex: sm.set_shader_parameter("normal_tex", ntex)
+		else: sm.set_shader_parameter("use_normal", 0.0)
+		_item_cache[key] = sm
+		return sm
+	## Повседневный комплект вне смены (городок, столовая, общежитие): у женщин — футболка и джинсы, у мужчин — рубашка
+	## или футболка с джинсами (по имени, чтобы человек всегда был одет одинаково)
+	static func casual_outfit(p: Dictionary) -> String:
+		if p.get("female", false): return "casual1"
+		return ["casual1", "casual2"][abs(hash(str(p.get("name", "")))) % 2]
 	const HAIR_SH := preload("res://shaders/hair.gdshader")
 	var cloth_mi: MeshInstance3D = null
 	var hair_mi: Array = []
@@ -393,6 +409,7 @@ class Worker extends Node3D:
 				cloth_mi.set_instance_shader_parameter("sway", global_transform.basis.inverse() * _cl_off)
 				cloth_mi.set_instance_shader_parameter("bend", _bends())
 				cloth_mi.set_instance_shader_parameter("hip_bend", 1.0 if not seat.is_empty() else 0.0)
+				cloth_mi.set_instance_shader_parameter("hip_flex", Vector2(_hip_flex("L"), _hip_flex("R")))
 		# волосы: кончики отстают от движения точки у кончиков (учитывает и повороты головы)
 		if not hair_mi.is_empty() and head_node != null and near:
 			var tip: Vector3 = head_node.global_transform * Vector3(0.0, -0.16, -0.08)
@@ -446,6 +463,13 @@ class Worker extends Node3D:
 			var xl: float = sb.x.length()
 			var vis: Vector3 = sb.x * (lim * tanh(xl / lim) / xl) if xl > 1e-6 else Vector3.ZERO
 			skel.set_bone_pose_position(sb.i, sb.rest + vis)
+	## Сгиб в тазобедренном суставе вперёд (0 — стоя, 1 — бедро ≈ 60° вперёд и больше): по отклонению оси бедра к лицу
+	func _hip_flex(sd: String) -> float:
+		var k: int = bi.get("thigh." + sd, -1)
+		if k < 0: return 0.0
+		var cur: Vector3 = skel.get_bone_global_pose(k).basis.y.normalized()
+		var rest: Vector3 = skel.get_bone_global_rest(k).basis.y.normalized()
+		return clampf((cur.z - rest.z) / 0.87, 0.0, 1.0)
 	## Сгиб локтей и колен (0 — прямо, 1 — около 90°) для заломов ткани
 	func _bends() -> Vector4:
 		var r := Vector4.ZERO
@@ -473,7 +497,7 @@ class Worker extends Node3D:
 				lmi.set_meta("lod", true)
 			lm.queue_free()
 		var fem: bool = p.get("female", false)
-		var helmet_on: bool = kind != "" or (not fem and p.get("dept", "") != "accounting")
+		var helmet_on: bool = (kind != "" or (not fem and p.get("dept", "") != "accounting")) and str(p.get("outfit", "")) == ""
 		var skin_c: Color = p.get("skin", Color(0.8, 0.62, 0.5))
 		var has_lod := not model.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.has_meta("lod")).is_empty()
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -484,7 +508,19 @@ class Worker extends Node3D:
 				mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 			for sidx in mi.mesh.get_surface_count():
 				var src: Material = mi.mesh.surface_get_material(sidx); if src == null: continue
-				var m: StandardMaterial3D = (src as StandardMaterial3D).duplicate(); var nm: String = String(src.resource_name)
+				var nm: String = String(src.resource_name)
+				if nm.begins_with("c_"):                                  # повседневная одежда: фотофактура вещи + динамика ткани
+					var sm0 := src as StandardMaterial3D
+					if nm.begins_with("c_shoes"):
+						var ms: StandardMaterial3D = sm0.duplicate(); ms.roughness = 0.62; ms.metallic = 0.0; ms.vertex_color_use_as_albedo = false
+						mi.set_surface_override_material(sidx, ms)
+					else:
+						mi.set_surface_override_material(sidx, _item_mat(sm0.albedo_texture, sm0.normal_texture))
+						if not mi.has_meta("lod"):
+							cloth_mi = mi
+							if not fem: mi.set_instance_shader_parameter("wind_k", 1.6)
+					continue
+				var m: StandardMaterial3D = (src as StandardMaterial3D).duplicate()
 				m.metallic = 0.0; m.metallic_specular = 0.35; m.roughness = 0.85; m.albedo_texture = null
 				m.vertex_color_use_as_albedo = false     # цвет вершин в теле — параметры ткани для шейдера, а не окраска
 				if nm == "m_boot":                                     # кожа ботинка: зернистая (бугорки ≈ 2 мм), как у образца
@@ -1149,6 +1185,10 @@ class Worker extends Node3D:
 		var hid: String = Staff.head_id(p)               # голова по фотографии (Blender → GLB) вместо шара
 		var head_scene: PackedScene = load("res://assets/heads/%s.glb" % hid) if hid != "" and ResourceLoader.exists("res://assets/heads/%s.glb" % hid) else null
 		var bpath := "res://assets/bodies/%s_%s.glb" % ["female" if p.get("female", false) else "male", "itr" if kind == "itr" else "work"]
+		var outfit := str(p.get("outfit", ""))                # повседневная одежда вне смены (p.outfit = casual1…)
+		if outfit != "":
+			var cp := "res://assets/bodies/%s_%s.glb" % ["female" if p.get("female", false) else "male", outfit]
+			if ResourceLoader.exists(cp): bpath = cp; kind = ""
 		if ResourceLoader.exists(bpath) and head_scene != null:               # тело из Blender (если для сотрудника есть голова; иначе запасная фигура) со скелетом (рабочая версия); ниже — запасная фигура из примитивов
 			_init_skeleton(p, load(bpath), kind, head_scene, vest, hm.albedo_color)
 			return
