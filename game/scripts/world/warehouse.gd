@@ -1057,7 +1057,7 @@ class Worker extends Node3D:
 			_wr("head", _e(hx * 0.7 + lkw.y, lkw.x, 0.0))
 			var pi0: int = bi["pelvis"]
 			skel.set_bone_pose_position(pi0, skel.get_bone_rest(pi0).origin + pelvis_off)
-			_blend_pose(dt, "walk")
+			_blend_pose(dt, "walk"); _foot_ik(dt, true)
 			if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 			_dyn(dt)
 			if carry != null:
@@ -1112,7 +1112,7 @@ class Worker extends Node3D:
 		_wr("neck", _e(hx * 0.3, hy * 0.35, hz * 0.3)); _wr("head", _e(hx * 0.7, hy * 0.65, hz * 0.7))
 		var pi_: int = bi["pelvis"]
 		skel.set_bone_pose_position(pi_, skel.get_bone_rest(pi_).origin + pelvis_off)
-		_blend_pose(dt, "idle")
+		_blend_pose(dt, "idle"); _foot_ik(dt, false)
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_dyn(dt)
 		if carry != null:   # груз держится между ладонями, а не висит в воздухе
@@ -1145,6 +1145,72 @@ class Worker extends Node3D:
 			skel.set_bone_pose_position(pel, _bl_pel_from.lerp(skel.get_bone_pose_position(pel), k))
 		for i in n: _bl_prev[i] = skel.get_bone_pose_rotation(i)
 		_bl_pel = skel.get_bone_pose_position(pel)
+	## Подстройка стоп под рельеф (foot IK, как в больших играх): под каждой стопой луч находит опору (рельеф, дорога, пол,
+	## ступень); таз опускается так, чтобы нижняя стопа достала до опоры, каждая нога решается аналитически (два звена,
+	## закон косинусов, колено — в своей плоскости), стопа поворачивается по наклону опоры. На ходу — только опорная нога
+	## (маховая идёт по мокапу). Сглаживание по времени; считается для фигур ближе 20 м к камере.
+	var _ik_off := {"L": 0.0, "R": 0.0}
+	var _ik_drop := 0.0
+	var _ik_n := {"L": Vector3.UP, "R": Vector3.UP}
+	func _foot_ik(dt: float, moving: bool) -> void:
+		if not is_inside_tree() or not seat.is_empty() or climbing: return
+		var cam := get_viewport().get_camera_3d()
+		if cam == null or cam.global_position.distance_squared_to(global_position) > 400.0: return
+		var space := get_world_3d().direct_space_state
+		var sg := skel.global_transform; var sgi := sg.affine_inverse()
+		var k := minf(1.0, dt * 12.0)
+		var want := {}; var lift := {}
+		for sd in ["L", "R"]:
+			var ia: int = bi["foot." + sd]
+			var ank: Vector3 = skel.get_bone_global_pose(ia).origin                    # щиколотка в осях скелета
+			var rest_h: float = skel.get_bone_global_rest(ia).origin.y                 # высота щиколотки над подошвой в покое
+			var sole_y := ank.y - rest_h
+			var wpos: Vector3 = sg * ank
+			var q := PhysicsRayQueryParameters3D.create(wpos + Vector3(0, 0.6, 0), wpos + Vector3(0, -0.9, 0))
+			var hit := space.intersect_ray(q)
+			var gy := sole_y; var nrm := Vector3.UP
+			if not hit.is_empty():
+				var hp: Vector3 = sgi * (hit.position as Vector3); gy = hp.y
+				nrm = (sgi.basis * (hit.normal as Vector3)).normalized()
+			var planted := 1.0 - smoothstep(0.02, 0.07, sole_y) if moving else 1.0   # маховая нога — без подстройки
+			want[sd] = clampf(gy - 0.0, -0.25, 0.25) * planted                         # опора выше/ниже плоскости ступней
+			lift[sd] = planted
+			_ik_n[sd] = (_ik_n[sd] as Vector3).lerp(nrm if nrm.y > 0.6 else Vector3.UP, k).normalized()
+		for sd in ["L", "R"]: _ik_off[sd] = lerpf(float(_ik_off[sd]), float(want[sd]), k)
+		_ik_drop = lerpf(_ik_drop, maxf(0.0, -minf(float(_ik_off.L), float(_ik_off.R))), k)
+		if absf(float(_ik_off.L)) < 0.004 and absf(float(_ik_off.R)) < 0.004 and _ik_drop < 0.004: return   # ровная опора
+		var pel: int = bi["pelvis"]
+		skel.set_bone_pose_position(pel, skel.get_bone_pose_position(pel) + Vector3(0, -_ik_drop, 0))
+		for sd in ["L", "R"]:
+			var it: int = bi["thigh." + sd]; var ish: int = bi["shin." + sd]; var ift: int = bi["foot." + sd]
+			var foot_g0: Basis = skel.get_bone_global_pose(ift).basis
+			var hip: Vector3 = skel.get_bone_global_pose(it).origin
+			var knee: Vector3 = skel.get_bone_global_pose(ish).origin
+			var ank: Vector3 = skel.get_bone_global_pose(ift).origin
+			var T := ank + Vector3(0, float(_ik_off[sd]) + _ik_drop, 0)
+			var a := hip.distance_to(knee); var b := knee.distance_to(ank)
+			var d := clampf(hip.distance_to(T), absf(a - b) + 0.01, a + b - 0.002)
+			var dir := (T - hip).normalized()
+			var kn := (knee - hip) - dir * (knee - hip).dot(dir)
+			if kn.length() < 0.001: kn = Vector3(0, 0, 1)                          # колено вперёд
+			kn = kn.normalized()
+			var x := (a * a - b * b + d * d) / (2.0 * d); var h := sqrt(maxf(0.0, a * a - x * x))
+			var K2 := hip + dir * x + kn * h
+			# бедро: (knee − hip) → (K2 − hip)
+			var q1 := Quaternion((knee - hip).normalized(), (K2 - hip).normalized())
+			var pt: int = skel.get_bone_parent(it)
+			var tg: Basis = Basis(q1) * skel.get_bone_global_pose(it).basis
+			var pb: Basis = skel.get_bone_global_pose(pt).basis if pt >= 0 else Basis.IDENTITY
+			skel.set_bone_pose_rotation(it, (pb.inverse() * tg).get_rotation_quaternion())
+			# голень: после поворота бедра её направление → (T − K2)
+			var ank1: Vector3 = skel.get_bone_global_pose(ift).origin; var kn1: Vector3 = skel.get_bone_global_pose(ish).origin
+			var q2 := Quaternion((ank1 - kn1).normalized(), (T - kn1).normalized())
+			var sg2: Basis = Basis(q2) * skel.get_bone_global_pose(ish).basis
+			skel.set_bone_pose_rotation(ish, (skel.get_bone_global_pose(it).basis.inverse() * sg2).get_rotation_quaternion())
+			# стопа: прежняя ориентация, наклонённая по опоре (только опорная)
+			var tilt := Quaternion(Vector3.UP, _ik_n[sd] as Vector3).slerp(Quaternion.IDENTITY, 1.0 - float(lift[sd]))
+			var fg: Basis = Basis(tilt) * foot_g0
+			skel.set_bone_pose_rotation(ift, (skel.get_bone_global_pose(ish).basis.inverse() * fg).get_rotation_quaternion())
 	## Взгляд головой (как у прохожих в больших играх): на собеседника рядом или на наблюдателя, если он близко и впереди;
 	## посмотрит 2,5–5 с, отведёт глаза 1,5–3 с. Поворот плавный (пружина), не больше 60° вбок и 25° вверх-вниз.
 	var _lk := Vector2.ZERO; var _lk_v := Vector2.ZERO; var _lk_t := 0.0; var _lk_on := false; var _lk_off := Vector2.ZERO
