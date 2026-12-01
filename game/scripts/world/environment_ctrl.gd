@@ -12,16 +12,17 @@ var wind := Vector3(0.8, 0, 0.3)
 var daylight := 1.0
 var sun: DirectionalLight3D
 var env: Environment
-var sky_mat: ProceduralSkyMaterial
+var sky_mat: ShaderMaterial          # небо с облаками (shaders/sky.gdshader)
+var cloud_off := Vector2.ZERO
 var precip: GPUParticles3D
 var _snow_applied := -1.0
 
 func _ready() -> void:
 	env = Environment.new()
-	sky_mat = ProceduralSkyMaterial.new()
-	sky_mat.sky_horizon_color = Color(0.66, 0.72, 0.8); sky_mat.ground_horizon_color = Color(0.55, 0.52, 0.5)
-	sky_mat.sky_curve = 0.12; sky_mat.sun_angle_max = 20.0
+	sky_mat = ShaderMaterial.new(); sky_mat.shader = preload("res://shaders/sky.gdshader")
+	sky_mat.set_shader_parameter("horizon_color", Color(0.66, 0.72, 0.8)); sky_mat.set_shader_parameter("curve", 0.12)
 	var sky := Sky.new(); sky.sky_material = sky_mat
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL; sky.radiance_size = Sky.RADIANCE_SIZE_128   # отражения неба обновляются постепенно
 	env.background_mode = Environment.BG_SKY; env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_sky_contribution = 0.8
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 0.85; env.tonemap_white = 6.0
@@ -116,11 +117,19 @@ func _process(dt: float) -> void:
 	sun.light_energy = daylight * 2.0 * (1.0 - cloudy * 0.65) + 0.02
 	sun.light_color = Color.from_hsv(0.08, 0.35 * (1.0 - smoothstep(0.0, 0.4, sun_dir.y)) + 0.05, 1.0)
 	sun.shadow_enabled = daylight > 0.05
-	sky_mat.sky_top_color = Color.from_hsv(0.6, 0.6 * (1.0 - cloudy), 0.08 + 0.55 * daylight)
-	sky_mat.sky_horizon_color = Color.from_hsv(0.58, 0.25 * (1.0 - cloudy), 0.12 + 0.68 * daylight)
-	sky_mat.ground_bottom_color = Color(0.2, 0.2, 0.22) * (0.3 + daylight)
+	var top_c := Color.from_hsv(0.6, 0.6 * (1.0 - cloudy), 0.08 + 0.55 * daylight)
+	var hor_c := Color.from_hsv(0.58, 0.25 * (1.0 - cloudy), 0.12 + 0.68 * daylight)
+	sky_mat.set_shader_parameter("top_color", top_c); sky_mat.set_shader_parameter("horizon_color", hor_c)
+	sky_mat.set_shader_parameter("ground_color", Color(0.2, 0.2, 0.22) * (0.3 + daylight))
+	sky_mat.set_shader_parameter("daylight", daylight)
+	# облачность по погоде: ясно — редкие кучевые, облачно — разорванная, осадки — сплошная серая пелена
+	var cov: float = {"clear": 0.28, "cloudy": 0.62, "rain": 0.9, "snow": 0.88, "blizzard": 1.0, "fog": 0.8}[weather]
+	sky_mat.set_shader_parameter("coverage", cov)
+	sky_mat.set_shader_parameter("cloud_dark", 1.0 if weather in ["rain", "snow", "blizzard"] else (0.4 if weather == "cloudy" else 0.0))
+	cloud_off += Vector2(wind_now.x, wind_now.z) * dt * 0.00035
+	sky_mat.set_shader_parameter("cloud_offset", cloud_off)
 	env.ambient_light_energy = 0.35 + daylight * 0.75
-	env.fog_light_color = sky_mat.sky_horizon_color
+	env.fog_light_color = hor_c
 	var fog_d: float = {"clear": 0.00035, "cloudy": 0.0005, "rain": 0.0012, "snow": 0.0016, "blizzard": 0.006, "fog": 0.008}[weather]
 	env.fog_density = lerpf(env.fog_density, fog_d, minf(1.0, dt * 0.3))
 	# снежный покров
