@@ -249,7 +249,7 @@ func _ready() -> void:
 					var pq: Dictionary = pp
 					if args.has("lineupoutfit"): pq = pp.duplicate(); pq["outfit"] = Warehouse.Worker.casual_outfit(pp) if str(args.lineupoutfit) == "casual" else str(args.lineupoutfit)   # --lineupoutfit=casual
 					var lw := Warehouse.Worker.new(pq, Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1)); add_child(lw)
-					lw.position = Vector3(lx + li * 0.85, terrain.height_at(lx + li * 0.85, lz), lz); lw.rotation.y = (deg_to_rad(float(args.lineuprot)) if args.has("lineuprot") else PI) if not args.has("lineupwalk") else PI * 0.72; lw.walking = args.has("lineupwalk"); lw.pose_test = str(args.get("lineuppose", ""))
+					lw.position = Vector3(lx + li * 0.85, ground_at(lx + li * 0.85, lz), lz); lw.rotation.y = (deg_to_rad(float(args.lineuprot)) if args.has("lineuprot") else PI) if not args.has("lineupwalk") else PI * 0.72; lw.walking = args.has("lineupwalk"); lw.pose_test = str(args.get("lineuppose", ""))
 					if args.has("jumpt"): lw.set_meta("jump_t", float(args.jumpt))   # отладка: фаза прыжка
 					if args.has("nolabels"):   # снимок без табличек с именем
 						for lb in lw.find_children("*", "Label3D", true, false): lb.visible = false

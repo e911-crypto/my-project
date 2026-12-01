@@ -186,7 +186,17 @@ def retarget(bvh, glb, out, fps=30.0):
                     d = swing(a1, a2) @ d
             delta[bn] = d; local[bn] = dp.T @ d
         frames.append([q_from_m(local[bn]).tolist() for bn in ORDER])
-        root.append(float((Q[ji["Hips"], 1] - hy0) * k))
+        # высота таза — по опорной стопе: прямая кинематика скелета игры с этими поворотами, подошва ниже всех — на земле
+        pos = {"pelvis": rig["pelvis"]["pos"].copy()}
+        for bn in ["spine", "chest", "neck", "head", "thigh.L", "shin.L", "foot.L", "toe.L", "thigh.R", "shin.R", "foot.R", "toe.R"]:
+            par = rig[bn]["parent"]
+            if par not in pos: continue
+            pos[bn] = pos[par] + delta.get(par, np.eye(3)) @ (rig[bn]["pos"] - rig[par]["pos"])
+        sole = []
+        for sd in ("L", "R"):
+            for jn in ("foot." + sd, "toe." + sd):                 # щиколотка и подушечка стопы над своей высотой в покое
+                if jn in pos: sole.append(pos[jn][1] - rig[jn]["pos"][1])
+        root.append(float(-min(sole)) if sole else 0.0)
     # замыкание петли: последние 15 % цикла плавно переходят в первый кадр
     nb = max(2, int(n_out * 0.15))
     for s in range(n_out - nb, n_out):
