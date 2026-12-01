@@ -490,6 +490,25 @@ class Worker extends Node3D:
 				am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 				am.surface_set_material(si, nk.mesh.surface_get_material(si))
 			_neck_cache[key] = am; nk.mesh = am
+	## Кожа тела (кисти, а в повседневной одежде — шея и руки) в тон кожи модели головы по фото: иначе на шее под головой
+	## видна полоса другого оттенка. Подгонка по яркости и наполовину по оттенку (без «посинения» кожи).
+	var skin_mats: Array = []
+	func _match_body_skin(hd: Node3D) -> void:
+		var hs := Color(-1, 0, 0)
+		for mi in hd.find_children("*", "MeshInstance3D", true, false):
+			for si in (mi as MeshInstance3D).mesh.get_surface_count():
+				var sm := (mi as MeshInstance3D).mesh.surface_get_material(si)
+				if sm is StandardMaterial3D and String(sm.resource_name) == "skin" and (sm as StandardMaterial3D).albedo_texture == null:
+					hs = (sm as StandardMaterial3D).albedo_color
+		if hs.r < 0.0 or skin_mats.is_empty(): return
+		var fem: bool = person.get("female", false)
+		var avg := Vector3(0.81, 0.618, 0.494) if fem else Vector3(0.781, 0.609, 0.508)   # средний цвет фототекстуры кожи
+		var lum_h := hs.r * 0.2126 + hs.g * 0.7152 + hs.b * 0.0722
+		var lum_a := avg.x * 0.2126 + avg.y * 0.7152 + avg.z * 0.0722
+		var hue := Vector3(hs.r / avg.x, hs.g / avg.y, hs.b / avg.z) / maxf(0.01, lum_h / lum_a)
+		var t := Vector3.ONE.lerp(hue, 0.5) * (lum_h / lum_a)
+		for m in skin_mats:
+			(m as StandardMaterial3D).albedo_color = Color(clampf(t.x, 0.3, 1.3), clampf(t.y, 0.3, 1.3), clampf(t.z, 0.3, 1.3))
 	## Сгиб в тазобедренном суставе вперёд (0 — стоя, 1 — бедро ≈ 60° вперёд и больше): по отклонению оси бедра к лицу
 	func _hip_flex(sd: String) -> float:
 		var k: int = bi.get("thigh." + sd, -1)
@@ -591,6 +610,7 @@ class Worker extends Node3D:
 						else: m.albedo_color = skin_c
 						m.roughness = 0.6
 						m.subsurf_scatter_enabled = true; m.subsurf_scatter_strength = 0.22; m.subsurf_scatter_skin_mode = true   # кожа пропускает свет: живой оттенок кистей
+						skin_mats.append(m)
 					"m_helmet":
 						m.albedo_color = (Color(0.95, 0.95, 0.95) if kind == "itr" else Color(0.98, 0.45, 0.05)); m.cull_mode = BaseMaterial3D.CULL_DISABLED
 						m.roughness = 0.28; m.metallic_specular = 0.5; m.clearcoat_enabled = true; m.clearcoat = 0.6; m.clearcoat_roughness = 0.2   # глянцевый ударопрочный пластик
@@ -610,7 +630,8 @@ class Worker extends Node3D:
 		if head_scene != null:
 			var hd: Node3D = head_scene.instantiate(); skel.add_child(hd); head_node = hd
 			for nk: MeshInstance3D in hd.find_children("neck*", "MeshInstance3D", true, false): nk.scale = Vector3(0.8, 1.0, 0.8)   # шея под воротником, сзади не выступает
-			_trim_neck(hd, -0.15)
+			_trim_neck(hd, -0.10 if str(p.get("outfit", "")) != "" else -0.15)   # в повседневной одежде шею ниже показывает тело
+			_match_body_skin(hd)
 			var npc_hair: bool = Staff.head_id(p).begins_with("npc_") and (p.get("hair", Color(0.15, 0.1, 0.07)) as Color) != Color(0.15, 0.1, 0.07)
 			for hm_: MeshInstance3D in hd.find_children("*", "MeshInstance3D", true, false):    # кожа лица: анизотропная фильтрация — чёткая текстура под острым углом и вблизи
 				hm_.visibility_range_end = 90.0; hm_.visibility_range_end_margin = 10.0      # дальше 90 м голова занимает несколько точек экрана — не рисуется (каска остаётся на теле)
@@ -1145,6 +1166,31 @@ class Worker extends Node3D:
 	## Женская причёска из прядей MakeHuman (CC0): длинные волосы, каре — по описанию сотрудницы; садится по своду черепа
 	## модели головы, пряди с прозрачными краями, та же физика прядей (ветер, инерция, отталкивание от шеи и спины).
 	## Исходные волосы модели головы (сплошная оболочка с лентами) скрываются.
+	## Подгонка причёски под описание: длинные (long01 у MakeHuman — до поясницы) сжимаются по длине ниже ушей до середины спины
+	## (кончики прядей с прозрачными концами сохраняются); у каре (bob02) убирается чёлка перед лицом ниже линии роста волос.
+	## xf — из осей сетки в оси головы (+Y вверх, +Z — лицо, начало — линия зрачков).
+	static func _reshape_hair(src: Mesh, xf: Transform3D, style: String) -> Mesh:
+		var am := ArrayMesh.new(); var inv := xf.affine_inverse()
+		for si in src.get_surface_count():
+			var arr: Array = src.surface_get_arrays(si)
+			var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			if style == "long01":
+				for i in vv.size():
+					var h := xf * vv[i]
+					if h.y < -0.12: h.y = -0.12 + (h.y + 0.12) * 0.55
+					vv[i] = inv * h
+				arr[Mesh.ARRAY_VERTEX] = vv
+			elif style == "bob02" and arr[Mesh.ARRAY_INDEX] != null:
+				var src_i: PackedInt32Array = arr[Mesh.ARRAY_INDEX]; var out := PackedInt32Array()
+				for t in range(0, src_i.size(), 3):
+					var a := xf * vv[src_i[t]]; var b := xf * vv[src_i[t + 1]]; var c := xf * vv[src_i[t + 2]]
+					var cz := (a.z + b.z + c.z) / 3.0; var cy := (a.y + b.y + c.y) / 3.0
+					if cz > 0.045 and cy < 0.075: continue                 # чёлка перед лицом
+					out.append(src_i[t]); out.append(src_i[t + 1]); out.append(src_i[t + 2])
+				arr[Mesh.ARRAY_INDEX] = out
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			am.surface_set_material(si, src.surface_get_material(si))
+		return am
 	var hair_f: Node3D = null
 	func _hair_female() -> void:
 		if head_node == null or hair_f != null: return
@@ -1172,7 +1218,12 @@ class Worker extends Node3D:
 			var tex: Texture2D = null
 			var sm0: Material = m3.mesh.surface_get_material(0)
 			if sm0 is StandardMaterial3D: tex = (sm0 as StandardMaterial3D).albedo_texture
-			m3.mesh = _hair_strands(m3.mesh)
+			var xf := hc.transform; var n: Node = m3
+			var chain := Transform3D.IDENTITY
+			while n != null and n != hc:
+				if n is Node3D: chain = (n as Node3D).transform * chain
+				n = n.get_parent()
+			m3.mesh = _hair_strands(_reshape_hair(m3.mesh, xf * chain, nm))
 			var hsm := ShaderMaterial.new(); hsm.shader = HAIR_SH
 			hsm.set_shader_parameter("hair_color", hair_c); hsm.set_shader_parameter("rough", 0.55)
 			if tex: hsm.set_shader_parameter("hair_tex", tex); hsm.set_shader_parameter("use_tex", 1.0)
