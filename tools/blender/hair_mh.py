@@ -14,6 +14,7 @@ import body_mh as BM
 
 OUT = os.path.join(HERE, "../../game/assets/hair")
 NAMES = ["short01", "short02", "short03", "short04"]
+NAMES_F = ["long01", "bob02"]                 # женские: длинные (Лиза), удлинённое каре (Сабина)
 
 def mh_coords(fem=False):
     """Вершины базовой сетки MakeHuman с морфом пола (в единицах MakeHuman) и перевод в метры игры."""
@@ -38,9 +39,10 @@ def fit(name, src, V, to_game):
             a, b, d = int(p[1]), int(p[2]), float(p[3]); ax = "xyz".index(p[0][0])
             sc[ax] = abs(V[a][ax] - V[b][ax]) / d
         elif p[0] == "verts": in_verts = True
+        elif p[0] == "delete_verts": in_verts = False
         elif in_verts:
             try: nums = [float(x) for x in p]
-            except ValueError: in_verts = False; continue
+            except ValueError: continue                  # служебные строки между «verts» и ссылками (material, …)
             if len(nums) == 9: refs.append(nums)
             elif len(nums) == 1: refs.append([nums[0], nums[0], nums[0], 1, 0, 0, 0, 0, 0])
     out = []
@@ -63,17 +65,18 @@ def load_hair_obj(path):
 
 if __name__ == "__main__":
     src = [a for a in sys.argv[1:] if not a.startswith("--")][0]
+    fem = "female" in sys.argv
     os.makedirs(OUT, exist_ok=True)
-    V, P, groups, J, to_game = mh_coords(False)
+    V, P, groups, J, to_game = mh_coords(fem)
     eye = (J["l-eye"] + J["r-eye"]) * 0.5
     anchor = Vector((0.0, (J["neck"].y + J["head"].y) * 0.5 - 0.029, eye.z))
     # опорные размеры головы MakeHuman (в осях игры относительно точки привязки): по вершинам головы выше подбородка
     hv = [P[i] - anchor for i in groups["body"] if P[i].z > eye.z - 0.06]
     up = [v for v in hv if v.z > 0.04]                                 # свод черепа (выше ушей)
     ref = {"half_w": max(abs(v.x) for v in up), "top": max(v.z for v in hv), "back": max(v.y for v in hv if v.z > -0.02)}
-    json.dump(ref, open(os.path.join(OUT, "hair_ref.json"), "w"), indent=1)
+    json.dump(ref, open(os.path.join(OUT, "hair_ref_f.json" if fem else "hair_ref.json"), "w"), indent=1)
     print("голова MakeHuman:", {k: round(v, 3) for k, v in ref.items()})
-    for name in NAMES:
+    for name in (NAMES_F if fem else NAMES):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         pos = fit(name, src, V, to_game)
         nv, vts, faces = load_hair_obj(os.path.join(src, name, name + ".obj"))

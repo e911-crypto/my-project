@@ -630,6 +630,7 @@ class Worker extends Node3D:
 				if String(hm_.name).begins_with("eye_L") or String(hm_.name).begins_with("eye_R"): eyes.append([hm_, hm_.transform.basis])
 			blink_t = randf_range(0.5, 4.0)
 			if not fem: call_deferred("_hair_natural")                       # настоящая стрижка из прядей (и под каской — видна ниже ободка)
+			else: call_deferred("_hair_female")                              # причёска из прядей MakeHuman вместо волос модели головы
 			var eye_pt := Vector3(0, 1.74, 0)                                      # линия зрачков 1,74 м
 			if bi.has("eyes"): eye_pt = skel.get_bone_global_rest(bi["eyes"]).origin   # анатомическое тело: глаза по модели (голова ровно на шее)
 			head_off = skel.get_bone_global_rest(head_idx).affine_inverse() * Transform3D(Basis.IDENTITY, eye_pt)
@@ -1133,6 +1134,47 @@ class Worker extends Node3D:
 	# ---- мужские стрижки MakeHuman (CC0): видны без каски, подогнаны под череп персонажа
 	var haircut: Node3D = null
 	const HAIR_REF := {"half_w": 0.0762, "top": 0.1189, "back": 0.1183}      # опорные размеры головы MakeHuman (hair_ref.json)
+	const HAIR_REF_F := {"half_w": 0.0811, "top": 0.1234, "back": 0.1041}    # женская голова MakeHuman (hair_ref_f.json)
+	const HAIR_F_BY_STYLE := {"long_wavy": "long01", "bob_long": "bob02", "long": "long01", "bob": "bob02"}
+	## Женская причёска из прядей MakeHuman (CC0): длинные волосы, каре — по описанию сотрудницы; садится по своду черепа
+	## модели головы, пряди с прозрачными краями, та же физика прядей (ветер, инерция, отталкивание от шеи и спины).
+	## Исходные волосы модели головы (сплошная оболочка с лентами) скрываются.
+	var hair_f: Node3D = null
+	func _hair_female() -> void:
+		if head_node == null or hair_f != null: return
+		var nm: String = HAIR_F_BY_STYLE.get(str(person.get("hair_style", "")), "")
+		if nm == "" or not ResourceLoader.exists("res://assets/hair/%s.glb" % nm): return
+		var hc: Node3D = (load("res://assets/hair/%s.glb" % nm) as PackedScene).instantiate()
+		var hw := 0.0; var top := 0.0; var back := 0.0
+		for mi in head_node.find_children("skull*", "MeshInstance3D", true, false):
+			var xf: Transform3D = head_node.global_transform.affine_inverse() * (mi as MeshInstance3D).global_transform
+			for si in (mi as MeshInstance3D).mesh.get_surface_count():
+				for q in (mi as MeshInstance3D).mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+					var w: Vector3 = xf * q
+					if w.y > 0.04: hw = maxf(hw, absf(w.x))
+					top = maxf(top, w.y)
+					if w.y > -0.02: back = maxf(back, -w.z)
+		if hw > 0.03 and top > 0.05 and back > 0.05:
+			hc.scale = Vector3(hw / HAIR_REF_F.half_w, top / HAIR_REF_F.top, back / HAIR_REF_F.back) * 1.03
+		var hair_c: Color = person.get("hair", Color(0.2, 0.14, 0.09))
+		var old_hair: Array = hair_mi.duplicate(); hair_mi.clear()
+		for h in old_hair: (h as MeshInstance3D).visible = false                 # ленты волос модели головы
+		for mi2: MeshInstance3D in head_node.find_children("*", "MeshInstance3D", true, false):
+			if String(mi2.name).begins_with("hair_shell"): mi2.visible = false     # сплошная оболочка волос
+		for hm in hc.find_children("*", "MeshInstance3D", true, false):
+			var m3 := hm as MeshInstance3D
+			var tex: Texture2D = null
+			var sm0: Material = m3.mesh.surface_get_material(0)
+			if sm0 is StandardMaterial3D: tex = (sm0 as StandardMaterial3D).albedo_texture
+			m3.mesh = _hair_strands(m3.mesh)
+			var hsm := ShaderMaterial.new(); hsm.shader = HAIR_SH
+			hsm.set_shader_parameter("hair_color", hair_c); hsm.set_shader_parameter("rough", 0.55)
+			if tex: hsm.set_shader_parameter("hair_tex", tex); hsm.set_shader_parameter("use_tex", 1.0)
+			m3.material_override = hsm; m3.set_instance_shader_parameter("phase", randf() * 20.0)
+			m3.visibility_range_end = 60.0
+			hair_mi.append(m3)
+		head_node.add_child(hc); hair_f = hc
+		if helmet_shown: _trim_under_helmet(hc, true)
 	const HAIR_BY_STYLE := {"short_textured": "short02", "very_short_receding": "short01", "side_combed": "short03", "buzz": "short01",
 		"crew": "short01", "short_fringe": "short02", "receding": "short01"}
 	func _haircut_attach(show: bool) -> void:
@@ -1175,8 +1217,10 @@ class Worker extends Node3D:
 	var helmet_shown := false
 	var _hc_full := {}
 	func _haircut_helmet(on: bool) -> void:
-		if haircut == null: return
-		for hm in haircut.find_children("*", "MeshInstance3D", true, false):
+		if haircut != null: _trim_under_helmet(haircut, on)
+		if hair_f != null: _trim_under_helmet(hair_f, on)
+	func _trim_under_helmet(node: Node3D, on: bool) -> void:
+		for hm in node.find_children("*", "MeshInstance3D", true, false):
 			var mi3 := hm as MeshInstance3D
 			if not _hc_full.has(mi3): _hc_full[mi3] = mi3.mesh
 			if not on: mi3.mesh = _hc_full[mi3]; continue
@@ -1199,6 +1243,7 @@ class Worker extends Node3D:
 			mi3.mesh = am
 	func indoor() -> void:
 		helmet_shown = false
+		if hair_f != null: _trim_under_helmet(hair_f, false)
 		for m in helmet_mats:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
 		if cloth_mi != null: cloth_mi.set_instance_shader_parameter("wind_k", 0.0)      # в помещении ветра нет

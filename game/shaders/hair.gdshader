@@ -6,6 +6,9 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 global uniform float anim_time;   // время анимации (в пошаговой съёмке — ровный шаг)
 
 uniform vec3 hair_color : source_color = vec3(0.2, 0.14, 0.07);
+uniform sampler2D hair_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic;   // пряди MakeHuman: цвет и прозрачность
+uniform float use_tex = 0.0;
+uniform float tex_lum = 0.3;                // средняя яркость текстуры — цвет волос сотрудницы задаётся hair_color
 uniform float rough = 0.5;
 global uniform vec3 wind_vec;
 instance uniform vec3 sway = vec3(0.0);
@@ -78,6 +81,14 @@ void fragment() {
 	// лёгкая неоднородность цвета по длине прядей и затенение у корней (объём)
 	float root = smoothstep(0.12, -0.05, VERTEX.y);
 	ALBEDO = hair_color * (0.82 + 0.18 * root);
+	if (use_tex > 0.5) {                       // карточки прядей: рисунок волосков из текстуры, края — по прозрачности
+		vec4 t = texture(hair_tex, UV);
+		float l = dot(t.rgb, vec3(0.299, 0.587, 0.114));
+		ALBEDO = hair_color * clamp(l / max(tex_lum, 0.05), 0.35, 1.8) * (0.85 + 0.15 * root);
+		ALPHA = t.a;
+		ALPHA_SCISSOR_THRESHOLD = 0.4;
+		ALPHA_ANTIALIASING_EDGE = 0.3;
+	}
 	ROUGHNESS = rough;
 	SPECULAR = 0.32;
 	BACKLIGHT = hair_color * 0.12;                       // лёгкое просвечивание прядей на контровом свете
