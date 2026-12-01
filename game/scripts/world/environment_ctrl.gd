@@ -24,21 +24,22 @@ func _ready() -> void:
 	var sky := Sky.new(); sky.sky_material = sky_mat
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL; sky.radiance_size = Sky.RADIANCE_SIZE_128   # отражения неба обновляются постепенно
 	env.background_mode = Environment.BG_SKY; env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_sky_contribution = 0.8
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 0.85; env.tonemap_white = 6.0
-	env.ssao_enabled = true; env.ssao_radius = 2.0; env.ssao_intensity = 2.5; env.ssao_power = 1.5
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_sky_contribution = 1.0   # тени освещает небо — синеватые
+	# тональная кривая AgX: мягкий переход в светах без «выжженных» пятен, естественные цвета (как у плёнки и современных игр)
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.0; env.tonemap_white = 16.0
+	env.ssao_enabled = true; env.ssao_radius = 2.0; env.ssao_intensity = 1.8; env.ssao_power = 1.3
 	env.ssil_enabled = true; env.ssil_radius = 8.0; env.ssil_intensity = 0.6
-	env.glow_enabled = true; env.glow_intensity = 0.4; env.glow_bloom = 0.05; env.glow_hdr_threshold = 1.2
+	env.glow_enabled = true; env.glow_intensity = 0.4; env.glow_bloom = 0.02; env.glow_hdr_threshold = 1.2
 	env.fog_enabled = true; env.fog_light_color = Color(0.75, 0.8, 0.88); env.fog_density = 0.00045; env.fog_aerial_perspective = 0.6; env.fog_sky_affect = 0.25
 	env.volumetric_fog_enabled = false
 	# экранные отражения на глянце (лак кузовов, мокрый и обледенелый асфальт, полированный металл)
 	env.ssr_enabled = true; env.ssr_max_steps = 96; env.ssr_fade_in = 0.12; env.ssr_fade_out = 2.5; env.ssr_depth_tolerance = 0.25
-	env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.05
+	env.adjustment_enabled = false   # без искусственной насыщенности и контраста — цвет даёт свет
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 900.0; sun.directional_shadow_split_1 = 0.05; sun.directional_shadow_split_2 = 0.15; sun.directional_shadow_split_3 = 0.4
-	sun.shadow_blur = 1.5; sun.light_angular_distance = 0.8
+	sun.shadow_blur = 1.5; sun.light_angular_distance = 0.53   # видимый диаметр Солнца — тени с реальной полутенью
 	add_child(sun)
 	_make_precip()
 	set_weather("clear")
@@ -114,7 +115,7 @@ func _process(dt: float) -> void:
 	daylight = smoothstep(-0.12, 0.18, sun_dir.y)
 	var cloudy: float = {"clear": 0.0, "cloudy": 0.55, "rain": 0.8, "snow": 0.7, "blizzard": 0.95, "fog": 0.75}[weather]
 	sun.look_at_from_position(sun_dir * 100.0, Vector3.ZERO, Vector3.UP)
-	sun.light_energy = daylight * 2.0 * (1.0 - cloudy * 0.65) + 0.02
+	sun.light_energy = daylight * 3.2 * (1.0 - cloudy * 0.7) + 0.02   # ясный день: солнце в 5–8 раз ярче неба в тени
 	sun.light_color = Color.from_hsv(0.08, 0.35 * (1.0 - smoothstep(0.0, 0.4, sun_dir.y)) + 0.05, 1.0)
 	sun.shadow_enabled = daylight > 0.05
 	var top_c := Color.from_hsv(0.6, 0.6 * (1.0 - cloudy), 0.08 + 0.55 * daylight)
@@ -128,9 +129,9 @@ func _process(dt: float) -> void:
 	sky_mat.set_shader_parameter("cloud_dark", 1.0 if weather in ["rain", "snow", "blizzard"] else (0.4 if weather == "cloudy" else 0.0))
 	cloud_off += Vector2(wind_now.x, wind_now.z) * dt * 0.00035
 	sky_mat.set_shader_parameter("cloud_offset", cloud_off)
-	env.ambient_light_energy = 0.35 + daylight * 0.75
+	env.ambient_light_energy = 0.3 + daylight * (0.45 + cloudy * 0.35)   # в пасмурную погоду свет рассеянный — небо светлее, солнце слабее
 	env.fog_light_color = hor_c
-	var fog_d: float = {"clear": 0.00035, "cloudy": 0.0005, "rain": 0.0012, "snow": 0.0016, "blizzard": 0.006, "fog": 0.008}[weather]
+	var fog_d: float = {"clear": 0.0002, "cloudy": 0.0004, "rain": 0.0012, "snow": 0.0016, "blizzard": 0.006, "fog": 0.008}[weather]
 	env.fog_density = lerpf(env.fog_density, fog_d, minf(1.0, dt * 0.3))
 	# снежный покров
 	if weather == "snow" or weather == "blizzard": snow_cover = minf(1.0, snow_cover + sim_dt * 0.0006)
