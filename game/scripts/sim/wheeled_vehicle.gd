@@ -133,6 +133,12 @@ func _watchdog(dt: float) -> void:
 	_wd_t += dt
 	if _wd_t < 150.0: return
 	_wd_t = 0.0
+	if log_rescue:   # отладка (--jamlog): подробности — где стоит, куда едет, кто рядом, газ/тормоз
+		var near := []
+		for o in G.world.vehicles:
+			if o != self and is_instance_valid(o) and o.global_position.distance_to(global_position) < 25.0: near.append("%s %s %s · ждёт: %s · помеха: %s" % [o.get("number"), Vector3i(o.global_position), o.get("status_text"), o.get("wait_reason"), o.blocker.get("number") if o.get("blocker") != null and is_instance_valid(o.blocker) else "—"])
+		print("  ЗАСТРЯЛ ", G.format_time(), " №", number, " ", Vector3i(global_position), " курс ", int(rad_to_deg(atan2(fwd().x, fwd().z))), " | точка ", ri, "/", route.size(), " → ", Vector3i(route[mini(ri, route.size() - 1)].p),
+			" | скорость ", snappedf(speed(), 0.01), " газ ", snappedf(engine_force, 1.0), " тормоз ", snappedf(brake, 1.0), " руль ", snappedf(steering, 0.01), " задний ", reverse, " | причина: ", wait_reason, " | рядом: ", near)
 	var i := mini(ri + 1, route.size() - 1)
 	var q: Vector3 = route[i].p; var nx: Vector3 = route[mini(i + 1, route.size() - 1)].p
 	var hd := atan2(nx.x - q.x, nx.z - q.z) if nx.distance_to(q) > 1.0 else atan2(global_transform.basis.z.x, global_transform.basis.z.z)

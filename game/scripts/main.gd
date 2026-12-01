@@ -115,6 +115,7 @@ func _ready() -> void:
 	print("Мир построен за ", Time.get_ticks_msec() - t0, " мс")
 	env_ctrl = EnvironmentCtrl.new(); env_ctrl.name = "Environment"; add_child(env_ctrl)
 	if args.has("weather"): env_ctrl.set_weather(str(args.weather))      # отладка: погода для снимков (clear, cloudy, snow, blizzard, rain, fog)
+	if args.has("audiorec"): _audio_rec()   # отладка: запись звука игры в WAV (--audiorec=путь.wav --audiosec=N) для проверки громкости и спектра
 	if args.has("wind"): env_ctrl.wind = Vector3(0.94, 0, 0.34) * float(args.wind)   # отладка: сила ветра, м/с
 	fx = Effects.new(); fx.name = "Effects"; add_child(fx)
 	mining = Mining.new(); mining.name = "Mining"; add_child(mining); mining.setup()
@@ -158,6 +159,7 @@ func _ready() -> void:
 	if not sv.is_empty():   # развитие, износ, замечания ТБ — из сохранения
 		if sv.has("development"): development.call_deferred("from_dict", sv.development)
 		if sv.has("wear"): wear.call_deferred("from_dict", sv.wear)
+		if sv.has("components"): components.call_deferred("from_dict", sv.components)   # агрегаты, оборотный фонд, сторонний ремонт
 		if sv.has("safety") and safety.has_method("from_dict"): safety.from_dict(sv.safety)
 	if not sv.is_empty() and sv.has("mining"):   # добыча и вскрыша с начала работы (уровень предприятия, сводки) — из сохранения
 		var ms: Dictionary = sv.mining
@@ -317,6 +319,7 @@ func _ready() -> void:
 			if v.number == str(args.breakdown):
 				var f: Dictionary = FaultSystem.MAIN_FAULTS[0] if v.kind == "haul" else faults.applicable(v)[0]
 				faults.call_deferred("_breakdown", v, f, f.stages[f.stages.size() - 1])
+	if args.has("gfx"): hud.settings.gfx = clampi(int(args.gfx), 0, 2); hud._apply_settings()   # отладка: качество графики 0/1/2 без сохранения настроек
 	if args.has("shot"): _auto_shot()
 	elif args.has("menushot"): _menu_shot()
 
@@ -476,10 +479,9 @@ func _auto_shot() -> void:
 		var target: float = G.minutes + float(args.until_h) * 60.0
 		hud._set_speed(int(args.get("speed", "50")))
 		var shots_at: Array = Array(str(args.get("shotsat", "")).split(",", false))   # отладка: кадры по ходу прогона в заданные игровые часы (--shotsat=9.0,9.5)
-		if args.has("fastsim"): get_viewport().disable_3d = true; RenderingServer.render_loop_enabled = false   # отладка: между кадрами рендер остановлен — прогон идёт со скоростью симуляции
+		if args.has("fastsim"): get_viewport().disable_3d = true   # отладка: между кадрами 3D не рисуется — прогон быстрее
 		while G.minutes < target:
 			await get_tree().create_timer(1.0, true, false, true).timeout
-			if args.has("fastsim") and not RenderingServer.render_loop_enabled: RenderingServer.force_draw(false)   # раз в секунду — сброс накопленных команд рендера (иначе растёт память)
 			if not shots_at.is_empty() and G.hour_f() >= float(shots_at[0]) and args.shot != "none":
 				await _shot_now(str(args.shot).replace(".png", "_%s.png" % G.format_time().right(5).replace(":", "")))
 				shots_at.remove_at(0)
@@ -504,7 +506,7 @@ func _auto_shot() -> void:
 						var bl = v.get("blocking")
 						print("  НАБЛ ", G.format_time(), " №", v.number, " ", v.get("status_text"), " ", Vector3i(v.global_position), (" помеха: №%s %s" % [bl.number, bl.get("status_text")]) if bl != null and is_instance_valid(bl) else "")
 		hud._set_speed(1)
-		RenderingServer.render_loop_enabled = true; get_viewport().disable_3d = false
+		get_viewport().disable_3d = false
 		if args.has("saveexit"): G.save_game(); print("СОХРАНЕНО ", G.format_time(), " документов: ", G.docs.docs.size()); get_tree().quit(); return
 	var sim := float(args.get("sim", "0")) if not args.has("until_h") else 0.0
 	if sim > 0.0:
@@ -523,6 +525,10 @@ func _auto_shot() -> void:
 		for i in 6: await get_tree().process_frame
 	if args.has("doc"): hud._on_meta("doc:" + str(args.doc))
 	for i in int(args.get("wait", "20")): await get_tree().process_frame
+	if args.has("frametime"):   # отладка: среднее время кадра (сравнение уровней качества графики)
+		var t0 := Time.get_ticks_usec()
+		for i in 6: await get_tree().process_frame
+		print("ВРЕМЯ КАДРА ", snappedf((Time.get_ticks_usec() - t0) / 6000.0, 0.1), " мс (качество ", hud.settings.gfx, ")")
 	if args.shot != "none" and args.has("seq"):   # серия кадров (для анимации): --seq=N --seqdt=0.1 → <имя>_00.png …
 		var nseq := int(args.seq)
 		G.fixed_dt = 1.0 / float(args.get("seqfps", "24"))      # каждый кадр — ровно 1/24 с анимации (независимо от скорости рендера)
@@ -557,18 +563,32 @@ func ev_shot(tag: String, at: Vector3, yaw := 0.0) -> void:
 	if args.has("camfov"): rig.cam.fov = float(args.camfov)
 	await _shot_now(str(args.shot).replace(".png", "_%s%d.png" % [tag, n]), 3)
 
+## Запись звука мастер-шины: через --audiosec секунд реального времени файл сохраняется (звук не проверить на слух в облаке —
+## громкость, перегрузка и спектр источников проверяются по записи)
+func _audio_rec() -> void:
+	var rec := AudioEffectRecord.new(); rec.format = AudioStreamWAV.FORMAT_16_BITS
+	AudioServer.add_bus_effect(0, rec)
+	await get_tree().create_timer(float(args.get("audiodelay", "3")), true, false, true).timeout
+	rec.set_recording_active(true)
+	print("ЗВУК: запись началась ", G.format_time())
+	await get_tree().create_timer(float(args.get("audiosec", "20")), true, false, true).timeout
+	rec.set_recording_active(false)
+	var w := rec.get_recording()
+	if w: w.save_to_wav(str(args.audiorec)); print("ЗВУК: сохранено ", args.audiorec, " ", w.get_length(), " с")
+	else: print("ЗВУК: запись пуста")
+
 ## Кадр посреди прогона: пауза (скорость 1), полное разрешение, снимок, возврат маленького окна и прежней скорости
 func _shot_now(path: String, wait := -1) -> void:
 	hud._set_speed(1)
 	Engine.time_scale = 0.0001          # мгновение замирает: пока программный рендер рисует кадр, игровое время не уходит вперёд
 	var small := get_window().size
 	if args.has("nohud"): hud.visible = false
-	RenderingServer.render_loop_enabled = true; get_viewport().disable_3d = false
+	get_viewport().disable_3d = false
 	if args.has("shotres"):
 		var rs: PackedStringArray = str(args.shotres).split("x"); get_window().size = Vector2i(int(rs[0]), int(rs[1]))
 	for i in (wait if wait > 0 else int(args.get("wait", "20"))) + (2 if args.has("fastsim") else 0): await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(path); print("Кадр: ", path)
-	if args.has("fastsim"): get_viewport().disable_3d = true; RenderingServer.render_loop_enabled = false
+	if args.has("fastsim"): get_viewport().disable_3d = true
 	if args.has("shotres"): get_window().size = small
 	if args.has("nohud"): hud.visible = true
 	hud._set_speed(int(args.get("speed", "50")))

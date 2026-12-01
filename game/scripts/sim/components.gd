@@ -63,8 +63,15 @@ func _plan(v, c: Dictionary) -> void:
 		_deliver_new(v, c)
 	G.add_log("Главный механик", "№%s: запланирована замена агрегата «%s» (%s)" % [v.number, c.name, d.no], "warn")
 
+## Ожидание до игровой минуты m. Сроки этапов хранятся в данных агрегата — после загрузки сохранения процесс продолжается
+func _until(m: float) -> void:
+	var left := (m - G.minutes) * 60.0
+	if left > 0.0: await get_tree().create_timer(left, false).timeout
+
 func _deliver_new(v, c: Dictionary) -> void:
-	await get_tree().create_timer(3600.0 * 24.0 * 7.0 / quick, false).timeout   # поставка ~7 суток
+	if not c.has("deliver_due"): c["deliver_due"] = G.minutes + 7.0 * 1440.0 / quick   # поставка ~7 суток
+	await _until(float(c.deliver_due))
+	c.erase("deliver_due")
 	var a := {"name": c.base, "model": v.kind, "serial": "НОВ-%05d" % (_sn + randi() % 9000), "life_k": 1.0, "status": "Зарезервирован под №%s" % v.number, "hist": ["поставлен новым"]}
 	pool.append(a); c["reserved"] = a; c.stage = "Агрегат зарезервирован"
 
@@ -74,9 +81,16 @@ func _replace(v, c: Dictionary) -> void:
 	c.stage = "Замена агрегата"
 	var hours := clampf(c.mass / 120.0, 4.0, 36.0)   # трудоёмкость по массе, ч (расчётно)
 	v.fault = {"name": "Капремонт: замена — %s" % c.name, "engine_off": true}
+	if c.has("replace_due"): await _resume_replace(v, c, hours); return    # замена была начата до сохранения
 	var dv: Dictionary = G.docs.create("defect_list", {"unit": v.number, "fields": {"Агрегат": c.name, "Серийный №": c.serial, "Наработка": "%.0f мч" % c.h, "Заключение": "выработка ресурса, замена агрегата в сборе"}})
 	G.docs.sign(dv, G.staff.on_duty("Механик 2-й категории"), "Механик")
-	await get_tree().create_timer(hours * 3600.0 / quick, false).timeout
+	c["dv"] = dv.no; c["replace_due"] = G.minutes + hours * 60.0 / quick
+	await _resume_replace(v, c, hours)
+
+func _resume_replace(v, c: Dictionary, hours: float) -> void:
+	await _until(float(c.replace_due))
+	c.erase("replace_due")
+	var dv := {"no": str(c.get("dv", ""))}
 	var new_a: Dictionary = c.reserved
 	var old := {"name": c.base, "model": v.kind, "serial": c.serial, "life_k": 0.0, "status": "Ожидает отправки в ремонт", "hist": c.hist.duplicate() + ["снят с №%s при %.0f мч" % [v.number, c.h]], "mass": c.mass, "price": c.price}
 	pool.erase(new_a); pool.append(old)
@@ -92,8 +106,21 @@ func _replace(v, c: Dictionary) -> void:
 	_send_out(old, v.number)
 
 ## Отправка снятого агрегата в сторонний ремонт: транспорт, акт передачи, этапы ремонта, возврат
+const OUT_STAGES := [["Принят исполнителем", 2.0], ["Дефектовка", 3.0], ["Ремонт", 10.0], ["Испытания", 2.0], ["Отгружен", 2.0]]
 func _send_out(a: Dictionary, from_unit: String) -> void:
-	await get_tree().create_timer(3600.0 * 12.0 / quick, false).timeout
+	if not a.has("out_stage"): a["out_stage"] = -1; a["out_from"] = from_unit; a["out_due"] = G.minutes + 12.0 * 60.0 / quick
+	if int(a.out_stage) < 0:
+		await _until(float(a.out_due))
+		_out_act(a, from_unit)
+		a.out_stage = 0; a.out_due = G.minutes + 1440.0 * float(OUT_STAGES[0][1]) / quick
+	while int(a.out_stage) < OUT_STAGES.size():
+		await _until(float(a.out_due))
+		a.status = "Сторонний ремонт: " + str(OUT_STAGES[int(a.out_stage)][0])
+		a.out_stage = int(a.out_stage) + 1
+		if int(a.out_stage) < OUT_STAGES.size(): a.out_due = G.minutes + 1440.0 * float(OUT_STAGES[int(a.out_stage)][1]) / quick
+	_out_accept(a)
+
+func _out_act(a: Dictionary, from_unit: String) -> void:
 	var tr := "бортовой автомобиль" if a.mass < 800 else ("автомобиль с КМУ" if a.mass < 2500 else "трал")
 	var work := {"Двигатель": "разборка, дефектовка, расточка/шлифовка по результатам, замена поршневой группы и вкладышей по дефектовке, сборка, обкатка на стенде",
 		"Гидромеханическая": "разборка, дефектовка фрикционов и шестерён, замена изношенных деталей по дефектовке, стендовые испытания",
@@ -104,17 +131,19 @@ func _send_out(a: Dictionary, from_unit: String) -> void:
 		"Причина демонтажа": "выработка ресурса", "Организация-исполнитель": "сервисный центр (подрядчик, условно)", "Транспорт": tr, "Комплектность": "агрегат в сборе, без навесного оборудования",
 		"Перечень работ (ТЗ)": w, "Фото": "прилагаются при отправке"}})
 	G.docs.sign(act, G.staff.on_duty("Старший механик"), "Сдал"); G.docs.sign(act, G.staff.by_position("Начальник отдела снабжения", "day"), "Оформил отправку")
-	a.status = "Отправлен в ремонт"; outside.append(a)
+	a.status = "Отправлен в ремонт"; a["out_act"] = act.no
+	if not (a in outside): outside.append(a)
 	G.add_money("parts", -float(a.get("price", 5000000.0)) * 0.01, "Транспорт агрегата в ремонт (%s)" % tr)
-	for st in [["Принят исполнителем", 2.0], ["Дефектовка", 3.0], ["Ремонт", 10.0], ["Испытания", 2.0], ["Отгружен", 2.0]]:
-		await get_tree().create_timer(3600.0 * 24.0 * st[1] / quick, false).timeout
-		a.status = "Сторонний ремонт: " + st[0]
+
+func _out_accept(a: Dictionary) -> void:
+	var act := {"no": str(a.get("out_act", ""))}
 	var cost := float(a.get("price", 5000000.0)) * 0.42
 	G.add_money("parts", -cost, "Ремонт агрегата %s (%s)" % [a.name, a.serial])
 	var acc: Dictionary = G.docs.create("component_accept_act", {"links": [act.no], "fields": {"Агрегат": a.name, "Серийный №": a.serial, "Стоимость ремонта": "%s (условно, 42 %% цены нового)" % G.fmt_money(cost),
 		"Входной контроль": "комплектность, отсутствие течей, протокол стендовых испытаний — в норме", "Остаточный ресурс": "75 % от нового (расчётно)"}})
 	G.docs.sign(acc, G.staff.on_duty("Старший механик"), "Принял"); G.docs.sign(acc, G.staff.by_position("Главный механик", "day"), "Утвердил")
 	outside.erase(a); a.status = "Восстановлен"; a.life_k = 0.75; a.hist.append("%s: возвращён из ремонта (%s)" % [G.format_time(), acc.no])
+	for k in ["out_stage", "out_due", "out_from", "out_act"]: a.erase(k)
 	G.add_log("Снабжение", "Агрегат «%s» (%s) вернулся из ремонта — в оборотном фонде" % [a.name, a.serial], "good")
 
 func render() -> String:
@@ -140,5 +169,38 @@ func force(number: String) -> void:
 
 func to_dict() -> Dictionary:
 	var u := {}
-	for n in units: u[n] = units[n].list.map(func(c): return {"name": c.name, "serial": c.serial, "h": c.h, "stage": c.stage})
-	return {"units": u, "pool": pool.map(func(p): return {"name": p.name, "serial": p.serial, "status": p.status}), "outside": outside.size()}
+	for n in units:
+		u[n] = units[n].list.map(func(c):
+			var d: Dictionary = c.duplicate(true)
+			if c.has("reserved"): d["reserved"] = str(c.reserved.serial)      # зарезервированный агрегат — по серийному номеру
+			return d)
+	return {"units": u, "pool": pool.duplicate(true), "outside": outside.map(func(a): return str(a.serial)), "sn": _sn}
+
+## Восстановление из сохранения: наработка и этапы агрегатов, оборотный фонд, сторонний ремонт; начатые поставки,
+## замены и ремонты продолжаются со своими сроками (недели игрового времени переживают выход из игры)
+func from_dict(d: Dictionary) -> void:
+	var full: bool = d.get("pool") is Array and not (d.pool as Array).is_empty() and d.pool[0] is Dictionary and (d.pool[0] as Dictionary).has("life_k")
+	if full: pool = (d.pool as Array).duplicate(true)
+	var by_sn := {}
+	for p in pool: by_sn[str(p.serial)] = p
+	if full:
+		outside = []
+		for sn in d.get("outside", []): if by_sn.has(str(sn)): outside.append(by_sn[str(sn)])
+	_sn = int(d.get("sn", _sn))
+	var su: Dictionary = d.get("units", {})
+	for n in su:
+		if not units.has(n): continue
+		for sc in su[n]:
+			if not (sc is Dictionary) or not sc.has("name"): continue
+			for c in units[n].list:
+				if c.name != sc.name: continue
+				for k in sc: if k != "reserved": c[k] = sc[k]
+				if sc.has("reserved") and by_sn.has(str(sc.reserved)): c["reserved"] = by_sn[str(sc.reserved)]
+		if is_instance_valid(units[n].v): units[n].last_h = units[n].v.engine_hours
+	for n in units:
+		var v = units[n].v
+		if not is_instance_valid(v): continue
+		for c in units[n].list:
+			if c.has("deliver_due"): _deliver_new(v, c)
+			elif c.has("replace_due") and c.has("reserved"): _replace(v, c)
+	for p in pool: if p.has("out_stage"): _send_out(p, str(p.get("out_from", "")))

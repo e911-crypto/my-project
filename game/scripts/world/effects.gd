@@ -44,13 +44,16 @@ static func _soft_tex() -> Texture2D:
 const FLAGS := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY
 
 func dust(p: Vector3, count := 10, spread := 1.0) -> void:
+	if not RenderingServer.render_loop_enabled: return   # кадры не рисуются (быстрый отладочный прогон) — частицы копились бы в памяти
 	count = int(ceil(count * (1.0 - wet * 0.8)))
 	for i in count:
 		var o := Vector3(randf_range(-2, 2), randf() * 1.5, randf_range(-2, 2)) * spread
 		dust_p.emit_particle(Transform3D(Basis(), p + o), Vector3(randf_range(-1, 1) * spread, 0.6 + randf() * 1.2, randf_range(-1, 1) * spread), Color.WHITE, Color.WHITE, FLAGS)
 
 func exhaust(p: Vector3, density := 1.0, col := Color(0.25, 0.25, 0.27)) -> void:
+	if not RenderingServer.render_loop_enabled: return   # кадры не рисуются (быстрый отладочный прогон) — частицы копились бы в памяти
 	smoke_p.emit_particle(Transform3D(Basis(), p), Vector3(randf_range(-0.2, 0.2), 1.8, randf_range(-0.2, 0.2)), Color(col.r, col.g, col.b, density), Color.WHITE, FLAGS | GPUParticles3D.EMIT_FLAG_COLOR)
 
 func spark(p: Vector3) -> void:
+	if not RenderingServer.render_loop_enabled: return   # кадры не рисуются (быстрый отладочный прогон) — частицы копились бы в памяти
 	for i in 3: spark_p.emit_particle(Transform3D(Basis(), p), Vector3(randf_range(-3, 3), randf() * 3.0, randf_range(-3, 3)), Color.WHITE, Color.WHITE, FLAGS)
