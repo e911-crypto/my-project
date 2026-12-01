@@ -183,6 +183,7 @@ func _ready() -> void:
 			vv.append(terrain.height_at(float(q[i - 1]), float(q[i + 1])) + float(t.substr(1)) if t.begins_with("g") else float(t))
 		rig.set_process(false); rig.set_physics_process(false)
 		rig.cam.global_position = Vector3(vv[0], vv[1], vv[2]); rig.cam.look_at(Vector3(vv[3], vv[4], vv[5]), Vector3.UP); rig.cam.near = 0.02
+		if args.has("camfov"): rig.cam.fov = float(args.camfov)          # отладка: угол обзора (портрет — 20–25°, как объектив 85 мм)
 	if args.has("fp"):   # отладка: вид от первого лица в точке x,z (курс и наклон взгляда в градусах)
 		var fq: PackedStringArray = str(args.fp).split(",")
 		toggle_fp(Vector3(float(fq[0]), 0, float(fq[1])), deg_to_rad(float(fq[2])) if fq.size() > 2 else 0.0)

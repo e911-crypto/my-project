@@ -27,7 +27,7 @@ PEOPLE = {
     "opperman":    {"hair": "receding",     "hc": (0.3, 0.24, 0.18),    "cloth": (0.03, 0.16, 0.12),   "fem": False, "neck": 1.0,  "gain": 1.0, "outfit": "itr"},
     "rasskazov":   {"hair": "side_combed",  "hc": (0.27, 0.21, 0.15),   "cloth": (0.05, 0.07, 0.2),    "fem": False, "neck": 1.05, "gain": 1.0, "tint": (1.07, 1.0, 0.93), "outfit": "workwear"},
     "vokhtomin":   {"hair": "buzz",         "hc": (0.17, 0.13, 0.1),    "cloth": (0.03, 0.16, 0.12), "fem": False, "neck": 1.12, "gain": 1.0, "outfit": "itr"},
-    "zhakhina":    {"hair": "bob",          "hc": (0.16, 0.1, 0.07),    "cloth": (0.03, 0.16, 0.12),    "fem": True,  "neck_len": 0.4, "neck": 0.95, "gain": 1.08, "face_k": 0.87, "outfit": "itr", "volume": 2.0},
+    "zhakhina":    {"mouth_sym": True, "hair": "bob",          "hc": (0.16, 0.1, 0.07),    "cloth": (0.03, 0.16, 0.12),    "fem": True,  "neck_len": 0.4, "neck": 0.95, "gain": 1.08, "face_k": 0.87, "outfit": "itr", "volume": 2.0},
     "ivanova":     {"hair": "long_wavy",    "hc": (0.52, 0.43, 0.3),    "cloth": (0.03, 0.16, 0.12), "fem": True,  "neck": 0.95, "gain": 1.0, "outfit": "itr"},
     "dosbergenov": {"hair": "crew",         "hc": (0.03, 0.03, 0.035),  "cloth": (0.03, 0.16, 0.12),    "fem": False, "neck": 0.92, "gain": 1.0, "lum": 150.0, "outfit": "itr"},
     "chepeleva":   {"hair": "long_wavy",    "hc": (0.17, 0.1, 0.07),    "cloth": (0.09, 0.09, 0.12),   "fem": True,  "neck": 0.9,  "gain": 1.0},
@@ -54,6 +54,28 @@ def link(me, name, mats, smooth_shade=True):
     o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
 
 # ------------------------------------------------------------------ лицо по фотографии
+def mouth_symmetry(P):
+    """Ровный рот: левая и правая половины губ и кожи вокруг рта усредняются зеркально относительно средней линии лица
+    (уголки — на одной высоте, линия губ без перекоса); рисунок губ на фото следует за точками. За ~3–4 см от рта поправка
+    плавно сходит на нет — остальное лицо не меняется."""
+    X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+    mid = float(np.mean(X[[0, 13, 14, 17, 164, 2]]))                   # средняя линия: губы, носогубная складка, основание носа
+    zc = (Z[13] + Z[14]) / 2.0
+    r = np.sqrt((X - mid) ** 2 + (Z - zc) ** 2)
+    t = np.clip((r - 0.028) / 0.014, 0.0, 1.0); w = 1.0 - t * t * (3.0 - 2.0 * t)
+    Q = P.copy(); n = min(468, len(P))
+    for i in range(n):
+        if w[i] <= 0.0: continue
+        mi = np.array([2.0 * mid - X[i], Y[i], Z[i]])                   # зеркальное отражение точки
+        d = np.linalg.norm(P[:n] - mi, axis=1); j = int(np.argmin(d))
+        if d[j] > 0.006: continue                                       # нет пары — точка не трогается
+        if j == i: tgt = np.array([mid, Y[i], Z[i]])
+        else:
+            ax = (abs(X[i] - mid) + abs(X[j] - mid)) / 2.0
+            tgt = np.array([mid + np.sign(X[i] - mid) * ax, (Y[i] + Y[j]) / 2.0, (Z[i] + Z[j]) / 2.0])
+        Q[i] = P[i] + w[i] * (tgt - P[i])
+    return Q
+
 def lip_depth_fix(P, dmax=0.0095, wc=0.3, up=0.010, lo=0.030):
     """Губы по анатомии. MediaPipe по одному фото сильно преувеличивает выступ губ: ≈20 мм вперёд от уголков рта вместо
     10–14 мм у живого лица, а подбородок оказывается на 12–15 мм позади нижней губы (норма 0–5) — профиль «уточкой»,
@@ -94,6 +116,7 @@ class Face:
         q = (q - mid) * s * p.get("face_k", 1.0)             # face_k — подгонка размера лица к голове
         self.P = np.stack([q[:, 0], -q[:, 2] - 0.072, q[:, 1]], axis=1)     # Blender: X, Y (−к зрителю), Z; зрачки на Y = −0.072
         if "--lipfix" in sys.argv: self.P = lip_depth_fix(self.P)     # губы по анатомии — по ключу (по умолчанию как раньше)
+        if p.get("mouth_sym"): self.P = mouth_symmetry(self.P)        # ровный рот (по просьбе заказчика)
         # текстура: вырезка лица из фотографии с запасом, коррекция яркости
         x0, x1 = lm[:468, 0].min(), lm[:468, 0].max(); y0, y1 = lm[:468, 1].min(), lm[:468, 1].max()
         mx, my = (x1 - x0) * 0.2, (y1 - y0) * 0.2
