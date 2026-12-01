@@ -315,6 +315,15 @@ class Worker extends Node3D:
 		if p.get("female", false): return "casual1"
 		return ["casual1", "casual2"][abs(hash(str(p.get("name", "")))) % 2]
 	const HAIR_SH := preload("res://shaders/hair.gdshader")
+	const HAIR_FRINGE_SH := preload("res://shaders/hair_fringe.gdshader")
+	## Второй проход для причёсок из карточек прядей: мягкие полупрозрачные кончики (те же параметры, что у основного материала)
+	static func _hair_fringe(hsm: ShaderMaterial) -> void:
+		if G.world != null and G.world.args.has("nofringe"): return       # отладка: без второго прохода
+		var fm := ShaderMaterial.new(); fm.shader = HAIR_FRINGE_SH
+		for nm in ["hair_color", "hair_tex", "use_tex", "amp", "tex_lum", "rough"]:
+			var v = hsm.get_shader_parameter(nm)
+			if v != null: fm.set_shader_parameter(nm, v)
+		hsm.next_pass = fm
 	var cloth_mi: MeshInstance3D = null
 	var hair_mi: Array = []
 	static var _cloth_cache := {}
@@ -498,6 +507,78 @@ class Worker extends Node3D:
 	## Кожа тела (кисти, а в повседневной одежде — шея и руки) в тон кожи модели головы по фото: иначе на шее под головой
 	## видна полоса другого оттенка. Подгонка по яркости и наполовину по оттенку (без «посинения» кожи).
 	var skin_mats: Array = []
+	## Лицо уровня современных игр: сведения о коже и глазах по фото (tools/heads/skin_mask.py — маска кожи, тон,
+	## цвет радужки; файлы лежат рядом с фото и в git не попадают)
+	const FACE_SH := preload("res://shaders/face_skin.gdshader")
+	static var _pores_tex: Texture2D = null
+	static func _face_info(hid: String) -> Dictionary:
+		var out := {}
+		var jp := "res://assets/heads/%s_skin.json" % hid
+		if hid == "" or not FileAccess.file_exists(jp): return out
+		var js = JSON.parse_string(FileAccess.get_file_as_string(jp))
+		if not (js is Dictionary): return out
+		if js.has("tone_srgb"): var ts: Array = js.tone_srgb; out["tone"] = Color(ts[0], ts[1], ts[2])
+		if js.has("iris_srgb"): var ir: Array = js.iris_srgb; out["iris"] = Color(ir[0], ir[1], ir[2])
+		var mp := "res://assets/heads/%s_mask.png" % hid
+		if ResourceLoader.exists(mp): out["mask"] = load(mp)
+		var ph := _photo_tex(hid)
+		if ph != null: out["photo"] = ph
+		return out
+	## Фото лица без потерь: исходный JPEG/PNG загружается напрямую (импорт движка сжимает текстуру с потерями),
+	## мелкие снимки (<800 px) увеличиваются вдвое фильтром Ланцоша; мип-уровни — свои. Кэш на голову.
+	static var _photo_cache := {}
+	static func _photo_tex(hid: String) -> Texture2D:
+		if _photo_cache.has(hid): return _photo_cache[hid]
+		var tex: Texture2D = null
+		for ext in ["jpg", "png"]:
+			var pth := ProjectSettings.globalize_path("res://assets/heads/%s_%s_photo.%s" % [hid, hid, ext])
+			if not FileAccess.file_exists(pth): continue
+			var img := Image.load_from_file(pth)
+			if img == null or img.is_empty(): continue
+			img.convert(Image.FORMAT_RGBA8)
+			if img.get_width() < 800: img.resize(img.get_width() * 2, img.get_height() * 2, Image.INTERPOLATE_LANCZOS)
+			img.generate_mipmaps()
+			tex = ImageTexture.create_from_image(img); break
+		_photo_cache[hid] = tex
+		return tex
+	func _skin_tone_from_face(hd: Node3D, info: Dictionary) -> void:
+		if not info.has("tone"): return
+		for mi in hd.find_children("*", "MeshInstance3D", true, false):
+			for si in (mi as MeshInstance3D).mesh.get_surface_count():
+				var sm := (mi as MeshInstance3D).mesh.surface_get_material(si)
+				if sm is StandardMaterial3D and String(sm.resource_name) == "skin" and (sm as StandardMaterial3D).albedo_texture == null:
+					(sm as StandardMaterial3D).albedo_color = info.tone
+					(sm as StandardMaterial3D).subsurf_scatter_enabled = true; (sm as StandardMaterial3D).subsurf_scatter_strength = 0.3; (sm as StandardMaterial3D).subsurf_scatter_skin_mode = true
+					(sm as StandardMaterial3D).roughness = 0.78; (sm as StandardMaterial3D).metallic_specular = 0.2; (sm as StandardMaterial3D).subsurf_scatter_strength = 0.12
+	static func _node_chain(n: Node, root: Node) -> Transform3D:
+		var t := Transform3D.IDENTITY
+		while n != null and n != root:
+			if n is Node3D: t = (n as Node3D).transform * t
+			n = n.get_parent()
+		return t
+	static func _face_mat(photo: Texture2D, info: Dictionary) -> ShaderMaterial:
+		if _pores_tex == null: _pores_tex = load("res://assets/textures/skin_pores_n.png")
+		var fs := ShaderMaterial.new(); fs.shader = FACE_SH
+		fs.set_shader_parameter("photo", photo); fs.set_shader_parameter("mask", info.mask); fs.set_shader_parameter("tone", info.get("tone", Color(0.84, 0.67, 0.55)))
+		fs.set_shader_parameter("pores", _pores_tex)
+		return fs
+	## Глаз: влажная роговица (лак — чёткий блик от неба и солнца), белок не чисто-белый, радужка — цвет по фото,
+	## тёмный лимбальный ободок по краю радужки (глаз выглядит живым, радужка — крупнее)
+	const EYE_SH := preload("res://shaders/eye.gdshader")
+	static func _eye_mat(src: StandardMaterial3D, info: Dictionary) -> ShaderMaterial:
+		var m := ShaderMaterial.new(); m.shader = EYE_SH
+		var nm := String(src.resource_name); var col: Color = src.albedo_color
+		var rough := 0.25; var ck := 1.0
+		if nm.begins_with("eye_white"): col = col * Color(1.0, 0.97, 0.95); rough = 0.2; ck = 0.35
+		elif nm.begins_with("iris"):
+			rough = 0.28
+			if info.has("iris"): col = info.iris
+		elif nm.begins_with("limbus"):
+			rough = 0.3
+			if info.has("iris"): col = (info.iris as Color) * 0.42
+		elif nm.begins_with("pupil"): rough = 0.1; col = Color(0.008, 0.008, 0.008)
+		m.set_shader_parameter("color", col); m.set_shader_parameter("rough", rough); m.set_shader_parameter("catch_k", ck)
+		return m
 	func _match_body_skin(hd: Node3D) -> void:
 		var hs := Color(-1, 0, 0)
 		for mi in hd.find_children("*", "MeshInstance3D", true, false):
@@ -617,12 +698,15 @@ class Worker extends Node3D:
 						m.subsurf_scatter_enabled = true; m.subsurf_scatter_strength = 0.22; m.subsurf_scatter_skin_mode = true   # кожа пропускает свет: живой оттенок кистей
 						skin_mats.append(m)
 					"m_helmet":
-						m.albedo_color = (Color(0.95, 0.95, 0.95) if kind == "itr" else Color(0.98, 0.45, 0.05)); m.cull_mode = BaseMaterial3D.CULL_DISABLED
+						m.albedo_color = (Color(0.95, 0.95, 0.95) if kind == "itr" else Color(0.98, 0.45, 0.05)); m.cull_mode = BaseMaterial3D.CULL_BACK
 						m.roughness = 0.28; m.metallic_specular = 0.5; m.clearcoat_enabled = true; m.clearcoat = 0.6; m.clearcoat_roughness = 0.2   # глянцевый ударопрочный пластик
 						helmet_mats.append(m)
 						if not helmet_on: m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
 						else: helmet_shown = true
 					"m_lace": helmet_mats.append(m)      # ремешок каски (и шнурки) — в помещении скрывается вместе с каской
+					"m_helmet_in":                       # внутренняя стенка каски — тёмная матовая
+						m.albedo_color = Color(0.07, 0.07, 0.075); m.roughness = 0.85; helmet_mats.append(m)
+						if not helmet_on: m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
 				if nm in ["m_main", "m_zone", "m_yoke", "m_reflect"] and mi.mesh.get_blend_shape_count() >= 0:
 					mi.set_surface_override_material(sidx, _cloth_mat(m.albedo_color, nm == "m_reflect"))
 					mi.set_instance_shader_parameter("dirt", _dirt_k(p))
@@ -637,13 +721,32 @@ class Worker extends Node3D:
 			var hd: Node3D = head_scene.instantiate(); skel.add_child(hd); head_node = hd
 			for nk: MeshInstance3D in hd.find_children("neck*", "MeshInstance3D", true, false): nk.scale = Vector3(0.8, 1.0, 0.8)   # шея под воротником, сзади не выступает
 			_trim_neck(hd, -0.10 if str(p.get("outfit", "")) != "" else -0.15)   # в повседневной одежде шею ниже показывает тело
+			var finfo := _face_info(Staff.head_id(p))
+			for mo: MeshInstance3D in hd.find_children("mouth_in*", "MeshInstance3D", true, false):
+				for si in mo.mesh.get_surface_count():                       # зубы в тени рта: в щели сомкнутых губ не белеют
+					var tm := mo.mesh.surface_get_material(si)
+					if tm is StandardMaterial3D and String(tm.resource_name) == "teeth":
+						var tm2: StandardMaterial3D = (tm as StandardMaterial3D).duplicate(); tm2.albedo_color = (tm as StandardMaterial3D).albedo_color * 0.55; tm2.roughness = 0.45
+						mo.set_surface_override_material(si, tm2)
+			_skin_tone_from_face(hd, finfo)                                  # уши, шея, затылок — в тон кожи лица на фото
 			_match_body_skin(hd)
 			var npc_hair: bool = Staff.head_id(p).begins_with("npc_") and (p.get("hair", Color(0.15, 0.1, 0.07)) as Color) != Color(0.15, 0.1, 0.07)
 			for hm_: MeshInstance3D in hd.find_children("*", "MeshInstance3D", true, false):    # кожа лица: анизотропная фильтрация — чёткая текстура под острым углом и вблизи
 				hm_.visibility_range_end = 90.0; hm_.visibility_range_end_margin = 10.0      # дальше 90 м голова занимает несколько точек экрана — не рисуется (каска остаётся на теле)
 				for si in hm_.mesh.get_surface_count():
 					var sm_: Material = hm_.mesh.surface_get_material(si)
-					if sm_ is StandardMaterial3D and (sm_ as StandardMaterial3D).albedo_texture != null:
+					if sm_ is StandardMaterial3D and String(sm_.resource_name) == "face" and finfo.has("mask") and (sm_ as StandardMaterial3D).albedo_texture != null:
+						var fmat := _face_mat(finfo.get("photo", (sm_ as StandardMaterial3D).albedo_texture), finfo)   # кожа лица: маска, резкость, рот
+						hm_.set_surface_override_material(si, fmat)
+					elif sm_ is StandardMaterial3D and String(sm_.resource_name) == "lashes":      # ресницы: пряди с прозрачностью, без просвечивания кожи
+						var lm: StandardMaterial3D = (sm_ as StandardMaterial3D).duplicate()
+						lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; lm.alpha_scissor_threshold = 0.3; lm.cull_mode = BaseMaterial3D.CULL_DISABLED
+						lm.albedo_color = Color(0.55, 0.5, 0.48) if finfo.has("tone") else Color(0.7, 0.65, 0.6); lm.roughness = 0.55; lm.subsurf_scatter_enabled = false
+						lm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+						hm_.set_surface_override_material(si, lm)
+					elif sm_ is StandardMaterial3D and String(hm_.name).begins_with("eye_"):
+						hm_.set_surface_override_material(si, _eye_mat(sm_ as StandardMaterial3D, finfo))                  # влажный глаз, цвет радужки по фото
+					elif sm_ is StandardMaterial3D and (sm_ as StandardMaterial3D).albedo_texture != null:
 						var fm: StandardMaterial3D = (sm_ as StandardMaterial3D).duplicate(); fm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 						if not String(hm_.name).begins_with("eye") and not String(sm_.resource_name).begins_with("hair"):   # кожа лица: подповерхностное рассеивание
 							fm.subsurf_scatter_enabled = true; fm.subsurf_scatter_strength = 0.3; fm.subsurf_scatter_skin_mode = true
@@ -826,8 +929,9 @@ class Worker extends Node3D:
 			var hipj: Vector3 = skel.get_bone_global_pose(bi["thigh." + sd]).origin
 			var hv: Vector3 = skel.global_transform * hipj
 			var foot_v: Vector3 = _frame().affine_inverse() * hv
-			foot_v = Vector3(foot_v.x + sg * 0.04, float(seat.floor) + 0.085, float(seat.pedal_z))
-			var Dsh := _ik2("thigh." + sd, "shin." + sd, "foot." + sd, _veh_to_skel(foot_v), Vector3(sg * 0.15, 0.6, 1.0))
+			var fem_s: bool = tbl and bool(person.get("female", false))          # за столом женщины сидят, сведя колени и стопы
+			foot_v = Vector3(foot_v.x * 0.55 + sg * 0.015 if fem_s else foot_v.x + sg * 0.04, float(seat.floor) + 0.085, float(seat.pedal_z) - (0.03 if fem_s else 0.0))
+			var Dsh := _ik2("thigh." + sd, "shin." + sd, "foot." + sd, _veh_to_skel(foot_v), Vector3(sg * (0.02 if fem_s else 0.15), 0.6, 1.0))
 			_wr("foot." + sd, Dsh.inverse() * _e(-0.15))                        # стопа на полу, носок чуть приподнят к педали
 			if tbl:
 				_table_arm(sd, sg, dt); continue
@@ -1081,6 +1185,7 @@ class Worker extends Node3D:
 			var pi0: int = bi["pelvis"]
 			skel.set_bone_pose_position(pi0, skel.get_bone_rest(pi0).origin + pelvis_off)
 			_blend_pose(dt, "walk"); _tr_feet(); _foot_ik(dt, true); _breath(dt)
+			if G.world != null and G.world.args.has("postdbg"): _post_dbg("ходьба")
 			if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 			_dyn(dt)
 			if carry != null:
@@ -1102,13 +1207,16 @@ class Worker extends Node3D:
 				var bn2: String = ib[bk]
 				if bn2 == "head" or bn2 == "neck" or bn2.begins_with("upperarm") or bn2.begins_with("forearm") or bn2.begins_with("hand"): continue
 				_wr(bn2, Basis((ifr[j0][bk] as Quaternion).slerp(ifr[j1][bk] as Quaternion, iu)))
+			# осанка: клип стойки (CMU 111 — беременная женщина) отклоняет корпус назад на 8–9° (у женщин верх груди — ещё сильнее);
+			# выпрямляем до естественной вертикали, как на ходу (−4…−6°)
+			_add_rot("spine", _e(0.04)); _add_rot("chest", _e(0.05 + (0.05 if fem else 0.0)))
 			var gst := _gest_arms(dt, false, _listening(dt))                     # слушает собеседника: руки в своей манере, кивки
 			for i3 in 2:                                                       # руки расслаблены вдоль тела (в клипе — «руки в боки»)
 				if gst: break
 				var sd3 := "L" if i3 == 0 else "R"; var sg3 := 1.0 if i3 == 0 else -1.0
 				_wr("hand." + sd3, _e(-0.05, 0.0, sg3 * 0.06))
 				_arm_side(sd3, float(g.slouch) * 0.35 + sin(t + i3) * 0.02, float(g.arms_out) - 0.07, -0.1 - float(g.elbow) * 0.6, dt)
-				_fingers_to(sd3, 0.30 + 0.03 * sin(t * 0.5 + i3), dt)
+				_fingers_to(sd3, (0.24 if fem else 0.30) + 0.03 * sin(t * 0.5 + i3), dt)
 			var lki := _head_look(dt)
 			lki = lki.lerp(_g_look, minf(1.0, _g_look.length() * 3.0))
 			_wr("neck", _e((float(g.head_pitch)) * 0.3, lki.x * 0.35, 0.0)); _wr("head", _e(float(g.head_pitch) * 0.7 + lki.y + _nod_v, lki.x * 0.65, _g_roll))
@@ -1119,6 +1227,7 @@ class Worker extends Node3D:
 			skel.set_bone_pose_position(pi5, skel.get_bone_rest(pi5).origin + po)
 			_tool(false)
 			_blend_pose(dt, "idle"); _tr_feet(); _turn_steps(dt); _foot_ik(dt, false); _breath(dt)
+			if G.world != null and G.world.args.has("postdbg"): _post_dbg("стойка")
 			if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 			_dyn(dt)
 			_face_anim(dt)
@@ -1159,7 +1268,7 @@ class Worker extends Node3D:
 				else:
 					_wr("hand." + sd2, _e(-0.05, 0.0, sgx2 * 0.06))
 					_arm_side(sd2, float(g.slouch) * 0.35 + sin(t + i) * 0.02, float(g.arms_out) - 0.07, -0.1 - float(g.elbow) * 0.6, dt)
-					_fingers_to(sd2, 0.30 + 0.03 * sin(t * 0.5 + i), dt)   # в покое пальцы естественно согнуты
+					_fingers_to(sd2, (0.24 if fem else 0.30) + 0.03 * sin(t * 0.5 + i), dt)   # в покое пальцы естественно согнуты (у женщин свободнее)
 			chest_z = float(g.sh_tilt) + sin(t * 0.4) * 0.012 + 0.012 * float(g.stance)
 			pelvis_off = Vector3(0.012 * float(g.stance), sin(t) * 0.005, 0.0)
 			hy = sin(t * 0.3) * 0.06
@@ -1243,10 +1352,11 @@ class Worker extends Node3D:
 		var dA := angle_difference(rotation.y, _yaw_goal)
 		var m := smoothstep(0.04, 0.25, absf(dA))
 		if m <= 0.0: return
-		_ts_ph += dt * 2.6                                                   # шагов в секунду
+		var fem_ts: bool = person.get("female", false)
+		_ts_ph += dt * (3.0 if fem_ts else 2.6)                              # шагов в секунду (у женщин мельче и чаще)
 		var stepn := int(_ts_ph); var fr := _ts_ph - float(stepn)
 		var sd := "L" if ((stepn % 2 == 0) == (dA > 0.0)) else "R"           # поворот влево — первой шагает левая нога
-		var h := sin(PI * fr) * m
+		var h := sin(PI * fr) * m * (0.8 if fem_ts else 1.0)
 		_add_rot("thigh." + sd, _e(-0.28 * h, signf(dA) * 0.22 * h, 0.0))
 		_add_rot("shin." + sd, _e(0.56 * h))
 		_add_rot("foot." + sd, _e(-0.22 * h))
@@ -1365,7 +1475,7 @@ class Worker extends Node3D:
 	func _vapor(exhale: bool) -> void:
 		var env = G.world.get("env_ctrl") if G.world != null else null
 		var cam := get_viewport().get_camera_3d()
-		var on: bool = env != null and float(env.temp) < 5.0 and not is_indoor and is_visible_in_tree() and cam != null \
+		var on: bool = env != null and float(env.temp) < 5.0 and not is_indoor and is_visible_in_tree() and cam != null and not G.world.args.has("novapor") \
 			and cam.global_position.distance_squared_to(global_position) < 900.0                     # дальше 30 м пар не разглядеть
 		if not on:
 			if _vap != null and _vap.visible: _vap.emitting = false; _vap.visible = false
@@ -1376,14 +1486,14 @@ class Worker extends Node3D:
 			pm.initial_velocity_min = 0.35; pm.initial_velocity_max = 0.6; pm.damping_min = 0.35; pm.damping_max = 0.6
 			var sc := Curve.new(); sc.add_point(Vector2(0.0, 0.3)); sc.add_point(Vector2(0.35, 1.0)); sc.add_point(Vector2(1.0, 2.2))
 			var st := CurveTexture.new(); st.curve = sc; pm.scale_curve = st; pm.scale_min = 0.8; pm.scale_max = 1.2
-			var gr := Gradient.new(); gr.offsets = PackedFloat32Array([0.0, 0.12, 0.5, 1.0])
-			gr.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.13), Color(1, 1, 1, 0.07), Color(1, 1, 1, 0.0)])   # тонкая дымка, не «шарик»
+			var gr := Gradient.new(); gr.offsets = PackedFloat32Array([0.0, 0.22, 0.55, 1.0])   # у губ пар ещё прозрачен (конденсируется в нескольких сантиметрах)
+			gr.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.21), Color(1, 1, 1, 0.11), Color(1, 1, 1, 0.0)])   # заметное облачко, но не «шарик»
 			var gt := GradientTexture1D.new(); gt.gradient = gr; pm.color_ramp = gt
 			pm.angle_min = 0.0; pm.angle_max = 360.0
 			_vap_pm = pm
 			var qm := QuadMesh.new(); qm.size = Vector2(0.2, 0.2)
 			var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-			m.vertex_color_use_as_albedo = true; m.albedo_color = Color(0.84, 0.86, 0.9); m.roughness = 1.0; m.metallic_specular = 0.0
+			m.vertex_color_use_as_albedo = true; m.albedo_color = Color(0.9, 0.92, 0.95); m.roughness = 1.0; m.metallic_specular = 0.0
 			var rg := Gradient.new(); rg.offsets = PackedFloat32Array([0.0, 0.3, 0.65, 1.0])                   # мягкий край облачка
 			rg.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.75), Color(1, 1, 1, 0.25), Color(1, 1, 1, 0)])
 			var rt := GradientTexture2D.new(); rt.gradient = rg; rt.fill = GradientTexture2D.FILL_RADIAL; rt.fill_from = Vector2(0.5, 0.5); rt.fill_to = Vector2(1.0, 0.5); rt.width = 64; rt.height = 64
@@ -1401,6 +1511,16 @@ class Worker extends Node3D:
 		_vap.global_transform = skel.global_transform * Transform3D(_delta(bi["head"]), _mouth_skel())   # у рта, по направлению взгляда
 		_vap.amount_ratio = clampf((5.0 - float(env.temp)) / 18.0, 0.35, 1.0)        # чем холоднее, тем гуще
 		_vap.emitting = exhale or jaw_v > 0.2
+	## Отладка (--postdbg): наклон корпуса — угол отрезка «таз → шея» и «таз → голова» от вертикали (+ вперёд), в среднем за 3 с
+	var _pd_acc := Vector3.ZERO; var _pd_t := 0.0
+	func _post_dbg(tag: String) -> void:
+		var pv := skel.get_bone_global_pose(bi["pelvis"]).origin; var nv := skel.get_bone_global_pose(bi["neck"]).origin
+		var hv := skel.get_bone_global_pose(bi["head"]).origin; var cv := skel.get_bone_global_pose(bi["chest"]).origin
+		var a1 := rad_to_deg(atan2((nv - pv).z, (nv - pv).y)); var a2 := rad_to_deg(atan2((hv - pv).z, (hv - pv).y)); var a3 := rad_to_deg(atan2((nv - cv).z, (nv - cv).y))
+		_pd_acc += Vector3(a1, a2, a3); _pd_t += 1.0
+		if _pd_t >= 90.0:
+			print("ОСАНКА ", tag, " ", G.staff.short(person), " таз→шея %.1f°, таз→голова %.1f°, грудь→шея %.1f°" % [_pd_acc.x / _pd_t, _pd_acc.y / _pd_t, _pd_acc.z / _pd_t])
+			_pd_acc = Vector3.ZERO; _pd_t = 0.0
 	## Жесты при разговоре (как у живых собеседников, а не один повторяющийся взмах): говорящий меняет жест каждые
 	## 1,6–3,4 с — акцент кистью в такт слогам, обе руки перед собой, раскрытые ладони, указание, пожатие плечами,
 	## рука на поясе; переход между жестами плавный (0,45 с). Слушающий стоит в своей манере (руки скрещены, рука на
@@ -1422,6 +1542,7 @@ class Worker extends Node3D:
 		"blow": [[-0.35, 0.34, 0.96, -2.11, -0.15, 0.0, 0.0, 0.45], [-0.35, 0.34, 0.96, -2.11, -0.15, 0.0, 0.0, 0.45]],
 		"watch": [[-0.19, 0.13, 0.71, -1.61, 0.0, 1.20, 0.0, 0.35], []],
 		"hug": [[-0.15, 0.38, 1.52, -1.48, 0.10, 0.10, 0.0, 0.70], [-0.09, 0.30, 1.59, -1.44, 0.10, 0.10, 0.0, 0.70]],
+		"clasp": [[0.03, -0.03, 1.07, -0.75, 0.15, 0.20, 0.0, 0.45], [-0.03, -0.03, 1.08, -0.65, 0.15, 0.20, 0.0, 0.50]],   # кисти сложены впереди
 		# отладка осей (--lineuppose=gesttest): по одной оси на правую руку
 		"zero": [[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]],
 		"t1": [[], [-0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3]], "t2": [[], [0.0, 0.0, 0.8, -1.5, 0.0, 0.0, 0.0, 0.3]],
@@ -1466,9 +1587,10 @@ class Worker extends Node3D:
 		if _fid_t > 0.0: return ""
 		var env = G.world.get("env_ctrl") if G.world != null else null
 		var cold: bool = env != null and float(env.temp) < -5.0 and not is_indoor
-		var opts: Array = ["rub", "blow", "hug", "stamp", "rub", "watch"] if cold else ["watch", "lhip", "watch", "hip"]
+		var fem_f: bool = person.get("female", false)
+		var opts: Array = ["rub", "blow", "hug", "stamp", "rub", "watch"] if cold else (["clasp", "watch", "clasp", "lhip"] if fem_f else ["watch", "lhip", "watch", "hip"])
 		_fid = opts[randi() % opts.size()]; _fid_u = 0.0
-		_fid_dur = {"rub": 3.2, "blow": 2.6, "hug": 7.0, "stamp": 2.4, "watch": 2.2, "lhip": 6.0, "hip": 6.0}.get(_fid, 3.0)
+		_fid_dur = {"rub": 3.2, "blow": 2.6, "hug": 7.0, "stamp": 2.4, "watch": 2.2, "lhip": 6.0, "hip": 6.0, "clasp": 8.0}.get(_fid, 3.0)
 		return _fid
 	func _gest_arms(dt: float, talking: bool, listening: bool) -> bool:
 		var forced := pose_test.begins_with("gest:")
@@ -1489,7 +1611,8 @@ class Worker extends Node3D:
 		_g_roll = 0.0
 		if _g_on <= 0.0: _g_cur = ""; return false
 		_g_t += dt
-		var listen_pose: String = GEST_LISTEN[abs(hash(str(person.get("name", "")))) % GEST_LISTEN.size()]
+		var lp_opts: Array = ["clasp", "cross", "rest", "clasp", "lhip"] if bool(person.get("female", false)) else GEST_LISTEN
+		var listen_pose: String = lp_opts[abs(hash(str(person.get("name", "")))) % lp_opts.size()]
 		if forced:
 			_g_cur = pose_test.substr(5); _g_t = 5.0; _g_from = []
 		elif fid != "" and not talking and not listening:
@@ -1545,8 +1668,10 @@ class Worker extends Node3D:
 	## Взгляд головой (как у прохожих в больших играх): на собеседника рядом или на наблюдателя, если он близко и впереди;
 	## посмотрит 2,5–5 с, отведёт глаза 1,5–3 с. Поворот плавный (пружина), не больше 60° вбок и 25° вверх-вниз.
 	var _lk := Vector2.ZERO; var _lk_v := Vector2.ZERO; var _lk_t := 0.0; var _lk_on := false; var _lk_off := Vector2.ZERO
+	var _talk_tgt: Node3D = null                                         # собеседник (на него смотрят и глаза)
 	func _head_look(dt: float) -> Vector2:
 		_lk_t -= dt
+		if not _lk_on or _lk_t <= 0.0: _talk_tgt = null
 		if _lk_t < 0.0:
 			_lk_on = not _lk_on
 			_lk_t = randf_range(2.5, 5.0) if _lk_on else randf_range(1.5, 3.0)
@@ -1562,7 +1687,7 @@ class Worker extends Node3D:
 				var d: float = (w as Node3D).global_position.distance_to(global_position)
 				if d < 3.0 and d < best:
 					var other_talk := int(Staff.talk_until.get(G.staff.short(w.person), 0)) > Staff.now_ms()
-					if talking or other_talk: best = d; tgt = (w as Node3D).global_position + Vector3(0, 1.62, 0)
+					if talking or other_talk: best = d; tgt = (w as Node3D).global_position + Vector3(0, 1.62, 0); _talk_tgt = w
 			if tgt == Vector3.INF:
 				var cam := get_viewport().get_camera_3d()
 				if cam != null and cam.global_position.distance_to(global_position) < 6.0: tgt = cam.global_position
@@ -1670,16 +1795,24 @@ class Worker extends Node3D:
 			if l.z > 0.15 and global_position.distance_to(cam.global_position) < 7.0:
 				var yaw := atan2(l.x, l.z); var pitch := -atan2(l.y, Vector2(l.x, l.z).length())
 				if absf(yaw) < 0.55 and absf(pitch) < 0.35: goal = Vector2(yaw, pitch); on_cam = true
+		if not on_cam and _talk_tgt != null and is_instance_valid(_talk_tgt) and head_node != null:   # в беседе глаза — на лицо собеседника
+			var lt: Vector3 = head_node.global_transform.affine_inverse() * (_talk_tgt.global_position + Vector3(0, 1.6, 0))
+			if lt.z > 0.15:
+				var yw2 := atan2(lt.x, lt.z); var pt2 := -atan2(lt.y, Vector2(lt.x, lt.z).length())
+				if absf(yw2) < 0.6 and absf(pt2) < 0.4: goal = Vector2(yw2, pt2); on_cam = true
 		gaze_t -= dt
 		if gaze_t < 0.0:
+			var old_g := gaze_goal
 			gaze_goal = Vector2(randf_range(-0.22, 0.22), randf_range(-0.07, 0.07)) if randf() < 0.7 else Vector2.ZERO; gaze_t = randf_range(0.8, 3.2)
 			if on_cam and randf() < 0.5: gaze_t = randf_range(1.5, 4.0)
+			if (gaze_goal - old_g).length() > 0.25 and blink_t > 0.3 and randf() < 0.6: blink_t = 0.0   # большой перевод взгляда — с морганием
 		if on_cam and fmod(face_clock, 7.0) > 5.2: goal = gaze_goal      # время от времени отводит взгляд
 		gaze = gaze.lerp(goal, minf(1.0, dt * 12.0))
 		match face_test:
 			"blink": bv = 1.0
 			"talk": jaw_v = 0.55
 			"look": gaze = Vector2(0.32, 0.0); jaw_v = 0.25
+		bv = 0.05 + 0.95 * bv                                             # верхнее веко в покое чуть опущено — спокойный взгляд, без «распахнутых» глаз
 		for fb in face_bs:
 			var mi: MeshInstance3D = fb[0]
 			if int(fb[1]) >= 0 and absf(mi.get_blend_shape_value(int(fb[1])) - bv) > 0.004: mi.set_blend_shape_value(int(fb[1]), bv)
@@ -1764,7 +1897,7 @@ class Worker extends Node3D:
 			var hsm := ShaderMaterial.new(); hsm.shader = HAIR_SH
 			hsm.set_shader_parameter("hair_color", hair_c); hsm.set_shader_parameter("rough", 0.55)
 			hsm.set_shader_parameter("amp", 0.5)                      # карточки прядей длиннее лент — размах вдвое меньше
-			if tex: hsm.set_shader_parameter("hair_tex", tex); hsm.set_shader_parameter("use_tex", 1.0)
+			if tex: hsm.set_shader_parameter("hair_tex", tex); hsm.set_shader_parameter("use_tex", 1.0); _hair_fringe(hsm)
 			m3.material_override = hsm; m3.set_instance_shader_parameter("phase", randf() * 20.0)
 			m3.visibility_range_end = 60.0
 			hair_mi.append(m3)

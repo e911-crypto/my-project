@@ -492,13 +492,27 @@ def collar(bm, J, kind, h=0.045):
     """Стоячий воротник: верхний край горловины выдавлен вверх и чуть наружу."""
     dl = bm.verts.layers.deform.verify(); bm.normal_update()
     top = [e for e in bm.edges if e.is_boundary and min(v.co.z for v in e.verts) > J["neck"].z - 0.09]
+    # край горловины у сетки одежды MakeHuman идёт зубцами (по высоте и радиусу) — воротник из него выходил «гофрированным».
+    # Край сглаживается: высота и удаление от оси шеи — среднее по соседям в секторе ±17°; верх воротника — ровный овал.
+    ny = J["neck"].y
+    bv = list({v for e in top for v in e.verts})
+    data = [(v, math.atan2(v.co.x, -(v.co.y - ny)), math.hypot(v.co.x, v.co.y - ny), v.co.z) for v in bv]
+    smoothed = {}
+    for v, a, r, z in data:
+        ws = zs = rs = 0.0
+        for v2, a2, r2, z2 in data:
+            da = abs((a2 - a + math.pi) % (2 * math.pi) - math.pi)
+            if da < 0.30: w = 1.0 - da / 0.30; ws += w; zs += w * z2; rs += w * r2
+        smoothed[v] = (zs / ws, rs / ws, a)
+    for v, (zz, rr, a) in smoothed.items():
+        v.co = Vector((math.sin(a) * rr, ny - math.cos(a) * rr, zz))
     vmap = {}
     for e in top:
         for v in e.verts:
             if v in vmap: continue
-            rel = Vector((v.co.x, v.co.y - J["neck"].y, 0.0)); rel = rel.normalized() if rel.length > 1e-6 else Vector((0, -1, 0))
+            zz, rr, a = smoothed[v]
             top_z = J["neck"].z + h - 0.012
-            nv = bm.verts.new(Vector((v.co.x, v.co.y, top_z)) + rel * 0.004)
+            nv = bm.verts.new(Vector((math.sin(a) * (rr + 0.004), ny - math.cos(a) * (rr + 0.004), top_z)))
             for k, w in v[dl].items(): nv[dl][k] = w
             nv[dl][rig_index_cache["neck"]] = 0.5
             vmap[v] = nv
@@ -901,7 +915,7 @@ def mh_cloth_weights(M, rig, J, fem, jacket_faces=0):
     (низ куртки, низ брючин, манжеты), G — заломы у локтей, B — у колен, A — в паху. Жёсткие материалы — 0.
     Мягкие ткани: доля веса у костей живота и ягодиц (грудь — по весам художника MakeHuman)."""
     gi = {b: i for i, b in enumerate(rig.order)}
-    hard = {B.mi(m) for m in ("m_skin", "m_nail", "m_lunula", "m_nail_tip", "m_helmet", "m_boot", "m_sole", "m_sole2", "m_lace",
+    hard = {B.mi(m) for m in ("m_skin", "m_nail", "m_lunula", "m_nail_tip", "m_helmet", "m_helmet_in", "m_boot", "m_sole", "m_sole2", "m_lace",
                                "m_metal", "m_stitch", "m_lining", "m_logo_bg", "m_logo_fg")}
     hem = HEM[fem]
     elbows = [J["l-elbow"], J["r-elbow"]]; knees = [J["l-knee"], J["r-knee"]]

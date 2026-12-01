@@ -206,6 +206,65 @@ def animate_face(o, F, EP):
         kj.data[v.index].co = jaw_move(p, wj[v.index]) if wj[v.index] > 0.001 else p
     o.vertex_groups.clear()
 
+def lash_texture():
+    """Текстура ресниц (общая, процедурная): отдельные тёмные волоски от кромки века (низ) к кончикам (верх),
+    разной длины, сужаются к концу и наклонены к внешнему уголку глаза."""
+    from PIL import Image, ImageDraw, ImageFilter
+    path = os.path.join(H.ROOT, "game/assets/textures/lashes.png")
+    if os.path.exists(path): return path
+    W_, H_ = 512, 128; im = Image.new("RGBA", (W_, H_), (30, 22, 18, 0)); d = ImageDraw.Draw(im); rr = random.Random(11)
+    for k in range(150):
+        u0 = rr.uniform(4, W_ - 4); ln = rr.uniform(0.62, 1.0) * (H_ - 6); sl = rr.uniform(0.12, 0.32) * ln
+        n = 10; pts = [(u0 + sl * (t / n) ** 1.6, H_ - 2 - ln * (t / n)) for t in range(n + 1)]
+        for t in range(n):
+            wdt = 2.6 * (1.0 - t / n) + 0.6; a = int(255 * (1.0 - 0.55 * (t / n) ** 2))
+            d.line([pts[t], pts[t + 1]], fill=(26, 19, 16, a), width=max(1, int(round(wdt))))
+    im = im.filter(ImageFilter.GaussianBlur(0.6))
+    os.makedirs(os.path.dirname(path), exist_ok=True); im.save(path); return path
+
+def build_lashes(F, EP, fem):
+    """Ресницы верхнего века: лента прядей вдоль кромки, загнутых вперёд и вверх, у внешнего уголка длиннее;
+    форма «blink» опускает их вместе с кромкой века (при закрытом глазе ресницы смотрят вперёд-вниз)."""
+    img = bpy.data.images.load(lash_texture())
+    m = bpy.data.materials.new("lashes"); m.use_nodes = True
+    bsdf = m.node_tree.nodes.get("Principled BSDF"); bsdf.inputs["Roughness"].default_value = 0.6
+    t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; t.extension = 'EXTEND'
+    m.node_tree.links.new(t.outputs["Color"], bsdf.inputs["Base Color"]); m.node_tree.links.new(t.outputs["Alpha"], bsdf.inputs["Alpha"])
+    try: m.blend_method = 'CLIP'; m.alpha_threshold = 0.35
+    except Exception: pass
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.new(); rows_all = []; closed = []
+    N = 20; L0 = 0.0088 if fem else 0.0065
+    for sd, E in EP.items():
+        x0, x1, w = E["x0"], E["x1"], E["w"]
+        gap = lambda x: max(0.0, E["zu"](x) - E["zl"](x))
+        cols = []
+        for i in range(N):
+            x = x0 + w * (0.08 + 0.9 * i / (N - 1))
+            t_out = (x1 - x) / w if sd == "R" else (x - x0) / w          # 1 — у внешнего уголка
+            L = L0 * (0.7 + 0.45 * t_out) * (0.75 + 0.25 * math.sin(math.pi * min(1.0, (x - x0) / w)))
+            side = -1.0 if sd == "R" else 1.0
+            root = Vector((x, E["yu"](x) - 0.0004, E["zu"](x) + 0.0002))
+            b = Vector((side * 0.12 * t_out, -0.8, 0.62)).normalized(); c = Vector((side * 0.2 * t_out, -0.42, 0.9)).normalized()
+            mid = root + b * L * 0.5; tip = mid + c * L * 0.5
+            dz = -gap(x) * 0.94; dy = (E["yl"](x) - E["yu"](x))
+            rc = root + Vector((0.0, dy, dz)); mc = rc + Vector((0.0, -0.95, -0.2)).normalized() * L * 0.5; tc = mc + Vector((0.0, -0.8, -0.5)).normalized() * L * 0.5
+            u = (i / (N - 1)) if sd == "L" else 1.0 - i / (N - 1)
+            cols.append(([root, mid, tip], [rc, mc, tc], u))
+        vs = [[bm.verts.new(p) for p in col[0]] for col in cols]
+        for i in range(N - 1):
+            for r in range(2):
+                f = bm.faces.new((vs[i][r], vs[i + 1][r], vs[i + 1][r + 1], vs[i][r + 1]))
+                for lp, (ci, rr_) in zip(f.loops, ((i, r), (i + 1, r), (i + 1, r + 1), (i, r + 1))):
+                    lp[uvl].uv = (cols[ci][2], rr_ / 2.0)
+        for col, vv in zip(cols, vs):
+            for k in range(3): closed.append((vv[k], col[1][k]))
+    bm.verts.index_update(); cmap = {v.index: pc for v, pc in closed}
+    me = bpy.data.meshes.new("lashes"); bm.to_mesh(me); bm.free()
+    o = link(me, "lashes", [m])
+    o.shape_key_add(name="Basis"); kb = o.shape_key_add(name="blink")
+    for v in me.vertices: kb.data[v.index].co = cmap[v.index]
+    return o
+
 def build_eyes(F, EP, m_white, m_bg):
     """Глазные яблоки (отдельные объекты eye_L / eye_R с началом координат в центре глаза — в игре поворачиваются) и подложка в уголках."""
     img = np.asarray(__import__("PIL.Image", fromlist=["Image"]).open(F.tex_path).convert("RGB")).astype(np.float32) / 255.0
@@ -404,6 +463,7 @@ def make_game(pid, data):
     EP = eye_params(F)
     fo = H.build_face(F, m_face, B, open_holes=True); animate_face(fo, F, EP)
     build_eyes(F, EP, material("eye_white", (0.78, 0.76, 0.74), 0.3), material("eye_bg", (0.62, 0.45, 0.42), 0.6)); build_mouth(F)
+    build_lashes(F, EP, p["fem"])
     H.build_skull(B, m_skin, m_scalp, p["hair"], m_face); H.build_ears(B, m_skin)
     build_neck(B, m_skin); hair_shell(B, p["hair"], m_hair)
     if p.get("beard"): beard_shell(F, p["beard"])

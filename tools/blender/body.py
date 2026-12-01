@@ -21,12 +21,12 @@ def sm(a, b, x):
 def lerp(a, b, t): return a + (b - a) * t
 
 MATS = ["m_main", "m_zone", "m_yoke", "m_reflect", "m_skin", "m_boot", "m_sole", "m_helmet", "m_lace", "m_nail", "m_logo_bg", "m_logo_fg",
-        "m_lunula", "m_nail_tip", "m_metal", "m_sole2", "m_stitch", "m_lining"]
+        "m_lunula", "m_nail_tip", "m_metal", "m_sole2", "m_stitch", "m_lining", "m_helmet_in"]
 COLORS = {"m_main": (0.07, 0.27, 0.2), "m_zone": (0.96, 0.76, 0.05), "m_yoke": (0.07, 0.27, 0.2), "m_reflect": (0.84, 0.85, 0.86), "m_skin": (0.8, 0.62, 0.5),
           "m_boot": (0.035, 0.035, 0.037), "m_sole": (0.03, 0.03, 0.03), "m_helmet": (0.95, 0.95, 0.95), "m_lace": (0.02, 0.02, 0.02), "m_nail": (0.85, 0.7, 0.65), "m_logo_bg": (0.94, 0.95, 0.96), "m_logo_fg": (0.04, 0.13, 0.44),
           "m_lunula": (0.93, 0.82, 0.78), "m_nail_tip": (0.95, 0.93, 0.88), "m_metal": (0.16, 0.16, 0.17),
-          "m_sole2": (0.30, 0.30, 0.31), "m_stitch": (0.78, 0.78, 0.74), "m_lining": (0.45, 0.45, 0.46)}
-ROUGH = {"m_main": 0.85, "m_zone": 0.8, "m_yoke": 0.85, "m_reflect": 0.3, "m_skin": 0.55, "m_boot": 0.5, "m_sole": 0.9, "m_helmet": 0.3, "m_lace": 0.8, "m_nail": 0.3, "m_logo_bg": 0.6, "m_logo_fg": 0.5, "m_lunula": 0.35, "m_nail_tip": 0.45, "m_metal": 0.4, "m_sole2": 0.9, "m_stitch": 0.8, "m_lining": 0.9}
+          "m_sole2": (0.30, 0.30, 0.31), "m_stitch": (0.78, 0.78, 0.74), "m_lining": (0.45, 0.45, 0.46), "m_helmet_in": (0.07, 0.07, 0.075)}
+ROUGH = {"m_main": 0.85, "m_zone": 0.8, "m_yoke": 0.85, "m_reflect": 0.3, "m_skin": 0.55, "m_boot": 0.5, "m_sole": 0.9, "m_helmet": 0.3, "m_lace": 0.8, "m_nail": 0.3, "m_logo_bg": 0.6, "m_logo_fg": 0.5, "m_lunula": 0.35, "m_nail_tip": 0.45, "m_metal": 0.4, "m_sole2": 0.9, "m_stitch": 0.8, "m_lining": 0.9, "m_helmet_in": 0.85}
 def mi(name): return MATS.index(name)
 
 def lin(c): return tuple(((v / 12.92) if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4) for v in c)
@@ -620,7 +620,8 @@ def helmet(M, fem):
     for rings in (outer, inner):
         for i in range(len(rings) - 1):
             for k in range(40):
-                f = M.face((rings[i][k], rings[i][(k + 1) % 40], rings[i + 1][(k + 1) % 40], rings[i + 1][k]), mi("m_helmet"))
+                # внутренняя стенка — тёмная матовая (как у настоящей каски), снизу не белеет у висков
+                f = M.face((rings[i][k], rings[i][(k + 1) % 40], rings[i + 1][(k + 1) % 40], rings[i + 1][k]), mi("m_helmet" if rings is outer else "m_helmet_in"))
                 if f: faces.append(f)
     for k in range(40):   # кромка (толщина стенки) внизу
         f = M.face((outer[0][k], outer[0][(k + 1) % 40], inner[0][(k + 1) % 40], inner[0][k]), mi("m_helmet"))
@@ -664,7 +665,7 @@ def soft_weights(M, fem):
              ("soft_belly", Vector((0, -0.13, 1.08)), Vector((0.12, 0.08, 0.08)), 0.28, lambda c: c.y < -0.03 and 0.95 < c.z < 1.2),
              ("soft_glute.L", Vector((0.075, 0.12, 0.87)), Vector((0.08, 0.07, 0.08)), 0.42, lambda c: c.y > 0.02 and c.x > -0.01 and 0.76 < c.z < 0.98),
              ("soft_glute.R", Vector((-0.075, 0.12, 0.87)), Vector((0.08, 0.07, 0.08)), 0.42, lambda c: c.y > 0.02 and c.x < 0.01 and 0.76 < c.z < 0.98)]
-    hard = {mi(m) for m in ("m_skin", "m_nail", "m_helmet", "m_boot", "m_sole", "m_lace")}
+    hard = {mi(m) for m in ("m_skin", "m_nail", "m_helmet", "m_helmet_in", "m_boot", "m_sole", "m_lace")}
     for v in M.bm.verts:
         if any(f.material_index in hard for f in v.link_faces): continue
         dw = v[M.dl]; c = v.co
@@ -681,7 +682,7 @@ def cloth_weights(M, fem):
     R — подвижность на ветру и по инерции (подол куртки, низ брючин, манжеты; у плеч, пояса и воротника 0),
     G — зона заломов у локтей, B — у колен, A — в паху/на поясе (гармошка появляется при сгибе сустава)."""
     cl = M.bm.loops.layers.color.new("Col")
-    hard = {mi(m) for m in ("m_skin", "m_nail", "m_helmet", "m_boot", "m_sole", "m_lace", "m_logo_bg", "m_logo_fg")}
+    hard = {mi(m) for m in ("m_skin", "m_nail", "m_helmet", "m_helmet_in", "m_boot", "m_sole", "m_lace", "m_logo_bg", "m_logo_fg")}
     elbows = []; knees = []
     for sg in (1.0, -1.0):
         S_, d_, E_, W_ = arm_pts(sg, fem); elbows.append(E_)

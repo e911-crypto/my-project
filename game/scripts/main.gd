@@ -254,7 +254,7 @@ func _ready() -> void:
 					if lw.pose_test == "gestures": lw.pose_test = "gest:" + ["beat", "beat2", "open", "point", "shrug", "hip", "cross", "lhip", "rest"][li % 9]   # каждый — свой жест
 					if lw.pose_test == "gesttest": lw.pose_test = "gest:t%d" % (li % 9 + 1)
 					if lw.pose_test == "gestzero": lw.pose_test = "gest:zero"
-					if lw.pose_test == "fidgets": lw.pose_test = "gest:" + ["rub", "blow", "watch", "hug", "rest"][li % 5]
+					if lw.pose_test == "fidgets": lw.pose_test = "gest:" + ["rub", "blow", "watch", "hug", "clasp", "rest"][li % 6]
 					if args.has("jumpt"): lw.set_meta("jump_t", float(args.jumpt))   # отладка: фаза прыжка
 					if args.has("nolabels"):   # снимок без табличек с именем
 						for lb in lw.find_children("*", "Label3D", true, false): lb.visible = false
