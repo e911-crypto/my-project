@@ -1206,6 +1206,29 @@ class Worker extends Node3D:
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_dyn(dt)
 		_face_anim(dt)
+	var _rt := 0.0
+	## Отладочный бег на месте (--lineuppose=run) для съёмки: цикл 1,5 Гц (шаг ≈ 3 в секунду), ноги в противофазе,
+	## колено сгибается на заносе, руки согнуты и качаются против ног, корпус наклонён вперёд, таз подпрыгивает на опоре
+	func _pose_run(dt: float) -> void:
+		_rt = fmod(_rt + dt * TAU * 1.5, TAU)
+		var p := _rt
+		for i in 2:
+			var sd := "L" if i == 0 else "R"; var sgx := 1.0 if i == 0 else -1.0
+			var ph := p + i * PI
+			var sp_ := sin(ph)
+			var kn := 0.12 + 1.9 * maxf(0.0, -sin(ph + 0.9))
+			_wr("thigh." + sd, _e(sp_ * 0.7 + 0.05, sgx * 0.04, 0.0))
+			_wr("shin." + sd, _e(kn))
+			_wr("foot." + sd, _e(sp_ * 0.35 - kn * 0.4))
+			_arm_side(sd, -sp_ * 0.85, 0.05, -1.25, dt)
+			_fingers_to(sd, 0.45, dt)
+		var pi_: int = bi["pelvis"]
+		_wr("pelvis", _e())
+		skel.set_bone_pose_position(pi_, skel.get_bone_rest(pi_).origin + Vector3(0.0, absf(sin(p)) * 0.03, 0.0))
+		_wr("spine", _e(0.16)); _wr("chest", _e(0.08, -sin(p) * 0.05, 0.0)); _wr("neck", _e(-0.08)); _wr("head", _e(-0.05))
+		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
+		_dyn(dt)
+		_face_anim(dt)
 	func _process_skel(dt: float) -> void:
 		_transition(dt)
 		if not seat.is_empty():
@@ -1217,6 +1240,7 @@ class Worker extends Node3D:
 		if climbing or pose_test == "climb": _pose_climb(dt); return
 		if pose_test == "elegant": _pose_elegant(dt); return
 		if pose_test == "jump": _pose_jump(dt); return
+		if pose_test == "run": _pose_run(dt); return
 		if pose_test == "work": working = true                      # отладочные позы для снимков (--lineuppose=work|carry|talk)
 		elif pose_test == "carry" and carry == null:
 			var bx := BoxMesh.new(); bx.size = Vector3(0.40, 0.30, 0.34); var bm := StandardMaterial3D.new(); bm.albedo_color = Color(0.7, 0.55, 0.35); bx.material = bm; hold(bx)
