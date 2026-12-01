@@ -170,6 +170,54 @@ def _fit_fixes(M, J, fem, mats):
         if d < 0.004: v.co += out * (0.004 - d); moved += 1
     print("носки обрезаны: граней", len(kill), "; брюки поверх обуви:", moved, "вершин")
 
+def _crop_top(M, J, ti, ji, full):
+    """Футболка короче (по просьбе заказчика — край на 5,3 см выше прежнего, ровно по горизонтали), пояс джинсов
+    поднимается под новый край футболки с напуском 2 см и прижимается к талии по форме тела: кожа не открывается,
+    слои не пересекаются."""
+    from mathutils.bvhtree import BVHTree
+    bm = M.bm
+    tf = [f for f in bm.faces if f.material_index == ti and f.calc_center_median().z < 1.3]
+    hem = min(min(v.co.z for v in f.verts) for f in tf)
+    zc = hem + 0.053
+    top_all = [f for f in bm.faces if f.material_index == ti]
+    geom = list({v for f in top_all for v in f.verts}) + list({e for f in top_all for e in f.edges}) + top_all
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0.0, 0.0, zc), plane_no=(0.0, 0.0, 1.0))
+    kill = [f for f in bm.faces if f.material_index == ti and f.calc_center_median().z < zc]
+    bmesh.ops.delete(bm, geom=kill, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    # пояс джинсов: верхнее кольцо (граничные рёбра выше бедра) — по углу вокруг тела; подъём — плавно от бедра
+    jf = [f for f in bm.faces if f.material_index == ji]
+    jv = list({v for f in jf for v in f.verts})
+    za = J["l-upper-leg"].z + 0.02
+    ring = [v for v in jv if v.co.z > za + 0.05 and any(e.is_boundary for e in v.link_edges)]
+    cx = sum(v.co.x for v in ring) / len(ring); cy = sum(v.co.y for v in ring) / len(ring)
+    import math
+    ang = lambda v: math.atan2(v.co.y - cy, v.co.x - cx)
+    ra = sorted((ang(v), v.co.z) for v in ring)
+    def top_at(a):
+        best = min(ra, key=lambda q: abs((q[0] - a + math.pi) % (2 * math.pi) - math.pi))
+        return best[1]
+    target = zc + 0.02
+    moved = []
+    for v in jv:
+        if v.co.z <= za: continue
+        jt = top_at(ang(v))
+        if jt <= za + 0.01: continue
+        t = min(1.0, (v.co.z - za) / (jt - za))
+        nz = za + (v.co.z - za) * (target - za) / (jt - za) if target > jt else v.co.z
+        if nz != v.co.z: v.co.z = nz; moved.append((v, t))
+    # прижатие к телу по форме талии (кожа целиком, включая скрытую под одеждой) с зазором 3 мм
+    me = full.data                                    # уже в позе покоя игры, в тех же координатах, что и общая сетка
+    bvh = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [list(p.vertices) for p in me.polygons])
+    for v, t in moved:
+        hit = bvh.find_nearest(v.co, 0.06)
+        if hit[0] is None: continue
+        p, n = hit[0], hit[1]
+        d = (v.co - p).dot(n)
+        if d > 0.003 or d < 0.0: v.co = v.co.lerp(p + n * 0.003, min(1.0, t * 1.2))
+    bm.normal_update()
+    print("футболка: край %.3f → %.3f м; пояс джинсов поднят до %.3f м, вершин %d" % (hem, zc, target, len(moved)))
+
 def build(sex, outfit, items, src, preview=False):
     fem = sex == "female"
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -189,6 +237,8 @@ def build(sex, outfit, items, src, preview=False):
     Fb = [(g, cs) for g, cs in F if g != "body" or not any(vi in dels or vi in head_v for vi, _ in cs)]
     body = BM.make_obj("mh_body", P, VT, Fb, {"body"}, W, rig, ao)
     tights = BM.make_obj("mh_tights", P, VT, F, {"helper-tights"}, W, rig, ao, uv=False)
+    crop = fem and "female_casualsuit01" in items
+    full = BM.make_obj("mh_full", P, VT, F, {"body"}, W, rig, ao, uv=False) if crop else None   # кожа целиком (и под одеждой)
     objs = []
     for nm, folder, pos, refs, vts, faces in data:
         mname = item_material(nm, folder)
@@ -214,7 +264,7 @@ def build(sex, outfit, items, src, preview=False):
         for b in rig.order: o.vertex_groups.new(name=b)
         o.parent = ao; md = o.modifiers.new("Armature", "ARMATURE"); md.object = ao
         objs.append((o, mname))
-    BM.to_game_rest(ao, [body, tights] + [o for o, _ in objs], fem)
+    BM.to_game_rest(ao, [body, tights] + ([full] if full else []) + [o for o, _ in objs], fem)
     J = dict(J0)
     for sd, s_ in (("L", "l"), ("R", "r")):
         for bn, jn in (("upperarm", "shoulder"), ("forearm", "elbow"), ("hand", "hand"), ("thigh", "upper-leg"), ("shin", "knee"), ("foot", "ankle")):
@@ -233,14 +283,21 @@ def build(sex, outfit, items, src, preview=False):
             if top not in B.MATS:
                 mt2 = B.MATERIALS[mname].copy(); mt2.name = top                # та же текстура, своё имя — игра узнаёт верх
                 B.MATS.append(top); B.MATERIALS[top] = mt2
-        dl_ = M.bm.verts.layers.deform.verify()
+        dl_ = M.bm.verts.layers.deform.verify(); uv_ = M.bm.loops.layers.uv.verify()
         for i in range(n0, len(M.bm.faces)):
             f = M.bm.faces[i]; f.material_index = B.mi(mname)
-            if top is not None:                       # верх (футболка): выше пояса и не на ногах
+            if top is not None and mname == "c_female_casualsuit01":
+                # футболка и джинсы — одна сетка: верх — по развёртке атласа (верхняя половина — перед и спинка футболки,
+                # справа внизу — рукава); по высоте и весам ног часть пояса джинсов попадала в «футболку» и красилась
+                # в её цвет (ступенчатые пятна на поясе)
+                uc = sum((lp[uv_].uv for lp in f.loops), Vector((0.0, 0.0))) / len(f.loops)
+                if uc.y > 0.575 or (uc.x > 0.725 and f.calc_center_median().z > 1.2): f.material_index = B.mi(top)
+            elif top is not None:                     # верх (футболка): выше пояса и не на ногах
                 lw_ = sum(sum(v[dl_].get(k, 0.0) for k in LEGB) for v in f.verts) / len(f.verts)
                 if lw_ < 0.3 and f.calc_center_median().z > J["l-upper-leg"].z + 0.02: f.material_index = B.mi(top)
     M.dl = M.bm.verts.layers.deform.verify(); M.uvl = M.bm.loops.layers.uv.verify()
-    for o in [body, tights] + [o for o, _ in objs]: bpy.data.objects.remove(o)
+    if crop: _crop_top(M, J, B.mi("c_female_casualsuit01_top"), B.mi("c_female_casualsuit01"), full)
+    for o in [body, tights] + ([full] if full else []) + [o for o, _ in objs]: bpy.data.objects.remove(o)
     _fit_fixes(M, J, fem, [m for _, m in objs] + [m + "_top" for _, m in objs if m + "_top" in B.MATS])
     BM.nails(M, rig, J, fem)
     BM.mh_cloth_weights(M, rig, J, fem)
