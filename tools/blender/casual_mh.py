@@ -218,31 +218,6 @@ def _crop_top(M, J, ti, ji, full):
     bm.normal_update()
     print("футболка: край %.3f → %.3f м; пояс джинсов поднят до %.3f м, вершин %d" % (hem, zc, target, len(moved)))
 
-def _sleeve_rigid(M, rig, J):
-    """Рукав футболки ниже шва — жёстко к плечевой кости: вес плавно переходит на upperarm от 5 % до 25 % длины плеча
-    (у самого шва веса художника MakeHuman сохраняются), дальше — только upperarm. Так рукав не раздувается шаром
-    при подъёме руки: ткань едет вместе с рукой, а не растягивается между плечом и локтем."""
-    gi = {b: i for i, b in enumerate(rig.order)}
-    shirt = {B.mi(m) for m in ("c_female_casualsuit01", "c_female_casualsuit01_top")}
-    M.bm.faces.ensure_lookup_table()
-    n = 0
-    for v in M.bm.verts:
-        if not any(f.material_index in shirt for f in v.link_faces): continue
-        c = v.co
-        sd = "L" if c.x > 0.0 else "R"; s_ = "l" if sd == "L" else "r"
-        sh = J[s_ + "-shoulder"]; el = J[s_ + "-elbow"]
-        a = el - sh; d = c - sh
-        t = d.dot(a) / a.length_squared
-        if t < 0.0 or t > 0.9: continue
-        if (d - a * t).length > 0.10: continue                     # только рукав у оси руки
-        x = min(1.0, max(0.0, (t - 0.05) / 0.20)); w = x * x * (3.0 - 2.0 * x)
-        if w < 0.01: continue
-        dw = v[M.dl]
-        for k in list(dw.keys()): dw[k] = dw[k] * (1.0 - w)
-        dw[gi["upperarm." + sd]] = dw.get(gi["upperarm." + sd], 0.0) + w
-        n += 1
-    print("рукава: вершин привязано к плечу %d" % n)
-
 def build(sex, outfit, items, src, preview=False):
     fem = sex == "female"
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -326,7 +301,6 @@ def build(sex, outfit, items, src, preview=False):
     _fit_fixes(M, J, fem, [m for _, m in objs] + [m + "_top" for _, m in objs if m + "_top" in B.MATS])
     BM.nails(M, rig, J, fem)
     BM.mh_cloth_weights(M, rig, J, fem)
-    if fem and "female_casualsuit01" in items: _sleeve_rigid(M, rig, J)
     cl = M.bm.loops.layers.color.get("Col")
     shoes_i = {B.mi(m) for _, m in objs if m.startswith("c_shoes")}
     for f in M.bm.faces:                                         # обувь — жёсткая (без колыхания)
