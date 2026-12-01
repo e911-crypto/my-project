@@ -1066,6 +1066,37 @@ class Worker extends Node3D:
 				carry.global_position = (ha0 + hb0) * 0.5 + Vector3(0, -0.06, 0)
 			_face_anim(dt)
 			return
+		var iclip := _mocap_clip("idle_a" if abs(hash(str(person.get("name", "")))) % 2 == 0 else "idle_a_mirror") if not walking and not working and carry == null and not talking and pose_test == "" else {}
+		if not iclip.is_empty():
+			# стойка по мокапу CMU («Standing still»): вес на одной ноге, другое колено расслаблено, лёгкие переносы веса;
+			# у каждого своя фаза и своя опорная нога; голова — взгляд на собеседника/наблюдателя
+			if _idle_ph < 0.0: _idle_ph = randf()
+			_idle_ph = fposmod(_idle_ph + dt / float(iclip.dur), 1.0)
+			var ifr: Array = iclip.frames; var inf_ := ifr.size(); var iff := _idle_ph * inf_
+			var j0 := int(iff) % inf_; var j1 := (j0 + 1) % inf_; var iu: float = iff - floorf(iff)
+			var ib: Array = iclip.bones
+			for bk in ib.size():
+				var bn2: String = ib[bk]
+				if bn2 == "head" or bn2 == "neck" or bn2.begins_with("upperarm") or bn2.begins_with("forearm") or bn2.begins_with("hand"): continue
+				_wr(bn2, Basis((ifr[j0][bk] as Quaternion).slerp(ifr[j1][bk] as Quaternion, iu)))
+			for i3 in 2:                                                       # руки расслаблены вдоль тела (в клипе — «руки в боки»)
+				var sd3 := "L" if i3 == 0 else "R"; var sg3 := 1.0 if i3 == 0 else -1.0
+				_wr("hand." + sd3, _e(-0.05, 0.0, sg3 * 0.06))
+				_arm_side(sd3, float(g.slouch) * 0.35 + sin(t + i3) * 0.02, float(g.arms_out) - 0.07, -0.1 - float(g.elbow) * 0.6, dt)
+				_fingers_to(sd3, 0.30 + 0.03 * sin(t * 0.5 + i3), dt)
+			var lki := _head_look(dt)
+			_wr("neck", _e((float(g.head_pitch)) * 0.3, lki.x * 0.35, 0.0)); _wr("head", _e(float(g.head_pitch) * 0.7 + lki.y, lki.x * 0.65, 0.0))
+			var iry: Array = iclip.root_y; var ixz: Array = iclip.get("root_xz", [])
+			var po := Vector3(0.0, lerpf(float(iry[j0]), float(iry[j1]), iu), 0.0)
+			if ixz.size() == inf_: po.x = lerpf(float(ixz[j0][0]), float(ixz[j1][0]), iu); po.z = lerpf(float(ixz[j0][1]), float(ixz[j1][1]), iu)
+			var pi5: int = bi["pelvis"]
+			skel.set_bone_pose_position(pi5, skel.get_bone_rest(pi5).origin + po)
+			_tool(false)
+			_blend_pose(dt, "idle"); _foot_ik(dt, false)
+			if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
+			_dyn(dt)
+			_face_anim(dt)
+			return
 		if walking:
 			var tw := sin(t) * float(g.twist)
 			for i in 2:
@@ -1248,9 +1279,28 @@ class Worker extends Node3D:
 	## Клипы мокапа (JSON из tools/mocap/retarget.py): повороты костей — кватернионы в виде, который принимает _wr
 	static var _mocap := {}
 	var _mc_phase := 0.0
+	var _idle_ph := -1.0
 	var _mc_prev := Vector3.ZERO
 	static func _mocap_clip(nm: String) -> Dictionary:
 		if _mocap.has(nm): return _mocap[nm]
+		if nm.ends_with("_mirror"):                                     # зеркальный клип: левая и правая стороны меняются местами
+			var src := _mocap_clip(nm.trim_suffix("_mirror"))
+			if src.is_empty(): _mocap[nm] = {}; return {}
+			var bones: Array = src.bones; var idx := {}
+			for k in bones.size(): idx[bones[k]] = k
+			var frs: Array = []
+			for fr in src.frames:
+				var qs: Array = []
+				for k in bones.size():
+					var bn: String = bones[k]
+					var mb := bn.replace(".L", ".#").replace(".R", ".L").replace(".#", ".R")
+					var q: Quaternion = fr[idx.get(mb, k)]
+					qs.append(Quaternion(q.x, -q.y, -q.z, q.w))               # отражение относительно плоскости симметрии тела (x → −x)
+				frs.append(qs)
+			var xz: Array = []
+			for v in src.get("root_xz", []): xz.append([-float(v[0]), float(v[1])])
+			var dm := src.duplicate(); dm.frames = frs; dm.root_xz = xz
+			_mocap[nm] = dm; return dm
 		var path := "res://assets/anim/%s.json" % nm
 		var d := {}
 		if FileAccess.file_exists(path):
@@ -1261,7 +1311,7 @@ class Worker extends Node3D:
 					var qs: Array = []
 					for q in fr: qs.append(Quaternion(float(q[0]), float(q[1]), float(q[2]), float(q[3])).normalized())
 					frs.append(qs)
-				d = {"bones": js.bones, "frames": frs, "root_y": js.root_y, "stride": float(js.stride), "dur": float(js.dur)}
+				d = {"bones": js.bones, "frames": frs, "root_y": js.root_y, "root_xz": js.get("root_xz", []), "stride": float(js.stride), "dur": float(js.dur)}
 		_mocap[nm] = d
 		return d
 	## Ноша двумя руками перед собой: плечи чуть вперёд и в стороны, предплечья горизонтально, ладони обхватывают бока груза
