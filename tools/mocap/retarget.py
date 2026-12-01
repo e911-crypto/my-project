@@ -133,7 +133,7 @@ SEG = {"thigh.L": ("LeftUpLeg", "LeftLeg"), "shin.L": ("LeftLeg", "LeftFoot"), "
 ORDER = ["pelvis", "spine", "chest", "neck", "head", "upperarm.L", "forearm.L", "hand.L", "upperarm.R", "forearm.R", "hand.R",
          "thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R"]
 
-def retarget(bvh, glb, out, fps=30.0, idle=None):
+def retarget(bvh, glb, out, fps=30.0, idle=None, cyc=0, smooth=0.0, amp=None):
     joints, data, ft = load_bvh(bvh); P, _ = fk(joints, data)
     ji = {j["name"]: k for k, j in enumerate(joints)}
     rig = load_rig(glb)
@@ -156,7 +156,9 @@ def retarget(bvh, glb, out, fps=30.0, idle=None):
         fwd = P[:, ji["LeftFoot"], 2] - P[:, ji["Hips"], 2]
         peaks = [f for f in range(3, nf - 3) if fwd[f] == max(fwd[f - 3:f + 4]) and fwd[f] > np.percentile(fwd, 70)]
         if len(peaks) < 2: raise SystemExit("в клипе нет полного цикла шага")
-        a, b = peaks[0], peaks[1]
+        print("циклов шага в клипе:", len(peaks) - 1, "(касания пятки, кадры:", peaks, ")")
+        cyc = min(cyc, len(peaks) - 2)                        # --cyc=N: цикл из середины записи (первый — разгон с места)
+        a, b = peaks[cyc], peaks[cyc + 1]
         hips_z = P[:, ji["Hips"], 2]; stride = abs(hips_z[b] - hips_z[a]) * k
         dur = (b - a) * ft
         print("цикл: кадры %d…%d, %.2f с, шаг-цикл %.2f м, скорость %.2f м/с" % (a, b, dur, stride, stride / dur))
@@ -192,27 +194,59 @@ def retarget(bvh, glb, out, fps=30.0, idle=None):
                     d = swing(a1, a2) @ d
             delta[bn] = d; local[bn] = dp.T @ d
         frames.append([q_from_m(local[bn]).tolist() for bn in ORDER])
-        # высота таза — по опорной стопе: прямая кинематика скелета игры с этими поворотами, подошва ниже всех — на земле
+        if idle is not None:                                  # стопы на месте: таз — туда же, куда в мокапе (относительно стоп)
+            rel = (Q[ji["LeftFoot"]] + Q[ji["RightFoot"]]) * 0.5 - Q[ji["Hips"]] - mid0
+            root_xz.append([float(-rel[0] * k), float(-rel[2] * k)])
+    # амплитуда (--amp=ноги,руки): размах костей ног/рук вокруг среднего по циклу (0,88 — шаг короче на 12 %, мягче)
+    if amp:
+        for i, bn in enumerate(ORDER):
+            grp = bn.split(".")[0]
+            a_ = amp[0] if grp in ("thigh", "shin", "foot") else (amp[1] if grp in ("upperarm", "forearm", "hand") else None)
+            if a_ is None or abs(a_ - 1.0) < 1e-6: continue
+            qs = [np.array(frames[f][i]) for f in range(n_out)]
+            qs = [q if np.dot(q, qs[0]) >= 0 else -q for q in qs]
+            mean = np.mean(qs, axis=0); mean /= np.linalg.norm(mean)
+            for f in range(n_out): frames[f][i] = np.asarray(slerp(mean, qs[f], a_)).tolist()
+        stride *= amp[0]
+        print("амплитуда: ноги ×%.2f, руки ×%.2f, шаг-цикл %.2f м" % (amp[0], amp[1], stride))
+    # сглаживание (--smooth=σ кадров): гауссово окно по кругу цикла — убирает дрожь записи, движения мягче
+    if smooth > 0.0 and n_out > 4:
+        r = int(math.ceil(smooth * 2.5)); wts = [math.exp(-0.5 * (d / smooth) ** 2) for d in range(-r, r + 1)]
+        nb_ = len(ORDER); sm = []
+        for f in range(n_out):
+            row = []
+            for i in range(nb_):
+                q0 = np.array(frames[f][i]); acc = np.zeros(4)
+                for d, w_ in zip(range(-r, r + 1), wts):
+                    q = np.array(frames[(f + d) % n_out][i]) if idle is None else np.array(frames[min(max(f + d, 0), n_out - 1)][i])
+                    if np.dot(q, q0) < 0: q = -q
+                    acc += w_ * q
+                row.append((acc / np.linalg.norm(acc)).tolist())
+            sm.append(row)
+        frames = sm
+        print("сглажено: σ = %.1f кадра" % smooth)
+    # замыкание петли: последние 15 % цикла плавно переходят в первый кадр
+    nb = max(2, int(n_out * (0.22 if idle is not None else 0.15)))
+    for s in range(n_out - nb, n_out):
+        w = (s - (n_out - nb) + 1) / (nb + 1)
+        frames[s] = [np.asarray(slerp(np.array(frames[s][i]), np.array(frames[0][i]), w)).tolist() for i in range(len(ORDER))]
+        if root_xz: root_xz[s] = [root_xz[s][0] * (1 - w) + root_xz[0][0] * w, root_xz[s][1] * (1 - w) + root_xz[0][1] * w]
+    # высота таза — по опорной стопе: прямая кинематика скелета игры с окончательными поворотами, подошва ниже всех — на земле
+    for fr in frames:
+        dl = {}
+        for i, bn in enumerate(ORDER):
+            m = m_from_q(np.array(fr[i])); par = rig[bn]["parent"]
+            dl[bn] = (dl[par] @ m) if par in dl else m
         pos = {"pelvis": rig["pelvis"]["pos"].copy()}
         for bn in ["spine", "chest", "neck", "head", "thigh.L", "shin.L", "foot.L", "toe.L", "thigh.R", "shin.R", "foot.R", "toe.R"]:
             par = rig[bn]["parent"]
             if par not in pos: continue
-            pos[bn] = pos[par] + delta.get(par, np.eye(3)) @ (rig[bn]["pos"] - rig[par]["pos"])
+            pos[bn] = pos[par] + dl.get(par, np.eye(3)) @ (rig[bn]["pos"] - rig[par]["pos"])
         sole = []
         for sd in ("L", "R"):
             for jn in ("foot." + sd, "toe." + sd):                 # щиколотка и подушечка стопы над своей высотой в покое
                 if jn in pos: sole.append(pos[jn][1] - rig[jn]["pos"][1])
         root.append(float(-min(sole)) if sole else 0.0)
-        if idle is not None:                                  # стопы на месте: таз — туда же, куда в мокапе (относительно стоп)
-            rel = (Q[ji["LeftFoot"]] + Q[ji["RightFoot"]]) * 0.5 - Q[ji["Hips"]] - mid0
-            root_xz.append([float(-rel[0] * k), float(-rel[2] * k)])
-    # замыкание петли: последние 15 % цикла плавно переходят в первый кадр
-    nb = max(2, int(n_out * (0.22 if idle is not None else 0.15)))
-    for s in range(n_out - nb, n_out):
-        w = (s - (n_out - nb) + 1) / (nb + 1)
-        frames[s] = [slerp(np.array(frames[s][i]), np.array(frames[0][i]), w).tolist() for i in range(len(ORDER))]
-        root[s] = root[s] * (1 - w) + root[0] * w
-        if root_xz: root_xz[s] = [root_xz[s][0] * (1 - w) + root_xz[0][0] * w, root_xz[s][1] * (1 - w) + root_xz[0][1] * w]
     json.dump({"bones": ORDER, "fps": fps, "frames": frames, "root_y": root, "root_xz": root_xz, "stride": stride, "dur": dur,
                "src": bvh.split("/")[-1], "license": "CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), free for any use"},
               open(out, "w"), separators=(",", ":"))
@@ -222,4 +256,7 @@ if __name__ == "__main__":
     a = [x for x in sys.argv[1:] if not x.startswith("--")]
     fps = float(next((x.split("=")[1] for x in sys.argv if x.startswith("--fps=")), 30))
     idl = next((x.split("=")[1] for x in sys.argv if x.startswith("--idle=")), None)      # --idle=начало,длительность (с)
-    retarget(a[0], a[1], a[2], fps, [float(v) for v in idl.split(",")] if idl else None)
+    cyc = int(next((x.split("=")[1] for x in sys.argv if x.startswith("--cyc=")), 0))
+    smooth = float(next((x.split("=")[1] for x in sys.argv if x.startswith("--smooth=")), 0))
+    am = next((x.split("=")[1] for x in sys.argv if x.startswith("--amp=")), None)       # --amp=ноги,руки
+    retarget(a[0], a[1], a[2], fps, [float(v) for v in idl.split(",")] if idl else None, cyc, smooth, [float(v) for v in am.split(",")] if am else None)

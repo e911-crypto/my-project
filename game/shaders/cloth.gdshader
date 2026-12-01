@@ -21,10 +21,19 @@ instance uniform float wind_k = 1.0;        // 0 — в помещении
 instance uniform float phase = 0.0;
 instance uniform vec4 bend = vec4(0.0);     // сгиб 0..1: локоть L, локоть R, колено L, колено R
 instance uniform float hip_bend = 0.0;
+instance uniform float dirt = 0.0;           // рудничная пыль на спецодежде 0..1 (карьер, РМУ — больше, ИТР — меньше)
+uniform vec3 dust_color : source_color = vec3(0.64, 0.58, 0.47);   // светлая серо-бежевая пыль карьера
+varying vec3 mpos;                           // точка ткани в осях модели (высота над подошвой)
+float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vnoise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 instance uniform vec2 hip_flex = vec2(0.0);  // сгиб в тазобедренных 0..1 (левый, правый) — подол куртки ложится на бёдра      // сгиб в тазобедренных (сидя)
 varying float crease;
 
 void vertex() {
+	mpos = VERTEX;
 	float fl = COLOR.r;
 	vec3 wl = inverse(mat3(MODEL_MATRIX)) * wind_vec * wind_k;
 	float ws = length(wl);
@@ -73,4 +82,18 @@ void fragment() {
 	NORMAL_MAP = texture(fab_n, uv).rgb;
 	NORMAL_MAP_DEPTH = nscale;
 	AO = arm.r; AO_LIGHT_AFFECT = 0.3;
+	// пыль: у ботинок гуще, выше — пятнами и брызгами (шум по развёртке ткани — пятна не «плывут» при ходьбе);
+	// на световозвращающей ленте почти не держится
+	if (dirt > 0.0) {
+		float n1 = vnoise(UV * 7.0 + vec2(phase * 3.1, 0.0)) * 0.65 + vnoise(UV * 23.0 + vec2(0.0, phase)) * 0.35;
+		float edge = 0.12 + 0.16 * dirt + (n1 - 0.5) * 0.12;                     // неровная граница налёта
+		float low = 1.0 - smoothstep(edge - 0.10, edge + 0.04, mpos.y);
+		float specks = smoothstep(0.80, 0.93, vnoise(UV * 61.0 + vec2(phase, 2.3))) * (1.0 - smoothstep(0.15, 0.48, mpos.y));
+		float m = clamp(dirt * (low * (0.55 + 0.45 * n1) * 1.25 + specks * 0.6), 0.0, 0.75);
+		if (rough_fixed >= 0.0) m *= 0.3;
+		vec3 dc = dust_color * (0.85 + 0.25 * arm.r);
+		ALBEDO = mix(ALBEDO, dc, m);
+		ROUGHNESS = mix(ROUGHNESS, 0.98, m);
+		SPECULAR = mix(SPECULAR, 0.1, m);
+	}
 }

@@ -360,6 +360,11 @@ class Worker extends Node3D:
 		var pal := [Color(0.86, 0.56, 0.55, 1.0), Color(0.72, 0.04, 0.08, 1.0), Color(0.40, 0.04, 0.12, 1.0), Color(0.92, 0.66, 0.68, 1.0), Color(0.93, 0.78, 0.74, 2.0)]
 		return pal[abs(hash(str(p.get("name", "")))) % pal.size()]
 	## Материал ткани спецовки: фото саржи по развёртке + вторичная динамика (ветер, инерция, заломы на сгибах)
+	## Запылённость спецодежды по работе: карьер, шинный участок, РМУ — заметно; склад, автобус — меньше; ИТР — чуть-чуть
+	static func _dirt_k(p: Dictionary) -> float:
+		var k: float = {"pit": 0.6, "tire": 0.55, "rmb": 0.5, "store": 0.32, "supply": 0.3, "bus": 0.25, "camp": 0.25, "hse": 0.2}.get(str(p.get("dept", "")), 0.1)
+		if Staff.uniform_kind(p) == "itr": k *= 0.4
+		return clampf(k + (float(abs(hash(str(p.get("name", "")))) % 100) / 100.0 - 0.5) * 0.24, 0.0, 0.8)
 	static func _cloth_mat(col: Color, reflect: bool) -> ShaderMaterial:
 		var key := "%s_%s" % [col.to_html(), reflect]
 		if _cloth_cache.has(key): return _cloth_cache[key]
@@ -620,6 +625,7 @@ class Worker extends Node3D:
 					"m_lace": helmet_mats.append(m)      # ремешок каски (и шнурки) — в помещении скрывается вместе с каской
 				if nm in ["m_main", "m_zone", "m_yoke", "m_reflect"] and mi.mesh.get_blend_shape_count() >= 0:
 					mi.set_surface_override_material(sidx, _cloth_mat(m.albedo_color, nm == "m_reflect"))
+					mi.set_instance_shader_parameter("dirt", _dirt_k(p))
 					if not mi.has_meta("lod"):
 						cloth_mi = mi
 						if not p.get("female", false): mi.set_instance_shader_parameter("wind_k", 1.6)   # мужская спецодежда сильнее отзывается на ветер
@@ -717,14 +723,15 @@ class Worker extends Node3D:
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_face_anim(dt)
 	## Сгиб пальцев кисти: 0 — расслаблены (поза покоя), 1 — сжаты в кулак или охватывают поручень. Большой палец противопоставляется.
-	func _fingers(sd: String, curl: float) -> void:
+	func _fingers(sd: String, curl: float, idx := -1.0) -> void:
 		var sg := 1.0 if sd == "L" else -1.0
 		var i := 0
 		for nm in ["index", "middle", "ring", "pinky"]:
 			var k := 1.0 + 0.1 * i; i += 1               # мизинец сгибается чуть сильнее указательного
-			_wr("%s1.%s" % [nm, sd], _e(0.0, 0.0, -sg * curl * 0.85 * k))
-			_wr("%s2.%s" % [nm, sd], _e(0.0, 0.0, -sg * curl * 1.05 * k))
-			_wr("%s3.%s" % [nm, sd], _e(0.0, 0.0, -sg * curl * 0.6 * k))
+			var c := idx if (nm == "index" and idx >= 0.0) else curl   # указательный — отдельно (жест «указать»)
+			_wr("%s1.%s" % [nm, sd], _e(0.0, 0.0, -sg * c * 0.85 * k))
+			_wr("%s2.%s" % [nm, sd], _e(0.0, 0.0, -sg * c * 1.05 * k))
+			_wr("%s3.%s" % [nm, sd], _e(0.0, 0.0, -sg * c * 0.6 * k))
 		# большой палец в модели уже прижат к кисти (tools/blender/body.py, THUMB_DIR); при сжатии ложится поверх согнутых пальцев.
 		# Поворот основания мал (≤0,3 рад), чтобы корень пальца не выходил из ладони
 		_wr("thumb1." + sd, _e(0.30 * curl, 0.0, -sg * curl * 0.18)); _wr("thumb2." + sd, _e(0.10 + 0.35 * curl)); _wr("thumb3." + sd, _e(0.08 + 0.35 * curl))
@@ -835,7 +842,7 @@ class Worker extends Node3D:
 			_wr("neck", _e(-0.04)); _wr("head", _e(-0.05, lerpf(0.0, look, 0.9), 0.0))
 		elif tbl: _wr("neck", _e(0.05)); _wr("head", _e(0.12 - 0.1 * maxf(0.0, sin(t * 1.3)), 0.0, 0.0))
 		else: _wr("neck", _e(0.12 if bus else 0.22)); _wr("head", _e(0.06 if bus else 0.12, sin(t * 0.25) * 0.12, 0.0))   # голова прямо, взгляд на дорогу   # смотрит на дорогу, изредка по сторонам
-		_blend_pose(dt, "sit"); _tr_feet()
+		_blend_pose(dt, "sit"); _tr_feet(); _breath(dt)
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_face_anim(dt)
 	## Обед за столом, цикл 26 с: три ложки супа (зачерпнуть → ко рту → прожевать), откусить хлеб левой рукой,
@@ -1032,9 +1039,9 @@ class Worker extends Node3D:
 		if pose_test == "work": working = true                      # отладочные позы для снимков (--lineuppose=work|carry|talk)
 		elif pose_test == "carry" and carry == null:
 			var bx := BoxMesh.new(); bx.size = Vector3(0.40, 0.30, 0.34); var bm := StandardMaterial3D.new(); bm.albedo_color = Color(0.7, 0.55, 0.35); bx.material = bm; hold(bx)
-		elif pose_test == "talk": Staff.talk_until[G.staff.short(person)] = Time.get_ticks_msec() + 2000
+		elif pose_test == "talk" or pose_test.begins_with("gest:"): Staff.talk_until[G.staff.short(person)] = Staff.now_ms() + 2000
 		var g := gait; var k := minf(1.0, dt * 4.0)
-		var talking := int(Staff.talk_until.get(G.staff.short(person), 0)) > Time.get_ticks_msec()
+		var talking := int(Staff.talk_until.get(G.staff.short(person), 0)) > Staff.now_ms()
 		t += dt * ((6.0 + 2.4 * float(g.cadence)) if walking else 1.5)
 		var fem: bool = person.get("female", false)
 		var pelvis_off := Vector3.ZERO; var spine_x := float(g.lean); var chest_y := 0.0; var chest_z := float(g.sh_tilt); var pelv_y := 0.0
@@ -1055,18 +1062,25 @@ class Worker extends Node3D:
 				if carry != null and (bn.begins_with("upperarm") or bn.begins_with("forearm") or bn.begins_with("hand")): continue
 				var q: Quaternion = (fr[i0][bk] as Quaternion).slerp(fr[i1][bk] as Quaternion, u)
 				_wr(bn, Basis(q))
+			if fem:   # женская походка: стопы ближе к одной линии (бёдра чуть сведены) — шаг «по ниточке», без раскачки
+				_add_rot("thigh.L", _e(0.0, 0.0, -0.03)); _add_rot("thigh.R", _e(0.0, 0.0, 0.03))
 			for i in 2:
 				var sd := "L" if i == 0 else "R"; var sgx := 1.0 if i == 0 else -1.0
 				if carry != null: _carry_arm(sd, sgx, dt)
-				else: _fingers_to(sd, 0.34, dt)
+				else:
+					if fem: _add_rot("forearm." + sd, _e(-0.12))                       # локти мягко согнуты — рука не «болтается»
+					_fingers_to(sd, 0.24 if fem else 0.34, dt)                        # у женщин кисть расслабленнее, пальцы свободнее
 			var ry: Array = clip.root_y
 			pelvis_off = Vector3(0.0, lerpf(float(ry[i0]), float(ry[i1]), u), 0.0)
 			hx = float(g.head_pitch) - 0.02
 			var lkw := _head_look(dt) * 0.7                              # на ходу — короче и меньше
-			_wr("head", _e(hx * 0.7 + lkw.y, lkw.x, 0.0))
+			# голова держит линию взгляда, гася покачивания корпуса (у женщин — сильнее: плавная, «плывущая» походка)
+			var r_free := _e(hx * 0.7 + lkw.y, lkw.x, 0.0)
+			var r_stab := _delta(bi["neck"]).inverse() * _e(hx * 0.7 + lkw.y + 0.03, lkw.x, 0.0)
+			_wr("head", Basis(r_free.get_rotation_quaternion().slerp(r_stab.get_rotation_quaternion(), 0.75 if fem else 0.4)))
 			var pi0: int = bi["pelvis"]
 			skel.set_bone_pose_position(pi0, skel.get_bone_rest(pi0).origin + pelvis_off)
-			_blend_pose(dt, "walk"); _tr_feet(); _foot_ik(dt, true)
+			_blend_pose(dt, "walk"); _tr_feet(); _foot_ik(dt, true); _breath(dt)
 			if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 			_dyn(dt)
 			if carry != null:
@@ -1088,20 +1102,23 @@ class Worker extends Node3D:
 				var bn2: String = ib[bk]
 				if bn2 == "head" or bn2 == "neck" or bn2.begins_with("upperarm") or bn2.begins_with("forearm") or bn2.begins_with("hand"): continue
 				_wr(bn2, Basis((ifr[j0][bk] as Quaternion).slerp(ifr[j1][bk] as Quaternion, iu)))
+			var gst := _gest_arms(dt, false, _listening(dt))                     # слушает собеседника: руки в своей манере, кивки
 			for i3 in 2:                                                       # руки расслаблены вдоль тела (в клипе — «руки в боки»)
+				if gst: break
 				var sd3 := "L" if i3 == 0 else "R"; var sg3 := 1.0 if i3 == 0 else -1.0
 				_wr("hand." + sd3, _e(-0.05, 0.0, sg3 * 0.06))
 				_arm_side(sd3, float(g.slouch) * 0.35 + sin(t + i3) * 0.02, float(g.arms_out) - 0.07, -0.1 - float(g.elbow) * 0.6, dt)
 				_fingers_to(sd3, 0.30 + 0.03 * sin(t * 0.5 + i3), dt)
 			var lki := _head_look(dt)
-			_wr("neck", _e((float(g.head_pitch)) * 0.3, lki.x * 0.35, 0.0)); _wr("head", _e(float(g.head_pitch) * 0.7 + lki.y, lki.x * 0.65, 0.0))
+			lki = lki.lerp(_g_look, minf(1.0, _g_look.length() * 3.0))
+			_wr("neck", _e((float(g.head_pitch)) * 0.3, lki.x * 0.35, 0.0)); _wr("head", _e(float(g.head_pitch) * 0.7 + lki.y + _nod_v, lki.x * 0.65, _g_roll))
 			var iry: Array = iclip.root_y; var ixz: Array = iclip.get("root_xz", [])
 			var po := Vector3(0.0, lerpf(float(iry[j0]), float(iry[j1]), iu), 0.0)
 			if ixz.size() == inf_: po.x = lerpf(float(ixz[j0][0]), float(ixz[j1][0]), iu); po.z = lerpf(float(ixz[j0][1]), float(ixz[j1][1]), iu)
 			var pi5: int = bi["pelvis"]
 			skel.set_bone_pose_position(pi5, skel.get_bone_rest(pi5).origin + po)
 			_tool(false)
-			_blend_pose(dt, "idle"); _tr_feet(); _turn_steps(dt); _foot_ik(dt, false)
+			_blend_pose(dt, "idle"); _tr_feet(); _turn_steps(dt); _foot_ik(dt, false); _breath(dt)
 			if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 			_dyn(dt)
 			_face_anim(dt)
@@ -1126,6 +1143,9 @@ class Worker extends Node3D:
 			pelvis_off = Vector3(sin(t) * float(g.sway) * 0.55, absf(sin(t)) * float(g.bounce) - 0.01, 0.0)
 			hx = float(g.head_pitch) - 0.03 - absf(sin(t)) * 0.015; hy = tw * 0.9; hz = float(g.head_roll) - sin(t) * float(g.sway) * 0.8
 		else:
+			var gst2 := false
+			if working or carry != null: _g_on = 0.0; _g_cur = ""
+			else: gst2 = _gest_arms(dt, talking, _listening(dt))
 			for i in 2:
 				var sd2 := "L" if i == 0 else "R"; var sgx2 := 1.0 if i == 0 else -1.0
 				var off: float = 0.035 * float(g.stance) * sgx2
@@ -1135,9 +1155,7 @@ class Worker extends Node3D:
 					_wr("upperarm." + sd2, _e(-0.45 + sin(t * 3.0 + i * 0.8) * 0.06, 0.0, sgx2 * 0.12)); _wr("forearm." + sd2, _e(-1.0 - 0.08 * i))
 					_wr("hand." + sd2, _e(0.0, (0.35 * sin(t * 3.0)) if i == 1 else 0.0, sgx2 * 0.12)); _fingers_to(sd2, 0.82 if i == 1 else 0.45, dt)
 				elif carry != null: _carry_arm(sd2, sgx2, dt)
-				elif i == 1 and talking:   # жест при разговоре: правая рука поднимается, кисть раскрыта, движется в такт речи
-					_wr("upperarm.R", _e(-0.18 + 0.05 * sin(t * 2.3), 0.0, -0.14)); _wr("forearm.R", _e(-1.05 + 0.2 * sin(t * 3.1)))
-					_wr("hand.R", _e(0.15 * sin(t * 2.7), -0.6, 0.15)); _fingers_to("R", 0.15, dt)      # кисть у груди, ладонь раскрыта
+				elif gst2: pass                                                     # руки — по жесту разговора (_gest_arms)
 				else:
 					_wr("hand." + sd2, _e(-0.05, 0.0, sgx2 * 0.06))
 					_arm_side(sd2, float(g.slouch) * 0.35 + sin(t + i) * 0.02, float(g.arms_out) - 0.07, -0.1 - float(g.elbow) * 0.6, dt)
@@ -1147,12 +1165,13 @@ class Worker extends Node3D:
 			hy = sin(t * 0.3) * 0.06
 		_tool(working and not walking)
 		var lk := _head_look(dt)                                         # взгляд на собеседника или наблюдателя
-		hy += lk.x * 0.8; hx += lk.y; chest_y += lk.x * 0.2
+		lk = lk.lerp(_g_look, minf(1.0, _g_look.length() * 3.0))       # мелкое движение «посмотреть на часы»
+		hy += lk.x * 0.8; hx += lk.y + _nod_v; hz += _g_roll; chest_y += lk.x * 0.2
 		_wr("pelvis", _e(0.0, pelv_y, 0.0)); _wr("spine", _e(spine_x * 0.5)); _wr("chest", _e(spine_x * 0.5, chest_y, chest_z))
 		_wr("neck", _e(hx * 0.3, hy * 0.35, hz * 0.3)); _wr("head", _e(hx * 0.7, hy * 0.65, hz * 0.7))
 		var pi_: int = bi["pelvis"]
 		skel.set_bone_pose_position(pi_, skel.get_bone_rest(pi_).origin + pelvis_off)
-		_blend_pose(dt, "idle"); _tr_feet(); _turn_steps(dt); _foot_ik(dt, false)
+		_blend_pose(dt, "idle"); _tr_feet(); _turn_steps(dt); _foot_ik(dt, false); _breath(dt)
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_dyn(dt)
 		if carry != null:   # груз держится между ладонями, а не висит в воздухе
@@ -1214,6 +1233,11 @@ class Worker extends Node3D:
 	## вместо скольжения ступней по полу при повороте корпуса
 	var _ts_ph := 0.0
 	func _turn_steps(dt: float) -> void:
+		if _fid == "stamp" and not _turning and not walking and seat.is_empty():   # притоптывает на морозе: ноги поочерёдно, ~2 шага в секунду
+			var hs := sin(PI * fmod(_fid_u * 2.0, 1.0)) * smoothstep(0.0, 0.3, _fid_u) * (1.0 - smoothstep(_fid_dur - 0.3, _fid_dur, _fid_u))
+			var sds := "L" if int(_fid_u * 2.0) % 2 == 0 else "R"
+			_add_rot("thigh." + sds, _e(-0.22 * hs)); _add_rot("shin." + sds, _e(0.48 * hs)); _add_rot("foot." + sds, _e(-0.22 * hs))
+			return
 		if not _turning or walking or not seat.is_empty():
 			_ts_ph = 0.0; return
 		var dA := angle_difference(rotation.y, _yaw_goal)
@@ -1248,7 +1272,7 @@ class Worker extends Node3D:
 			_bl_pel = skel.get_bone_pose_position(pel); _bl_state = state
 			return
 		if state != _bl_state:
-			_bl_dur = 0.8 if (state == "sit" or _bl_state == "sit") else BLEND_DUR   # посадка и вставание — медленнее
+			_bl_dur = 0.8 if (state == "sit" or _bl_state == "sit") else (0.38 if bool(person.get("female", false)) else BLEND_DUR)   # посадка и вставание — медленнее; у женщин переходы мягче
 			_bl_state = state; _bl_from = _bl_prev.duplicate(); _bl_pel_from = _bl_pel; _bl_t = 0.0
 		if _bl_t < _bl_dur and not _bl_from.is_empty():
 			_bl_t += dt
@@ -1324,6 +1348,200 @@ class Worker extends Node3D:
 			var tilt := Quaternion(Vector3.UP, _ik_n[sd] as Vector3).slerp(Quaternion.IDENTITY, 1.0 - float(lift[sd]))
 			var fg: Basis = Basis(tilt) * foot_g0
 			skel.set_bone_pose_rotation(ift, (skel.get_bone_global_pose(ish).basis.inverse() * fg).get_rotation_quaternion())
+	## Дыхание: грудная клетка чуть раскрывается на вдохе (≈16 вдохов в минуту в покое, чаще при ходьбе и работе),
+	## голова при этом не качается. На морозе (ниже +5 °C, на улице) на выдохе и при разговоре изо рта идёт пар:
+	## облачко вылетает вперёд по направлению взгляда, растёт, его сносит ветром, и оно тает за ~1,7 с.
+	var is_indoor := false
+	var _br_ph := randf()
+	var _vap: GPUParticles3D = null
+	static var _vap_pm: ParticleProcessMaterial = null
+	static var _vap_mesh: QuadMesh = null
+	func _breath(dt: float) -> void:
+		var rate := 0.42 if walking else (0.5 if working else 0.27)
+		_br_ph = fmod(_br_ph + dt * rate, 1.0)
+		var inh := smoothstep(0.0, 0.4, _br_ph) * (1.0 - smoothstep(0.45, 1.0, _br_ph))   # вдох 0–0,4 цикла, выдох — остальное
+		_add_rot("chest", _e(-0.016 * inh)); _add_rot("neck", _e(0.011 * inh))
+		_vapor((_br_ph > 0.46 and _br_ph < 0.82) or (_g_cur == "blow" and fmod(_g_t, 1.2) > 0.5))
+	func _vapor(exhale: bool) -> void:
+		var env = G.world.get("env_ctrl") if G.world != null else null
+		var cam := get_viewport().get_camera_3d()
+		var on: bool = env != null and float(env.temp) < 5.0 and not is_indoor and is_visible_in_tree() and cam != null \
+			and cam.global_position.distance_squared_to(global_position) < 900.0                     # дальше 30 м пар не разглядеть
+		if not on:
+			if _vap != null and _vap.visible: _vap.emitting = false; _vap.visible = false
+			return
+		if _vap_pm == null:
+			var pm := ParticleProcessMaterial.new()
+			pm.direction = Vector3(0.0, -0.15, 1.0); pm.spread = 14.0
+			pm.initial_velocity_min = 0.35; pm.initial_velocity_max = 0.6; pm.damping_min = 0.35; pm.damping_max = 0.6
+			var sc := Curve.new(); sc.add_point(Vector2(0.0, 0.3)); sc.add_point(Vector2(0.35, 1.0)); sc.add_point(Vector2(1.0, 2.2))
+			var st := CurveTexture.new(); st.curve = sc; pm.scale_curve = st; pm.scale_min = 0.8; pm.scale_max = 1.2
+			var gr := Gradient.new(); gr.offsets = PackedFloat32Array([0.0, 0.12, 0.5, 1.0])
+			gr.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.13), Color(1, 1, 1, 0.07), Color(1, 1, 1, 0.0)])   # тонкая дымка, не «шарик»
+			var gt := GradientTexture1D.new(); gt.gradient = gr; pm.color_ramp = gt
+			pm.angle_min = 0.0; pm.angle_max = 360.0
+			_vap_pm = pm
+			var qm := QuadMesh.new(); qm.size = Vector2(0.2, 0.2)
+			var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			m.vertex_color_use_as_albedo = true; m.albedo_color = Color(0.84, 0.86, 0.9); m.roughness = 1.0; m.metallic_specular = 0.0
+			var rg := Gradient.new(); rg.offsets = PackedFloat32Array([0.0, 0.3, 0.65, 1.0])                   # мягкий край облачка
+			rg.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.75), Color(1, 1, 1, 0.25), Color(1, 1, 1, 0)])
+			var rt := GradientTexture2D.new(); rt.gradient = rg; rt.fill = GradientTexture2D.FILL_RADIAL; rt.fill_from = Vector2(0.5, 0.5); rt.fill_to = Vector2(1.0, 0.5); rt.width = 64; rt.height = 64
+			m.albedo_texture = rt; m.disable_receive_shadows = true
+			qm.material = m; _vap_mesh = qm
+		var wv: Vector3 = env.wind if env.get("wind") != null else Vector3.ZERO
+		_vap_pm.gravity = Vector3(wv.x * 0.35, 0.10, wv.z * 0.35)                    # тёплый пар чуть поднимается, его сносит ветром
+		if _vap == null:
+			_vap = GPUParticles3D.new(); _vap.amount = 16; _vap.lifetime = 1.7; _vap.local_coords = false
+			_vap.process_material = _vap_pm; _vap.draw_pass_1 = _vap_mesh; _vap.emitting = false
+			_vap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_vap.visibility_aabb = AABB(Vector3(-2.5, -1.5, -2.5), Vector3(5, 4, 5))
+			add_child(_vap)
+		_vap.visible = true
+		_vap.global_transform = skel.global_transform * Transform3D(_delta(bi["head"]), _mouth_skel())   # у рта, по направлению взгляда
+		_vap.amount_ratio = clampf((5.0 - float(env.temp)) / 18.0, 0.35, 1.0)        # чем холоднее, тем гуще
+		_vap.emitting = exhale or jaw_v > 0.2
+	## Жесты при разговоре (как у живых собеседников, а не один повторяющийся взмах): говорящий меняет жест каждые
+	## 1,6–3,4 с — акцент кистью в такт слогам, обе руки перед собой, раскрытые ладони, указание, пожатие плечами,
+	## рука на поясе; переход между жестами плавный (0,45 с). Слушающий стоит в своей манере (руки скрещены, рука на
+	## поясе или свободно) и время от времени кивает. Углы — для правой руки (левая зеркально); пустой список — рука свободна.
+	## [подъём вперёд, отведение, к середине, локоть, сгиб кисти, поворот ладони (−1,3 — ладонь вверх), отклонение кисти, сгиб пальцев
+	##  (<0 — указательный вытянут)]; углы плеча и локтя подобраны решателем по целевым точкам локтя и кисти (ошибка ≤2 см)
+	const GEST := {
+		"beat": [[], [-0.23, 0.14, 0.55, -1.28, -0.10, -0.35, 0.0, 0.35]],
+		"beat2": [[-0.28, 0.14, 0.62, -1.22, -0.05, -0.15, 0.0, 0.25], [-0.28, 0.14, 0.62, -1.22, -0.05, -0.15, 0.0, 0.25]],
+		"open": [[-0.39, 0.20, -0.21, -1.04, 0.15, -1.30, 0.0, 0.08], [-0.39, 0.20, -0.21, -1.04, 0.15, -1.30, 0.0, 0.08]],
+		"point": [[], [-1.41, 0.07, 0.04, -0.21, 0.0, 0.90, 0.0, -1.0]],
+		"shrug": [[-0.12, 0.0, -0.67, -1.45, 0.20, -1.45, 0.0, 0.08], [-0.12, 0.0, -0.67, -1.45, 0.20, -1.45, 0.0, 0.08]],
+		"hip": [[0.77, -0.15, 1.30, -1.49, 0.25, 0.0, 0.0, 0.45], [-0.23, 0.14, 0.55, -1.28, -0.10, -0.35, 0.0, 0.35]],
+		"cross": [[-0.15, 0.38, 1.52, -1.48, 0.10, 0.10, 0.0, 0.50], [-0.09, 0.30, 1.59, -1.44, 0.10, 0.10, 0.0, 0.50]],
+		"lhip": [[0.77, -0.15, 1.30, -1.49, 0.25, 0.0, 0.0, 0.45], []],
+		"rest": [[], []],
+		# мелкие движения в стойке (на морозе и просто так)
+		"rub": [[-0.22, 0.20, 0.85, -1.37, 0.0, 0.0, 0.0, 0.25], [-0.22, 0.20, 0.85, -1.37, 0.0, 0.0, 0.0, 0.25]],
+		"blow": [[-0.35, 0.34, 0.96, -2.11, -0.15, 0.0, 0.0, 0.45], [-0.35, 0.34, 0.96, -2.11, -0.15, 0.0, 0.0, 0.45]],
+		"watch": [[-0.19, 0.13, 0.71, -1.61, 0.0, 1.20, 0.0, 0.35], []],
+		"hug": [[-0.15, 0.38, 1.52, -1.48, 0.10, 0.10, 0.0, 0.70], [-0.09, 0.30, 1.59, -1.44, 0.10, 0.10, 0.0, 0.70]],
+		# отладка осей (--lineuppose=gesttest): по одной оси на правую руку
+		"zero": [[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]],
+		"t1": [[], [-0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3]], "t2": [[], [0.0, 0.0, 0.8, -1.5, 0.0, 0.0, 0.0, 0.3]],
+		"t3": [[], [0.0, 0.0, -0.8, -1.5, 0.0, 0.0, 0.0, 0.3]], "t4": [[], [0.0, 0.0, 0.0, -1.5, 0.0, 0.0, 0.0, 0.3]],
+		"t5": [[], [0.0, 0.0, 0.0, -1.5, 0.0, 1.2, 0.0, 0.0]], "t6": [[], [0.0, 0.0, 0.0, -1.5, 0.0, -1.2, 0.0, 0.0]],
+		"t7": [[], [0.0, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3]], "t8": [[], [-0.5, 0.0, 0.0, -1.5, 0.6, 0.0, 0.0, 0.0]],
+		"t9": [[], [-0.5, 0.0, 0.0, -1.5, 0.0, 0.0, 0.6, 0.0]],
+	}
+	const GEST_TALK := ["beat", "beat", "beat2", "open", "point", "shrug", "hip", "beat2", "open", "beat"]
+	const GEST_LISTEN := ["cross", "lhip", "rest", "cross", "rest"]
+	var _g_cur := ""; var _g_t := 0.0; var _g_dur := 2.0; var _g_on := 0.0
+	var _g_from: Array = []; var _g_vals: Array = []; var _g_beat := 0.0
+	var _nod_v := 0.0; var _g_roll := 0.0; var _nod_t := 2.0; var _nod_u := -1.0
+	var _lis := false; var _lis_t := 0.0
+	## Слушает: рядом (до 3 м) говорит другой человек (проверка раз в 0,5 с)
+	func _listening(dt: float) -> bool:
+		_lis_t -= dt
+		if _lis_t > 0.0: return _lis
+		_lis_t = 0.5; _lis = false
+		if not is_inside_tree() or G.get("staff") == null: return false
+		var now := Staff.now_ms()
+		for w in get_tree().get_nodes_in_group("workers_all"):
+			if w == self or not (w as Node3D).is_visible_in_tree(): continue
+			if (w as Node3D).global_position.distance_squared_to(global_position) < 9.0 and int(Staff.talk_until.get(G.staff.short(w.person), 0)) > now:
+				_lis = true; break
+		return _lis
+	func _gest_rest(sd: String) -> Array:
+		return [float(gait.slouch) * 0.35, float(gait.arms_out) - 0.07 + float(arm_clear[sd]), 0.0, -0.1 - float(gait.elbow) * 0.6, -0.05, 0.0, 0.06, 0.30]
+	## Руки по жесту; true — руки заданы (вызывающий их не трогает). Кивки и наклон головы — в _nod_v и _g_roll.
+	## Мелкие движения в стойке раз в 12–40 с: на морозе (ниже −5 °C) растирает руки, дышит в ладони, обхватывает себя
+	## руками, притоптывает; в тепло — смотрит на часы, ставит руку на пояс
+	var _fid := ""; var _fid_t := randf_range(6.0, 25.0); var _fid_u := 0.0; var _fid_dur := 0.0
+	var _g_look := Vector2.ZERO
+	func _fidget(dt: float, busy: bool) -> String:
+		if busy or walking or working or carry != null:
+			_fid = ""; _fid_t = maxf(_fid_t, 4.0); return ""
+		if _fid != "":
+			_fid_u += dt
+			if _fid_u < _fid_dur: return _fid
+			_fid = ""; _fid_t = randf_range(12.0, 40.0)
+		_fid_t -= dt
+		if _fid_t > 0.0: return ""
+		var env = G.world.get("env_ctrl") if G.world != null else null
+		var cold: bool = env != null and float(env.temp) < -5.0 and not is_indoor
+		var opts: Array = ["rub", "blow", "hug", "stamp", "rub", "watch"] if cold else ["watch", "lhip", "watch", "hip"]
+		_fid = opts[randi() % opts.size()]; _fid_u = 0.0
+		_fid_dur = {"rub": 3.2, "blow": 2.6, "hug": 7.0, "stamp": 2.4, "watch": 2.2, "lhip": 6.0, "hip": 6.0}.get(_fid, 3.0)
+		return _fid
+	func _gest_arms(dt: float, talking: bool, listening: bool) -> bool:
+		var forced := pose_test.begins_with("gest:")
+		var fid := _fidget(dt, talking or listening or forced or not seat.is_empty())
+		if fid == "stamp": fid = ""                                         # притоптывание — ногами (_turn_steps), руки свободны
+		if fid == "hip": fid = "lhip"
+		var active := talking or listening or forced or fid != ""
+		_g_on = 1.0 if forced else move_toward(_g_on, 1.0 if active else 0.0, dt / 0.4)
+		_nod_t -= dt                                                     # кивки слушающего: два коротких кивка раз в 2,5–7 с
+		if listening and not talking and not forced and _nod_t < 0.0 and _nod_u < 0.0: _nod_u = 0.0; _nod_t = randf_range(2.5, 7.0)
+		var nod := 0.0
+		if _nod_u >= 0.0:
+			_nod_u += dt / 0.9
+			if _nod_u >= 1.0: _nod_u = -1.0
+			else: nod = 0.09 * pow(sin(_nod_u * TAU), 2.0)
+		_g_beat = lerpf(_g_beat, clampf((jaw_v - 0.22) * 2.5, -0.6, 0.6) if talking and not forced else 0.0, minf(1.0, dt * 10.0))
+		_nod_v = nod + 0.03 * _g_beat                                    # говорящий слегка кивает на ударных слогах
+		_g_roll = 0.0
+		if _g_on <= 0.0: _g_cur = ""; return false
+		_g_t += dt
+		var listen_pose: String = GEST_LISTEN[abs(hash(str(person.get("name", "")))) % GEST_LISTEN.size()]
+		if forced:
+			_g_cur = pose_test.substr(5); _g_t = 5.0; _g_from = []
+		elif fid != "" and not talking and not listening:
+			if _g_cur != fid: _g_from = _g_vals.duplicate(true); _g_cur = fid; _g_t = 0.0
+		elif active:
+			var want_new := _g_cur == "" or (talking and (_g_t >= _g_dur or not GEST_TALK.has(_g_cur))) or (not talking and _g_cur != listen_pose)
+			if want_new:
+				_g_from = _g_vals.duplicate(true)
+				var nxt: String = GEST_TALK[randi() % GEST_TALK.size()] if talking else listen_pose
+				if talking and nxt == _g_cur: nxt = "beat2" if _g_cur != "beat2" else "open"
+				_g_cur = nxt; _g_t = 0.0; _g_dur = randf_range(1.6, 3.4) if _g_cur != "shrug" else 1.4
+		var k := smoothstep(0.0, 0.45, _g_t)
+		var gdef: Array = GEST.get(_g_cur, GEST["rest"])
+		var vals: Array = []
+		for i in 2:
+			var sd := "L" if i == 0 else "R"; var sg := 1.0 if i == 0 else -1.0
+			var rest := _gest_rest(sd)
+			var own: Array = gdef[i]
+			var tg: Array = rest if own.is_empty() else own
+			var fr: Array = _g_from[i] if _g_from.size() == 2 else rest
+			var v: Array = []
+			for j in 8: v.append(lerpf(float(fr[j]), float(tg[j]), k))
+			if not own.is_empty():
+				if _g_cur in ["beat", "hip", "point"] and i == 1 or _g_cur == "beat2":   # акценты в такт речи
+					v[3] += 0.22 * _g_beat; v[0] += 0.06 * _g_beat; v[4] += 0.25 * _g_beat
+				if _g_cur == "open": v[1] += 0.12 * smoothstep(0.3, 1.6, _g_t)       # ладони медленно расходятся
+				if _g_cur == "rub":                                                 # ладони трутся друг о друга (~2,5 Гц, руки в противофазе)
+					var o := sin(_g_t * 15.7 + float(i) * PI) * smoothstep(0.3, 0.6, _g_t)
+					v[0] -= 0.02 * o; v[1] += 0.05 * o; v[2] += 0.02 * o; v[3] -= 0.11 * o
+				if _g_cur == "shrug": v[0] -= 0.10 * sin(clampf(_g_t / 1.2, 0.0, 1.0) * PI)
+			vals.append(v)
+			var a: Array = []
+			for j in 8: a.append(lerpf(float(rest[j]), float(v[j]), _g_on))
+			_wr("upperarm." + sd, _e(a[0], -sg * a[2], sg * a[1]))
+			_wr("forearm." + sd, _e(a[3]))
+			_wr("hand." + sd, _e(a[4], -sg * a[5], sg * a[6]))
+			if float(a[7]) < 0.0:
+				fcurl[sd] = lerpf(float(fcurl[sd]), 0.9, minf(1.0, dt * 7.0)); _fingers(sd, float(fcurl[sd]), 0.05)
+			else: _fingers_to(sd, a[7], dt)
+		if _g_cur == "shrug": _g_roll = 0.09 * sin(clampf(_g_t / 1.2, 0.0, 1.0) * PI) * _g_on   # голова к плечу
+		var lk_w := 0.0
+		if _g_cur == "watch": lk_w = smoothstep(0.3, 0.7, _g_t) * _g_on                   # взгляд на часы на левом запястье
+		_g_look = Vector2(0.28, 0.38) * lk_w
+		if _g_cur == "blow": _nod_v += 0.12 * smoothstep(0.2, 0.6, _g_t) * _g_on             # голова к ладоням
+		if forced and not has_meta("gdbg"):
+			set_meta("gdbg", true)
+			var sh := skel.get_bone_global_pose(bi["upperarm.R"]).origin; var el := skel.get_bone_global_pose(bi["forearm.R"]).origin; var wr := skel.get_bone_global_pose(bi["hand.R"]).origin
+			var shL := skel.get_bone_global_pose(bi["upperarm.L"]).origin; var elL := skel.get_bone_global_pose(bi["forearm.L"]).origin; var wrL := skel.get_bone_global_pose(bi["hand.L"]).origin
+			var md := skel.get_bone_global_pose(bi["middle3.R"]).origin
+			print("GDBG ", _g_cur, " плечо ", sh, " локоть-плечо ", el - sh, " кисть-локоть ", wr - el, " | L плечо ", shL, " локоть-плечо ", elL - shL, " кисть-локоть ", wrL - elL, " | палец-кисть ", md - wr)
+		_g_vals = vals
+		return true
 	## Взгляд головой (как у прохожих в больших играх): на собеседника рядом или на наблюдателя, если он близко и впереди;
 	## посмотрит 2,5–5 с, отведёт глаза 1,5–3 с. Поворот плавный (пружина), не больше 60° вбок и 25° вверх-вниз.
 	var _lk := Vector2.ZERO; var _lk_v := Vector2.ZERO; var _lk_t := 0.0; var _lk_on := false; var _lk_off := Vector2.ZERO
@@ -1337,13 +1555,13 @@ class Worker extends Node3D:
 		var tgt := Vector3.INF
 		if _lk_on and is_inside_tree():
 			var me := G.staff.short(person) if G.get("staff") else ""
-			var talking := int(Staff.talk_until.get(me, 0)) > Time.get_ticks_msec()
+			var talking := int(Staff.talk_until.get(me, 0)) > Staff.now_ms()
 			var best := 9.0
 			for w in get_tree().get_nodes_in_group("workers_all"):
 				if w == self or not (w as Node3D).is_visible_in_tree(): continue
 				var d: float = (w as Node3D).global_position.distance_to(global_position)
 				if d < 3.0 and d < best:
-					var other_talk := int(Staff.talk_until.get(G.staff.short(w.person), 0)) > Time.get_ticks_msec()
+					var other_talk := int(Staff.talk_until.get(G.staff.short(w.person), 0)) > Staff.now_ms()
 					if talking or other_talk: best = d; tgt = (w as Node3D).global_position + Vector3(0, 1.62, 0)
 			if tgt == Vector3.INF:
 				var cam := get_viewport().get_camera_3d()
@@ -1439,7 +1657,7 @@ class Worker extends Node3D:
 			if ph >= 1.0: blink_t = 0.22 if randf() < 0.12 else randf_range(2.2, 5.5)
 			else: bv = sin(ph * PI)
 		var jt := 0.0
-		if int(Staff.talk_until.get(G.staff.short(person), 0)) > Time.get_ticks_msec():     # говорит: рот открывается в такт слогам
+		if int(Staff.talk_until.get(G.staff.short(person), 0)) > Staff.now_ms():     # говорит: рот открывается в такт слогам
 			jt = 0.10 + 0.40 * absf(sin(face_clock * 9.5)) * (0.55 + 0.45 * sin(face_clock * 2.3 + 1.0))
 		if mouth_open > 0.0: jt = maxf(jt, mouth_open)                                            # рот навстречу ложке, стакану, хлебу
 		elif chew_t > 0.0:                                                                         # жевание: рот почти закрыт, ритм ~1,6 Гц
@@ -1620,6 +1838,7 @@ class Worker extends Node3D:
 				am.surface_set_material(si, full.surface_get_material(si))
 			mi3.mesh = am
 	func indoor() -> void:
+		is_indoor = true
 		helmet_shown = false
 		if hair_f != null: _trim_under_helmet(hair_f, false)
 		for m in helmet_mats:
@@ -1787,7 +2006,8 @@ class Worker extends Node3D:
 		if not walking and seat.is_empty() and not climbing and pose_test != "jump": position = on_ground(position)   # стоит — на покрытии, не в нём
 		if _turning:                                                       # плавный поворот: не быстрее ~290°/с, к концу — замедление
 			var dA := angle_difference(rotation.y, _yaw_goal)
-			rotation.y += clampf(dA * minf(1.0, dt * 7.0), -5.0 * dt, 5.0 * dt)
+			var fem_t: bool = person.get("female", false)
+			rotation.y += clampf(dA * minf(1.0, dt * (5.5 if fem_t else 7.0)), -(4.0 if fem_t else 5.0) * dt, (4.0 if fem_t else 5.0) * dt)
 			if not walking and absf(dA) < 0.003: rotation.y = _yaw_goal; _turning = false
 		var cam_ := get_viewport().get_camera_3d()
 		if cam_ != null and global_position.distance_squared_to(cam_.global_position) > 14400.0: return    # дальше 120 м движения конечностей не видны
@@ -1853,8 +2073,9 @@ class Worker extends Node3D:
 		_yaw_goal = atan2(d.x, d.y); _turning = true
 		walking = true
 		var a := position
-		var v := 1.0 if carry else 1.3
-		var ta := 0.45                                                     # разгон и торможение, с
+		var fem_w: bool = person.get("female", false)
+		var v := (0.95 if carry else 1.22) if fem_w else (1.0 if carry else 1.3)
+		var ta := 0.6 if fem_w else 0.45                                   # разгон и торможение, с (у женщин — мягче)
 		var T: float
 		if L >= v * ta: T = L / v + ta                                     # трапеция: разгон — равномерно — торможение
 		else: ta = sqrt(L / v * ta); T = 2.0 * ta; v = L / ta              # короткий путь — треугольник скорости

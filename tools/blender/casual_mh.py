@@ -259,7 +259,7 @@ def build(sex, outfit, items, src, preview=False):
         bpy.ops.object.mode_set(mode="OBJECT")
         print("подошва: тело поднято на %.1f мм" % (dz * 1000))
     print("ГОТОВО", sex, outfit, "вершин", len(M.bm.verts), "граней", len(M.bm.faces))
-    o = M.finish(ao, subsurf=1)
+    o = M.finish(ao, subsurf=2 if sex == "female" else 1)        # женская фигура — плотнее (×16 к исходной сетке): гладкие плечи, бёдра, складки
     if preview:
         sc_ = bpy.context.scene; sc_.render.engine = "BLENDER_WORKBENCH"; sc_.display.shading.light = "STUDIO"
         sc_.display.shading.color_type = "TEXTURE"; sc_.render.resolution_x = 900; sc_.render.resolution_y = 1100

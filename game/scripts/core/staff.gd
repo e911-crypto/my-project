@@ -167,8 +167,12 @@ func assign_heads() -> void:
 const HEAD_SCALE := {"Еркабаев": 1.32, "Жахина": 1.26, "Иванова Елизавета": 1.24}
 ## Кто сейчас говорит: короткое имя → момент времени (мс), до которого у фигуры двигается рот (ставится при появлении реплики в журнале)
 static var talk_until := {}
+## Часы реплик (мс игрового времени): идут вместе с миром — при ускорении игры рот и жесты ускоряются тоже,
+## при покадровой съёмке (G.fixed_dt) — ровно на шаг кадра
+static var clock_ms := 0.0
+static func now_ms() -> int: return int(clock_ms)
 static func say(who: String, text: String) -> void:
-	talk_until[who] = Time.get_ticks_msec() + int(clampf(1200.0 + 70.0 * text.length(), 1500.0, 6000.0))
+	talk_until[who] = now_ms() + int(clampf(1200.0 + 70.0 * text.length(), 1500.0, 6000.0))
 const HEAD_DROP := {"Еркабаев": 0.0, "Жахина": 0.0}   # на сколько метров ещё опущена голова сверх общего NECK_DROP (шея короче)
 static func head_drop(p: Dictionary) -> float:
 	var nm: String = str(p.get("name", ""))

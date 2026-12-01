@@ -251,6 +251,10 @@ func _ready() -> void:
 					if args.has("lineupoutfit"): pq = pp.duplicate(); pq["outfit"] = Warehouse.Worker.casual_outfit(pp) if str(args.lineupoutfit) == "casual" else str(args.lineupoutfit)   # --lineupoutfit=casual
 					var lw := Warehouse.Worker.new(pq, Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1)); add_child(lw)
 					lw.position = Vector3(lx + li * 0.85, ground_at(lx + li * 0.85, lz), lz); lw.rotation.y = (deg_to_rad(float(args.lineuprot)) if args.has("lineuprot") else PI) if not args.has("lineupwalk") else PI * 0.72; lw.walking = args.has("lineupwalk"); lw.pose_test = str(args.get("lineuppose", ""))
+					if lw.pose_test == "gestures": lw.pose_test = "gest:" + ["beat", "beat2", "open", "point", "shrug", "hip", "cross", "lhip", "rest"][li % 9]   # каждый — свой жест
+					if lw.pose_test == "gesttest": lw.pose_test = "gest:t%d" % (li % 9 + 1)
+					if lw.pose_test == "gestzero": lw.pose_test = "gest:zero"
+					if lw.pose_test == "fidgets": lw.pose_test = "gest:" + ["rub", "blow", "watch", "hug", "rest"][li % 5]
 					if args.has("jumpt"): lw.set_meta("jump_t", float(args.jumpt))   # отладка: фаза прыжка
 					if args.has("nolabels"):   # снимок без табличек с именем
 						for lb in lw.find_children("*", "Label3D", true, false): lb.visible = false
@@ -415,6 +419,7 @@ func _physics_process(dt: float) -> void:
 			_trace_t = 0.0; _report()
 
 func _process(_dt: float) -> void:
+	Staff.clock_ms += (G.fixed_dt if G.fixed_dt > 0.0 else _dt) * 1000.0      # часы реплик — игровое время
 	if world_ready: terrain.refresh()
 
 func _notification(what: int) -> void:
