@@ -22,10 +22,12 @@ uniform float snow = 0.0;
 
 varying vec3 wpos;
 varying vec3 wnrm;
+varying float v_dump;      // 1 — отвал: рыхлая отсыпка (щебень, глыбы), без пластов коренной породы
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	v_dump = UV.x;
 }
 
 vec4 tri(sampler2D t, vec3 p, vec3 bw, float s) {
@@ -50,6 +52,7 @@ void fragment() {
 	// скала: образец 2,7 м
 	vec4 rd = tri(rock_d, wpos, bw, 1.0 / 2.7), rn = tri(rock_n, wpos, bw, 1.0 / 2.7), ra = tri(rock_arm, wpos, bw, 1.0 / 2.7);
 	vec4 rd2 = tri(rock_d, wpos, bw, 1.0 / 23.0);
+	vec3 rd_plain = mix(rd.rgb, rd2.rgb, 0.3);
 	rd.rgb = mix(rd.rgb, rd2.rgb, 0.35 + far * 0.4);
 	// слоистость породы на уступах: горизонтальные пласты разного тона (мощность 0,6–3 м) со слабой волнистостью
 	// по простиранию, тёмные трещины по плоскостям напластования; скала светлее и разнообразнее по тону
@@ -70,8 +73,21 @@ void fragment() {
 	// тон по породе/зоне: фотофактура окрашивается цветом слоя (средняя яркость фото ≈ 0,4)
 	vec3 tint = clamp(COLOR.rgb / 0.42, vec3(0.45), vec3(1.9));
 	vec3 col = mix(gd.rgb * mix(vec3(1.0), tint, 0.55), rd.rgb * mix(vec3(1.0), tint, 0.7), rk);
+	// отвал: рыхлая отсыпка — крупный щебень и глыбы (трипланарно, без растяжения на откосах), местами скальные куски;
+	// цвет — по породе разгрузки (цвет вершины), снег почти не держится
+	if (v_dump > 0.5) {
+		vec4 cd = tri(grav_d, wpos, bw, 0.32), cn = tri(grav_n, wpos, bw, 0.32), ca = tri(grav_arm, wpos, bw, 0.32);
+		vec4 fd = tri(grav_d, wpos, bw, 0.9);
+		float blk = smoothstep(0.45, 0.75, texture(tex_grain, wpos.xz * 0.09 + wpos.y * 0.05).r) * (0.3 + 0.5 * smoothstep(0.1, 0.3, slope));
+		vec3 rub = mix(cd.rgb * 0.65 + fd.rgb * 0.35, rd_plain * 0.85, blk);
+		// фото задаёт только рисунок: нормировка по средней яркости (самый мелкий мип), цвет и яркость — порода (альбедо вскрыши 0,3–0,35)
+		float avg = mix(0.396, 0.155 * 0.85, blk);       // средняя яркость фото: щебень 0,396, скала 0,155 (линейные)
+		col = pow(rub / avg, vec3(1.5)) * COLOR.rgb * 0.5;   // контраст щебня и глыб сильнее, чем у укатанного грунта
+		rk = 0.0;
+		ga = mix(ca, ra, blk); gn = mix(cn, rn, blk);
+	}
 	col *= 0.9 + big * 0.2;
-	vec3 macro = COLOR.rgb * mix(0.96, 1.0, rk);
+	vec3 macro = COLOR.rgb * mix(0.96, 1.0, rk) * (v_dump > 0.5 ? 0.58 : 1.0);   // отвал: альбедо вскрыши ≈ 0,25
 	col = mix(col, macro * (0.9 + mid * 0.2), far * 0.55);
 	float rough = mix(ga.g, ra.g, rk);
 	float ao = mix(ga.r, ra.r, rk);

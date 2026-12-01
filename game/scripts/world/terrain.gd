@@ -16,6 +16,7 @@ var dirty := false
 var noise := FastNoiseLite.new()
 var noise2 := FastNoiseLite.new()
 var original := PackedFloat32Array()
+var dump_k := PackedByteArray()   # отвал: 0 — нет, 1 — откос, 2 — берма/плато, 3 — съезд, 4 — вал по бровке, 5 — навалы, 6 — подошва
 
 func _init() -> void:
 	n = int((Layout.WORLD_MAX - Layout.WORLD_MIN) / RES) + 1
@@ -62,6 +63,7 @@ func generate(roads) -> void:
 	for p in Layout.PADS: stamp_rect(p[0], p[1], p[2], p[3], p[4], 14.0, 2)
 	var D := Layout.DUMP_ZONE
 	_mark_zone(D.x0 - 30, D.z0 - 10, D.x1 + 10, D.z1 + 5, 4)
+	_build_dump()
 	for F in Layout.faces().values(): _stamp_face_pad(F)
 	if roads: roads.stamp_terrain(self)
 	original = h.duplicate()
@@ -178,6 +180,199 @@ func _mark_dirty(x0: float, z0: float, x1: float, z1: float) -> void:
 	dirty_box = r if not dirty else dirty_box.merge(r)
 	dirty = true
 
+# ---------- отвал вскрыши ----------
+## Ярусы: [подошва — расстояние от контура отвала внутрь, м; высота яруса, м; заложение откоса, м (36° — угол естественного откоса)]
+const DUMP_TIERS := [[0.0, 15.0, 20.5], [42.5, 15.0, 20.5], [88.0, 12.0, 16.4]]
+var _dn: Array[FastNoiseLite] = []
+
+func _dump_noise() -> void:
+	if not _dn.is_empty(): return
+	for sd in [31, 32, 33, 34]:
+		var f := FastNoiseLite.new(); f.seed = sd; f.fractal_octaves = 3; _dn.append(f)
+	_dn[0].frequency = 1.0 / 160.0     # крупные языки отсыпки по контуру
+	_dn[1].frequency = 1.0 / 38.0      # мелкие языки у каждого яруса (свой рисунок бровки)
+	_dn[2].frequency = 1.0             # промоины и полосы породы вдоль линии падения
+	_dn[3].frequency = 1.0 / 9.0       # неровности поверхности
+	_dn[2].fractal_octaves = 2
+
+## Глубина точки внутри контура отвала (скруглённый прямоугольник) и сторона откоса: 0 — север/юг, 1 — запад/восток
+func _dump_depth(x: float, z: float) -> Vector2:
+	var D := Layout.DUMP_BODY
+	var cx: float = (D.x0 + D.x1) * 0.5; var cz: float = (D.z0 + D.z1) * 0.5
+	var hx: float = (D.x1 - D.x0) * 0.5; var hz: float = (D.z1 - D.z0) * 0.5; var r: float = D.r
+	var qx := absf(x - cx) - (hx - r); var qz := absf(z - cz) - (hz - r)
+	var sdf := Vector2(maxf(qx, 0.0), maxf(qz, 0.0)).length() + minf(maxf(qx, qz), 0.0) - r
+	return Vector2(-sdf, _sm(-12.0, 12.0, qx - qz))
+
+## Промоины на откосе: узкие борозды вдоль линии падения (ширина 4–10 м), рисунок вдоль бровки
+func _dump_rill(x: float, z: float, side: float) -> float:
+	var a := _dn[2].get_noise_2d(x * 0.075, z * 0.012)
+	var b := _dn[2].get_noise_2d(z * 0.075 + 500.0, x * 0.012)
+	return lerpf(a, b, side)
+
+func _build_dump() -> void:
+	_dump_noise()
+	dump_k.resize(n * n); dump_k.fill(0)
+	var DB := Layout.DUMP_BOX
+	_for_box(DB.x0, DB.z0, DB.x1, DB.z1, func(k: int, x: float, z: float):
+		var dd := _dump_depth(x, z)
+		if dd.x < -40.0: return
+		var big: float = _dn[0].get_noise_2d(x, z) * 11.0
+		var H := 0.0; var kind := 0; var t_first := 0.0; var slope_m := 0.0
+		for ti in DUMP_TIERS.size():
+			var T: Array = DUMP_TIERS[ti]
+			var dl: float = dd.x + big + _dn[1].get_noise_2d(x + ti * 977.0, z) * 4.5
+			var u: float = (dl - T[0]) / T[2]
+			var t := clampf(u, 0.0, 1.0)
+			if ti == 0: t_first = t
+			H += float(T[1]) * lerpf(t, t * t * (3.0 - 2.0 * t), 0.3)          # откос: прямой, у подошвы и бровки чуть скруглён
+			if t > 0.03 and t < 0.97:
+				kind = 1; slope_m = maxf(slope_m, 4.0 * t * (1.0 - t))
+			elif t >= 0.97 and kind != 1:
+				kind = 2
+			var nxt: float = DUMP_TIERS[ti + 1][0] if ti + 1 < DUMP_TIERS.size() else 1e9
+			var w: float = dl - T[0] - T[2]                                         # расстояние от бровки внутрь
+			if w > 0.0 and dl < nxt - 2.0:
+				var bump := 1.4 * exp(-pow((w - 3.2) / 1.5, 2.0))                 # предохранительный вал по бровке (≥ ½ колеса)
+				H += bump - minf(w * 0.012, 0.25)                                   # берма с уклоном внутрь (вода не размывает откос)
+				if bump > 0.45: kind = 4
+			var ap: float = dl - T[0]
+			if ap > -5.0 and ap < 2.5 and (kind == 0 or kind == 2): kind = 6        # подошва: скатившиеся крупные глыбы
+			if ap > -6.0 and ap < 0.5: H += 0.55 * exp(-pow((ap + 2.0) / 2.0, 2.0))   # шлейф осыпи у подошвы
+		if H < 0.05 and kind != 6: return
+		# откосы: промоины вдоль линии падения и вздутия от отдельных разгрузок
+		if slope_m > 0.0:
+			var rl := _dump_rill(x, z, dd.y)
+			H -= slope_m * 0.45 * pow(1.0 - absf(rl), 3.0)
+			H += slope_m * 0.35 * _dn[3].get_noise_2d(x * 0.6, z * 0.6)
+		elif kind == 2 or kind == 4:
+			H += _dn[3].get_noise_2d(x, z) * 0.18                                   # спланированная поверхность, следы гусениц и колёс
+		# верхний ярус: ряды свежих навалов самосвалов (бульдозер ещё не спланировал), западнее — уже спланировано
+		if H > 41.0 and x > -560.0 and x < -330.0:
+			var front := -400.0 + _dn[1].get_noise_2d(z, 37.0) * 25.0
+			if x < front:
+				var row := roundf((z + 700.0) / 9.5); var zc := -700.0 + row * 9.5
+				var off := 4.25 if int(row) % 2 == 0 else 0.0
+				var col := roundf((x - off) / 8.5); var xc := col * 8.5 + off
+				var jx := _dn[3].get_noise_2d(xc * 3.1, zc * 3.1) * 4.0; var jz := _dn[3].get_noise_2d(zc * 2.7, xc * 2.7) * 3.5
+				var pr := 4.4 + _dn[3].get_noise_2d(xc * 5.1, zc * 4.3) * 1.3                  # навал 90-т самосвала: Ø 7–11 м
+				var el := 1.0 + _dn[3].get_noise_2d(xc * 1.9 + 3.0, zc * 2.2) * 0.35          # вытянут по ходу разгрузки
+				var rr := Vector2((x - xc - jx) / el, (z - zc - jz) * el).length()
+				var miss := _dn[3].get_noise_2d(xc * 7.3 + 11.0, zc * 7.3) > 0.12
+				if rr < pr and not miss:
+					var tc := 1.0 - rr / pr
+					var ph := 2.2 * (0.7 + 0.5 * (_dn[3].get_noise_2d(xc * 4.7, zc * 4.7) * 0.5 + 0.5))
+					H += minf(ph * tc * tc * (3.0 - 2.0 * tc), ph * 0.85) + _dn[3].get_noise_2d(x * 2.5, z * 2.5) * 0.15 * tc; kind = 5
+		# подошва ложится на природный рельеф: в понижениях откос продолжается до земли
+		var g := h[k]
+		var y := H - (1.0 - t_first) * maxf(0.0, -g)
+		if y > g:
+			h[k] = y
+			zone[k] = 4; dump_k[k] = kind
+		elif kind == 6 and dd.x > -6.0:
+			dump_k[k] = 6)
+	# съезды на ярусы: проезжая часть 22 м, уклон 8–9 %, вал по внешней кромке; в откос — выемка, наружу — насыпь
+	for R: Array in Layout.DUMP_RAMPS:
+		var a: Vector3 = R[0]; var b: Vector3 = R[1]
+		var half := 11.0
+		var ab := Vector2(b.x - a.x, b.z - a.z); var L2 := ab.length_squared()
+		_for_box(minf(a.x, b.x) - 60.0, minf(a.z, b.z) - 60.0, maxf(a.x, b.x) + 60.0, maxf(a.z, b.z) + 60.0, func(k: int, x: float, z: float):
+			var ap := Vector2(x - a.x, z - a.z)
+			var tt := clampf(ap.dot(ab) / L2, 0.0, 1.0)
+			var pc := Vector2(a.x, a.z) + ab * tt
+			var e := Vector2(x, z).distance_to(pc) - half
+			if e > 45.0: return
+			var target := lerpf(a.y, b.y, tt)
+			var outer := z > pc.y                                                   # внешняя сторона — к площадке отсыпки (юг)
+			if e <= 0.0:
+				var y := target + _dn[3].get_noise_2d(x * 1.7, z * 1.7) * 0.08
+				if outer and e > -2.8 and target > 1.0: y += 1.1 * sin(PI * clampf((e + 2.8) / 2.6, 0.0, 1.0))   # вал по кромке съезда
+				h[k] = y; zone[k] = 4; dump_k[k] = 3
+			else:
+				var hn: float = clampf(h[k], target - e * 0.73, target + e * 1.6)
+				if absf(hn - h[k]) > 0.01:
+					h[k] = hn; zone[k] = 4
+					if dump_k[k] == 0 or dump_k[k] == 2: dump_k[k] = 1)
+
+## Цвет отвала: вскрыша — серо-бурые породы с рыжими окисленными прослоями; откосы полосами вдоль линии падения
+## (каждая разгрузка — своя порода), бермы и плато выветрены и светлее, навалы свежие и темнее, съезды укатаны.
+## Альфа — снегонакопление.
+func _dump_color(q: int, x: float, z: float, y: float, sl: float, nz: float) -> Color:
+	var dk := dump_k[q] if dump_k.size() > q else 0
+	if dk == 0: return Color(0.6 + nz * 0.07, 0.5 + nz * 0.05, 0.38, 0.5)          # площадка отсыпки
+	_dump_noise()
+	var dd := _dump_depth(x, z)
+	var st := _dump_rill(x, z, dd.y) * 0.5 + 0.5
+	var st2 := _dn[2].get_noise_2d(x * 0.035 + 90.0, z * 0.035) * 0.5 + 0.5
+	var grey := Color(0.46, 0.45, 0.44); var brown := Color(0.6, 0.47, 0.35); var rust := Color(0.64, 0.46, 0.33); var dark := Color(0.33, 0.33, 0.35)
+	var st3 := _dn[2].get_noise_2d(x * 0.012 + 40.0, z * 0.012) * 0.5 + 0.5          # крупные участки: порода разных уступов карьера
+	var c := grey.lerp(brown, smoothstep(0.3, 0.7, st2)).lerp(dark, smoothstep(0.55, 0.8, st3) * 0.55)
+	match dk:
+		1, 6:
+			c = c.lerp(rust, smoothstep(0.62, 0.85, st) * 0.8).lerp(dark, smoothstep(0.35, 0.1, st) * 0.6)
+			c.a = 0.12 if sl > 0.12 else 0.3
+		2, 4:
+			c = c.lerp(Color(0.6, 0.56, 0.5), 0.45); c.a = 0.55
+		3:
+			c = Color(0.54, 0.5, 0.45); c.a = 0.35
+		5:
+			c = c.lerp(dark, 0.3).lerp(rust, smoothstep(0.6, 0.8, st2) * 0.5); c.a = 0.2
+	var v := (nz - 0.5) * 0.06
+	return Color(c.r + v, c.g + v, c.b + v * 0.8, c.a)
+
+## Крупные глыбы у подошвы ярусов (при отсыпке под откос крупные куски скатываются вниз), редкие — на откосах
+func _dump_rocks() -> void:
+	if dump_k.is_empty(): return
+	var meshes: Array = []
+	for sd in 4: meshes.append(_rock_mesh(sd * 17 + 5))
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = PBR.tex("rock_face_03", "diff"); mat.normal_enabled = true; mat.normal_texture = PBR.tex("rock_face_03", "nor")
+	mat.uv1_triplanar = true; mat.uv1_world_triplanar = true; mat.uv1_scale = Vector3(0.45, 0.45, 0.45)
+	mat.roughness = 0.92; mat.vertex_color_use_as_albedo = true
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var rng := RandomNumberGenerator.new(); rng.seed = 4242
+	var xf: Array = [[], [], [], []]; var cl: Array = [[], [], [], []]
+	var DB := Layout.DUMP_BOX
+	for s_ in 70000:
+		var x := rng.randf_range(DB.x0 + 20.0, DB.x1 - 20.0); var z := rng.randf_range(DB.z0 + 20.0, -621.0)
+		var i := int(round((x - Layout.WORLD_MIN) / RES)); var j := int(round((z - Layout.WORLD_MIN) / RES))
+		var dk := dump_k[idx(i, j)]
+		var pr: float = {6: 0.45, 1: 0.05, 2: 0.004, 5: 0.01}.get(dk, 0.0)
+		if rng.randf() > pr: continue
+		var y := height_at(x, z)
+		var big := dk == 6 and y < 3.0
+		var sz := rng.randf_range(0.7, 2.6) if big else (rng.randf_range(0.5, 1.6) if dk == 6 else rng.randf_range(0.35, 1.1))
+		if rng.randf() < 0.08: sz *= 1.6                                            # отдельные негабариты
+		var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3(1, 0, 0), rng.randf_range(-0.4, 0.4))
+		b = b.scaled(Vector3(sz * rng.randf_range(0.8, 1.25), sz * rng.randf_range(0.7, 1.0), sz * rng.randf_range(0.8, 1.25)))
+		var m := rng.randi() % 4
+		xf[m].append(Transform3D(b, Vector3(x, y - sz * 0.18, z)))
+		var tone := rng.randf_range(0.7, 1.05)
+		cl[m].append(Color(tone * rng.randf_range(0.95, 1.08), tone, tone * rng.randf_range(0.88, 1.0)))
+	var tot := 0
+	for m in 4:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = meshes[m]
+		mm.instance_count = xf[m].size()
+		for q in xf[m].size(): mm.set_instance_transform(q, xf[m][q]); mm.set_instance_color(q, cl[m][q])
+		var mi := MultiMeshInstance3D.new(); mi.name = "DumpRocks%d" % m; mi.multimesh = mm; mi.material_override = mat
+		mi.visibility_range_end = 750.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(mi); tot += xf[m].size()
+	print("отвал: глыб у подошвы и на откосах — ", tot)
+
+## Глыба: сфера с крупными неровностями, приплюснутая, с гранями (сколы)
+static func _rock_mesh(sd: int) -> ArrayMesh:
+	var sm := SphereMesh.new(); sm.radius = 0.5; sm.height = 1.0; sm.radial_segments = 10; sm.rings = 6
+	var arr := sm.get_mesh_arrays()
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var nzr := FastNoiseLite.new(); nzr.seed = sd; nzr.frequency = 1.4; nzr.fractal_octaves = 2
+	for i in v.size():
+		var d := v[i].normalized()
+		var r := 0.5 * (1.0 + nzr.get_noise_3dv(d) * 0.5)
+		v[i] = Vector3(d.x * r, d.y * r * 0.7, d.z * r)
+	arr[Mesh.ARRAY_VERTEX] = v
+	var st := SurfaceTool.new(); st.create_from_arrays(arr); st.deindex(); st.generate_normals()
+	return st.commit()
+
 # ---------- визуализация ----------
 func build_visual() -> void:
 	material = ShaderMaterial.new()
@@ -190,15 +385,18 @@ func build_visual() -> void:
 			material.set_shader_parameter(pr[0] + mp[0], PBR.tex(pr[1], mp[1]))
 	material.set_shader_parameter("snow", 0.0)
 	var B := Layout.PIT_BOX
-	patches = [_make_patch(Layout.WORLD_MIN, Layout.WORLD_MIN, Layout.WORLD_MAX, Layout.WORLD_MAX, 3, B), _make_patch(B.x0, B.z0, B.x1, B.z1, 1, {})]
+	var DB := Layout.DUMP_BOX
+	patches = [_make_patch(Layout.WORLD_MIN, Layout.WORLD_MIN, Layout.WORLD_MAX, Layout.WORLD_MAX, 3, [B, DB]), _make_patch(B.x0, B.z0, B.x1, B.z1, 1, []),
+		_make_patch(DB.x0, DB.z0, DB.x1, DB.z1, 1, [])]
 	_build_skirt()
+	_dump_rocks()
 	# физическая коллизия
 	var body := StaticBody3D.new(); body.name = "TerrainBody"; body.collision_layer = 1
 	collision_shape = HeightMapShape3D.new(); collision_shape.map_width = n; collision_shape.map_depth = n; collision_shape.map_data = h
 	var cs := CollisionShape3D.new(); cs.shape = collision_shape; cs.scale = Vector3(RES, 1, RES)
 	body.add_child(cs); add_child(body)
 
-func _make_patch(x0: float, z0: float, x1: float, z1: float, step: int, hole: Dictionary) -> Dictionary:
+func _make_patch(x0: float, z0: float, x1: float, z1: float, step: int, holes: Array) -> Dictionary:
 	var i0 := int(round((x0 - Layout.WORLD_MIN) / RES)); var j0 := int(round((z0 - Layout.WORLD_MIN) / RES))
 	var ni := int((int(round((x1 - Layout.WORLD_MIN) / RES)) - i0) / step) + 1
 	var nj := int((int(round((z1 - Layout.WORLD_MIN) / RES)) - j0) / step) + 1
@@ -212,9 +410,10 @@ func _make_patch(x0: float, z0: float, x1: float, z1: float, step: int, hole: Di
 	var ind := PackedInt32Array()
 	for b in nj - 1:
 		for a in ni - 1:
-			if not hole.is_empty():
-				var cx0 := wx(i0 + a * step); var cz0 := wx(j0 + b * step)
-				if cx0 >= hole.x0 + 6 and cx0 + step * RES <= hole.x1 - 6 and cz0 >= hole.z0 + 6 and cz0 + step * RES <= hole.z1 - 6: continue
+			var cx0 := wx(i0 + a * step); var cz0 := wx(j0 + b * step); var skip := false
+			for hole: Dictionary in holes:     # участки с детальной сеткой (карьер, отвал) — без грубой сетки под ними
+				if cx0 >= hole.x0 + 6 and cx0 + step * RES <= hole.x1 - 6 and cz0 >= hole.z0 + 6 and cz0 + step * RES <= hole.z1 - 6: skip = true
+			if skip: continue
 			var k := b * ni + a
 			ind.append_array([k, k + 1, k + ni, k + 1, k + ni + 1, k + ni])
 	P.verts = verts; P.norms = norms; P.cols = cols; P.uv = uv; P.ind = ind; P.tang = tang
@@ -248,7 +447,7 @@ func _fill_patch(P: Dictionary, a0: int, b0: int, a1: int, b1: int) -> void:
 			norms[k] = nrm
 			var tg := Vector3(2.0 * st * RES, h[idx(ip, j)] - h[idx(im, j)], 0.0).normalized()
 			tang[k * 4] = tg.x; tang[k * 4 + 1] = tg.y; tang[k * 4 + 2] = tg.z; tang[k * 4 + 3] = 1.0
-			uv[k] = Vector2(x, z)
+			uv[k] = Vector2(1.0 if dump_k.size() > q and dump_k[q] > 0 and zone[q] == 4 else 0.0, 0.0)   # U = 1 — отвал (рыхлая отсыпка, шейдер)
 			var zz := zone[q]; var sl := 1.0 - nrm.y
 			var nz := noise2.get_noise_2d(x * 3.0, z * 3.0) * 0.5 + 0.5
 			var c := Color()
@@ -263,7 +462,7 @@ func _fill_patch(P: Dictionary, a0: int, b0: int, a1: int, b1: int) -> void:
 				c.r += strata + (nz - 0.5) * 0.08; c.g += strata * 0.8 + (nz - 0.5) * 0.06; c.b += strata * 0.6 + (nz - 0.5) * 0.05
 				if sl < 0.15: c = c.lerp(Color(0.66, 0.60, 0.52), 0.35)
 				c.a = 0.0 if sl > 0.3 else 0.3
-			elif zz == 4: c = Color(0.68 + nz * 0.08, 0.5 + nz * 0.05, 0.36, 0.5)
+			elif zz == 4: c = _dump_color(q, x, z, y, sl, nz)
 			elif zz == 2: c = Color(0.52 + nz * 0.05, 0.49 + nz * 0.05, 0.45, 0.6)
 			elif zz == 3: c = Color(0.55, 0.5, 0.44, 0.1)
 			elif zz == 5: c = Color(0.42, 0.37, 0.3, 0.6)
