@@ -1028,6 +1028,40 @@ class Worker extends Node3D:
 		var fem: bool = person.get("female", false)
 		var pelvis_off := Vector3.ZERO; var spine_x := float(g.lean); var chest_y := 0.0; var chest_z := float(g.sh_tilt); var pelv_y := 0.0
 		var hx := float(g.head_pitch); var hy := 0.0; var hz := float(g.head_roll)
+		var clip := _mocap_clip("walk_f" if fem else "walk_m") if walking else {}
+		if walking and not clip.is_empty():
+			# ходьба по мокапу CMU (tools/mocap/retarget.py): фаза — по пройденному пути (ступни не скользят), на месте — по времени
+			var gp := global_position; var dd := Vector2(gp.x - _mc_prev.x, gp.z - _mc_prev.z).length(); _mc_prev = gp
+			if dd > 0.0005 and dd < 1.0: _mc_phase += dd / float(clip.stride)
+			else: _mc_phase += dt / float(clip.dur)
+			_mc_phase = fposmod(_mc_phase, 1.0)
+			var fr: Array = clip.frames; var nfr := fr.size(); var ff := _mc_phase * nfr
+			var i0 := int(ff) % nfr; var i1 := (i0 + 1) % nfr; var u: float = ff - floorf(ff)
+			var bones: Array = clip.bones
+			for bk in bones.size():
+				var bn: String = bones[bk]
+				if bn == "head": continue
+				if carry != null and (bn.begins_with("upperarm") or bn.begins_with("forearm") or bn.begins_with("hand")): continue
+				var q: Quaternion = (fr[i0][bk] as Quaternion).slerp(fr[i1][bk] as Quaternion, u)
+				_wr(bn, Basis(q))
+			for i in 2:
+				var sd := "L" if i == 0 else "R"; var sgx := 1.0 if i == 0 else -1.0
+				if carry != null: _carry_arm(sd, sgx, dt)
+				else: _fingers_to(sd, 0.34, dt)
+			var ry: Array = clip.root_y
+			pelvis_off = Vector3(0.0, lerpf(float(ry[i0]), float(ry[i1]), u), 0.0)
+			hx = float(g.head_pitch) - 0.02
+			_wr("head", _e(hx * 0.7, 0.0, 0.0))
+			var pi0: int = bi["pelvis"]
+			skel.set_bone_pose_position(pi0, skel.get_bone_rest(pi0).origin + pelvis_off)
+			if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
+			_dyn(dt)
+			if carry != null:
+				var ha0: Vector3 = skel.global_transform * skel.get_bone_global_pose(bi["hand.L"]).origin
+				var hb0: Vector3 = skel.global_transform * skel.get_bone_global_pose(bi["hand.R"]).origin
+				carry.global_position = (ha0 + hb0) * 0.5 + Vector3(0, -0.06, 0)
+			_face_anim(dt)
+			return
 		if walking:
 			var tw := sin(t) * float(g.twist)
 			for i in 2:
@@ -1079,6 +1113,25 @@ class Worker extends Node3D:
 			var hb: Vector3 = skel.global_transform * skel.get_bone_global_pose(bi["hand.R"]).origin
 			carry.global_position = (ha + hb) * 0.5 + Vector3(0, -0.06, 0)
 		_face_anim(dt)
+	## Клипы мокапа (JSON из tools/mocap/retarget.py): повороты костей — кватернионы в виде, который принимает _wr
+	static var _mocap := {}
+	var _mc_phase := 0.0
+	var _mc_prev := Vector3.ZERO
+	static func _mocap_clip(nm: String) -> Dictionary:
+		if _mocap.has(nm): return _mocap[nm]
+		var path := "res://assets/anim/%s.json" % nm
+		var d := {}
+		if FileAccess.file_exists(path):
+			var js = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if js is Dictionary:
+				var frs: Array = []
+				for fr in js.frames:
+					var qs: Array = []
+					for q in fr: qs.append(Quaternion(float(q[0]), float(q[1]), float(q[2]), float(q[3])).normalized())
+					frs.append(qs)
+				d = {"bones": js.bones, "frames": frs, "root_y": js.root_y, "stride": float(js.stride), "dur": float(js.dur)}
+		_mocap[nm] = d
+		return d
 	## Ноша двумя руками перед собой: плечи чуть вперёд и в стороны, предплечья горизонтально, ладони обхватывают бока груза
 	func _carry_arm(sd: String, sg: float, dt: float) -> void:
 		_wr("upperarm." + sd, _e(-0.42, 0.0, sg * 0.20)); _wr("forearm." + sd, _e(-1.05))
