@@ -139,6 +139,6 @@ static func _photo(v, spot: String, name: String) -> String:
 	var side: float = sp[1]
 	var out: Vector3 = (b.x * side * 4.5 + b.z * 1.5) if side != 0.0 else b.z * 5.0
 	var path := "user://photos/%s.png" % name
-	if DisplayServer.get_name() == "headless":
+	if G.no_render():
 		PhotoService.enqueue(path, v, target, target + out + Vector3(0, 1.2, 0)); return path
 	return await G.world.faults.photo._snap(target, target + out + Vector3(0, 1.2, 0), path)

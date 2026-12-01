@@ -201,7 +201,7 @@ func _ready() -> void:
 	if args.has("camveh"):   # отладка: камера у первой машины вида: --camveh=paz,dx,dy,dz (смещение в осях машины, +z — вперёд)
 		var cv: PackedStringArray = str(args.camveh).split(",")
 		for av in vehicles:
-			if av is AuxVehicle and av.kind == cv[0]:
+			if (av is AuxVehicle and av.kind == cv[0]) or str(av.get("number")) == cv[0]:   # вид машины или бортовой номер
 				var off := Vector3(float(cv[1]), float(cv[2]), float(cv[3])) if cv.size() >= 4 else Vector3(-6.0, 2.4, 7.5)
 				rig.set_process(false); rig.set_physics_process(false)
 				rig.cam.global_position = av.global_transform * off
@@ -476,8 +476,10 @@ func _auto_shot() -> void:
 		var target: float = G.minutes + float(args.until_h) * 60.0
 		hud._set_speed(int(args.get("speed", "50")))
 		var shots_at: Array = Array(str(args.get("shotsat", "")).split(",", false))   # отладка: кадры по ходу прогона в заданные игровые часы (--shotsat=9.0,9.5)
+		if args.has("fastsim"): get_viewport().disable_3d = true; RenderingServer.render_loop_enabled = false   # отладка: между кадрами рендер остановлен — прогон идёт со скоростью симуляции
 		while G.minutes < target:
 			await get_tree().create_timer(1.0, true, false, true).timeout
+			if args.has("fastsim") and not RenderingServer.render_loop_enabled: RenderingServer.force_draw(false)   # раз в секунду — сброс накопленных команд рендера (иначе растёт память)
 			if not shots_at.is_empty() and G.hour_f() >= float(shots_at[0]) and args.shot != "none":
 				await _shot_now(str(args.shot).replace(".png", "_%s.png" % G.format_time().right(5).replace(":", "")))
 				shots_at.remove_at(0)
@@ -502,6 +504,7 @@ func _auto_shot() -> void:
 						var bl = v.get("blocking")
 						print("  НАБЛ ", G.format_time(), " №", v.number, " ", v.get("status_text"), " ", Vector3i(v.global_position), (" помеха: №%s %s" % [bl.number, bl.get("status_text")]) if bl != null and is_instance_valid(bl) else "")
 		hud._set_speed(1)
+		RenderingServer.render_loop_enabled = true; get_viewport().disable_3d = false
 		if args.has("saveexit"): G.save_game(); print("СОХРАНЕНО ", G.format_time(), " документов: ", G.docs.docs.size()); get_tree().quit(); return
 	var sim := float(args.get("sim", "0")) if not args.has("until_h") else 0.0
 	if sim > 0.0:
@@ -536,15 +539,36 @@ func _auto_shot() -> void:
 	print("Скриншот: ", args.shot)
 	get_tree().quit()
 
+## Отладка: кадр в момент события (--evshot=vhms,eo_climb,weld … — какие события снимать, --evmax=N кадров на событие).
+## Камера встаёт сзади-сбоку от места события (yaw — куда смотрит человек/машина; смещение --evcam=вбок,вверх,назад)
+var _ev_n := {}
+func ev_shot(tag: String, at: Vector3, yaw := 0.0) -> void:
+	if not args.has("evshot") or args.shot == "none" or not (tag in str(args.evshot).split(",")): return
+	var n: int = _ev_n.get(tag, 0)
+	if n >= int(args.get("evmax", "1")): return
+	_ev_n[tag] = n + 1
+	var o := Vector3(3.5, 2.2, 6.5)
+	if args.has("evcam"):
+		var q: PackedStringArray = str(args.evcam).split(","); o = Vector3(float(q[0]), float(q[1]), float(q[2]))
+	var b := Basis(Vector3.UP, yaw)
+	rig.set_process(false); rig.set_physics_process(false)
+	rig.cam.global_position = at + b * Vector3(o.x, 0.0, -o.z) + Vector3(0, o.y, 0)
+	rig.cam.look_at(at + Vector3(0, 1.2, 0), Vector3.UP); rig.cam.near = 0.05
+	if args.has("camfov"): rig.cam.fov = float(args.camfov)
+	await _shot_now(str(args.shot).replace(".png", "_%s%d.png" % [tag, n]), 3)
+
 ## Кадр посреди прогона: пауза (скорость 1), полное разрешение, снимок, возврат маленького окна и прежней скорости
-func _shot_now(path: String) -> void:
+func _shot_now(path: String, wait := -1) -> void:
 	hud._set_speed(1)
+	Engine.time_scale = 0.0001          # мгновение замирает: пока программный рендер рисует кадр, игровое время не уходит вперёд
 	var small := get_window().size
 	if args.has("nohud"): hud.visible = false
+	RenderingServer.render_loop_enabled = true; get_viewport().disable_3d = false
 	if args.has("shotres"):
 		var rs: PackedStringArray = str(args.shotres).split("x"); get_window().size = Vector2i(int(rs[0]), int(rs[1]))
-	for i in int(args.get("wait", "20")): await get_tree().process_frame
+	for i in (wait if wait > 0 else int(args.get("wait", "20"))) + (2 if args.has("fastsim") else 0): await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(path); print("Кадр: ", path)
+	if args.has("fastsim"): get_viewport().disable_3d = true; RenderingServer.render_loop_enabled = false
 	if args.has("shotres"): get_window().size = small
 	if args.has("nohud"): hud.visible = true
 	hud._set_speed(int(args.get("speed", "50")))

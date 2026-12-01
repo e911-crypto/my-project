@@ -13,6 +13,8 @@ const DIM := [31,28,31,30,31,30,31,31,30,31,30,31]
 ## 1 секунда симуляции = 10 игровых секунд при скорости 1×
 const GAME_SEC_PER_SIM_SEC := 1.0   # реальный масштаб: движение и часы согласованы; ускорение — кнопками 1×…50×
 
+## Кадры сейчас не рисуются (прогон без графики или быстрый отладочный прогон --fastsim) — фото для актов откладываются
+func no_render() -> bool: return DisplayServer.get_name() == "headless" or not RenderingServer.render_loop_enabled
 var photo_queue: Array = []   # отложенные снимки для актов (прогон без графики)
 var minutes := 0.0            # игровые минуты с начала
 var start_year := 2026

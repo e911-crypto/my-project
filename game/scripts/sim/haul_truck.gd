@@ -68,6 +68,32 @@ static func _wvis(sx: float, inner: bool) -> Node3D:
 var trips_done := 0      # рейсов с начала игры (для PLM в отчёте VHMS)
 func _process(_dt: float) -> void:
 	for c in cyls: c.update()
+	_cab_t -= _dt
+	if _cab_t <= 0.0: _cab_t = 1.0; _cab_driver_update()
+
+## Водитель в кабине (виден через стёкла): закреплённый за машиной водитель дежурной бригады сидит на сиденье модели,
+## руки на руле, ноги на педалях (обратная кинематика, как в пикапах). Двигатель заглушён (стоянка, пересменка) — кабина пустая
+var cab_driver = null
+var _cab_crew := ""
+var _cab_t := randf() * 1.0
+static var _cab_seat := {}
+func _cab_driver_update() -> void:
+	if G.staff == null or G.world == null: return
+	var crew: String = G.shift_info().crew if G.shift_info().crew != "" else "А"
+	if crew != _cab_crew:                                   # пересменка: в кабине теперь водитель заступившей бригады
+		_cab_crew = crew
+		if cab_driver != null and is_instance_valid(cab_driver): cab_driver.queue_free()
+		cab_driver = null
+		if _cab_seat.is_empty(): _cab_seat = AuxVehicle.seat_def("hd785", "hd785_chassis")
+		var p: Dictionary = G.staff.by_unit(number, crew)
+		var vis := get_node_or_null("Visual")
+		if p.is_empty() or _cab_seat.is_empty() or vis == null: return
+		var w = Warehouse.Worker.new(p, Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1))
+		w.seat = _cab_seat.duplicate(); vis.add_child(w); cab_driver = w
+	if cab_driver != null and is_instance_valid(cab_driver):
+		var sh = G.world.get("shifts")
+		# на ТО и в ремонте водитель помогает слесарям; на стоянке он в кабине только после ЕО заступившей бригады
+		cab_driver.visible = not bool(get("at_service")) and (not at_park or (sh != null and sh.cleared(self)) or G.world.args.has("seatshow"))
 
 func add_load(t: float, mat: String) -> void:
 	load_t += t; load_type = mat
@@ -95,14 +121,19 @@ func run() -> void:
 				var bay: Vector3 = G.world.warehouse.bay
 				await drive("RMB_W", [bay + Vector3(-15.0, 0, -7.5), bay])
 			else: await drive(service_node, [service_spot - Vector3(sin(FieldService.SPOT_YAW), 0, cos(FieldService.SPOT_YAW)) * 16.0, service_spot])
-			at_service = true; status_text = service_label if service_label != "" else ("Техническое обслуживание (РМУ)" if service_spot == null else "Полевое ТО в карьере (ПМУ, ПРМ)")
+			at_service = true; status_text = service_label if service_label != "" else ("Техническое обслуживание (РМУ)" if service_spot == null else ("Техническое обслуживание (РМУ, пост №2)" if (service_spot as Vector3).distance_to(G.world.warehouse.bay2) < 1.0 else "Полевое ТО в карьере (ПМУ, ПРМ)"))
 			await wait_until(func(): return not service)
 			at_service = false
+			var post2: bool = not rmu_post and (service_spot as Vector3).distance_to(G.world.warehouse.bay2) < 1.0
 			if rmu_post:   # выезд с поста: разворот по двору влево и выход на проезд носом на запад
 				var bay2: Vector3 = G.world.warehouse.bay
 				status_text = "Выезд с поста ТО"
 				await drive_points([bay2 + Vector3(13.0, 0, 6.0), bay2 + Vector3(24.0, 0, 1.0), bay2 + Vector3(26.0, 0, -9.0), bay2 + Vector3(15.0, 0, -14.5)], false, 3.0, false)
-			node_id = service_node; service_node = "RMB_YARD"; service_spot = null
+			elif post2:   # второй пост: выезд вперёд на восток и плавно на проезд двора
+				var b2: Vector3 = G.world.warehouse.bay2
+				status_text = "Выезд с поста ТО №2"
+				await drive_points([b2 + Vector3(12.0, 0, -1.0), b2 + Vector3(20.0, 0, -6.0), b2 + Vector3(23.0, 0, -11.0)], false, 3.0, false)
+			node_id = "RMB_E" if post2 else service_node; service_node = "RMB_YARD"; service_spot = null
 			continue
 		if load_t > 1.0:
 			await _dump_load(); continue

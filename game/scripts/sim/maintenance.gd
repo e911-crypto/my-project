@@ -225,8 +225,14 @@ func _service(c: Dictionary) -> void:
 	if v == null or not v.is_inside_tree():
 		c.stage = "Отложено: машина не на линии"; return
 	# пост РМУ занят другой машиной (или машина не может прибыть на базу) — ТО в полевых условиях: ПМУ + ПРМ
-	var field: bool = c.get("field", false) or cycles.any(func(o): return o != c and str(o.stage).begins_with("ТО выполняется"))
+	# занятые посты РМУ: машины, вызванные на пост или стоящие на ТО (полевое ТО постов не занимает)
+	var used_posts: Array = cycles.filter(func(o): return o != c and int(o.get("post", 0)) > 0 and o.stage != "Завершено" and not str(o.stage).begins_with("Отложено")).map(func(o): return int(o.post))
+	var posts: int = G.world.development.rmu_posts if G.world.get("development") else 1
+	var field: bool = c.get("field", false) or used_posts.size() >= posts
 	c["field"] = field
+	c["post"] = 0 if field else (1 if not (1 in used_posts) else 2)
+	if c.post == 2 and v is WheeledVehicle:   # второй пост с кран-балкой (развитие предприятия)
+		v.service_node = "RMB_YARD"; v.service_spot = G.world.warehouse.bay2
 	if field and v is WheeledVehicle:
 		c.stage = "Полевое ТО: выезд ПРМ и ПМУ (погрузчик)"
 		G.world.field.prepare_to(c)
@@ -251,6 +257,7 @@ func _service(c: Dictionary) -> void:
 		m.hold(s.mm_rmu.multimesh.mesh)
 		await m.walk_to(v.global_position + v.global_transform.basis.x * (3.6 if crew.find(m) == 0 else -3.6))
 		m.hold(null)
+		if field: G.world.ev_shot("fieldto", m.global_position, m.rotation.y)   # отладка: кадр работы механика на полевом ТО
 		var fact := q
 		if it.kind == "oil":
 			var rep: float = it.get("replace", 0.0)
@@ -350,7 +357,7 @@ func _finish(c: Dictionary, v, removed: Array, drained: float, explain: Array) -
 	var vo: Dictionary = G.docs.create("waste_sheet", {"unit": c.board, "fields": {"ТО": c.to_name, "Место временного хранения": "Площадка отходов РМУ"}, "columns": ["Категория / место сбора", "Ед.", "Кол-во"], "rows": wrows, "links": [act.no]})
 	G.docs.sign(vo, mech, "Ответственный")
 	c.docs.act = act.no; c.docs.write_off = wo.no; c.docs.ret = vz.no; c.docs.waste = vo.no
-	c.stage = "Завершено"
+	c.stage = "Завершено"; c["post"] = 0
 	if not passports.has(c.board): passports[c.board] = {"model": c.model, "to_history": []}
 	passports[c.board].to_history.append({"to": c.to_name, "date": G.format_time(), "docs": c.docs.duplicate()})
 	v.service = false

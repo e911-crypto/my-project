@@ -219,25 +219,31 @@ func _process(_dt: float) -> void:
 ## Водитель в кабине (пикапы, автобусы): кресло, руль и пол берутся из габаритов деталей модели (<модель>_body.glb.parts.json)
 const SEAT_KINDS := ["hilux", "l200", "patriot", "uaz", "paz", "kamaz_bus"]
 var driver_fig = null
-static func seat_def(dir: String) -> Dictionary:
-	var f := FileAccess.open("res://assets/models/%s/%s_body.glb.parts.json" % [dir, dir], FileAccess.READ)
+static func seat_def(dir: String, part_file := "") -> Dictionary:
+	var f := FileAccess.open("res://assets/models/%s/%s.glb.parts.json" % [dir, part_file if part_file != "" else dir + "_body"], FileAccess.READ)
 	if f == null: return {}
 	var parts = JSON.parse_string(f.get_as_text())
 	if not (parts is Array): return {}
-	var cush := {}; var rim := {}
+	var cush := {}; var rim := {}; var mat := {}; var pedal := {}
 	var box := func(e: Dictionary) -> AABB:
 		var l: Array = e.local; var o: Array = e.xf
 		return AABB(Vector3(float(o[9]) + float(l[0]), float(o[10]) + float(l[1]), float(o[11]) + float(l[2])), Vector3(float(l[3]), float(l[4]), float(l[5])))
 	for e in parts:
 		var n: String = str(e.name)
-		if (n.begins_with("seat_front_cushion") or n.begins_with("cab_seat_cushion") or n.begins_with("uaz_int_seat_cushion")) and box.call(e).get_center().x > 0.0: cush = e
-		if n.begins_with("cab_steering_wheel") or n.begins_with("cab_steering_rim") or n.begins_with("uaz_int_wheel_rim"): rim = e
+		if (n.begins_with("seat_front_cushion") or n.begins_with("cab_seat_cushion") or n.begins_with("uaz_int_seat_cushion") or n == "cab_int_seat_cushion") and box.call(e).get_center().x > 0.0: cush = e
+		if n.begins_with("cab_steering_wheel") or n.begins_with("cab_steering_rim") or n.begins_with("uaz_int_wheel_rim") or n == "cab_int_wheel_rim": rim = e
+		if n == "cab_int_mat": mat = e                     # кабина карьерной техники: коврик пола и педаль газа — по модели
+		if n == "cab_int_pedal": pedal = e
 	if cush.is_empty() or rim.is_empty(): return {}
 	var cb: AABB = box.call(cush); var rb: AABB = box.call(rim); var c := cb.get_center()
 	var bus := str(cush.name).begins_with("cab_seat")
 	var up := Vector3(0, rb.size.y, rb.size.z).normalized()
-	return {"bus": bus, "hip": Vector3(c.x, cb.end.y - (0.0 if bus else 0.03), c.z - 0.12), "wheel": rb.get_center(), "wheel_up": up, "wheel_r": rb.size.x * 0.5 - 0.017,
+	if not mat.is_empty(): bus = true                     # карьерная техника: посадка прямая, как в автобусе
+	var sd := {"bus": bus, "hip": Vector3(c.x, cb.end.y - (0.0 if bus else 0.03), c.z - 0.12), "wheel": rb.get_center(), "wheel_up": up, "wheel_r": rb.size.x * 0.5 - 0.017,
 		"floor": c.y - (0.49 if bus else 0.2), "pedal_z": c.z + (0.66 if bus else 0.52)}
+	if not mat.is_empty(): sd.floor = box.call(mat).end.y
+	if not pedal.is_empty(): sd.pedal_z = box.call(pedal).get_center().z
+	return sd
 func _setup_driver() -> void:
 	if not (kind in SEAT_KINDS): return
 	var sd := seat_def(kind)

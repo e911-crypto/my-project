@@ -434,6 +434,39 @@ func _camp_sh(o: Vector3) -> void:
 	for wi in 3: _sign("Жилое крыло %d" % (wi + 1), Vector3(wing_x[wi], top + 0.8, cz1 + wl + 0.3), 0.45)
 	var cd := CampDecor.new(); cd.name = "CampDecor"; add_child(cd); cd.decorate(o, wing_x, cz1, wl, half_bar, bz - MOD_L * 0.5)
 
+## Развитие предприятия («Жилые модули ×10»): отдельный жилой блок восточнее крыла 3 — два ряда по 5 модулей,
+## закрытый коридор между ними, оболочка и синяя двускатная кровля как у крыльев «Ш», вход и выход с крыльцами
+var living_blocks := 0
+func add_living_block() -> void:
+	living_blocks += 1
+	var bn := 3 + living_blocks                                     # номер блока (крылья «Ш» — 1…3)
+	var n := 5
+	var wx: float = 287.0 + CAMP_WING_DX * 2.0 + 8.0 + float(living_blocks - 1) * 24.0
+	var z0: float = 160.0 + MOD_L * 0.5 + CAMP_W + 6.0
+	var off := CAMP_W * 0.5 + MOD_L * 0.5; var wl := n * CAMP_W
+	var y0 := _gy(wx, z0 + wl * 0.5) + 0.35; var top := y0 + MOD_H
+	var k := Kit.new()
+	var plinth := _mat(Color(0.3, 0.31, 0.33), 0.8); var trim := _mat(Color(0.16, 0.33, 0.62), 0.5)
+	var residents: Dictionary = G.staff.room_residents() if G.staff else {}
+	for i in n:
+		var z: float = z0 + CAMP_W * 0.5 + i * CAMP_W
+		for sx in [-1.0, 1.0]:
+			var rx: float = wx + sx * off
+			var rxf := Transform3D(Basis(Vector3.UP, PI if sx < 0.0 else 0.0), Vector3(rx, _gy(rx, z), z))
+			_room("room_living", rxf.origin, PI if sx < 0.0 else 0.0)
+			_room_plate(rxf, bn * 100 + i * 2 + (1 if sx < 0.0 else 2), residents)
+			k.box(M.white, Vector3(0.28, 0.45, 0.7), Vector3(wx + sx * (off + MOD_L * 0.5 + 0.03) + sx * 0.16, y0 + 2.25, z + 0.55))   # наружный блок кондиционера
+	_corridor(Vector3(wx, y0, z0 + wl * 0.5), wl, CAMP_W, true, [])
+	var wr := Rect2(wx - off - MOD_L * 0.5, z0, (off + MOD_L * 0.5) * 2.0, wl)
+	_block_shell(k, wr, y0, top, plinth, trim)
+	_gable_roof(k, wr, top, true)
+	for i in n + 1:
+		for sx in [-1.0, 1.0]: k.box(trim, Vector3(0.06, MOD_H, 0.1), Vector3(wx + sx * (off + MOD_L * 0.5 + 0.03), y0 + MOD_H * 0.5, z0 + i * CAMP_W))   # синие стыки модулей
+	_exit(k, Vector3(wx, y0, z0 + wl), Vector3(0, 0, 1), "ВЫХОД · Жилой блок %d" % bn)
+	_exit(k, Vector3(wx, y0, z0), Vector3(0, 0, -1), "ВХОД · Жилой блок %d" % bn)
+	k.build(self); _flush_mm(); _flush_rooms()
+	_sign("Жилой блок %d (модули ×10)" % bn, Vector3(wx, top + 0.8, z0 - 0.3), 0.45)
+
 ## Оболочка блока: тёмный фундамент-цоколь, синие полосы обвязки внизу и под карнизом (единое здание)
 func _block_shell(k: Kit, r: Rect2, y0: float, top: float, plinth: Material, trim: Material) -> void:
 	var cx := r.position.x + r.size.x * 0.5; var cz := r.position.y + r.size.y * 0.5

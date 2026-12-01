@@ -99,6 +99,7 @@ func _visit(v, car) -> void:
 		cab_h = maxf(1.2, v.dims.y * 0.6)
 	await worker.walk_to(Vector3(ladder_low.x, G.world.terrain.height_at(ladder_low.x, ladder_low.z), ladder_low.z))
 	await worker.turn_to(atan2(p.x - worker.position.x, p.z - worker.position.z))   # лицом к машине, руки на поручнях
+	G.world.ev_shot("vhms", worker.global_position, worker.rotation.y)                 # отладка: кадр подъёма
 	await worker.climb(cab_h, 9.0)                                                    # подъём по лестнице с перехватом поручней
 	worker.visible = false
 	# выгрузка данных: прогресс над машиной

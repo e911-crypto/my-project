@@ -20,6 +20,9 @@ var beds_extra := 0
 var rmu_posts := 1
 var _next_no := 725
 
+## Мест в городке: 3 крыла «Ш» по 44 комнаты на двоих + новые модули (по одному месту в модуле)
+func beds() -> int: return 3 * 44 * 2 + beds_extra
+
 func level() -> int:
 	var ore: float = G.world.mining.ore_t if G.world.get("mining") else 0.0
 	var l := 1
@@ -31,6 +34,7 @@ func buy(id: String) -> void:
 	var it: Dictionary = CAT.get(id, {})
 	if it.is_empty(): return
 	if level() < it.lvl: G.add_log("Развитие", "«%s» доступно с уровня %d" % [it.name, it.lvl], "bad"); return
+	if id.begins_with("hire") and G.staff.people.size() + 2 > beds(): G.add_log("Развитие", "Нет свободных мест в городке — сначала нужны жилые модули", "bad"); return
 	if G.balance < it.price * 0.3: G.add_log("Развитие", "Недостаточно средств для аванса по «%s»" % it.name, "bad"); return
 	var o := {"id": id, "name": it.name, "stage": "Заявка", "docs": [], "t0": G.format_time()}
 	orders.append(o)
@@ -69,8 +73,13 @@ func _run_order(o: Dictionary, it: Dictionary) -> void:
 func _commission(o: Dictionary, it: Dictionary) -> void:
 	var dir := G.staff.by_position("Руководитель проекта", "day")
 	match o.id:
-		"modules": beds_extra += 10
-		"rmu_post": rmu_posts += 1
+		"modules":
+			beds_extra += 10
+			var inf = G.world.get_node_or_null("Infrastructure")
+			if inf: inf.add_living_block()                                # новый жилой блок появляется рядом с городком
+		"rmu_post":
+			rmu_posts += 1
+			G.world.warehouse.build_post2()                               # пост с кран-балкой появляется во дворе РМУ
 		"hire_driver":
 			var unit := _unit_without_crew()
 			o.hired = []
@@ -112,7 +121,7 @@ func render() -> String:
 	var l := level()
 	var t := "[b][color=#f4b400]Развитие предприятия[/color][/b]  (цены условные)\n\nУровень [b]%d — %s[/b]\n" % [l, LEVELS[l - 1][0]]
 	if l < LEVELS.size(): t += "До уровня %d: добыть %d т руды (сейчас %d т)\n" % [l + 1, int(LEVELS[l][1]), int(G.world.mining.ore_t)]
-	t += "Баланс: %s · мест в городке: +%d · постов РМУ: %d\n\n[b]Каталог[/b]\n" % [G.fmt_money(G.balance), beds_extra, rmu_posts]
+	t += "Баланс: %s · мест в городке: %d (в т. ч. %d в новых модулях), занято %d · постов РМУ: %d\n\n[b]Каталог[/b]\n" % [G.fmt_money(G.balance), beds(), beds_extra, G.staff.people.size(), rmu_posts]
 	for id in CAT:
 		var it: Dictionary = CAT[id]
 		var act := "[url=inv:%s]%s[/url]" % [id, "Нанять" if id.begins_with("hire") else "Купить"] if l >= it.lvl else "[color=#888888]с уровня %d[/color]" % it.lvl
@@ -143,6 +152,10 @@ func from_dict(d: Dictionary) -> void:
 		else:
 			_run_order(o, it)      # заказ был на этапе заявки — оформляется заново
 	if orders.any(func(o): return o.has("hired")): G.staff.assign_heads()
+	if rmu_posts >= 2: G.world.warehouse.build_post2()                # пост РМУ, построенный до сохранения
+	var inf2 = G.world.get_node_or_null("Infrastructure")
+	if inf2:
+		for i in beds_extra / 10: inf2.add_living_block()             # жилые блоки, построенные до сохранения
 	var units: Array = orders.filter(func(o): return o.has("unit") and o.stage == "Введено в эксплуатацию").map(func(o): return str(o.unit))
 	var going: int = orders.filter(func(o): return o.stage != "Введено в эксплуатацию").size()
 	if not orders.is_empty(): G.add_log("Развитие", "Из сохранения: введённая техника %s, заказов в работе — %d" % [", ".join(units) if not units.is_empty() else "нет", going], "info")

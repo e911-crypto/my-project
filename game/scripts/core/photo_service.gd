@@ -14,6 +14,8 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("user://photos")
 
 func _snap(target: Vector3, from: Vector3, path: String) -> String:
+	if G.no_render():   # кадры не рисуются — снимок откладывается (иначе ожидание отрисовки не закончится)
+		G.photo_queue.append({"path": path, "unit": "", "xform": "", "target": var_to_str(target), "from": var_to_str(from)}); return path
 	cam.global_position = from; cam.look_at(target, Vector3.UP)
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
@@ -55,7 +57,7 @@ func shoot_part(v: Node3D, f: Dictionary, symptom: String, name: String) -> Arra
 	var paths := ["user://photos/%s_дефект.png" % name, "user://photos/%s_шильдик.png" % name]
 	for i in 2:
 		var q := item_base.duplicate(); q.path = paths[i]; q.kind = "defect" if i == 0 else "plate"
-		if DisplayServer.get_name() == "headless": G.photo_queue.append(q)
+		if G.no_render(): G.photo_queue.append(q)
 		else: await _shoot_special(q, v)
 	return paths
 
@@ -139,7 +141,7 @@ func shoot_vehicle(v: Node3D, name: String) -> Array:
 	var p := v.global_position + Vector3(0, 2.0, 0)
 	var b := v.global_transform.basis
 	var views := [p + b.z * 14.0 + b.x * 10.0 + Vector3(0, 4, 0), p - b.z * 14.0 - b.x * 9.0 + Vector3(0, 3, 0), p + b.x * 6.0 + Vector3(0, 1.5, 0), p + Vector3(0, 40, 25)]
-	if DisplayServer.get_name() == "headless":
+	if G.no_render():
 		# без видеовывода: снимок откладывается — запоминаются машина, её положение и ракурсы; кадры снимаются при просмотре с графикой
 		for i in views.size():
 			var path := "user://photos/%s_%d.png" % [name, i + 1]

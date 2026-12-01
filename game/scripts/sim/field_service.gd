@@ -117,6 +117,7 @@ func prm_pick() -> Vector3:
 func wash(c: Dictionary, v) -> void:
 	while not c.get("field_ready", false): await get_tree().create_timer(5.0, false).timeout
 	c.stage = "Полевое ТО: мойка (ПМУ)"
+	get_tree().create_timer(300.0, false).timeout.connect(func(): G.world.ev_shot("wash", v.global_position, v.rotation.y + PI * 0.75))   # отладка: кадр мойки
 	var used: float = await pmu.wash(v, 2400.0)
 	c["wash_m3"] = used
 	_log("№%s: мойка ПМУ перед полевым ТО, расход воды %.1f м³ (подогрев, мороз %.0f °C)" % [c.board, used, G.world.env_ctrl.temp if G.world.env_ctrl else 0.0])
@@ -162,6 +163,7 @@ func weld_repair(v, hours: float, what := "Сварочный ремонт ра�
 	for a in adds: a.set_running(true)
 	var left := hours * 3600.0; var since_break := 0.0
 	G.docs.add_row(jl, [G.format_time(), "Начало огневых работ по наряду-допуску " + permit.no])
+	G.add_log("РМУ", "№%s: начаты огневые работы — %s (наряд-допуск %s)" % [v.number, what.to_lower(), permit.no], "info")
 	while left > 0.0:
 		var h: float = G.hour_f()
 		var cold: bool = G.world.env_ctrl and G.world.env_ctrl.temp < -10.0
@@ -196,6 +198,7 @@ func weld_repair(v, hours: float, what := "Сварочный ремонт ра�
 		"Исполнители": ", ".join(ws.map(func(w): return G.staff.short(w.person))), "Оборудование": "ПСП-1, АДД-1, АДД-2", "Расход топлива АДД": "%.0f л (расчётно)" % (6.0 * hours * 2.0)}})
 	for w in ws: G.docs.sign(act, w.person, "Электрогазосварщик")
 	G.docs.sign(act, G.staff.on_duty("Механик 2-й категории"), "Принял")
+	G.add_log("РМУ", "№%s: сварочный ремонт в карьере завершён — %s (%s)" % [v.number, what.to_lower(), act.no], "good")
 	for w in ws: G.world.workers.erase(w); w.queue_free()
 	retrieve(psp, "ZL50G-1"); retrieve(adds[0], "УАЗ-1"); retrieve(adds[1], tow2)
 	if moved: v.service = false; v.service_label = ""
@@ -207,6 +210,7 @@ func _weld_at(w, p: Vector3, look: Vector3, job: Dictionary) -> void:
 	await w.turn_to(atan2(look.x - w.position.x, look.z - w.position.z))
 	if not job.on or not is_instance_valid(w): return
 	w.working = true; w.welding = true
+	G.world.ev_shot("weld", w.global_position, w.rotation.y)                       # отладка: кадр сварки
 
 func _wait_all(list: Array) -> void:
 	while not list.all(func(t): return t.get_meta("at_site", false)): await get_tree().create_timer(5.0, false).timeout

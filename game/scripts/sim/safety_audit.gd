@@ -126,7 +126,7 @@ func _photo(area: String, i: int) -> String:
 	var p: Vector3 = AREAS[area][0]; p.y = G.world.terrain.height_at(p.x, p.z) + 1.5
 	var from := p + Vector3(9, 4, 7)
 	var path := "user://photos/tb_%d_%d_%d.png" % [G.date().day, _n + i, randi() % 1000]
-	if DisplayServer.get_name() == "headless" or G.world.faults == null:
+	if G.no_render() or G.world.faults == null:
 		G.photo_queue.append({"path": path, "unit": "", "xform": "", "target": var_to_str(p), "from": var_to_str(from)}); return path
 	G.world.faults.photo._snap(p, from, path)
 	return path

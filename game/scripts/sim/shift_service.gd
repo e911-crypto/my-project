@@ -116,11 +116,13 @@ func _eo_walk(v, drv: Dictionary, dur_min: float) -> void:
 		if not is_instance_valid(v) or not is_instance_valid(w): return
 		await w.walk_to(pt)
 		await w.turn_to(atan2(c.x - w.position.x, c.z - w.position.z))             # лицом к машине: осмотр колёс, подвески, утечек
+		G.world.ev_shot("eo_walk", w.global_position, w.rotation.y)                 # отладка: кадр осмотра
 		await w.work(pause)
 	if not is_instance_valid(v) or not is_instance_valid(w): return
 	var ladder: Vector3 = gp.call(v.dims.x * 0.5 + 0.35, v.dims.z * 0.5 - 1.3)       # лестница — спереди слева
 	await w.walk_to(gp.call(hw, hl)); await w.walk_to(ladder)
 	await w.turn_to(atan2(c.x - w.position.x, c.z - w.position.z))
+	G.world.ev_shot("eo_climb", w.global_position, w.rotation.y)                   # отладка: кадр подъёма в кабину
 	await w.climb(maxf(1.2, v.dims.y * 0.6), 9.0)
 	if is_instance_valid(w): w.visible = false
 
@@ -140,6 +142,7 @@ func driver_exit(v) -> void:
 	var w = Warehouse.Worker.new(drv, Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1)); G.world.add_child(w)
 	w.position = Vector3(lp.x, T.height_at(lp.x, lp.z) + h, lp.z)
 	w.rotation.y = atan2(v.global_position.x - lp.x, v.global_position.z - lp.z)
+	G.world.ev_shot("eo_exit", w.global_position, w.rotation.y)                 # отладка: кадр спуска
 	await w.climb(-h, 9.0)                                                     # спуск: тот же перехват поручней, вниз
 	if not is_instance_valid(w): return
 	var away: Vector3 = lp + s * 6.0 - f * 4.0

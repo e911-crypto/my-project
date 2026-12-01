@@ -9,6 +9,8 @@ const CANISTER := 20.0
 var inv: Inventory
 var origin := Vector3(178, 0, 100)       # центр склада (компактная ремонтно-складская зона)
 var bay := Vector3(140, 0, 74)          # пост ТО перед боксом РМУ
+var bay2 := Vector3(178, 0, 72)         # второй пост ТО (развитие предприятия): открытая площадка с кран-балкой, заезд с запада
+var post2_built := false
 var waste_pos := Vector3(190, 0, 117)    # площадка временного хранения отходов — рядом с РМУ
 var slots := {}        # key → {pos, mm (основной склад), mm_rmu}
 var pick_point: Vector3
@@ -26,7 +28,7 @@ func setup(inventory: Inventory) -> void:
 	inv = inventory
 	M = Kit.mats()
 	mat_box = StandardMaterial3D.new(); mat_box.albedo_color = Color(0.62, 0.48, 0.3); mat_box.roughness = 0.9
-	origin = _gy(origin); bay = _gy(bay); waste_pos = _gy(waste_pos)
+	origin = _gy(origin); bay = _gy(bay); bay2 = _gy(bay2); waste_pos = _gy(waste_pos)
 	_build_shed()
 	_build_rmu()
 	var hm := Hamster.new(); hm.name = "Hamster"; add_child(hm); hm.position = _gy(Vector3(149.0, 0, 105.6)) + Vector3(0, 0.2, 0); hm.rotation.y = PI   # угол РМУ у дальней стены, лицом в помещение   # хомяк Свинёнок в кабинете механиков
@@ -122,6 +124,28 @@ func _build_rmu() -> void:
 		var it: Dictionary = inv.items[key]
 		slots[key].rmu_pos = o + Vector3(-10.5 + (i % 8) * 1.0, 0.3 + ((i / 8) % 3) * 0.8, 7.5) if it.kind == "filter" else o + Vector3(-3 + (i % 3) * 1.1, 0.0, 6.5 - (i / 3 % 2) * 1.1)
 		i += 1
+
+## Второй пост ТО (развитие: «Дополнительный пост РМУ с кран-балкой»): бетонная площадка с разметкой, портал кран-балки
+## над машиной (колонны, подкрановые балки, мост с талью), освещение. Машина встаёт носом на восток, заезд по прямой с запада
+func build_post2() -> void:
+	if post2_built: return
+	post2_built = true
+	var k := Kit.new(); var o := bay2
+	k.box(TexLib.mat("concrete_shop"), Vector3(17, 0.16, 11), o + Vector3(0, 0.08, 0))                 # площадка поста
+	for sz in [-1.0, 1.0]: k.box(M.yellow, Vector3(14, 0.03, 0.18), o + Vector3(0, 0.18, sz * 3.6))    # разметка
+	for sx in [-1.0, 1.0]: k.box(M.yellow, Vector3(0.18, 0.03, 7.4), o + Vector3(sx * 7.0, 0.18, 0))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			k.box(M.steel, Vector3(0.4, 9.0, 0.4), o + Vector3(sx * 7.6, 4.5, sz * 4.6))                  # колонны портала
+			k.box(M.grey, Vector3(0.9, 0.3, 0.9), o + Vector3(sx * 7.6, 0.15, sz * 4.6))                  # опорные плиты
+	for sz in [-1.0, 1.0]: k.box(M.yellow, Vector3(16.0, 0.6, 0.45), o + Vector3(0, 9.2, sz * 4.6))   # подкрановые балки
+	k.box(M.yellow, Vector3(0.6, 0.7, 9.8), o + Vector3(-1.5, 9.85, 0))                                # мост крана
+	k.box(M.steel, Vector3(0.7, 0.6, 0.8), o + Vector3(-1.5, 9.25, 0.6))                                # таль
+	k.box(M.steel_light, Vector3(0.05, 3.4, 0.05), o + Vector3(-1.5, 7.25, 0.6))                        # трос
+	k.box(M.orange, Vector3(0.3, 0.35, 0.2), o + Vector3(-1.5, 5.4, 0.6))                               # крюковая подвеска
+	for sx in [-1.0, 1.0]: k.box(M.light, Vector3(0.5, 0.15, 0.3), o + Vector3(sx * 4.0, 8.85, 0))      # светильники
+	k.build(self)
+	_label("Пост ТО №2 (кран-балка 10 т)", o + Vector3(0, 10.6, -4.6), 0.6, Color(1, 0.9, 0.3))
 
 ## Площадка отходов: маркированные контейнеры и ёмкость отработанного масла
 func _build_waste() -> void:
