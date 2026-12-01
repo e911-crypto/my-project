@@ -181,13 +181,13 @@ func weld_repair(v, hours: float, what := "Сварочный ремонт ра�
 			for a in adds: a.set_running(true)
 			since_break = 0.0
 			continue
-		# рабочий отрезок: сварщики у машины, искры дуги
-		for i in ws.size(): ws[i].walk_to(site_v + s * (4.2 if i == 0 else -4.2) + f * (1.0 - i * 2.5))
-		var seg := minf(left, 600.0); var tt := 0.0
-		while tt < seg:
-			for i in ws.size(): G.world.fx.spark(site_v + s * (3.6 if i == 0 else -3.6) + f * (1.0 - i * 2.5) + Vector3(0, 1.2, 0))
-			await get_tree().create_timer(4.0, false).timeout
-			tt += 4.0
+		# рабочий отрезок: сварщики подходят к борту машины (по обе стороны), встают лицом к шву и варят — дуга, искры, дымок
+		var seg := minf(left, 600.0); var job := {"on": true}
+		var half: float = (v.dims.x * 0.5 if v.get("dims") != null else 2.8) + 0.5
+		for i in ws.size(): _weld_at(ws[i], site_v + s * (half if i == 0 else -half) + f * (1.0 - i * 2.5), site_v + f * (1.0 - i * 2.5), job)
+		await get_tree().create_timer(seg, false).timeout
+		job.on = false
+		for w in ws: w.welding = false; w.working = false
 		for a in adds: a.burn(seg / 3600.0)
 		left -= seg; since_break += seg
 	for a in adds: a.set_running(false)
@@ -199,6 +199,14 @@ func weld_repair(v, hours: float, what := "Сварочный ремонт ра�
 	for w in ws: G.world.workers.erase(w); w.queue_free()
 	retrieve(psp, "ZL50G-1"); retrieve(adds[0], "УАЗ-1"); retrieve(adds[1], tow2)
 	if moved: v.service = false; v.service_label = ""
+
+## Сварщик подходит к месту у борта, поворачивается к шву и начинает варить (пока смена отрезка не закончилась)
+func _weld_at(w, p: Vector3, look: Vector3, job: Dictionary) -> void:
+	await w.walk_to(Vector3(p.x, G.world.terrain.height_at(p.x, p.z), p.z))
+	if not job.on or not is_instance_valid(w): return
+	await w.turn_to(atan2(look.x - w.position.x, look.z - w.position.z))
+	if not job.on or not is_instance_valid(w): return
+	w.working = true; w.welding = true
 
 func _wait_all(list: Array) -> void:
 	while not list.all(func(t): return t.get_meta("at_site", false)): await get_tree().create_timer(5.0, false).timeout

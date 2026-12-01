@@ -257,6 +257,7 @@ func _ready() -> void:
 					if lw.pose_test == "gesttest": lw.pose_test = "gest:t%d" % (li % 9 + 1)
 					if lw.pose_test == "gestzero": lw.pose_test = "gest:zero"
 					if lw.pose_test == "fidgets": lw.pose_test = "gest:" + ["rub", "blow", "watch", "hug", "clasp", "rest"][li % 6]
+					if lw.pose_test == "weld": lw.pose_test = ""; lw.working = true; lw.welding = true   # отладка: поза сварщика
 					if args.has("jumpt"): lw.set_meta("jump_t", float(args.jumpt))   # отладка: фаза прыжка
 					lineup_ws.append(lw)
 					if args.has("nolabels"):   # снимок без табличек с именем
@@ -474,8 +475,12 @@ func _auto_shot() -> void:
 	if args.has("until_h"):   # симуляция до заданного игрового времени (в часах от старта), затем съёмка
 		var target: float = G.minutes + float(args.until_h) * 60.0
 		hud._set_speed(int(args.get("speed", "50")))
+		var shots_at: Array = Array(str(args.get("shotsat", "")).split(",", false))   # отладка: кадры по ходу прогона в заданные игровые часы (--shotsat=9.0,9.5)
 		while G.minutes < target:
 			await get_tree().create_timer(1.0, true, false, true).timeout
+			if not shots_at.is_empty() and G.hour_f() >= float(shots_at[0]) and args.shot != "none":
+				await _shot_now(str(args.shot).replace(".png", "_%s.png" % G.format_time().right(5).replace(":", "")))
+				shots_at.remove_at(0)
 			if int(G.minutes) % 30 == 0: print("ПРОГРЕСС ", G.format_time(), " документов: ", G.docs.docs.size(), " руда: ", int(mining.ore_t), " т, вскрыша: ", int(mining.dumped_t), " т")
 			if args.has("jamlog") and int(G.minutes) % 10 == 0 and int(G.minutes) != _jam_last:   # отладка: кто стоит на месте дольше 20 минут
 				_jam_last = int(G.minutes)
@@ -530,6 +535,19 @@ func _auto_shot() -> void:
 	if args.has("report"): _report()
 	print("Скриншот: ", args.shot)
 	get_tree().quit()
+
+## Кадр посреди прогона: пауза (скорость 1), полное разрешение, снимок, возврат маленького окна и прежней скорости
+func _shot_now(path: String) -> void:
+	hud._set_speed(1)
+	var small := get_window().size
+	if args.has("nohud"): hud.visible = false
+	if args.has("shotres"):
+		var rs: PackedStringArray = str(args.shotres).split("x"); get_window().size = Vector2i(int(rs[0]), int(rs[1]))
+	for i in int(args.get("wait", "20")): await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(path); print("Кадр: ", path)
+	if args.has("shotres"): get_window().size = small
+	if args.has("nohud"): hud.visible = true
+	hud._set_speed(int(args.get("speed", "50")))
 
 func _report() -> void:
 	print("== ", G.format_time(), " руда=", int(mining.ore_t), " вскрыша=", int(mining.dumped_t), " рейсов=", dispatcher.trips)

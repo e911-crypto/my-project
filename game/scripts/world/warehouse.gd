@@ -196,6 +196,7 @@ class Worker extends Node3D:
 	var gait: Dictionary = {}  # индивидуальная осанка и походка (Staff.pose)
 	var torso: Node3D
 	var working := false
+	var welding := false   # работа — сварка: электрододержатель, щиток на каске, дуга и искры
 	func _col(c: Color, r := 0.8) -> StandardMaterial3D:
 		var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = r; return m
 	func _refl() -> StandardMaterial3D:   # световозвращающая лента
@@ -1269,7 +1270,11 @@ class Worker extends Node3D:
 				var sd2 := "L" if i == 0 else "R"; var sgx2 := 1.0 if i == 0 else -1.0
 				var off: float = 0.035 * float(g.stance) * sgx2
 				_wr("thigh." + sd2, _e(off, sgx2 * float(g.foot_turn), 0.0)); _wr("shin." + sd2, _e(0.03 + absf(off) * 0.8)); _wr("foot." + sd2, _e(-off * 0.5))
-				if working:   # работа инструментом: руки перед собой, ритмичные движения
+				if working and welding:   # сварка: правая рука с электрододержателем у шва, левая поддерживает правую у запястья
+					var trm := sin(t * 23.0) * 0.012 + sin(t * 37.0) * 0.006                # мелкая дрожь руки при ведении электрода
+					if i == 1: _wr("upperarm.R", _e(-0.78 + trm, 0.0, -0.16)); _wr("forearm.R", _e(-0.92)); _wr("hand.R", _e(0.3, 0.0, 0.0)); _fingers_to("R", 0.85, dt)
+					else: _wr("upperarm.L", _e(-0.88, 0.0, -0.06)); _wr("forearm.L", _e(-0.5)); _wr("hand.L", _e(0.45, 0.0, -0.1)); _fingers_to("L", 0.2, dt)   # левая ладонью упирается в борт
+				elif working:   # работа инструментом: руки перед собой, ритмичные движения
 					# локти согнуты, кисти перед поясом; правая проворачивает ключ (кисть и предплечье), левая придерживает деталь
 					_wr("upperarm." + sd2, _e(-0.45 + sin(t * 3.0 + i * 0.8) * 0.06, 0.0, sgx2 * 0.12)); _wr("forearm." + sd2, _e(-1.0 - 0.08 * i))
 					_wr("hand." + sd2, _e(0.0, (0.35 * sin(t * 3.0)) if i == 1 else 0.0, sgx2 * 0.12)); _fingers_to(sd2, 0.82 if i == 1 else 0.45, dt)
@@ -1282,7 +1287,9 @@ class Worker extends Node3D:
 			chest_z = float(g.sh_tilt) + sin(t * 0.4) * 0.012 + 0.012 * float(g.stance)
 			pelvis_off = Vector3(0.012 * float(g.stance), sin(t) * 0.005, 0.0)
 			hy = sin(t * 0.3) * 0.06
-		_tool(working and not walking)
+		if working and welding and not walking: spine_x += 0.2; hx += 0.28            # сварщик наклонился к шву и смотрит на дугу
+		_tool(working and not walking and not welding)
+		_weld_gear(working and welding and not walking, dt)
 		var lk := _head_look(dt)                                         # взгляд на собеседника или наблюдателя
 		lk = lk.lerp(_g_look, minf(1.0, _g_look.length() * 3.0))       # мелкое движение «посмотреть на часы»
 		hy += lk.x * 0.8; hx += lk.y + _nod_v; hz += _g_roll; chest_y += lk.x * 0.2
@@ -1542,12 +1549,27 @@ class Worker extends Node3D:
 		var sh_w: Vector3 = ps.global_transform * ps.get_bone_global_pose(pb["upperarm." + sd]).origin   # дальнее плечо соседки
 		var ch_w: Vector3 = ps.global_transform * ps.get_bone_global_pose(pb["chest"]).origin
 		var fwd_p: Vector3 = (hug_partner.global_transform.basis.z * Vector3(1, 0, 1)).normalized()
-		var tgt_w: Vector3 = sh_w + Vector3(0, 0.045, 0) - fwd_p * 0.015 if hug_kind == "shoulder" else sh_w.lerp(ch_w, 0.3) + Vector3(0, -0.10, 0) - fwd_p * 0.09
+		var nk_w: Vector3 = ps.global_transform * ps.get_bone_global_pose(pb["neck"]).origin
+		var lat: Vector3 = sh_w - nk_w; lat.y = 0.0; lat = lat.normalized()                  # наружу, к дальнему плечу соседки
+		# «shoulder»: запястье на верху дальнего плеча, ближе к шее (кисть не висит в воздухе за плечом)
+		var tgt_w: Vector3 = sh_w - lat * 0.01 + Vector3(0, 0.10, 0) + fwd_p * 0.005 if hug_kind == "shoulder" else sh_w.lerp(ch_w, 0.3) + Vector3(0, -0.10, 0) - fwd_p * 0.09
 		var tgt: Vector3 = skel.global_transform.affine_inverse() * tgt_w
-		_ik2("upperarm." + sd, "forearm." + sd, "hand." + sd, tgt, Vector3(sg * 0.35, -0.55 if hug_kind == "shoulder" else -0.9, -1.0))
-		_wr("hand." + sd, _e(0.25, 0.0, sg * 0.35)); _fingers_to(sd, 0.45, 1.0)
+		var D2 := _ik2("upperarm." + sd, "forearm." + sd, "hand." + sd, tgt, Vector3(sg * 0.35, -0.55 if hug_kind == "shoulder" else -0.9, -1.0))
+		if hug_kind == "shoulder":   # ладонь лежит на верху плеча, пальцы обхватывают его спереди (видны на передней стороне плеча)
+			var ib := skel.global_transform.basis.orthonormalized().inverse()
+			var f1: Vector3 = (ib * (fwd_p * 0.75 + Vector3.DOWN * 0.55 + lat * 0.25)).normalized()
+			var n1: Vector3 = ib * Vector3.DOWN; n1 = (n1 - f1 * n1.dot(f1)).normalized()            # ладонь — вниз, на плечо
+			var rh := skel.get_bone_global_rest(bi["hand." + sd]).origin
+			var f0: Vector3 = (skel.get_bone_global_rest(bi.get("middle1." + sd, bi["middle3." + sd])).origin - rh).normalized()
+			var t0: Vector3 = skel.get_bone_global_rest(bi["thumb2." + sd]).origin - rh; t0 = (t0 - f0 * t0.dot(f0)).normalized()
+			var n0: Vector3 = f0.cross(t0) * sg                                                       # нормаль ладони в позе покоя
+			var Dh := Basis(f1, n1, f1.cross(n1)) * Basis(f0, n0, f0.cross(n0)).inverse()
+			_wr("hand." + sd, D2.inverse() * Dh); _fingers_to(sd, 0.5, 1.0)
+		else:
+			_wr("hand." + sd, _e(0.25, 0.0, sg * 0.35)); _fingers_to(sd, 0.45, 1.0)
 		_add_rot("chest", _e(0.0, sg * 0.10, -sg * 0.05))
-		_add_rot("head", _e(0.03, sg * 0.18, -sg * 0.12))
+		_add_rot("neck", _e(0.02, sg * 0.12, -sg * 0.09))   # наклон к соседке — шеей (поворот одной головы открывает шов под подбородком)
+		_add_rot("head", _e(0.01, sg * 0.05, -sg * 0.03))
 	## Жесты при разговоре (как у живых собеседников, а не один повторяющийся взмах): говорящий меняет жест каждые
 	## 1,6–3,4 с — акцент кистью в такт слогам, обе руки перед собой, раскрытые ладони, указание, пожатие плечами,
 	## рука на поясе; переход между жестами плавный (0,45 с). Слушающий стоит в своей манере (руки скрещены, рука на
@@ -1785,6 +1807,52 @@ class Worker extends Node3D:
 			hd.mesh = cm; hd.rotation = Vector3(0, 0, PI / 2); hd.position = Vector3(0, 0, 0.145); root.add_child(hd)
 			tool_node = ba
 		tool_node.visible = on
+	## Снаряжение сварщика: электрододержатель с электродом в правой руке, щиток на каске (тёмная пластина со светофильтром),
+	## дуга — мерцающий голубовато-белый свет у кончика электрода, искры и дымок от шва
+	var weld_node: Node3D = null
+	var weld_hold: Node3D = null
+	var weld_tip: Node3D = null
+	var weld_mask: Node3D = null
+	var weld_light: OmniLight3D = null
+	var _spark_t := 0.0
+	func _weld_gear(on: bool, dt: float) -> void:
+		if weld_node == null:
+			if not on: return
+			var ba := BoneAttachment3D.new(); ba.bone_name = "hand.R"; skel.add_child(ba)
+			var inv := skel.get_bone_global_rest(bi["hand.R"]).basis.orthonormalized().inverse()
+			var root := Node3D.new(); ba.add_child(root); root.transform = Transform3D(inv, inv * Vector3(0.018, -0.072, 0.0))
+			var blk := StandardMaterial3D.new(); blk.albedo_color = Color(0.05, 0.05, 0.055); blk.roughness = 0.55
+			var cu := StandardMaterial3D.new(); cu.albedo_color = Color(0.62, 0.45, 0.3); cu.metallic = 0.85; cu.roughness = 0.4
+			weld_hold = Node3D.new(); root.add_child(weld_hold); root = weld_hold                  # держатель направляется к шву (см. ниже)
+			var h := MeshInstance3D.new(); var hc := CylinderMesh.new(); hc.top_radius = 0.016; hc.bottom_radius = 0.02; hc.height = 0.19; hc.material = blk
+			h.mesh = hc; h.rotation = Vector3(PI / 2, 0, 0); h.position = Vector3(0, 0, 0.02); root.add_child(h)          # рукоять в кулаке
+			var j := MeshInstance3D.new(); var jb := BoxMesh.new(); jb.size = Vector3(0.026, 0.032, 0.06); jb.material = cu; j.mesh = jb; j.position = Vector3(0, 0, 0.14); root.add_child(j)
+			var ed := Vector3(0, -0.5, 0.87).normalized()                                 # электрод зажат под 30° вниз
+			var e := MeshInstance3D.new(); var ec := CylinderMesh.new(); ec.top_radius = 0.0022; ec.bottom_radius = 0.0022; ec.height = 0.25
+			var em := StandardMaterial3D.new(); em.albedo_color = Color(0.5, 0.48, 0.44); em.metallic = 0.6; em.roughness = 0.5; ec.material = em
+			e.mesh = ec; e.transform = Transform3D(Basis(Quaternion(Vector3.UP, ed)), Vector3(0, 0, 0.16) + ed * 0.125); root.add_child(e)
+			weld_tip = Node3D.new(); weld_tip.position = Vector3(0, 0, 0.16) + ed * 0.25; root.add_child(weld_tip)
+			weld_light = OmniLight3D.new(); weld_light.light_color = Color(0.78, 0.86, 1.0); weld_light.omni_range = 7.0; weld_light.shadow_enabled = false
+			weld_tip.add_child(weld_light)
+			weld_node = ba
+			if head_node != null:   # щиток опущен на лицо: верх — впереди козырька каски, низ — у подбородка (начало координат головы — линия зрачков)
+				weld_mask = Node3D.new(); head_node.add_child(weld_mask)
+				var sh := MeshInstance3D.new(); var sb := BoxMesh.new(); sb.size = Vector3(0.23, 0.25, 0.012); sb.material = blk
+				sh.mesh = sb; sh.position = Vector3(0, -0.055, 0.155); sh.rotation.x = 0.2; weld_mask.add_child(sh)
+				var gl := MeshInstance3D.new(); var gb := BoxMesh.new(); gb.size = Vector3(0.11, 0.05, 0.004)
+				var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.04, 0.1, 0.05); gm.metallic = 0.3; gm.roughness = 0.08; gb.material = gm
+				gl.mesh = gb; gl.position = Vector3(0, 0.06, 0.008); sh.add_child(gl)                 # светофильтр на уровне глаз
+		weld_node.visible = on; weld_light.visible = on
+		if weld_mask != null: weld_mask.visible = on
+		if not on: return
+		var fw: Vector3 = global_transform.basis.z; fw.y = 0.0
+		weld_hold.global_basis = Basis.looking_at(-(fw.normalized() * 0.93 + Vector3.DOWN * 0.36).normalized(), Vector3.UP)   # держатель — вперёд и чуть вниз, к шву
+		weld_light.light_energy = randf_range(1.2, 4.5)                                 # дуга мерцает
+		_spark_t -= dt
+		if _spark_t <= 0.0 and G.world != null and G.world.get("fx") != null:
+			_spark_t = 0.07
+			G.world.fx.spark(weld_tip.global_position)
+			if randf() < 0.12: G.world.fx.exhaust(weld_tip.global_position + Vector3(0, 0.1, 0), 0.25, Color(0.72, 0.72, 0.7))   # сварочный дымок
 	## Мимика: моргание, рот при разговоре, взгляд. Формы «blink» и «jaw» и глазные яблоки приходят из головы (tools/blender/heads_game.py).
 	var face_bs: Array = []
 	var mouth_open := 0.0       # 0..1 — насколько открыт рот (еда, питьё); задаёт поза за столом

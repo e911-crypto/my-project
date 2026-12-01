@@ -308,6 +308,8 @@ var _yield_to = null
 var _yield_t := 0.0
 var _yield_wait := false
 var _yield_clear := 0.0
+var _pre_yield_status := ""     # статус до уступания — возвращается, когда машина снова свободна
+var _yield_status := ""
 var _aside := false            # стоит на стоянке в стороне от путей горной техники (после повторных уступок на месте)
 var _stand_yields := 0          # сколько раз подряд уступил, стоя на месте (не в пути)
 static var log_yield := false      # отладка (--jamlog): печатать каждый случай, когда служебный транспорт уступил дорогу
@@ -329,7 +331,9 @@ func give_way(to) -> bool:
 		_yield_pt = Vector3(c.x, 0, c.y); _yield_to = to; _yield_t = 0.0; _yield_wait = false
 		if not moving: _stand_yields += 1
 		if far: _aside = true
+		_pre_yield_status = status_text
 		status_text = ("Отъезжает на стоянку в стороне от петли (уступает №%s)" if far else "Уступает дорогу №%s") % to.number
+		_yield_status = status_text
 		if log_yield: print("  УСТУПАЕТ ", G.format_time(), " ", kind, " №", number, " → №", to.number, " (", to.get("kind"), ")", " в карьере" if in_pit() else " на поверхности")
 		return true
 	return false
@@ -358,7 +362,9 @@ func _do_yield(dt: float) -> void:
 			if o == self or not is_instance_valid(o) or not _is_mining_unit(o) or not _unit_moving(o): continue
 			if o.global_position.distance_to(p) < 30.0: clear = false; break
 		_yield_clear = (_yield_clear + dt) if clear else 0.0
-		if _yield_clear > 5.0 or _yield_t > 300.0: _yield_pt = null; _yield_to = null; _yield_clear = 0.0
+		if _yield_clear > 5.0 or _yield_t > 300.0:
+			_yield_pt = null; _yield_to = null; _yield_clear = 0.0
+			if status_text == _yield_status: status_text = _pre_yield_status   # «Уступает дорогу» не висит после того, как техника проехала
 
 ## В карьере главная техника — горное оборудование (экскаваторы, самосвалы, бульдозеры, погрузчики, грейдеры, буровые станки).
 ## Служебный и вспомогательный транспорт (УАЗ, пикапы, автобусы, ПРМ) в карьере всегда уступает ему дорогу.
