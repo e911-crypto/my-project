@@ -76,8 +76,9 @@ func _lights(name: String, pos: Vector3, rot_y: float, radius := 60.0) -> void:
 	var il := InteriorLights.new(); il.radius = radius; il.position = pos; il.rotation.y = rot_y; add_child(il)
 	for p in pts:
 		var o := OmniLight3D.new(); o.position = Vector3(p[0], p[1], p[2])
-		o.light_color = Color(1.0, 0.96, 0.88); o.light_energy = 0.9; o.omni_range = 4.2; o.omni_attenuation = 1.2
-		o.shadow_enabled = false; o.light_specular = 0.3
+		# светодиодная панель ≈4000 К: освещённость обеденного зала/кабинета ~300 лк — светильники перекрываются, спад мягкий
+		o.light_color = Color(1.0, 0.95, 0.86); o.light_energy = 1.5; o.omni_range = 5.6; o.omni_attenuation = 0.9
+		o.shadow_enabled = false; o.light_specular = 0.35; o.light_indirect_energy = 1.5
 		il.add_child(o)
 
 ## Створки дверей здания (<имя>_doors.glb): каждая — на своей петле, открывается от подошедшего
