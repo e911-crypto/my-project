@@ -7,6 +7,7 @@ uniform vec3 hair_color : source_color = vec3(0.2, 0.14, 0.07);
 uniform sampler2D hair_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic;   // пряди MakeHuman: цвет и прозрачность
 uniform float use_tex = 0.0;
 uniform float amp = 1.0;                    // размах движения прядей (карточки MakeHuman — 0,5)
+uniform float hair_len = 0.34;              // длина прядей причёски, м — радиус «маятника» и предел отклонения кончика
 uniform float tex_lum = 0.3;                // средняя яркость текстуры — цвет волос сотрудницы задаётся hair_color
 uniform float rough = 0.5;
 global uniform vec3 wind_vec;
@@ -56,14 +57,15 @@ void vertex() {
 	vec3 d = (sway * (0.7 + 0.6 * rnd) - sway_v * (0.015 + 0.06 * rnd) + flutter) * w;
 	// движение по дуге, как у маятника: прядь не тянется — при отклонении в сторону кончик приподнимается, при «всплытии»
 	// (невесомость в полёте) прядь раскрывается веером от головы, а не едет вверх; вниз прядь почти не растягивается
-	float L = max(0.06, tt * 0.34);
+	float L = max(0.06, tt * hair_len);
 	vec3 outw = normalize(vec3(VERTEX.x, 0.0, VERTEX.z + 0.02) + vec3(0.0001));
 	float up = d.y;
-	d.y = up > 0.0 ? up * 0.45 : up * 0.35;
-	d += outw * max(up, 0.0) * 0.55;
+	d.y = up > 0.0 ? up * 0.8 : up * 0.6;                // в полёте пряди взлетают, при приземлении — хлещут вниз
+	d += outw * max(up, 0.0) * 0.8;
 	d.y += dot(d.xz, d.xz) / (2.0 * L);
 	d *= amp;
-	float dl = length(d); if (dl > 0.14 * amp * w + 0.0001) d *= (0.14 * amp * w) / dl;
+	float dl = length(d); float dmax = 0.8 * hair_len * amp * w + 0.0001;   // предел — длина пряди (по дуге)
+	if (dl > dmax) d *= dmax / dl;
 	if (VERTEX.z > 0.02) d.x = mix(d.x, d.x * 0.3, smoothstep(0.02, 0.08, VERTEX.z) * step(0.0, -d.x * sign(VERTEX.x)));
 	vec3 p = VERTEX + d;
 	// пряди не проходят сквозь шею и спину. Сечение корпуса за осью груди — суперэллипс (|x/a|⁴ + |z/b|⁴ = 1: спина

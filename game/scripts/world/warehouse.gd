@@ -447,6 +447,7 @@ class Worker extends Node3D:
 	var _p_prev := Vector3.ZERO; var _v_prev := Vector3.ZERO
 	var _cl_off := Vector3.ZERO; var _cl_vel := Vector3.ZERO
 	var _hr_prev := Vector3.ZERO; var _hr_vprev := Vector3.ZERO; var _hr_off := Vector3.ZERO; var _hr_vel := Vector3.ZERO; var _hr_acc := Vector3.ZERO
+	var _hair_len := 0.24          # длина прядей причёски, м (длинные волосы Лизы — 0,84): мягче пружина, больше размах
 	var soft: Array = []
 	## Параметры мягких тканей по биомеханике ходьбы в плотной одежде: у женщин ткани легче и подвижнее — ниже частота,
 	## мягче затухание, больше смещение (грудь до 2 см, ягодицы до 1,8 см); у мужчин — до 0,8 см, жёстче.
@@ -486,22 +487,26 @@ class Worker extends Node3D:
 		# волосы: кончики отстают от движения точки у кончиков (учитывает и повороты головы)
 		if not hair_mi.is_empty() and head_node != null and near:
 			var tip: Vector3 = head_node.global_transform * Vector3(0.0, -0.16, -0.08)
-			var hv := (tip - _hr_prev) / dt; var ha := ((hv - _hr_vprev) / dt).limit_length(40.0)
+			var hv := (tip - _hr_prev) / dt; var ha := ((hv - _hr_vprev) / dt).limit_length(150.0)
 			if _hr_prev == Vector3.ZERO: ha = Vector3.ZERO
 			_hr_prev = tip; _hr_vprev = _hr_vprev.lerp(hv, minf(1.0, dt * 15.0))
 			# плавная пружина: ускорение сглажено, шаг интегрирования ≤ 8 мс, мягкий предел (без упора — движение по дуге, без рывков)
 			_hr_acc = _hr_acc.lerp(ha, minf(1.0, dt * 18.0))
-			var w1 := TAU * 1.35
+			# физика на максимуме (по просьбе заказчика): длинные волосы — мягкая пружина (0,9 Гц), слабое затухание, отклик ×3,2;
+			# каре — 1,5 Гц; предел — только длина пряди (кончик не уходит дальше, чем позволяет прядь)
+			var lk := clampf((_hair_len - 0.2) / 0.6, 0.0, 1.0)
+			var w1 := TAU * lerpf(1.5, 0.9, lk); var zt := lerpf(0.2, 0.13, lk)
+			var lim := _hair_len * 0.75
 			var nsub := maxi(1, ceili(dt / 0.008)); var hdt := dt / float(nsub)
 			for _k in nsub:
-				_hr_vel += (-_hr_off * w1 * w1 - _hr_vel * 2.0 * 0.26 * w1 - _hr_acc * 2.5) * hdt      # отклик на движение головы ×2,5
+				_hr_vel += (-_hr_off * w1 * w1 - _hr_vel * 2.0 * zt * w1 - _hr_acc * 3.2) * hdt
 				_hr_off += _hr_vel * hdt
-				if _hr_off.length() > 0.30: _hr_off = _hr_off.limit_length(0.30); _hr_vel *= 0.6
+				if _hr_off.length() > lim: _hr_off = _hr_off.limit_length(lim); _hr_vel *= 0.85
 			var ol := _hr_off.length()
-			var vis_off: Vector3 = _hr_off * (0.12 * tanh(ol / 0.12) / ol) if ol > 1e-5 else Vector3.ZERO
+			var vis_off: Vector3 = _hr_off
 			var hb := head_node.global_transform.basis.orthonormalized().inverse()
 			var loc: Vector3 = hb * vis_off
-			var locv: Vector3 = hb * _hr_vel * (1.0 / (1.0 + ol / 0.12))
+			var locv: Vector3 = hb * _hr_vel
 			# оси грудной кости (в покое совпадают с осями тела) — для отталкивания прядей от шеи и спины
 			var cg: Transform3D = skel.global_transform * skel.get_bone_global_pose(bi["chest"]) * Transform3D(skel.get_bone_global_rest(bi["chest"]).basis.inverse(), Vector3.ZERO) if skel != null and bi.has("chest") else Transform3D()
 			var bp := Vector4(0.096, 0.087, 0.124, 0.095) if person.get("female", false) else Vector4(0.086, 0.083, 0.095, 0.054)
@@ -2023,6 +2028,7 @@ class Worker extends Node3D:
 		if head_node == null or hair_f != null: return
 		var nm: String = HAIR_F_BY_STYLE.get(str(person.get("hair_style", "")), "")
 		if nm == "" or not ResourceLoader.exists("res://assets/hair/%s.glb" % nm): return
+		_hair_len = 0.84 if nm.begins_with("long") else 0.24
 		var hc: Node3D = (load("res://assets/hair/%s.glb" % nm) as PackedScene).instantiate()
 		var hw := 0.0; var top := 0.0; var back := 0.0
 		for mi in head_node.find_children("skull*", "MeshInstance3D", true, false):
@@ -2053,7 +2059,7 @@ class Worker extends Node3D:
 			m3.mesh = _hair_strands(_reshape_hair(m3.mesh, xf * chain, nm))
 			var hsm := ShaderMaterial.new(); hsm.shader = HAIR_SH
 			hsm.set_shader_parameter("hair_color", hair_c); hsm.set_shader_parameter("rough", 0.55)
-			hsm.set_shader_parameter("amp", 0.5)                      # карточки прядей длиннее лент — размах вдвое меньше
+			hsm.set_shader_parameter("amp", 1.0); hsm.set_shader_parameter("hair_len", _hair_len)   # физика на максимуме: полный размах
 			if tex: hsm.set_shader_parameter("hair_tex", tex); hsm.set_shader_parameter("use_tex", 1.0); _hair_fringe(hsm)
 			m3.material_override = hsm; m3.set_instance_shader_parameter("phase", randf() * 20.0)
 			m3.visibility_range_end = 60.0
