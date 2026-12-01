@@ -12,6 +12,15 @@ uniform float use_normal = 1.0;
 uniform float rough = 0.86;
 uniform vec4 tint = vec4(0.0);           // однотонный верх: цвет сотрудника (a — сила), рисунок ткани по яркости текстуры
 uniform float tint_ref = 0.3;            // средняя яркость исходного цвета верха
+// деним (джинсы): детальный слой плетения поверх рисунка вещи — фото твила Poly Haven (CC0, плитка 27 × 27 см, 2K):
+// нити утка и основы, рельеф и шероховатость; вытертость, швы и карманы остаются из текстуры вещи
+uniform sampler2D detail_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D detail_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D detail_arm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float detail_k = 0.0;
+uniform float detail_scale = 7.0;                       // повторов плитки на единицу развёртки (≈ 1,85 м ткани)
+uniform float detail_lum = 0.324;                       // средняя яркость фото плетения
+uniform vec4 detail_rect = vec4(0.0, 0.42, 0.76, 1.0);  // область джинсов на атласе вещи (u0, v0, u1, v1)
 instance uniform vec3 sway = vec3(0.0);
 instance uniform float wind_k = 1.0;
 instance uniform float phase = 0.0;
@@ -64,8 +73,25 @@ void fragment() {
 		float l = dot(c, vec3(0.299, 0.587, 0.114));
 		c = mix(c, tint.rgb * clamp(l / tint_ref, 0.45, 1.5), tint.a);
 	}
+	float dk = detail_k * step(detail_rect.x, UV.x) * step(UV.x, detail_rect.z) * step(detail_rect.y, UV.y) * step(UV.y, detail_rect.w);
+	vec2 duv = UV * detail_scale;
+	vec3 arm = dk > 0.0 ? texture(detail_arm, duv).rgb : vec3(1.0, rough, 0.0);
+	if (dk > 0.0) {
+		vec3 dc = texture(detail_alb, duv).rgb;
+		float dl = dot(dc, vec3(0.299, 0.587, 0.114));
+		vec3 woven = c * clamp(dl / detail_lum, 0.5, 1.8);          // светлые нити утка и тёмные основы — поверх вытертости
+		woven *= mix(vec3(1.0), dc / max(vec3(dl), vec3(0.05)) * 0.82 + 0.18, 0.25);   // лёгкий оттенок индиго нитей
+		c = mix(c, woven * mix(1.0, arm.r, 0.6), dk);
+	}
 	ALBEDO = c * (1.0 - crease * 0.12);
-	ROUGHNESS = rough;                     // хлопок и деним — матовые
+	ROUGHNESS = mix(rough, mix(rough, arm.g, 0.6), dk);     // хлопок и деним — матовые
 	SPECULAR = 0.24;
-	if (use_normal > 0.5) { NORMAL_MAP = texture(normal_tex, UV).rgb; NORMAL_MAP_DEPTH = 0.8; }
+	if (use_normal > 0.5) {
+		vec3 n1 = texture(normal_tex, UV).rgb * 2.0 - 1.0;
+		if (dk > 0.0) {                                          // рельеф плетения поверх складок и швов вещи
+			vec3 n2 = texture(detail_nrm, duv).rgb * 2.0 - 1.0;
+			n1 = normalize(vec3(n1.xy + n2.xy * 1.3 * dk, n1.z));
+		}
+		NORMAL_MAP = n1 * 0.5 + 0.5; NORMAL_MAP_DEPTH = 0.8;
+	}
 }

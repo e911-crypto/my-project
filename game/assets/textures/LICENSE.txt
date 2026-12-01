@@ -4,3 +4,4 @@
 Добавлены наборы (Poly Haven, CC0): asphalt_snow, blue_metal_plate, box_profile_metal_sheet, concrete_floor_worn_001, concrete_wall_003,
 denim_fabric, dirt, gravel_floor_02, gravel_road, grey_plaster, plywood, rock_face_03, rocks_ground_02, roof_09, rubber_tiles,
 rusty_metal_02, rusty_painted_metal, sandy_gravel, snow_02. В этих папках arm.jpg — упакованные карты: R — AO, G — шероховатость, B — металл.
+Добавлен набор (Poly Haven, CC0): denim_twill — Denim Fabric 03, твил денима, плитка 27 × 27 см, 2K (цвет, рельеф, AO/шероховатость) — детальный слой джинсов

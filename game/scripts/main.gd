@@ -247,7 +247,7 @@ func _ready() -> void:
 		var lx := float(lp[0]); var lz := float(lp[1]); var li := 0
 		var want := ["Еркабаев", "Опперман", "Рассказов", "Вохтомин", "Досбергенов", "Колодин", "Томчук", "Петров", "Казаев", "Романько", "Жахина", "Иванова"]
 		if args.has("lineupnames"): want = str(args.lineupnames).split(",")   # --lineupnames=Еркабаев,Жахина — только эти сотрудники
-		var lineup_ws: Array = []
+		var lineup_ws: Array = []; _lineup = lineup_ws
 		for nm in want:
 			for pp in G.staff.people:
 				if str(pp.name).begins_with(nm):
@@ -524,6 +524,9 @@ func _auto_shot() -> void:
 		get_window().size = Vector2i(int(rs[0]), int(rs[1]))
 		for i in 6: await get_tree().process_frame
 	if args.has("doc"): hud._on_meta("doc:" + str(args.doc))
+	if args.has("lineupsun"):   # солнце выставляется в первых кадрах — ряд разворачивается после
+		for i in 3: await get_tree().process_frame
+		_lineup_face_sun()
 	for i in int(args.get("wait", "20")): await get_tree().process_frame
 	if args.has("frametime"):   # отладка: среднее время кадра (сравнение уровней качества графики)
 		var t0 := Time.get_ticks_usec()
@@ -544,6 +547,25 @@ func _auto_shot() -> void:
 	if args.has("report"): _report()
 	print("Скриншот: ", args.shot)
 	get_tree().quit()
+
+## Отладка (--lineupsun=дистанция,высота_камеры,высота_взгляда): сотрудники ряда — спиной к солнцу, рядом (0,9 м),
+## камера — со стороны солнца за их спинами (солнце светит из-за камеры на спины и волосы)
+var _lineup: Array = []
+func _lineup_face_sun() -> void:
+	if _lineup.is_empty() or env_ctrl == null or env_ctrl.sun == null: return
+	var q: PackedStringArray = str(args.lineupsun).split(",")
+	var dist := float(q[0]) if q.size() > 0 else 3.2; var ch := float(q[1]) if q.size() > 1 else 1.6; var lh := float(q[2]) if q.size() > 2 else 1.55
+	var ts: Vector3 = env_ctrl.sun.global_transform.basis.z; ts.y = 0.0; ts = ts.normalized()     # к солнцу (по горизонтали)
+	var face := -ts; var th := atan2(face.x, face.z); var side := Vector3(face.z, 0.0, -face.x)
+	var c: Vector3 = _lineup[0].position
+	for i in _lineup.size():
+		var w = _lineup[i]; var p: Vector3 = c + side * (float(i) - float(_lineup.size() - 1) * 0.5) * 0.9
+		w.position = Vector3(p.x, ground_at(p.x, p.z), p.z); w.rotation.y = th
+	var mid: Vector3 = c; mid.y = ground_at(c.x, c.z)
+	rig.set_process(false); rig.set_physics_process(false)
+	rig.cam.global_position = mid + ts * dist + Vector3(0, ch, 0); rig.cam.look_at(mid + Vector3(0, lh, 0), Vector3.UP); rig.cam.near = 0.05
+	if args.has("camfov"): rig.cam.fov = float(args.camfov)
+	print("СОЛНЦЕ: к солнцу ", ts, " высота ", snappedf(rad_to_deg(asin(clampf(env_ctrl.sun.global_transform.basis.z.y, -1.0, 1.0))), 0.1), "°")
 
 ## Отладка: кадр в момент события (--evshot=vhms,eo_climb,weld … — какие события снимать, --evmax=N кадров на событие).
 ## Камера встаёт сзади-сбоку от места события (yaw — куда смотрит человек/машина; смещение --evcam=вбок,вверх,назад)

@@ -20,6 +20,20 @@ instance uniform vec4 ci0 = vec4(0.0); instance uniform vec4 ci1 = vec4(0.0); in
 instance uniform vec4 co0 = vec4(0.0); instance uniform vec4 co1 = vec4(0.0); instance uniform vec4 co2 = vec4(0.0);
 instance uniform vec4 bprof = vec4(0.0);
 
+// Освещение прядей (как в современных играх): плавная «объёмная» нормаль причёски вместо граней лент (без полос),
+// направление пряди для анизотропных бликов, затенение внутри причёски и у корней, случайный оттенок пряди
+varying vec3 v_nrm;      // объёмная нормаль (вид)
+varying vec3 v_tan;      // направление пряди (вид)
+varying float v_t;       // 0 — корень, 1 — кончик
+varying float v_rnd;     // случайное число пряди
+varying float v_ao;      // самозатенение: 0 — снаружи, 1 — глубоко внутри у кожи
+varying float v_spark;   // мелкие искры блика по отдельным волоскам
+const vec3 HEAD_C = vec3(0.0, 0.035, -0.075);   // центр свода черепа (начало координат — линия зрачков)
+float strand_spec(vec3 T, vec3 H, float e) {     // Кадзия–Кей: блик поперёк пряди, тем ярче, чем ближе к перпендикуляру
+	float th = dot(T, H);
+	return pow(sqrt(max(0.0, 1.0 - th * th)), e) * smoothstep(-1.0, 0.0, th);
+}
+
 void vertex() {
 	// прядь: R — случайное число пряди (своя фаза, частота, сила), G — положение вдоль пряди (0 корень → 1 кончик)
 	float rnd = COLOR.r;
@@ -75,16 +89,28 @@ void vertex() {
 		}
 	}
 	VERTEX = p;
+	// объёмная нормаль: у головы — от центра черепа, ниже — от вертикальной оси (свисающие пряди)
+	vec3 rc = p - HEAD_C;
+	vec3 nr = normalize(mix(rc, vec3(rc.x, 0.0, rc.z), smoothstep(0.0, -0.12, rc.y)) + vec3(0.0, 0.0001, 0.0));
+	vec3 cn = NORMAL * sign(dot(NORMAL, nr) + 0.0001);
+	vec3 nn = normalize(mix(nr, cn, 0.22));
+	v_nrm = normalize((MODELVIEW_MATRIX * vec4(nn, 0.0)).xyz);
+	vec3 td = vec3(0.0, -1.0, 0.0) - nr * dot(vec3(0.0, -1.0, 0.0), nr);    // прядь идёт вниз по поверхности причёски
+	if (length(td) < 0.25) td = vec3(rc.x, 0.0, rc.z);                     // на макушке — от пробора наружу
+	v_tan = normalize((MODELVIEW_MATRIX * vec4(normalize(td + vec3(0.0001)), 0.0)).xyz);
+	v_t = COLOR.g; v_rnd = COLOR.r;
+	// затенение: глубоко в причёске у кожи (свод черепа, шея и спина под длинными волосами) и у корней
+	// затенение — только у самой кожи (корни под наружным слоем); наружный слой причёски, в том числе над спиной, не темнеет
+	float rh = length(rc * vec3(1.0, 0.85, 1.0));
+	v_ao = clamp((1.0 - smoothstep(0.074, 0.094, rh)) * 0.8 + (1.0 - smoothstep(0.0, 0.10, COLOR.g)) * 0.15, 0.0, 1.0);
 }
 
 void fragment() {
-	// лёгкая неоднородность цвета по длине прядей и затенение у корней (объём)
-	float root = smoothstep(0.12, -0.05, VERTEX.y);
-	ALBEDO = hair_color * (0.82 + 0.18 * root);
+	ALBEDO = hair_color;
 	if (use_tex > 0.5) {                       // карточки прядей: рисунок волосков из текстуры, края — по прозрачности
 		vec4 t = texture(hair_tex, UV);
 		float l = dot(t.rgb, vec3(0.299, 0.587, 0.114));
-		ALBEDO = hair_color * clamp(l / max(tex_lum, 0.05), 0.35, 1.8) * (0.85 + 0.15 * root);
+		ALBEDO = hair_color * clamp(l / max(tex_lum, 0.05), 0.35, 1.8);
 #ifdef HAIR_FRINGE
 		// второй проход: только полупрозрачная бахрома прядей (мягкие кончики поверх плотной середины), глубину не пишет
 		if (t.a >= 0.5 || t.a < 0.03) discard;
@@ -94,12 +120,36 @@ void fragment() {
 		ALPHA_SCISSOR_THRESHOLD = 0.5;        // плотная середина прядей (пишет глубину, отбрасывает тень)
 		ALPHA_ANTIALIASING_EDGE = 0.3;
 #endif
-		// блик вдоль прядей (анизотропное отражение, как у настоящих волос): вытянутая полоса поперёк карточки
-		ANISOTROPY = 0.6;
-		ANISOTROPY_FLOW = vec2(0.0, 1.0);
 	}
-	ROUGHNESS = use_tex > 0.5 ? min(rough, 0.5) : rough;
-	SPECULAR = use_tex > 0.5 ? 0.42 : 0.32;
-	BACKLIGHT = hair_color * 0.12;                       // лёгкое просвечивание прядей на контровом свете
+	// корни темнее и насыщеннее, кончики светлее; у каждой пряди свой оттенок; внутри причёски — тень
+	ALBEDO *= mix(0.9, 1.04, smoothstep(0.0, 0.85, v_t)) * (0.96 + 0.08 * v_rnd) * (1.0 - 0.3 * v_ao);
+	NORMAL = normalize(v_nrm);
+	v_spark = fract(sin(dot(floor(UV * vec2(96.0, 10.0)) + v_rnd * 17.0, vec2(12.9898, 78.233))) * 43758.5453);
+	ROUGHNESS = 0.58;                                     // отражение неба — мягкое; блики солнца — в light()
+	SPECULAR = 0.22;
+}
+
+// Свет на волосах: диффузное (Кадзия–Кей + мягкий охват), два смещённых блика (Маршнер: R — белый ближе к корням,
+// TRT — цветной ближе к кончикам, с искрами по волоскам), просвечивание прядей против солнца (TT)
+void light() {
+	vec3 T = normalize(v_tan); vec3 N = NORMAL; vec3 L = LIGHT; vec3 V = VIEW;
+	float occl = 1.0 - 0.4 * v_ao;
+	float tl = dot(T, L);
+	float kk = sqrt(max(0.0, 1.0 - tl * tl));
+	float wrapd = clamp((dot(N, L) + 0.35) / 1.35, 0.0, 1.0);
+	float diff = mix(wrapd, kk * wrapd * 0.6 + kk * 0.25, 0.35);
+	DIFFUSE_LIGHT += diff * occl * ATTENUATION * LIGHT_COLOR / PI;
+	vec3 H = normalize(L + V);
+	float jit = v_spark - 0.5;
+	vec3 T1 = normalize(T + N * (-0.10 + 0.05 * jit));
+	vec3 T2 = normalize(T + N * (0.15 + 0.10 * jit));
+	float s1 = strand_spec(T1, H, 170.0);
+	float s2 = strand_spec(T2, H, 34.0);
+	vec3 hue = ALBEDO / max(max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b)), 0.04);
+	float facing = smoothstep(-0.35, 0.25, dot(N, L));
+	vec3 spec = vec3(0.30) * s1 + hue * 0.30 * s2 * (0.55 + 0.9 * v_spark);
+	SPECULAR_LIGHT += spec * facing * occl * ATTENUATION * LIGHT_COLOR / PI;
+	float tt = pow(clamp(dot(-L, V), 0.0, 1.0), 5.0) * (1.0 - v_ao) * mix(0.55, 1.0, v_t);
+	DIFFUSE_LIGHT += tt * 0.55 * ATTENUATION * LIGHT_COLOR / PI;      // контровой свет сквозь кончики
 }
 

@@ -324,10 +324,13 @@ class Worker extends Node3D:
 	const CLOTH_SH := preload("res://shaders/cloth.gdshader")
 	const ITEM_SH := preload("res://shaders/cloth_item.gdshader")         # повседневная одежда (текстуры вещей)
 	static var _item_cache := {}
-	static func _item_mat(tex: Texture2D, ntex: Texture2D, tint := Color(0, 0, 0, 0), tint_ref := 0.3) -> ShaderMaterial:
-		var key := "%s_%s_%s" % [tex.get_rid() if tex else 0, ntex.get_rid() if ntex else 0, tint.to_html()]
+	static func _item_mat(tex: Texture2D, ntex: Texture2D, tint := Color(0, 0, 0, 0), tint_ref := 0.3, denim := false) -> ShaderMaterial:
+		var key := "%s_%s_%s_%s" % [tex.get_rid() if tex else 0, ntex.get_rid() if ntex else 0, tint.to_html(), denim]
 		if _item_cache.has(key): return _item_cache[key]
 		var sm := ShaderMaterial.new(); sm.shader = ITEM_SH
+		if denim and PBR.tex("denim_twill", "diff") != null:   # джинсы: детальное плетение (фото твила, CC0) поверх рисунка вещи
+			sm.set_shader_parameter("detail_alb", PBR.tex("denim_twill", "diff")); sm.set_shader_parameter("detail_nrm", PBR.tex("denim_twill", "nor"))
+			sm.set_shader_parameter("detail_arm", PBR.tex("denim_twill", "arm")); sm.set_shader_parameter("detail_k", 1.0)
 		sm.set_shader_parameter("albedo_tex", tex)
 		if tint.a > 0.0: sm.set_shader_parameter("tint", tint); sm.set_shader_parameter("tint_ref", tint_ref)
 		if ntex: sm.set_shader_parameter("normal_tex", ntex)
@@ -385,10 +388,40 @@ class Worker extends Node3D:
 				var rnd := float(abs(hash(r * 7919)) % 1000) / 1000.0
 				col[i] = Color(rnd, clampf((top - v[i].y) / maxf(0.01, top - bot), 0.0, 1.0), 0.0, 1.0)
 			arr[Mesh.ARRAY_COLOR] = col
+			_hair_layers(arr, n)                       # густота: к каждой ленте — внешний и внутренний слой со сдвигом
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 			am.surface_set_material(si, src.surface_get_material(si))
 		_strand_cache[src] = am
 		return am
+	## Густота причёски из карточек (как в играх: много слоёв прядей вместо одного полотна): каждая лента получает
+	## внешний (+4,5 мм) и внутренний (−3,5 мм, у корней — снаружи) слой, сдвинутые вбок на ±6 мм, со своей случайной
+	## фазой движения и оттенком — объём и глубина, рисунок прядей не повторяется
+	const HAIR_C := Vector3(0.0, 0.035, -0.075)
+	static func _hair_layers(arr: Array, n: int) -> void:
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var col: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+		var out_v := PackedVector3Array(v); var out_c := PackedColorArray(col)
+		for L in [1, 2]:
+			for i in n:
+				var p: Vector3 = v[i]; var rc := p - HAIR_C
+				var k := clampf((-rc.y) / 0.12, 0.0, 1.0)
+				var nr := (rc.lerp(Vector3(rc.x, 0.0, rc.z), k)).normalized()
+				var lat := Vector3.UP.cross(nr); lat = lat.normalized() if lat.length() > 0.01 else Vector3.RIGHT
+				var tt: float = col[i].g
+				var dn: float = 0.0045 if L == 1 else (-0.0035 if tt > 0.3 else 0.002)
+				out_v.append(p + nr * dn + lat * (0.006 if L == 1 else -0.006))
+				var c: Color = col[i]; out_c.append(Color(fposmod(c.r + 0.37 * L, 1.0), c.g, c.b, c.a))
+		arr[Mesh.ARRAY_VERTEX] = out_v; arr[Mesh.ARRAY_COLOR] = out_c
+		for ch in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
+			if arr[ch] == null: continue
+			var a = arr[ch]; var b = a.duplicate()
+			b.append_array(a); b.append_array(a)
+			arr[ch] = b
+		if arr[Mesh.ARRAY_INDEX] != null:
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]; var oi := PackedInt32Array(idx)
+			for L in [1, 2]:
+				for x in idx: oi.append(x + n * L)
+			arr[Mesh.ARRAY_INDEX] = oi
 	## Лак для ногтей сотрудницы (по имени — постоянный): нюдовый розовый, красный, бордовый, пудровый, френч (a = 2)
 	static func _polish(p: Dictionary) -> Color:
 		var pal := [Color(0.86, 0.56, 0.55, 1.0), Color(0.72, 0.04, 0.08, 1.0), Color(0.40, 0.04, 0.12, 1.0), Color(0.92, 0.66, 0.68, 1.0), Color(0.93, 0.78, 0.74, 2.0)]
@@ -677,7 +710,8 @@ class Worker extends Node3D:
 							var pal := [Color(0.08, 0.08, 0.09), Color(0.35, 0.16, 0.2), Color(0.2, 0.3, 0.45), Color(0.55, 0.55, 0.52), Color(0.25, 0.33, 0.22), Color(0.6, 0.45, 0.32), Color(0.85, 0.84, 0.8)]
 							var cc: Color = p.get("casual", pal[abs(hash(str(p.get("name", "")) + "top")) % pal.size()])
 							tint = Color(cc.r, cc.g, cc.b, 0.92); tref = 0.78 if nm.contains("male_casualsuit06") and not nm.contains("female") else 0.3
-						mi.set_surface_override_material(sidx, _item_mat(sm0.albedo_texture, sm0.normal_texture, tint, tref))
+						var denim: bool = not nm.ends_with("_top") and sm0.albedo_texture != null and sm0.albedo_texture.resource_path.contains("female_casualsuit01")
+						mi.set_surface_override_material(sidx, _item_mat(sm0.albedo_texture, sm0.normal_texture, tint, tref, denim))
 						if not mi.has_meta("lod"):
 							cloth_mi = mi
 							if not fem: mi.set_instance_shader_parameter("wind_k", 1.6)
