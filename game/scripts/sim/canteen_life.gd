@@ -34,9 +34,23 @@ func setup() -> void:
 	if G.world.args.has("canteenfill"): _stage(int(G.world.args.canteenfill))
 	_flow()
 
+## Отладка (--sitdemo=номер стула): при съёмке серии кадров человек встаёт из-за стола, стоит ~1 с и садится обратно
+func _sit_demo(w, c: Dictionary) -> void:
+	var gap_x: float = c.tx + (0.82 if c.p.x > c.tx else -0.82)
+	print("SITDEMO стул ", W(c.p.x, c.p.z), " сбоку ", W(gap_x, c.p.z), " курс ", c.yaw)
+	while G.fixed_dt <= 0.0: await get_tree().process_frame
+	for i in 6: await get_tree().process_frame
+	w.seat = {}; w._seat_placed = false; w.position = W(gap_x, c.p.z)
+	for i in 16: await get_tree().process_frame
+	await w.turn_to(c.yaw + 2.2)                                              # оглянулся назад (разворот на ~125° с шагами)
+	for i in 6: await get_tree().process_frame
+	await w.turn_to(c.yaw)
+	w.sit_table(W(c.p.x, c.p.z) + Vector3(0, 0.45, 0), c.yaw, gy + FL, gy + FL + 0.75)
 ## Отладка для снимков (--canteenfill=N): N человек сразу обедают за столами, четверо — в очереди и у раздачи
 func _stage(n: int) -> void:
 	var pick: Array = chairs.duplicate(); pick.shuffle()
+	var demo: int = int(G.world.args.get("sitdemo", "-1"))                    # отладка: этот стул — первым (кадры вставания/посадки)
+	if demo >= 0: pick.erase(chairs[demo]); pick.push_front(chairs[demo])
 	for i in mini(n, pick.size()):
 		var p := _pick_person()
 		if p.is_empty(): break
@@ -46,6 +60,7 @@ func _stage(n: int) -> void:
 		var food := _food(c)
 		w.sit_table(W(c.p.x, c.p.z) + Vector3(0, 0.45, 0), c.yaw, gy + FL, gy + FL + 0.75)
 		w.seat["glass_node"] = food.get_meta("glass"); w.t = randf() * 26.0
+		if i == 0 and demo >= 0: _sit_demo(w, c)
 	for k in 4:
 		var p := _pick_person()
 		if p.is_empty(): break
@@ -79,16 +94,16 @@ func _bulbul(p: Dictionary, w) -> void:
 		if not _on_duty_cook(p): w.visible = false; await get_tree().create_timer(600.0, false).timeout; continue
 		if not w.visible: w.position = W(2.5, -1.0); w.visible = true
 		if meal_time() and not queue.is_empty():
-			await w.walk_to(W(2.45, clampf(serving_z, -3.4, 1.4))); w.rotation.y = -PI / 2
+			await w.walk_to(W(2.45, clampf(serving_z, -3.4, 1.4))); await w.turn_to(-PI / 2)
 			await w.work(randf_range(6.0, 10.0))                              # кладёт порцию, подаёт тарелку через окно
 		elif randf() < 0.45:
-			await w.walk_to(W(4.2, -1.6)); w.rotation.y = PI; await w.work(randf_range(20.0, 40.0))    # у плиты: помешивает, накладывает
-			w.hold(_pot_mesh()); await w.walk_to(W(2.45, randf_range(-3.0, 1.2))); w.rotation.y = -PI / 2
+			await w.walk_to(W(4.2, -1.6)); await w.turn_to(PI); await w.work(randf_range(20.0, 40.0))    # у плиты: помешивает, накладывает
+			w.hold(_pot_mesh()); await w.walk_to(W(2.45, randf_range(-3.0, 1.2))); await w.turn_to(-PI / 2)
 			await w.work(6.0); w.hold(null)                                    # пополняет гастроёмкость на раздаче
 		else:
 			var z0 := randf_range(-3.4, -0.5)
-			await w.walk_to(W(2.45, z0)); w.rotation.y = -PI / 2; w.working = true
-			await w.walk_to(W(2.45, z0 + 2.4)); w.rotation.y = -PI / 2      # протирает раздачу вдоль линии
+			await w.walk_to(W(2.45, z0)); await w.turn_to(-PI / 2); w.working = true
+			await w.walk_to(W(2.45, z0 + 2.4)); await w.turn_to(-PI / 2)      # протирает раздачу вдоль линии
 			await get_tree().create_timer(3.0, false).timeout; w.working = false
 
 ## Повара: горячий цех (плиты, котёл), разделочные столы у стены
@@ -99,7 +114,7 @@ func _cook(p: Dictionary, w) -> void:
 		if not _on_duty_cook(p): w.visible = false; await get_tree().create_timer(600.0, false).timeout; continue
 		if not w.visible: w.position = W(6.0, 2.0); w.visible = true
 		var s: Array = spots[randi() % spots.size()]
-		await w.walk_to(s[0]); w.rotation.y = s[1]
+		await w.walk_to(s[0]); await w.turn_to(s[1])
 		await w.work(randf_range(40.0, 120.0))
 
 ## Поток посетителей: интенсивность по времени суток (обед дневной смены — пик)
@@ -129,13 +144,13 @@ func _visit(p: Dictionary) -> void:
 	queue.append(w)
 	while queue.find(w) > 0:                                                  # очередь: стоит за предыдущим
 		var i := queue.find(w)
-		await w.walk_to(_queue_pt(i)); w.rotation.y = 0.0
+		await w.walk_to(_queue_pt(i)); await w.turn_to(0.0)
 		await get_tree().create_timer(3.0, false).timeout
 	# у раздачи: поднос → первое → второе → чай → касса
 	var tray := _tray_mesh()
 	for st in [[-3.6, 4.0, true], [-2.0, 7.0, false], [-0.4, 7.0, false], [1.2, 5.0, false], [2.25, 6.0, false]]:
 		serving_z = st[0]
-		await w.walk_to(W(0.5, st[0])); w.rotation.y = PI / 2
+		await w.walk_to(W(0.5, st[0])); await w.turn_to(PI / 2)
 		if st[2]: w.hold(tray)
 		await get_tree().create_timer(st[1], false).timeout
 	queue.erase(w)
@@ -144,7 +159,8 @@ func _visit(p: Dictionary) -> void:
 		await w.walk_to(W(0.0, -5.4)); await w.walk_to(W(0.0, -7.5)); _leave(w, p); return
 	c.busy = true
 	var gap_x: float = c.tx + (0.82 if c.p.x > c.tx else -0.82)
-	await w.walk_to(W(0.3, -1.3)); await w.walk_to(W(gap_x, -1.3)); await w.walk_to(W(gap_x, c.p.z)); await w.walk_to(W(c.p.x, c.p.z + (0.45 if c.cs > 0 else -0.45)))
+	await w.walk_to(W(0.3, -1.3)); await w.walk_to(W(gap_x, -1.3)); await w.walk_to(W(gap_x, c.p.z))
+	await w.turn_to(c.yaw)                                                    # подошёл сбоку от стула и повернулся к столу
 	w.hold(null)
 	var food := _food(c)
 	var chair_w := W(c.p.x, c.p.z) + Vector3(0, 0.45, 0)
@@ -152,8 +168,9 @@ func _visit(p: Dictionary) -> void:
 	w.seat["glass_node"] = food.get_meta("glass")
 	await get_tree().create_timer(randf_range(480.0, 900.0), false).timeout   # обед 8–15 минут
 	w.seat = {}; w._seat_placed = false
-	w.position = W(c.p.x, c.p.z + (0.45 if c.cs > 0 else -0.45))
+	w.position = W(gap_x, c.p.z)                                               # встаёт и выходит вбок, к торцу стола
 	food.queue_free(); c.busy = false
+	await get_tree().create_timer(0.9, false).timeout                        # сначала встаёт, потом уходит
 	await w.walk_to(W(gap_x, c.p.z)); await w.walk_to(W(gap_x, -1.3)); await w.walk_to(W(-0.4, -1.3))
 	await w.walk_to(W(0.0, -5.4)); await w.walk_to(W(0.0, -7.5))
 	_leave(w, p)

@@ -115,12 +115,12 @@ func _eo_walk(v, drv: Dictionary, dur_min: float) -> void:
 	for pt in [gp.call(hw, hl), gp.call(hw, -hl), gp.call(-hw, -hl), gp.call(-hw, hl)]:
 		if not is_instance_valid(v) or not is_instance_valid(w): return
 		await w.walk_to(pt)
-		w.rotation.y = atan2(c.x - w.position.x, c.z - w.position.z)             # лицом к машине: осмотр колёс, подвески, утечек
+		await w.turn_to(atan2(c.x - w.position.x, c.z - w.position.z))             # лицом к машине: осмотр колёс, подвески, утечек
 		await w.work(pause)
 	if not is_instance_valid(v) or not is_instance_valid(w): return
 	var ladder: Vector3 = gp.call(v.dims.x * 0.5 + 0.35, v.dims.z * 0.5 - 1.3)       # лестница — спереди слева
 	await w.walk_to(gp.call(hw, hl)); await w.walk_to(ladder)
-	w.rotation.y = atan2(c.x - w.position.x, c.z - w.position.z)
+	await w.turn_to(atan2(c.x - w.position.x, c.z - w.position.z))
 	await w.climb(maxf(1.2, v.dims.y * 0.6), 9.0)
 	if is_instance_valid(w): w.visible = false
 

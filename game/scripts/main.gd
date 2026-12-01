@@ -208,6 +208,7 @@ func _ready() -> void:
 				rig.cam.look_at(av.global_transform * lk, Vector3.UP); rig.cam.near = 0.05
 				print("CAMVEH ", av.kind, " ", av.global_position)
 				break
+	if args.has("drivedemo"): _drive_demo(str(args.drivedemo))
 	world_ready = true
 	G.add_log("Руководитель проекта", "Смена началась. Техника выходит на линию.", "good")
 	if args.has("to"):   # отладка: внеочередной цикл ТО сегодня (номера через запятую, вид ТО — первый по графику)
@@ -383,6 +384,28 @@ func _spawn_one(s: Dictionary) -> void:
 				lot.stalls.append([cx, wdt, s.number])
 
 var _trace_t := 0.0
+## Отладка (--drivedemo=hilux|uaz|paz…): служебная машина въезжает через КПП и едет к АБК; камера сопровождает её
+## спереди-сбоку (--drivecam=dx,dy,dz в осях машины), в журнал пишутся тангаж и крен кузова (проверка подвески и колёс)
+func _drive_demo(k: String) -> void:
+	var car := AuxVehicle.create(Fleet.spec({"number": "ДЕМО", "kind": k, "model": "демо"}))
+	var df: PackedStringArray = str(args.get("drivefrom", "560,112,-1.5708")).split(",")     # --drivefrom=x,z,курс
+	add_child(car); car._setup_driver(); car.place(Vector3(float(df[0]), 0, float(df[1])), float(df[2])); car.parked = false; car.status = "demo"
+	car.set_meta("bodylog", true)
+	if args.has("drivecam"):
+		var dc: PackedStringArray = str(args.drivecam).split(",")
+		var off := Vector3(float(dc[0]), float(dc[1]), float(dc[2]))
+		rig.set_process(false); rig.set_physics_process(false); rig.cam.near = 0.05
+		var follow_cam := func() -> void:
+			while is_instance_valid(car):
+				var yw := car.rotation.y
+				rig.cam.global_position = car.global_position + Basis(Vector3.UP, yw) * off
+				rig.cam.look_at(car.global_position + Vector3(0, 0.9, 0), Vector3.UP)
+				await get_tree().process_frame
+		follow_cam.call()
+	if args.has("drivewait"): await get_tree().create_timer(float(args.drivewait), false).timeout
+	await car.drive_to("DISP", [Vector3(196, 0, 150)], 10.0)
+	print("DRIVEDEMO приехал ", car.global_position)
+
 func _physics_process(dt: float) -> void:
 	if not world_ready or G.paused: return
 	G.advance(dt)

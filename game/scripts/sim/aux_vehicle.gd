@@ -42,6 +42,83 @@ func _part(name: String, dir: String, f: String, pos: Vector3, parent: Node3D = 
 func _wheel(dir: String, f: String, x: float, y: float, z: float, flip = null) -> void:
 	var n := _part("wheel_%s_%s" % [x, z], dir, f, Vector3(x, y, z))
 	if (x < 0.0 if flip == null else flip): n.rotation.y = PI   # наружная сторона колеса — наружу
+	wheel_nodes.append([n, y, false, n.rotation.y, 0.0, 3.0])          # узел, радиус, управляемое, разворот, угол качения, база
+
+## Колёса и подвеска: колёса катятся по пройденному пути и поворачиваются по Аккерману (внутреннее — круче),
+## кузов на подвеске — пружина с демпфером: «клюёт» носом при торможении, приседает при разгоне, кренится наружу
+## в повороте и раскачивается после остановки; на неровной дороге — мелкая тряска по пройденному пути.
+## [частота, Гц; демпфирование; тангаж, рад на м/с²; крен, рад на м/с²]
+const SPRUNG_KINDS := {"uaz": [1.4, 0.30, 0.017, 0.018], "hilux": [1.5, 0.32, 0.015, 0.015], "l200": [1.5, 0.32, 0.015, 0.015],
+	"patriot": [1.4, 0.30, 0.016, 0.017], "paz": [1.1, 0.26, 0.012, 0.022], "kamaz_bus": [1.0, 0.26, 0.011, 0.020], "ural_prm": [1.2, 0.34, 0.010, 0.013]}
+const STEER_KINDS := ["uaz", "hilux", "l200", "patriot", "paz", "kamaz_bus", "ural_prm", "grader"]
+var wheel_nodes: Array = []
+var sprung: Node3D = null
+var _bd_prev := Vector3.INF
+var _bd_yaw := 0.0
+var _bd_v := 0.0
+var _bd_dist := 0.0
+var _bd_p := 0.0; var _bd_pv := 0.0; var _bd_r := 0.0; var _bd_rv := 0.0
+var _bd_pivot := Vector3.ZERO
+var _roll_t := 0.0
+var _bd_log := 0.0
+func _setup_chassis() -> void:
+	if kind in STEER_KINDS and not wheel_nodes.is_empty():
+		var zmax := -1e9; var zr := 0.0; var nr := 0
+		for w in wheel_nodes: zmax = maxf(zmax, (w[0] as Node3D).position.z)
+		for w in wheel_nodes:
+			var z: float = (w[0] as Node3D).position.z
+			if z > zmax - 0.1: w[2] = true
+			else: zr += z; nr += 1
+		var L := zmax - (zr / nr if nr > 0 else zmax - 3.0)
+		for w in wheel_nodes: w[5] = L
+	if not SPRUNG_KINDS.has(kind): return
+	sprung = Node3D.new(); sprung.name = "sprung"; add_child(sprung)
+	var wn: Array = wheel_nodes.map(func(w): return w[0])
+	var rmax := 0.0
+	for w in wheel_nodes: rmax = maxf(rmax, float(w[1]))
+	for c in get_children():
+		if c == sprung or wn.has(c) or not (c is Node3D) or c is CollisionShape3D: continue
+		remove_child(c); sprung.add_child(c)
+	_bd_pivot = Vector3(0, rmax, 0)                                       # ось качания кузова — на высоте осей колёс
+func _body_dyn(dt: float) -> void:
+	if wheel_nodes.is_empty() or dt <= 0.0: return
+	var p := global_position
+	if _bd_prev == Vector3.INF or p.distance_to(_bd_prev) > 5.0: _bd_prev = p; _bd_yaw = rotation.y; return   # первый кадр или перестановка
+	var f := global_transform.basis.z; var fh := Vector2(f.x, f.z).normalized()
+	var d := p - _bd_prev
+	var sp := clampf(Vector2(d.x, d.z).dot(fh) / dt, -25.0, 25.0)        # скорость вдоль оси машины (задний ход — минус)
+	var yr := clampf(angle_difference(_bd_yaw, rotation.y) / dt, -2.0, 2.0)
+	_bd_prev = p; _bd_yaw = rotation.y
+	_bd_dist += sp * dt
+	var cam := get_viewport().get_camera_3d()
+	if (cam == null or cam.global_position.distance_squared_to(p) > 25600.0) and not has_meta("bodylog"): _bd_v = sp; return   # дальше 160 м не видно
+	var tsd := tan(clampf(_steer, -0.6, 0.6))
+	for w in wheel_nodes:
+		var n: Node3D = w[0]
+		w[4] = fmod(float(w[4]) + sp * dt / maxf(0.2, float(w[1])), TAU)
+		var st := 0.0
+		if w[2]: st = atan2(float(w[5]) * tsd, float(w[5]) - n.position.x * tsd)
+		n.transform.basis = Basis(Vector3.UP, st) * Basis(Vector3.RIGHT, float(w[4])) * Basis(Vector3.UP, float(w[3]))
+	if sprung == null: return
+	var prm: Array = SPRUNG_KINDS[kind]
+	var w0 := TAU * float(prm[0]); var zt := float(prm[1])
+	var a_long := clampf((sp - _bd_v) / dt, -7.0, 7.0); _bd_v = sp
+	var a_lat := clampf(sp * yr, -7.0, 7.0)
+	var rough := (0.008 if in_pit() else 0.004) * clampf(absf(sp) / 8.0, 0.0, 1.0)   # волны грунтовой дороги (в карьере сильнее)
+	var dd := _bd_dist
+	var tp := float(prm[2]) * -a_long + rough * (sin(dd * 0.55) * 0.5 + sin(dd * 1.3 + 1.3) * 0.3 + sin(dd * 2.9 + 2.1) * 0.2)
+	var tr := float(prm[3]) * a_lat + rough * (sin(dd * 0.7 + 0.7) * 0.5 + sin(dd * 1.7 + 2.9) * 0.3 + sin(dd * 3.3) * 0.2)
+	var n_sub := clampi(int(ceil(dt / 0.02)), 1, 8); var h := dt / float(n_sub)
+	for i in n_sub:
+		_bd_pv += (w0 * w0 * (tp - _bd_p) - 2.0 * zt * w0 * _bd_pv) * h; _bd_p += _bd_pv * h
+		_bd_rv += (w0 * w0 * (tr - _bd_r) - 2.0 * zt * w0 * _bd_rv) * h; _bd_r += _bd_rv * h
+	_bd_p = clampf(_bd_p, -0.06, 0.06); _bd_r = clampf(_bd_r, -0.07, 0.07)
+	var b := Basis(Vector3.RIGHT, _bd_p) * Basis(Vector3.BACK, _bd_r)    # тангаж > 0 — нос вниз; крен > 0 — левый борт вверх
+	sprung.transform = Transform3D(b, _bd_pivot - b * _bd_pivot)
+	if has_meta("bodylog"):
+		_bd_log += dt
+		if _bd_log >= 0.25:
+			_bd_log = 0.0; print("BODY v=%.2f a=%.2f alat=%.2f pitch=%.2f° roll=%.2f° steer=%.2f pos=%s" % [sp, a_long, a_lat, rad_to_deg(_bd_p), rad_to_deg(_bd_r), _steer, Vector2i(int(p.x), int(p.z))])
 
 func _col(size: Vector3, pos: Vector3) -> void:
 	var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = size; c.shape = b; c.position = pos; add_child(c)
@@ -131,6 +208,7 @@ static func create(s: Dictionary) -> AuxVehicle:
 			HaulTruck._num(v, s.number, 0.32, Vector3(0.735, 2.0, -3.9), PI / 2, Color.BLACK)
 			HaulTruck._num(v, s.number, 0.32, Vector3(-0.735, 2.0, -3.9), -PI / 2, Color.BLACK)
 			HaulTruck._num(v, s.number, 0.26, Vector3(0, 2.32, -5.345), PI, Color.BLACK)
+	v._setup_chassis()
 	return v
 
 func _process(_dt: float) -> void:
@@ -166,7 +244,7 @@ func _setup_driver() -> void:
 	if sd.is_empty(): return
 	# мягкая подсветка салона рассеянным светом из окон (в Godot нет переотражений — без неё кабина изнутри чёрная);
 	# считается, только когда камера рядом с машиной
-	var il := InteriorLights.new(); il.radius = 8.0; add_child(il)
+	var il := InteriorLights.new(); il.radius = 8.0; (sprung if sprung != null else self).add_child(il)
 	var ol := OmniLight3D.new(); ol.light_energy = 0.55; ol.omni_range = 2.4; ol.light_color = Color(0.92, 0.95, 1.0)
 	ol.shadow_enabled = false; ol.light_specular = 0.2; ol.position = Vector3(sd.hip.x * 0.4, sd.hip.y + 0.95, sd.hip.z + 0.35); il.add_child(ol)
 	if G.staff == null: return
@@ -177,7 +255,7 @@ func _setup_driver() -> void:
 		if pool.is_empty(): return
 		p = pool[abs(hash(number)) % pool.size()]
 	var w = Warehouse.Worker.new(p, Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1))
-	w.seat = sd; add_child(w); w.visible = false; driver_fig = w
+	w.seat = sd; (sprung if sprung != null else self).add_child(w); w.visible = false; driver_fig = w   # водитель качается вместе с кузовом
 
 func place(p: Vector3, heading: float) -> void:
 	var y: float = G.world.ground_at(p.x, p.z)
@@ -309,6 +387,7 @@ func _scan_mining() -> void:
 		if give_way(o): return
 
 func _physics_process(dt: float) -> void:
+	_body_dyn(dt)
 	if _yield_pt != null: _do_yield(dt); return
 	if moving and _aside: _aside = false; _stand_yields = 0       # поехал по делам — стоянка в стороне больше не держит
 	if moving: _stand_yields = 0
@@ -353,8 +432,18 @@ func _physics_process(dt: float) -> void:
 	# скорость: предел, торможение к концу, на поворотах, перед помехами
 	var vt := _vmax * (0.5 if rev else 1.0)
 	if trailer: vt = minf(vt, 4.2)                                          # с прицепом — до 15 км/ч
-	vt = minf(vt, sqrt(2.0 * 0.9 * maxf(0.0, rest - 0.5)))
+	vt = minf(vt, sqrt(2.0 * 1.4 * maxf(0.0, rest - 0.5)))
 	if absf(alpha) > 0.8: vt = minf(vt, 1.8)
+	# повороты — с боковым ускорением не больше 2,6 м/с² (автобусы, УРАЛ — 1,8): водитель видит изгиб дороги на 40 м
+	# вперёд и сбрасывает скорость заранее и плавно (кривизна ≈ нужный поворот курса / расстояние до него)
+	var kap := maxf(absf(tan(_steer)) / wheelbase, absf(2.0 * sin(alpha)) / maxf(4.0, t2.length()))
+	var dk := Vector2(_pts[_i].x, _pts[_i].z).distance_to(p2); var hd := atan2(h.x, h.y)
+	for k in range(_i, mini(_pts.size() - 1, _i + 14)):
+		if dk > 40.0: break
+		var sg := Vector2(_pts[k + 1].x - _pts[k].x, _pts[k + 1].z - _pts[k].z); var Ls := sg.length()
+		if Ls > 0.5: kap = maxf(kap, absf(wrapf(atan2(sg.x, sg.y) - hd, -PI, PI)) / maxf(6.0, dk + Ls * 0.5))
+		dk += Ls
+	vt = minf(vt, sqrt((1.8 if kind in ["paz", "kamaz_bus", "ural_prm"] else 2.6) / maxf(0.004, kap)))
 	var gap := _gap_ahead(h)
 	if gap < 1e9:
 		var vg := sqrt(2.0 * 1.5 * maxf(0.0, gap - 6.0))
@@ -394,7 +483,10 @@ func _pose(np: Vector3, yaw: float) -> void:
 	var dir := Vector3(sin(yaw), 0, cos(yaw)); var half := wheelbase * 0.5
 	var yf: float = G.world.ground_at(np.x + dir.x * half, np.z + dir.z * half); var yr: float = G.world.ground_at(np.x - dir.x * half, np.z - dir.z * half)   # колёса на покрытии дороги, а не в нём
 	var pitch := atan2(yf - yr, wheelbase)
-	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -pitch)
+	var ht := dims.x * 0.4                                                   # поперечный крен по рельефу: высота под левым и правым бортом
+	var yl: float = G.world.ground_at(np.x + cos(yaw) * ht, np.z - sin(yaw) * ht); var yrt: float = G.world.ground_at(np.x - cos(yaw) * ht, np.z + sin(yaw) * ht)
+	_roll_t = lerpf(_roll_t, clampf(atan2(yl - yrt, 2.0 * ht), -0.2, 0.2), 0.25)
+	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, _roll_t)
 	global_transform = Transform3D(b, Vector3(np.x, lerpf(global_position.y, (yf + yr) * 0.5, 0.3), np.z))
 
 var blocking = null   # машина, перед которой стоим

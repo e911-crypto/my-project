@@ -528,7 +528,7 @@ class Worker extends Node3D:
 	const NECK_DROP := 0.05          # у всех персонажей шея короче: голова опущена на 5 см
 	var head_idx := -1
 	func _init_skeleton(p: Dictionary, scene: PackedScene, kind: String, head_scene: PackedScene, vest: Color, helmet_col: Color) -> void:
-		var model: Node3D = scene.instantiate(); add_child(model)
+		var model: Node3D = scene.instantiate(); add_child(model); body_root = model
 		skel = model.find_children("*", "Skeleton3D", true, false)[0]
 		for i in skel.get_bone_count(): bi[skel.get_bone_name(i)] = i
 		_soft_init()
@@ -810,6 +810,8 @@ class Worker extends Node3D:
 			var pel: Vector3 = skel.global_transform * skel.get_bone_global_rest(pi4).origin
 			global_position += _frame() * (seat.hip as Vector3) - pel
 			_seat_placed = true
+			if tbl and _sit_from != Vector3.INF and _sit_from.distance_to(global_position) < 2.0: _start_transition(_sit_from)   # за стол садится плавно, а не переносится
+			_sit_from = Vector3.INF
 		var wc: Vector3 = seat.get("wheel", Vector3.ZERO); var wu: Vector3 = seat.get("wheel_up", Vector3.UP); var wr: float = seat.get("wheel_r", 0.2)
 		for i in 2:
 			var sd := "L" if i == 0 else "R"; var sg := 1.0 if i == 0 else -1.0
@@ -833,7 +835,7 @@ class Worker extends Node3D:
 			_wr("neck", _e(-0.04)); _wr("head", _e(-0.05, lerpf(0.0, look, 0.9), 0.0))
 		elif tbl: _wr("neck", _e(0.05)); _wr("head", _e(0.12 - 0.1 * maxf(0.0, sin(t * 1.3)), 0.0, 0.0))
 		else: _wr("neck", _e(0.12 if bus else 0.22)); _wr("head", _e(0.06 if bus else 0.12, sin(t * 0.25) * 0.12, 0.0))   # голова прямо, взгляд на дорогу   # смотрит на дорогу, изредка по сторонам
-		_blend_pose(dt, "sit")
+		_blend_pose(dt, "sit"); _tr_feet()
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_face_anim(dt)
 	## Обед за столом, цикл 26 с: три ложки супа (зачерпнуть → ко рту → прожевать), откусить хлеб левой рукой,
@@ -947,9 +949,10 @@ class Worker extends Node3D:
 		if spoon_node != null: spoon_node.visible = on
 	## Посадить за стол: стул в точке chair (мировые координаты, высота сиденья), лицом по курсу yaw; стол — table_y над полом
 	func sit_table(chair: Vector3, yaw: float, floor_y: float, table_y: float) -> void:
+		_sit_from = global_position if is_inside_tree() else Vector3.INF            # где стоял — отсюда начинается посадка
 		seat = {"table": true, "frame": Transform3D(Basis(Vector3.UP, yaw), chair), "hip": Vector3(0, 0.07, -0.02), "floor": floor_y - chair.y,
 			"pedal_z": 0.42, "table_y": table_y - chair.y, "plate_z": 0.5}
-		_seat_placed = false
+		_seat_placed = false; _turning = false
 		global_position = chair; rotation.y = yaw      # сразу у стула (иначе вдали от камеры анимация не считается и посадка не происходит)
 	## Отладочная поза (--lineuppose=elegant): спокойная стойка с опорой на одну ногу, рука на поясе
 	var pose_test := ""
@@ -1016,7 +1019,13 @@ class Worker extends Node3D:
 		_dyn(dt)
 		_face_anim(dt)
 	func _process_skel(dt: float) -> void:
-		if not seat.is_empty(): _pose_sit(dt); _dyn(dt); return
+		_transition(dt)
+		if not seat.is_empty():
+			_was_seated = bool(seat.get("table", false)); _last_seat_pos = global_position
+			_pose_sit(dt); _dyn(dt); return
+		if _was_seated:                                                    # встал из-за стола: тело плавно поднимается с сиденья
+			_was_seated = false
+			if _last_seat_pos.distance_to(global_position) < 2.0: _start_transition(_last_seat_pos)
 		if climbing or pose_test == "climb": _pose_climb(dt); return
 		if pose_test == "elegant": _pose_elegant(dt); return
 		if pose_test == "jump": _pose_jump(dt); return
@@ -1057,7 +1066,7 @@ class Worker extends Node3D:
 			_wr("head", _e(hx * 0.7 + lkw.y, lkw.x, 0.0))
 			var pi0: int = bi["pelvis"]
 			skel.set_bone_pose_position(pi0, skel.get_bone_rest(pi0).origin + pelvis_off)
-			_blend_pose(dt, "walk"); _foot_ik(dt, true)
+			_blend_pose(dt, "walk"); _tr_feet(); _foot_ik(dt, true)
 			if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 			_dyn(dt)
 			if carry != null:
@@ -1092,7 +1101,7 @@ class Worker extends Node3D:
 			var pi5: int = bi["pelvis"]
 			skel.set_bone_pose_position(pi5, skel.get_bone_rest(pi5).origin + po)
 			_tool(false)
-			_blend_pose(dt, "idle"); _foot_ik(dt, false)
+			_blend_pose(dt, "idle"); _tr_feet(); _turn_steps(dt); _foot_ik(dt, false)
 			if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 			_dyn(dt)
 			_face_anim(dt)
@@ -1143,7 +1152,7 @@ class Worker extends Node3D:
 		_wr("neck", _e(hx * 0.3, hy * 0.35, hz * 0.3)); _wr("head", _e(hx * 0.7, hy * 0.65, hz * 0.7))
 		var pi_: int = bi["pelvis"]
 		skel.set_bone_pose_position(pi_, skel.get_bone_rest(pi_).origin + pelvis_off)
-		_blend_pose(dt, "idle"); _foot_ik(dt, false)
+		_blend_pose(dt, "idle"); _tr_feet(); _turn_steps(dt); _foot_ik(dt, false)
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_dyn(dt)
 		if carry != null:   # груз держится между ладонями, а не висит в воздухе
@@ -1151,6 +1160,77 @@ class Worker extends Node3D:
 			var hb: Vector3 = skel.global_transform * skel.get_bone_global_pose(bi["hand.R"]).origin
 			carry.global_position = (ha + hb) * 0.5 + Vector3(0, -0.06, 0)
 		_face_anim(dt)
+	## Посадка за стол и вставание (~0,9 с): видимое тело едет от места, где человек стоял, к сиденью (таз сначала уходит
+	## назад, потом опускается) и обратно; поза при этом перетекает из стойки в сидячую — без мгновенного переноса.
+	var body_root: Node3D = null
+	var _sit_from := Vector3.INF
+	var _was_seated := false
+	var _last_seat_pos := Vector3.ZERO
+	var _tr_from := Vector3.ZERO
+	var _tr_t := 9.0
+	const TR_DUR := 0.9
+	func _start_transition(from_global: Vector3) -> void:
+		if body_root == null: return
+		_tr_from = to_local(from_global); _tr_t = 0.0
+	func _transition(dt: float) -> void:
+		if body_root == null: return
+		if _tr_t >= TR_DUR:
+			if body_root.position != Vector3.ZERO: body_root.position = Vector3.ZERO
+			return
+		_tr_t += dt
+		var u := clampf(_tr_t / TR_DUR, 0.0, 1.0)
+		var up := _tr_from.y < 0.0                                          # вставание (тело было ниже — на сиденье)
+		var kxz := 1.0 - (smoothstep(0.15, 0.9, u) if up else smoothstep(0.0, 0.75, u))   # встаёт — потом шаг в сторону; садится — сразу смещается к сиденью
+		var ky := 1.0 - smoothstep(0.0, 0.9, u)                             # запасной вариант; высоту задаёт _tr_feet по стопам
+		body_root.position = Vector3(_tr_from.x * kxz, _tr_from.y * ky, _tr_from.z * kxz)
+	## Высота тела во время перехода — по стопам: подошвы остаются на полу, а таз опускается/поднимается ровно настолько,
+	## насколько сгибаются ноги в смешиваемой позе (без «парения» и без ухода ног в пол)
+	func _tr_feet() -> void:
+		if body_root == null or _tr_t >= TR_DUR: return
+		var sg := skel.global_transform
+		var lo := INF
+		for sd in ["L", "R"]:
+			var ia: int = bi["foot." + sd]
+			var ank: Vector3 = skel.get_bone_global_pose(ia).origin
+			if seat.is_empty(): ank.y -= skel.get_bone_global_rest(ia).origin.y        # стоя — подошва на полу (как у foot IK)
+			lo = minf(lo, (sg * ank).y)
+		var fl: float = global_position.y if seat.is_empty() else (_frame() * Vector3(0.0, float(seat.floor) + 0.085, 0.0)).y   # сидя — щиколотка как у IK посадки
+		var u := clampf(_tr_t / TR_DUR, 0.0, 1.0)
+		var y: float = body_root.position.y + (fl - lo) / maxf(0.01, global_transform.basis.y.length())
+		y = clampf(y, minf(0.0, _tr_from.y), maxf(0.0, _tr_from.y)) * (1.0 - smoothstep(0.88, 1.0, u))
+		body_root.position.y = y
+	## Плавный поворот на месте (к столу, к раздаче): ~0,3 с на 90°
+	func turn_to(yaw: float) -> void:
+		_yaw_goal = yaw; _turning = true
+		var tt := 0.0
+		while absf(angle_difference(rotation.y, yaw)) > 0.02 and tt < 2.0 and is_inside_tree():
+			await get_tree().process_frame
+			tt += G.fixed_dt if G.fixed_dt > 0.0 else get_process_delta_time()
+		_turning = false; rotation.y = yaw
+	## Поворот без ожидания (после ходьбы: к раздаче, к машине) — тело доворачивается само, с шагами на месте
+	func face(yaw: float) -> void:
+		_yaw_goal = yaw; _turning = true
+	## Шаги на месте при развороте: ноги поочерёдно приподнимаются (~4 см) и переставляются по ходу поворота —
+	## вместо скольжения ступней по полу при повороте корпуса
+	var _ts_ph := 0.0
+	func _turn_steps(dt: float) -> void:
+		if not _turning or walking or not seat.is_empty():
+			_ts_ph = 0.0; return
+		var dA := angle_difference(rotation.y, _yaw_goal)
+		var m := smoothstep(0.04, 0.25, absf(dA))
+		if m <= 0.0: return
+		_ts_ph += dt * 2.6                                                   # шагов в секунду
+		var stepn := int(_ts_ph); var fr := _ts_ph - float(stepn)
+		var sd := "L" if ((stepn % 2 == 0) == (dA > 0.0)) else "R"           # поворот влево — первой шагает левая нога
+		var h := sin(PI * fr) * m
+		_add_rot("thigh." + sd, _e(-0.28 * h, signf(dA) * 0.22 * h, 0.0))
+		_add_rot("shin." + sd, _e(0.56 * h))
+		_add_rot("foot." + sd, _e(-0.22 * h))
+	## Добавочный поворот кости в осях модели (поверх уже заданной позы — клипа мокапа или процедурной)
+	func _add_rot(bname: String, r: Basis) -> void:
+		var i: int = bi[bname]; var par := skel.get_bone_parent(i)
+		var pg: Basis = skel.get_bone_global_pose(par).basis.orthonormalized() if par >= 0 else Basis.IDENTITY
+		skel.set_bone_pose_rotation(i, (pg.inverse() * r * pg * Basis(skel.get_bone_pose_rotation(i))).get_rotation_quaternion())
 	## Плавные переходы между позами (стойка ↔ ходьба ↔ посадка, лестница): при смене состояния последняя поза
 	## «перетекает» в новую за 0,28 с (сглаженный переход вместо скачка — упрощённая инерционная смесь, как в игровых движках)
 	const BLEND_DUR := 0.28
@@ -1159,6 +1239,7 @@ class Worker extends Node3D:
 	var _bl_pel := Vector3.ZERO; var _bl_pel_from := Vector3.ZERO
 	var _bl_state := ""
 	var _bl_t := 1.0
+	var _bl_dur := 0.28
 	func _blend_pose(dt: float, state: String) -> void:
 		var n := skel.get_bone_count(); var pel: int = bi.get("pelvis", 0)
 		if _bl_prev.size() != n:
@@ -1167,10 +1248,11 @@ class Worker extends Node3D:
 			_bl_pel = skel.get_bone_pose_position(pel); _bl_state = state
 			return
 		if state != _bl_state:
+			_bl_dur = 0.8 if (state == "sit" or _bl_state == "sit") else BLEND_DUR   # посадка и вставание — медленнее
 			_bl_state = state; _bl_from = _bl_prev.duplicate(); _bl_pel_from = _bl_pel; _bl_t = 0.0
-		if _bl_t < BLEND_DUR and not _bl_from.is_empty():
+		if _bl_t < _bl_dur and not _bl_from.is_empty():
 			_bl_t += dt
-			var k := smoothstep(0.0, 1.0, clampf(_bl_t / BLEND_DUR, 0.0, 1.0))
+			var k := smoothstep(0.0, 1.0, clampf(_bl_t / _bl_dur, 0.0, 1.0))
 			for i in n:
 				skel.set_bone_pose_rotation(i, (_bl_from[i] as Quaternion).slerp(skel.get_bone_pose_rotation(i), k))
 			skel.set_bone_pose_position(pel, _bl_pel_from.lerp(skel.get_bone_pose_position(pel), k))
@@ -1184,7 +1266,7 @@ class Worker extends Node3D:
 	var _ik_drop := 0.0
 	var _ik_n := {"L": Vector3.UP, "R": Vector3.UP}
 	func _foot_ik(dt: float, moving: bool) -> void:
-		if not is_inside_tree() or not seat.is_empty() or climbing: return
+		if not is_inside_tree() or not seat.is_empty() or climbing or _tr_t < TR_DUR: return   # во время посадки/вставания стопы ведёт _tr_feet
 		var cam := get_viewport().get_camera_3d()
 		if cam == null or cam.global_position.distance_squared_to(global_position) > 400.0: return
 		var space := get_world_3d().direct_space_state
@@ -1703,8 +1785,10 @@ class Worker extends Node3D:
 		if G.fixed_dt > 0.0: dt = G.fixed_dt                    # пошаговая съёмка анимации: ровный шаг
 		if not is_visible_in_tree(): return                      # скрытая фигура (в кабине, в здании) не анимируется
 		if not walking and seat.is_empty() and not climbing and pose_test != "jump": position = on_ground(position)   # стоит — на покрытии, не в нём
-		if _turning:                                                       # плавный поворот к цели ходьбы (~0,3 с на 90°)
-			rotation.y = lerp_angle(rotation.y, _yaw_goal, minf(1.0, dt * 7.0))
+		if _turning:                                                       # плавный поворот: не быстрее ~290°/с, к концу — замедление
+			var dA := angle_difference(rotation.y, _yaw_goal)
+			rotation.y += clampf(dA * minf(1.0, dt * 7.0), -5.0 * dt, 5.0 * dt)
+			if not walking and absf(dA) < 0.003: rotation.y = _yaw_goal; _turning = false
 		var cam_ := get_viewport().get_camera_3d()
 		if cam_ != null and global_position.distance_squared_to(cam_.global_position) > 14400.0: return    # дальше 120 м движения конечностей не видны
 		if skel != null: _process_skel(dt); return

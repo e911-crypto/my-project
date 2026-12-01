@@ -36,7 +36,7 @@ func _laundry() -> void:
 		if not w.visible: w.position = xf * spots[0][0]; w.visible = true
 		var sp: Array = spots[randi() % spots.size()]
 		await w.walk_to(xf * (sp[0] as Vector3))
-		w.rotation.y = xf.basis.get_euler().y + float(sp[1])
+		await w.turn_to(xf.basis.get_euler().y + float(sp[1]))
 		await w.work(randf_range(240.0, 600.0))
 
 func _loop() -> void:
@@ -74,7 +74,7 @@ func _visit(p: Dictionary) -> void:
 	await w.walk_to(xf * Vector3(-2.3, FLY, 0.0))
 	await w.walk_to(xf * Vector3(-1.6, FLY, -0.45))
 	if not is_instance_valid(w): _free(key); return
-	w.rotation.y = xf.basis.get_euler().y + PI       # лицом к скамье и крючкам
+	await w.turn_to(xf.basis.get_euler().y + PI)       # лицом к скамье и крючкам
 	await w.work(25.0)                               # раздевалка: вещи на крючок (за кадром — только движения рук)
 	if not is_instance_valid(w): _free(key); return
 	w.visible = false                                # ушёл в кабину
