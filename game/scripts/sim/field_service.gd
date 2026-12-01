@@ -185,8 +185,11 @@ func weld_repair(v, hours: float, what := "Сварочный ремонт ра�
 			continue
 		# рабочий отрезок: сварщики подходят к борту машины (по обе стороны), встают лицом к шву и варят — дуга, искры, дымок
 		var seg := minf(left, 600.0); var job := {"on": true}
-		var half: float = (v.dims.x * 0.5 if v.get("dims") != null else 2.8) + 0.5
-		for i in ws.size(): _weld_at(ws[i], site_v + s * (half if i == 0 else -half) + f * (1.0 - i * 2.5), site_v + f * (1.0 - i * 2.5), job)
+		# места у борта между передним и задним колёсами (рама, бак, низ кузова) — по обе стороны машины, в её осях
+		var half: float = (v.dims.x * 0.5 if v.get("dims") != null else 2.8) - 0.2
+		for i in ws.size():
+			var lz: float = 0.45 if i == 0 else -0.1
+			_weld_at(ws[i], v.global_transform * Vector3(half if i == 0 else -half, 0, lz), v.global_transform * Vector3(0, 0, lz), job)
 		await get_tree().create_timer(seg, false).timeout
 		job.on = false
 		for w in ws: w.welding = false; w.working = false

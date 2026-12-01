@@ -371,7 +371,9 @@ var fight_c := Vector3.ZERO
 const HOUSE := Rect2(-0.11, -0.155, 0.22, 0.14)        # (x, z) внешний контур домика
 const WHEEL_BOX := Rect2(-0.315, -0.112, 0.19, 0.1)    # колесо с подставкой
 const DOOR_OUT := Vector3(0, 0, 0.032); const DOOR_IN := Vector3(0, 0, -0.082)
-const WHEEL_OUT := Vector3(-0.22, 0, 0.036); const WHEEL_IN := Vector3(-0.22, 0, -0.045)
+## точка бега в колесе — ближе к открытой стороне: тело ≈ 9 см длиннее глубины колеса (6,4 см), и при развороте на месте
+## (вход носом в колесо, выход) голова или круп не проходят сквозь заднюю стенку (центр тела в 4,3 см от неё)
+const WHEEL_OUT := Vector3(-0.22, 0, 0.036); const WHEEL_IN := Vector3(-0.22, 0, -0.033)
 const BOWL := Vector3(-0.2, 0, 0.1); const EGG := Vector3(0.14, 0, 0.07)
 const EAT_P := Vector3(0.068, 0, 0.07)
 var path: Array = []     # [{p, free}] — free: проход через арку/в колесо без расталкивания
@@ -506,11 +508,14 @@ var debug_hold := ""
 func debug_pose(kind: String) -> void:
 	debug_hold = kind; path.clear(); if prey: prey.queue_free(); prey = null
 	if kind == "eat": state = "eat"; body.position = Vector3(EAT_P.x, FLOOR, EAT_P.z); body.rotation.y = atan2(EGG.x - EAT_P.x, EGG.z - EAT_P.z)
+	elif kind.begins_with("wheel"):   # «wheel_in» — вошёл в колесо носом к задней стенке (момент разворота), «wheel_run» — бежит
+		state = "wheel"; body.position = Vector3(WHEEL_IN.x, WHEEL_Y, WHEEL_IN.z); body.rotation.y = PI if kind == "wheel_in" else -PI / 2
 	else: state = "sniff"; body.position = Vector3(-0.06, FLOOR, 0.06); body.rotation.y = -PI / 2
 
 func _process(dt: float) -> void:
 	_t -= dt
 	if debug_hold == "eat": _t = 99.0; _animate(dt, false); return
+	if debug_hold.begins_with("wheel"): _t = 99.0; _animate(dt, false); return
 	if debug_hold == "stride": _ph = 1.1; _animate(dt, false); for i in 4: legs[i].rotation.x = sin(_ph + (PI if i in [1, 2] else 0.0)) * 0.6
 	if debug_hold == "stride": return
 	var moving := false
