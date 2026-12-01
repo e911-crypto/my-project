@@ -1238,7 +1238,9 @@ class Worker extends Node3D:
 				for t in range(0, src_i.size(), 3):
 					var a := xf * vv[src_i[t]]; var b := xf * vv[src_i[t + 1]]; var c := xf * vv[src_i[t + 2]]
 					var cz := (a.z + b.z + c.z) / 3.0; var cy := (a.y + b.y + c.y) / 3.0
+					var cx := absf((a.x + b.x + c.x) / 3.0)
 					if cz > 0.045 and cy < 0.075: continue                 # чёлка перед лицом
+					if cz > 0.015 and cy < 0.06 and cx < 0.078: continue    # пряди сбоку по щекам (лицо открыто)
 					out.append(src_i[t]); out.append(src_i[t + 1]); out.append(src_i[t + 2])
 				arr[Mesh.ARRAY_INDEX] = out
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
@@ -1279,13 +1281,14 @@ class Worker extends Node3D:
 			m3.mesh = _hair_strands(_reshape_hair(m3.mesh, xf * chain, nm))
 			var hsm := ShaderMaterial.new(); hsm.shader = HAIR_SH
 			hsm.set_shader_parameter("hair_color", hair_c); hsm.set_shader_parameter("rough", 0.55)
+			hsm.set_shader_parameter("amp", 0.5)                      # карточки прядей длиннее лент — размах вдвое меньше
 			if tex: hsm.set_shader_parameter("hair_tex", tex); hsm.set_shader_parameter("use_tex", 1.0)
 			m3.material_override = hsm; m3.set_instance_shader_parameter("phase", randf() * 20.0)
 			m3.visibility_range_end = 60.0
 			hair_mi.append(m3)
 		head_node.add_child(hc); hair_f = hc
 		if helmet_shown: _trim_under_helmet(hc, true)
-	const HAIR_BY_STYLE := {"short_textured": "short02", "very_short_receding": "short01", "side_combed": "short03", "buzz": "short01",
+	const HAIR_BY_STYLE := {"short_textured": "short01", "very_short_receding": "short01", "side_combed": "short03", "buzz": "short01",
 		"crew": "short01", "short_fringe": "short02", "receding": "short01"}
 	func _haircut_attach(show: bool) -> void:
 		if head_node == null or person.get("female", false): return
@@ -1315,7 +1318,8 @@ class Worker extends Node3D:
 						var m2: StandardMaterial3D = (sm0 as StandardMaterial3D).duplicate()
 						m2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m2.alpha_scissor_threshold = 0.35
 						m2.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
-						m2.cull_mode = BaseMaterial3D.CULL_DISABLED; m2.roughness = 0.6
+						m2.cull_mode = BaseMaterial3D.CULL_DISABLED; m2.roughness = 0.55; m2.metallic_specular = 0.38
+						m2.anisotropy_enabled = true; m2.anisotropy = 0.5                 # мягкий блик вдоль волос
 						m2.albedo_color = Color(clampf(hair_c.r / 0.28, 0.1, 2.0), clampf(hair_c.g / 0.24, 0.1, 2.0), clampf(hair_c.b / 0.21, 0.1, 2.0))
 						(hm as MeshInstance3D).set_surface_override_material(si, m2)
 				(hm as MeshInstance3D).visibility_range_end = 60.0
