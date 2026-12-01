@@ -28,7 +28,7 @@ PEOPLE = {
     "rasskazov":   {"hair": "side_combed",  "hc": (0.27, 0.21, 0.15),   "cloth": (0.05, 0.07, 0.2),    "fem": False, "neck": 1.05, "gain": 1.0, "tint": (1.07, 1.0, 0.93), "outfit": "workwear"},
     "vokhtomin":   {"hair": "buzz",         "hc": (0.17, 0.13, 0.1),    "cloth": (0.03, 0.16, 0.12), "fem": False, "neck": 1.12, "gain": 1.0, "outfit": "itr"},
     "zhakhina":    {"mouth_sym": True, "hair": "bob",          "hc": (0.16, 0.1, 0.07),    "cloth": (0.03, 0.16, 0.12),    "fem": True,  "neck_len": 0.4, "neck": 0.95, "gain": 1.08, "face_k": 0.87, "outfit": "itr", "volume": 2.0},
-    "ivanova":     {"hair": "long_wavy",    "hc": (0.52, 0.43, 0.3),    "cloth": (0.03, 0.16, 0.12), "fem": True,  "neck": 0.95, "gain": 1.0, "outfit": "itr"},
+    "ivanova":     {"lip_fix": True, "mouth_sym": True, "hair": "long_wavy",    "hc": (0.52, 0.43, 0.3),    "cloth": (0.03, 0.16, 0.12), "fem": True,  "neck": 0.95, "gain": 1.0, "outfit": "itr"},
     "dosbergenov": {"hair": "crew",         "hc": (0.03, 0.03, 0.035),  "cloth": (0.03, 0.16, 0.12),    "fem": False, "neck": 0.92, "gain": 1.0, "lum": 150.0, "outfit": "itr"},
     "chepeleva":   {"hair": "long_wavy",    "hc": (0.17, 0.1, 0.07),    "cloth": (0.09, 0.09, 0.12),   "fem": True,  "neck": 0.9,  "gain": 1.0},
     "kolodin":     {"hair": "short_fringe", "hc": (0.2, 0.15, 0.1),     "cloth": (0.07, 0.09, 0.24),  "fem": False, "neck": 1.15, "gain": 1.0, "outfit": "workwear", "neck_len": 0.6},
@@ -115,7 +115,7 @@ class Face:
         mid = (e1 + e2) / 2.0
         q = (q - mid) * s * p.get("face_k", 1.0)             # face_k — подгонка размера лица к голове
         self.P = np.stack([q[:, 0], -q[:, 2] - 0.072, q[:, 1]], axis=1)     # Blender: X, Y (−к зрителю), Z; зрачки на Y = −0.072
-        if "--lipfix" in sys.argv: self.P = lip_depth_fix(self.P)     # губы по анатомии — по ключу (по умолчанию как раньше)
+        if "--lipfix" in sys.argv or p.get("lip_fix"): self.P = lip_depth_fix(self.P)   # губы на естественной глубине — по ключу или параметру
         if p.get("mouth_sym"): self.P = mouth_symmetry(self.P)        # ровный рот (по просьбе заказчика)
         # текстура: вырезка лица из фотографии с запасом, коррекция яркости
         x0, x1 = lm[:468, 0].min(), lm[:468, 0].max(); y0, y1 = lm[:468, 1].min(), lm[:468, 1].max()
