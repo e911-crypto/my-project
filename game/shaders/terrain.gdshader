@@ -53,13 +53,14 @@ void fragment() {
 	rd.rgb = mix(rd.rgb, rd2.rgb, 0.35 + far * 0.4);
 	// слоистость породы на уступах: горизонтальные пласты разного тона (мощность 0,6–3 м) со слабой волнистостью
 	// по простиранию, тёмные трещины по плоскостям напластования; скала светлее и разнообразнее по тону
-	float wav = (texture(tex_grain, wpos.xz * 0.012).r - 0.5) * 3.0 + (texture(tex_grain, wpos.xz * 0.05 + vec2(0.4, 0.1)).r - 0.5) * 0.8;
+	float wav = (texture(tex_grain, wpos.xz * 0.008).r - 0.5) * 3.5;                      // пологая волна пластов (сотни метров)
 	float sy = wpos.y + wav;
 	float band = texture(tex_grain, vec2(sy * 0.21, 0.37)).r * 0.6 + texture(tex_grain, vec2(sy * 0.067, 0.71)).r * 0.4;
-	vec3 strata = mix(vec3(0.82, 0.78, 0.72), vec3(1.18, 1.1, 0.98), band);                    // светлее/темнее, теплее/холоднее
-	strata *= mix(vec3(1.0), vec3(1.06, 0.96, 0.88), smoothstep(0.55, 0.8, texture(tex_grain, vec2(sy * 0.031, 0.13)).r));  // ржавые прослои
-	float seam = smoothstep(0.93, 0.99, sin(sy * 2.9 + wav * 0.7) * 0.5 + 0.5) * (0.5 + 0.5 * texture(tex_grain, wpos.xz * 0.2).r);
-	rd.rgb *= strata * 1.22 * (1.0 - seam * 0.45);
+	float hue_b = texture(tex_grain, vec2(sy * 0.045, 0.21)).r;                                 // пласты серее / бурее
+	vec3 strata = mix(vec3(0.7, 0.69, 0.67), vec3(1.2, 1.17, 1.1), smoothstep(0.2, 0.8, band));
+	strata *= mix(vec3(0.97, 0.99, 1.03), vec3(1.05, 0.98, 0.9), smoothstep(0.35, 0.75, hue_b));
+	float seam = smoothstep(0.80, 0.95, texture(tex_grain, vec2(sy * 0.9, 0.53)).r) * (0.4 + 0.6 * texture(tex_grain, wpos.xz * 0.15).r);
+	rd.rgb *= strata * 1.5 * (1.0 - seam * 0.45);                 // порода карьера светлая (альбедо 0,3–0,5), тёмная фототекстура подсвечена
 	// грунт: щебень (2 м) и пылеватый грунт (2 м), смесь по шуму
 	vec2 uvg = wpos.xz * 0.5;
 	float dm = smoothstep(0.38, 0.62, mid * 0.7 + big * 0.5);
@@ -80,16 +81,16 @@ void fragment() {
 	float sn = snow * COLOR.a * (1.0 - smoothstep(0.1, 0.34, slope)) * smoothstep(0.3, 0.7, patchy * 0.6 + big * 0.4 + snow * 0.3);
 	sn = clamp(sn * 1.25, 0.0, 0.97);
 	// в карьере (ниже ~10 м от поверхности) снег раскатан техникой и запылён: меньше и мягче пятна, серо-бурый оттенок
-	float pit_k = smoothstep(-6.0, -24.0, wpos.y);
-	sn *= 1.0 - 0.55 * pit_k;
+	float pit_k = smoothstep(-3.0, -14.0, wpos.y);
+	sn *= 1.0 - 0.7 * pit_k;
 	vec2 uvs = wpos.xz * 0.5;
 	vec4 sd = two(snow_d, uvs, m2), snn = two(snow_n, uvs, m2), sa = two(snow_arm, uvs, m2);
 	// кромка снега неровная: высота снега против рельефа фактуры (снег сначала лежит в углублениях)
 	float hgt = (gd.r + gd.g + gd.b) / 3.0;
 	// плавные заносы: граница снега по крупному шуму, фактура грунта только чуть рвёт кромку (без «камуфляжа»)
 	float drift = texture(tex_grain, wpos.xz * 0.008 + vec2(0.13, 0.41)).r;
-	float snk = smoothstep(0.25 - 0.1 * pit_k, 0.75 + 0.15 * pit_k, sn + (drift - 0.5) * 0.35 - (hgt - 0.4) * 0.12);
-	vec3 snow_c = mix(sd.rgb * 1.05, mix(sd.rgb, col, 0.45) * 0.95, pit_k);
+	float snk = smoothstep(0.25 - 0.15 * pit_k, 0.75 + 0.2 * pit_k, sn + (drift - 0.5) * 0.35 - (hgt - 0.4) * 0.12);
+	vec3 snow_c = mix(sd.rgb * 1.05, mix(sd.rgb, col, 0.6) * 0.92, pit_k);
 	col = mix(col, snow_c, snk);
 	ALBEDO = col;
 	ROUGHNESS = mix(mix(0.8 + rough * 0.2, 0.95, far * 0.5), 0.72 + sa.g * 0.2, snk);   // грунт и скала матовые, снег — с мягким блеском
