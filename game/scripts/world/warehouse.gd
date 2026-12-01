@@ -2075,6 +2075,9 @@ class Worker extends Node3D:
 			var tex: Texture2D = null
 			var sm0: Material = m3.mesh.surface_get_material(0)
 			if sm0 is StandardMaterial3D: tex = (sm0 as StandardMaterial3D).albedo_texture
+			var sp := "res://assets/hair/%s_strands.png" % nm            # прядевая текстура 4K (без запечённой светотени), если есть
+			var strand_tex: Texture2D = load(sp) as Texture2D if ResourceLoader.exists(sp) else null
+			if strand_tex != null: tex = strand_tex
 			var xf := hc.transform; var n: Node = m3
 			var chain := Transform3D.IDENTITY
 			while n != null and n != hc:
@@ -2084,7 +2087,10 @@ class Worker extends Node3D:
 			var hsm := ShaderMaterial.new(); hsm.shader = HAIR_SH
 			hsm.set_shader_parameter("hair_color", hair_c); hsm.set_shader_parameter("rough", 0.55)
 			hsm.set_shader_parameter("amp", 1.0); hsm.set_shader_parameter("hair_len", _hair_len)   # физика на максимуме: полный размах
-			if tex: hsm.set_shader_parameter("hair_tex", tex); hsm.set_shader_parameter("use_tex", 1.0); _hair_fringe(hsm)
+			if tex:
+				hsm.set_shader_parameter("hair_tex", tex); hsm.set_shader_parameter("use_tex", 1.0)
+				hsm.set_shader_parameter("tex_lum", 0.5 if strand_tex != null else 0.3)   # прядевая текстура — средняя яркость 0,5
+				_hair_fringe(hsm)
 			m3.material_override = hsm; m3.set_instance_shader_parameter("phase", randf() * 20.0)
 			m3.visibility_range_end = 60.0
 			hair_mi.append(m3)
