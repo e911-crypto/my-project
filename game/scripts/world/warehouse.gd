@@ -721,33 +721,42 @@ class Worker extends Node3D:
 			var hd: Node3D = head_scene.instantiate(); skel.add_child(hd); head_node = hd
 			for nk: MeshInstance3D in hd.find_children("neck*", "MeshInstance3D", true, false): nk.scale = Vector3(0.8, 1.0, 0.8)   # шея под воротником, сзади не выступает
 			_trim_neck(hd, -0.10 if str(p.get("outfit", "")) != "" else -0.15)   # в повседневной одежде шею ниже показывает тело
-			var finfo := _face_info(Staff.head_id(p))
-			for mo: MeshInstance3D in hd.find_children("mouth_in*", "MeshInstance3D", true, false):
-				for si in mo.mesh.get_surface_count():                       # зубы в тени рта: в щели сомкнутых губ не белеют
-					var tm := mo.mesh.surface_get_material(si)
-					if tm is StandardMaterial3D and String(tm.resource_name) == "teeth":
-						var tm2: StandardMaterial3D = (tm as StandardMaterial3D).duplicate(); tm2.albedo_color = (tm as StandardMaterial3D).albedo_color * 0.55; tm2.roughness = 0.45
-						mo.set_surface_override_material(si, tm2)
-			_skin_tone_from_face(hd, finfo)                                  # уши, шея, затылок — в тон кожи лица на фото
+			# опытный вид лица (--facehd: маска кожи, новые глаза, ресницы, тёмные зубы, фото без сжатия) — по умолчанию выключен:
+			# лица — как до правок 1 декабря (по просьбе заказчика)
+			var face_hd: bool = G.world != null and G.world.args.has("facehd")
+			var finfo := _face_info(Staff.head_id(p)) if face_hd else {}
+			if face_hd:
+				for mo: MeshInstance3D in hd.find_children("mouth_in*", "MeshInstance3D", true, false):
+					for si in mo.mesh.get_surface_count():                   # зубы в тени рта: в щели сомкнутых губ не белеют
+						var tm := mo.mesh.surface_get_material(si)
+						if tm is StandardMaterial3D and String(tm.resource_name) == "teeth":
+							var tm2: StandardMaterial3D = (tm as StandardMaterial3D).duplicate(); tm2.albedo_color = (tm as StandardMaterial3D).albedo_color * 0.55; tm2.roughness = 0.45
+							mo.set_surface_override_material(si, tm2)
+				_skin_tone_from_face(hd, finfo)                              # уши, шея, затылок — в тон кожи лица на фото
 			_match_body_skin(hd)
 			var npc_hair: bool = Staff.head_id(p).begins_with("npc_") and (p.get("hair", Color(0.15, 0.1, 0.07)) as Color) != Color(0.15, 0.1, 0.07)
 			for hm_: MeshInstance3D in hd.find_children("*", "MeshInstance3D", true, false):    # кожа лица: анизотропная фильтрация — чёткая текстура под острым углом и вблизи
 				hm_.visibility_range_end = 90.0; hm_.visibility_range_end_margin = 10.0      # дальше 90 м голова занимает несколько точек экрана — не рисуется (каска остаётся на теле)
 				for si in hm_.mesh.get_surface_count():
 					var sm_: Material = hm_.mesh.surface_get_material(si)
-					if sm_ is StandardMaterial3D and String(sm_.resource_name) == "face" and finfo.has("mask") and (sm_ as StandardMaterial3D).albedo_texture != null:
+					if face_hd and sm_ is StandardMaterial3D and String(sm_.resource_name) == "face" and finfo.has("mask") and (sm_ as StandardMaterial3D).albedo_texture != null:
 						var fmat := _face_mat(finfo.get("photo", (sm_ as StandardMaterial3D).albedo_texture), finfo)   # кожа лица: маска, резкость, рот
 						hm_.set_surface_override_material(si, fmat)
+					elif sm_ is StandardMaterial3D and String(sm_.resource_name) == "lashes" and not face_hd:
+						hm_.visible = false                                                          # ресницы — только в опытном виде лица
 					elif sm_ is StandardMaterial3D and String(sm_.resource_name) == "lashes":      # ресницы: пряди с прозрачностью, без просвечивания кожи
 						var lm: StandardMaterial3D = (sm_ as StandardMaterial3D).duplicate()
-						lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; lm.alpha_scissor_threshold = 0.3; lm.cull_mode = BaseMaterial3D.CULL_DISABLED
+						lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS; lm.cull_mode = BaseMaterial3D.CULL_DISABLED   # мягкие края волосков
 						lm.albedo_color = Color(0.55, 0.5, 0.48) if finfo.has("tone") else Color(0.7, 0.65, 0.6); lm.roughness = 0.55; lm.subsurf_scatter_enabled = false
 						lm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 						hm_.set_surface_override_material(si, lm)
-					elif sm_ is StandardMaterial3D and String(hm_.name).begins_with("eye_"):
+					elif face_hd and sm_ is StandardMaterial3D and String(hm_.name).begins_with("eye_"):
 						hm_.set_surface_override_material(si, _eye_mat(sm_ as StandardMaterial3D, finfo))                  # влажный глаз, цвет радужки по фото
 					elif sm_ is StandardMaterial3D and (sm_ as StandardMaterial3D).albedo_texture != null:
 						var fm: StandardMaterial3D = (sm_ as StandardMaterial3D).duplicate(); fm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+						if face_hd and String(sm_.resource_name) == "face":
+							if finfo.has("photo"): fm.albedo_texture = finfo.photo                        # фото без сжатия — максимально чёткое
+							fm.roughness = 0.75; fm.metallic_specular = 0.25                            # кожа без бликов
 						if not String(hm_.name).begins_with("eye") and not String(sm_.resource_name).begins_with("hair"):   # кожа лица: подповерхностное рассеивание
 							fm.subsurf_scatter_enabled = true; fm.subsurf_scatter_strength = 0.3; fm.subsurf_scatter_skin_mode = true
 						hm_.set_surface_override_material(si, fm)
@@ -1812,7 +1821,7 @@ class Worker extends Node3D:
 			"blink": bv = 1.0
 			"talk": jaw_v = 0.55
 			"look": gaze = Vector2(0.32, 0.0); jaw_v = 0.25
-		bv = 0.05 + 0.95 * bv                                             # верхнее веко в покое чуть опущено — спокойный взгляд, без «распахнутых» глаз
+		if G.world != null and G.world.args.has("facehd"): bv = 0.05 + 0.95 * bv   # опытный вид: веко в покое чуть опущено
 		for fb in face_bs:
 			var mi: MeshInstance3D = fb[0]
 			if int(fb[1]) >= 0 and absf(mi.get_blend_shape_value(int(fb[1])) - bv) > 0.004: mi.set_blend_shape_value(int(fb[1]), bv)

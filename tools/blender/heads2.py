@@ -93,7 +93,7 @@ class Face:
         mid = (e1 + e2) / 2.0
         q = (q - mid) * s * p.get("face_k", 1.0)             # face_k — подгонка размера лица к голове
         self.P = np.stack([q[:, 0], -q[:, 2] - 0.072, q[:, 1]], axis=1)     # Blender: X, Y (−к зрителю), Z; зрачки на Y = −0.072
-        self.P = lip_depth_fix(self.P)
+        if "--lipfix" in sys.argv: self.P = lip_depth_fix(self.P)     # губы по анатомии — по ключу (по умолчанию как раньше)
         # текстура: вырезка лица из фотографии с запасом, коррекция яркости
         x0, x1 = lm[:468, 0].min(), lm[:468, 0].max(); y0, y1 = lm[:468, 1].min(), lm[:468, 1].max()
         mx, my = (x1 - x0) * 0.2, (y1 - y0) * 0.2

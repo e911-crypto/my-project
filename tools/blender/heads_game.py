@@ -206,20 +206,23 @@ def animate_face(o, F, EP):
         kj.data[v.index].co = jaw_move(p, wj[v.index]) if wj[v.index] > 0.001 else p
     o.vertex_groups.clear()
 
+LASH_K = {"zhakhina": 0.8, "ivanova": 1.0}      # длина ресниц по фото: у Сабины естественные, у Лизы — выразительные
+
 def lash_texture():
     """Текстура ресниц (общая, процедурная): отдельные тёмные волоски от кромки века (низ) к кончикам (верх),
     разной длины, сужаются к концу и наклонены к внешнему уголку глаза."""
     from PIL import Image, ImageDraw, ImageFilter
     path = os.path.join(H.ROOT, "game/assets/textures/lashes.png")
-    if os.path.exists(path): return path
-    W_, H_ = 512, 128; im = Image.new("RGBA", (W_, H_), (30, 22, 18, 0)); d = ImageDraw.Draw(im); rr = random.Random(11)
-    for k in range(150):
-        u0 = rr.uniform(4, W_ - 4); ln = rr.uniform(0.62, 1.0) * (H_ - 6); sl = rr.uniform(0.12, 0.32) * ln
-        n = 10; pts = [(u0 + sl * (t / n) ** 1.6, H_ - 2 - ln * (t / n)) for t in range(n + 1)]
+    if os.path.exists(path) and os.path.getsize(path) > 0 and "--newlashes" not in sys.argv: return path
+    # тонкие отдельные волоски (не «гребёнка»): реже, тоньше, у корня не сливаются в полосу, кончики прозрачнее
+    W_, H_ = 1024, 192; im = Image.new("RGBA", (W_, H_), (30, 22, 18, 0)); d = ImageDraw.Draw(im); rr = random.Random(11)
+    for k in range(115):
+        u0 = rr.uniform(8, W_ - 8); ln = rr.uniform(0.55, 1.0) * (H_ - 10); sl = rr.uniform(0.15, 0.35) * ln
+        n = 14; pts = [(u0 + sl * (t / n) ** 1.7, H_ - 3 - ln * (t / n)) for t in range(n + 1)]
         for t in range(n):
-            wdt = 2.6 * (1.0 - t / n) + 0.6; a = int(255 * (1.0 - 0.55 * (t / n) ** 2))
-            d.line([pts[t], pts[t + 1]], fill=(26, 19, 16, a), width=max(1, int(round(wdt))))
-    im = im.filter(ImageFilter.GaussianBlur(0.6))
+            wdt = 2.4 * (1.0 - t / n) ** 0.8 + 0.7; a = int(235 * (1.0 - 0.7 * (t / n) ** 1.5))
+            d.line([pts[t], pts[t + 1]], fill=(28, 20, 17, a), width=max(1, int(round(wdt))))
+    im = im.filter(ImageFilter.GaussianBlur(0.8))
     os.makedirs(os.path.dirname(path), exist_ok=True); im.save(path); return path
 
 def build_lashes(F, EP, fem):
@@ -233,7 +236,7 @@ def build_lashes(F, EP, fem):
     try: m.blend_method = 'CLIP'; m.alpha_threshold = 0.35
     except Exception: pass
     bm = bmesh.new(); uvl = bm.loops.layers.uv.new(); rows_all = []; closed = []
-    N = 20; L0 = 0.0088 if fem else 0.0065
+    N = 20; L0 = (0.0088 if fem else 0.0065) * float(LASH_K.get(F.pid, 1.0))
     for sd, E in EP.items():
         x0, x1, w = E["x0"], E["x1"], E["w"]
         gap = lambda x: max(0.0, E["zu"](x) - E["zl"](x))
@@ -463,7 +466,7 @@ def make_game(pid, data):
     EP = eye_params(F)
     fo = H.build_face(F, m_face, B, open_holes=True); animate_face(fo, F, EP)
     build_eyes(F, EP, material("eye_white", (0.78, 0.76, 0.74), 0.3), material("eye_bg", (0.62, 0.45, 0.42), 0.6)); build_mouth(F)
-    build_lashes(F, EP, p["fem"])
+    if "--lashes" in sys.argv: build_lashes(F, EP, p["fem"])         # ресницы — по ключу (по умолчанию как раньше)
     H.build_skull(B, m_skin, m_scalp, p["hair"], m_face); H.build_ears(B, m_skin)
     build_neck(B, m_skin); hair_shell(B, p["hair"], m_hair)
     if p.get("beard"): beard_shell(F, p["beard"])

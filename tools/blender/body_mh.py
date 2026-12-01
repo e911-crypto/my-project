@@ -526,6 +526,14 @@ def collar(bm, J, kind, h=0.045):
     for f in made:                                   # нормаль воротника — наружу от оси шеи
         c = f.calc_center_median(); out = Vector((c.x, c.y - J["neck"].y, 0.0))
         if f.normal.dot(out) < 0: f.normal_flip()
+    # развёртка воротника (в метрах: по окружности и по высоте) — без неё касательные для карты нормалей ткани
+    # вырождались, и каждая полоска воротника затенялась по-своему («гофре»)
+    uvl = bm.loops.layers.uv.active
+    if uvl is not None:
+        for f in made:
+            for lp in f.loops:
+                v = lp.vert; a = math.atan2(v.co.x, -(v.co.y - ny))
+                lp[uvl].uv = (a * 0.065, v.co.z)
 rig_index_cache = {}
 
 def hands_bm(body, rig):
