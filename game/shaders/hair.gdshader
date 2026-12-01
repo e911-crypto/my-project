@@ -49,22 +49,25 @@ void vertex() {
 	float dl = length(d); if (dl > 0.14 * w + 0.0001) d *= (0.14 * w) / dl;
 	if (VERTEX.z > 0.02) d.x = mix(d.x, d.x * 0.3, smoothstep(0.02, 0.08, VERTEX.z) * step(0.0, -d.x * sign(VERTEX.x)));
 	vec3 p = VERTEX + d;
-	// пряди не проходят сквозь шею и спину: эллиптическое сечение корпуса за осью груди (ширина 0,165 м, глубина — по профилю),
-	// выше плеч — шея (0,072 м); точка внутри выталкивается на поверхность с запасом на толщину пряди
-	if (bprof.x > 0.0 && w > 0.0) {
+	// пряди не проходят сквозь шею и спину. Сечение корпуса за осью груди — суперэллипс (|x/a|⁴ + |z/b|⁴ = 1: спина
+	// плоская, как у лопаток; ширина 0,165 м, глубина — по профилю обмера), выше плеч — шея (0,072 м). Задняя прядь,
+	// оказавшаяся внутри (в том числе глубже оси груди — при приседе и приземлении), возвращается назад на поверхность
+	// спины с запасом на толщину пряди; передние пряди (у лица) не трогаются.
+	if (bprof.x > 0.0 && w > 0.0 && VERTEX.z < 0.0) {
 		vec3 q = vec3(dot(ci0.xyz, p) + ci0.w, dot(ci1.xyz, p) + ci1.w, dot(ci2.xyz, p) + ci2.w);
-		if (q.y > -0.40 && q.y < 0.44 && q.z < 0.0) {
+		if (q.y > -0.40 && q.y < 0.44) {
 			float bd = q.y < 0.05 ? mix(bprof.x, bprof.y, clamp((q.y + 0.10) / 0.15, 0.0, 1.0))
 				: (q.y < 0.20 ? mix(bprof.y, bprof.z, (q.y - 0.05) / 0.15) : mix(bprof.z, bprof.w, clamp((q.y - 0.20) / 0.15, 0.0, 1.0)));
 			float tn = smoothstep(0.30, 0.40, q.y);
-			float az = mix(bd, 0.072, tn) + 0.010;
-			float ax = mix(0.165, 0.072, tn) + 0.010;
-			vec2 e = vec2(q.x / ax, q.z / az);
-			float r = length(e);
-			if (r < 1.0) {
-				e = e / max(r, 0.0001);
-				q.x = e.x * ax; q.z = e.y * az;
-				p = vec3(dot(co0.xyz, q) + co0.w, dot(co1.xyz, q) + co1.w, dot(co2.xyz, q) + co2.w);
+			float az = mix(bd, 0.072, tn);
+			float ax = mix(0.165, 0.072, tn) + 0.012;
+			float u = abs(q.x) / ax;
+			if (u < 1.0) {
+				float zb = -az * pow(1.0 - u * u * u * u, 0.25) - 0.014;     // поверхность спины (шеи) с запасом 14 мм
+				if (q.z > zb) {
+					q.z = zb;
+					p = vec3(dot(co0.xyz, q) + co0.w, dot(co1.xyz, q) + co1.w, dot(co2.xyz, q) + co2.w);
+				}
 			}
 		}
 	}
