@@ -713,6 +713,7 @@ class Worker extends Node3D:
 		_wr("neck", _e(-0.12)); _wr("head", _e(-0.2))                          # смотрит вверх на ступени
 		var pi2: int = bi["pelvis"]
 		skel.set_bone_pose_position(pi2, skel.get_bone_rest(pi2).origin)
+		_blend_pose(dt, "climb")
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_face_anim(dt)
 	## Сгиб пальцев кисти: 0 — расслаблены (поза покоя), 1 — сжаты в кулак или охватывают поручень. Большой палец противопоставляется.
@@ -832,6 +833,7 @@ class Worker extends Node3D:
 			_wr("neck", _e(-0.04)); _wr("head", _e(-0.05, lerpf(0.0, look, 0.9), 0.0))
 		elif tbl: _wr("neck", _e(0.05)); _wr("head", _e(0.12 - 0.1 * maxf(0.0, sin(t * 1.3)), 0.0, 0.0))
 		else: _wr("neck", _e(0.12 if bus else 0.22)); _wr("head", _e(0.06 if bus else 0.12, sin(t * 0.25) * 0.12, 0.0))   # голова прямо, взгляд на дорогу   # смотрит на дорогу, изредка по сторонам
+		_blend_pose(dt, "sit")
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_face_anim(dt)
 	## Обед за столом, цикл 26 с: три ложки супа (зачерпнуть → ко рту → прожевать), откусить хлеб левой рукой,
@@ -1051,9 +1053,11 @@ class Worker extends Node3D:
 			var ry: Array = clip.root_y
 			pelvis_off = Vector3(0.0, lerpf(float(ry[i0]), float(ry[i1]), u), 0.0)
 			hx = float(g.head_pitch) - 0.02
-			_wr("head", _e(hx * 0.7, 0.0, 0.0))
+			var lkw := _head_look(dt) * 0.7                              # на ходу — короче и меньше
+			_wr("head", _e(hx * 0.7 + lkw.y, lkw.x, 0.0))
 			var pi0: int = bi["pelvis"]
 			skel.set_bone_pose_position(pi0, skel.get_bone_rest(pi0).origin + pelvis_off)
+			_blend_pose(dt, "walk")
 			if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 			_dyn(dt)
 			if carry != null:
@@ -1102,10 +1106,13 @@ class Worker extends Node3D:
 			pelvis_off = Vector3(0.012 * float(g.stance), sin(t) * 0.005, 0.0)
 			hy = sin(t * 0.3) * 0.06
 		_tool(working and not walking)
+		var lk := _head_look(dt)                                         # взгляд на собеседника или наблюдателя
+		hy += lk.x * 0.8; hx += lk.y; chest_y += lk.x * 0.2
 		_wr("pelvis", _e(0.0, pelv_y, 0.0)); _wr("spine", _e(spine_x * 0.5)); _wr("chest", _e(spine_x * 0.5, chest_y, chest_z))
-		_wr("neck", _e(hx * 0.3, hy * 0.3, hz * 0.3)); _wr("head", _e(hx * 0.7, hy * 0.7, hz * 0.7))
+		_wr("neck", _e(hx * 0.3, hy * 0.35, hz * 0.3)); _wr("head", _e(hx * 0.7, hy * 0.65, hz * 0.7))
 		var pi_: int = bi["pelvis"]
 		skel.set_bone_pose_position(pi_, skel.get_bone_rest(pi_).origin + pelvis_off)
+		_blend_pose(dt, "idle")
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_dyn(dt)
 		if carry != null:   # груз держится между ладонями, а не висит в воздухе
@@ -1113,6 +1120,65 @@ class Worker extends Node3D:
 			var hb: Vector3 = skel.global_transform * skel.get_bone_global_pose(bi["hand.R"]).origin
 			carry.global_position = (ha + hb) * 0.5 + Vector3(0, -0.06, 0)
 		_face_anim(dt)
+	## Плавные переходы между позами (стойка ↔ ходьба ↔ посадка, лестница): при смене состояния последняя поза
+	## «перетекает» в новую за 0,28 с (сглаженный переход вместо скачка — упрощённая инерционная смесь, как в игровых движках)
+	const BLEND_DUR := 0.28
+	var _bl_prev: Array = []
+	var _bl_from: Array = []
+	var _bl_pel := Vector3.ZERO; var _bl_pel_from := Vector3.ZERO
+	var _bl_state := ""
+	var _bl_t := 1.0
+	func _blend_pose(dt: float, state: String) -> void:
+		var n := skel.get_bone_count(); var pel: int = bi.get("pelvis", 0)
+		if _bl_prev.size() != n:
+			_bl_prev.resize(n)
+			for i in n: _bl_prev[i] = skel.get_bone_pose_rotation(i)
+			_bl_pel = skel.get_bone_pose_position(pel); _bl_state = state
+			return
+		if state != _bl_state:
+			_bl_state = state; _bl_from = _bl_prev.duplicate(); _bl_pel_from = _bl_pel; _bl_t = 0.0
+		if _bl_t < BLEND_DUR and not _bl_from.is_empty():
+			_bl_t += dt
+			var k := smoothstep(0.0, 1.0, clampf(_bl_t / BLEND_DUR, 0.0, 1.0))
+			for i in n:
+				skel.set_bone_pose_rotation(i, (_bl_from[i] as Quaternion).slerp(skel.get_bone_pose_rotation(i), k))
+			skel.set_bone_pose_position(pel, _bl_pel_from.lerp(skel.get_bone_pose_position(pel), k))
+		for i in n: _bl_prev[i] = skel.get_bone_pose_rotation(i)
+		_bl_pel = skel.get_bone_pose_position(pel)
+	## Взгляд головой (как у прохожих в больших играх): на собеседника рядом или на наблюдателя, если он близко и впереди;
+	## посмотрит 2,5–5 с, отведёт глаза 1,5–3 с. Поворот плавный (пружина), не больше 60° вбок и 25° вверх-вниз.
+	var _lk := Vector2.ZERO; var _lk_v := Vector2.ZERO; var _lk_t := 0.0; var _lk_on := false; var _lk_off := Vector2.ZERO
+	func _head_look(dt: float) -> Vector2:
+		_lk_t -= dt
+		if _lk_t < 0.0:
+			_lk_on = not _lk_on
+			_lk_t = randf_range(2.5, 5.0) if _lk_on else randf_range(1.5, 3.0)
+			_lk_off = Vector2(randf_range(-0.35, 0.35), randf_range(-0.05, 0.12))
+		var goal := Vector2.ZERO
+		var tgt := Vector3.INF
+		if _lk_on and is_inside_tree():
+			var me := G.staff.short(person) if G.get("staff") else ""
+			var talking := int(Staff.talk_until.get(me, 0)) > Time.get_ticks_msec()
+			var best := 9.0
+			for w in get_tree().get_nodes_in_group("workers_all"):
+				if w == self or not (w as Node3D).is_visible_in_tree(): continue
+				var d: float = (w as Node3D).global_position.distance_to(global_position)
+				if d < 3.0 and d < best:
+					var other_talk := int(Staff.talk_until.get(G.staff.short(w.person), 0)) > Time.get_ticks_msec()
+					if talking or other_talk: best = d; tgt = (w as Node3D).global_position + Vector3(0, 1.62, 0)
+			if tgt == Vector3.INF:
+				var cam := get_viewport().get_camera_3d()
+				if cam != null and cam.global_position.distance_to(global_position) < 6.0: tgt = cam.global_position
+		if tgt != Vector3.INF:
+			var l: Vector3 = global_transform.affine_inverse() * tgt
+			var yaw := atan2(l.x, l.z); var pitch := -atan2(l.y - 1.6, Vector2(l.x, l.z).length())
+			if absf(yaw) < 1.7: goal = Vector2(clampf(yaw, -1.05, 1.05), clampf(pitch, -0.42, 0.42))
+		elif not _lk_on: goal = _lk_off * 0.4                          # просто отводит взгляд
+		# плавный поворот: критически демпфированная пружина (~0,25 с)
+		var w0 := 9.0
+		_lk_v += ((goal - _lk) * w0 * w0 - _lk_v * 2.0 * w0) * minf(dt, 0.05)
+		_lk += _lk_v * minf(dt, 0.05)
+		return _lk
 	## Клипы мокапа (JSON из tools/mocap/retarget.py): повороты костей — кватернионы в виде, который принимает _wr
 	static var _mocap := {}
 	var _mc_phase := 0.0
@@ -1521,6 +1587,8 @@ class Worker extends Node3D:
 		if G.fixed_dt > 0.0: dt = G.fixed_dt                    # пошаговая съёмка анимации: ровный шаг
 		if not is_visible_in_tree(): return                      # скрытая фигура (в кабине, в здании) не анимируется
 		if not walking and seat.is_empty() and not climbing and pose_test != "jump": position = on_ground(position)   # стоит — на покрытии, не в нём
+		if _turning:                                                       # плавный поворот к цели ходьбы (~0,3 с на 90°)
+			rotation.y = lerp_angle(rotation.y, _yaw_goal, minf(1.0, dt * 7.0))
 		var cam_ := get_viewport().get_camera_3d()
 		if cam_ != null and global_position.distance_squared_to(cam_.global_position) > 14400.0: return    # дальше 120 м движения конечностей не видны
 		if skel != null: _process_skel(dt); return
@@ -1573,16 +1641,33 @@ class Worker extends Node3D:
 			torso.position.y = 0.95 + sin(t) * 0.005                               # дыхание
 			if head_node != null: head_node.rotation = head_node.rotation.lerp(Vector3(float(g.head_pitch), sin(t * 0.3) * 0.06, float(g.head_roll)), k)
 	## Пешком к точке (1,3 м/с; с тележкой/грузом — 1,0 м/с)
+	## Ходьба к точке: корпус плавно поворачивается к цели (а не разворачивается мгновенно), скорость нарастает и спадает
+	## по трапеции (разгон и торможение ≈0,45 с) — вместе с плавным переходом поз старт и остановка как у живого человека.
+	## Шаг по видимой поверхности: на дороге и площадке ступни на покрытии, а не в нём.
+	var _yaw_goal := 0.0
+	var _turning := false
 	func walk_to(p: Vector3) -> void:
 		var d := Vector2(p.x - position.x, p.z - position.z)
-		if d.length() < 0.2: return
-		rotation.y = atan2(d.x, d.y)
+		var L := d.length()
+		if L < 0.2: return
+		_yaw_goal = atan2(d.x, d.y); _turning = true
 		walking = true
 		var a := position
-		var tw := create_tween()      # шаг по видимой поверхности: на дороге и площадке ступни на покрытии, а не в нём
-		tw.tween_method(func(f: float) -> void: position = on_ground(a.lerp(p, f)), 0.0, 1.0, d.length() / (1.0 if carry else 1.3))
+		var v := 1.0 if carry else 1.3
+		var ta := 0.45                                                     # разгон и торможение, с
+		var T: float
+		if L >= v * ta: T = L / v + ta                                     # трапеция: разгон — равномерно — торможение
+		else: ta = sqrt(L / v * ta); T = 2.0 * ta; v = L / ta              # короткий путь — треугольник скорости
+		var prof := func(t: float) -> float:                               # пройденная доля пути за время t
+			var x: float
+			if t < ta: x = 0.5 * v / ta * t * t
+			elif t < T - ta: x = 0.5 * v * ta + v * (t - ta)
+			else: var r := T - t; x = L - 0.5 * v / ta * r * r
+			return clampf(x / L, 0.0, 1.0)
+		var tw := create_tween()
+		tw.tween_method(func(t: float) -> void: position = on_ground(a.lerp(p, prof.call(t))), 0.0, T, T)
 		await tw.finished
-		walking = false
+		walking = false; _turning = false                                # дальше поворот задаёт вызвавший код (очередь, стул)
 	## Точка (в координатах родителя) поднята на покрытие дороги/площадки, если стоит на уровне рельефа;
 	## на этаже, крыльце, ступени, в кабине (выше рельефа на 0,2 м и более) высота не меняется
 	func on_ground(p: Vector3) -> Vector3:
