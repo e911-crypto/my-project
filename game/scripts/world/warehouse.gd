@@ -1236,6 +1236,7 @@ class Worker extends Node3D:
 			skel.set_bone_pose_position(pi5, skel.get_bone_rest(pi5).origin + po)
 			_tool(false)
 			_blend_pose(dt, "idle"); _tr_feet(); _turn_steps(dt); _foot_ik(dt, false); _breath(dt)
+			if pose_test == "hug": _hug_pose()
 			if G.world != null and G.world.args.has("postdbg"): _post_dbg("стойка")
 			if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 			_dyn(dt)
@@ -1290,6 +1291,7 @@ class Worker extends Node3D:
 		var pi_: int = bi["pelvis"]
 		skel.set_bone_pose_position(pi_, skel.get_bone_rest(pi_).origin + pelvis_off)
 		_blend_pose(dt, "idle"); _tr_feet(); _turn_steps(dt); _foot_ik(dt, false); _breath(dt)
+		if pose_test == "hug": _hug_pose()
 		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
 		_dyn(dt)
 		if carry != null:   # груз держится между ладонями, а не висит в воздухе
@@ -1530,6 +1532,22 @@ class Worker extends Node3D:
 		if _pd_t >= 90.0:
 			print("ОСАНКА ", tag, " ", G.staff.short(person), " таз→шея %.1f°, таз→голова %.1f°, грудь→шея %.1f°" % [_pd_acc.x / _pd_t, _pd_acc.y / _pd_t, _pd_acc.z / _pd_t])
 			_pd_acc = Vector3.ZERO; _pd_t = 0.0
+	## Дружеское объятие за плечи (отладочная поза --lineuppose=hug, двое рядом): кисть внутренней руки лежит на дальнем
+	## плече соседки («shoulder») или на её лопатке за спиной («back»); корпус и голова чуть повёрнуты и наклонены к ней
+	var hug_partner = null; var hug_side := ""; var hug_kind := "shoulder"
+	func _hug_pose() -> void:
+		if hug_partner == null or not is_instance_valid(hug_partner) or hug_partner.skel == null or hug_side == "": return
+		var sd := hug_side; var sg := 1.0 if sd == "L" else -1.0
+		var ps: Skeleton3D = hug_partner.skel; var pb: Dictionary = hug_partner.bi
+		var sh_w: Vector3 = ps.global_transform * ps.get_bone_global_pose(pb["upperarm." + sd]).origin   # дальнее плечо соседки
+		var ch_w: Vector3 = ps.global_transform * ps.get_bone_global_pose(pb["chest"]).origin
+		var fwd_p: Vector3 = (hug_partner.global_transform.basis.z * Vector3(1, 0, 1)).normalized()
+		var tgt_w: Vector3 = sh_w + Vector3(0, 0.045, 0) - fwd_p * 0.015 if hug_kind == "shoulder" else sh_w.lerp(ch_w, 0.3) + Vector3(0, -0.10, 0) - fwd_p * 0.09
+		var tgt: Vector3 = skel.global_transform.affine_inverse() * tgt_w
+		_ik2("upperarm." + sd, "forearm." + sd, "hand." + sd, tgt, Vector3(sg * 0.35, -0.55 if hug_kind == "shoulder" else -0.9, -1.0))
+		_wr("hand." + sd, _e(0.25, 0.0, sg * 0.35)); _fingers_to(sd, 0.45, 1.0)
+		_add_rot("chest", _e(0.0, sg * 0.10, -sg * 0.05))
+		_add_rot("head", _e(0.03, sg * 0.18, -sg * 0.12))
 	## Жесты при разговоре (как у живых собеседников, а не один повторяющийся взмах): говорящий меняет жест каждые
 	## 1,6–3,4 с — акцент кистью в такт слогам, обе руки перед собой, раскрытые ладони, указание, пожатие плечами,
 	## рука на поясе; переход между жестами плавный (0,45 с). Слушающий стоит в своей манере (руки скрещены, рука на
@@ -1586,7 +1604,7 @@ class Worker extends Node3D:
 	var _fid := ""; var _fid_t := randf_range(6.0, 25.0); var _fid_u := 0.0; var _fid_dur := 0.0
 	var _g_look := Vector2.ZERO
 	func _fidget(dt: float, busy: bool) -> String:
-		if busy or walking or working or carry != null:
+		if busy or walking or working or carry != null or pose_test != "":
 			_fid = ""; _fid_t = maxf(_fid_t, 4.0); return ""
 		if _fid != "":
 			_fid_u += dt

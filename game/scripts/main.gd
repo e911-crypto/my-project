@@ -245,6 +245,7 @@ func _ready() -> void:
 		var lx := float(lp[0]); var lz := float(lp[1]); var li := 0
 		var want := ["Еркабаев", "Опперман", "Рассказов", "Вохтомин", "Досбергенов", "Колодин", "Томчук", "Петров", "Казаев", "Романько", "Жахина", "Иванова"]
 		if args.has("lineupnames"): want = str(args.lineupnames).split(",")   # --lineupnames=Еркабаев,Жахина — только эти сотрудники
+		var lineup_ws: Array = []
 		for nm in want:
 			for pp in G.staff.people:
 				if str(pp.name).begins_with(nm):
@@ -257,9 +258,16 @@ func _ready() -> void:
 					if lw.pose_test == "gestzero": lw.pose_test = "gest:zero"
 					if lw.pose_test == "fidgets": lw.pose_test = "gest:" + ["rub", "blow", "watch", "hug", "clasp", "rest"][li % 6]
 					if args.has("jumpt"): lw.set_meta("jump_t", float(args.jumpt))   # отладка: фаза прыжка
+					lineup_ws.append(lw)
 					if args.has("nolabels"):   # снимок без табличек с именем
 						for lb in lw.find_children("*", "Label3D", true, false): lb.visible = false
 					li += 1; break
+		if str(args.get("lineuppose", "")) == "hug" and lineup_ws.size() >= 2:   # двое рядом, обнимают друг друга за плечи
+			var ha = lineup_ws[0]; var hb = lineup_ws[1]
+			var th: float = ha.rotation.y; var left := Vector3(cos(th), 0.0, -sin(th))
+			var bp: Vector3 = ha.position + left * 0.40; hb.position = Vector3(bp.x, ground_at(bp.x, bp.z), bp.z); hb.rotation.y = th
+			ha.hug_partner = hb; ha.hug_side = "L"; ha.hug_kind = "shoulder"
+			hb.hug_partner = ha; hb.hug_side = "R"; hb.hug_kind = "back"
 	if args.has("lineup") and not args.has("lineupnames"):
 		var lp2: PackedStringArray = str(args.lineup).split(",")
 		var cw := Warehouse.Worker.new(accountant.person, Color(0.12, 0.12, 0.16), Color(0.12, 0.12, 0.16)); add_child(cw)
