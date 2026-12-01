@@ -10,6 +10,8 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float use_normal = 1.0;
 uniform float rough = 0.86;
+uniform vec4 tint = vec4(0.0);           // однотонный верх: цвет сотрудника (a — сила), рисунок ткани по яркости текстуры
+uniform float tint_ref = 0.3;            // средняя яркость исходного цвета верха
 instance uniform vec3 sway = vec3(0.0);
 instance uniform float wind_k = 1.0;
 instance uniform float phase = 0.0;
@@ -58,6 +60,10 @@ void vertex() {
 
 void fragment() {
 	vec3 c = texture(albedo_tex, UV).rgb;
+	if (tint.a > 0.0) {
+		float l = dot(c, vec3(0.299, 0.587, 0.114));
+		c = mix(c, tint.rgb * clamp(l / tint_ref, 0.45, 1.5), tint.a);
+	}
 	ALBEDO = c * (1.0 - crease * 0.12);
 	ROUGHNESS = rough;                     // хлопок и деним — матовые
 	SPECULAR = 0.24;

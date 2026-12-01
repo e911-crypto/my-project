@@ -24,6 +24,7 @@ OUTFITS = {
 LOGOS = {"female_casualsuit01": [((1455, 315, 1790, 640), (-360, 0))],
          "male_casualsuit06": [((905, 240, 1280, 415), (0, 175)), ((400, 235, 605, 340), (0, 120))]}
 TMP = os.environ.get("CASUAL_TMP", "/tmp")
+PLAIN_TOP = {"female_casualsuit01", "male_casualsuit06"}     # однотонный верх — в игре цвет по сотруднику (материал c_<вещь>_top)
 
 def read_mhclo(path):
     sc = {}; refs = []; dtok = []; mode = None; obj = None
@@ -222,12 +223,25 @@ def build(sex, outfit, items, src, preview=False):
         h, t, par = rig.bones[nm]; bb = ao.data.bones[nm]; rig.bones[nm] = (bb.head_local.copy(), bb.tail_local.copy(), par)
     # сборка в одну сетку: кожа + вещи
     M = B.Mesh("body", rig)
+    gi_ = {b: i for i, b in enumerate(rig.order)}
+    LEGB = [gi_[b] for b in ("thigh.L", "thigh.R", "shin.L", "shin.R", "foot.L", "foot.R")]
     for o, mname in [(body, "m_skin")] + objs:
         n0 = len(M.bm.faces); M.bm.from_mesh(o.data); M.bm.faces.ensure_lookup_table()
-        for i in range(n0, len(M.bm.faces)): M.bm.faces[i].material_index = B.mi(mname)
+        top = None
+        if mname.startswith("c_") and not mname.startswith("c_shoes") and mname[2:] in PLAIN_TOP:
+            top = mname + "_top"
+            if top not in B.MATS:
+                mt2 = B.MATERIALS[mname].copy(); mt2.name = top                # та же текстура, своё имя — игра узнаёт верх
+                B.MATS.append(top); B.MATERIALS[top] = mt2
+        dl_ = M.bm.verts.layers.deform.verify()
+        for i in range(n0, len(M.bm.faces)):
+            f = M.bm.faces[i]; f.material_index = B.mi(mname)
+            if top is not None:                       # верх (футболка): выше пояса и не на ногах
+                lw_ = sum(sum(v[dl_].get(k, 0.0) for k in LEGB) for v in f.verts) / len(f.verts)
+                if lw_ < 0.3 and f.calc_center_median().z > J["l-upper-leg"].z + 0.02: f.material_index = B.mi(top)
     M.dl = M.bm.verts.layers.deform.verify(); M.uvl = M.bm.loops.layers.uv.verify()
     for o in [body, tights] + [o for o, _ in objs]: bpy.data.objects.remove(o)
-    _fit_fixes(M, J, fem, [m for _, m in objs])
+    _fit_fixes(M, J, fem, [m for _, m in objs] + [m + "_top" for _, m in objs if m + "_top" in B.MATS])
     BM.nails(M, rig, J, fem)
     BM.mh_cloth_weights(M, rig, J, fem)
     cl = M.bm.loops.layers.color.get("Col")

@@ -299,11 +299,12 @@ class Worker extends Node3D:
 	const CLOTH_SH := preload("res://shaders/cloth.gdshader")
 	const ITEM_SH := preload("res://shaders/cloth_item.gdshader")         # повседневная одежда (текстуры вещей)
 	static var _item_cache := {}
-	static func _item_mat(tex: Texture2D, ntex: Texture2D) -> ShaderMaterial:
-		var key := "%s_%s" % [tex.get_rid() if tex else 0, ntex.get_rid() if ntex else 0]
+	static func _item_mat(tex: Texture2D, ntex: Texture2D, tint := Color(0, 0, 0, 0), tint_ref := 0.3) -> ShaderMaterial:
+		var key := "%s_%s_%s" % [tex.get_rid() if tex else 0, ntex.get_rid() if ntex else 0, tint.to_html()]
 		if _item_cache.has(key): return _item_cache[key]
 		var sm := ShaderMaterial.new(); sm.shader = ITEM_SH
 		sm.set_shader_parameter("albedo_tex", tex)
+		if tint.a > 0.0: sm.set_shader_parameter("tint", tint); sm.set_shader_parameter("tint_ref", tint_ref)
 		if ntex: sm.set_shader_parameter("normal_tex", ntex)
 		else: sm.set_shader_parameter("use_normal", 0.0)
 		_item_cache[key] = sm
@@ -541,7 +542,12 @@ class Worker extends Node3D:
 						var ms: StandardMaterial3D = sm0.duplicate(); ms.roughness = 0.62; ms.metallic = 0.0; ms.vertex_color_use_as_albedo = false
 						mi.set_surface_override_material(sidx, ms)
 					else:
-						mi.set_surface_override_material(sidx, _item_mat(sm0.albedo_texture, sm0.normal_texture))
+						var tint := Color(0, 0, 0, 0); var tref := 0.3
+						if nm.ends_with("_top"):                          # однотонный верх — в цвет из описания сотрудника или из палитры
+							var pal := [Color(0.08, 0.08, 0.09), Color(0.35, 0.16, 0.2), Color(0.2, 0.3, 0.45), Color(0.55, 0.55, 0.52), Color(0.25, 0.33, 0.22), Color(0.6, 0.45, 0.32), Color(0.85, 0.84, 0.8)]
+							var cc: Color = p.get("casual", pal[abs(hash(str(p.get("name", "")) + "top")) % pal.size()])
+							tint = Color(cc.r, cc.g, cc.b, 0.92); tref = 0.78 if nm.contains("male_casualsuit06") and not nm.contains("female") else 0.3
+						mi.set_surface_override_material(sidx, _item_mat(sm0.albedo_texture, sm0.normal_texture, tint, tref))
 						if not mi.has_meta("lod"):
 							cloth_mi = mi
 							if not fem: mi.set_instance_shader_parameter("wind_k", 1.6)
