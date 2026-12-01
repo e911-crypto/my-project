@@ -382,11 +382,13 @@ class Worker extends Node3D:
 		var vel := (gp - _p_prev) / dt; var acc := (vel - _v_prev) / dt
 		_p_prev = gp; _v_prev = _v_prev.lerp(vel, minf(1.0, dt * 12.0))
 		acc = acc.limit_length(25.0)
-		# ткань: подол и брючины отстают при разгоне/остановке (пружина ~2,2 Гц, демпфирование 0,35)
+		# ткань: подол и брючины отстают при разгоне/остановке (пружина ~2,2 Гц, демпфирование 0,35); у мужчин — свободнее
+		# и заметнее (1,9 Гц, демпфирование 0,28, отклик ×1,7, ход до 7 см)
 		if cloth_mi != null:
-			var w0 := TAU * 2.2
-			_cl_vel += (-_cl_off * w0 * w0 - _cl_vel * 2.0 * 0.35 * w0 - acc * 0.9) * dt
-			_cl_off = (_cl_off + _cl_vel * dt).limit_length(0.045)
+			var male_c: bool = not bool(person.get("female", false))
+			var w0 := TAU * (1.9 if male_c else 2.2)
+			_cl_vel += (-_cl_off * w0 * w0 - _cl_vel * 2.0 * (0.28 if male_c else 0.35) * w0 - acc * (1.55 if male_c else 0.9)) * dt
+			_cl_off = (_cl_off + _cl_vel * dt).limit_length(0.07 if male_c else 0.045)
 			if near:
 				cloth_mi.set_instance_shader_parameter("sway", global_transform.basis.inverse() * _cl_off)
 				cloth_mi.set_instance_shader_parameter("bend", _bends())
@@ -529,7 +531,9 @@ class Worker extends Node3D:
 					"m_lace": helmet_mats.append(m)      # ремешок каски (и шнурки) — в помещении скрывается вместе с каской
 				if nm in ["m_main", "m_zone", "m_yoke", "m_reflect"] and mi.mesh.get_blend_shape_count() >= 0:
 					mi.set_surface_override_material(sidx, _cloth_mat(m.albedo_color, nm == "m_reflect"))
-					if not mi.has_meta("lod"): cloth_mi = mi
+					if not mi.has_meta("lod"):
+						cloth_mi = mi
+						if not p.get("female", false): mi.set_instance_shader_parameter("wind_k", 1.6)   # мужская спецодежда сильнее отзывается на ветер
 					continue
 				mi.set_surface_override_material(sidx, m)
 		gait = Staff.pose(p)
@@ -896,6 +900,7 @@ class Worker extends Node3D:
 		return Vector2(-((Lt + Ls) - (Lt * cos(th) + Ls * cos(sa))) + Lf * sin(maxf(0.0, float(q[2]))), Lt * sin(-th) - Ls * sin(sa))
 	func _pose_jump(dt: float) -> void:
 		_jt = fmod(_jt + dt, 1.6)
+		if has_meta("jump_t"): _jt = float(get_meta("jump_t"))           # отладка: фаза прыжка заморожена (--jumpt=0.3 — присед)
 		if _jbase == INF: _jbase = on_ground(position).y                  # на покрытии площадки, а не на рельефе под ним
 		var u := _jt
 		var q := _jump_key(u)
