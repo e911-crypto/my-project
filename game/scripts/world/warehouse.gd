@@ -463,6 +463,32 @@ class Worker extends Node3D:
 			var xl: float = sb.x.length()
 			var vis: Vector3 = sb.x * (lim * tanh(xl / lim) / xl) if xl > 1e-6 else Vector3.ZERO
 			skel.set_bone_pose_position(sb.i, sb.rest + vis)
+	## Шея модели головы по фото уходила глубоко в куртку (до 25 см ниже зрачков): на приседе голова наклоняется относительно
+	## груди, и низ шеи выходил наружу сквозь куртку под воротником. Треугольники целиком ниже y_cut (оси головы) убираются:
+	## стык остаётся внутри стоячего воротника, в повседневной одежде его закрывает шея самого тела.
+	static var _neck_cache := {}
+	static func _trim_neck(hd: Node3D, y_cut: float) -> void:
+		for nk: MeshInstance3D in hd.find_children("neck*", "MeshInstance3D", true, false):
+			if nk.mesh == null or nk.mesh.get_blend_shape_count() > 0: continue
+			var key := "%s|%s" % [nk.mesh.get_rid(), y_cut]
+			if _neck_cache.has(key): nk.mesh = _neck_cache[key]; continue
+			var xf := Transform3D.IDENTITY; var n: Node = nk
+			while n != null and n != hd:
+				if n is Node3D: xf = (n as Node3D).transform * xf
+				n = n.get_parent()
+			var am := ArrayMesh.new()
+			for si in nk.mesh.get_surface_count():
+				var arr: Array = nk.mesh.surface_get_arrays(si)
+				var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var ii = arr[Mesh.ARRAY_INDEX]
+				if ii == null or (ii as PackedInt32Array).is_empty(): am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); am.surface_set_material(si, nk.mesh.surface_get_material(si)); continue
+				var src: PackedInt32Array = ii; var out := PackedInt32Array()
+				for t in range(0, src.size(), 3):
+					var ym := maxf((xf * vv[src[t]]).y, maxf((xf * vv[src[t + 1]]).y, (xf * vv[src[t + 2]]).y))
+					if ym > y_cut: out.append(src[t]); out.append(src[t + 1]); out.append(src[t + 2])
+				arr[Mesh.ARRAY_INDEX] = out
+				am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+				am.surface_set_material(si, nk.mesh.surface_get_material(si))
+			_neck_cache[key] = am; nk.mesh = am
 	## Сгиб в тазобедренном суставе вперёд (0 — стоя, 1 — бедро ≈ 60° вперёд и больше): по отклонению оси бедра к лицу
 	func _hip_flex(sd: String) -> float:
 		var k: int = bi.get("thigh." + sd, -1)
@@ -564,6 +590,7 @@ class Worker extends Node3D:
 						m.roughness = 0.28; m.metallic_specular = 0.5; m.clearcoat_enabled = true; m.clearcoat = 0.6; m.clearcoat_roughness = 0.2   # глянцевый ударопрочный пластик
 						helmet_mats.append(m)
 						if not helmet_on: m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
+						else: helmet_shown = true
 					"m_lace": helmet_mats.append(m)      # ремешок каски (и шнурки) — в помещении скрывается вместе с каской
 				if nm in ["m_main", "m_zone", "m_yoke", "m_reflect"] and mi.mesh.get_blend_shape_count() >= 0:
 					mi.set_surface_override_material(sidx, _cloth_mat(m.albedo_color, nm == "m_reflect"))
@@ -577,6 +604,7 @@ class Worker extends Node3D:
 		if head_scene != null:
 			var hd: Node3D = head_scene.instantiate(); skel.add_child(hd); head_node = hd
 			for nk: MeshInstance3D in hd.find_children("neck*", "MeshInstance3D", true, false): nk.scale = Vector3(0.8, 1.0, 0.8)   # шея под воротником, сзади не выступает
+			_trim_neck(hd, -0.15)
 			var npc_hair: bool = Staff.head_id(p).begins_with("npc_") and (p.get("hair", Color(0.15, 0.1, 0.07)) as Color) != Color(0.15, 0.1, 0.07)
 			for hm_: MeshInstance3D in hd.find_children("*", "MeshInstance3D", true, false):    # кожа лица: анизотропная фильтрация — чёткая текстура под острым углом и вблизи
 				hm_.visibility_range_end = 90.0; hm_.visibility_range_end_margin = 10.0      # дальше 90 м голова занимает несколько точек экрана — не рисуется (каска остаётся на теле)
@@ -1141,7 +1169,36 @@ class Worker extends Node3D:
 				(hm as MeshInstance3D).visibility_range_end = 60.0
 			head_node.add_child(hc); haircut = hc
 		haircut.visible = show
+		_haircut_helmet(helmet_shown)
+	## Под каской — только волосы ниже её края (виски, затылок): треугольники стрижки выше края каски убираются, иначе
+	## пряди чёлки проходили сквозь купол тёмной дугой. Без каски (в помещении) — стрижка целиком.
+	var helmet_shown := false
+	var _hc_full := {}
+	func _haircut_helmet(on: bool) -> void:
+		if haircut == null: return
+		for hm in haircut.find_children("*", "MeshInstance3D", true, false):
+			var mi3 := hm as MeshInstance3D
+			if not _hc_full.has(mi3): _hc_full[mi3] = mi3.mesh
+			if not on: mi3.mesh = _hc_full[mi3]; continue
+			var xf := Transform3D.IDENTITY; var n: Node = mi3
+			while n != null and n != head_node:
+				if n is Node3D: xf = (n as Node3D).transform * xf
+				n = n.get_parent()
+			var full: Mesh = _hc_full[mi3]; var am := ArrayMesh.new()
+			for si in full.get_surface_count():
+				var arr: Array = full.surface_get_arrays(si)
+				var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var src: PackedInt32Array = arr[Mesh.ARRAY_INDEX]; var out := PackedInt32Array()
+				for t in range(0, src.size(), 3):
+					var a := xf * vv[src[t]]; var b := xf * vv[src[t + 1]]; var c := xf * vv[src[t + 2]]
+					# край каски в осях головы (каска наклонена назад на 6°): спереди ≈ +3,5 см над линией зрачков, сзади ≈ +0,9 см
+					var rim := 0.022 + 0.013 * clampf((a.z + b.z + c.z) / 3.0 / 0.12, -1.0, 1.0)
+					if maxf(a.y, maxf(b.y, c.y)) < rim + 0.006: out.append(src[t]); out.append(src[t + 1]); out.append(src[t + 2])
+				arr[Mesh.ARRAY_INDEX] = out
+				am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+				am.surface_set_material(si, full.surface_get_material(si))
+			mi3.mesh = am
 	func indoor() -> void:
+		helmet_shown = false
 		for m in helmet_mats:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.0
 		if cloth_mi != null: cloth_mi.set_instance_shader_parameter("wind_k", 0.0)      # в помещении ветра нет
