@@ -496,10 +496,10 @@ class Worker extends Node3D:
 			# каре — 1,5 Гц; предел — только длина пряди (кончик не уходит дальше, чем позволяет прядь)
 			var lk := clampf((_hair_len - 0.2) / 0.6, 0.0, 1.0)
 			var w1 := TAU * lerpf(1.5, 0.9, lk); var zt := lerpf(0.2, 0.13, lk)
-			var lim := _hair_len * 0.75
+			var lim := _hair_len * 0.375                  # вдвое меньше «максимума» (по просьбе заказчика)
 			var nsub := maxi(1, ceili(dt / 0.008)); var hdt := dt / float(nsub)
 			for _k in nsub:
-				_hr_vel += (-_hr_off * w1 * w1 - _hr_vel * 2.0 * zt * w1 - _hr_acc * 3.2) * hdt
+				_hr_vel += (-_hr_off * w1 * w1 - _hr_vel * 2.0 * zt * w1 - _hr_acc * 1.6) * hdt
 				_hr_off += _hr_vel * hdt
 				if _hr_off.length() > lim: _hr_off = _hr_off.limit_length(lim); _hr_vel *= 0.85
 			var ol := _hr_off.length()

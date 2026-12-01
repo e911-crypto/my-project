@@ -60,11 +60,12 @@ void vertex() {
 	float L = max(0.06, tt * hair_len);
 	vec3 outw = normalize(vec3(VERTEX.x, 0.0, VERTEX.z + 0.02) + vec3(0.0001));
 	float up = d.y;
-	d.y = up > 0.0 ? up * 0.8 : up * 0.6;                // в полёте пряди взлетают, при приземлении — хлещут вниз
+	// в полёте пряди взлетают; вниз висящая прядь не тянется (она и так натянута) — при приземлении не удлиняется
+	d.y = up > 0.0 ? up * 0.8 : max(up * 0.15, -0.02);
 	d += outw * max(up, 0.0) * 0.8;
 	d.y += dot(d.xz, d.xz) / (2.0 * L);
 	d *= amp;
-	float dl = length(d); float dmax = 0.8 * hair_len * amp * w + 0.0001;   // предел — длина пряди (по дуге)
+	float dl = length(d); float dmax = 0.4 * hair_len * amp * w + 0.0001;   // предел размаха — вдвое меньше «максимума»
 	if (dl > dmax) d *= dmax / dl;
 	if (VERTEX.z > 0.02) d.x = mix(d.x, d.x * 0.3, smoothstep(0.02, 0.08, VERTEX.z) * step(0.0, -d.x * sign(VERTEX.x)));
 	vec3 p = VERTEX + d;
