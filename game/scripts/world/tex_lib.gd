@@ -26,6 +26,39 @@ const LIB := {
 	"granite": ["granite_tile", 1.2, Color(1, 1, 1), 0.0],              # керамогранит (вход АБК, раздача)
 }
 static var _cache := {}
+## Фасады зданий (материалы «bld_<ключ>» из Blender): цвет окраски из модели сохраняется, добавляется фото-рельеф
+## (профлист, гофра кровли, бетон) и шероховатость в реальном масштабе. [набор, плитка (м), сила рельефа, доля фотоцвета]
+const EXT := {
+	"panel_white": ["box_profile_metal_sheet", 1.0, 0.45, 0.0], "panel_blue": ["box_profile_metal_sheet", 1.0, 0.45, 0.0],
+	"panel_grey": ["box_profile_metal_sheet", 1.0, 0.45, 0.0], "panel_beige": ["box_profile_metal_sheet", 1.0, 0.45, 0.0],
+	"blue": ["box_profile_metal_sheet", 1.0, 0.5, 0.0],
+	"roof": ["corrugated_iron_02", 1.4, 0.8, 0.0], "roof_grey": ["corrugated_iron_02", 1.4, 0.8, 0.0],
+	"concrete": ["concrete_wall_003", 2.5, 1.0, 0.7], "concrete_light": ["concrete_wall_003", 2.5, 1.0, 0.55],
+	"steel_dark": ["rusty_painted_metal", 1.5, 0.5, 0.25],
+}
+static var _ext_cache := {}
+static func ext_mat(src: BaseMaterial3D, key: String) -> Material:
+	if not EXT.has(key) or src == null: return null
+	var ck := "%s|%s" % [key, src.get_instance_id()]
+	if _ext_cache.has(ck): return _ext_cache[ck]
+	var e: Array = EXT[key]
+	var dir := "res://assets/textures/%s/" % e[0]
+	var m: StandardMaterial3D = (src as StandardMaterial3D).duplicate() if src is StandardMaterial3D else StandardMaterial3D.new()
+	if ResourceLoader.exists(dir + "nor.jpg"):
+		m.normal_enabled = true; m.normal_texture = load(dir + "nor.jpg"); m.normal_scale = float(e[2])
+	if ResourceLoader.exists(dir + "arm.jpg"):                  # шероховатость фото (канал G), с запасом матовости
+		m.roughness_texture = load(dir + "arm.jpg"); m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		m.roughness = clampf(m.roughness * 1.2, 0.35, 1.0)
+		m.ao_enabled = true; m.ao_texture = m.roughness_texture; m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED; m.ao_light_affect = 0.4
+	if float(e[3]) > 0.0 and ResourceLoader.exists(dir + "diff.jpg"):   # бетон — фотоцвет поверх окраски модели
+		m.albedo_texture = load(dir + "diff.jpg")
+		var c := m.albedo_color; var k := float(e[3])
+		m.albedo_color = Color(lerpf(c.r, 1.6 * c.r + 0.2, k), lerpf(c.g, 1.6 * c.g + 0.2, k), lerpf(c.b, 1.6 * c.b + 0.2, k))
+	m.uv1_triplanar = true; m.uv1_world_triplanar = true; m.uv1_triplanar_sharpness = 6.0
+	m.uv1_scale = Vector3.ONE / float(e[1])
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_ext_cache[ck] = m
+	return m
 
 static func mat(key: String) -> StandardMaterial3D:
 	if _cache.has(key): return _cache[key]
@@ -72,6 +105,11 @@ static func apply(mi: MeshInstance3D) -> int:
 		var sm: Material = mi.mesh.surface_get_material(i)
 		if sm == null: continue
 		var nm := str(sm.resource_name)
+		if nm.begins_with("bld_"):                         # фасад: окраска модели + фото-рельеф
+			var ek := nm.substr(4); if ek.find(".") > 0: ek = ek.substr(0, ek.find("."))
+			var em := ext_mat(sm as BaseMaterial3D, ek)
+			if em != null: mi.set_surface_override_material(i, em); n += 1
+			continue
 		if not nm.begins_with("int_"): continue
 		var key := nm.substr(4)
 		var dot := key.find(".")
