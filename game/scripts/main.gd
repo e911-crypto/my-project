@@ -173,6 +173,8 @@ func _ready() -> void:
 	rig = CameraRig.new(); rig.name = "Camera"; rig.terrain = terrain; add_child(rig)
 	if args.has("hour"): G.start_hour = int(args.hour)
 	if args.has("day"): G.start_day = int(args.day)
+	if args.has("month"):   # отладка: месяц старта (1–12) — сезонные снимки: снег по месяцу, цвет степи, высота солнца
+		G.start_month = clampi(int(args.month) - 1, 0, 11); env_ctrl.snow_cover = EnvironmentCtrl.snow_for_month(G.start_month)
 	if args.has("cam"):
 		var c: PackedStringArray = args.cam.split(",")
 		var ty := float(c[1]) if float(c[1]) > -900.0 else terrain.height_at(float(c[0]), float(c[2])) + 2.0   # -999 = по рельефу

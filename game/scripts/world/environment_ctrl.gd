@@ -16,6 +16,23 @@ var sky_mat: ShaderMaterial          # небо с облаками (shaders/sky
 var cloud_off := Vector2.ZERO
 var precip: GPUParticles3D
 var _snow_applied := -1.0
+## Цвет степи по дню года (Центральная Азия): март — бурая после снега, апрель–май — зелень, июнь — желтеет, июль–август —
+## выгоревшая солома, сентябрь–октябрь — рыже-золотистая, ноябрь–февраль — сухая бурая под снегом
+const VEG := [[0, Color(0.5, 0.44, 0.33), 0.25], [70, Color(0.48, 0.43, 0.32), 0.3], [100, Color(0.34, 0.45, 0.2), 0.7], [140, Color(0.38, 0.5, 0.2), 0.8],
+	[170, Color(0.56, 0.54, 0.3), 0.65], [210, Color(0.68, 0.6, 0.38), 0.6], [250, Color(0.66, 0.52, 0.32), 0.6], [290, Color(0.6, 0.45, 0.3), 0.55],
+	[320, Color(0.52, 0.44, 0.33), 0.35], [366, Color(0.5, 0.44, 0.33), 0.25]]
+func _veg(doy: float) -> void:
+	var M = G.world.terrain.material if G.world != null and G.world.terrain != null else null
+	if M == null: return
+	for i in VEG.size() - 1:
+		if doy <= float(VEG[i + 1][0]):
+			var t := (doy - float(VEG[i][0])) / (float(VEG[i + 1][0]) - float(VEG[i][0]))
+			M.set_shader_parameter("veg_color", (VEG[i][1] as Color).lerp(VEG[i + 1][1], t))
+			M.set_shader_parameter("veg_k", lerpf(float(VEG[i][2]), float(VEG[i + 1][2]), t))
+			return
+## Снежный покров при старте игры — по месяцу (декабрь — 0,45, середина зимы больше, весной остатки, летом нет)
+static func snow_for_month(m: int) -> float:
+	return [0.6, 0.55, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.15, 0.45][clampi(m, 0, 11)]
 
 func _ready() -> void:
 	env = Environment.new()
@@ -92,6 +109,7 @@ func pick_weather() -> String:
 var _wt := 0.0
 var wind_now := Vector3.ZERO   # ветер с порывами в этот момент (флаги, ткань, волосы)
 var anim_t := 0.0
+var _veg_day := -1
 func _process(dt: float) -> void:
 	if G.fixed_dt > 0.0: dt = G.fixed_dt
 	anim_t += dt; RenderingServer.global_shader_parameter_set("anim_time", anim_t)
@@ -106,6 +124,7 @@ func _process(dt: float) -> void:
 	temp = base_t + sin((h - 9.0) / 24.0 * TAU) * 5.0
 	# положение Солнца для широты ~45° с.ш.: склонение по дню года, часовой угол по местному времени
 	var doy := float([0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][d.month] + d.day)
+	if int(doy) != _veg_day: _veg_day = int(doy); _veg(doy)
 	var decl := deg_to_rad(-23.44) * cos(TAU / 365.0 * (doy + 10.0))
 	var lat := deg_to_rad(45.0)
 	var ha := deg_to_rad((h - 12.5) * 15.0)

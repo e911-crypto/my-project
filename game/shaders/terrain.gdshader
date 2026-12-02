@@ -19,6 +19,11 @@ uniform sampler2D snow_n : hint_normal, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D snow_arm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tex_grain : filter_linear_mipmap, repeat_enable;     // процедурный шум для смешивания слоёв
 uniform float snow = 0.0;
+// степь по сезону (только природный грунт — альфа вершины 1): весной молодая зелень, летом выгоревшая солома,
+// осенью рыже-золотистая трава; травостой пятнами — по крупному и мелкому шуму, на откосах реже
+uniform vec3 veg_color : source_color = vec3(0.55, 0.5, 0.33);
+uniform float veg_k = 0.0;
+uniform sampler2D track_map : filter_linear, hint_default_black;   // следы техники: накатка 0..1 (мир −1000…1000 м)
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -87,6 +92,13 @@ void fragment() {
 		ga = mix(ca, ra, blk); gn = mix(cn, rn, blk);
 	}
 	col *= 0.9 + big * 0.2;
+	if (veg_k > 0.0 && COLOR.a > 0.95) {
+		float tuft = texture(tex_grain, wpos.xz * 0.35).r;                                   // кочки травы (≈ 3 м)
+		float cover = smoothstep(0.25, 0.7, mid * 0.6 + big * 0.5 + tuft * 0.25) * (1.0 - smoothstep(0.15, 0.35, slope));
+		float gl = dot(gd.rgb, vec3(0.33)) / 0.4;
+		vec3 veg = veg_color * (0.7 + 0.5 * gl) * (0.85 + 0.3 * tuft);
+		col = mix(col, veg, veg_k * cover);
+	}
 	vec3 macro = COLOR.rgb * mix(0.96, 1.0, rk) * (v_dump > 0.5 ? 0.58 : 1.0);   // отвал: альбедо вскрыши ≈ 0,25
 	col = mix(col, macro * (0.9 + mid * 0.2), far * 0.55);
 	float rough = mix(ga.g, ra.g, rk);
@@ -107,6 +119,12 @@ void fragment() {
 	float drift = texture(tex_grain, wpos.xz * 0.008 + vec2(0.13, 0.41)).r;
 	float snk = smoothstep(0.25 - 0.15 * pit_k, 0.75 + 0.2 * pit_k, sn + (drift - 0.5) * 0.35 - (hgt - 0.4) * 0.12);
 	vec3 snow_c = mix(sd.rgb * 1.05, mix(sd.rgb, col, 0.6) * 0.92, pit_k);
+	// следы техники: грунт в колее уплотнён — темнее и глаже; снег в колее укатан, с грязью из-под колёс
+	float tk = texture(track_map, (wpos.xz + 1000.0) / 2000.0).r;
+	tk = smoothstep(0.03, 0.6, tk) * (1.0 - far * 0.7);
+	col = mix(col, col * 0.72, tk * 0.75);
+	snow_c = mix(snow_c, mix(snow_c * 0.8, col * 1.1, 0.45), tk);
+	snk *= 1.0 - tk * 0.35;
 	col = mix(col, snow_c, snk);
 	ALBEDO = col;
 	ROUGHNESS = mix(mix(0.8 + rough * 0.2, 0.95, far * 0.5), 0.72 + sa.g * 0.2, snk);   // грунт и скала матовые, снег — с мягким блеском

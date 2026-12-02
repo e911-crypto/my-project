@@ -16,7 +16,51 @@ var dirty := false
 var noise := FastNoiseLite.new()
 var noise2 := FastNoiseLite.new()
 var original := PackedFloat32Array()
-var dump_k := PackedByteArray()   # отвал: 0 — нет, 1 — откос, 2 — берма/плато, 3 — съезд, 4 — вал по бровке, 5 — навалы, 6 — подошва
+var dump_k := PackedByteArray()
+# ---------- следы техники: карта накатки на весь мир (≈ 1 м на пиксель): колёса и гусеницы прокатывают колеи, частые
+# проезды — темнее и плотнее; на снегу — укатанная грязная колея. Бульдозер (планировка) и отсыпка навала следы стирают.
+const TRACK_N := 2048
+var track_img: Image
+var track_tex: ImageTexture
+var _track_dirty := false
+var _track_up := 0.0
+func _track_init() -> void:
+	track_img = Image.create(TRACK_N, TRACK_N, false, Image.FORMAT_L8)
+	track_tex = ImageTexture.create_from_image(track_img)
+	material.set_shader_parameter("track_map", track_tex)
+func _track_px(x: float, z: float) -> Vector2:
+	return Vector2((x - Layout.WORLD_MIN) / (Layout.WORLD_MAX - Layout.WORLD_MIN) * TRACK_N, (z - Layout.WORLD_MIN) / (Layout.WORLD_MAX - Layout.WORLD_MIN) * TRACK_N)
+## Колея от a до b шириной w (м): накатка прибавляется (повторные проезды плотнее), до 1
+func track_line(a: Vector3, b: Vector3, w: float, k := 0.35) -> void:
+	if track_img == null: return
+	var pa := _track_px(a.x, a.z); var pb := _track_px(b.x, b.z)
+	var r := maxf(0.5, w * 0.5 * TRACK_N / (Layout.WORLD_MAX - Layout.WORLD_MIN))
+	var n := maxi(1, int(pa.distance_to(pb) / 0.6))
+	var ri := int(ceil(r))
+	for s in n + 1:
+		var c := pa.lerp(pb, float(s) / n)
+		for dy in range(-ri, ri + 1):
+			for dx in range(-ri, ri + 1):
+				var px := int(c.x) + dx; var py := int(c.y) + dy
+				if px < 0 or py < 0 or px >= TRACK_N or py >= TRACK_N: continue
+				var d := Vector2(px + 0.5 - c.x, py + 0.5 - c.y).length()
+				if d > r + 0.5: continue
+				var v := track_img.get_pixel(px, py).r
+				track_img.set_pixel(px, py, Color(minf(1.0, v + k * clampf(r + 0.5 - d, 0.0, 1.0) / float(n + 1) * 2.0), 0, 0))
+	_track_dirty = true
+## Стирание следов (планировка ножом, отсыпка навала)
+func track_clear(x: float, z: float, radius: float) -> void:
+	if track_img == null: return
+	var c := _track_px(x, z); var r := radius * TRACK_N / (Layout.WORLD_MAX - Layout.WORLD_MIN)
+	for py in range(int(c.y - r), int(c.y + r) + 1):
+		for px in range(int(c.x - r), int(c.x + r) + 1):
+			if px < 0 or py < 0 or px >= TRACK_N or py >= TRACK_N: continue
+			if Vector2(px - c.x, py - c.y).length() <= r: track_img.set_pixel(px, py, Color(0, 0, 0))
+	_track_dirty = true
+func _process(dt: float) -> void:
+	_track_up += dt
+	if _track_dirty and _track_up >= 1.0:                  # загрузка карты в видеопамять — не чаще раза в секунду
+		_track_up = 0.0; _track_dirty = false; track_tex.update(track_img)   # отвал: 0 — нет, 1 — откос, 2 — берма/плато, 3 — съезд, 4 — вал по бровке, 5 — навалы, 6 — подошва
 
 func _init() -> void:
 	n = int((Layout.WORLD_MAX - Layout.WORLD_MIN) / RES) + 1
@@ -153,6 +197,7 @@ func add_mound(cx: float, cz: float, radius: float, height: float) -> void:
 			var t := 1.0 - d / radius
 			h[k] += height * t * t * (3.0 - 2.0 * t))
 	_mark_dirty(cx - radius, cz - radius, cx + radius, cz + radius)
+	if height > 1.0: track_clear(cx, cz, radius * 0.8)                      # навал засыпал следы
 
 ## Взорванный блок: уступ за навалом отступает — выемка в локальной системе забоя (f — вглубь массива, s — вдоль фронта).
 ## d0..d1 — границы по f от центра навала, half_w — полуширина по фронту; дно выемки — уровень рабочей площадки.
@@ -175,6 +220,7 @@ func flatten_to(cx: float, cz: float, radius: float, y: float, k := 0.5) -> void
 		var d := Vector2(x - cx, z - cz).length()
 		if d < radius: h[q] += (y - h[q]) * k * (1.0 - d / radius))
 	_mark_dirty(cx - radius, cz - radius, cx + radius, cz + radius)
+	track_clear(cx, cz, radius * 0.7)                                         # нож срезал колею
 
 func _mark_dirty(x0: float, z0: float, x1: float, z1: float) -> void:
 	var r := Rect2(x0, z0, x1 - x0, z1 - z0)
@@ -390,6 +436,7 @@ func build_visual() -> void:
 		_make_patch(DB.x0, DB.z0, DB.x1, DB.z1, 1, [])]
 	_build_skirt()
 	_dump_rocks()
+	_track_init()
 	# физическая коллизия
 	var body := StaticBody3D.new(); body.name = "TerrainBody"; body.collision_layer = 1
 	collision_shape = HeightMapShape3D.new(); collision_shape.map_width = n; collision_shape.map_depth = n; collision_shape.map_data = h
