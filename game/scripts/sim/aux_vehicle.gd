@@ -283,6 +283,26 @@ var _dz_t := 0.0
 var _dz_started := false
 var _dz_n := 0
 var _dz_crest := -900.0
+var _dz_carry := 0.0          # грунт перед ножом (призма волочения), условные м³
+var _prism: MeshInstance3D = null
+## Призма волочения: вал рыхлой породы перед ножом (видимая модель, объём — по срезанному грунту навала)
+func _prism_node() -> MeshInstance3D:
+	if _prism != null: return _prism
+	var mi := MeshInstance3D.new(); mi.name = "BladePrism"
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q in 3:                                                         # три комка разной формы — неровный вал
+		var m: ArrayMesh = Terrain._rock_mesh(71 + q * 13)
+		var xf := Transform3D(Basis().scaled(Vector3(1.7 if q == 1 else 1.5, 1.0, 1.0)), Vector3((q - 1) * 1.35, 0.0, 0.08 * (q - 1)))
+		st.append_from(m, 0, xf)
+	st.generate_normals()
+	mi.mesh = st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = PBR.tex("gravel_floor_02", "diff"); mat.normal_enabled = true; mat.normal_texture = PBR.tex("gravel_floor_02", "nor")
+	mat.uv1_triplanar = true; mat.uv1_world_triplanar = true; mat.uv1_scale = Vector3(0.6, 0.6, 0.6)
+	mat.albedo_color = Color(0.62, 0.57, 0.52); mat.roughness = 0.95
+	mi.material_override = mat; mi.position = Vector3(0.0, 0.05, 5.25); mi.visible = false
+	add_child(mi); _prism = mi
+	return mi
 func _dz_wait(s: float) -> void:
 	await get_tree().create_timer(s, false).timeout
 
@@ -324,7 +344,7 @@ func _doze(pl: Dictionary) -> void:
 		await _dz_turn(atan2(b.x - a.x, b.z - a.z))
 		await _dz_wait(1.5)                                                                    # нож опускается
 		await _dz_line(b, false, 1.1)                                                          # проход с грунтом перед ножом
-		_dz_cut = false
+		_dz_cut = false; _dz_carry = 0.0                                                       # остаток грунта ушёл под откос
 		if G.world.args.has("dozerlog"): print("  проход: срезов %d, центр навала %.2f м" % [_dz_n, T.height_at(c.x, c.z)]); _dz_n = 0
 	# предохранительный вал по бровке восстанавливается ножом (высота ≥ ½ колеса самосвала)
 	for lx in [-6.0, -3.0, 0.0, 3.0, 6.0]: T.add_mound(c.x + lx, _dz_crest + 3.0, 2.4, 0.9)
@@ -362,16 +382,24 @@ func _dozer_tick(dt: float) -> void:
 	if bl != null:
 		_blade_a = move_toward(_blade_a, 0.03 if _blade_k > 0.5 else -0.09, dt * 0.12)    # нож опускается до грунта / поднимается на 0,4 м
 		bl.rotation.x = _blade_a
+	var pr := _prism_node()
+	var ph := clampf(0.3 + _dz_carry * 0.28, 0.3, 1.3)                  # высота вала перед ножом, м
+	pr.visible = _dz_carry > 0.05 and _blade_k > 0.5
+	pr.scale = pr.scale.lerp(Vector3(1.0 + 0.1 * minf(_dz_carry, 2.0), ph * 2.0, 1.2 + ph * 0.6), minf(1.0, dt * 3.0))
+	if pr.visible and v_cur > 0.2: pr.rotation.x = sin(_dz_n * 1.7 + float(Time.get_ticks_msec()) * 0.001) * 0.04   # грунт перекатывается
 	if not _dz_cut or v_cur < 0.2: return
 	_dz_t += dt
 	if _dz_t < 0.5: return
 	_dz_t = 0.0
 	var T: Terrain = G.world.terrain; var f := fwd()
 	var bp := global_position + f * 4.4
+	var ex := T.height_at(bp.x, bp.z) - _dz_level
+	if ex > 0.0: _dz_carry = minf(_dz_carry + ex * 0.9, 3.6)          # срезанный грунт набирается перед ножом
 	T.flatten_to(bp.x, bp.z, 2.8, _dz_level, 0.55)
 	_dz_n += 1
 	if bp.z - _dz_crest < 3.5:                                          # у бровки: грунт сталкивается под откос — откос нарастает, бровка продвигается
-		T.add_mound(bp.x, _dz_crest - 5.0, 5.5, 0.55)
+		T.add_mound(bp.x, _dz_crest - 5.0, 5.5, 0.35 + _dz_carry * 0.15)
+		_dz_carry = maxf(0.0, _dz_carry - 1.4)
 		G.world.fx.dust(Vector3(bp.x, bp.y - 4.0, _dz_crest - 6.0), 5, 2.5)
 	else:
 		T.add_mound(bp.x + f.x * 2.2, bp.z + f.z * 2.2, 2.4, 0.1)        # грунт перед ножом (призма волочения)
