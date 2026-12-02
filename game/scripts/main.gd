@@ -115,7 +115,7 @@ func _ready() -> void:
 	add_child(roads); roads.build_visual(terrain)
 	print("Мир построен за ", Time.get_ticks_msec() - t0, " мс")
 	env_ctrl = EnvironmentCtrl.new(); env_ctrl.name = "Environment"; add_child(env_ctrl)
-	if args.has("weather"): env_ctrl.set_weather(str(args.weather))      # отладка: погода для снимков (clear, cloudy, snow, blizzard, rain, fog)
+	if args.has("weather"): env_ctrl.set_weather(str(args.weather)); env_ctrl.weather_timer = 1e12      # отладка: погода для снимков (clear, cloudy, snow, blizzard, rain, fog) — не меняется до конца прогона
 	if args.has("audiorec"): _audio_rec()   # отладка: запись звука игры в WAV (--audiorec=путь.wav --audiosec=N) для проверки громкости и спектра
 	if args.has("wind"): env_ctrl.wind = Vector3(0.94, 0, 0.34) * float(args.wind)   # отладка: сила ветра, м/с
 	fx = Effects.new(); fx.name = "Effects"; add_child(fx)

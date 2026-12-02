@@ -92,15 +92,15 @@ void fragment() {
 		ga = mix(ca, ra, blk); gn = mix(cn, rn, blk);
 	}
 	col *= 0.9 + big * 0.2;
+	vec3 macro = COLOR.rgb * mix(0.96, 1.0, rk) * (v_dump > 0.5 ? 0.58 : 1.0);   // отвал: альбедо вскрыши ≈ 0,25
+	col = mix(col, macro * (0.9 + mid * 0.2), far * 0.55);
 	if (veg_k > 0.0 && COLOR.a > 0.95) {
 		float tuft = texture(tex_grain, wpos.xz * 0.35).r;                                   // кочки травы (≈ 3 м)
 		float cover = smoothstep(0.25, 0.7, mid * 0.6 + big * 0.5 + tuft * 0.25) * (1.0 - smoothstep(0.15, 0.35, slope));
-		float gl = dot(gd.rgb, vec3(0.33)) / 0.4;
+		float gl = mix(dot(gd.rgb, vec3(0.33)) / 0.4, 1.0, far * 0.6);          // вдали — ровный тон травостоя
 		vec3 veg = veg_color * (0.7 + 0.5 * gl) * (0.85 + 0.3 * tuft);
 		col = mix(col, veg, veg_k * cover);
 	}
-	vec3 macro = COLOR.rgb * mix(0.96, 1.0, rk) * (v_dump > 0.5 ? 0.58 : 1.0);   // отвал: альбедо вскрыши ≈ 0,25
-	col = mix(col, macro * (0.9 + mid * 0.2), far * 0.55);
 	float rough = mix(ga.g, ra.g, rk);
 	float ao = mix(ga.r, ra.r, rk);
 	vec3 nm = mix(gn.rgb, rn.rgb, rk);
