@@ -124,7 +124,7 @@ func _visit(v, car) -> void:
 			G.world.ev_shot_at("vhms_seat", vx * Vector3(2.42, 4.3, 4.05), vx * Vector3(1.52, 3.86, 3.4))
 		if haul_board and t >= sec * 0.7 and t < sec * 0.7 + 5.0:
 			var vx2: Transform3D = (v.get_node("Visual") as Node3D).global_transform
-			G.world.ev_shot_at("vhms_window", vx2 * Vector3(3.3, 4.25, 3.05), vx2 * Vector3(1.6, 3.95, 3.45))
+			G.world.ev_shot_at("vhms_window", vx2 * Vector3(0.55, 4.35, 3.3), vx2 * Vector3(1.55, 3.92, 3.45))   # с палубы справа от кабины, через правое боковое стекло
 	label.visible = false
 	if haul_board:
 		await v.alight(worker)                                                         # выход из кабины, по проходу к лестнице, спуск лицом к ней
