@@ -119,7 +119,7 @@ func _eo_walk(v, drv: Dictionary, dur_min: float) -> void:
 		G.world.ev_shot("eo_walk", w.global_position, w.rotation.y)                 # отладка: кадр осмотра
 		await w.work(pause)
 	if not is_instance_valid(v) or not is_instance_valid(w): return
-	var ladder: Vector3 = gp.call(v.dims.x * 0.5 + 0.35, v.dims.z * 0.5 - 1.3)       # лестница — спереди слева
+	var ladder: Vector3 = gp.call(HaulTruck.LADDER.x, HaulTruck.LADDER.z)               # вертикальная лестница на переднем бампере (модель HD785)
 	await w.walk_to(gp.call(hw, hl)); await w.walk_to(ladder)
 	await w.turn_to(atan2(c.x - w.position.x, c.z - w.position.z))
 	G.world.ev_shot("eo_climb", w.global_position, w.rotation.y)                   # отладка: кадр подъёма в кабину

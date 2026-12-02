@@ -95,8 +95,8 @@ func _visit(v, car) -> void:
 	# подход к лестнице и подъём в кабину
 	var ladder_low: Vector3 = p + b.x * -2.2 + b.z * 4.9 if v.kind == "haul" else p + b.x * -2.6 + b.z * 1.0
 	var cab_h := 4.3 if v.kind == "haul" else 4.0
-	if v.kind == "haul" and v.get("dims") != null:   # та же лестница, что у водителя при пересменке: спереди слева
-		ladder_low = p + b.x.normalized() * (v.dims.x * 0.5 + 0.35) + b.z.normalized() * (v.dims.z * 0.5 - 1.3)
+	if v.kind == "haul" and v.get("dims") != null:   # та же лестница, что у водителя при пересменке: вертикальная, на переднем бампере
+		ladder_low = p + b.x.normalized() * HaulTruck.LADDER.x + b.z.normalized() * HaulTruck.LADDER.z
 		cab_h = maxf(1.2, v.dims.y * 0.6)
 	await worker.walk_to(Vector3(ladder_low.x, G.world.terrain.height_at(ladder_low.x, ladder_low.z), ladder_low.z))
 	await worker.turn_to(atan2(p.x - worker.position.x, p.z - worker.position.z))   # лицом к машине, руки на поручнях

@@ -6,6 +6,8 @@ extends WheeledVehicle
 
 var body_pivot: Node3D
 var load_mi: MeshInstance3D
+## Место подъёма в кабину: перед вертикальной лестницей на переднем бампере (модель HD785: стойки x −1,17 / −1,53, z 4,91)
+const LADDER := Vector3(-1.35, 0.0, 5.45)
 var load_rocks: MultiMeshInstance3D   # глыбы на поверхности груза (неровный силуэт взорванной горной массы)
 ## Груз: взорванная горная масса — фото щебня и глыб (rocks_ground_02, в осях кузова), вскрыша буровато-серая, руда серо-зелёная
 static var _load_mats := {}
