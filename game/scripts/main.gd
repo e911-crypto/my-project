@@ -201,17 +201,7 @@ func _ready() -> void:
 			dw.sit_table(chair, 0.0, gy + 0.315, gy + 1.065)
 			dw.seat["glass_node"] = _lunch(Vector3(chair.x, gy + 1.065, chair.z))
 			if args.has("dinert"): dw.seat["freeze_t"] = float(args.dinert)
-	if args.has("camveh"):   # отладка: камера у первой машины вида: --camveh=paz,dx,dy,dz (смещение в осях машины, +z — вперёд)
-		var cv: PackedStringArray = str(args.camveh).split(",")
-		for av in vehicles:
-			if (av is AuxVehicle and av.kind == cv[0]) or str(av.get("number")) == cv[0]:   # вид машины или бортовой номер
-				var off := Vector3(float(cv[1]), float(cv[2]), float(cv[3])) if cv.size() >= 4 else Vector3(-6.0, 2.4, 7.5)
-				rig.set_process(false); rig.set_physics_process(false)
-				rig.cam.global_position = av.global_transform * off
-				var lk := Vector3(float(cv[4]), float(cv[5]), float(cv[6])) if cv.size() >= 7 else Vector3(0, 1.3, 0)   # точка взгляда (для вида из салона)
-				rig.cam.look_at(av.global_transform * lk, Vector3.UP); rig.cam.near = 0.05
-				print("CAMVEH ", av.kind, " ", av.global_position)
-				break
+	if args.has("camveh"): _cam_to_veh()
 	if args.has("drivedemo"): _drive_demo(str(args.drivedemo))
 	world_ready = true
 	G.add_log("Руководитель проекта", "Смена началась. Техника выходит на линию.", "good")
@@ -477,6 +467,20 @@ func _menu_shot() -> void:
 
 var _jam := {}
 var _jam_last := -1
+## Отладка: камера у первой машины вида или по бортовому номеру: --camveh=paz,dx,dy,dz (смещение в осях машины, +z — вперёд);
+## ставится при старте и перед каждым кадром серии (--shotsat) — камера следует за машиной
+func _cam_to_veh() -> void:
+	var cv: PackedStringArray = str(args.camveh).split(",")
+	for av in vehicles:
+		if (av is AuxVehicle and av.kind == cv[0]) or str(av.get("number")) == cv[0]:   # вид машины или бортовой номер
+			var off := Vector3(float(cv[1]), float(cv[2]), float(cv[3])) if cv.size() >= 4 else Vector3(-6.0, 2.4, 7.5)
+			rig.set_process(false); rig.set_physics_process(false)
+			rig.cam.global_position = av.global_transform * off
+			var lk := Vector3(float(cv[4]), float(cv[5]), float(cv[6])) if cv.size() >= 7 else Vector3(0, 1.3, 0)   # точка взгляда (для вида из салона)
+			rig.cam.look_at(av.global_transform * lk, Vector3.UP); rig.cam.near = 0.05
+			print("CAMVEH ", av.kind, " ", av.global_position)
+			break
+
 func _auto_shot() -> void:
 	if args.has("until_h"):   # симуляция до заданного игрового времени (в часах от старта), затем съёмка
 		var target: float = G.minutes + float(args.until_h) * 60.0
@@ -486,6 +490,7 @@ func _auto_shot() -> void:
 		while G.minutes < target:
 			await get_tree().create_timer(1.0, true, false, true).timeout
 			if not shots_at.is_empty() and G.hour_f() >= float(shots_at[0]) and args.shot != "none":
+				if args.has("camveh"): _cam_to_veh()
 				await _shot_now(str(args.shot).replace(".png", "_%s.png" % G.format_time().right(5).replace(":", "")))
 				shots_at.remove_at(0)
 			if int(G.minutes) % 30 == 0: print("ПРОГРЕСС ", G.format_time(), " документов: ", G.docs.docs.size(), " руда: ", int(mining.ore_t), " т, вскрыша: ", int(mining.dumped_t), " т")
