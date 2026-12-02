@@ -140,11 +140,22 @@ func pile_for_dozer() -> Dictionary:
 	return {}
 
 ## Отсыпка отвала рядами: от дальней (северной) бровки к въезду
+## Самосвалы поднимаются на верхнюю площадку и разгружаются у северной бровки (перед предохранительным валом): место —
+## по фактическому положению бровки (она продвигается по мере отсыпки), места чередуются вдоль фронта
 func dump_spot() -> Dictionary:
-	var D := Layout.DUMP_ZONE; var cols := 14; var i := dump_count; dump_count += 1
-	var col := i % cols; var row := (i / cols) % 6
-	var p := Vector3(D.x0 + 12 + col * ((D.x1 - D.x0 - 24) / (cols - 1)), 0, D.z0 + 12 + row * 13)
+	var F := Layout.DUMP_FRONT; var cols := 10; var i := dump_count; dump_count += 1
+	var col := (i * 3) % cols                                                  # через два места — разгрузки не рядом друг с другом
+	var x: float = F.x0 + col * ((F.x1 - F.x0) / (cols - 1))
+	var p := Vector3(x, 0, dump_crest_z(x) + 11.0)                             # самосвал в 11 м от бровки, навал — у вала
 	return _back_in(p, "dump")
+
+## Бровка верхней площадки отвала (север) на линии x: от проезда вдоль фронта на север, пока площадка не оборвётся
+func dump_crest_z(x: float) -> float:
+	var T: Terrain = G.world.terrain
+	var top := T.height_at(x, Layout.DUMP_FRONT.road_z - 15.0)
+	var z: float = Layout.DUMP_FRONT.road_z - 15.0
+	while z > -990.0 and T.height_at(x, z - 1.0) > top - 1.5: z -= 1.0
+	return z
 
 func register_dump(v, site: Dictionary, t: float, mat: String) -> void:
 	var f: Vector3 = v.fwd(); var p: Vector3 = v.global_position - f * 8.0

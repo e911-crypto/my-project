@@ -272,9 +272,9 @@ func run() -> void:
 	if kind == "dozer": _dozer_loop()
 
 # ---------- бульдозер SD32 на отвале ----------
-## По правилам отсыпки площадку отвала планирует бульдозер: навалы самосвалов разравниваются в слой. Заход сзади навала,
-## проход с опущенным ножом к подошве старого яруса (грунт перед ножом — призма волочения), отъезд задним ходом с поднятым
-## ножом, смещение на ширину ножа — три прохода на навал; из-под ножа пыль. Рыхлитель поднят.
+## Периферийное бульдозерное отвалообразование: самосвалы разгружаются у бровки верхней площадки, бульдозер разравнивает
+## навалы на уровне площадки и сталкивает лишний грунт под откос (откос нарастает, бровка продвигается), затем восстанавливает
+## предохранительный вал. Три прохода на навал: заход с площадки, проход к бровке с опущенным ножом, назад с поднятым. Рыхлитель поднят.
 var _blade_k := 0.0       # 0 — нож поднят (транспортное положение), 1 — заглублён
 var _blade_a := 0.0
 var _dz_level := 0.0
@@ -282,6 +282,7 @@ var _dz_cut := false
 var _dz_t := 0.0
 var _dz_started := false
 var _dz_n := 0
+var _dz_crest := -900.0
 func _dz_wait(s: float) -> void:
 	await get_tree().create_timer(s, false).timeout
 
@@ -290,10 +291,10 @@ func _dozer_loop() -> void:
 	while is_inside_tree():
 		if fault != null or service or at_service or _yield_pt != null:
 			_blade_k = 0.0; await _dz_wait(30.0); continue
-		var D := Layout.DUMP_ZONE; var p := global_position
-		if not (p.x > D.x0 - 30.0 and p.x < D.x1 + 10.0 and p.z > D.z0 - 10.0 and p.z < D.z1 + 20.0):
-			status = "moving"; status_text = "Следует на отвал"; _blade_k = 0.0
-			await drive_to("DUMP_IN", [G.world._gy(Vector3(-300.0, 0.0, -540.0))], 2.8)
+		var p := global_position
+		if p.y < Layout.DUMP_TOP_Y - 5.0 or p.x < -660.0 or p.x > -260.0 or p.z > -730.0:
+			status = "moving"; status_text = "Следует на отвал (верхняя площадка)"; _blade_k = 0.0
+			await drive_to("DUMP_TOP", [G.world._gy(Vector3(-470.0, 0.0, -790.0))], 2.8)
 			continue
 		var pl: Dictionary = G.world.mining.pile_for_dozer()
 		if pl.is_empty():
@@ -310,12 +311,12 @@ func _dozer_loop() -> void:
 func _doze(pl: Dictionary) -> void:
 	var T: Terrain = G.world.terrain
 	var c: Vector3 = pl.p
-	var ring := 0.0
-	for a in 8: ring += T.height_at(c.x + cos(a * TAU / 8.0) * 10.0, c.z + sin(a * TAU / 8.0) * 10.0)
-	_dz_level = ring / 8.0 + 0.45                                  # навал разравнивается в слой ≈ 0,5 м поверх площадки
+	_dz_crest = G.world.mining.dump_crest_z(c.x)
+	_dz_level = T.height_at(c.x, c.z + 18.0)                       # уровень верхней площадки (за навалом)
 	var first := true
 	for lat in [-3.6, 0.0, 3.6]:
-		var a: Vector3 = G.world._gy(c + Vector3(lat, 0.0, 10.0)); var b: Vector3 = G.world._gy(c + Vector3(lat, 0.0, -8.0))
+		# проход к бровке: нож останавливается в 0,5 м от неё, грунт перед ножом уходит под откос
+		var a: Vector3 = G.world._gy(c + Vector3(lat, 0.0, 14.0)); var b: Vector3 = G.world._gy(Vector3(c.x + lat, 0.0, _dz_crest + 4.9))
 		_blade_k = 0.0; _dz_cut = false
 		await _dz_line(a, not first, 2.0 if first else 1.6)                                   # заход сзади навала / назад с поднятым ножом
 		first = false
@@ -325,6 +326,9 @@ func _doze(pl: Dictionary) -> void:
 		await _dz_line(b, false, 1.1)                                                          # проход с грунтом перед ножом
 		_dz_cut = false
 		if G.world.args.has("dozerlog"): print("  проход: срезов %d, центр навала %.2f м" % [_dz_n, T.height_at(c.x, c.z)]); _dz_n = 0
+	# предохранительный вал по бровке восстанавливается ножом (высота ≥ ½ колеса самосвала)
+	for lx in [-6.0, -3.0, 0.0, 3.0, 6.0]: T.add_mound(c.x + lx, _dz_crest + 3.0, 2.4, 0.9)
+	await _dz_line(G.world._gy(c + Vector3(0.0, 0.0, 16.0)), true, 1.6)               # отъезд от бровки
 	_blade_k = 0.0
 
 ## Гусеничная машина: разворот на месте и движение по прямой (проход ножом — строго по линии, без «велосипедного» руления)
@@ -366,7 +370,11 @@ func _dozer_tick(dt: float) -> void:
 	var bp := global_position + f * 4.4
 	T.flatten_to(bp.x, bp.z, 2.8, _dz_level, 0.55)
 	_dz_n += 1
-	T.add_mound(bp.x + f.x * 2.2, bp.z + f.z * 2.2, 2.4, 0.1)            # грунт перед ножом
+	if bp.z - _dz_crest < 3.5:                                          # у бровки: грунт сталкивается под откос — откос нарастает, бровка продвигается
+		T.add_mound(bp.x, _dz_crest - 5.0, 5.5, 0.55)
+		G.world.fx.dust(Vector3(bp.x, bp.y - 4.0, _dz_crest - 6.0), 5, 2.5)
+	else:
+		T.add_mound(bp.x + f.x * 2.2, bp.z + f.z * 2.2, 2.4, 0.1)        # грунт перед ножом (призма волочения)
 	G.world.fx.dust(bp + Vector3(0.0, 0.8, 0.0), 4, 1.6)
 
 # ---------- движение по дорогам (кинематическая модель «велосипед»: плавный разгон, поворот по радиусу, рельеф) ----------

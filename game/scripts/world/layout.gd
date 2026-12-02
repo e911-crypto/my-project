@@ -92,6 +92,9 @@ static func nodes() -> Dictionary:
 		"B36_E": Vector3(F.EX2.Q.x, -36, F.EX2.Q.z),
 		"PIT_S": Vector3(r2a.x, 0, r2a.z + 10), "S_J": Vector3(-200, 0, 150),
 		"HJ": Vector3(95, 0, -60), "DUMP_J": Vector3(95, 0, -480), "DUMP_IN": Vector3(-240, 0, -495), "DUMP_1": Vector3(-340, 0, -495), "DUMP_2": Vector3(-440, 0, -495), "DUMP_3": Vector3(-540, 0, -495), "DUMP_4": Vector3(-640, 0, -495),
+		# дорога на верхнюю площадку отвала (по съездам) и проезд вдоль фронта отсыпки
+		"DR_A0": Vector3(-232, 0, -612), "DR_B0": Vector3(-400, 15, -642), "DR_C0": Vector3(-575, 30, -718), "DUMP_TOP": Vector3(-420, 42, -742),
+		"DT_1": Vector3(-600, 42, -772), "DT_2": Vector3(-510, 42, -772), "DT_3": Vector3(-420, 42, -772), "DT_4": Vector3(-330, 42, -772),
 		"ORE_J": Vector3(200, 0, -110), "ROM": Vector3(245, 0, -150),
 		# тяжёлая промзона у выезда из карьера (магистраль x = 95)
 		"J_F": Vector3(95, 0, 10), "FUEL": Vector3(55, 0, 8), "J_M": Vector3(95, 0, 60), "J_PK": Vector3(95, 0, 84), "J_W": Vector3(95, 0, 110),
@@ -126,6 +129,14 @@ static func edges() -> Array:
 		["DUMP_1", "DUMP_2", 24.0, "haul", []],
 		["DUMP_2", "DUMP_3", 24.0, "haul", []],
 		["DUMP_3", "DUMP_4", 24.0, "haul", []],
+		["DUMP_IN", "DR_A0", 24.0, "haul", []],
+		["DR_A0", "DR_B0", 22.0, "haul", _ramp_line(Vector3(-232, 0, -612), Vector3(-400, 15, -642))],
+		["DR_B0", "DR_C0", 22.0, "haul", _ramp_line(Vector3(-400, 15, -642), Vector3(-575, 30, -688)) + [Vector3(-575, 30, -688), Vector3(-592, 30, -690), Vector3(-602, 30, -700), Vector3(-598, 30, -713), Vector3(-585, 30, -718)]],
+		["DR_C0", "DUMP_TOP", 22.0, "haul", _ramp_line(Vector3(-575, 30, -718), Vector3(-420, 42, -742))],
+		["DUMP_TOP", "DT_3", 22.0, "haul", []],
+		["DT_1", "DT_2", 22.0, "haul", []],
+		["DT_2", "DT_3", 22.0, "haul", []],
+		["DT_3", "DT_4", 22.0, "haul", []],
 		["HJ", "ORE_J", 24.0, "haul", []],
 		["ORE_J", "ROM", 24.0, "haul", []],
 		["HJ", "J_F", 24.0, "haul", []],
@@ -181,6 +192,15 @@ const DUMP_ZONE := {"x0": -660.0, "x1": -260.0, "z0": -610.0, "z1": -505.0}
 const DUMP_BODY := {"x0": -745.0, "x1": -165.0, "z0": -935.0, "z1": -624.0, "r": 70.0}
 const DUMP_BOX := {"x0": -800.0, "x1": -120.0, "z0": -972.0, "z1": -452.0}     # участок детальной сетки рельефа (2 м)
 ## Съезды на ярусы: [начало (x, высота, z), конец]
-const DUMP_RAMPS := [[Vector3(-230, 0, -618), Vector3(-400, 15, -640)], [Vector3(-410, 15, -655), Vector3(-580, 30, -690)],
-	[Vector3(-565, 30, -700), Vector3(-420, 42, -733)]]
+## Самосвалы поднимаются по ним на верхнюю площадку и разгружаются у северной бровки (периферийное бульдозерное отвалообразование)
+const DUMP_RAMPS := [[Vector3(-232, 0, -612), Vector3(-400, 15, -642)], [Vector3(-400, 15, -642), Vector3(-575, 30, -688)],
+	[Vector3(-575, 30, -688), Vector3(-600, 30, -703)], [Vector3(-600, 30, -703), Vector3(-575, 30, -718)],     # разворотная площадка серпантина (R ≈ 15 м)
+	[Vector3(-575, 30, -718), Vector3(-420, 42, -742)]]
+const DUMP_TOP_Y := 42.0
+## Фронт отсыпки — северная бровка верхней площадки: места разгрузки вдоль неё (x), проезд вдоль фронта — z = −772
+const DUMP_FRONT := {"x0": -585.0, "x1": -345.0, "road_z": -772.0}
+static func _ramp_line(a: Vector3, b: Vector3, step := 18.0) -> Array:
+	var out := []; var n := maxi(1, int(Vector2(b.x - a.x, b.z - a.z).length() / step))
+	for k in range(1, n): out.append(a.lerp(b, float(k) / n))
+	return out
 const LANDFILL := {"x": 700.0, "z": 470.0, "r": 55.0, "depth": 14.0}

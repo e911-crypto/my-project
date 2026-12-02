@@ -66,6 +66,7 @@ func generate(roads) -> void:
 	_build_dump()
 	for F in Layout.faces().values(): _stamp_face_pad(F)
 	if roads: roads.stamp_terrain(self)
+	_dump_ramp_berms()
 	original = h.duplicate()
 
 func _carve_pit() -> void:
@@ -247,22 +248,6 @@ func _build_dump() -> void:
 			H += slope_m * 0.35 * _dn[3].get_noise_2d(x * 0.6, z * 0.6)
 		elif kind == 2 or kind == 4:
 			H += _dn[3].get_noise_2d(x, z) * 0.18                                   # спланированная поверхность, следы гусениц и колёс
-		# верхний ярус: ряды свежих навалов самосвалов (бульдозер ещё не спланировал), западнее — уже спланировано
-		if H > 41.0 and x > -560.0 and x < -330.0:
-			var front := -400.0 + _dn[1].get_noise_2d(z, 37.0) * 25.0
-			if x < front:
-				var row := roundf((z + 700.0) / 9.5); var zc := -700.0 + row * 9.5
-				var off := 4.25 if int(row) % 2 == 0 else 0.0
-				var col := roundf((x - off) / 8.5); var xc := col * 8.5 + off
-				var jx := _dn[3].get_noise_2d(xc * 3.1, zc * 3.1) * 4.0; var jz := _dn[3].get_noise_2d(zc * 2.7, xc * 2.7) * 3.5
-				var pr := 4.4 + _dn[3].get_noise_2d(xc * 5.1, zc * 4.3) * 1.3                  # навал 90-т самосвала: Ø 7–11 м
-				var el := 1.0 + _dn[3].get_noise_2d(xc * 1.9 + 3.0, zc * 2.2) * 0.35          # вытянут по ходу разгрузки
-				var rr := Vector2((x - xc - jx) / el, (z - zc - jz) * el).length()
-				var miss := _dn[3].get_noise_2d(xc * 7.3 + 11.0, zc * 7.3) > 0.12
-				if rr < pr and not miss:
-					var tc := 1.0 - rr / pr
-					var ph := 2.2 * (0.7 + 0.5 * (_dn[3].get_noise_2d(xc * 4.7, zc * 4.7) * 0.5 + 0.5))
-					H += minf(ph * tc * tc * (3.0 - 2.0 * tc), ph * 0.85) + _dn[3].get_noise_2d(x * 2.5, z * 2.5) * 0.15 * tc; kind = 5
 		# подошва ложится на природный рельеф: в понижениях откос продолжается до земли
 		var g := h[k]
 		var y := H - (1.0 - t_first) * maxf(0.0, -g)
@@ -274,7 +259,7 @@ func _build_dump() -> void:
 	# съезды на ярусы: проезжая часть 22 м, уклон 8–9 %, вал по внешней кромке; в откос — выемка, наружу — насыпь
 	for R: Array in Layout.DUMP_RAMPS:
 		var a: Vector3 = R[0]; var b: Vector3 = R[1]
-		var half := 11.0
+		var half := 13.0
 		var ab := Vector2(b.x - a.x, b.z - a.z); var L2 := ab.length_squared()
 		_for_box(minf(a.x, b.x) - 60.0, minf(a.z, b.z) - 60.0, maxf(a.x, b.x) + 60.0, maxf(a.z, b.z) + 60.0, func(k: int, x: float, z: float):
 			var ap := Vector2(x - a.x, z - a.z)
@@ -286,13 +271,28 @@ func _build_dump() -> void:
 			var outer := z > pc.y                                                   # внешняя сторона — к площадке отсыпки (юг)
 			if e <= 0.0:
 				var y := target + _dn[3].get_noise_2d(x * 1.7, z * 1.7) * 0.08
-				if outer and e > -2.8 and target > 1.0: y += 1.1 * sin(PI * clampf((e + 2.8) / 2.6, 0.0, 1.0))   # вал по кромке съезда
 				h[k] = y; zone[k] = 4; dump_k[k] = 3
 			else:
 				var hn: float = clampf(h[k], target - e * 0.73, target + e * 1.6)
 				if absf(hn - h[k]) > 0.01:
 					h[k] = hn; zone[k] = 4
 					if dump_k[k] == 0 or dump_k[k] == 2: dump_k[k] = 1)
+
+## Предохранительный вал по внешней кромке съездов (после врезки дорог — дорога его не срезает): 1,2 м, ≥ ½ колеса
+func _dump_ramp_berms() -> void:
+	for R: Array in Layout.DUMP_RAMPS:
+		var a: Vector3 = R[0]; var b: Vector3 = R[1]
+		if a.y < 0.5 and b.y < 0.5: continue
+		var ab := Vector2(b.x - a.x, b.z - a.z); var L2 := ab.length_squared()
+		_for_box(minf(a.x, b.x) - 20.0, minf(a.z, b.z) - 20.0, maxf(a.x, b.x) + 20.0, maxf(a.z, b.z) + 20.0, func(k: int, x: float, z: float):
+			var tt := clampf(Vector2(x - a.x, z - a.z).dot(ab) / L2, 0.0, 1.0)
+			var pc := Vector2(a.x, a.z) + ab * tt
+			if z <= pc.y: return                                                    # только внешняя (южная) сторона
+			var e := Vector2(x, z).distance_to(pc) - 12.6
+			if e < 0.0 or e > 2.8 or tt <= 0.0 or tt >= 1.0: return
+			var y := lerpf(a.y, b.y, tt)
+			if h[k] < y - 0.5: return                                               # кромка уже обрывается — вал на бровке не нужен ниже
+			h[k] = maxf(h[k], y + 1.2 * sin(PI * e / 2.8)); dump_k[k] = 4)
 
 ## Цвет отвала: вскрыша — серо-бурые породы с рыжими окисленными прослоями; откосы полосами вдоль линии падения
 ## (каждая разгрузка — своя порода), бермы и плато выветрены и светлее, навалы свежие и темнее, съезды укатаны.

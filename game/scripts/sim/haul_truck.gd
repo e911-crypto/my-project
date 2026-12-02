@@ -201,9 +201,9 @@ func _dump_load() -> void:
 	var dest := "ROM" if load_type == "ore" else "DUMP_IN"
 	status = "work"; status_text = "Транспортировка руды в приёмный бункер" if load_type == "ore" else "Транспортировка вскрыши на отвал"
 	var site: Dictionary = mining.rom_spot() if load_type == "ore" else mining.dump_spot()
-	if load_type != "ore":   # въезд на фронт отсыпки через ближайший узел проезда вдоль отвала
+	if load_type != "ore":   # въезд на фронт отсыпки (верхняя площадка отвала) через ближайший узел проезда вдоль фронта
 		var bd := INF
-		for id in ["DUMP_IN", "DUMP_1", "DUMP_2", "DUMP_3", "DUMP_4"]:
+		for id in ["DT_1", "DT_2", "DT_3", "DT_4"]:   # проезд вдоль фронта отсыпки на верхней площадке
 			var d: float = G.world.roads.nodes[id].pos.distance_to(site.p)
 			if d < bd: bd = d; dest = id
 	await drive(dest)

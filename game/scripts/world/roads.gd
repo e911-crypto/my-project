@@ -72,7 +72,7 @@ func _edir(e: Dictionary, u: String, arrive: bool) -> Vector2:
 ## A* по состояниям (узел, ребро въезда): развороты круче ~110° на развилках запрещены —
 ## карьерный самосвал (радиус поворота ≈10 м) не может развернуться на стыке съездов
 ## узлы на просторных площадках, где карьерный самосвал может развернуться
-const TURN_OK := ["PIT_BOT", "FLOOR", "EX1_Q", "B36_E", "PARK", "RMB_YARD", "RMB_W", "RMB_E", "CAMP", "DUMP_IN", "DUMP_1", "DUMP_2", "DUMP_3", "DUMP_4", "ROM", "FUEL", "DISP", "LF", "OUT", "J_M", "J_PK", "J_F"]
+const TURN_OK := ["PIT_BOT", "FLOOR", "EX1_Q", "B36_E", "PARK", "RMB_YARD", "RMB_W", "RMB_E", "CAMP", "DUMP_IN", "DUMP_1", "DUMP_2", "DUMP_3", "DUMP_4", "DT_1", "DT_2", "DT_3", "DT_4", "ROM", "FUEL", "DISP", "LF", "OUT", "J_M", "J_PK", "J_F"]
 var strict_only := false
 var dbg := false
 func find_path(from: String, to: String) -> Array:
