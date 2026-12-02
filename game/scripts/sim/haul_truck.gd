@@ -191,9 +191,12 @@ func alight(w) -> void:
 	await w.walk_to(DOOR_PATH[1]); await w.walk_to(DOOR_PATH[0])
 	await w.turn_to(PI)                                                          # лицом к лестнице, спуск спиной вперёд
 	var gy := _ladder_ground_y()
+	w.climbing = true                                                            # с первого шага на лестницу — руки на поручнях
 	var tw := create_tween(); tw.tween_property(w, "position", Vector3(LADDER.x, DECK_Y - 0.25, 5.24), 1.0); await tw.finished
-	G.world.ev_shot("vhms_down", w.global_position, w.global_rotation.y - 0.5, Vector3(3.0, 0.4, 5.5), 0.6)
-	await w.climb(-(DECK_Y - 0.25 - gy), 8.0)
+	var hd := DECK_Y - 0.25 - gy
+	await w.climb(-hd * 0.45, 3.5)
+	G.world.ev_shot("vhms_down", w.global_position, w.global_rotation.y - 0.5, Vector3(3.0, 0.6, 5.0), 1.0)
+	await w.climb(-hd * 0.55, 4.5)
 	await w.walk_to(Vector3(LADDER.x + 0.8, gy, LADDER.z + 0.8))
 	if _board_par != null and is_instance_valid(_board_par):
 		var gt2: Transform3D = w.global_transform
