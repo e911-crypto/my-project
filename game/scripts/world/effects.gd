@@ -57,6 +57,22 @@ static func _puff_tex() -> Texture2D:
 	img.generate_mipmaps()
 	_puff = ImageTexture.create_from_image(img); return _puff
 
+## Грязь и пыль на технике (слой поверх материалов модели): k — загрязнённость, высота зоны налипшей грязи — по габаритам
+const DIRT_SH := preload("res://shaders/vehicle_dirt.gdshader")
+static var _dirt_mat: ShaderMaterial
+const DIRT_K := {"haul": 0.85, "excavator": 0.75, "dozer": 0.85, "loader": 0.75, "grader": 0.65, "drill": 0.7, "ural_prm": 0.6, "uaz": 0.5,
+	"hilux": 0.45, "l200": 0.45, "patriot": 0.45, "paz": 0.3, "kamaz_bus": 0.3}
+static func apply_dirt(root: Node3D, kind: String) -> void:
+	if _dirt_mat == null: _dirt_mat = ShaderMaterial.new(); _dirt_mat.shader = DIRT_SH
+	var k: float = DIRT_K.get(kind, 0.5)
+	var dims: Vector3 = root.get("dims") if root.get("dims") != null else Vector3(3, 3, 8)
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.name == "BladePrism": continue
+		mi.material_overlay = _dirt_mat
+		mi.set_instance_shader_parameter("dirt_k", k)
+		mi.set_instance_shader_parameter("dirt_y0", mi.global_position.y - root.global_position.y)
+		mi.set_instance_shader_parameter("dirt_h", clampf(dims.y * 0.42, 0.9, 2.6))
+
 const FLAGS := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY
 
 func dust(p: Vector3, count := 10, spread := 1.0) -> void:

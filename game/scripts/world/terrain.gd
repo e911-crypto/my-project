@@ -27,7 +27,7 @@ var _track_up := 0.0
 func _track_init() -> void:
 	track_img = Image.create(TRACK_N, TRACK_N, false, Image.FORMAT_L8)
 	track_tex = ImageTexture.create_from_image(track_img)
-	material.set_shader_parameter("track_map", track_tex)
+	RenderingServer.global_shader_parameter_set("track_map", track_tex)     # общая карта следов: грунт и дороги
 func _track_px(x: float, z: float) -> Vector2:
 	return Vector2((x - Layout.WORLD_MIN) / (Layout.WORLD_MAX - Layout.WORLD_MIN) * TRACK_N, (z - Layout.WORLD_MIN) / (Layout.WORLD_MAX - Layout.WORLD_MIN) * TRACK_N)
 ## Колея от a до b шириной w (м): накатка прибавляется (повторные проезды плотнее), до 1

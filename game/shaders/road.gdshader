@@ -14,9 +14,9 @@ uniform sampler2D snow_d : source_color, repeat_enable, filter_linear_mipmap_ani
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 tint : source_color = vec3(0.6, 0.54, 0.47);
 uniform vec3 track_tint : source_color = vec3(0.4, 0.36, 0.32);
-uniform float snow = 0.45;
-uniform float wet = 0.0;
+global uniform float ground_snow;   // снежный покров (погода)
 varying vec3 wpos;
+#include "res://shaders/ground_water.gdshaderinc"
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -54,14 +54,26 @@ void fragment() {
 	float loose = (1.0 - tr) * COLOR.g * smoothstep(0.4, 0.75, g2);
 	col = mix(col, col * 1.18, loose * 0.35);
 	// снег: по обочинам и пятнами между колеями, на накате — счищен
-	float sn = smoothstep(0.45, 0.85, (1.0 - edge) * 0.9 + n * 0.55 - tr * 0.9 + (1.0 - COLOR.g) * 0.05) * snow * 1.6;
+	float sn = smoothstep(0.45, 0.85, (1.0 - edge) * 0.9 + n * 0.55 - tr * 0.9 + (1.0 - COLOR.g) * 0.05) * ground_snow * 1.6;
 	sn = clamp(sn, 0.0, 1.0);
+	// следы техники и на покрытии: свежая накатка темнее, снег в колее укатан
+	float tkr = smoothstep(0.05, 0.7, gw_tracks(wpos));
+	col = mix(col, track_tint * 0.9, tkr * 0.3 * (1.0 - sn));
+	sn *= 1.0 - tkr * 0.6;
 	col = mix(col, texture(snow_d, wpos.xz * 0.5).rgb * 1.02, sn);
+	float rgh = mix(0.82 + arm.g * 0.18, 0.8, tr * 0.6);   // сухой щебень и укатанный грунт — матовые
+	float spc = 0.5; float nmk = 0.9 * (1.0 - sn * 0.8) * (1.0 - tr * 0.5);
+	vec3 nv = NORMAL;
+	// сырость: лужи в колеях и выбоинах, грязь по накату и у обочин (из-под колёс выносится на полотно)
+	float pot = smoothstep(0.72, 0.92, texture(noise_tex, wpos.xz * 0.09 + vec2(0.3, 0.8)).r);
+	float hollow = clamp(tr * 0.72 + tkr * 0.3 + pot * 0.55, 0.0, 1.0) * (1.0 - sn);
+	float mudk = clamp(tr * 0.55 + tkr * 0.35 + (1.0 - edge) * 0.35, 0.0, 1.0) * (1.0 - sn);
+	ground_water(col, rgh, spc, nmk, nv, wpos, mix(0.55, 0.3, tr), hollow, 0.0, mudk, VIEW_MATRIX);
 	ALBEDO = col;
-	ROUGHNESS = mix(mix(0.82 + arm.g * 0.18, 0.8, tr * 0.6), 0.55, wet * 0.8);   // сухой щебень и укатанный грунт — матовые
+	ROUGHNESS = rgh; SPECULAR = spc; NORMAL = nv;
 	AO = arm.r; AO_LIGHT_AFFECT = 0.25;
 	NORMAL_MAP = mix(texture(road_n, ru).rgb, texture(road_n, rr).rgb, mm);
-	NORMAL_MAP_DEPTH = 0.9 * (1.0 - sn * 0.8) * (1.0 - tr * 0.5);
+	NORMAL_MAP_DEPTH = nmk;
 	// естественная неровная кромка
 	ALPHA = edge * 1.25 + (n2 - 0.5) * 0.9;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;

@@ -23,9 +23,9 @@ uniform float snow = 0.0;
 // осенью рыже-золотистая трава; травостой пятнами — по крупному и мелкому шуму, на откосах реже
 uniform vec3 veg_color : source_color = vec3(0.55, 0.5, 0.33);
 uniform float veg_k = 0.0;
-uniform sampler2D track_map : filter_linear, hint_default_black;   // следы техники: накатка 0..1 (мир −1000…1000 м)
 
 varying vec3 wpos;
+#include "res://shaders/ground_water.gdshaderinc"
 varying vec3 wnrm;
 varying float v_dump;      // 1 — отвал: рыхлая отсыпка (щебень, глыбы), без пластов коренной породы
 
@@ -120,15 +120,25 @@ void fragment() {
 	float snk = smoothstep(0.25 - 0.15 * pit_k, 0.75 + 0.2 * pit_k, sn + (drift - 0.5) * 0.35 - (hgt - 0.4) * 0.12);
 	vec3 snow_c = mix(sd.rgb * 1.05, mix(sd.rgb, col, 0.6) * 0.92, pit_k);
 	// следы техники: грунт в колее уплотнён — темнее и глаже; снег в колее укатан, с грязью из-под колёс
-	float tk = texture(track_map, (wpos.xz + 1000.0) / 2000.0).r;
+	float tk = gw_tracks(wpos);
 	tk = smoothstep(0.03, 0.6, tk) * (1.0 - far * 0.7);
-	col = mix(col, col * 0.72, tk * 0.75);
+	col = mix(col, col * 0.72, tk * mix(0.35, 0.75, ground_wet));      // в сухую погоду колея — светлая укатанная пыль, в сырость — тёмная
 	snow_c = mix(snow_c, mix(snow_c * 0.8, col * 1.1, 0.45), tk);
 	snk *= 1.0 - tk * 0.35;
 	col = mix(col, snow_c, snk);
+	float rgh = mix(mix(0.8 + rough * 0.2, 0.95, far * 0.5), 0.72 + sa.g * 0.2, snk);   // грунт и скала матовые, снег — с мягким блеском
+	float spc = 0.5; float nmk = mix(1.0, 1.25, rk) * (1.0 - far * 0.4);
+	vec3 nv = NORMAL;
+	// сырость, грязь, лужи: вода стоит в колеях и впадинах (на рабочих площадках, отвале, дне карьера — чаще, чем в степи)
+	float trf = (COLOR.a > 0.95 ? 0.0 : 1.0) * (1.0 - rk);
+	float lowpt = 1.0 - texture(tex_grain, wpos.xz * 0.045 + vec2(0.71, 0.29)).r;
+	float hollow = clamp(tk * 0.9 + lowpt * lowpt * lowpt * (0.4 + 0.45 * trf) - (hgt - 0.4) * 0.15, 0.0, 1.0) * (1.0 - snk);
+	float por = mix(0.75, 0.45, tk) * (1.0 - rk * 0.6);
+	float mudk = clamp(tk * 1.1 + trf * smoothstep(0.55, 0.85, lowpt) * 0.5, 0.0, 1.0) * (1.0 - snk) * (1.0 - far * 0.5);
+	ground_water(col, rgh, spc, nmk, nv, wpos, por, hollow, slope, mudk, VIEW_MATRIX);
 	ALBEDO = col;
-	ROUGHNESS = mix(mix(0.8 + rough * 0.2, 0.95, far * 0.5), 0.72 + sa.g * 0.2, snk);   // грунт и скала матовые, снег — с мягким блеском
+	ROUGHNESS = rgh; SPECULAR = spc; NORMAL = nv;
 	AO = mix(ao, 1.0, snk * 0.6 + far * 0.5); AO_LIGHT_AFFECT = 0.25;
 	NORMAL_MAP = mix(mix(nm, vec3(0.5, 0.5, 1.0), far * 0.7), snn.rgb, snk);
-	NORMAL_MAP_DEPTH = mix(1.0, 1.25, rk) * (1.0 - far * 0.4);
+	NORMAL_MAP_DEPTH = nmk;
 }

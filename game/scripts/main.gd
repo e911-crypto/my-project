@@ -173,6 +173,7 @@ func _ready() -> void:
 	rig = CameraRig.new(); rig.name = "Camera"; rig.terrain = terrain; add_child(rig)
 	if args.has("hour"): G.start_hour = int(args.hour)
 	if args.has("day"): G.start_day = int(args.day)
+	if args.has("wet"): env_ctrl.wet_fixed = clampf(float(args.wet), 0.0, 1.0)   # отладка: сырость грунта для снимков
 	if args.has("month"):   # отладка: месяц старта (1–12) — сезонные снимки: снег по месяцу, цвет степи, высота солнца
 		G.start_month = clampi(int(args.month) - 1, 0, 11); env_ctrl.snow_cover = EnvironmentCtrl.snow_for_month(G.start_month)
 	if args.has("cam"):
@@ -338,7 +339,7 @@ func _spawn_fleet() -> void:
 	for i in 2:
 		var dr := DrillRig.make("БС-%d" % (i + 1)); add_child(dr)
 		var hp := Vector3(36.0 + i * 16.0, 0, -112.0); dr.place(hp, -PI / 2.0); dr.home = hp; dr.home_yaw = -PI / 2.0
-		vehicles.append(dr)
+		vehicles.append(dr); Effects.apply_dirt(dr, "drill")
 
 ## Разметка стоянок: покрытие, линии мест, номера, табличка
 func _build_aux_parking() -> void:
@@ -378,12 +379,13 @@ func _spawn_one(s: Dictionary) -> void:
 			"haul":
 				var t := HaulTruck.create(s); add_child(t); vehicles.append(t)
 				var p := parking.slot_for(t); t.place(p, 0.0); t.at_park = true; t.node_id = "PARK"
+				Effects.apply_dirt(t, "haul")
 				t.run.call_deferred()
 			"excavator":
 				var F: Dictionary = mining.faces[s.site]
 				var e := Excavator.create(s); add_child(e); e.face = F; F.ex = e
 				e.global_position = _gy(F.E); e.rotation.y = atan2(F.f.x, F.f.z)
-				vehicles.append(e); e.run.call_deferred()
+				vehicles.append(e); e.run.call_deferred(); Effects.apply_dirt(e, "excavator")
 			_:
 				var a := AuxVehicle.create(s); add_child(a); a._setup_driver(); vehicles.append(a)
 				if s.kind == "dozer" and dump_dozer == null:          # первый введённый бульдозер сразу едет на отвал (планировка), второй — в резерве
@@ -393,6 +395,7 @@ func _spawn_one(s: Dictionary) -> void:
 				var wdt: float = STALL_W.get(s.kind, 4.0)
 				var cx: float = lot.x + wdt / 2.0
 				a.place(Vector3(cx, 0, lot.z), lot.heading); a.home = Vector3(cx, 0, lot.z); a.home_yaw = lot.heading; lot.x += wdt
+				Effects.apply_dirt(a, s.kind)
 				lot.stalls.append([cx, wdt, s.number])
 
 var _trace_t := 0.0

@@ -41,3 +41,23 @@ anim_time={
 "type": "float",
 "value": 0.0
 }
+ground_wet={
+"type": "float",
+"value": 0.0
+}
+ground_rain={
+"type": "float",
+"value": 0.0
+}
+ground_freeze={
+"type": "float",
+"value": 0.0
+}
+ground_snow={
+"type": "float",
+"value": 0.45
+}
+track_map={
+"type": "sampler2D",
+"value": ""
+}

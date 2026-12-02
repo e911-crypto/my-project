@@ -110,6 +110,25 @@ var _wt := 0.0
 var wind_now := Vector3.ZERO   # ветер с порывами в этот момент (флаги, ткань, волосы)
 var anim_t := 0.0
 var _veg_day := -1
+## Сырость грунта: дождь мочит быстро (≈ 10 мин), сохнет медленно (часы); весной оттепель (талый снег) — слякоть,
+## осенью сыро, летом сухо, в мороз вода — лёд. Отладка: --wet=0..1 — сырость для снимков (не меняется).
+var ground_wet := 0.0
+var wet_fixed := -1.0
+func _wet_update(sim_dt: float, cloudy: float) -> void:
+	var s := G.season()
+	var target: float = {"spring": 0.35, "summer": 0.03, "autumn": 0.3, "winter": 0.0}[s]
+	if weather == "rain": target = 1.0
+	elif weather == "fog": target = maxf(target, 0.45)
+	elif weather == "cloudy": target = maxf(target, target + 0.1)
+	if temp > 0.5 and snow_cover > 0.03: target = maxf(target, 0.8)                  # оттепель: тает снег — слякоть
+	var rate := 0.0018 if target > ground_wet else 0.00012 * (1.0 + maxf(temp, 0.0) * 0.08) * (1.0 - cloudy * 0.6)
+	ground_wet = move_toward(ground_wet, target, rate * sim_dt)
+	if wet_fixed >= 0.0: ground_wet = wet_fixed
+	RenderingServer.global_shader_parameter_set("ground_wet", ground_wet)
+	RenderingServer.global_shader_parameter_set("ground_rain", 1.0 if weather == "rain" else 0.0)
+	RenderingServer.global_shader_parameter_set("ground_freeze", clampf((0.5 - temp) / 2.0, 0.0, 1.0))
+	RenderingServer.global_shader_parameter_set("ground_snow", snow_cover)
+	if G.world != null and G.world.fx != null: G.world.fx.wet = ground_wet * (1.0 if temp > 0.0 else 0.4)   # мокрый грунт не пылит
 func _process(dt: float) -> void:
 	if G.fixed_dt > 0.0: dt = G.fixed_dt
 	anim_t += dt; RenderingServer.global_shader_parameter_set("anim_time", anim_t)
@@ -148,7 +167,8 @@ func _process(dt: float) -> void:
 	sky_mat.set_shader_parameter("cloud_dark", 1.0 if weather in ["rain", "snow", "blizzard"] else (0.4 if weather == "cloudy" else 0.0))
 	cloud_off += Vector2(wind_now.x, wind_now.z) * dt * 0.00035
 	sky_mat.set_shader_parameter("cloud_offset", cloud_off)
-	env.ambient_light_energy = 0.3 + daylight * (0.45 + cloudy * 0.35)   # в пасмурную погоду свет рассеянный — небо светлее, солнце слабее
+	env.ambient_light_energy = 0.3 + daylight * (0.45 + cloudy * 0.35)
+	_wet_update(sim_dt, cloudy)   # в пасмурную погоду свет рассеянный — небо светлее, солнце слабее
 	env.fog_light_color = hor_c
 	var fog_d: float = {"clear": 0.0002, "cloudy": 0.0004, "rain": 0.0012, "snow": 0.0016, "blizzard": 0.006, "fog": 0.008}[weather]
 	env.fog_density = lerpf(env.fog_density, fog_d, minf(1.0, dt * 0.3))
