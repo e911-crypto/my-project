@@ -6,8 +6,14 @@ extends WheeledVehicle
 
 var body_pivot: Node3D
 var load_mi: MeshInstance3D
-## Место подъёма в кабину: перед вертикальной лестницей на переднем бампере (модель HD785: стойки x −1,17 / −1,53, z 4,91)
-const LADDER := Vector3(-1.35, 0.0, 5.45)
+## Место подъёма в кабину: перед вертикальной лестницей на переднем бампере у кабины (модель HD785: стойки x 1,17 / 1,53, z 4,91)
+const LADDER := Vector3(1.35, 0.0, 5.45)
+const DECK_Y := 3.2
+## Путь от лестницы к двери кабины (оси модели): площадка лестницы → новая площадка перед кабиной → боковой проход → дверь
+const DOOR_PATH := [Vector3(1.35, 3.2, 4.68), Vector3(3.02, 3.2, 4.68), Vector3(3.02, 3.2, 3.52)]
+## Сиденье стажёра (рядом с водительским): посадка инженера с ноутбуком; оси модели
+const TRAINER_SEAT := {"bus": true, "hip": Vector3(1.52, 3.71, 3.24), "floor": 3.28, "pedal_z": 3.74, "wheel": Vector3(2.21, 3.99, 3.68),
+	"wheel_up": Vector3(0, 0.79, 0.62), "wheel_r": 0.21, "laptop": Vector3(1.52, 3.864, 3.5)}
 var load_rocks: MultiMeshInstance3D   # глыбы на поверхности груза (неровный силуэт взорванной горной массы)
 ## Груз: взорванная горная масса — фото щебня и глыб (rocks_ground_02, в осях кузова), вскрыша буровато-серая, руда серо-зелёная
 static var _load_mats := {}
@@ -51,6 +57,7 @@ static func create(s: Dictionary) -> HaulTruck:
 		k.logo(0.42, 0.21, Vector3(ModelHD785.CAB.x1 + 0.008, 3.57, 3.5), PI / 2)
 		k.logo(0.42, 0.21, Vector3(ModelHD785.CAB.x0 - 0.008, 3.57, 3.5), -PI / 2)
 		var lm := k.build(vis, false); lm.set_meta("part_boxes", [])
+		_walkway(vis)
 	t.load_mi = ModelHD785.load_mesh(); t.load_mi.position = Vector3(0, ModelHD785.BODY_FLOOR + 0.2, 1.1); t.load_mi.visible = false; t.body_pivot.add_child(t.load_mi)
 	t.load_rocks = MultiMeshInstance3D.new(); t.load_rocks.name = "LoadRocks"; t.load_rocks.visible = false; t.body_pivot.add_child(t.load_rocks)
 	# двухступенчатые гидроцилиндры подъёма кузова: рама (±1.2, 1.05, −0.31) → проушины под дном кузова
@@ -117,6 +124,135 @@ func add_load(t: float, mat: String) -> void:
 	if G.world.get("wear"): G.world.wear.on_load(self, t, mat)   # износ футеровки кузова
 	mass = empty_mass + load_t * 1000.0
 	_update_load()
+
+## Площадка перед кабиной и настил расширенного бокового прохода с ограждением (в исходной модели к двери кабины не пройти;
+## перила перед кабиной укорочены, боковые отодвинуты, зеркало поднято — tools/models/hd785_walkway.py)
+static func _walkway(vis: Node3D) -> void:
+	var M := Kit.mats(); var Y: Material = M.yellow; var S: Material = M.steel
+	var k := Kit.new()
+	k.box(S, Vector3(1.83, 0.06, 0.49), Vector3(2.505, 3.17, 4.705))           # настил площадки перед кабиной
+	k.box(S, Vector3(0.27, 0.06, 2.56), Vector3(3.285, 3.17, 3.18))            # расширение бокового прохода
+	k.box(Y, Vector3(1.83, 0.14, 0.04), Vector3(2.505, 3.08, 4.95))            # обвязка настила
+	k.box(Y, Vector3(0.04, 0.14, 3.05), Vector3(3.42, 3.08, 3.425))
+	for x in [1.62, 2.5, 3.40]: k.box(Y, Vector3(0.05, 1.0, 0.05), Vector3(x, 3.7, 4.93))   # стойки ограждения
+	k.box(Y, Vector3(0.05, 1.0, 0.05), Vector3(3.40, 3.7, 4.28))
+	for y in [4.195, 3.70]:                                                    # поручень и средняя перекладина
+		k.box(Y, Vector3(1.8, 0.05, 0.05), Vector3(2.51, y, 4.93))
+		k.box(Y, Vector3(0.05, 0.05, 1.35), Vector3(3.40, y, 4.275))
+	k.box(Y, Vector3(1.8, 0.12, 0.03), Vector3(2.51, 3.26, 4.935))             # бортик
+	k.box(Y, Vector3(0.03, 0.12, 1.35), Vector3(3.405, 3.26, 4.275))
+	var mi := k.build(vis); mi.set_meta("part_boxes", [])
+
+# ---------- посадка в кабину по лестнице и выход (инженер VHMS, водитель на пересменке) ----------
+var _board_par: Node = null
+var cab_light: OmniLight3D = null
+var _laptop: Node3D = null
+var _laptop_bar: MeshInstance3D = null
+var _laptop_txt: Label3D = null
+func _vis() -> Node3D: return get_node("Visual") as Node3D
+func _ladder_ground_y() -> float:
+	var vis := _vis(); var gw: Vector3 = vis.global_transform * Vector3(LADDER.x, 0.0, LADDER.z)
+	return vis.to_local(Vector3(gw.x, G.world.ground_at(gw.x, gw.z), gw.z)).y
+## Подъём: подход к лестнице на бампере, лицом к ней — подъём по ступеням с перехватом поручней, шаг на площадку,
+## по площадке и боковому проходу к двери; laptop — инженер VHMS садится на сиденье стажёра с ноутбуком
+func board(w, laptop := false) -> void:
+	var vis := _vis()
+	_board_par = w.get_parent()
+	var gt: Transform3D = w.global_transform
+	_board_par.remove_child(w); vis.add_child(w); w.global_transform = gt
+	var gy := _ladder_ground_y()
+	await w.walk_to(Vector3(LADDER.x, gy, LADDER.z + 0.3)); await w.walk_to(Vector3(LADDER.x, gy, 5.24))
+	await w.turn_to(PI)                                                          # лицом к лестнице
+	G.world.ev_shot("vhms", w.global_position, w.global_rotation.y, Vector3(2.6, 1.6, 5.5), 1.6)
+	var h := DECK_Y - gy
+	await w.climb(h * 0.55, 4.5)
+	G.world.ev_shot("vhms_climb", w.global_position, w.global_rotation.y + 0.5, Vector3(3.0, 0.6, 5.0), 1.0)
+	await w.climb(h * 0.45, 3.5)
+	for pt in DOOR_PATH: await w.walk_to(pt)
+	await w.turn_to(-PI / 2)                                                     # лицом к двери кабины
+	G.world.ev_shot("vhms_door", w.global_position, w.global_rotation.y + 0.9, Vector3(2.5, 1.2, 4.5), 1.3)
+	await get_tree().create_timer(1.5, false).timeout                            # дверь открывается
+	w.rotation = Vector3.ZERO
+	if laptop:
+		w.seat = TRAINER_SEAT.duplicate(); _laptop_on(true)
+	else:
+		w.visible = false
+	w.set("_seat_placed", false)
+	_cab_light(true)
+func alight(w) -> void:
+	var vis := _vis()
+	if w.get_parent() != vis:
+		_board_par = w.get_parent()
+		var gt: Transform3D = w.global_transform
+		_board_par.remove_child(w); vis.add_child(w); w.global_transform = gt
+	w.seat = {}; w.set("_seat_placed", false); w.visible = true
+	_laptop_on(false); _cab_light(false)
+	w.position = DOOR_PATH[2]; w.rotation = Vector3(0, PI / 2, 0)               # вышел из двери на боковой проход
+	await w.walk_to(DOOR_PATH[1]); await w.walk_to(DOOR_PATH[0])
+	await w.turn_to(PI)                                                          # лицом к лестнице, спуск спиной вперёд
+	var gy := _ladder_ground_y()
+	var tw := create_tween(); tw.tween_property(w, "position", Vector3(LADDER.x, DECK_Y - 0.25, 5.24), 1.0); await tw.finished
+	G.world.ev_shot("vhms_down", w.global_position, w.global_rotation.y - 0.5, Vector3(3.0, 0.4, 5.5), 0.6)
+	await w.climb(-(DECK_Y - 0.25 - gy), 8.0)
+	await w.walk_to(Vector3(LADDER.x + 0.8, gy, LADDER.z + 0.8))
+	if _board_par != null and is_instance_valid(_board_par):
+		var gt2: Transform3D = w.global_transform
+		vis.remove_child(w); _board_par.add_child(w); w.global_transform = gt2
+## Плафон кабины (в кабине человек): мягкий тёплый свет — иначе на кадре изнутри кабина чёрная
+func _cab_light(on: bool) -> void:
+	if on and cab_light == null:
+		cab_light = OmniLight3D.new(); cab_light.position = Vector3(1.92, 4.5, 3.1); cab_light.omni_range = 2.2
+		cab_light.light_energy = 0.9; cab_light.light_color = Color(1.0, 0.92, 0.8); cab_light.shadow_enabled = false
+		_vis().add_child(cab_light)
+	if cab_light != null: cab_light.visible = on
+## Ноутбук на коленях инженера: экран программы VHMS с ходом выгрузки, кабель к разъёму выгрузки на пульте
+func _laptop_on(on: bool) -> void:
+	if not on:
+		if _laptop != null: _laptop.queue_free(); _laptop = null
+		return
+	if _laptop != null: return
+	var vis := _vis(); var M := Kit.mats()
+	var root := Node3D.new(); root.name = "VhmsLaptop"; root.position = TRAINER_SEAT.laptop - Vector3(0, 0.024, -0.02); vis.add_child(root)
+	var k := Kit.new()
+	k.box(M.black_paint, Vector3(0.33, 0.022, 0.23), Vector3(0, 0.011, 0))     # корпус
+	k.box(M.steel, Vector3(0.29, 0.003, 0.12), Vector3(0, 0.0235, -0.025))      # клавиатура
+	k.box(M.steel, Vector3(0.09, 0.002, 0.06), Vector3(0, 0.0235, 0.075))       # тачпад
+	k.build(root)
+	var lid := Node3D.new(); lid.position = Vector3(0, 0.022, 0.115); lid.rotation.x = 0.28; root.add_child(lid)   # крышка, откинута назад
+	var k2 := Kit.new(); k2.box(M.black_paint, Vector3(0.33, 0.215, 0.012), Vector3(0, 0.1075, 0.006)); k2.build(lid)
+	var scr := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.30, 0.185); scr.mesh = q
+	var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.05, 0.12, 0.22); sm.emission_enabled = true
+	sm.emission = Color(0.22, 0.42, 0.7); sm.emission_energy_multiplier = 1.4; sm.roughness = 0.2
+	scr.material_override = sm; scr.position = Vector3(0, 0.1075, -0.0005); scr.rotation.y = PI; lid.add_child(scr)
+	var bar := MeshInstance3D.new(); var bq := QuadMesh.new(); bq.size = Vector2(0.24, 0.012); bar.mesh = bq
+	var bm := StandardMaterial3D.new(); bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bm.albedo_color = Color(0.35, 0.95, 0.45); bar.material_override = bm
+	bar.position = Vector3(0, 0.06, -0.0012); bar.rotation.y = PI; lid.add_child(bar); _laptop_bar = bar
+	var tx := Label3D.new(); tx.text = "VHMS Technical Analysis Tool\nВыгрузка данных…"; tx.font_size = 22; tx.pixel_size = 0.0006
+	tx.modulate = Color(0.9, 0.95, 1.0); tx.outline_size = 0; tx.position = Vector3(0, 0.13, -0.0012); tx.rotation.y = PI; tx.shaded = false
+	lid.add_child(tx); _laptop_txt = tx
+	var gl := OmniLight3D.new(); gl.position = Vector3(0, 0.12, -0.12); gl.omni_range = 0.7; gl.light_energy = 0.35; gl.light_color = Color(0.6, 0.75, 1.0); lid.add_child(gl)
+	# кабель: от левого бока ноутбука, провисая, к разъёму на боковине пульта (x 1,67, y 3,45, z 3,62)
+	var a := Vector3(0.165, 0.011, -0.03); var b: Vector3 = Vector3(1.668, 3.45, 3.62) - root.position
+	var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.03, 0.03, 0.035); cm.roughness = 0.6
+	var prev := a
+	for i in range(1, 11):
+		var u := float(i) / 10.0
+		var p := a.lerp(b, u) + Vector3(0.03 * sin(u * PI), -0.09 * sin(u * PI), 0.0)   # провис кабеля
+		var d := p - prev; var L := d.length()
+		var seg := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.004; cy.bottom_radius = 0.004; cy.height = L; cy.radial_segments = 6; cy.rings = 1
+		seg.mesh = cy; seg.material_override = cm
+		var yax := d / L; var xax := yax.cross(Vector3.FORWARD); if xax.length() < 0.1: xax = yax.cross(Vector3.RIGHT)
+		xax = xax.normalized(); var zax := xax.cross(yax)
+		seg.transform = Transform3D(Basis(xax, yax, zax), (prev + p) * 0.5); root.add_child(seg)
+		prev = p
+	var plug := MeshInstance3D.new(); var pb := BoxMesh.new(); pb.size = Vector3(0.02, 0.025, 0.035); plug.mesh = pb; plug.material_override = cm
+	plug.position = b + Vector3(0.008, 0, 0); root.add_child(plug)
+	_laptop = root
+## Ход выгрузки на экране ноутбука: 0..1
+func laptop_progress(k: float, mb: float, total: float) -> void:
+	if _laptop_bar == null or not is_instance_valid(_laptop_bar): return
+	_laptop_bar.scale.x = clampf(k, 0.02, 1.0); _laptop_bar.position.x = -0.12 * (1.0 - clampf(k, 0.02, 1.0))
+	if _laptop_txt != null: _laptop_txt.text = "VHMS Technical Analysis Tool\nВыгрузка данных: %d%%\n%.1f из %.1f МБ" % [int(k * 100.0), mb, total]
 
 func _update_load() -> void:
 	var k := minf(1.15, load_t / capacity)

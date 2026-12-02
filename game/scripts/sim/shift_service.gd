@@ -119,11 +119,9 @@ func _eo_walk(v, drv: Dictionary, dur_min: float) -> void:
 		G.world.ev_shot("eo_walk", w.global_position, w.rotation.y)                 # отладка: кадр осмотра
 		await w.work(pause)
 	if not is_instance_valid(v) or not is_instance_valid(w): return
-	var ladder: Vector3 = gp.call(HaulTruck.LADDER.x, HaulTruck.LADDER.z)               # вертикальная лестница на переднем бампере (модель HD785)
-	await w.walk_to(gp.call(hw, hl)); await w.walk_to(ladder)
-	await w.turn_to(atan2(c.x - w.position.x, c.z - w.position.z))
-	G.world.ev_shot("eo_climb", w.global_position, w.rotation.y)                   # отладка: кадр подъёма в кабину
-	await w.climb(maxf(1.2, v.dims.y * 0.6), 9.0)
+	await w.walk_to(gp.call(hw, hl))
+	G.world.ev_shot("eo_climb", w.global_position, w.rotation.y)                   # отладка: кадр перед подъёмом в кабину
+	if v.has_method("board"): await v.board(w, false)                              # по лестнице на бампере, площадке и проходу — в кабину
 	if is_instance_valid(w): w.visible = false
 
 ## Сдача смены: водитель спускается из кабины по лестнице (лицом к машине, перехватывая поручни) и идёт к автобусу на стоянку
@@ -137,13 +135,11 @@ func driver_exit(v) -> void:
 	var T: Terrain = G.world.terrain
 	var f: Vector3 = v.global_transform.basis.z; f.y = 0.0; f = f.normalized()
 	var s: Vector3 = v.global_transform.basis.x; s.y = 0.0; s = s.normalized()
-	var lp: Vector3 = v.global_position + s * (v.dims.x * 0.5 + 0.35) + f * (v.dims.z * 0.5 - 1.3)
-	var h: float = maxf(1.2, v.dims.y * 0.6)
+	var lp: Vector3 = v.global_transform * HaulTruck.LADDER
 	var w = Warehouse.Worker.new(drv, Color(1.0, 0.45, 0.0), Color(1.0, 0.85, 0.1)); G.world.add_child(w)
-	w.position = Vector3(lp.x, T.height_at(lp.x, lp.z) + h, lp.z)
-	w.rotation.y = atan2(v.global_position.x - lp.x, v.global_position.z - lp.z)
-	G.world.ev_shot("eo_exit", w.global_position, w.rotation.y)                 # отладка: кадр спуска
-	await w.climb(-h, 9.0)                                                     # спуск: тот же перехват поручней, вниз
+	w.position = lp
+	G.world.ev_shot("eo_exit", lp, 0.0)                                         # отладка: кадр выхода
+	if v.has_method("alight"): await v.alight(w)                                # из двери по проходу к лестнице, спуск лицом к ней
 	if not is_instance_valid(w): return
 	var away: Vector3 = lp + s * 6.0 - f * 4.0
 	await w.walk_to(Vector3(away.x, T.height_at(away.x, away.z), away.z))

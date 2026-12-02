@@ -1008,13 +1008,20 @@ class Worker extends Node3D:
 			_wr("foot." + sd, Dsh.inverse() * _e(-0.15))                        # стопа на полу, носок чуть приподнят к педали
 			if tbl:
 				_table_arm(sd, sg, dt); continue
+			if seat.has("laptop"):   # ноутбук на коленях (съём VHMS): пальцы на клавиатуре, печатают; запястья над передним краем
+				var lp: Vector3 = seat.laptop
+				var key := lp + Vector3(sg * (0.075 + 0.01 * sin(t * 0.8 + sg)), 0.028 + 0.008 * absf(sin(t * (7.0 + sg * 1.3))), -0.055)
+				var Dl := _ik2("upperarm." + sd, "forearm." + sd, "hand." + sd, _veh_to_skel(key), Vector3(sg * 0.9, -1.0, -0.2))
+				_wr("hand." + sd, _e(-0.12, 0.0, -sg * 0.3)); _fingers_to(sd, 0.3, dt)
+				continue
 			# руки на ободе руля «на 10 и 2 часа»; запястье чуть ближе к водителю, чем точка хвата
 			var grip: Vector3 = wc + wu * (wr * 0.5) + Vector3(sg * wr * 0.866, 0, 0)
 			var wrist: Vector3 = grip + Vector3(0, -0.02, -0.06)
 			var Dfa := _ik2("upperarm." + sd, "forearm." + sd, "hand." + sd, _veh_to_skel(wrist), Vector3(sg * 0.8, -1.0, -0.3))
 			_wr("hand." + sd, Dfa.inverse() * Dfa * _e(0.0, 0.0, -sg * 0.25)) # кисть по оси предплечья, ладонь повёрнута к ободу
 			_fingers_to(sd, 0.85, dt)                                            # обхват обода
-		if tbl and seat.get("work", "") == "desk":   # взгляд переходит между мониторами: схема карьера — таблица — показатели
+		if seat.has("laptop"): _wr("neck", _e(0.22)); _wr("head", _e(0.32, sin(t * 0.3) * 0.05, 0.0))   # взгляд на экран ноутбука
+		elif tbl and seat.get("work", "") == "desk":   # взгляд переходит между мониторами: схема карьера — таблица — показатели
 			var look: float = [-0.32, 0.0, 0.3][int(fmod(t / 6.0, 3.0))]
 			_wr("neck", _e(-0.04)); _wr("head", _e(-0.05, lerpf(0.0, look, 0.9), 0.0))
 		elif tbl: _wr("neck", _e(0.05)); _wr("head", _e(0.12 - 0.1 * maxf(0.0, sin(t * 1.3)), 0.0, 0.0))

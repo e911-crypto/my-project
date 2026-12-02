@@ -584,6 +584,16 @@ func _lineup_face_sun() -> void:
 ## Отладка: кадр в момент события (--evshot=vhms,eo_climb,weld … — какие события снимать, --evmax=N кадров на событие).
 ## Камера встаёт сзади-сбоку от места события (yaw — куда смотрит человек/машина; смещение --evcam=вбок,вверх,назад)
 var _ev_n := {}
+## Отладка: кадр по событию с камерой в заданной точке (вид изнутри кабины, через окно)
+func ev_shot_at(tag: String, cam: Vector3, look: Vector3) -> void:
+	if not args.has("evshot") or args.shot == "none" or not (tag in str(args.evshot).split(",")): return
+	var n: int = _ev_n.get(tag, 0)
+	if n >= int(args.get("evmax", "1")): return
+	_ev_n[tag] = n + 1
+	rig.set_process(false); rig.set_physics_process(false)
+	rig.cam.global_position = cam; rig.cam.look_at(look, Vector3.UP); rig.cam.near = 0.03
+	rig.cam.fov = 68.0 if tag.ends_with("seat") else (float(args.camfov) if args.has("camfov") else rig.cam.fov)   # в кабине — широкий угол
+	await _shot_now(str(args.shot).replace(".png", "_%s%d.png" % [tag, n]), 4)
 func ev_shot(tag: String, at: Vector3, yaw := 0.0, off := Vector3.ZERO, look_h := 1.2) -> void:
 	if not args.has("evshot") or args.shot == "none" or not (tag in str(args.evshot).split(",")): return
 	var n: int = _ev_n.get(tag, 0)

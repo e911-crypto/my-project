@@ -92,17 +92,21 @@ func _visit(v, car) -> void:
 	else: worker.position = stop
 	worker.visible = true
 	if v.kind == "excavator": v.set("vhms_hold", true)
-	# подход к лестнице и подъём в кабину
+	# подход к лестнице и подъём в кабину: самосвал — по лестнице на бампере, площадке и проходу к двери, посадка с ноутбуком
+	var haul_board: bool = v.kind == "haul" and v.has_method("board")
 	var ladder_low: Vector3 = p + b.x * -2.2 + b.z * 4.9 if v.kind == "haul" else p + b.x * -2.6 + b.z * 1.0
 	var cab_h := 4.3 if v.kind == "haul" else 4.0
 	if v.kind == "haul" and v.get("dims") != null:   # та же лестница, что у водителя при пересменке: вертикальная, на переднем бампере
 		ladder_low = p + b.x.normalized() * HaulTruck.LADDER.x + b.z.normalized() * HaulTruck.LADDER.z
 		cab_h = maxf(1.2, v.dims.y * 0.6)
-	await worker.walk_to(Vector3(ladder_low.x, G.world.terrain.height_at(ladder_low.x, ladder_low.z), ladder_low.z))
-	await worker.turn_to(atan2(p.x - worker.position.x, p.z - worker.position.z))   # лицом к машине, руки на поручнях
-	G.world.ev_shot("vhms", worker.global_position, worker.rotation.y, Vector3(3.0, 2.0, 6.0), 2.2)                 # отладка: кадр подъёма
-	await worker.climb(cab_h, 9.0)                                                    # подъём по лестнице с перехватом поручней
-	worker.visible = false
+	if haul_board:
+		await v.board(worker, true)
+	else:
+		await worker.walk_to(Vector3(ladder_low.x, G.world.terrain.height_at(ladder_low.x, ladder_low.z), ladder_low.z))
+		await worker.turn_to(atan2(p.x - worker.position.x, p.z - worker.position.z))   # лицом к машине, руки на поручнях
+		G.world.ev_shot("vhms", worker.global_position, worker.rotation.y, Vector3(3.0, 2.0, 6.0), 2.2)                 # отладка: кадр подъёма
+		await worker.climb(cab_h, 9.0)                                                    # подъём по лестнице с перехватом поручней
+		worker.visible = false
 	# выгрузка данных: прогресс над машиной
 	var mb := snappedf(randf_range(6.0, 18.0) + v.engine_hours * 0.002, 0.1)
 	var sec := 240.0 + mb * 25.0
@@ -111,15 +115,22 @@ func _visit(v, car) -> void:
 	while t < sec:
 		label.global_position = p + Vector3(0, 8.0, 0)
 		label.text = "VHMS №%s: выгрузка данных %d%%\n%.1f из %.1f МБ" % [v.number, int(t / sec * 100.0), mb * t / sec, mb]
+		if haul_board: v.laptop_progress(t / sec, mb * t / sec, mb)
 		await get_tree().create_timer(5.0, false).timeout
 		t += 5.0
 		if t >= sec * 0.4 and t < sec * 0.4 + 5.0: G.world.ev_shot("vhms_dl", p, b.get_euler().y + 0.7, Vector3(13.0, 6.0, 20.0), 5.0)   # отладка: общий план выгрузки
-		if t >= sec * 0.6 and t < sec * 0.6 + 5.0:                                     # отладка: кабина крупно (инженер с ноутбуком внутри)
-			G.world.ev_shot("vhms_cab", ladder_low + Vector3(0.0, cab_h - 0.6, 0.0), b.get_euler().y + 2.2, Vector3(3.0, 0.8, 7.0))
+		if haul_board and t >= sec * 0.55 and t < sec * 0.55 + 5.0:                    # отладка: инженер с ноутбуком — изнутри кабины и через окно
+			var vx: Transform3D = (v.get_node("Visual") as Node3D).global_transform
+			G.world.ev_shot_at("vhms_seat", vx * Vector3(2.42, 4.3, 4.05), vx * Vector3(1.52, 3.86, 3.4))
+		if haul_board and t >= sec * 0.7 and t < sec * 0.7 + 5.0:
+			var vx2: Transform3D = (v.get_node("Visual") as Node3D).global_transform
+			G.world.ev_shot_at("vhms_window", vx2 * Vector3(3.3, 4.25, 3.05), vx2 * Vector3(1.6, 3.95, 3.45))
 	label.visible = false
-	worker.visible = true
-	G.world.ev_shot("vhms_down", ladder_low, b.get_euler().y - 2.0, Vector3(-4.0, 1.6, 7.5))   # отладка: спуск после выгрузки
-	await worker.climb(-cab_h, 9.0)                                                   # спуск лицом к машине
+	if haul_board:
+		await v.alight(worker)                                                         # выход из кабины, по проходу к лестнице, спуск лицом к ней
+	else:
+		worker.visible = true
+		await worker.climb(-cab_h, 9.0)                                               # спуск лицом к машине
 	rows.append(_row(v, mb, sec))
 	var an := _analysis(v)
 	if not an.is_empty(): rows[-1][7] = "%s · анализ %s" % [rows[-1][7], an.no]
