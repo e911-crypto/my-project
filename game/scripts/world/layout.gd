@@ -94,7 +94,7 @@ static func nodes() -> Dictionary:
 		"HJ": Vector3(95, 0, -60), "DUMP_J": Vector3(95, 0, -480), "DUMP_IN": Vector3(-240, 0, -495), "DUMP_1": Vector3(-340, 0, -495), "DUMP_2": Vector3(-440, 0, -495), "DUMP_3": Vector3(-540, 0, -495), "DUMP_4": Vector3(-640, 0, -495),
 		# дорога на верхнюю площадку отвала (по съездам) и проезд вдоль фронта отсыпки
 		"DR_A0": Vector3(-232, 0, -612), "DR_B0": Vector3(-400, 15, -642), "DR_C0": Vector3(-590, 30, -744),
-		"DT_1": Vector3(-600, 42, -772), "DT_2": Vector3(-510, 42, -772), "DT_3": Vector3(-420, 42, -772), "DT_4": Vector3(-330, 42, -772),
+		"DT_1": Vector3(-600, 42, -780), "DT_2": Vector3(-510, 42, -780), "DT_3": Vector3(-420, 42, -780), "DT_4": Vector3(-330, 42, -780),
 		"ORE_J": Vector3(200, 0, -110), "ROM": Vector3(245, 0, -150),
 		# тяжёлая промзона у выезда из карьера (магистраль x = 95)
 		"J_F": Vector3(95, 0, 10), "FUEL": Vector3(55, 0, 8), "J_M": Vector3(95, 0, 60), "J_PK": Vector3(95, 0, 84), "J_W": Vector3(95, 0, 110),
@@ -132,7 +132,7 @@ static func edges() -> Array:
 		["DUMP_IN", "DR_A0", 24.0, "haul", []],
 		["DR_A0", "DR_B0", 22.0, "haul", _ramp_line(Vector3(-232, 0, -612), Vector3(-400, 15, -642))],
 		["DR_B0", "DR_C0", 22.0, "haul", _ramp_line(Vector3(-400, 15, -642), Vector3(-590, 30, -688)) + [DUMP_HAIRPIN[0], DUMP_HAIRPIN[1], DUMP_HAIRPIN[2], DUMP_HAIRPIN[3]]],
-		["DR_C0", "DT_3", 22.0, "haul", _ramp_line(Vector3(-590, 30, -744), Vector3(-420, 42, -772))],
+		["DR_C0", "DT_3", 22.0, "haul", _ramp_line(Vector3(-590, 30, -744), Vector3(-450, 40, -752)) + [Vector3(-450, 40, -752)] + _ramp_line(Vector3(-450, 40, -752), Vector3(-420, 42, -780), 12.0)],
 		["DT_1", "DT_2", 22.0, "haul", []],
 		["DT_2", "DT_3", 22.0, "haul", []],
 		["DT_3", "DT_4", 22.0, "haul", []],
@@ -197,10 +197,10 @@ const DUMP_BOX := {"x0": -800.0, "x1": -120.0, "z0": -972.0, "z1": -452.0}     #
 const DUMP_HAIRPIN := [Vector3(-590, 30, -688), Vector3(-609.8, 30, -696.2), Vector3(-618, 30, -716), Vector3(-609.8, 30, -735.8), Vector3(-590, 30, -744)]
 const DUMP_RAMPS := [[Vector3(-232, 0, -612), Vector3(-400, 15, -642)], [Vector3(-400, 15, -642), Vector3(-590, 30, -688)],
 	[DUMP_HAIRPIN[0], DUMP_HAIRPIN[1]], [DUMP_HAIRPIN[1], DUMP_HAIRPIN[2]], [DUMP_HAIRPIN[2], DUMP_HAIRPIN[3]], [DUMP_HAIRPIN[3], DUMP_HAIRPIN[4]],
-	[Vector3(-590, 30, -744), Vector3(-420, 42, -772)]]
+	[Vector3(-590, 30, -744), Vector3(-450, 40, -752)], [Vector3(-450, 40, -752), Vector3(-420, 42, -780)]]   # траншея к проезду фронта подходит поперёк — не подрезает его
 const DUMP_TOP_Y := 42.0
-## Фронт отсыпки — северная бровка верхней площадки: места разгрузки вдоль неё (x), проезд вдоль фронта — z = −772
-const DUMP_FRONT := {"x0": -585.0, "x1": -345.0, "road_z": -772.0}
+## Фронт отсыпки — северная бровка верхней площадки: места разгрузки вдоль неё (x), проезд вдоль фронта — z = −780
+const DUMP_FRONT := {"x0": -585.0, "x1": -345.0, "road_z": -780.0}
 static func _ramp_line(a: Vector3, b: Vector3, step := 18.0) -> Array:
 	var out := []; var n := maxi(1, int(Vector2(b.x - a.x, b.z - a.z).length() / step))
 	for k in range(1, n): out.append(a.lerp(b, float(k) / n))
