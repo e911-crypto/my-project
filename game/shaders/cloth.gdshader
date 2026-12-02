@@ -23,6 +23,24 @@ instance uniform vec4 bend = vec4(0.0);     // сгиб 0..1: локоть L, л
 instance uniform float hip_bend = 0.0;
 instance uniform float dirt = 0.0;           // рудничная пыль на спецодежде 0..1 (карьер, РМУ — больше, ИТР — меньше)
 uniform vec3 dust_color : source_color = vec3(0.64, 0.58, 0.47);   // светлая серо-бежевая пыль карьера
+// складки и мятины ткани: свисающие продольные складки (вдоль силы тяжести) и мелкая мятость, усиленные в 5 раз
+// по просьбе заказчика (рельеф — сдвиг наружу + нормаль по производной высоты, затенение во впадинах)
+uniform float fold_k = 5.0;
+float h31(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float vn3(vec3 p) {
+	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+// высота рельефа ткани (м) и «впадинность» 0..1 для затенения
+vec2 fold_h(vec2 uv) {                                                        // по развёртке (метры): рисунок не «плывёт» при движении
+	vec3 p = vec3(uv.x, uv.y, 0.37);
+	float r1 = 1.0 - abs(vn3(p * vec3(16.0, 3.2, 16.0)) * 2.0 - 1.0);          // продольные складки (вытянуты по вертикали)
+	float r2 = 1.0 - abs(vn3(p * vec3(30.0, 7.0, 30.0) + 4.7) * 2.0 - 1.0);
+	float cr = vn3(p * 48.0 + 1.3) * 0.6 + vn3(p * 95.0 + 7.1) * 0.4;          // мятость
+	float h = (r1 * r1 * 0.55 + r2 * r2 * 0.25 + cr * 0.2);
+	return vec2(h * 0.0016 * fold_k, 1.0 - h);
+}
 varying vec3 mpos;                           // точка ткани в осях модели (высота над подошвой)
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p) {
@@ -55,7 +73,9 @@ void vertex() {
 	float hb = hip_bend * groin;
 	float w = eb + kb + hb * 0.8;
 	float rid = sin(UV.y * 260.0 + UV.x * 25.0) * 0.6 + sin(UV.y * 150.0 - UV.x * 40.0) * 0.4;
-	d += NORMAL * rid * 0.0022 * clamp(w, 0.0, 1.0);
+	d += NORMAL * (rid * 0.5 + 0.5) * 0.0022 * fold_k * 0.75 * clamp(w, 0.0, 1.0);   // заломы на сгибах — только наружу (не в тело)
+	float fold_m = 1.0 - smoothstep(1.49, 1.54, VERTEX.y);                      // у воротника (двойной слой ткани в 1–2 мм) — без рельефа
+	d += NORMAL * fold_h(UV).x * 0.5 * fold_m;                                // складки и мятины — рельеф наружу
 	crease = clamp(w, 0.0, 1.0) * (rid * 0.5 + 0.5);
 	// ткань не уходит внутрь тела: инерция сдвигает подол целиком, и спереди он заходил бы в живот (брюки проступали
 	// сквозь куртку) — смещение против нормали ограничено 3 мм
@@ -74,7 +94,14 @@ void vertex() {
 void fragment() {
 	vec2 uv = UV * uv_k;
 	vec3 arm = texture(fab_arm, uv).rgb;
-	ALBEDO = cloth_color * mix(0.86, 1.0, arm.r) * (1.0 - crease * 0.12);
+	vec2 fh = fold_h(UV) * (1.0 - smoothstep(1.49, 1.54, mpos.y));
+	// нормаль по производной высоты рельефа (bump по экранным производным): складки видны светом и тенью
+	vec3 dpdx = dFdx(VERTEX); vec3 dpdy = dFdy(VERTEX);
+	float dhx = dFdx(fh.x); float dhy = dFdy(fh.x);
+	vec3 r1 = cross(dpdy, NORMAL); vec3 r2 = cross(NORMAL, dpdx); float det = dot(dpdx, r1);
+	vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
+	NORMAL = normalize(abs(det) * NORMAL - grad * 1.6);
+	ALBEDO = cloth_color * mix(0.86, 1.0, arm.r) * (1.0 - crease * 0.12 * fold_k * 0.6) * (1.0 - 0.07 * fold_k * fh.y * fh.y);
 	// хлопковая саржа матовая: шероховатость 0,85–0,97, слабое зеркальное отражение; лента — гладкая, но не «мокрая»
 	ROUGHNESS = rough_fixed >= 0.0 ? rough_fixed : clamp(0.85 + arm.g * 0.12, 0.0, 1.0);
 	SPECULAR = rough_fixed >= 0.0 ? 0.4 : 0.22;

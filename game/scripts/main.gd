@@ -303,6 +303,7 @@ func _ready() -> void:
 				if pv.has(str(av.number)) or pv.has("all"): av.call_deferred("drive_to", "PIT_BOT")
 	if args.has("bus"): transport.call_deferred("_on_hour", {"hour": 7})   # отладка: рейс автобусов
 	if args.has("vhms"): vhms.call_deferred("start_round")   # отладка: внеплановый съём VHMS
+	if args.has("laddertest"): call_deferred("_ladder_test")   # отладка: подъём в кабину, кабель, спуск — покадровая съёмка
 	if args.has("weld"):   # отладка: длительный сварочный ремонт в карьере «715:6» (номер:часы)
 		var wp: PackedStringArray = str(args.weld).split(":")
 		for v in vehicles: if v.number == wp[0]: field.call_deferred("weld_repair", v, float(wp[1]) if wp.size() > 1 else 4.0)
@@ -608,6 +609,51 @@ func ev_shot(tag: String, at: Vector3, yaw := 0.0, off := Vector3.ZERO, look_h :
 	rig.cam.look_at(at + Vector3(0, look_h, 0), Vector3.UP); rig.cam.near = 0.05
 	if args.has("camfov"): rig.cam.fov = float(args.camfov)
 	await _shot_now(str(args.shot).replace(".png", "_%s%d.png" % [tag, n]), 3)
+
+## Отладка (--laddertest[=номер]): инженер VHMS подходит к стоящему самосвалу, поднимается по лестнице, садится, подключает
+## кабель, отключает, выходит и спускается. Кадры каждые --ladstep секунд игрового времени, ракурсы по кругу (--ladcams=a,b,c…):
+## a — спереди-справа, b — сбоку у лестницы, c — стопы крупно, d — кисти крупно, e — площадка и дверь, f — салон
+const LAD_CAMS := {"a": [Vector3(3.6, 2.2, 8.2), Vector3(1.35, 1.9, 5.0)], "b": [Vector3(-0.9, 1.9, 6.4), Vector3(1.35, 1.8, 5.0)],
+	"c": [Vector3(2.5, 1.1, 6.6), Vector3(1.35, 1.2, 5.0)], "d": [Vector3(2.0, 3.2, 6.6), Vector3(1.35, 2.7, 5.0)],
+	"e": [Vector3(3.9, 4.6, 6.4), Vector3(2.4, 3.8, 4.2)], "f": [Vector3(2.42, 4.3, 4.05), Vector3(1.6, 3.8, 3.4)]}
+var lad_phase := ""
+func _ladder_test() -> void:
+	print("LADTEST: старт")
+	var v: HaulTruck = null
+	for _i in 120:
+		await get_tree().create_timer(0.5, false).timeout
+		for x in vehicles: if x is HaulTruck and (str(args.laddertest).length() < 3 or str(args.laddertest) == "true" or x.number == str(args.laddertest)): v = x; break
+		if v != null and v.get_node_or_null("Visual") != null: break
+	if v == null: print("LADTEST: нет самосвала"); return
+	print("LADTEST: самосвал ", v.number)
+	v.set_process(false); v.set_physics_process(false)
+	var eng: Dictionary = G.staff.by_position("Инженер по планированию и учету", "А")
+	if eng.is_empty(): eng = G.staff.on_duty("Старший механик")
+	var w := Warehouse.Worker.new(eng, Color(0.95, 0.95, 0.95), Color(0.95, 0.95, 0.95)); add_child(w); workers.append(w)
+	var vis := v.get_node("Visual") as Node3D
+	w.global_position = vis.global_transform * Vector3(3.2, 0.0, 7.5); w.global_position.y = ground_at(w.global_position.x, w.global_position.z)
+	var cams: PackedStringArray = str(args.get("ladcams", "a,b,c,d,e")).split(",")
+	var step := float(args.get("ladstep", "1.0")); var running := true; var k := 0
+	var shoot := func() -> void:
+		while running:
+			await get_tree().create_timer(step, false).timeout
+			if not running: break
+			var c: Array = LAD_CAMS[cams[k % cams.size()]]
+			var path := str(args.shot).replace(".png", "_lad%03d_%s.png" % [k, cams[k % cams.size()]])
+			rig.set_process(false); rig.set_physics_process(false)
+			rig.cam.global_position = vis.global_transform * (c[0] as Vector3); rig.cam.look_at(vis.global_transform * (c[1] as Vector3), Vector3.UP)
+			rig.cam.near = 0.03; rig.cam.fov = 68.0 if cams[k % cams.size()] == "f" else 50.0
+			print("LADTEST кадр ", k, " ", lad_phase, " ", path)
+			k += 1
+			await _shot_now(path, 3)
+	shoot.call()
+	lad_phase = "подъём"; await v.board(w, true)
+	lad_phase = "в кабине"; await get_tree().create_timer(float(args.get("ladsit", "6")), false).timeout
+	lad_phase = "выход"; await v.alight(w)
+	await get_tree().create_timer(1.5, false).timeout
+	running = false
+	print("LADTEST: готово")
+	if args.has("ladquit"): get_tree().quit()
 
 ## Запись звука мастер-шины: через --audiosec секунд реального времени файл сохраняется (звук не проверить на слух в облаке —
 ## громкость, перегрузка и спектр источников проверяются по записи)

@@ -696,6 +696,7 @@ class Worker extends Node3D:
 		var skin_c: Color = p.get("skin", Color(0.8, 0.62, 0.5))
 		var has_lod := not model.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.has_meta("lod")).is_empty()
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			if kind != "" and mi.skin != null and bi.has("neck") and bi.has("chest"): _smooth_collar(mi, skel.get_bone_global_rest(bi["neck"]).origin)
 			mi.visibility_range_end = 45.0 if String(mi.name).begins_with("logo") else 420.0; mi.visibility_range_end_margin = 10.0   # дальность отрисовки фигуры и логотипа
 			if has_lod:                                                  # полное тело до 18 м, облегчённое — дальше
 				if mi.has_meta("lod"): mi.visibility_range_begin = 18.0; mi.visibility_range_begin_margin = 2.0
@@ -783,8 +784,14 @@ class Worker extends Node3D:
 		head_idx = bi["head"]
 		if head_scene != null:
 			var hd: Node3D = head_scene.instantiate(); skel.add_child(hd); head_node = hd
-			for nk: MeshInstance3D in hd.find_children("neck*", "MeshInstance3D", true, false): nk.scale = Vector3(0.8, 1.0, 0.8)   # шея под воротником, сзади не выступает
-			_trim_neck(hd, -0.10 if str(p.get("outfit", "")) != "" else -0.15)   # в повседневной одежде шею ниже показывает тело
+			if str(p.get("outfit", "")) == "":   # шея по анатомии: книзу шире (трапеция), наклонена вперёд, заполняет стоячий воротник
+				var eye_y := 1.74
+				if bi.has("eyes"): eye_y = skel.get_bone_global_rest(bi["eyes"]).origin.y
+				var dropn := Staff.head_drop(p) + (0.0 if bi.has("eyes") else NECK_DROP)
+				_shape_neck(hd, (1.58 - (eye_y - dropn)) / Staff.head_k(p), bool(p.get("female", false)), Staff.head_k(p))
+			var yc_n := (1.58 - ((skel.get_bone_global_rest(bi["eyes"]).origin.y if bi.has("eyes") else 1.74) - Staff.head_drop(p) - (0.0 if bi.has("eyes") else NECK_DROP))) / Staff.head_k(p)
+			_trim_neck(hd, -0.10 if str(p.get("outfit", "")) != "" else minf(-0.15, yc_n - 0.016))   # в повседневной одежде шею ниже показывает тело; в спецодежде — 1,6 см под воротник
+			if G.world != null and G.world.args.has("neckdbg"): print("NECK ", p.get("name"), " yc=", yc_n)
 			# опытный вид лица (--facehd: маска кожи, новые глаза, ресницы, тёмные зубы, фото без сжатия) — по умолчанию выключен:
 			# лица — как до правок 1 декабря (по просьбе заказчика)
 			var face_hd: bool = G.world != null and G.world.args.has("facehd")
@@ -838,6 +845,8 @@ class Worker extends Node3D:
 				if ib >= 0 or ij >= 0: face_bs.append([hm_, ib, ij])
 				if String(hm_.name).begins_with("eye_L") or String(hm_.name).begins_with("eye_R"): eyes.append([hm_, hm_.transform.basis])
 			blink_t = randf_range(0.5, 4.0)
+			if not fem: _nape_hair(hd, p.get("hair", Color(0.06, 0.045, 0.035)))   # затылок: ровная линия роста волос (после подбора тона кожи)
+			if not (Staff.head_id(p) in ["zhakhina", "ivanova"]): _trim_skull_eyes(hd, str(p.get("outfit", "")) == "")   # лица Сабины и Лизы — без изменений (по просьбе заказчика)
 			if not fem: call_deferred("_hair_natural")                       # настоящая стрижка из прядей (и под каской — видна ниже ободка)
 			else: call_deferred("_hair_female")                              # причёска из прядей MakeHuman вместо волос модели головы
 			var eye_pt := Vector3(0, 1.74, 0)                                      # линия зрачков 1,74 м
@@ -871,6 +880,543 @@ class Worker extends Node3D:
 		var rb: Basis = skel.get_bone_rest(i).basis
 		skel.set_bone_pose_rotation(i, (pg.inverse() * r * pg * rb).get_rotation_quaternion())   # в Godot 4 поза кости абсолютна (равна rest при покое)
 	func _e(x := 0.0, y := 0.0, z := 0.0) -> Basis: return Basis.from_euler(Vector3(x, y, z))
+	## Шея модели головы по фото — прямой цилиндр ≈ 11 см, сдвинутый на 3 см назад от центра воротника: сзади она «трубой»
+	## уходила в воротник, а щель между ней и стоячим воротником открывала изнанку куртки. По анатомии (вид сзади): верх шеи
+	## у основания черепа (на уровне ушей) остаётся как есть, ниже шея наклоняется вперёд к центру воротника и расширяется
+	## к плечам (верхний пучок трапециевидной мышцы), сзади — плоскость затылка. У ворота шея заполняет его по контуру.
+	## yc — верх воротника в осях головы; размеры — в метрах тела (делятся на масштаб головы hk).
+	static var _neck_shape_cache := {}
+	## Передняя часть черепа модели головы (поверхность с фото лица, под сеткой лица) стояла на 8 мм впереди глазных яблок:
+	## в прорези век она просвечивала светлым овалом («круги на глазах») и закрывала верх радужки. Треугольники черепа перед
+	## глазами (зона глазной щели с запасом) убираются — в прорези видны глаз и веки.
+	static var _skull_eye_cache := {}
+	static func _trim_skull_eyes(hd: Node3D, nape := true) -> void:
+		var eyes: Array = []
+		for e: Node3D in hd.find_children("eye_*", "Node3D", true, false):
+			if String(e.name).begins_with("eye_L") or String(e.name).begins_with("eye_R"): eyes.append(e.position)
+		if eyes.size() < 2: return
+		for mi: MeshInstance3D in hd.find_children("skull*", "MeshInstance3D", true, false):
+			var key := "%s|%s|%s" % [mi.mesh.get_rid(), eyes, nape]
+			if _skull_eye_cache.has(key): mi.mesh = _skull_eye_cache[key]; continue
+			var am := ArrayMesh.new(); var src: Mesh = mi.mesh
+			for si in src.get_surface_count():
+				var arr: Array = src.surface_get_arrays(si)
+				var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var ii: PackedInt32Array = arr[Mesh.ARRAY_INDEX]; var out := PackedInt32Array()
+				for t in range(0, ii.size(), 3):
+					var c := (vv[ii[t]] + vv[ii[t + 1]] + vv[ii[t + 2]]) / 3.0; var cut := false
+					for ec: Vector3 in eyes:
+						if absf(c.x - ec.x) < 0.026 and absf(c.y - ec.y) < 0.022 and c.z > ec.z - 0.02: cut = true; break
+					if nape and c.y < -0.035 and c.z < 0.0: cut = true             # низ затылка — поверхность шеи (без шва между сетками)
+					if not cut: out.append(ii[t]); out.append(ii[t + 1]); out.append(ii[t + 2])
+				arr[Mesh.ARRAY_INDEX] = out
+				am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+				am.surface_set_material(si, src.surface_get_material(si))
+			_skull_eye_cache[key] = am; mi.mesh = am
+	## Стоячий воротник спецодежды: веса костей верхних вершин были скопированы с исходной сетки одежды неравномерно (соседние
+	## точки по-разному тянулись за шеей и грудью) — при наклоне и повороте головы край воротника шёл зубцами («гофре»).
+	## Веса воротника задаются плавно по высоте: низ — грудь, верх — 40 % шеи; трепет на ветру у воротника выключен.
+	static var _collar_cache := {}
+	static func _smooth_collar(mi: MeshInstance3D, neck0: Vector3) -> void:
+		var key := mi.mesh.get_rid()
+		if _collar_cache.has(key): mi.mesh = _collar_cache[key]; return
+		var bn := -1; var bc := -1
+		for k in mi.skin.get_bind_count():
+			var nmb := String(mi.skin.get_bind_name(k))
+			if nmb == "neck": bn = k
+			elif nmb == "chest": bc = k
+		if bn < 0 or bc < 0:
+			if G.world != null and G.world.args.has("neckdbg"): print("COLLAR нет костей ", mi.name, " ", bn, " ", bc, " ", mi.skin.get_bind_count())
+			_collar_cache[key] = mi.mesh; return
+		var src: Mesh = mi.mesh; var am := ArrayMesh.new(); var changed := 0
+		for si in src.get_surface_count():
+			var arr: Array = src.surface_get_arrays(si)
+			var mat := src.surface_get_material(si); var nm := String(mat.resource_name) if mat != null else ""
+			var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			if nm in ["m_main", "m_zone", "m_yoke", "m_reflect"] and arr[Mesh.ARRAY_BONES] != null and arr[Mesh.ARRAY_WEIGHTS] != null:
+				var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]; var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+				var nb := bo.size() / maxi(vv.size(), 1)
+				var col = arr[Mesh.ARRAY_COLOR]
+				var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+				# основание стойки (горловина куртки): углы и веса — образец для плавных весов воротника
+				var base: Array = []
+				for i in vv.size():
+					var v := vv[i]; var rr := Vector2(v.x - neck0.x, v.z - neck0.z).length()
+					if v.y > neck0.y - 0.014 and v.y < neck0.y + 0.002 and rr < 0.11:
+						var wd := {}
+						for j in nb: if we[i * nb + j] > 0.0: wd[bo[i * nb + j]] = float(wd.get(bo[i * nb + j], 0.0)) + we[i * nb + j]
+						base.append([atan2(v.x - neck0.x, v.z - neck0.z), wd])
+				if base.is_empty(): am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); am.surface_set_material(si, mat); continue
+				for i in vv.size():
+					var v := vv[i]; var dxz := Vector2(v.x - neck0.x, v.z - neck0.z); var rr := dxz.length()
+					if v.y <= neck0.y + 0.002 or rr > 0.105: continue
+					var th := atan2(dxz.x, dxz.y)
+					var acc := {}; var tot := 0.0
+					for bse in base:
+						var dth := absf(angle_difference(th, float(bse[0])))
+						if dth > 0.2: continue
+						var k := 1.0 - dth / 0.2; tot += k
+						for bkey in bse[1]: acc[bkey] = float(acc.get(bkey, 0.0)) + float(bse[1][bkey]) * k
+					if tot <= 0.0: continue
+					var wn := 0.4 * smoothstep(neck0.y, neck0.y + 0.05, v.y)
+					for bkey in acc.keys(): acc[bkey] = float(acc[bkey]) / tot * (1.0 - wn)
+					acc[bn] = float(acc.get(bn, 0.0)) + wn
+					var keys := acc.keys(); keys.sort_custom(func(x, y): return float(acc[x]) > float(acc[y]))
+					var sw := 0.0
+					for j in mini(nb, keys.size()): sw += float(acc[keys[j]])
+					for j in nb:
+						if j < keys.size(): bo[i * nb + j] = keys[j]; we[i * nb + j] = float(acc[keys[j]]) / sw
+						else: bo[i * nb + j] = 0; we[i * nb + j] = 0.0
+					# стойка — на 5 мм наружу: закрывает зубчатый край горловины куртки (снизу), к верху — 3 мм
+					var out := dxz.normalized() * lerpf(0.005, 0.003, smoothstep(neck0.y, neck0.y + 0.05, v.y))
+					if nrm.size() == vv.size() and nrm[i].dot(Vector3(dxz.x, 0.0, dxz.y)) < 0.0: out = -out * 0.0 + dxz.normalized() * 0.004   # внутренняя сторона стойки — тоже наружу (толщина сохраняется)
+					vv[i] = v + Vector3(out.x, 0.0, out.y)
+					if col is PackedColorArray and i < (col as PackedColorArray).size(): var c: Color = col[i]; c.r = 0.0; col[i] = c
+					changed += 1
+				arr[Mesh.ARRAY_VERTEX] = vv; arr[Mesh.ARRAY_BONES] = bo; arr[Mesh.ARRAY_WEIGHTS] = we
+				if col is PackedColorArray: arr[Mesh.ARRAY_COLOR] = col
+			var bsa: Array = src.surface_get_blend_shape_arrays(si) if src is ArrayMesh and src.get_blend_shape_count() > 0 else []
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, bsa)
+			am.surface_set_material(si, mat)
+		if src is ArrayMesh and src.get_blend_shape_count() > 0 and am.get_blend_shape_count() == 0:
+			_collar_cache[key] = src; return                    # формы не перенеслись — оставить как есть
+		_collar_cache[key] = am if changed > 0 else src
+		mi.mesh = _collar_cache[key]
+		if G.world != null and G.world.args.has("neckdbg"): print("COLLAR ", mi.name, " изменено вершин: ", changed, " neck0=", neck0)
+	## Профиль шеи сзади (оси головы, м): y, полуширина, задний край z, передний край z. Верх — под основанием черепа на
+	## уровне мочек ушей: шея почти шириной с челюсть (мышцы от сосцевидных отростков), угол челюсти сзади не виден;
+	## ниже — талия шеи, к воротнику — расширение (трапеция).
+	const NECK_PROF := [[-0.02, 0.058, -0.092, 0.034], [-0.035, 0.058, -0.087, 0.035], [-0.05, 0.062, -0.080, 0.035], [-0.065, 0.063, -0.075, 0.036],
+		[-0.085, 0.061, -0.071, 0.038], [-0.11, 0.058, -0.068, 0.040]]
+	static func _neck_prof(y: float) -> Vector3:
+		var P: Array = NECK_PROF
+		if y >= float(P[0][0]): return Vector3(P[0][1], P[0][2], P[0][3])
+		for i in range(1, P.size()):
+			if y >= float(P[i][0]):
+				var t := smoothstep(0.0, 1.0, (y - float(P[i - 1][0])) / (float(P[i][0]) - float(P[i - 1][0])))
+				return Vector3(lerpf(P[i - 1][1], P[i][1], t), lerpf(P[i - 1][2], P[i][2], t), lerpf(P[i - 1][3], P[i][3], t))
+		return Vector3(P[-1][1], P[-1][2], P[-1][3])
+	static func _shape_neck(hd: Node3D, yc: float, fem: bool, hk: float) -> void:
+		var Wc := (0.069 if fem else 0.074) / hk; var Fc := (0.054 if fem else 0.058) / hk; var Bc := (0.061 if fem else 0.066) / hk
+		var sf := 0.9 if fem else 1.0                                              # у женщин шея тоньше
+		for nk: MeshInstance3D in hd.find_children("neck*", "MeshInstance3D", true, false):
+			nk.scale = Vector3.ONE
+			if nk.mesh == null or nk.mesh.get_blend_shape_count() > 0: continue
+			var key := "%s|%.3f|%s|%.3f" % [nk.mesh.get_rid(), yc, fem, hk]
+			if _neck_shape_cache.has(key): nk.mesh = _neck_shape_cache[key]; continue
+			var am := ArrayMesh.new()
+			for si in nk.mesh.get_surface_count():
+				var arr: Array = nk.mesh.surface_get_arrays(si)
+				var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var nn: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+				var bins := {}
+				for v in vv:
+					var bk := int(floor(v.y / 0.01))
+					if not bins.has(bk): bins[bk] = [INF, -INF, INF, -INF]
+					var e: Array = bins[bk]; e[0] = minf(e[0], v.x); e[1] = maxf(e[1], v.x); e[2] = minf(e[2], v.z); e[3] = maxf(e[3], v.z)
+				for i in vv.size():
+					var v := vv[i]; var e: Array = bins[int(floor(v.y / 0.01))]
+					var cx := (float(e[0]) + float(e[1])) * 0.5; var cz := (float(e[2]) + float(e[3])) * 0.5
+					var rx := maxf((float(e[1]) - float(e[0])) * 0.5, 0.01); var rz := maxf((float(e[3]) - float(e[2])) * 0.5, 0.01)
+					var xn := (v.x - cx) / rx; var zn := (v.z - cz) / rz
+					if zn < 0.0: zn = -pow(-zn, 0.75)                                    # сзади — плоскость затылка, а не круглая труба
+					var vy := v.y + maxf(0.0, v.y + 0.05) * 1.1                           # верх шеи — выше, внутрь черепа и за корни ушей: без просветов
+					var pr := _neck_prof(vy)
+					var hw := pr.x * sf; var zb := pr.y * sf; var zf := pr.z
+					var k := smoothstep(minf(yc + 0.06, -0.11), yc, v.y)                   # к воротнику — по его контуру
+					var flare := 0.0                                                        # под воротником не шире: шея поворачивается с головой и не должна выходить из-под куртки
+					hw = lerpf(hw, Wc + flare, k); zb = lerpf(zb, -0.004 / hk - Bc - flare * 0.5, k); zf = lerpf(zf, -0.004 / hk + Fc + flare * 0.5, k)
+					var czn := (zb + zf) * 0.5; var rzn := (zf - zb) * 0.5
+					vv[i] = Vector3(xn * hw, vy, czn + zn * rzn)
+					if nn.size() == vv.size():
+						var n := nn[i]; nn[i] = Vector3(n.x * rx / hw, n.y, n.z * rz / rzn).normalized()
+				arr[Mesh.ARRAY_VERTEX] = vv
+				if nn.size() == vv.size(): arr[Mesh.ARRAY_NORMAL] = nn
+				arr[Mesh.ARRAY_TANGENT] = null
+				am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+				am.surface_set_material(si, nk.mesh.surface_get_material(si))
+			_neck_shape_cache[key] = am; nk.mesh = am
+	# ---------- ворот нательной водолазки и затылок ----------
+	## Стоячий воротник куртки шире шеи на 2–3 см: сзади и сбоку в щель было видно изнанку куртки (тёмная «дыра» вокруг шеи).
+	## Под курткой — трикотажная водолазка (термобельё, как носят зимой на карьере): её ворот в рубчик облегает шею от
+	## ворота куртки до середины шеи и закрывает стык. Сетка в осях модели, движется вместе с костью шеи.
+	var neck_ring: MeshInstance3D = null
+	const NECK_RING := [[1.50, 0.086, 0.074, 0.074, -0.004], [1.556, 0.079, 0.070, 0.069, -0.004], [1.578, 0.072, 0.065, 0.066, -0.008],
+		[1.594, 0.062, 0.060, 0.064, -0.014], [1.612, 0.0585, 0.0575, 0.0625, -0.016], [1.632, 0.058, 0.057, 0.062, -0.017], [1.642, 0.0595, 0.0585, 0.0635, -0.017], [1.647, 0.0565, 0.055, 0.060, -0.017]]
+	func _neck_ring_make(fem: bool) -> void:
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var seg := 72; var k := 0.88 if fem else 1.0; var dy := 0.0
+		var rows: Array = []
+		for r in NECK_RING:
+			var row: Array = []
+			for j in seg + 1:
+				var th := TAU * float(j) / seg; var sn := sin(th); var cs := cos(th)
+				var rib := 1.0 + 0.012 * sin(th * 64.0) * (1.0 if float(r[0]) > 1.585 else 0.0)   # рубчик видимой части
+				var zr: float = (float(r[2]) if cs > 0.0 else float(r[3]))
+				row.append(Vector3(float(r[1]) * k * sn * rib, float(r[0]) + dy, float(r[4]) + zr * k * cs * rib))
+			rows.append(row)
+		for i in rows.size() - 1:
+			for j in seg:
+				var a: Vector3 = rows[i][j]; var b: Vector3 = rows[i][j + 1]; var c: Vector3 = rows[i + 1][j + 1]; var d: Vector3 = rows[i + 1][j]
+				st.set_uv(Vector2(float(j) / seg, float(i))); st.add_vertex(a); st.add_vertex(c); st.add_vertex(b)
+				st.add_vertex(a); st.add_vertex(d); st.add_vertex(c)
+		st.generate_normals()
+		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.055, 0.058, 0.064); m.roughness = 0.96; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		neck_ring = MeshInstance3D.new(); neck_ring.name = "NeckRing"; neck_ring.mesh = st.commit(); neck_ring.material_override = m
+		skel.add_child(neck_ring)
+	func _neck_ring_update() -> void:
+		var i: int = bi.get("neck", -1)
+		if i < 0: return
+		neck_ring.transform = skel.get_bone_global_pose(i) * skel.get_bone_global_rest(i).affine_inverse()
+	## Затылок под каской: оболочка волос модели головы — короткие волосы с ровной мягкой линией роста (шейдер hair_nape)
+	## и зона роста на черепе (поверхность scalp, шейдер hair_scalp): у обеих граница — зубцы треугольников, теперь не видна
+	const SCALP_SH := preload("res://shaders/hair_scalp.gdshader")
+	func _nape_hair(hd: Node3D, col: Color) -> void:
+		# линия роста на затылке — на уровне мочек ушей (как у мужской стрижки), к ушам поднимается, огибает ухо сзади;
+		# волосы рисуются на зоне роста черепа, на коже затылка и на верху шеи — по одной кривой, без шва между сетками
+		var low := {"line_back": -0.060, "line_rise": 0.050, "a0": 0.3, "a1": 1.0, "a_max": 1.12}   # только затылок, за ушами без тёмных полос
+		for mi: MeshInstance3D in hd.find_children("hair_shell*", "MeshInstance3D", true, false):
+			mi.visible = false                              # сплошная оболочка (чёрная, с ломаной кромкой) не нужна: волосы — текстурой на коже
+		var ht: Texture2D = load("res://assets/hair/nape_short.png")
+		col = Color(maxf(col.r, 0.07), maxf(col.g, 0.055), maxf(col.b, 0.045))   # чёрные волосы — не «дыра»: пигмент ≈ 0,05–0,08 и блик
+		for mi: MeshInstance3D in hd.find_children("*", "MeshInstance3D", true, false):
+			var nm := String(mi.name)
+			if not (nm.begins_with("skull") or nm.begins_with("neck")): continue
+			for si in mi.mesh.get_surface_count():
+				var m0: Material = mi.mesh.surface_get_material(si)
+				var rn := String(m0.resource_name) if m0 != null else ""
+				if rn != "scalp" and rn != "skin": continue
+				var cur: Material = mi.get_surface_override_material(si) if mi.get_surface_override_material(si) != null else m0
+				var skin_c := Color(0.75, 0.58, 0.48); var rough := 0.6
+				if rn == "skin" and cur is StandardMaterial3D: skin_c = (cur as StandardMaterial3D).albedo_color; rough = (cur as StandardMaterial3D).roughness
+				elif rn == "scalp":
+					for mj in mi.mesh.get_surface_count():
+						var mk: Material = mi.get_surface_override_material(mj) if mi.get_surface_override_material(mj) != null else mi.mesh.surface_get_material(mj)
+						if mk is StandardMaterial3D and String(mi.mesh.surface_get_material(mj).resource_name) == "skin": skin_c = (mk as StandardMaterial3D).albedo_color
+				var sc := ShaderMaterial.new(); sc.shader = SCALP_SH
+				sc.set_shader_parameter("hair_color", col); sc.set_shader_parameter("skin_color", skin_c); sc.set_shader_parameter("skin_rough", rough); sc.set_shader_parameter("hair_tex", ht)
+				for k in low: sc.set_shader_parameter(k, low[k])
+				mi.set_surface_override_material(si, sc)
+
+	# ---------- сумка с ноутбуком: на спине, ремень через правое плечо и грудь к левому боку ----------
+	## Сумка — отдельное тело на подвесе (маятник с затуханием): точка подвеса на пояснице, сумка отстаёт при разгоне и
+	## торможении, раскачивается при перехватах на лестнице и успокаивается (≈1,1 Гц, затухание 0,3); к спине не проходит
+	## (наклон наружу не меньше упора в ягодицы). Режимы: "back" — на спине, "hand" — в руке за ручку (bag_hand — 0/1),
+	## "free" — лежит (родитель — машина). Ремень — лента из звеньев по точкам на одежде, пересчёт каждый кадр.
+	var bag: Node3D = null
+	var bag_mode := ""
+	var bag_hand := 1
+	var _bag_ang := Vector2(0.16, 0.0)            # наклон наружу (x) и вбок (y), рад
+	var _bag_vel := Vector2.ZERO
+	var _bag_prev := Vector3.INF
+	var _bag_pv := Vector3.ZERO
+	var _bag_strap: Array = []
+	const BAG_W := 0.40; const BAG_H := 0.30; const BAG_D := 0.09
+	const BAG_MASS := 3.2                         # сумка с ноутбуком и кабелем, кг (на частоту маятника не влияет — влияет на затухание о спину)
+	func bag_make() -> Node3D:
+		if bag != null: return bag
+		var M := StandardMaterial3D.new(); M.albedo_color = Color(0.09, 0.10, 0.12); M.roughness = 0.9
+		var M2 := StandardMaterial3D.new(); M2.albedo_color = Color(0.05, 0.05, 0.06); M2.roughness = 0.7
+		var Mm := StandardMaterial3D.new(); Mm.albedo_color = Color(0.55, 0.56, 0.58); Mm.metallic = 0.9; Mm.roughness = 0.35
+		bag = Node3D.new(); bag.name = "LaptopBag"
+		var k := Kit.new()
+		k.box(M, Vector3(BAG_W, BAG_H, BAG_D), Vector3(0, -BAG_H * 0.5, -BAG_D * 0.5))                       # корпус (ноутбук внутри)
+		k.box(M, Vector3(BAG_W - 0.02, BAG_H * 0.55, 0.012), Vector3(0, -BAG_H * 0.3, -BAG_D - 0.004))         # клапан наружного кармана
+		k.box(M2, Vector3(BAG_W - 0.03, 0.006, 0.006), Vector3(0, -0.004, -BAG_D * 0.5))                       # молния по верху
+		k.box(M2, Vector3(BAG_W * 0.92, 0.012, 0.004), Vector3(0, -BAG_H * 0.56, -BAG_D - 0.011))              # окантовка клапана
+		for sx in [-1.0, 1.0]:
+			k.box(M2, Vector3(0.012, 0.05, 0.03), Vector3(sx * 0.14, 0.016, -BAG_D * 0.5))                    # стойки ручки
+			k.box(Mm, Vector3(0.016, 0.03, 0.006), Vector3(sx * (BAG_W * 0.5 + 0.003), -0.02, -BAG_D * 0.5))  # полукольца ремня
+		k.box(M2, Vector3(0.30, 0.014, 0.022), Vector3(0, 0.044, -BAG_D * 0.5))                              # ручка
+		k.build(bag, false)
+		var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.06, 0.06, 0.07); sm.roughness = 0.8
+		for i in 9:
+			var seg := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.038, 1.0, 0.004); seg.mesh = bm; seg.material_override = sm
+			seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; _bag_strap.append(seg)
+		bag_set("back")
+		return bag
+	func bag_set(mode: String, hand := 1, par: Node3D = null, xf := Transform3D.IDENTITY) -> void:
+		bag_mode = mode; bag_hand = hand
+		var want: Node = skel if mode != "free" else par
+		if bag.get_parent() != want:
+			if bag.get_parent() != null: bag.get_parent().remove_child(bag)
+			want.add_child(bag)
+		for seg in _bag_strap:
+			if (seg as Node).get_parent() != want:
+				if (seg as Node).get_parent() != null: (seg as Node).get_parent().remove_child(seg)
+				want.add_child(seg)
+		if mode == "free": bag.transform = xf
+		_bag_prev = Vector3.INF
+	func bag_remove() -> void:
+		if bag == null: return
+		for seg in _bag_strap: (seg as Node).queue_free()
+		_bag_strap = []; bag.queue_free(); bag = null; bag_mode = ""
+	func _bone_pt(bn: String, off: Vector3) -> Vector3:
+		var i: int = bi[bn]
+		return skel.get_bone_global_pose(i).origin + _delta(i) * off
+	func _bag_update(dt: float) -> void:
+		if bag_mode == "free":
+			_strap_lay(bag.transform, bag.get_parent() as Node3D); return
+		dt = clampf(dt, 0.001, 0.05)
+		var anchor: Vector3; var B: Basis
+		if bag_mode == "back":
+			anchor = _bone_pt("spine", Vector3(0.0, 0.06, -0.155)); B = _delta(bi["spine"])
+		else:
+			var sd := "L" if bag_hand == 0 else "R"
+			anchor = _bone_pt("hand." + sd, Vector3(0.0, -0.085, 0.0)) + Vector3(0, -0.045, 0)
+			B = Basis(Vector3.UP, (_delta(bi["pelvis"]).get_euler().y))
+		# ускорение точки подвеса в мировых осях → эффективная тяжесть в осях опоры
+		var wa: Vector3 = skel.global_transform * anchor
+		if _bag_prev == Vector3.INF: _bag_prev = wa; _bag_pv = Vector3.ZERO
+		var v := (wa - _bag_prev) / dt; var acc := ((v - _bag_pv) / dt).limit_length(30.0)
+		_bag_prev = wa; _bag_pv = _bag_pv.lerp(v, minf(1.0, dt * 20.0))
+		var gw := Vector3(0, -9.81, 0) - acc
+		var gl := (skel.global_transform.basis.orthonormalized() * B).inverse() * gw
+		var eq := Vector2(atan2(-gl.z, -gl.y), atan2(gl.x, -gl.y))           # равновесие: сумка висит вдоль эффективной тяжести
+		var w0 := 7.0; var z0 := 0.3 if bag_mode == "back" else 0.18
+		_bag_vel += (w0 * w0 * (eq - _bag_ang) - 2.0 * z0 * w0 * _bag_vel) * dt
+		_bag_ang += _bag_vel * dt
+		if bag_mode == "back":
+			var amin := 0.13                                                    # упор в ягодицы: не ближе к телу
+			if _bag_ang.x < amin: _bag_ang.x = amin; _bag_vel.x = absf(_bag_vel.x) * 0.25
+			_bag_ang.y = clampf(_bag_ang.y, -0.3, 0.3)
+			_bag_ang.x = minf(_bag_ang.x, 0.9)
+		else:
+			_bag_ang = _bag_ang.clamp(Vector2(-0.7, -0.7), Vector2(0.7, 0.7))
+		var R := B * Basis.from_euler(Vector3(_bag_ang.x, 0.0, _bag_ang.y))
+		bag.transform = Transform3D(R if bag_mode == "back" else R * Basis(Vector3.UP, PI * 0.5), anchor)
+		if bag_mode == "back": _strap_body()
+		else: _strap_lay(bag.transform, skel)
+	## Ремень на теле: правый верхний угол сумки → через правое плечо → по груди наискось → левый бок → левый угол сумки.
+	## Точки — на одежде (кости + отступ поверх ткани), лента идёт по ним (без проникновения в тело при наклонах и шагах)
+	func _strap_body() -> void:
+		var bt := bag.transform
+		var pts := [bt * Vector3(-BAG_W * 0.5 - 0.003, -0.02, -BAG_D * 0.5),
+			_bone_pt("spine", Vector3(-0.12, 0.2, -0.155)),
+			_bone_pt("upperarm.R", Vector3(0.035, 0.03, -0.085)),
+			_bone_pt("upperarm.R", Vector3(0.045, 0.075, 0.0)),
+			_bone_pt("upperarm.R", Vector3(0.06, 0.02, 0.10)),
+			_bone_pt("chest", Vector3(0.0, 0.02, 0.15)),
+			_bone_pt("spine", Vector3(0.12, 0.0, 0.135)),
+			_bone_pt("spine", Vector3(0.195, -0.02, 0.02)),
+			_bone_pt("spine", Vector3(0.18, 0.02, -0.12)),
+			bt * Vector3(BAG_W * 0.5 + 0.003, -0.02, -BAG_D * 0.5)]
+		_strap_draw(pts, skel)
+	## Ремень, сложенный поверх сумки (в руке, на сиденье): петля над ручкой
+	func _strap_lay(bt: Transform3D, par: Node3D) -> void:
+		var pts := [bt * Vector3(-BAG_W * 0.5 - 0.003, -0.02, -BAG_D * 0.5), bt * Vector3(-0.17, 0.03, -BAG_D * 0.5), bt * Vector3(-0.08, 0.05, -BAG_D * 0.5),
+			bt * Vector3(0.0, 0.055, -BAG_D * 0.5), bt * Vector3(0.08, 0.05, -BAG_D * 0.5), bt * Vector3(0.17, 0.03, -BAG_D * 0.5), bt * Vector3(BAG_W * 0.5 + 0.003, -0.02, -BAG_D * 0.5)]
+		_strap_draw(pts, par)
+	func _strap_draw(pts: Array, _par: Node3D) -> void:
+		for i in _bag_strap.size():
+			var seg: MeshInstance3D = _bag_strap[i]
+			if i + 1 >= pts.size(): seg.visible = false; continue
+			seg.visible = true
+			var a: Vector3 = pts[i]; var b: Vector3 = pts[i + 1]; var d := b - a; var L := maxf(d.length(), 0.001)
+			var y := d / L; var x := y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.FORWARD).normalized(); var z := x.cross(y)
+			seg.transform = Transform3D(Basis(x, y * L, z), (a + b) * 0.5)
+
+	# ---------- лестница по точкам опоры (правило трёх точек) ----------
+	## lad — состояние лазания в осях родителя (машины): цели запястий и голеностопов, таз, наклон корпуса, взгляд.
+	## Планировщик (ladder_up / ladder_down) перемещает по одной точке опоры за раз; поза каждый кадр собирается обратной
+	## кинематикой: таз по цели, ноги — к точкам на ступенях, руки — к точкам хвата на поручнях.
+	var lad := {}
+	const LAD_ANKLE := 0.085          # высота голеностопа над подошвой
+	const LAD_TOE := 0.1              # голеностоп позади точки опоры (середины ступени) — опора на переднюю часть стопы
+	func _par_to_skel(p: Vector3) -> Vector3:
+		return skel.global_transform.affine_inverse() * ((get_parent() as Node3D).global_transform * p)
+	func _skel_to_par(p: Vector3) -> Vector3:
+		return (get_parent() as Node3D).global_transform.affine_inverse() * (skel.global_transform * p)
+	func _pose_ladder(dt: float) -> void:
+		var pel_i: int = bi["pelvis"]
+		rotation = Vector3(0.0, float(lad.yaw), 0.0)
+		# таз — точно в цели планировщика: корень персонажа сдвигается так, чтобы таз (в позе покоя) оказался в точке
+		skel.set_bone_pose_position(pel_i, skel.get_bone_rest(pel_i).origin)
+		var pw: Vector3 = skel.global_transform * skel.get_bone_global_rest(pel_i).origin
+		var par := get_parent() as Node3D
+		position += par.global_transform.basis.inverse() * (par.global_transform * (lad.pelvis as Vector3) - pw)
+		var lean: float = lad.get("lean", 0.1)
+		_wr("pelvis", _e(lean * 0.3)); _wr("spine", _e(lean * 0.35)); _wr("chest", _e(lean * 0.35))
+		for i in 2:   # ноги: голеностоп в точке опоры, стопа горизонтально (носок на ступени), колени — к лестнице
+			var sd := "L" if i == 0 else "R"; var sg := 1.0 if i == 0 else -1.0
+			_ik2("thigh." + sd, "shin." + sd, "foot." + sd, _par_to_skel(lad.foot[i]), Vector3(sg * 0.12, 0.25, 1.0))
+			_wr("foot." + sd, _e(float(lad.foot_pitch[i])))
+		for i in 2:   # руки: запястье у поручня, кисть пальцами вперёд, ладонь к поручню; локти вниз и в стороны
+			var sd := "L" if i == 0 else "R"; var sg := 1.0 if i == 0 else -1.0
+			var hr = (lad.get("hrot", [null, null]) as Array)[i]
+			var pole: Vector3 = (lad.get("hpole", [null, null]) as Array)[i] if (lad.get("hpole", [null, null]) as Array)[i] != null else Vector3(sg * 0.8, -0.9, -0.3)
+			_ik2("upperarm." + sd, "forearm." + sd, "hand." + sd, _par_to_skel(lad.hand[i]), Vector3(pole.x * sg if lad.has("hpole") else pole.x, pole.y, pole.z))
+			_wr("hand." + sd, _e(-1.35, 0.0, sg * 0.12) if hr == null else _e(hr.x, hr.y * sg, hr.z * sg))
+			_fingers_to(sd, (0.92 if lad.grip[i] else 0.28) if not lad.has("curl") else float(lad.curl[i]), dt)     # обхват поручня кулаком / раскрытая кисть при перехвате
+		var lk: float = lad.get("look", -0.15)                    # взгляд: вверх на хват при подъёме, вниз на ступени при спуске
+		_wr("neck", _e(lk * 0.45)); _wr("head", _e(lk * 0.55))
+		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
+		_blend_pose(dt, "ladder")
+		if head_node != null: head_node.transform = skel.get_bone_global_pose(head_idx) * head_off
+		_dyn(dt)
+		_face_anim(dt)
+	## Текущие положения запястий и голеностопов (оси родителя) — начало лазания продолжает позу стоя без скачка
+	func _lad_from_pose(yaw: float) -> void:
+		var hs: Array = []; var fs: Array = []
+		for sd in ["L", "R"]:
+			hs.append(_skel_to_par(skel.get_bone_global_pose(bi["hand." + sd]).origin))
+			fs.append(_skel_to_par(skel.get_bone_global_pose(bi["foot." + sd]).origin))
+		var pel: Vector3 = _skel_to_par(skel.get_bone_global_pose(bi["pelvis"]).origin)
+		lad = {"yaw": yaw, "pelvis": pel, "hand": hs, "foot": fs, "grip": [false, false], "foot_pitch": [0.0, 0.0], "lean": 0.0, "look": 0.0}
+	## Перемещение одной точки опоры по дуге (отвод от лестницы), за время sec; key — "hand"/"foot", i — 0 левая, 1 правая
+	func _lad_move(key: String, i: int, to: Vector3, sec: float, away: Vector3, lift := 0.0) -> void:
+		var from: Vector3 = (lad[key] as Array)[i]
+		if key == "hand": lad.grip[i] = false
+		var mid := (from + to) * 0.5 + away + Vector3(0.0, lift, 0.0)
+		var tw := create_tween()
+		tw.tween_method(func(u: float) -> void:
+			var e := u * u * (3.0 - 2.0 * u)
+			var a := from.lerp(mid, e); var b := mid.lerp(to, e)
+			(lad[key] as Array)[i] = a.lerp(b, e), 0.0, 1.0, sec)
+		await tw.finished
+		if key == "hand": lad.grip[i] = true
+	func _lad_tween(key: String, to, sec: float) -> void:
+		var from = lad[key]
+		var tw2 := create_tween()
+		tw2.tween_method(func(u: float) -> void:
+			var e := u * u * (3.0 - 2.0 * u)
+			lad[key] = lerp(from, to, e), 0.0, 1.0, sec)
+		await tw2.finished
+	## Плавный перенос таза (веса) к цели за sec, не дожидаясь окончания — идёт одновременно с перестановкой стопы
+	func _lad_pel_to(to: Vector3, sec: float) -> void:
+		var from: Vector3 = lad.pelvis
+		var tw := create_tween()
+		tw.tween_method(func(u: float) -> void:
+			if lad.is_empty(): return
+			lad.pelvis = from.lerp(to, 0.5 - 0.5 * cos(u * PI)), 0.0, 1.0, sec)
+	## Точка хвата (запястье) на высоте y: ниже площадки — боковины лестницы, выше — стойки поручней над площадкой
+	static func _lad_hand(L: Dictionary, i: int, y: float) -> Vector3:
+		if y > float(L.rail_split): return Vector3(float(L.rail_hi[i]), y, float(L.rail_hi_z))
+		return Vector3(float(L.rail[i]), y, float(L.rail_z))
+	## Кисти отпускают поручни и опускаются вдоль тела
+	func _lad_release() -> void:
+		var pel: Vector3 = lad.pelvis
+		var dx: float = 0.24
+		var b: Basis = Basis(Vector3.UP, float(lad.yaw))
+		_lad_move("hand", 0, pel + b * Vector3(dx, -0.16, 0.03), 0.5, b * Vector3(0.05, 0.0, -0.05))
+		await _lad_move("hand", 1, pel + b * Vector3(-dx, -0.16, 0.03), 0.5, b * Vector3(-0.05, 0.0, -0.05))
+		lad.grip = [false, false]
+	## Таз при опоре на две стопы (подошвы sl, sr): над верхней — согнутая нога, нижняя почти выпрямлена; при опоре на землю — стоя
+	static func _lad_pel_y(sl: float, sr: float) -> float:
+		var lo := minf(sl, sr); var hi := maxf(sl, sr)
+		return minf(lo + 0.9, hi + 0.62)
+	## Подъём по вертикальной лестнице. L (оси родителя): rungs — [[y верха ступени, z середины], …] снизу вверх; ladder_x — ось
+	## лестницы; foot_dx — полуразвод стоп; rail — [x левого, x правого] вертикальных поручней, rail_z, rail_y — [низ, верх] хвата;
+	## top — [x, y, z] площадка; top_rail — [[x, y, z] левый, [x, y, z] правый] хват наверху; pel_z — таз на лестнице;
+	## ground — высота земли. На площадке встаёт обеими ногами и только потом отпускает поручни.
+	func ladder_up(L: Dictionary) -> void:
+		climbing = false; walking = false
+		_lad_from_pose(float(L.yaw))
+		var rungs: Array = L.rungs; var cx: float = L.ladder_x; var dx: float = L.foot_dx
+		var gy: float = L.ground; var pz: float = L.pel_z
+		var away := Vector3(0, 0, 0.12)                                       # отвод от лестницы (лицом к −z: «назад» = +z)
+		var ry0: float = L.rail_y[0]; var ry1: float = L.rail_y[1]
+		lad.look = -0.12; await _lad_tween("lean", 0.12, 0.6)
+		# 1) обе руки на поручни (сначала правая, затем левая), таз — к лестнице
+		lad.pelvis = Vector3(cx, gy + 0.93, pz + 0.08)
+		await _lad_move("hand", 1, _lad_hand(L, 1, clampf(gy + 1.5, ry0 + 0.05, ry1)), 0.55, away)
+		await _lad_move("hand", 0, _lad_hand(L, 0, clampf(gy + 1.38, ry0 + 0.05, ry1)), 0.55, away)
+		var foot_r := -1; var foot_l := -1                                    # номер ступени под стопой (−1 — земля)
+		var sole := func(k: int) -> float: return gy if k < 0 else float(rungs[k][0])
+		var fpos := func(i: int, k: int) -> Vector3:
+			var x: float = cx + (-dx if i == 0 else dx)
+			if k < 0: return Vector3(x, gy + LAD_ANKLE, pz + 0.05)
+			return Vector3(x, float(rungs[k][0]) + LAD_ANKLE, float(rungs[k][1]) + LAD_TOE)
+		var side := 1                                                         # начинает правая сторона
+		while true:
+			var hi_k := maxi(foot_r, foot_l)
+			if hi_k >= rungs.size() - 1 and foot_r == foot_l: break
+			var cur: int = foot_r if side == 1 else foot_l; var other: int = foot_l if side == 1 else foot_r
+			var nk := hi_k + 1 if cur <= other else cur                       # стопа — на ступень выше верхней (через одну не шагает)
+			if nk > rungs.size() - 1: nk = rungs.size() - 1
+			if float(sole.call(nk)) - float(sole.call(other)) > 1.0: nk = maxi(other, 0)   # слишком высокий шаг — сначала на ту же ступень
+			if nk == cur: side = 1 - side; continue
+			# рука этой стороны — выше (хват не выше плеча + полруки), затем стопа; таз поднимается вместе с переносом веса
+			var new_sl: float = sole.call(nk if side == 0 else foot_l); var new_sr: float = sole.call(nk if side == 1 else foot_r)
+			var pel_y := _lad_pel_y(new_sl, new_sr)
+			var hy := clampf(pel_y + 0.78, ry0 + 0.05, ry1 - 0.02)
+			if (lad.hand[side] as Vector3).y < hy - 0.08:
+				await _lad_move("hand", side, _lad_hand(L, side, hy), 0.5, away)
+			_lad_pel_to(Vector3(cx, pel_y, pz), 0.8)
+			lad.look = -0.25
+			await _lad_move("foot", side, fpos.call(side, nk), 0.8, away * 1.2, 0.06)
+			if side == 1: foot_r = nk
+			else: foot_l = nk
+			lad.look = -0.12
+			await get_tree().create_timer(0.12, false).timeout                # вес перенесён — короткая пауза
+			side = 1 - side
+		# 2) наверху: руки на поручни у площадки, шаг правой, затем левой на площадку, таз над площадкой
+		var tr: Array = L.top_rail; var top: Vector3 = L.top
+		await _lad_move("hand", 1, tr[1], 0.55, away)
+		await _lad_move("hand", 0, tr[0], 0.55, away)
+		_lad_pel_to(Vector3(cx, top.y + 0.62, top.z + 0.25), 0.9)
+		await _lad_move("foot", 1, Vector3(cx + dx, top.y + LAD_ANKLE, top.z + 0.05), 0.9, away, 0.1)
+		_lad_pel_to(Vector3(cx, top.y + 0.93, top.z), 0.9)
+		await _lad_move("foot", 0, Vector3(cx - dx, top.y + LAD_ANKLE, top.z - 0.02), 0.9, away, 0.1)
+		lad.look = 0.0; await _lad_tween("lean", 0.0, 0.4)
+		await get_tree().create_timer(0.3, false).timeout                     # стоит обеими ногами — отпускает поручни
+		await _lad_release()
+		lad = {}
+		position.y = top.y
+	## Спуск лицом к лестнице: отдельная последовательность — стопа нащупывает ступень ниже (медленнее, взгляд вниз), руки
+	## перехватывают поручни ниже; внизу — обе ноги на земле, выпрямился, отпустил поручни.
+	func ladder_down(L: Dictionary) -> void:
+		climbing = false; walking = false
+		_lad_from_pose(float(L.yaw))
+		var rungs: Array = L.rungs; var cx: float = L.ladder_x; var dx: float = L.foot_dx
+		var gy: float = L.ground; var pz: float = L.pel_z
+		var tr: Array = L.top_rail; var top: Vector3 = L.top
+		var away := Vector3(0, 0, 0.12)
+		var ry0: float = L.rail_y[0]; var ry1: float = L.rail_y[1]
+		lad.look = 0.3; await _lad_tween("lean", 0.1, 0.5)
+		await _lad_move("hand", 0, tr[0], 0.55, away)
+		await _lad_move("hand", 1, tr[1], 0.55, away)
+		var n := rungs.size()
+		var fpos := func(i: int, k: int) -> Vector3:
+			var x: float = cx + (-dx if i == 0 else dx)
+			if k < 0: return Vector3(x, gy + LAD_ANKLE, pz + 0.05)
+			return Vector3(x, float(rungs[k][0]) + LAD_ANKLE, float(rungs[k][1]) + LAD_TOE)
+		var sole := func(k: int) -> float: return gy if k < 0 else float(rungs[k][0])
+		# 1) с площадки: правая стопа назад и вниз на верхнюю ступень, затем левая; таз уходит за край площадки
+		_lad_pel_to(Vector3(cx, _lad_pel_y(float(rungs[n - 1][0]), top.y), pz - 0.05), 1.1)
+		lad.look = 0.45
+		await _lad_move("foot", 1, fpos.call(1, n - 1), 1.1, away * 1.3, 0.04)
+		_lad_pel_to(Vector3(cx, _lad_pel_y(float(rungs[n - 1][0]), float(rungs[n - 1][0])), pz), 1.0)
+		await _lad_move("foot", 0, fpos.call(0, n - 1), 1.0, away * 1.3, 0.04)
+		var foot_r := n - 1; var foot_l := n - 1
+		var side := 1
+		while foot_r >= 0 or foot_l >= 0:
+			var lo_k := mini(foot_r, foot_l)
+			if lo_k < 0 and foot_r == foot_l: break
+			var cur: int = foot_r if side == 1 else foot_l; var other: int = foot_l if side == 1 else foot_r
+			var nk := lo_k - 1 if cur >= other else cur
+			if nk < -1: nk = -1
+			if float(sole.call(other)) - float(sole.call(nk)) > 1.0 and other >= 0: nk = other       # слишком низко — сначала на ту же ступень
+			if nk == cur: side = 1 - side; continue
+			var new_sl: float = sole.call(nk if side == 0 else foot_l); var new_sr: float = sole.call(nk if side == 1 else foot_r)
+			var pel_y := _lad_pel_y(new_sl, new_sr) if (nk >= 0 or (side == 1 and foot_l >= 0) or (side == 0 and foot_r >= 0)) else gy + 0.93
+			var hy := clampf(pel_y + 0.7, ry0 + 0.05, ry1 - 0.02)
+			if (lad.hand[side] as Vector3).y > hy + 0.1 or (lad.hand[side] as Vector3).z < float(L.rail_z) - 0.05 and hy <= float(L.rail_split):
+				await _lad_move("hand", side, _lad_hand(L, side, hy), 0.55, away)
+			lad.look = 0.5
+			_lad_pel_to(Vector3(cx, pel_y, pz), 1.0)
+			await _lad_move("foot", side, fpos.call(side, nk), 1.0, away * 1.2, 0.05)   # стопа нащупывает ступень — медленнее, чем при подъёме
+			await get_tree().create_timer(0.18, false).timeout
+			if side == 1: foot_r = nk
+			else: foot_l = nk
+			lad.look = 0.3
+			side = 1 - side
+		# 2) внизу: обе ноги на земле — выпрямился, отпустил поручни (кисти вниз), отошёл
+		_lad_pel_to(Vector3(cx, gy + 0.95, pz + 0.12), 0.7)
+		lad.look = 0.0; await _lad_tween("lean", 0.0, 0.7)
+		await get_tree().create_timer(0.3, false).timeout                     # выпрямился на земле — отпускает поручни
+		await _lad_release()
+		lad = {}
+		position.y = gy
+
 	## Подъём по лестнице в кабину: руки поочерёдно перехватывают поручни, ноги переступают по ступеням
 	var climbing := false
 	func climb(height: float, sec: float) -> void:
@@ -985,6 +1531,7 @@ class Worker extends Node3D:
 		var bus: bool = seat.get("bus", false); var tbl: bool = seat.get("table", false)
 		if tbl and seat.get("work", "") == "desk": _wr("pelvis", _e()); _wr("spine", _e(0.02)); _wr("chest", _e(0.03, 0.0, 0.0))   # за пультом — ровная посадка
 		elif tbl: _wr("pelvis", _e()); _wr("spine", _e(0.10)); _wr("chest", _e(0.08 + 0.03 * maxf(0.0, sin(t * 1.3)), 0.0, 0.0))   # за столом — наклон к тарелке
+		elif seat.has("lean"): _wr("pelvis", _e()); _wr("spine", _e(float(seat.lean.x) * 0.5, float(seat.lean.y) * 0.5, float(seat.lean.z) * 0.5)); _wr("chest", _e(float(seat.lean.x) * 0.5, float(seat.lean.y) * 0.5, float(seat.lean.z) * 0.5))   # наклон к разъёму, к сиденью стажёра
 		else: _wr("pelvis", _e()); _wr("spine", _e(-0.10 if bus else -0.24)); _wr("chest", _e(-0.06 if bus else -0.12, 0.0, sin(t * 0.7) * 0.01))   # спина на откинутой спинке (≈25° в легковой)
 		var pi4: int = bi["pelvis"]
 		skel.set_bone_pose_position(pi4, skel.get_bone_rest(pi4).origin)
@@ -1010,6 +1557,12 @@ class Worker extends Node3D:
 			_wr("foot." + sd, Dsh.inverse() * _e(-0.15))                        # стопа на полу, носок чуть приподнят к педали
 			if tbl:
 				_table_arm(sd, sg, dt); continue
+			if seat.has("hand_tg") and (seat.hand_tg as Array)[i] != null:   # рука занята делом (сумка, кабель, ноутбук): кисть в заданной точке
+				var Dh := _ik2("upperarm." + sd, "forearm." + sd, "hand." + sd, _veh_to_skel((seat.hand_tg as Array)[i]), Vector3(sg * 0.8, -1.0, -0.3))
+				var hr2 = (seat.get("hand_rot", [null, null]) as Array)[i]
+				if hr2 != null: _wr("hand." + sd, _e(hr2.x, hr2.y * sg, hr2.z * sg))
+				_fingers_to(sd, float((seat.get("hand_curl", [0.4, 0.4]) as Array)[i]), dt)
+				continue
 			if seat.get("rest", false):   # машина стоит (линия готовности, двигатель на холостых): руки лежат на бёдрах, ладонями вниз
 				var hipR: Vector3 = seat.hip
 				var knee := hipR + Vector3(sg * 0.13, 0.13, 0.3)
@@ -1028,7 +1581,8 @@ class Worker extends Node3D:
 			var Dfa := _ik2("upperarm." + sd, "forearm." + sd, "hand." + sd, _veh_to_skel(wrist), Vector3(sg * 0.8, -1.0, -0.3))
 			_wr("hand." + sd, Dfa.inverse() * Dfa * _e(0.0, 0.0, -sg * 0.25)) # кисть по оси предплечья, ладонь повёрнута к ободу
 			_fingers_to(sd, 0.85, dt)                                            # обхват обода
-		if seat.has("laptop"): _wr("neck", _e(0.22)); _wr("head", _e(0.32, sin(t * 0.3) * 0.05, 0.0))   # взгляд на экран ноутбука
+		if seat.has("look"): _wr("neck", _e(float(seat.look.x) * 0.4, float(seat.look.y) * 0.4, 0.0)); _wr("head", _e(float(seat.look.x) * 0.6, float(seat.look.y) * 0.6, 0.0))   # взгляд на руки (разъём, сумка)
+		elif seat.has("laptop"): _wr("neck", _e(0.22)); _wr("head", _e(0.32, sin(t * 0.3) * 0.05, 0.0))   # взгляд на экран ноутбука
 		elif tbl and seat.get("work", "") == "desk":   # взгляд переходит между мониторами: схема карьера — таблица — показатели
 			var look: float = [-0.32, 0.0, 0.3][int(fmod(t / 6.0, 3.0))]
 			_wr("neck", _e(-0.04)); _wr("head", _e(-0.05, lerpf(0.0, look, 0.9), 0.0))
@@ -1252,6 +1806,7 @@ class Worker extends Node3D:
 		if _was_seated:                                                    # встал из-за стола: тело плавно поднимается с сиденья
 			_was_seated = false
 			if _last_seat_pos.distance_to(global_position) < 2.0: _start_transition(_last_seat_pos)
+		if not lad.is_empty(): _pose_ladder(dt); return
 		if climbing or pose_test == "climb": _pose_climb(dt); return
 		if pose_test == "elegant": _pose_elegant(dt); return
 		if pose_test == "jump": _pose_jump(dt); return
@@ -2346,7 +2901,7 @@ class Worker extends Node3D:
 	func _process(dt: float) -> void:
 		if G.fixed_dt > 0.0: dt = G.fixed_dt                    # пошаговая съёмка анимации: ровный шаг
 		if not is_visible_in_tree(): return                      # скрытая фигура (в кабине, в здании) не анимируется
-		if not walking and seat.is_empty() and not climbing and pose_test != "jump": position = on_ground(position)   # стоит — на покрытии, не в нём
+		if not walking and seat.is_empty() and lad.is_empty() and not climbing and pose_test != "jump": position = on_ground(position)   # стоит — на покрытии, не в нём
 		if _turning:                                                       # плавный поворот: не быстрее ~290°/с, к концу — замедление
 			var dA := angle_difference(rotation.y, _yaw_goal)
 			var fem_t: bool = person.get("female", false)
@@ -2354,7 +2909,11 @@ class Worker extends Node3D:
 			if not walking and absf(dA) < 0.003: rotation.y = _yaw_goal; _turning = false
 		var cam_ := get_viewport().get_camera_3d()
 		if cam_ != null and global_position.distance_squared_to(cam_.global_position) > 14400.0: return    # дальше 120 м движения конечностей не видны
-		if skel != null: _process_skel(dt); return
+		if skel != null:
+			_process_skel(dt)
+			if bag != null: _bag_update(dt)
+			if neck_ring != null: _neck_ring_update()
+			return
 		if gait.is_empty(): return
 		var g := gait
 		t += dt * ((6.0 + 2.4 * float(g.cadence)) if walking else 1.5)

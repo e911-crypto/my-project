@@ -5,6 +5,8 @@ extends WheeledVehicle
 ## и работу подвески; кузов поднимается гидроцилиндрами.
 
 var body_pivot: Node3D
+var door_pivot: Node3D = null   # дверь кабины на оси петель (x 2,74, z 3,16): поворот вокруг вертикали, наружу — передний край к +x
+var door_angle := 0.0
 var load_mi: MeshInstance3D
 ## Место подъёма в кабину: перед вертикальной лестницей на переднем бампере у кабины (модель HD785: стойки x 1,17 / 1,53, z 4,91)
 const LADDER := Vector3(1.35, 0.0, 5.45)
@@ -49,14 +51,21 @@ static func create(s: Dictionary) -> HaulTruck:
 	var c4 := CollisionShape3D.new(); var b4 := BoxShape3D.new(); b4.size = Vector3(5.48, 0.3, 2.6); c4.shape = b4; c4.position = Vector3(0, 4.92, 3.2); t.add_child(c4)
 	var vis := Node3D.new(); vis.name = "Visual"; t.add_child(vis)
 	var hi := ResourceLoader.exists(GLB + "hd785_chassis.glb")
-	vis.add_child(GlbModel.load_merged(GLB + "hd785_chassis.glb") if hi else ModelHD785.chassis())
+	var chassis: Node3D = GlbModel.load_merged(GLB + "hd785_chassis.glb") if hi else ModelHD785.chassis()
+	vis.add_child(chassis)
+	var dm := chassis.get_node_or_null("Door") as MeshInstance3D
+	if dm != null:
+		t.door_pivot = Node3D.new(); t.door_pivot.name = "DoorPivot"; t.door_pivot.position = DOOR_HINGE; vis.add_child(t.door_pivot)
+		chassis.remove_child(dm); t.door_pivot.add_child(dm); dm.position = -DOOR_HINGE
 	t.body_pivot = Node3D.new(); t.body_pivot.position = ModelHD785.BODY_PIVOT; vis.add_child(t.body_pivot)
 	t.body_pivot.add_child(GlbModel.load_merged(GLB + "hd785_body.glb") if hi else ModelHD785.body())
 	if hi:   # логотип компании — небольшой, на дверях/боковинах кабины (на кузове не нужен)
 		var k := Kit.new()
-		k.logo(0.42, 0.21, Vector3(ModelHD785.CAB.x1 + 0.008, 3.57, 3.5), PI / 2)
 		k.logo(0.42, 0.21, Vector3(ModelHD785.CAB.x0 - 0.008, 3.57, 3.5), -PI / 2)
 		var lm := k.build(vis, false); lm.set_meta("part_boxes", [])
+		var kd := Kit.new()                                   # на двери — поворачивается вместе с ней
+		kd.logo(0.42, 0.21, Vector3(ModelHD785.CAB.x1 + 0.008, 3.48, 3.5) - (DOOR_HINGE if t.door_pivot != null else Vector3.ZERO), PI / 2)
+		var lm2 := kd.build(t.door_pivot if t.door_pivot != null else vis, false); lm2.set_meta("part_boxes", [])
 		_walkway(vis)
 	t.load_mi = ModelHD785.load_mesh(); t.load_mi.position = Vector3(0, ModelHD785.BODY_FLOOR + 0.2, 1.1); t.load_mi.visible = false; t.body_pivot.add_child(t.load_mi)
 	t.load_rocks = MultiMeshInstance3D.new(); t.load_rocks.name = "LoadRocks"; t.load_rocks.visible = false; t.body_pivot.add_child(t.load_rocks)
@@ -157,6 +166,24 @@ func _vis() -> Node3D: return get_node("Visual") as Node3D
 func _ladder_ground_y() -> float:
 	var vis := _vis(); var gw: Vector3 = vis.global_transform * Vector3(LADDER.x, 0.0, LADDER.z)
 	return vis.to_local(Vector3(gw.x, G.world.ground_at(gw.x, gw.z), gw.z)).y
+## Дверь: ось петель, ручка (вертикальный поручень у переднего края, на двери в осях петель), наибольший угол открывания —
+## передний край не доходит до ограждения бокового прохода (x 3,40)
+const DOOR_HINGE := Vector3(2.74, 0.0, 3.16)
+const DOOR_HANDLE := Vector3(0.035, 4.06, 0.64)       # в осях двери (от оси петель): середина поручня
+const DOOR_OPEN := 1.0                                 # 57°
+func door_point(local: Vector3, ang := -1.0) -> Vector3:
+	var a := door_angle if ang < 0.0 else ang
+	return DOOR_HINGE + Basis(Vector3.UP, a) * local
+func door_set(a: float) -> void:
+	door_angle = a
+	if door_pivot != null: door_pivot.rotation.y = a
+## Геометрия лестницы на бампере (оси модели, по сетке hd785_chassis.glb): откидная нижняя ступень и пять ступеней между
+## боковинами (x 1,14–1,56), верх ступеней; хват — за передние кромки боковин, выше площадки — за стойки поручней
+const LADDER_RUNGS := [[0.72, 4.85], [1.57, 4.89], [1.89, 4.89], [2.21, 4.89], [2.53, 4.89], [2.85, 4.89]]
+func ladder_spec(gy: float) -> Dictionary:
+	return {"yaw": PI, "rungs": LADDER_RUNGS, "ladder_x": 1.35, "foot_dx": 0.085, "ground": gy, "pel_z": 5.24,
+		"rail": [1.17, 1.53], "rail_z": 5.01, "rail_y": [1.42, 4.1], "rail_split": 3.3, "rail_hi": [1.09, 1.61], "rail_hi_z": 4.99,
+		"top": Vector3(1.35, DECK_Y, 4.72), "top_rail": [Vector3(1.09, 3.95, 4.99), Vector3(1.61, 3.95, 4.99)]}
 ## Подъём: подход к лестнице на бампере, лицом к ней — подъём по ступеням с перехватом поручней, шаг на площадку,
 ## по площадке и боковому проходу к двери; laptop — инженер VHMS садится на сиденье стажёра с ноутбуком
 func board(w, laptop := false) -> void:
@@ -169,10 +196,7 @@ func board(w, laptop := false) -> void:
 	await w.walk_to(Vector3(LADDER.x, gy, LADDER.z + 0.3)); await w.walk_to(Vector3(LADDER.x, gy, 5.24))
 	await w.turn_to(PI)                                                          # лицом к лестнице
 	G.world.ev_shot("vhms", w.global_position, w.global_rotation.y, Vector3(2.6, 1.6, 5.5), 1.6)
-	var h := DECK_Y - gy
-	await w.climb(h * 0.55, 4.5)
-	G.world.ev_shot("vhms_climb", w.global_position, w.global_rotation.y + 0.5, Vector3(3.0, 0.6, 5.0), 1.0)
-	await w.climb(h * 0.45, 3.5)
+	await w.ladder_up(ladder_spec(gy))
 	for pt in DOOR_PATH: await w.walk_to(pt)
 	await w.turn_to(-PI / 2)                                                     # лицом к двери кабины
 	G.world.ev_shot("vhms_door", w.global_position, w.global_rotation.y + 0.9, Vector3(2.5, 1.2, 4.5), 1.3)
@@ -196,12 +220,7 @@ func alight(w) -> void:
 	await w.walk_to(DOOR_PATH[1]); await w.walk_to(DOOR_PATH[0])
 	await w.turn_to(PI)                                                          # лицом к лестнице, спуск спиной вперёд
 	var gy := _ladder_ground_y()
-	w.climbing = true                                                            # с первого шага на лестницу — руки на поручнях
-	var tw := create_tween(); tw.tween_property(w, "position", Vector3(LADDER.x, DECK_Y - 0.25, 5.24), 1.0); await tw.finished
-	var hd := DECK_Y - 0.25 - gy
-	await w.climb(-hd * 0.45, 3.5)
-	G.world.ev_shot("vhms_down", w.global_position, w.global_rotation.y - 0.5, Vector3(3.0, 0.6, 5.0), 1.0)
-	await w.climb(-hd * 0.55, 4.5)
+	await w.ladder_down(ladder_spec(gy))
 	await w.walk_to(Vector3(LADDER.x + 0.8, gy, LADDER.z + 0.8))
 	if _board_par != null and is_instance_valid(_board_par):
 		var gt2: Transform3D = w.global_transform
