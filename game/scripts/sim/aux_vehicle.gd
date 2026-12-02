@@ -294,7 +294,7 @@ func _dozer_loop() -> void:
 		var p := global_position
 		if p.y < Layout.DUMP_TOP_Y - 5.0 or p.x < -660.0 or p.x > -260.0 or p.z > -730.0:
 			status = "moving"; status_text = "Следует на отвал (верхняя площадка)"; _blade_k = 0.0
-			await drive_to("DUMP_TOP", [G.world._gy(Vector3(-470.0, 0.0, -790.0))], 2.8)
+			await drive_to("DT_3", [G.world._gy(Vector3(-470.0, 0.0, -790.0))], 2.8)
 			continue
 		var pl: Dictionary = G.world.mining.pile_for_dozer()
 		if pl.is_empty():
