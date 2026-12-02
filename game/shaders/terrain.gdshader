@@ -44,6 +44,20 @@ vec4 two(sampler2D t, vec2 uv, float m) {
 	return mix(texture(t, uv), texture(t, r), m);
 }
 
+// Выборка без повторов (как в современных играх): участки получают свой сдвиг текстуры по крупному шуму, переход между
+// участками — по рисунку самой породы; производные — от исходных координат (без швов мип-уровней)
+vec4 tex_nr(sampler2D t, vec2 uv) {
+	float k = texture(tex_grain, uv * 0.045).r * 7.0;
+	float i = floor(k); float f = fract(k);
+	vec2 oa = sin(vec2(3.0, 7.0) * i) * 17.3; vec2 ob = sin(vec2(3.0, 7.0) * (i + 1.0)) * 17.3;
+	vec2 dx = dFdx(uv), dy = dFdy(uv);
+	vec4 a = textureGrad(t, uv + oa, dx, dy); vec4 b = textureGrad(t, uv + ob, dx, dy);
+	return mix(a, b, smoothstep(0.2, 0.8, f - 0.1 * dot(a.rgb - b.rgb, vec3(1.0))));
+}
+vec4 tri_nr(sampler2D t, vec3 p, vec3 bw, float s) {
+	return tex_nr(t, p.zy * s) * bw.x + tex_nr(t, p.xz * s) * bw.y + tex_nr(t, p.xy * s) * bw.z;
+}
+
 void fragment() {
 	vec3 n = normalize(wnrm);
 	float slope = 1.0 - n.y;
@@ -54,11 +68,13 @@ void fragment() {
 	float big = texture(tex_grain, wpos.xz * 0.004).r;            // крупные пятна (сотни метров)
 	float mid = texture(tex_grain, wpos.xz * 0.03).r;             // пятна в десятки метров
 	float m2 = smoothstep(0.3, 0.7, texture(tex_grain, wpos.xz * 0.011 + vec2(0.3, 0.6)).r);
-	// скала: образец 2,7 м
-	vec4 rd = tri(rock_d, wpos, bw, 1.0 / 2.7), rn = tri(rock_n, wpos, bw, 1.0 / 2.7), ra = tri(rock_arm, wpos, bw, 1.0 / 2.7);
+	// скала откосов — фотоскан слоистой породы с блочной отдельностью (cliff_side, образец 1,83 м → 3,2 м), без повторов
+	vec4 rd = tri_nr(rock_d, wpos, bw, 1.0 / 3.2), rn = tri_nr(rock_n, wpos, bw, 1.0 / 3.2), ra = tri_nr(rock_arm, wpos, bw, 1.0 / 3.2);
 	vec4 rd2 = tri(rock_d, wpos, bw, 1.0 / 23.0);
+	// фото тёмное и оранжевое: частично обесцвечено и нормировано (средняя яркость 0,112 → альбедо ≈ 0,23); цвет — слои карьера
+	rd.rgb = mix(rd.rgb, vec3(dot(rd.rgb, vec3(0.333))), 0.55) * 2.05; rd2.rgb = mix(rd2.rgb, vec3(dot(rd2.rgb, vec3(0.333))), 0.55) * 2.05;
 	vec3 rd_plain = mix(rd.rgb, rd2.rgb, 0.3);
-	rd.rgb = mix(rd.rgb, rd2.rgb, 0.35 + far * 0.4);
+	rd.rgb = mix(rd.rgb, rd2.rgb, 0.2 + far * 0.5);
 	// слоистость породы на уступах: горизонтальные пласты разного тона (мощность 0,6–3 м) со слабой волнистостью
 	// по простиранию, тёмные трещины по плоскостям напластования; скала светлее и разнообразнее по тону
 	float wav = (texture(tex_grain, wpos.xz * 0.008).r - 0.5) * 3.5;                      // пологая волна пластов (сотни метров)
@@ -68,7 +84,17 @@ void fragment() {
 	vec3 strata = mix(vec3(0.7, 0.69, 0.67), vec3(1.2, 1.17, 1.1), smoothstep(0.2, 0.8, band));
 	strata *= mix(vec3(0.97, 0.99, 1.03), vec3(1.05, 0.98, 0.9), smoothstep(0.35, 0.75, hue_b));
 	float seam = smoothstep(0.80, 0.95, texture(tex_grain, vec2(sy * 0.9, 0.53)).r) * (0.4 + 0.6 * texture(tex_grain, wpos.xz * 0.15).r);
-	rd.rgb *= strata * 1.5 * (1.0 - seam * 0.45);                 // порода карьера светлая (альбедо 0,3–0,5), тёмная фототекстура подсвечена
+	rd.rgb *= strata * 1.25 * (1.0 - seam * 0.45);                // порода карьера светлая (альбедо 0,3–0,5)
+	// следы взрывных скважин на откосах уступов (полустаканы Ø ≈ 0,2 м через ≈ 5 м): вертикальные тёмные борозды по всей высоте уступа
+	float pit_w = smoothstep(-2.0, -6.0, wpos.y) * smoothstep(0.45, 0.7, slope);
+	if (pit_w > 0.0) {
+		float sa = abs(n.x) > abs(n.z) ? wpos.z : wpos.x;
+		float jit = (texture(tex_grain, vec2(sa * 0.013, 0.61)).r - 0.5) * 1.4;
+		float g = abs(fract(sa / 5.2 + jit) - 0.5) * 5.2;                                  // расстояние до оси скважины, м
+		float live = step(0.35, texture(tex_grain, vec2(floor(sa / 5.2 + jit) * 0.173, 0.27)).r);   // не каждая скважина видна
+		float groove = (1.0 - smoothstep(0.06, 0.13, g)) * live * pit_w;
+		rd.rgb *= 1.0 - groove * 0.45;
+	}
 	// грунт: щебень (2 м) и пылеватый грунт (2 м), смесь по шуму
 	vec2 uvg = wpos.xz * 0.5;
 	float dm = smoothstep(0.38, 0.62, mid * 0.7 + big * 0.5);
@@ -86,7 +112,7 @@ void fragment() {
 		float blk = smoothstep(0.45, 0.75, texture(tex_grain, wpos.xz * 0.09 + wpos.y * 0.05).r) * (0.3 + 0.5 * smoothstep(0.1, 0.3, slope));
 		vec3 rub = mix(cd.rgb * 0.65 + fd.rgb * 0.35, rd_plain * 0.85, blk);
 		// фото задаёт только рисунок: нормировка по средней яркости (самый мелкий мип), цвет и яркость — порода (альбедо вскрыши 0,3–0,35)
-		float avg = mix(0.396, 0.155 * 0.85, blk);       // средняя яркость фото: щебень 0,396, скала 0,155 (линейные)
+		float avg = mix(0.396, 0.23 * 0.85, blk);        // средняя яркость: щебень 0,396, скала (нормирована) 0,23
 		col = pow(rub / avg, vec3(1.5)) * COLOR.rgb * 0.5;   // контраст щебня и глыб сильнее, чем у укатанного грунта
 		rk = 0.0;
 		ga = mix(ca, ra, blk); gn = mix(cn, rn, blk);

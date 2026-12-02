@@ -6,6 +6,20 @@ extends WheeledVehicle
 
 var body_pivot: Node3D
 var load_mi: MeshInstance3D
+var load_rocks: MultiMeshInstance3D   # глыбы на поверхности груза (неровный силуэт взорванной горной массы)
+## Груз: взорванная горная масса — фото щебня и глыб (rocks_ground_02, в осях кузова), вскрыша буровато-серая, руда серо-зелёная
+static var _load_mats := {}
+static func load_mat(kind: String) -> StandardMaterial3D:
+	if _load_mats.has(kind): return _load_mats[kind]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = PBR.tex("rocks_ground_02", "diff"); m.normal_enabled = true; m.normal_texture = PBR.tex("rocks_ground_02", "nor")
+	m.normal_scale = 1.4; m.uv1_triplanar = true; m.uv1_scale = Vector3(0.45, 0.45, 0.45); m.roughness = 0.92
+	m.ao_enabled = true; m.ao_texture = PBR.tex("rocks_ground_02", "arm"); m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	# средняя яркость фото 0,126 → альбедо породы ≈ 0,22–0,26
+	m.albedo_color = Color(1.55, 1.75, 1.75) if kind == "ore" else Color(2.05, 1.85, 1.7)
+	_load_mats[kind] = m
+	return m
 var cyls: Array = []
 var assigned = null
 var at_spot := false
@@ -36,6 +50,7 @@ static func create(s: Dictionary) -> HaulTruck:
 		k.logo(0.42, 0.21, Vector3(ModelHD785.CAB.x0 - 0.008, 3.57, 3.5), -PI / 2)
 		var lm := k.build(vis, false); lm.set_meta("part_boxes", [])
 	t.load_mi = ModelHD785.load_mesh(); t.load_mi.position = Vector3(0, ModelHD785.BODY_FLOOR + 0.2, 1.1); t.load_mi.visible = false; t.body_pivot.add_child(t.load_mi)
+	t.load_rocks = MultiMeshInstance3D.new(); t.load_rocks.name = "LoadRocks"; t.load_rocks.visible = false; t.body_pivot.add_child(t.load_rocks)
 	# двухступенчатые гидроцилиндры подъёма кузова: рама (±1.2, 1.05, −0.31) → проушины под дном кузова
 	t.cyls = []
 	for sx in [-1.0, 1.0]:
@@ -105,7 +120,24 @@ func _update_load() -> void:
 	var k := minf(1.15, load_t / capacity)
 	load_mi.visible = k > 0.01
 	load_mi.scale = Vector3(2.95, maxf(0.01, 1.7 * k), 3.9 * (0.7 + 0.3 * k)); load_mi.position.y = 0.3 + 0.75 * k
-	var M := Kit.mats(); load_mi.material_override = M.ore if load_type == "ore" else M.rock
+	var lm := load_mat("ore" if load_type == "ore" else "rock"); load_mi.material_override = lm
+	# глыбы 0,4–1,2 м по поверхности «шапки» груза (утоплены на треть), крупнее — ближе к краям (скатываются при погрузке)
+	load_rocks.visible = load_mi.visible
+	if not load_mi.visible: return
+	if load_rocks.multimesh == null:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Terrain._rock_mesh(29); mm.instance_count = 18
+		load_rocks.multimesh = mm
+	load_rocks.material_override = lm
+	var rng := RandomNumberGenerator.new(); rng.seed = hash(number)
+	var sx := 2.95 * 0.92; var sz := 3.9 * (0.7 + 0.3 * k) * 0.92; var top := 1.7 * k
+	for i in 18:
+		var a := rng.randf() * TAU; var r := sqrt(rng.randf()) * 0.95
+		var x := cos(a) * r * sx; var z := sin(a) * r * sz
+		var hgt := top * sqrt(maxf(0.0, 1.0 - r * r)) * 0.92
+		var sz_r := rng.randf_range(0.4, 0.8) + r * rng.randf_range(0.1, 0.45)
+		var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.5))
+		b = b.scaled(Vector3(sz_r * rng.randf_range(0.8, 1.3), sz_r * rng.randf_range(0.6, 0.9), sz_r * rng.randf_range(0.8, 1.3)))
+		load_rocks.multimesh.set_instance_transform(i, Transform3D(b, load_mi.position + Vector3(x, hgt - sz_r * 0.2, z)))
 
 func run() -> void:
 	var mining: Mining = G.world.mining
@@ -214,7 +246,7 @@ func _dump_load() -> void:
 	var tw := create_tween(); tw.tween_property(body_pivot, "rotation:x", -0.8, 6.0).set_trans(Tween.TRANS_SINE)
 	await tw.finished
 	mining.register_dump(self, site, load_t, load_type)
-	load_mi.visible = false
+	load_mi.visible = false; load_rocks.visible = false
 	await sleep(2.5)
 	load_t = 0.0; mass = empty_mass; _update_load()
 	tw = create_tween(); tw.tween_property(body_pivot, "rotation:x", 0.0, 5.0).set_trans(Tween.TRANS_SINE)

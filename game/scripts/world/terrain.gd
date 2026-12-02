@@ -426,7 +426,7 @@ func build_visual() -> void:
 	var tex := TerrainTextures.make()
 	material.set_shader_parameter("tex_grain", tex.get("tex_grain"))
 	# фотограмметрические текстуры (Poly Haven, CC0): скала, щебень, грунт, снег — цвет, нормали, AO/шероховатость
-	for pr in [["rock", "rock_face_03"], ["grav", "gravel_floor_02"], ["dirt", "dirt"], ["snow", "snow_02"]]:
+	for pr in [["rock", "cliff_side"], ["grav", "gravel_floor_02"], ["dirt", "dirt"], ["snow", "snow_02"]]:
 		for mp in [["_d", "diff"], ["_n", "nor"], ["_arm", "arm"]]:
 			material.set_shader_parameter(pr[0] + mp[0], PBR.tex(pr[1], mp[1]))
 	material.set_shader_parameter("snow", 0.0)
