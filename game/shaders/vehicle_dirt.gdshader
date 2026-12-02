@@ -30,18 +30,23 @@ float fbm(vec3 p) { return vn(p) * 0.5 + vn(p * 2.13) * 0.3 + vn(p * 4.31) * 0.2
 
 void fragment() {
 	float wet = clamp(ground_wet, 0.0, 1.0);
-	float n = fbm(lp * 1.7);
-	float low = 1.0 - smoothstep(dirt_h * 0.3, dirt_h * (0.85 + 0.3 * n), hy);                       // сплошной налёт снизу
-	float sp = fbm(lp * 7.5 + vec3(3.1));
-	float splash = smoothstep(0.58, 0.78, sp) * (1.0 - smoothstep(dirt_h, dirt_h * 1.9, hy));         // брызги выше
-	float streak = smoothstep(0.62, 0.8, fbm(vec3(lp.x * 9.0, lp.y * 0.8, lp.z * 9.0))) * (1.0 - smoothstep(dirt_h * 0.8, dirt_h * 2.2, hy)) * (1.0 - abs(wn.y));   // подтёки вниз по бортам
-	float top = smoothstep(0.55, 0.9, wn.y) * (0.45 + 0.4 * n);                                       // пыль на горизонтальном
-	float m = clamp(low * (0.5 + 0.6 * n) + splash * 0.55 + streak * 0.5 + top * 0.6, 0.0, 1.0) * dirt_k;
-	vec3 dust = vec3(0.6, 0.54, 0.45) * (0.85 + 0.3 * n);
-	vec3 mud = vec3(0.17, 0.13, 0.095) * (0.8 + 0.4 * n);
-	float mw = clamp(wet * (low + splash) * 1.2, 0.0, 1.0);                                           // мокрая грязь — снизу и в брызгах
+	float n = fbm(lp * 1.3);
+	// налёт снизу: плавный переход вверх с рваной кромкой (не пятнами)
+	float low = 1.0 - smoothstep(dirt_h * 0.25, dirt_h * (0.75 + 0.35 * n), hy);
+	// брызги: мелкие и редкие, только в нижней половине машины
+	float sp = fbm(lp * 13.0 + vec3(3.1));
+	float splash = smoothstep(0.7, 0.82, sp) * (1.0 - smoothstep(dirt_h * 0.8, dirt_h * 1.5, hy));
+	// подтёки вниз по вертикальным бортам
+	float streak = smoothstep(0.66, 0.82, fbm(vec3(lp.x * 9.0, lp.y * 0.7, lp.z * 9.0))) * (1.0 - smoothstep(dirt_h * 0.6, dirt_h * 1.6, hy)) * (1.0 - abs(wn.y));
+	// лёгкая пыль на горизонтальных поверхностях
+	float top = smoothstep(0.6, 0.95, wn.y) * (0.3 + 0.3 * n);
+	float m = clamp(low * (0.45 + 0.35 * n) + splash * 0.3 + streak * 0.3 + top * 0.25, 0.0, 1.0) * dirt_k;
+	// высохшая грязь карьера — серо-бурая (альбедо ≈ 0,3–0,4), мокрая — тёмная
+	vec3 dust = vec3(0.42, 0.37, 0.31) * (0.88 + 0.24 * n);
+	vec3 mud = vec3(0.16, 0.12, 0.09) * (0.85 + 0.3 * n);
+	float mw = clamp(wet * (low + splash) * 1.2, 0.0, 1.0);
 	ALBEDO = mix(dust, mud, mw);
-	ROUGHNESS = mix(0.95, 0.38, mw);
-	SPECULAR = 0.35;
-	ALPHA = clamp(m * 1.15, 0.0, 0.93);
+	ROUGHNESS = mix(0.95, 0.4, mw);
+	SPECULAR = 0.3;
+	ALPHA = clamp(m, 0.0, 0.75);
 }
