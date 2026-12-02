@@ -5,6 +5,7 @@ extends Node3D
 
 var faces := {}
 var dump_count := 0
+var dump_piles: Array = []    # навалы самосвалов на площадке отсыпки, ещё не спланированные бульдозером: {p, t}
 var rom_index := 0
 var ore_t := 0.0
 var dumped_t := 0.0
@@ -127,6 +128,17 @@ func _back_in(p: Vector3, kind: String) -> Dictionary:
 	loop.append(_gy(p + Vector3(0, 0, 38)))
 	return {"p": _gy(p), "loop": loop, "approach": _gy(p + Vector3(0, 0, 30)), "kind": kind}
 
+## Навал для бульдозера: самый ранний, отлежавшийся не меньше 8 мин, в стороне от самосвалов на разгрузке (≥ 28 м)
+func pile_for_dozer() -> Dictionary:
+	while dump_piles.size() > 200: dump_piles.pop_front()
+	for pl: Dictionary in dump_piles:
+		if G.total_minutes() - float(pl.t) < 8.0: continue
+		var busy := false
+		for v in G.world.vehicles:
+			if v is HaulTruck and is_instance_valid(v) and (v as Node3D).global_position.distance_to(pl.p) < 28.0: busy = true; break
+		if not busy: return pl
+	return {}
+
 ## Отсыпка отвала рядами: от дальней (северной) бровки к въезду
 func dump_spot() -> Dictionary:
 	var D := Layout.DUMP_ZONE; var cols := 14; var i := dump_count; dump_count += 1
@@ -138,6 +150,7 @@ func register_dump(v, site: Dictionary, t: float, mat: String) -> void:
 	var f: Vector3 = v.fwd(); var p: Vector3 = v.global_position - f * 8.0
 	if site.kind == "dump":
 		G.world.terrain.add_mound(p.x, p.z, 7.0, 2.4); dumped_t += t; day_over += t
+		dump_piles.append({"p": p, "t": G.total_minutes()})
 	else:
 		set_rom(rom_t + t); ore_t += t; day_ore += t
 		G.add_money("ore", G.PRICES.ore * t, "Руда %d т (№%s)" % [int(t), v.number])

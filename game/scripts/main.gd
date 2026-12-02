@@ -12,6 +12,7 @@ var fx: Effects
 var mining: Mining
 var dispatcher: Dispatcher
 var vehicles: Array = []
+var dump_dozer = null          # бульдозер на отвале
 var workers: Array = []
 var parking: SlotSet
 var fuel_station: FuelStation
@@ -336,7 +337,7 @@ const STALL_W := {"hilux": 3.4, "l200": 3.4, "patriot": 3.4, "uaz": 3.5, "paz": 
 func _spawn_fleet() -> void:
 	for s0 in Fleet.LIST:
 		var s := Fleet.spec(s0)
-		if s.has("arrival_day"): pending.append(s); continue   # поступит позже: тралы, сборка (этап «Поставка техники»)
+		if s.has("arrival_day") and not (args.has("dozernow") and s.kind == "dozer"): pending.append(s); continue   # поступит позже: тралы, сборка (этап «Поставка техники»); --dozernow — отладка
 		_spawn_one(s)
 	G.hour_passed.connect(_check_arrivals)
 	_check_arrivals.call_deferred(G.date())
@@ -393,6 +394,8 @@ func _spawn_one(s: Dictionary) -> void:
 				vehicles.append(e); e.run.call_deferred()
 			_:
 				var a := AuxVehicle.create(s); add_child(a); a._setup_driver(); vehicles.append(a)
+				if s.kind == "dozer" and dump_dozer == null:          # первый введённый бульдозер сразу едет на отвал (планировка), второй — в резерве
+					dump_dozer = a; a.run.call_deferred()
 				# две стоянки: спецтехника — у РМУ (носом к проезду площадки), служебные машины и автобусы — у АБК
 				var lot: Dictionary = _lots["lv"] if s.kind in LV_KINDS else _lots["heavy"]
 				var wdt: float = STALL_W.get(s.kind, 4.0)
