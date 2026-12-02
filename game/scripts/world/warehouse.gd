@@ -1012,7 +1012,7 @@ class Worker extends Node3D:
 				var lp: Vector3 = seat.laptop
 				var key := lp + Vector3(sg * (0.075 + 0.01 * sin(t * 0.8 + sg)), 0.028 + 0.008 * absf(sin(t * (7.0 + sg * 1.3))), -0.055)
 				var Dl := _ik2("upperarm." + sd, "forearm." + sd, "hand." + sd, _veh_to_skel(key), Vector3(sg * 0.9, -1.0, -0.2))
-				_wr("hand." + sd, _e(-0.12, 0.0, -sg * 0.3)); _fingers_to(sd, 0.3, dt)
+				_wr("hand." + sd, _e(0.22, -sg * 1.45, 0.0)); _fingers_to(sd, 0.42, dt)   # кисть пальцами вперёд, ладонью вниз, пальцы согнуты над клавишами
 				continue
 			# руки на ободе руля «на 10 и 2 часа»; запястье чуть ближе к водителю, чем точка хвата
 			var grip: Vector3 = wc + wu * (wr * 0.5) + Vector3(sg * wr * 0.866, 0, 0)
