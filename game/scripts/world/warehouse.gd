@@ -696,7 +696,7 @@ class Worker extends Node3D:
 		var skin_c: Color = p.get("skin", Color(0.8, 0.62, 0.5))
 		var has_lod := not model.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.has_meta("lod")).is_empty()
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-			if kind != "" and mi.skin != null and bi.has("neck") and bi.has("chest"): _smooth_collar(mi, skel.get_bone_global_rest(bi["neck"]).origin)
+			if kind != "" and mi.skin != null and bi.has("neck") and bi.has("chest"): _smooth_collar(mi, skel.get_bone_global_rest(bi["neck"]).origin, fem, kind)
 			mi.visibility_range_end = 45.0 if String(mi.name).begins_with("logo") else 420.0; mi.visibility_range_end_margin = 10.0   # дальность отрисовки фигуры и логотипа
 			if has_lod:                                                  # полное тело до 18 м, облегчённое — дальше
 				if mi.has_meta("lod"): mi.visibility_range_begin = 18.0; mi.visibility_range_begin_margin = 2.0
@@ -780,6 +780,16 @@ class Worker extends Node3D:
 						if not p.get("female", false): mi.set_instance_shader_parameter("wind_k", 1.6)   # мужская спецодежда сильнее отзывается на ветер
 					continue
 				mi.set_surface_override_material(sidx, m)
+		for cl: MeshInstance3D in skel.get_parent().find_children("Collar", "MeshInstance3D", true, false) + model.find_children("Collar", "MeshInstance3D", true, false):   # новая стойка воротника: ткань куртки
+			if cl.material_override != null: continue
+			var own: MeshInstance3D = cl.get_meta("collar_of")
+			var col_c := Color(1.0, 0.80, 0.04) if kind == "itr" else (Color(0.11, 0.17, 0.42) if kind == "work" else Color(0.09, 0.40, 0.29))
+			cl.material_override = _cloth_mat(col_c, false)
+			cl.set_instance_shader_parameter("dirt", _dirt_k(p))
+			if not fem: cl.set_instance_shader_parameter("wind_k", 0.0)
+			cl.visibility_range_begin = own.visibility_range_begin; cl.visibility_range_end = own.visibility_range_end
+			cl.visibility_range_begin_margin = own.visibility_range_begin_margin; cl.visibility_range_end_margin = own.visibility_range_end_margin
+			cl.visibility_range_fade_mode = own.visibility_range_fade_mode
 		gait = Staff.pose(p)
 		head_idx = bi["head"]
 		if head_scene != null:
@@ -912,76 +922,127 @@ class Worker extends Node3D:
 				am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 				am.surface_set_material(si, src.surface_get_material(si))
 			_skull_eye_cache[key] = am; mi.mesh = am
-	## Стоячий воротник спецодежды: веса костей верхних вершин были скопированы с исходной сетки одежды неравномерно (соседние
-	## точки по-разному тянулись за шеей и грудью) — при наклоне и повороте головы край воротника шёл зубцами («гофре»).
-	## Веса воротника задаются плавно по высоте: низ — грудь, верх — 40 % шеи; трепет на ветру у воротника выключен.
+	## Стоячий воротник спецодежды. В сетке тела стойка собрана из кусков горловины исходной одежды: складки «гофре», трещины
+	## между кусками, рваный край горловины поверх стойки. При загрузке стойка и край горловины убираются (треугольники выше
+	## уровня на 1 см ниже основания шеи), вместо них строится новая стойка: ровная лента по контуру горловины (радиус по
+	## точкам куртки, сглажен по окружности), высота 4,5 см, толщина 4 мм, кромка скруглена, нижний край лежит поверх
+	## горловины; спереди — молния. Веса: низ — грудь, верх — 40 % шеи (воротник следует за наклоном головы без изломов).
 	static var _collar_cache := {}
-	static func _smooth_collar(mi: MeshInstance3D, neck0: Vector3) -> void:
+	const COLLAR_H := 0.045
+	static func _smooth_collar(mi: MeshInstance3D, neck0: Vector3, fem := false, kind := "itr") -> void:
 		var key := mi.mesh.get_rid()
-		if _collar_cache.has(key): mi.mesh = _collar_cache[key]; return
+		if _collar_cache.has(key):
+			var c: Array = _collar_cache[key]; mi.mesh = c[0]
+			if c[1] != null: _collar_attach(mi, c[1], c[2])
+			return
 		var bn := -1; var bc := -1
 		for k in mi.skin.get_bind_count():
 			var nmb := String(mi.skin.get_bind_name(k))
 			if nmb == "neck": bn = k
 			elif nmb == "chest": bc = k
-		if bn < 0 or bc < 0:
-			if G.world != null and G.world.args.has("neckdbg"): print("COLLAR нет костей ", mi.name, " ", bn, " ", bc, " ", mi.skin.get_bind_count())
-			_collar_cache[key] = mi.mesh; return
-		var src: Mesh = mi.mesh; var am := ArrayMesh.new(); var changed := 0
+		var src: Mesh = mi.mesh
+		var cloth := ["m_main", "m_zone", "m_yoke", "m_reflect"]
+		var has_cloth := false
 		for si in src.get_surface_count():
-			var arr: Array = src.surface_get_arrays(si)
-			var mat := src.surface_get_material(si); var nm := String(mat.resource_name) if mat != null else ""
-			var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-			if nm in ["m_main", "m_zone", "m_yoke", "m_reflect"] and arr[Mesh.ARRAY_BONES] != null and arr[Mesh.ARRAY_WEIGHTS] != null:
-				var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]; var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
-				var nb := bo.size() / maxi(vv.size(), 1)
-				var col = arr[Mesh.ARRAY_COLOR]
-				var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-				# основание стойки (горловина куртки): углы и веса — образец для плавных весов воротника
-				var base: Array = []
-				for i in vv.size():
-					var v := vv[i]; var rr := Vector2(v.x - neck0.x, v.z - neck0.z).length()
-					if v.y > neck0.y - 0.014 and v.y < neck0.y + 0.002 and rr < 0.11:
-						var wd := {}
-						for j in nb: if we[i * nb + j] > 0.0: wd[bo[i * nb + j]] = float(wd.get(bo[i * nb + j], 0.0)) + we[i * nb + j]
-						base.append([atan2(v.x - neck0.x, v.z - neck0.z), wd])
-				if base.is_empty(): am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); am.surface_set_material(si, mat); continue
-				for i in vv.size():
-					var v := vv[i]; var dxz := Vector2(v.x - neck0.x, v.z - neck0.z); var rr := dxz.length()
-					if v.y <= neck0.y + 0.002 or rr > 0.105: continue
-					var th := atan2(dxz.x, dxz.y)
-					var acc := {}; var tot := 0.0
-					for bse in base:
-						var dth := absf(angle_difference(th, float(bse[0])))
-						if dth > 0.2: continue
-						var k := 1.0 - dth / 0.2; tot += k
-						for bkey in bse[1]: acc[bkey] = float(acc.get(bkey, 0.0)) + float(bse[1][bkey]) * k
-					if tot <= 0.0: continue
-					var wn := 0.4 * smoothstep(neck0.y, neck0.y + 0.05, v.y)
-					for bkey in acc.keys(): acc[bkey] = float(acc[bkey]) / tot * (1.0 - wn)
-					acc[bn] = float(acc.get(bn, 0.0)) + wn
-					var keys := acc.keys(); keys.sort_custom(func(x, y): return float(acc[x]) > float(acc[y]))
-					var sw := 0.0
-					for j in mini(nb, keys.size()): sw += float(acc[keys[j]])
-					for j in nb:
-						if j < keys.size(): bo[i * nb + j] = keys[j]; we[i * nb + j] = float(acc[keys[j]]) / sw
-						else: bo[i * nb + j] = 0; we[i * nb + j] = 0.0
-					# стойка — на 5 мм наружу: закрывает зубчатый край горловины куртки (снизу), к верху — 3 мм
-					var out := dxz.normalized() * lerpf(0.005, 0.003, smoothstep(neck0.y, neck0.y + 0.05, v.y))
-					if nrm.size() == vv.size() and nrm[i].dot(Vector3(dxz.x, 0.0, dxz.y)) < 0.0: out = -out * 0.0 + dxz.normalized() * 0.004   # внутренняя сторона стойки — тоже наружу (толщина сохраняется)
-					vv[i] = v + Vector3(out.x, 0.0, out.y)
-					if col is PackedColorArray and i < (col as PackedColorArray).size(): var c: Color = col[i]; c.r = 0.0; col[i] = c
-					changed += 1
-				arr[Mesh.ARRAY_VERTEX] = vv; arr[Mesh.ARRAY_BONES] = bo; arr[Mesh.ARRAY_WEIGHTS] = we
-				if col is PackedColorArray: arr[Mesh.ARRAY_COLOR] = col
-			var bsa: Array = src.surface_get_blend_shape_arrays(si) if src is ArrayMesh and src.get_blend_shape_count() > 0 else []
+			var m0 := src.surface_get_material(si)
+			if m0 != null and String(m0.resource_name) in cloth: has_cloth = true
+		if bn < 0 or bc < 0 or not has_cloth: _collar_cache[key] = [src, null, null]; return
+		var y_cut := neck0.y - 0.01
+		var ycut := func(th: float) -> float: return neck0.y - 0.01 - 0.035 * smoothstep(1.6, 0.4, absf(th))   # спереди горловина ниже (застёжка)
+		# контур горловины: наружный радиус куртки в поясе y_cut − 2 см … y_cut по углу (36 секторов), затем сглаживание
+		var NS := 36; var rad: Array = []; rad.resize(NS); rad.fill(9.0)                   # внутренний край горловины: наименьший радиус ткани
+		var zone_mat: Material = null
+		for si in src.get_surface_count():
+			var m0 := src.surface_get_material(si)
+			if m0 == null or not (String(m0.resource_name) in cloth): continue
+			if String(m0.resource_name) == "m_zone": zone_mat = m0
+			var vv: PackedVector3Array = src.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+			for v in vv:
+				var d := Vector2(v.x - neck0.x, v.z - neck0.z); var r := d.length(); var yc0: float = ycut.call(atan2(d.x, d.y))
+				if v.y < yc0 - 0.02 or v.y > yc0 + 0.003 or r > 0.13 or r < 0.03: continue
+				var sec := int(floor((atan2(d.x, d.y) + PI) / TAU * NS)) % NS
+				rad[sec] = minf(float(rad[sec]), r)
+		var cnt := 0
+		for v in rad: if float(v) < 9.0: cnt += 1
+		if cnt < NS / 2: _collar_cache[key] = [src, null, null]; return
+		for k in NS:                                                       # пустые секторы — по соседям
+			if float(rad[k]) >= 9.0:
+				var j := 1
+				while float(rad[(k + j) % NS]) >= 9.0 and j < NS: j += 1
+				rad[k] = rad[(k + j) % NS]
+		var sm: Array = []
+		for k in NS:
+			var acc := 0.0
+			for j in range(-2, 3): acc += float(rad[(k + j + NS) % NS])
+			sm.append(acc / 5.0 + 0.006)                                   # низ стойки — чуть снаружи края горловины (закрывает его)
+		# 1) убрать старую стойку и рваный край горловины
+		var am := ArrayMesh.new()
+		for si in src.get_surface_count():
+			var arr: Array = src.surface_get_arrays(si); var m0 := src.surface_get_material(si)
+			var mnm := String(m0.resource_name) if m0 != null else ""
+			if mnm != "" and not mnm.begins_with("m_helmet") and mnm != "m_lace":   # ткань, планка, молния, бегунок — всё у горловины
+				var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var ii: PackedInt32Array = arr[Mesh.ARRAY_INDEX]; var out := PackedInt32Array()
+				for t in range(0, ii.size(), 3):
+					var c := (vv[ii[t]] + vv[ii[t + 1]] + vv[ii[t + 2]]) / 3.0
+					var dc := Vector2(c.x - neck0.x, c.z - neck0.z)
+					if c.y > float(ycut.call(atan2(dc.x, dc.y))):
+						var fs := (atan2(dc.x, dc.y) + PI) / TAU * NS - 0.5; var ks := int(floor(fs))
+						var rs := lerpf(float(sm[(ks + NS) % NS]), float(sm[(ks + 1) % NS]), fs - ks)
+						if dc.length() < rs + 0.008: continue                    # только кромка горловины и старая стойка (плечи остаются)
+					out.append(ii[t]); out.append(ii[t + 1]); out.append(ii[t + 2])
+				arr[Mesh.ARRAY_INDEX] = out
+			var bsa: Array = src.surface_get_blend_shape_arrays(si) if src.get_blend_shape_count() > 0 else []
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, bsa)
-			am.surface_set_material(si, mat)
-		if src is ArrayMesh and src.get_blend_shape_count() > 0 and am.get_blend_shape_count() == 0:
-			_collar_cache[key] = src; return                    # формы не перенеслись — оставить как есть
-		_collar_cache[key] = am if changed > 0 else src
-		mi.mesh = _collar_cache[key]
-		if G.world != null and G.world.args.has("neckdbg"): print("COLLAR ", mi.name, " изменено вершин: ", changed, " neck0=", neck0)
+			am.surface_set_material(si, m0)
+		# 2) новая стойка: наружная и внутренняя стенки, скруглённая кромка, нижний подгиб
+		var seg := 72
+		var prof := [[-0.02, 0.0, 1.0], [0.0, 0.0, 1.0], [0.015, 0.0, 1.0], [COLLAR_H - 0.006, -0.004, 1.0], [COLLAR_H - 0.0015, -0.0045, 1.0], [COLLAR_H, -0.0065, 0.0],
+			[COLLAR_H - 0.0015, -0.0085, -1.0], [COLLAR_H - 0.006, -0.0085, -1.0], [0.002, -0.0045, -1.0], [-0.008, -0.004, -1.0]]   # (высота, радиальный сдвиг, сторона)
+		var V := PackedVector3Array(); var N := PackedVector3Array(); var UV := PackedVector2Array(); var B := PackedInt32Array(); var W := PackedFloat32Array(); var C := PackedColorArray()
+		var IDX := PackedInt32Array()
+		var circ := 0.0
+		for k in NS: circ += float(sm[k]) * TAU / NS
+		for i in prof.size():
+			var pr: Array = prof[i]
+			for j in seg + 1:
+				var th := -PI + TAU * float(j) / seg
+				var f := (th + PI) / TAU * NS - 0.5; var k0 := int(floor(f)); var fr := f - k0
+				var r := lerpf(float(sm[(k0 + NS) % NS]), float(sm[(k0 + 1) % NS]), fr)
+				var dir := Vector3(sin(th), 0.0, cos(th))
+				# низ — по горловине куртки, верх — по шее с зазором 1 см (стойка облегает шею, как у настоящей куртки)
+				var ax := (0.069 if fem else 0.074) + 0.010; var af := (0.054 if fem else 0.058) + 0.010; var ab := (0.061 if fem else 0.066) + 0.010
+				var top := Vector3(sin(th) * ax, 0.0, -0.004 + cos(th) * (af if cos(th) > 0.0 else ab))
+				var bot := dir * (r + 0.009)                                   # низ — снаружи кромки обрезки горловины (закрывает её зубцы)
+				var tt := clampf(float(pr[0]) / COLLAR_H, 0.0, 1.0)
+				var q := bot.lerp(top, smoothstep(0.3, 1.0, tt))                 # нижняя треть — вертикально, выше — к шее
+				var yb: float = ycut.call(th) + 0.01; var ytop := neck0.y + COLLAR_H
+				var yv := (yb + float(pr[0])) if float(pr[0]) <= 0.0 else lerpf(yb, ytop, float(pr[0]) / COLLAR_H)
+				var p := Vector3(neck0.x + q.x, yv, neck0.z + q.z) + dir * float(pr[1])
+				V.append(p)
+				var side := float(pr[2])
+				N.append((dir * side + Vector3(0, 0.12 * side if absf(side) > 0.0 else 1.0, 0)).normalized())
+				UV.append(Vector2(circ * float(j) / seg, float(pr[0]) + 0.1 * float(i)))
+				var wn := 0.4 * smoothstep(0.0, COLLAR_H, float(pr[0]))
+				B.append_array([bc, bn, 0, 0]); W.append_array([1.0 - wn, wn, 0.0, 0.0])
+				C.append(Color(0.0, 0.0, 0.0, 0.0))
+		for i in prof.size() - 1:
+			for j in seg:
+				var a0 := i * (seg + 1) + j; var b0 := a0 + 1; var c0 := a0 + seg + 2; var d0 := a0 + seg + 1
+				IDX.append_array([a0, c0, b0, a0, d0, c0])
+		var arr2 := []; arr2.resize(Mesh.ARRAY_MAX)
+		arr2[Mesh.ARRAY_VERTEX] = V; arr2[Mesh.ARRAY_NORMAL] = N; arr2[Mesh.ARRAY_TEX_UV] = UV; arr2[Mesh.ARRAY_BONES] = B; arr2[Mesh.ARRAY_WEIGHTS] = W
+		arr2[Mesh.ARRAY_COLOR] = C; arr2[Mesh.ARRAY_INDEX] = IDX
+		var cm := ArrayMesh.new(); cm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr2)
+		var st := SurfaceTool.new(); st.create_from(cm, 0); st.generate_tangents(); cm = st.commit()
+		_collar_cache[key] = [am, cm, zone_mat]; mi.mesh = am
+		_collar_attach(mi, cm, zone_mat)
+		if G.world != null and G.world.args.has("neckdbg"): print("COLLAR новая стойка ", mi.name, " r=", sm[0], "…", sm[NS / 2])
+	## Стойка — отдельная сетка на том же скелете и привязке; материал — как у жёлтой зоны куртки (ИТР) или основной ткани
+	static func _collar_attach(mi: MeshInstance3D, cm: Mesh, zone_mat) -> void:
+		var c := MeshInstance3D.new(); c.name = "Collar"; c.mesh = cm; c.skin = mi.skin
+		mi.get_parent().add_child(c); c.transform = mi.transform; c.skeleton = mi.skeleton
+		c.set_meta("collar_of", mi); c.set_meta("zone_mat", zone_mat)
+		if mi.has_meta("lod"): c.set_meta("lod", true)
 	## Профиль шеи сзади (оси головы, м): y, полуширина, задний край z, передний край z. Верх — под основанием черепа на
 	## уровне мочек ушей: шея почти шириной с челюсть (мышцы от сосцевидных отростков), угол челюсти сзади не виден;
 	## ниже — талия шеи, к воротнику — расширение (трапеция).
@@ -1025,7 +1086,10 @@ class Worker extends Node3D:
 					var flare := 0.0                                                        # под воротником не шире: шея поворачивается с головой и не должна выходить из-под куртки
 					hw = lerpf(hw, Wc + flare, k); zb = lerpf(zb, -0.004 / hk - Bc - flare * 0.5, k); zf = lerpf(zf, -0.004 / hk + Fc + flare * 0.5, k)
 					var czn := (zb + zf) * 0.5; var rzn := (zf - zb) * 0.5
-					vv[i] = Vector3(xn * hw, vy, czn + zn * rzn)
+					# спереди шея уже нижней челюсти (сбоку от подбородка не выпирает), сзади — шире (трапеция, затылок)
+					var hf0 := 0.045 if fem else 0.049; var hw_f := minf(hw, lerpf(hf0, hw, k))
+					var back := smoothstep(0.35, -0.55, zn)
+					vv[i] = Vector3(xn * lerpf(hw_f, hw, back), vy, czn + zn * rzn)
 					if nn.size() == vv.size():
 						var n := nn[i]; nn[i] = Vector3(n.x * rx / hw, n.y, n.z * rz / rzn).normalized()
 				arr[Mesh.ARRAY_VERTEX] = vv
