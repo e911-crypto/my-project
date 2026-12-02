@@ -87,6 +87,7 @@ func _visit(v, car) -> void:
 		if v.get("at_park") and car.global_position.distance_to(stop) < 40.0: await car.follow([stop], false, 5.0)   # к соседней машине — по проезду
 		else: await car.drive_to(G.world.roads.nearest_node(stop), [stop], 9.0)
 		car.status_text = "Съём VHMS: стоит у №%s" % v.number
+		G.world.ev_shot("vhms_car", car.global_position, car.global_transform.basis.get_euler().y + 2.4, Vector3(10.0, 4.0, 15.0))   # отладка: УАЗ у машины
 		worker.position = car.global_position + car.global_transform.basis.x * 1.4
 	else: worker.position = stop
 	worker.visible = true
@@ -112,8 +113,12 @@ func _visit(v, car) -> void:
 		label.text = "VHMS №%s: выгрузка данных %d%%\n%.1f из %.1f МБ" % [v.number, int(t / sec * 100.0), mb * t / sec, mb]
 		await get_tree().create_timer(5.0, false).timeout
 		t += 5.0
+		if t >= sec * 0.4 and t < sec * 0.4 + 5.0: G.world.ev_shot("vhms_dl", p, b.get_euler().y + 0.9, Vector3(9.0, 5.5, 16.0))   # отладка: общий план выгрузки
+		if t >= sec * 0.6 and t < sec * 0.6 + 5.0:                                     # отладка: кабина крупно (инженер с ноутбуком внутри)
+			G.world.ev_shot("vhms_cab", ladder_low + Vector3(0.0, cab_h - 0.6, 0.0), b.get_euler().y + 2.2, Vector3(3.0, 0.8, 7.0))
 	label.visible = false
 	worker.visible = true
+	G.world.ev_shot("vhms_down", ladder_low, b.get_euler().y - 2.0, Vector3(-4.0, 1.6, 7.5))   # отладка: спуск после выгрузки
 	await worker.climb(-cab_h, 9.0)                                                   # спуск лицом к машине
 	rows.append(_row(v, mb, sec))
 	var an := _analysis(v)

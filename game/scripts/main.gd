@@ -450,6 +450,7 @@ func _doc_shots(dir: String) -> void:
 	var seen := {}
 	for d in G.docs.docs:
 		if seen.has(d.type): continue
+		if args.has("doctype") and d.type != str(args.doctype): continue   # отладка: только документы этого вида
 		seen[d.type] = true
 		hud._on_meta("doc:" + d.no)
 		for i in 6: await get_tree().process_frame
@@ -583,13 +584,13 @@ func _lineup_face_sun() -> void:
 ## Отладка: кадр в момент события (--evshot=vhms,eo_climb,weld … — какие события снимать, --evmax=N кадров на событие).
 ## Камера встаёт сзади-сбоку от места события (yaw — куда смотрит человек/машина; смещение --evcam=вбок,вверх,назад)
 var _ev_n := {}
-func ev_shot(tag: String, at: Vector3, yaw := 0.0) -> void:
+func ev_shot(tag: String, at: Vector3, yaw := 0.0, off := Vector3.ZERO) -> void:
 	if not args.has("evshot") or args.shot == "none" or not (tag in str(args.evshot).split(",")): return
 	var n: int = _ev_n.get(tag, 0)
 	if n >= int(args.get("evmax", "1")): return
 	_ev_n[tag] = n + 1
-	var o := Vector3(3.5, 2.2, 6.5)
-	if args.has("evcam"):
+	var o := Vector3(3.5, 2.2, 6.5) if off == Vector3.ZERO else off
+	if args.has("evcam") and off == Vector3.ZERO:
 		var q: PackedStringArray = str(args.evcam).split(","); o = Vector3(float(q[0]), float(q[1]), float(q[2]))
 	var b := Basis(Vector3.UP, yaw)
 	rig.set_process(false); rig.set_physics_process(false)
