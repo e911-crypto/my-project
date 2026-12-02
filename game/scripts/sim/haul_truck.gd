@@ -118,6 +118,7 @@ func _cab_driver_update() -> void:
 		var sh = G.world.get("shifts")
 		# на ТО и в ремонте водитель помогает слесарям; на стоянке он в кабине только после ЕО заступившей бригады
 		cab_driver.visible = not bool(get("at_service")) and (not at_park or (sh != null and sh.cleared(self)) or G.world.args.has("seatshow"))
+		cab_driver.seat["rest"] = at_park or bool(get("vhms_hold"))                # стоит на линии готовности — руки на бёдрах, не на руле
 
 func add_load(t: float, mat: String) -> void:
 	load_t += t; load_type = mat

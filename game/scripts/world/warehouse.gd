@@ -1008,6 +1008,12 @@ class Worker extends Node3D:
 			_wr("foot." + sd, Dsh.inverse() * _e(-0.15))                        # стопа на полу, носок чуть приподнят к педали
 			if tbl:
 				_table_arm(sd, sg, dt); continue
+			if seat.get("rest", false):   # машина стоит (линия готовности, двигатель на холостых): руки лежат на бёдрах, ладонями вниз
+				var hipR: Vector3 = seat.hip
+				var knee := hipR + Vector3(sg * 0.13, 0.13, 0.3)
+				var Dr := _ik2("upperarm." + sd, "forearm." + sd, "hand." + sd, _veh_to_skel(knee), Vector3(sg * 0.8, -1.0, -0.4))
+				_wr("hand." + sd, _e(0.35, -sg * 1.5, 0.0)); _fingers_to(sd, 0.25, dt)
+				continue
 			if seat.has("laptop"):   # ноутбук на коленях (съём VHMS): пальцы на клавиатуре, печатают; запястья над передним краем
 				var lp: Vector3 = seat.laptop
 				var key := lp + Vector3(sg * (0.075 + 0.01 * sin(t * 0.8 + sg)), 0.028 + 0.008 * absf(sin(t * (7.0 + sg * 1.3))), -0.055)
