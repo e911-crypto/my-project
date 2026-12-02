@@ -17,7 +17,7 @@ static func load_mat(kind: String) -> StandardMaterial3D:
 	m.ao_enabled = true; m.ao_texture = PBR.tex("rocks_ground_02", "arm"); m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	# средняя яркость фото 0,126 → альбедо породы ≈ 0,22–0,26
-	m.albedo_color = Color(1.55, 1.75, 1.75) if kind == "ore" else Color(2.05, 1.85, 1.7)
+	m.albedo_color = Color(1.15, 1.25, 1.22) if kind == "ore" else Color(1.55, 1.4, 1.28)
 	_load_mats[kind] = m
 	return m
 var cyls: Array = []
