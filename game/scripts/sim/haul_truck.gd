@@ -12,8 +12,8 @@ const DECK_Y := 3.2
 ## Путь от лестницы к двери кабины (оси модели): площадка лестницы → новая площадка перед кабиной → боковой проход → дверь
 const DOOR_PATH := [Vector3(1.35, 3.2, 4.68), Vector3(3.02, 3.2, 4.68), Vector3(3.02, 3.2, 3.52)]
 ## Сиденье стажёра (рядом с водительским): посадка инженера с ноутбуком; оси модели
-const TRAINER_SEAT := {"bus": true, "hip": Vector3(1.52, 3.71, 3.24), "floor": 3.28, "pedal_z": 3.74, "wheel": Vector3(2.21, 3.99, 3.68),
-	"wheel_up": Vector3(0, 0.79, 0.62), "wheel_r": 0.21, "laptop": Vector3(1.52, 3.864, 3.5)}
+const TRAINER_SEAT := {"bus": true, "hip": Vector3(1.47, 3.71, 3.24), "floor": 3.28, "pedal_z": 3.7, "wheel": Vector3(2.21, 3.99, 3.68),
+	"wheel_up": Vector3(0, 0.79, 0.62), "wheel_r": 0.21, "laptop": Vector3(1.47, 3.864, 3.5), "feet_x": [1.55, 1.37]}   # ступни (Л, П): колени сведены, левое не у пульта (x 1,67)
 var load_rocks: MultiMeshInstance3D   # глыбы на поверхности груза (неровный силуэт взорванной горной массы)
 ## Груз: взорванная горная масса — фото щебня и глыб (rocks_ground_02, в осях кузова), вскрыша буровато-серая, руда серо-зелёная
 static var _load_mats := {}
@@ -142,6 +142,9 @@ static func _walkway(vis: Node3D) -> void:
 		k.box(Y, Vector3(0.05, 0.05, 1.35), Vector3(3.40, y, 4.275))
 	k.box(Y, Vector3(1.8, 0.12, 0.03), Vector3(2.51, 3.26, 4.935))             # бортик
 	k.box(Y, Vector3(0.03, 0.12, 1.35), Vector3(3.405, 3.26, 4.275))
+	# кронштейн левого зеркала: стойка на угловой стойке ограждения до поднятого кронштейна зеркала (над головой идущего)
+	k.box(Y, Vector3(0.06, 0.98, 0.06), Vector3(3.40, 4.69, 4.28))
+	k.box(Y, Vector3(0.32, 0.06, 0.06), Vector3(3.26, 5.17, 4.30))
 	var mi := k.build(vis); mi.set_meta("part_boxes", [])
 
 # ---------- посадка в кабину по лестнице и выход (инженер VHMS, водитель на пересменке) ----------
@@ -161,6 +164,7 @@ func board(w, laptop := false) -> void:
 	_board_par = w.get_parent()
 	var gt: Transform3D = w.global_transform
 	_board_par.remove_child(w); vis.add_child(w); w.global_transform = gt
+	if w.name_label != null: w.name_label.visible = false                       # на технике табличка с именем не нужна (уходит в козырёк)
 	var gy := _ladder_ground_y()
 	await w.walk_to(Vector3(LADDER.x, gy, LADDER.z + 0.3)); await w.walk_to(Vector3(LADDER.x, gy, 5.24))
 	await w.turn_to(PI)                                                          # лицом к лестнице
@@ -202,6 +206,7 @@ func alight(w) -> void:
 	if _board_par != null and is_instance_valid(_board_par):
 		var gt2: Transform3D = w.global_transform
 		vis.remove_child(w); _board_par.add_child(w); w.global_transform = gt2
+	if w.name_label != null: w.name_label.visible = true
 ## Плафон кабины (в кабине человек): мягкий тёплый свет — иначе на кадре изнутри кабина чёрная
 func _cab_light(on: bool) -> void:
 	if on and cab_light == null:

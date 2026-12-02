@@ -1004,7 +1004,9 @@ class Worker extends Node3D:
 			var foot_v: Vector3 = _frame().affine_inverse() * hv
 			var fem_s: bool = tbl and bool(person.get("female", false))          # за столом женщины сидят, сведя колени и стопы
 			foot_v = Vector3(foot_v.x * 0.55 + sg * 0.015 if fem_s else foot_v.x + sg * 0.04, float(seat.floor) + 0.085, float(seat.pedal_z) - (0.03 if fem_s else 0.0))
-			var Dsh := _ik2("thigh." + sd, "shin." + sd, "foot." + sd, _veh_to_skel(foot_v), Vector3(sg * (0.02 if fem_s else 0.15), 0.6, 1.0))
+			var narrow: bool = seat.has("feet_x")                               # тесное место (сиденье стажёра у пульта): ступни и колени сведены
+			if narrow: foot_v.x = float(seat.feet_x[i])
+			var Dsh := _ik2("thigh." + sd, "shin." + sd, "foot." + sd, _veh_to_skel(foot_v), Vector3(sg * (0.02 if fem_s or narrow else 0.15), 0.6, 1.0))
 			_wr("foot." + sd, Dsh.inverse() * _e(-0.15))                        # стопа на полу, носок чуть приподнят к педали
 			if tbl:
 				_table_arm(sd, sg, dt); continue
@@ -2145,14 +2147,16 @@ class Worker extends Node3D:
 						(hm as MeshInstance3D).set_surface_override_material(si, m2)
 				(hm as MeshInstance3D).visibility_range_end = 60.0
 			head_node.add_child(hc); haircut = hc
-		haircut.visible = show
+		_haircut_show = show
+		haircut.visible = show and not helmet_shown              # под каской стрижку не видно (обрезки прядей у висков — тёмные пятна)
 		_haircut_helmet(helmet_shown)
 	## Под каской — только волосы ниже её края (виски, затылок): треугольники стрижки выше края каски убираются, иначе
 	## пряди чёлки проходили сквозь купол тёмной дугой. Без каски (в помещении) — стрижка целиком.
 	var helmet_shown := false
 	var _hc_full := {}
+	var _haircut_show := true
 	func _haircut_helmet(on: bool) -> void:
-		if haircut != null: _trim_under_helmet(haircut, on)
+		if haircut != null: _trim_under_helmet(haircut, on); haircut.visible = _haircut_show and not on
 		if hair_f != null: _trim_under_helmet(hair_f, on)
 	func _trim_under_helmet(node: Node3D, on: bool) -> void:
 		for hm in node.find_children("*", "MeshInstance3D", true, false):

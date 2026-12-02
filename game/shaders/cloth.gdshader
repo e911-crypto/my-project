@@ -88,7 +88,7 @@ void fragment() {
 		float n1 = vnoise(UV * 7.0 + vec2(phase * 3.1, 0.0)) * 0.65 + vnoise(UV * 23.0 + vec2(0.0, phase)) * 0.35;
 		float edge = 0.12 + 0.16 * dirt + (n1 - 0.5) * 0.12;                     // неровная граница налёта
 		float low = 1.0 - smoothstep(edge - 0.10, edge + 0.04, mpos.y);
-		float specks = smoothstep(0.80, 0.93, vnoise(UV * 61.0 + vec2(phase, 2.3))) * (1.0 - smoothstep(0.15, 0.48, mpos.y));
+		float specks = smoothstep(0.82, 0.93, vnoise(UV * 23.0 + vec2(phase, 2.3))) * (1.0 - smoothstep(0.15, 0.4, mpos.y));   // крапины крупнее — без мерцания вдали
 		float m = clamp(dirt * (low * (0.55 + 0.45 * n1) * 1.25 + specks * 0.6), 0.0, 0.75);
 		if (rough_fixed >= 0.0) m *= 0.3;
 		vec3 dc = dust_color * (0.85 + 0.25 * arm.r);
