@@ -63,7 +63,9 @@ func start_round() -> void:
 		if ka != kb: return ka < kb
 		return a.global_position.x > b.global_position.x)
 	for v in units:
+		if G.world.args.has("vhmslog"): print("VHMS %s начало №%s (%s), всего %d" % [G.format_time(), v.number, v.kind, units.size()])
 		await _visit(v, car)
+		if G.world.args.has("vhmslog"): print("VHMS %s готово №%s" % [G.format_time(), v.number])
 	if car: worker.visible = false; await G.world.field._home(car); fs.busy[car_no] = false
 	G.world.workers.erase(worker); worker.queue_free(); label.queue_free()
 	var d: Dictionary = G.docs.create("vhms_report", {"responsible": {"name": eng.name, "position": eng.position},
@@ -85,8 +87,18 @@ func _visit(v, car) -> void:
 		car.status_text = "Съём VHMS: следует к №%s" % v.number
 		worker.visible = false
 		if v.get("at_park") and car.global_position.distance_to(stop) < 40.0: await car.follow([stop], false, 5.0)   # к соседней машине — по проезду
-		else: await car.drive_to(G.world.roads.nearest_node(stop), [stop], 9.0)
+		else:
+			# в карьер — по дорогам, уступая горной технике; страховка: если за 20 мин не доехал (застрял в уступаниях),
+			# встаёт у машины — объезд и отчёт не срываются
+			car.drive_to(G.world.roads.nearest_node(stop), [stop], 9.0)
+			var t0 := G.total_minutes()
+			await get_tree().create_timer(2.0, false).timeout
+			while car.moving and G.total_minutes() - t0 < 20.0: await get_tree().create_timer(5.0, false).timeout
+			if car.moving or Vector2(car.global_position.x - stop.x, car.global_position.z - stop.z).length() > 12.0:
+				if G.world.args.has("vhmslog"): print("  %s УАЗ не доехал за 20 мин — встал у №%s" % [G.format_time(), v.number])
+				car.moving = false; car.v_cur = 0.0; car.place(stop, car.rotation.y); car.arrived.emit()
 		car.status_text = "Съём VHMS: стоит у №%s" % v.number
+		if G.world.args.has("vhmslog"): print("  %s УАЗ у №%s, до машины %.0f м" % [G.format_time(), v.number, car.global_position.distance_to(p)])
 		G.world.ev_shot("vhms_car", (car.global_position + p) * 0.5, b.get_euler().y + 0.5, Vector3(12.0, 5.0, 22.0), 2.5)   # отладка: УАЗ у машины
 		worker.position = car.global_position + car.global_transform.basis.x * 1.4
 	else: worker.position = stop
@@ -96,6 +108,7 @@ func _visit(v, car) -> void:
 	var haul_board: bool = v.kind == "haul" and v.has_method("board")
 	var ladder_low: Vector3 = p + b.x * -2.2 + b.z * 4.9 if v.kind == "haul" else p + b.x * -2.6 + b.z * 1.0
 	var cab_h := 4.3 if v.kind == "haul" else 4.0
+	if G.world.args.has("vhmslog"): print("  %s пешком к лестнице №%s" % [G.format_time(), v.number])
 	if v.kind == "haul" and v.get("dims") != null:   # та же лестница, что у водителя при пересменке: вертикальная, на переднем бампере
 		ladder_low = p + b.x.normalized() * HaulTruck.LADDER.x + b.z.normalized() * HaulTruck.LADDER.z
 		cab_h = maxf(1.2, v.dims.y * 0.6)
@@ -111,6 +124,7 @@ func _visit(v, car) -> void:
 	var mb := snappedf(randf_range(6.0, 18.0) + v.engine_hours * 0.002, 0.1)
 	var sec := 240.0 + mb * 25.0
 	label.visible = true
+	if G.world.args.has("vhmslog"): print("  %s в кабине №%s, выгрузка" % [G.format_time(), v.number])
 	var t := 0.0
 	while t < sec:
 		label.global_position = p + Vector3(0, 8.0, 0)
