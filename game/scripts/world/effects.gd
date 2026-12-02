@@ -71,7 +71,7 @@ static func apply_dirt(root: Node3D, kind: String) -> void:
 		mi.material_overlay = _dirt_mat
 		mi.set_instance_shader_parameter("dirt_k", k)
 		mi.set_instance_shader_parameter("dirt_y0", mi.global_position.y - root.global_position.y)
-		mi.set_instance_shader_parameter("dirt_h", clampf(dims.y * 0.42, 0.9, 2.6))
+		mi.set_instance_shader_parameter("dirt_h", clampf(dims.y * 0.62, 1.0, 3.2))   # у HD785 — до низа кузова (≈ 3 м), брызги — на борта
 
 const FLAGS := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY
 
