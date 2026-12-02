@@ -103,8 +103,8 @@ func _process(dt: float) -> void:
 			_rut_prev[v] = pos
 			if prev == null or (prev as Vector3).distance_to(pos) < 0.4 or (prev as Vector3).distance_to(pos) > 20.0: continue
 			var tw := dims.x * (0.2 if v.get("kind") == "dozer" else 0.16)            # ширина колеи: шина / гусеница
-			for sd in [-1.0, 1.0]:
-				var o := rt * (dims.x * 0.38 * sd)
+			for sd: float in [-1.0, 1.0]:
+				var o: Vector3 = rt * (dims.x * 0.38 * sd)
 				T.track_line((prev as Vector3) + o, pos + o, tw)
 
 func exhaust(p: Vector3, density := 1.0, col := Color(0.25, 0.25, 0.27)) -> void:
