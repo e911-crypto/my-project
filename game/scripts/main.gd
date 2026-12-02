@@ -584,7 +584,7 @@ func _lineup_face_sun() -> void:
 ## Отладка: кадр в момент события (--evshot=vhms,eo_climb,weld … — какие события снимать, --evmax=N кадров на событие).
 ## Камера встаёт сзади-сбоку от места события (yaw — куда смотрит человек/машина; смещение --evcam=вбок,вверх,назад)
 var _ev_n := {}
-func ev_shot(tag: String, at: Vector3, yaw := 0.0, off := Vector3.ZERO) -> void:
+func ev_shot(tag: String, at: Vector3, yaw := 0.0, off := Vector3.ZERO, look_h := 1.2) -> void:
 	if not args.has("evshot") or args.shot == "none" or not (tag in str(args.evshot).split(",")): return
 	var n: int = _ev_n.get(tag, 0)
 	if n >= int(args.get("evmax", "1")): return
@@ -595,7 +595,7 @@ func ev_shot(tag: String, at: Vector3, yaw := 0.0, off := Vector3.ZERO) -> void:
 	var b := Basis(Vector3.UP, yaw)
 	rig.set_process(false); rig.set_physics_process(false)
 	rig.cam.global_position = at + b * Vector3(o.x, 0.0, -o.z) + Vector3(0, o.y, 0)
-	rig.cam.look_at(at + Vector3(0, 1.2, 0), Vector3.UP); rig.cam.near = 0.05
+	rig.cam.look_at(at + Vector3(0, look_h, 0), Vector3.UP); rig.cam.near = 0.05
 	if args.has("camfov"): rig.cam.fov = float(args.camfov)
 	await _shot_now(str(args.shot).replace(".png", "_%s%d.png" % [tag, n]), 3)
 

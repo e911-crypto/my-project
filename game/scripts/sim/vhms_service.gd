@@ -87,7 +87,7 @@ func _visit(v, car) -> void:
 		if v.get("at_park") and car.global_position.distance_to(stop) < 40.0: await car.follow([stop], false, 5.0)   # к соседней машине — по проезду
 		else: await car.drive_to(G.world.roads.nearest_node(stop), [stop], 9.0)
 		car.status_text = "Съём VHMS: стоит у №%s" % v.number
-		G.world.ev_shot("vhms_car", car.global_position, car.global_transform.basis.get_euler().y + 2.4, Vector3(10.0, 4.0, 15.0))   # отладка: УАЗ у машины
+		G.world.ev_shot("vhms_car", (car.global_position + p) * 0.5, b.get_euler().y + 0.5, Vector3(12.0, 5.0, 22.0), 2.5)   # отладка: УАЗ у машины
 		worker.position = car.global_position + car.global_transform.basis.x * 1.4
 	else: worker.position = stop
 	worker.visible = true
@@ -100,7 +100,7 @@ func _visit(v, car) -> void:
 		cab_h = maxf(1.2, v.dims.y * 0.6)
 	await worker.walk_to(Vector3(ladder_low.x, G.world.terrain.height_at(ladder_low.x, ladder_low.z), ladder_low.z))
 	await worker.turn_to(atan2(p.x - worker.position.x, p.z - worker.position.z))   # лицом к машине, руки на поручнях
-	G.world.ev_shot("vhms", worker.global_position, worker.rotation.y)                 # отладка: кадр подъёма
+	G.world.ev_shot("vhms", worker.global_position, worker.rotation.y, Vector3(3.0, 2.0, 6.0), 2.2)                 # отладка: кадр подъёма
 	await worker.climb(cab_h, 9.0)                                                    # подъём по лестнице с перехватом поручней
 	worker.visible = false
 	# выгрузка данных: прогресс над машиной
@@ -113,7 +113,7 @@ func _visit(v, car) -> void:
 		label.text = "VHMS №%s: выгрузка данных %d%%\n%.1f из %.1f МБ" % [v.number, int(t / sec * 100.0), mb * t / sec, mb]
 		await get_tree().create_timer(5.0, false).timeout
 		t += 5.0
-		if t >= sec * 0.4 and t < sec * 0.4 + 5.0: G.world.ev_shot("vhms_dl", p, b.get_euler().y + 0.9, Vector3(9.0, 5.5, 16.0))   # отладка: общий план выгрузки
+		if t >= sec * 0.4 and t < sec * 0.4 + 5.0: G.world.ev_shot("vhms_dl", p, b.get_euler().y + 0.7, Vector3(13.0, 6.0, 20.0), 5.0)   # отладка: общий план выгрузки
 		if t >= sec * 0.6 and t < sec * 0.6 + 5.0:                                     # отладка: кабина крупно (инженер с ноутбуком внутри)
 			G.world.ev_shot("vhms_cab", ladder_low + Vector3(0.0, cab_h - 0.6, 0.0), b.get_euler().y + 2.2, Vector3(3.0, 0.8, 7.0))
 	label.visible = false
