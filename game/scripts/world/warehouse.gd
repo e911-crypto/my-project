@@ -3037,6 +3037,7 @@ class Worker extends Node3D:
 		var nm: String = HAIR_F_BY_STYLE.get(str(person.get("hair_style", "")), "")
 		if nm == "" or not ResourceLoader.exists("res://assets/hair/%s.glb" % nm): return
 		_hair_len = 0.84 if nm.begins_with("long") else 0.24
+		if Staff.head_id(person) in LASH_ON: _hair_len = 1.0                       # Лиза: длинные, ниже плеч, как на фото
 		var hc: Node3D = (load("res://assets/hair/%s.glb" % nm) as PackedScene).instantiate()
 		var hw := 0.0; var top := 0.0; var back := 0.0
 		for mi in head_node.find_children("skull*", "MeshInstance3D", true, false):
@@ -3081,10 +3082,11 @@ class Worker extends Node3D:
 				for hp_m in [hsm, hsm.next_pass]:
 					if hp_m is ShaderMaterial:
 						var hq := hp_m as ShaderMaterial
-						hq.set_shader_parameter("wave", 0.006); hq.set_shader_parameter("tex_con", 0.45)
+						hq.set_shader_parameter("wave", 0.012); hq.set_shader_parameter("tex_con", 0.45)
 						hq.set_shader_parameter("root_dark", 0.35); hq.set_shader_parameter("sheen", 1.0)
 			m3.material_override = hsm; m3.set_instance_shader_parameter("phase", randf() * 20.0)
 			m3.visibility_range_end = 60.0
+			if Staff.head_id(person) in LASH_ON: m3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # без тени волос на щеке (тёмное пятно у челюсти на фото нет)
 			hair_mi.append(m3)
 			if vol > 1.0:                                                       # второй слой прядей поверх: густые волосы без просветов
 				var l2 := MeshInstance3D.new(); l2.mesh = m3.mesh; l2.transform = m3.transform
