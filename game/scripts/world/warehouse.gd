@@ -886,6 +886,7 @@ class Worker extends Node3D:
 					for si in eb.mesh.get_surface_count(): eb.set_surface_override_material(si, bm0)
 					eb.scale = Vector3(1.12, 1.25, 1.0)                              # закрывает уголки (без светлых просветов)
 				_lashes_build(hd)
+				_brows_build(hd, Staff.head_id(p))
 				for e in eyes:                                                     # глаз: живая радужка, тень века на белке, малый блик (шейдер eye_real)
 					var en: MeshInstance3D = e[0]
 					en.position.z -= 0.0016                                          # глазное яблоко — за кромку век: веко ложится поверх ровно, не режет радужку
@@ -1097,6 +1098,37 @@ class Worker extends Node3D:
 			var mi := MeshInstance3D.new(); mi.name = "Lashes3D"; mi.mesh = st.commit(); mi.material_override = m
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			face.get_parent().add_child(mi); mi.transform = face.transform; lash_nodes.append(mi)
+	## Брови (3D): волоски по фото (tools/heads/brows_3d.py → <id>_brows.json рядом с фото): корень на коже, направление
+	## роста, нормаль; волосок — тонкая лента (0,11 → 0,02 мм), сначала чуть приподнят над кожей, к кончику ложится на неё
+	func _brows_build(hd: Node3D, hid: String) -> void:
+		var jp := ProjectSettings.globalize_path("res://assets/heads/%s_brows.json" % hid)
+		if not FileAccess.file_exists(jp): return
+		var js = JSON.parse_string(FileAccess.get_file_as_string(jp))
+		if not (js is Dictionary): return
+		var face: MeshInstance3D = null
+		for fm: MeshInstance3D in hd.find_children("face*", "MeshInstance3D", true, false): face = fm; break
+		if face == null: return
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for hr in js.hairs:
+			var p0 := Vector3(hr.p[0], hr.p[1], hr.p[2]); var d := Vector3(hr.d[0], hr.d[1], hr.d[2]).normalized(); var n := Vector3(hr.n[0], hr.n[1], hr.n[2]).normalized()
+			var L: float = float(hr.len) * 0.85
+			var side := n.cross(d).normalized()
+			var segs := 4; var prev := p0 + n * 0.00015; var rows: Array = []
+			for s in segs + 1:
+				var f := float(s) / segs
+				var dir := (d + n * lerpf(0.35, -0.12, f)).normalized()               # поднимается от кожи и снова ложится
+				if s > 0: prev += dir * (L / segs)
+				var half := lerpf(0.00016, 0.00003, f) * 0.5
+				rows.append([prev - side * half, prev + side * half])
+			for s in segs:
+				var a0: Vector3 = rows[s][0]; var a1: Vector3 = rows[s][1]; var b0: Vector3 = rows[s + 1][0]; var b1: Vector3 = rows[s + 1][1]
+				st.set_normal(n)
+				for q in [a0, a1, b1, a0, b1, b0]: st.add_vertex(q)
+		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.13, 0.095, 0.07); m.roughness = 0.5; m.metallic_specular = 0.35
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var mi := MeshInstance3D.new(); mi.name = "Brows3D"; mi.mesh = st.commit(); mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		face.get_parent().add_child(mi); mi.transform = face.transform
 	## Стоячий воротник спецодежды. В сетке тела стойка собрана из кусков горловины исходной одежды: складки «гофре», трещины
 	## между кусками, рваный край горловины поверх стойки. При загрузке стойка и край горловины убираются (треугольники выше
 	## уровня на 1 см ниже основания шеи), вместо них строится новая стойка: ровная лента по контуру горловины (радиус по
