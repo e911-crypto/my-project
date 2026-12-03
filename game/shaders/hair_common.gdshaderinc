@@ -10,7 +10,10 @@ uniform float amp = 1.0;                    // размах движения п�
 uniform float hair_len = 0.34;              // длина прядей причёски, м — радиус «маятника» и предел отклонения кончика
 uniform float tex_lum = 0.3;                // средняя яркость текстуры — цвет волос сотрудницы задаётся hair_color
 uniform float rough = 0.5;
-uniform float wave = 0.0;                    // волна прядей (локоны), м
+uniform float wave = 0.0;
+uniform float tex_con = 1.0;                 // контраст рисунка прядей (1 — как в текстуре; меньше — ровнее, без «соломы»)
+uniform float root_dark = 0.0;               // корни темнее (естественный переход цвета у блондинок)
+uniform float sheen = 0.0;                   // мягкий блеск ухоженных волос                    // волна прядей (локоны), м
 global uniform vec3 wind_vec;
 instance uniform vec3 sway = vec3(0.0);
 instance uniform vec3 sway_v = vec3(0.0);     // скорость отклонения: у каждой пряди своё запаздывание
@@ -120,7 +123,7 @@ void fragment() {
 	if (use_tex > 0.5) {                       // карточки прядей: рисунок волосков из текстуры, края — по прозрачности
 		vec4 t = texture(hair_tex, UV);
 		float l = dot(t.rgb, vec3(0.299, 0.587, 0.114));
-		ALBEDO = hair_color * clamp(l / max(tex_lum, 0.05), 0.35, 1.8);
+		ALBEDO = hair_color * mix(1.0, clamp(l / max(tex_lum, 0.05), 0.35, 1.8), tex_con);
 #ifdef HAIR_FRINGE
 		// второй проход: только полупрозрачная бахрома прядей (мягкие кончики поверх плотной середины), глубину не пишет
 		if (t.a >= 0.5 || t.a < 0.03) discard;
@@ -133,10 +136,11 @@ void fragment() {
 	}
 	// корни темнее и насыщеннее, кончики светлее; у каждой пряди свой оттенок; внутри причёски — тень
 	ALBEDO *= mix(0.9, 1.04, smoothstep(0.0, 0.85, v_t)) * (0.96 + 0.08 * v_rnd) * (1.0 - 0.3 * v_ao);
+	ALBEDO *= mix(1.0 - root_dark, 1.0, smoothstep(0.02, 0.35, v_t));
 	NORMAL = normalize(v_nrm);
 	v_spark = fract(sin(dot(floor(UV * vec2(96.0, 10.0)) + v_rnd * 17.0, vec2(12.9898, 78.233))) * 43758.5453);
-	ROUGHNESS = 0.58;                                     // отражение неба — мягкое; блики солнца — в light()
-	SPECULAR = 0.22;
+	ROUGHNESS = 0.58 - 0.18 * sheen;                      // отражение неба — мягкое; блики солнца — в light()
+	SPECULAR = 0.22 + 0.12 * sheen;
 }
 
 // Свет на волосах: диффузное (Кадзия–Кей + мягкий охват), два смещённых блика (Маршнер: R — белый ближе к корням,

@@ -632,6 +632,8 @@ class Worker extends Node3D:
 		if bool(info.get("philtrum", false)) and info.has("phil_mask"):
 			fs.set_shader_parameter("philtrum_lift", 1.0); fs.set_shader_parameter("phil_mask", info.phil_mask)
 			fs.set_shader_parameter("fill", 0.11); fs.set_shader_parameter("sss", 0.35)
+		if info.has("eye_c"):
+			fs.set_shader_parameter("liner_k", 1.0); fs.set_shader_parameter("eye_cl", info.eye_c[0]); fs.set_shader_parameter("eye_cr", info.eye_c[1])
 		return fs
 	## Глаз: влажная роговица (лак — чёткий блик от неба и солнца), белок не чисто-белый, радужка — цвет по фото,
 	## тёмный лимбальный ободок по краю радужки (глаз выглядит живым, радужка — крупнее)
@@ -814,7 +816,13 @@ class Worker extends Node3D:
 			# лица — как до правок 1 декабря (по просьбе заказчика)
 			var face_hd: bool = (G.world != null and G.world.args.has("facehd")) or Staff.head_id(p) in FACE_HD_ON   # Лиза — улучшенный вид лица (сходство с фото)
 			var finfo := _face_info(Staff.head_id(p)) if face_hd else {}
-			if Staff.head_id(p) in LASH_ON: finfo["philtrum"] = true
+			if Staff.head_id(p) in LASH_ON:
+				finfo["philtrum"] = true
+				var ecs: Array = []
+				for e0 in ["eye_L", "eye_R"]:
+					var en0 := hd.find_child(e0 + "*", true, false) as Node3D
+					if en0 != null: ecs.append(en0.position - Vector3(0, 0, 0.0016))     # глаз утоплен на 1,6 мм (см. ниже)
+				if ecs.size() == 2: finfo["eye_c"] = ecs
 			if face_hd:
 				for mo: MeshInstance3D in hd.find_children("mouth_in*", "MeshInstance3D", true, false):
 					for si in mo.mesh.get_surface_count():                   # зубы в тени рта: в щели сомкнутых губ не белеют
@@ -838,6 +846,11 @@ class Worker extends Node3D:
 						var lm: StandardMaterial3D = (sm_ as StandardMaterial3D).duplicate()
 						lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS; lm.cull_mode = BaseMaterial3D.CULL_DISABLED   # мягкие края волосков
 						lm.albedo_color = Color(0.55, 0.5, 0.48) if finfo.has("tone") else Color(0.7, 0.65, 0.6); lm.roughness = 0.55; lm.subsurf_scatter_enabled = false
+						if Staff.head_id(p) in LASH_ON:                                              # объёмные ресницы: тёмные, плотные (как с тушью)
+							lm.albedo_color = Color(0.16, 0.13, 0.12); lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; lm.alpha_scissor_threshold = 0.25
+							lm.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+							hm_.scale = Vector3(1.0, 1.3, 1.18)
+							if G.world != null and G.world.args.has("nolash"): hm_.visible = false   # отладка
 						lm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 						hm_.set_surface_override_material(si, lm)
 					elif face_hd and sm_ is StandardMaterial3D and String(hm_.name).begins_with("eye_"):
@@ -862,26 +875,26 @@ class Worker extends Node3D:
 					hm_.material_override = hsm; hm_.set_instance_shader_parameter("phase", randf() * 20.0); hair_mi.append(hm_)
 				var ib := hm_.find_blend_shape_by_name("blink"); var ij := hm_.find_blend_shape_by_name("jaw")
 				if ib >= 0 or ij >= 0: face_bs.append([hm_, ib, ij])
-				if Staff.head_id(p) in LASH_ON and String(hm_.name).begins_with("lashes") and ib >= 0:   # объёмные ресницы: ещё два слоя прядей
-					for li in 2:
-						var dup := MeshInstance3D.new(); dup.mesh = hm_.mesh; dup.transform = hm_.transform
-						dup.position += Vector3(0.0, 0.0004 * (li + 1), 0.0007 * (li + 1)); dup.scale = Vector3(1.0, 1.06 + 0.05 * li, 1.04 + 0.04 * li)
-						for sj in hm_.mesh.get_surface_count(): dup.set_surface_override_material(sj, hm_.get_surface_override_material(sj))
-						hm_.get_parent().add_child(dup); face_bs.append([dup, dup.find_blend_shape_by_name("blink"), -1])
 				if String(hm_.name).begins_with("eye_L") or String(hm_.name).begins_with("eye_R"): eyes.append([hm_, hm_.transform.basis])
 			blink_t = randf_range(0.5, 4.0)
 			if not fem: _nape_hair(hd, p.get("hair", Color(0.06, 0.045, 0.035)))   # затылок: ровная линия роста волос (после подбора тона кожи)
 			if str(p.get("name", "")).begins_with("Еркабаев") and str(p.get("outfit", "")) == "": call_deferred("bag_make")   # инженер по планированию — всегда с ноутбуком в чёрной сумке
 			if Staff.head_id(p) in LASH_ON:
-				_fix_philtrum(hd)
-				for e in eyes:                                                     # радужка крупнее (как на фото): глаз шире по фронту, не выдвигается вперёд
-					e[1] = (e[1] as Basis) * Basis.from_scale(Vector3(1.1, 1.1, 1.0)); (e[0] as MeshInstance3D).transform.basis = e[1]
+				# (_fix_philtrum отключена: формы моргания у импортированной сетки не копируются — тень над губой убирает шейдер)
+				for eb: MeshInstance3D in hd.find_children("eye_bg*", "MeshInstance3D", true, false):   # уголки глаз: розоватое слёзное мясцо в тени, не серое
+					var bm0 := StandardMaterial3D.new(); bm0.albedo_color = Color(0.36, 0.27, 0.25); bm0.roughness = 0.35; bm0.cull_mode = BaseMaterial3D.CULL_DISABLED
+					for si in eb.mesh.get_surface_count(): eb.set_surface_override_material(si, bm0)
+					eb.scale = Vector3(1.12, 1.25, 1.0)                              # закрывает уголки (без светлых просветов)
+				_lashes_build(hd)
+				for e in eyes:                                                     # глаз: живая радужка, тень века на белке, малый блик (шейдер eye_real)
 					var en: MeshInstance3D = e[0]
-					for si in en.mesh.get_surface_count():                           # серо-голубая радужка по фото, тёмный ободок
-						var om := en.get_surface_override_material(si)
+					en.position.z -= 0.0016                                          # глазное яблоко — за кромку век: веко ложится поверх ровно, не режет радужку
+					for si in en.mesh.get_surface_count():
 						var nm0 := String(en.mesh.surface_get_material(si).resource_name) if en.mesh.surface_get_material(si) != null else ""
-						if om is ShaderMaterial and nm0.begins_with("iris"): (om as ShaderMaterial).set_shader_parameter("color", Color(0.36, 0.46, 0.57))
-						elif om is ShaderMaterial and nm0.begins_with("limbus"): (om as ShaderMaterial).set_shader_parameter("color", Color(0.06, 0.08, 0.11))
+						var em := ShaderMaterial.new(); em.shader = EYE_REAL_SH
+						em.set_shader_parameter("part", 0 if nm0.begins_with("eye_white") else 1)
+						em.set_shader_parameter("iris_col", Color(0.36, 0.46, 0.57))
+						en.set_surface_override_material(si, em)
 				for fmi: MeshInstance3D in hd.find_children("face*", "MeshInstance3D", true, false):   # кожа просвечивает: тени лица не уходят в черноту
 					for si in fmi.mesh.get_surface_count():
 						var fm0: Material = fmi.get_surface_override_material(si) if fmi.get_surface_override_material(si) != null else fmi.mesh.surface_get_material(si)
@@ -890,7 +903,7 @@ class Worker extends Node3D:
 							fm2.emission_enabled = true; fm2.emission_texture = fm2.albedo_texture; fm2.emission = Color(1.0, 0.9, 0.85); fm2.emission_energy_multiplier = 0.09
 							fm2.subsurf_scatter_enabled = true; fm2.subsurf_scatter_strength = 0.45; fm2.subsurf_scatter_skin_mode = true
 							fmi.set_surface_override_material(si, fm2)
-			if not (Staff.head_id(p) in ["zhakhina", "ivanova"]): _trim_skull_eyes(hd, str(p.get("outfit", "")) == "")   # лица Сабины и Лизы — без изменений (по просьбе заказчика)
+			if not (Staff.head_id(p) in ["zhakhina"]): _trim_skull_eyes(hd, str(p.get("outfit", "")) == "")   # у Лизы — тоже (череп перед глазами давал полупрозрачный клин)   # лица Сабины и Лизы — без изменений (по просьбе заказчика)
 			if not fem: call_deferred("_hair_natural")                       # настоящая стрижка из прядей (и под каской — видна ниже ободка)
 			else: call_deferred("_hair_female")                              # причёска из прядей MakeHuman вместо волос модели головы
 			var eye_pt := Vector3(0, 1.74, 0)                                      # линия зрачков 1,74 м
@@ -959,6 +972,7 @@ class Worker extends Node3D:
 	## Ресницы (объёмные, три слоя) и пышные волосы — по просьбе заказчика; правка впадины над губой — у тех же лиц
 	const LASH_ON := ["ivanova"]
 	const FACE_HD_ON := ["ivanova"]
+	const EYE_REAL_SH := preload("res://shaders/eye_real.gdshader")
 	const HAIR_VOLUME := {"ivanova": 1.07}
 	## Над верхней губой у 3D-лица впадина на 1,2 см глубже подносовой точки: от верхнего солнца в ней тёмная тень («усы»).
 	## Губной желобок выдвигается вперёд (до 6 мм в середине, плавно к краям) — вместе с формами моргания и рта.
@@ -992,6 +1006,67 @@ class Worker extends Node3D:
 			_philtrum_cache[key] = am; mi.mesh = am
 	## Роба ИТР — тёмно-синяя с жёлтыми зонами (по просьбе заказчика; была зелёная)
 	const ITR_ROBE := Color(0.06, 0.10, 0.24)
+	## Ресницы (3D): по кромке верхнего века (граница прорези сетки лица у каждого глаза) — веер тёмных прядей, загнутых
+	## вперёд и вверх, к внешнему уголку длиннее. Одинаковые на обоих глазах; при моргании скрываются.
+	var lash_nodes: Array = []
+	func _lashes_build(hd: Node3D) -> void:
+		var face: MeshInstance3D = null
+		for fm: MeshInstance3D in hd.find_children("face*", "MeshInstance3D", true, false): face = fm; break
+		if face == null: return
+		var arr := face.mesh.surface_get_arrays(0)
+		var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var ii: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var ecount := {}
+		for t in range(0, ii.size(), 3):
+			for k in 3:
+				var a := ii[t + k]; var b := ii[t + (k + 1) % 3]
+				var key := Vector2i(mini(a, b), maxi(a, b)); ecount[key] = int(ecount.get(key, 0)) + 1
+		var tex: Texture2D = load("res://assets/textures/lashes.png") if ResourceLoader.exists("res://assets/textures/lashes.png") else null
+		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.09, 0.07, 0.065); m.roughness = 0.6
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.albedo_texture = tex
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = 0.18
+		if tex != null: m.uv1_scale = Vector3(1, 1, 1); m.texture_repeat = true
+		m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+		for e0 in ["eye_L", "eye_R"]:
+			var en := hd.find_child(e0 + "*", true, false) as Node3D
+			if en == null: continue
+			var c := en.position
+			var pts: Array = []
+			for key in ecount:
+				if int(ecount[key]) != 1: continue
+				for vi in [key.x, key.y]:
+					var p: Vector3 = vv[vi]
+					var dd := p.distance_to(c - Vector3(0, 0, 0.0016))
+					if dd < 0.0119 + 0.0035 and p.y > c.y - 0.0005 and p.z > c.z: pts.append(p)       # кромка века — вплотную к глазу
+			if pts.size() < 4: continue
+			pts.sort_custom(func(a, b): return a.x < b.x)
+			var uniq: Array = []
+			for p in pts: if uniq.is_empty() or (p as Vector3).distance_to(uniq[-1]) > 0.0004: uniq.append(p)
+			var x0: float = (uniq[0] as Vector3).x; var x1: float = (uniq[-1] as Vector3).x
+			var outer_right := c.x < 0.0                                   # внешний уголок — дальше от середины лица
+			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for layer in 2:                                                  # два слоя: густые ресницы, без просветов
+				var rows: Array = []
+				for i in uniq.size():
+					var p: Vector3 = uniq[i]
+					var u := (p.x - x0) / maxf(x1 - x0, 0.001)
+					var t_out := u if c.x > 0.0 else 1.0 - u                    # 1 — у внешнего уголка
+					var L := 0.0066 * (0.6 + 0.6 * t_out) * (0.72 + 0.28 * sin(PI * clampf(u, 0.0, 1.0))) * (1.0 if layer == 0 else 0.82)
+					var outw := Vector3(p.x - c.x, p.y - c.y, 0.0).normalized()
+					var root := p + Vector3(0, -0.0002, 0.0009 + 0.0003 * layer)
+					var d1 := (outw * 0.22 + Vector3(0, 0.18, 1.0)).normalized()
+					var d2 := (outw * 0.32 + Vector3(0, 0.95, 0.55)).normalized()
+					var mid := root + d1 * L * 0.5; var tip := mid + d2 * L * 0.5
+					rows.append([root, mid, tip, u * (1.7 if layer == 0 else 2.3) + 0.37 * layer])
+				for i in rows.size() - 1:
+					for r in 2:
+						var a: Array = rows[i]; var b: Array = rows[i + 1]
+						var va := [a[r], b[r], b[r + 1], a[r + 1]]; var uvs := [Vector2(a[3], 1.0 - r * 0.5), Vector2(b[3], 1.0 - r * 0.5), Vector2(b[3], 0.5 - r * 0.5), Vector2(a[3], 0.5 - r * 0.5)]
+						for q in [0, 1, 2, 0, 2, 3]: st.set_uv(uvs[q]); st.add_vertex(va[q])
+			st.generate_normals()
+			var mi := MeshInstance3D.new(); mi.name = "Lashes3D"; mi.mesh = st.commit(); mi.material_override = m
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			face.get_parent().add_child(mi); mi.transform = face.transform; lash_nodes.append(mi)
+			if G.world != null and G.world.args.has("neckdbg"): print("LASH ", e0, " точек ", uniq.size(), " x ", x0, "…", x1)
 	## Стоячий воротник спецодежды. В сетке тела стойка собрана из кусков горловины исходной одежды: складки «гофре», трещины
 	## между кусками, рваный край горловины поверх стойки. При загрузке стойка и край горловины убираются (треугольники выше
 	## уровня на 1 см ниже основания шеи), вместо них строится новая стойка: ровная лента по контуру горловины (радиус по
@@ -2802,7 +2877,8 @@ class Worker extends Node3D:
 			"look": gaze = Vector2(0.32, 0.0); jaw_v = 0.25
 		if G.world != null and G.world.args.has("facehd"): bv = 0.05 + 0.95 * bv   # опытный вид: веко в покое чуть опущено
 		if G.world != null and G.world.args.has("noblink"): bv = 0.0            # портретная съёмка: глаза открыты
-		if Staff.head_id(person) in LASH_ON: bv = 0.32 + 0.68 * bv               # верхнее веко чуть прикрывает радужку (как на фото), не «распахнутый» взгляд
+		if Staff.head_id(person) in LASH_ON: bv = 0.1 + 0.9 * bv               # верхнее веко чуть прикрывает радужку (как на фото), не «распахнутый» взгляд
+		for ln in lash_nodes: (ln as Node3D).visible = bv < 0.45                 # 3D-ресницы: при моргании скрыты
 		for fb in face_bs:
 			var mi: MeshInstance3D = fb[0]
 			if int(fb[1]) >= 0 and absf(mi.get_blend_shape_value(int(fb[1])) - bv) > 0.004: mi.set_blend_shape_value(int(fb[1]), bv)
@@ -2897,9 +2973,12 @@ class Worker extends Node3D:
 				hsm.set_shader_parameter("hair_tex", tex); hsm.set_shader_parameter("use_tex", 1.0)
 				hsm.set_shader_parameter("tex_lum", 0.5 if strand_tex != null else 0.3)   # прядевая текстура — средняя яркость 0,5
 				_hair_fringe(hsm)
-			if vol > 1.0:                                                       # локоны: волна по длине прядей (как на фото)
-				hsm.set_shader_parameter("wave", 0.008)
-				if hsm.next_pass is ShaderMaterial: (hsm.next_pass as ShaderMaterial).set_shader_parameter("wave", 0.008)
+			if vol > 1.0:                                                       # мягкие волны, ровный тон, тёмные корни, блеск — не «солома»
+				for hp_m in [hsm, hsm.next_pass]:
+					if hp_m is ShaderMaterial:
+						var hq := hp_m as ShaderMaterial
+						hq.set_shader_parameter("wave", 0.006); hq.set_shader_parameter("tex_con", 0.45)
+						hq.set_shader_parameter("root_dark", 0.35); hq.set_shader_parameter("sheen", 1.0)
 			m3.material_override = hsm; m3.set_instance_shader_parameter("phase", randf() * 20.0)
 			m3.visibility_range_end = 60.0
 			hair_mi.append(m3)

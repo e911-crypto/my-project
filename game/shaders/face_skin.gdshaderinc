@@ -9,6 +9,10 @@ uniform float sharpen = 0.7;           // сила повышения резко
 uniform float fill = 0.0;              // мягкая заливка: кожа просвечивает, тени лица не уходят в черноту
 uniform float philtrum_lift = 0.0;     // 0..1: убрать запечённую на фото тень под носом над верхней губой (не «усы»)
 uniform sampler2D phil_mask : hint_default_black, filter_linear;
+uniform float liner_k = 0.0;           // окантовка век: тонкая тёмная кромка у глазного яблока (верхнее веко — плотнее)
+uniform vec3 eye_cl = vec3(0.031, 0.0026, 0.064);
+uniform vec3 eye_cr = vec3(-0.031, 0.0026, 0.064);
+uniform float eye_rad = 0.0125;
 varying vec3 hp;
 void vertex() { hp = VERTEX; }
 void fragment() {
@@ -29,6 +33,20 @@ void fragment() {
 		pw = w;
 	}
 
+	if (liner_k > 0.0) {
+		float ln = 0.0;
+		for (int k = 0; k < 2; k++) {
+			vec3 ec = k == 0 ? eye_cl : eye_cr;
+			vec3 dv = hp - ec;
+			float d = length(dv) - eye_rad;
+			float up = smoothstep(-0.004, 0.003, dv.y);                       // верхнее веко
+			float wdt = mix(0.0012, 0.0024, up);
+			float a = (1.0 - smoothstep(wdt * 0.5, wdt, d)) * step(-0.0006, d) * smoothstep(0.004, 0.009, dv.z);
+			// к внешнему уголку линия на верхнем веке чуть длиннее и плотнее
+			ln = max(ln, a * mix(0.6, 1.0, up));
+		}
+		base = mix(base, vec3(0.035, 0.025, 0.022), clamp(ln * liner_k, 0.0, 1.0));
+	}
 	ALBEDO = base;
 	float rr = (base.r - base.g) / max(base.r, 0.05);
 	float lips = smoothstep(0.30, 0.42, rr) * m;
