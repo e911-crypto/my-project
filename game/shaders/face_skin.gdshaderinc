@@ -40,11 +40,22 @@ void fragment() {
 			vec3 dv = hp - ec;
 			float d = length(dv) - eye_rad;
 			float up = smoothstep(-0.004, 0.003, dv.y);                       // верхнее веко
-			float wdt = mix(0.0012, 0.0024, up);
+			float wdt = mix(0.0007, 0.0024, up);
 			float a = (1.0 - smoothstep(wdt * 0.5, wdt, d)) * step(-0.0006, d) * smoothstep(0.004, 0.009, dv.z);
 			// к внешнему уголку линия на верхнем веке чуть длиннее и плотнее
 			ln = max(ln, a * mix(0.6, 1.0, up));
 		}
+		// под нижним веком — чистая кожа (нарисованные на фото ресницы и тушь размазывались по 3D-веку)
+		float lowc = 0.0;
+		for (int k = 0; k < 2; k++) {
+			vec3 ec = k == 0 ? eye_cl : eye_cr;
+			vec3 dv = hp - ec;
+			float d = length(dv) - eye_rad;
+			float below = smoothstep(0.001, -0.003, dv.y);
+			lowc = max(lowc, below * (1.0 - smoothstep(0.0035, 0.0065, d)) * step(-0.0006, d) * smoothstep(0.004, 0.009, dv.z));
+		}
+		vec3 clean = mix(tone, blur, 0.35) * 1.02;
+		base = mix(base, clean, lowc * 0.85);
 		base = mix(base, vec3(0.035, 0.025, 0.022), clamp(ln * liner_k, 0.0, 1.0));
 	}
 	ALBEDO = base;

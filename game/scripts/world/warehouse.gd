@@ -707,6 +707,7 @@ class Worker extends Node3D:
 		var has_lod := not model.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.has_meta("lod")).is_empty()
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			if kind != "" and mi.skin != null and bi.has("neck") and bi.has("chest"): _smooth_collar(mi, skel.get_bone_global_rest(bi["neck"]).origin, fem, kind, skel.get_bone_global_rest(bi["pelvis"]).origin.y)
+			if Staff.head_id(p) in HELMET_UP and mi.skin != null: _raise_helmet(mi, float(HELMET_UP[Staff.head_id(p)]))
 			mi.visibility_range_end = 45.0 if String(mi.name).begins_with("logo") else 420.0; mi.visibility_range_end_margin = 10.0   # дальность отрисовки фигуры и логотипа
 			if has_lod:                                                  # полное тело до 18 м, облегчённое — дальше
 				if mi.has_meta("lod"): mi.visibility_range_begin = 18.0; mi.visibility_range_begin_margin = 2.0
@@ -1060,7 +1061,7 @@ class Worker extends Node3D:
 				var cum: Array = [0.0]
 				for i in range(1, line.size()): cum.append(float(cum[-1]) + (line[i] as Vector3).distance_to(line[i - 1]))
 				var total: float = cum[-1]
-				var n := 130 if upper else 46
+				var n := 130 if upper else 34
 				for j in n:
 					var u := (float(j) + 0.5 + rng.randf_range(-0.3, 0.3)) / float(n)
 					if c.x < 0.0: u = 1.0 - u                                        # зеркально: 0 — внутренний уголок
@@ -1077,12 +1078,12 @@ class Worker extends Node3D:
 						d0 = (outw * (0.15 + 0.25 * t_out) + Vector3(0, 0.12, 1.0)).normalized()
 						d1 = (outw * (0.25 + 0.35 * t_out) + Vector3(0, 1.0, 0.35)).normalized()
 					else:
-						L = (0.0026 + 0.0018 * t_out) * (0.45 + 0.55 * edge) * rng.randf_range(0.85, 1.1)
+						L = (0.0024 + 0.0014 * t_out) * (0.55 + 0.45 * edge) * rng.randf_range(0.94, 1.04)
 						d0 = (outw * 0.25 + Vector3(0, -0.75, 1.0)).normalized()
 						d1 = (outw * 0.35 + Vector3(0, -1.0, 0.25)).normalized()
 					d0 = d0.rotated(Vector3(0, 0, 1), rng.randf_range(-0.06, 0.06))
 					var root := p + Vector3(0, 0.0, 0.0005) - outw * (0.0003 if upper else 0.0002)
-					var segs := 5; var prev := root; var w0 := 0.00042 if upper else 0.00026
+					var segs := 5; var prev := root; var w0 := 0.00042 if upper else 0.0002
 					var rows: Array = []
 					for s in segs + 1:
 						var f := float(s) / segs
@@ -1129,6 +1130,24 @@ class Worker extends Node3D:
 		var mi := MeshInstance3D.new(); mi.name = "Brows3D"; mi.mesh = st.commit(); mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		face.get_parent().add_child(mi); mi.transform = face.transform
+	## Каска выше на голове (брови видны целиком): вершины поверхностей каски сдвигаются вверх (они на кости головы)
+	const HELMET_UP := {"ivanova": 0.01}
+	static var _helmet_cache := {}
+	static func _raise_helmet(mi: MeshInstance3D, dy: float) -> void:
+		var src: Mesh = mi.mesh
+		if src == null or src.get_blend_shape_count() > 0: return
+		var key := "%s|%s" % [src.get_rid(), dy]
+		if _helmet_cache.has(key): mi.mesh = _helmet_cache[key]; return
+		var am := ArrayMesh.new(); var hit := false
+		for si in src.get_surface_count():
+			var arr: Array = src.surface_get_arrays(si); var m0 := src.surface_get_material(si)
+			if m0 != null and String(m0.resource_name).begins_with("m_helmet"):
+				var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				for i in vv.size(): vv[i].y += dy
+				arr[Mesh.ARRAY_VERTEX] = vv; hit = true
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			am.surface_set_material(si, m0)
+		_helmet_cache[key] = am if hit else src; mi.mesh = _helmet_cache[key]
 	## Стоячий воротник спецодежды. В сетке тела стойка собрана из кусков горловины исходной одежды: складки «гофре», трещины
 	## между кусками, рваный край горловины поверх стойки. При загрузке стойка и край горловины убираются (треугольники выше
 	## уровня на 1 см ниже основания шеи), вместо них строится новая стойка: ровная лента по контуру горловины (радиус по
@@ -3108,6 +3127,25 @@ class Worker extends Node3D:
 				if n is Node3D: xf = (n as Node3D).transform * xf
 				n = n.get_parent()
 			var full: Mesh = _hc_full[mi3]; var am := ArrayMesh.new()
+			var lift: float = float(HELMET_UP.get(Staff.head_id(person), 0.0))
+			if node == hair_f and Staff.head_id(person) in LASH_ON:          # длинные волосы — под каску: выше обода прижаты к голове (без обрезанных концов)
+				var inv := xf.affine_inverse()
+				for si in full.get_surface_count():
+					var arr: Array = full.surface_get_arrays(si)
+					var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+					for i in vv.size():
+						var v := xf * vv[i]
+						var rim := 0.022 + lift + 0.013 * clampf(v.z / 0.12, -1.0, 1.0)
+						if v.y > rim - 0.004:
+							var k := v.y - (rim - 0.004)
+							var c0 := Vector3(0.0, rim, -0.012)
+							var hz := Vector2(v.x - c0.x, v.z - c0.z) * (1.0 - clampf(k / 0.05, 0.0, 1.0) * 0.12)
+							v = Vector3(c0.x + hz.x, rim - 0.004 + k * 0.25, c0.z + hz.y)
+						vv[i] = inv * v
+					arr[Mesh.ARRAY_VERTEX] = vv
+					am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+					am.surface_set_material(si, full.surface_get_material(si))
+				mi3.mesh = am; continue
 			for si in full.get_surface_count():
 				var arr: Array = full.surface_get_arrays(si)
 				var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var src: PackedInt32Array = arr[Mesh.ARRAY_INDEX]; var out := PackedInt32Array()

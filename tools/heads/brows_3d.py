@@ -46,7 +46,8 @@ rng = np.random.default_rng(3)
 BROWS = {"R": ([70, 63, 105, 66, 107], [46, 53, 52, 65, 55]), "L": ([300, 293, 334, 296, 336], [276, 283, 282, 295, 285])}
 out = {"hairs": []}
 for side, (up, lo) in BROWS.items():
-    poly = [tuple(L[i]) for i in up] + [tuple(L[i]) for i in lo[::-1]]
+    ext_u = L[up[0]] + (L[up[0]] - L[up[1]]) * 0.55; ext_l = L[lo[0]] + (L[lo[0]] - L[lo[1]]) * 0.45   # хвост брови к виску
+    poly = [tuple(ext_u)] + [tuple(L[i]) for i in up] + [tuple(L[i]) for i in lo[::-1]] + [tuple(ext_l)]
     m = Image.new("L", (W, H), 0); ImageDraw.Draw(m).polygon(poly, fill=255)
     m = np.asarray(m.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))).astype(np.float32) / 255
     ys, xs = np.nonzero(m > 0.05)
