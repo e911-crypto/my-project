@@ -822,7 +822,7 @@ class Worker extends Node3D:
 				var ecs: Array = []
 				for e0 in ["eye_L", "eye_R"]:
 					var en0 := hd.find_child(e0 + "*", true, false) as Node3D
-					if en0 != null: ecs.append(en0.position - Vector3(0, 0, 0.0016))     # глаз утоплен на 1,6 мм (см. ниже)
+					if en0 != null: ecs.append(en0.position - Vector3(0, 0, 0.0011))     # глаз утоплен на 1,6 мм (см. ниже)
 				if ecs.size() == 2: finfo["eye_c"] = ecs
 			if face_hd:
 				for mo: MeshInstance3D in hd.find_children("mouth_in*", "MeshInstance3D", true, false):
@@ -883,14 +883,15 @@ class Worker extends Node3D:
 			if Staff.head_id(p) in LASH_ON:
 				# (_fix_philtrum отключена: формы моргания у импортированной сетки не копируются — тень над губой убирает шейдер)
 				for eb: MeshInstance3D in hd.find_children("eye_bg*", "MeshInstance3D", true, false):   # уголки глаз: розоватое слёзное мясцо в тени, не серое
-					var bm0 := StandardMaterial3D.new(); bm0.albedo_color = Color(0.36, 0.27, 0.25); bm0.roughness = 0.35; bm0.cull_mode = BaseMaterial3D.CULL_DISABLED
+					var bm0 := StandardMaterial3D.new(); bm0.albedo_color = Color(0.46, 0.33, 0.30); bm0.roughness = 0.35; bm0.cull_mode = BaseMaterial3D.CULL_DISABLED
 					for si in eb.mesh.get_surface_count(): eb.set_surface_override_material(si, bm0)
-					eb.scale = Vector3(1.12, 1.25, 1.0)                              # закрывает уголки (без светлых просветов)
+					eb.scale = Vector3(1.08, 1.2, 1.0)                              # закрывает уголки (без светлых просветов)
 				_lashes_build(hd)
-				_brows_build(hd, Staff.head_id(p))
+				# брови — с фото (3D-брови _brows_build отключены по просьбе заказчика)
 				for e in eyes:                                                     # глаз: живая радужка, тень века на белке, малый блик (шейдер eye_real)
 					var en: MeshInstance3D = e[0]
-					en.position.z -= 0.0016                                          # глазное яблоко — за кромку век: веко ложится поверх ровно, не режет радужку
+					en.position.z -= 0.0011                                          # глазное яблоко чуть за кромку век: веко не режет радужку, уголки без щелей
+					e[1] = (e[1] as Basis) * Basis.from_scale(Vector3(1.035, 1.035, 1.035)); en.transform.basis = e[1]
 					if String(en.name).begins_with("eye_R"):                          # правый глаз смотрел к носу — радужка по центру прорези, как у левого
 						e[1] = (e[1] as Basis) * Basis(Vector3.UP, -0.08); en.transform.basis = e[1]
 					for si in en.mesh.get_surface_count():
@@ -1017,7 +1018,7 @@ class Worker extends Node3D:
 	var lash_nodes: Array = []
 	static func _lid_line(vv: PackedVector3Array, ecount: Dictionary, c: Vector3, upper: bool) -> Array:
 		var pts: Array = []
-		var cc := c - Vector3(0, 0, 0.0016)
+		var cc := c - Vector3(0, 0, 0.0011)
 		for key in ecount:
 			if int(ecount[key]) != 1: continue
 			for vi in [key.x, key.y]:
@@ -1061,7 +1062,7 @@ class Worker extends Node3D:
 				var cum: Array = [0.0]
 				for i in range(1, line.size()): cum.append(float(cum[-1]) + (line[i] as Vector3).distance_to(line[i - 1]))
 				var total: float = cum[-1]
-				var n := 130 if upper else 34
+				var n := 130 if upper else 64
 				for j in n:
 					var u := (float(j) + 0.5 + rng.randf_range(-0.3, 0.3)) / float(n)
 					if c.x < 0.0: u = 1.0 - u                                        # зеркально: 0 — внутренний уголок
@@ -1078,12 +1079,12 @@ class Worker extends Node3D:
 						d0 = (outw * (0.15 + 0.25 * t_out) + Vector3(0, 0.12, 1.0)).normalized()
 						d1 = (outw * (0.25 + 0.35 * t_out) + Vector3(0, 1.0, 0.35)).normalized()
 					else:
-						L = (0.0024 + 0.0014 * t_out) * (0.55 + 0.45 * edge) * rng.randf_range(0.94, 1.04)
-						d0 = (outw * 0.25 + Vector3(0, -0.75, 1.0)).normalized()
+						L = (0.0032 + 0.0020 * t_out) * (0.5 + 0.5 * edge) * rng.randf_range(0.9, 1.06)
+						d0 = (outw * 0.25 + Vector3(0, -0.55, 1.0)).normalized()
 						d1 = (outw * 0.35 + Vector3(0, -1.0, 0.25)).normalized()
 					d0 = d0.rotated(Vector3(0, 0, 1), rng.randf_range(-0.06, 0.06))
 					var root := p + Vector3(0, 0.0, 0.0005) - outw * (0.0003 if upper else 0.0002)
-					var segs := 5; var prev := root; var w0 := 0.00042 if upper else 0.0002
+					var segs := 5; var prev := root; var w0 := 0.00042 if upper else 0.00034
 					var rows: Array = []
 					for s in segs + 1:
 						var f := float(s) / segs
