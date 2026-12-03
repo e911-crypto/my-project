@@ -126,7 +126,7 @@ func _cab_driver_update() -> void:
 	if cab_driver != null and is_instance_valid(cab_driver):
 		var sh = G.world.get("shifts")
 		# на ТО и в ремонте водитель помогает слесарям; на стоянке он в кабине только после ЕО заступившей бригады
-		cab_driver.visible = not bool(get("at_service")) and (not at_park or (sh != null and sh.cleared(self)) or G.world.args.has("seatshow"))
+		cab_driver.visible = not vhms_in_cab and not bool(get("at_service")) and (not at_park or (sh != null and sh.cleared(self)) or G.world.args.has("seatshow"))
 		cab_driver.seat["rest"] = at_park or bool(get("vhms_hold"))                # стоит на линии готовности — руки на бёдрах, не на руле
 
 func add_load(t: float, mat: String) -> void:
@@ -198,26 +198,306 @@ func board(w, laptop := false) -> void:
 	await w.turn_to(PI)                                                          # лицом к лестнице
 	G.world.ev_shot("vhms", w.global_position, w.global_rotation.y, Vector3(2.6, 1.6, 5.5), 1.6)
 	await w.ladder_up(ladder_spec(gy))
-	for pt in DOOR_PATH: await w.walk_to(pt)
-	await w.turn_to(-PI / 2)                                                     # лицом к двери кабины
+	for pt in DOOR_PATH.slice(0, 2): await w.walk_to(pt)
+	await _open_door(w)
 	G.world.ev_shot("vhms_door", w.global_position, w.global_rotation.y + 0.9, Vector3(2.5, 1.2, 4.5), 1.3)
-	await get_tree().create_timer(1.5, false).timeout                            # дверь открывается
-	w.rotation = Vector3.ZERO
-	if laptop:
-		w.seat = TRAINER_SEAT.duplicate(); _laptop_on(true)
-	else:
-		w.visible = false
-	w.set("_seat_placed", false)
+	await _enter_cab(w, laptop)
 	_cab_light(true)
+	if laptop: await _vhms_connect(w)
+	else: w.visible = false
+# ---------- кабина: дверь на петлях, вход, посадка в водительское кресло, ноутбук и кабель VHMS ----------
+## Порядок как у живого человека: открыть дверь за ручку (кисть идёт вместе с ручкой, стопы не скользят), шагнуть через
+## порог по одной ноге, держась за проём; снять сумку; сесть, перенося таз через подлокотник; только после посадки — руки
+## к сумке и ноутбуку; кабель — сначала в ноутбук, затем разъём к гнезду, выравнивание по оси, ввод. Выход — обратно.
+const SOCKET := Vector3(1.872, 3.56, 3.52)                  # разъём выгрузки VHMS на боковине пульта (гнездо смотрит к водителю, +x)
+const CAB_FLOOR := 3.27
+var vhms_in_cab := false
+var _cable: CableRope = null
+var _lap: Node3D = null
+var _lap_lid: Node3D = null
+func _tw(sec: float, f: Callable) -> void:                  # плавный ход 0..1 за sec
+	var tw := create_tween()
+	tw.tween_method(func(u: float) -> void: f.call(u * u * (3.0 - 2.0 * u)), 0.0, 1.0, sec)
+	await tw.finished
+func _wait(sec: float) -> void:
+	await get_tree().create_timer(sec, false).timeout
+## Боковое направление тела (вправо) для курса yaw
+static func _right(yaw: float) -> Vector3: return Basis(Vector3.UP, yaw) * Vector3(-1, 0, 0)
+func _hand_side(w, i: int) -> Vector3:                      # кисть опущена вдоль тела
+	return (w.lad.pelvis as Vector3) + Basis(Vector3.UP, float(w.lad.yaw)) * Vector3(0.24 if i == 0 else -0.24, -0.16, 0.03)
+func _open_door(w) -> void:
+	await w.walk_to(Vector3(3.0, DECK_Y, 4.04))
+	var hp := door_point(DOOR_HANDLE)
+	await w.turn_to(atan2(hp.x - w.position.x, hp.z - w.position.z))
+	w._lad_from_pose(w.rotation.y)
+	var wrist := func(a: float) -> Vector3: return door_point(DOOR_HANDLE + Vector3(0.055, -0.02, -0.02), a)
+	await w._lad_move("hand", 0, wrist.call(0.0), 0.6, Vector3(0.04, 0.05, 0.04))       # левая — за поручень двери
+	await _wait(0.2)
+	var p0: Vector3 = w.lad.pelvis
+	await _tw(1.2, func(u: float) -> void:                                                 # тянет на себя: дверь поворачивается на петлях
+		var a := 0.55 * u; door_set(a); w.lad.hand[0] = wrist.call(a); w.lad.pelvis = p0 + Vector3(0.03, -0.02, 0.06) * u)
+	var edge := func(a: float) -> Vector3: return door_point(Vector3(0.06, 4.28, 0.68), a)
+	await w._lad_move("hand", 1, edge.call(0.55), 0.5, Vector3(0.04, 0.04, 0.0))         # правая ладонь — на кромку двери
+	w._lad_move("hand", 0, _hand_side(w, 0), 0.5, Vector3.ZERO)                          # левая отпускает
+	var rt := _right(float(w.lad.yaw))
+	w._lad_pel_to((w.lad.pelvis as Vector3) + rt * 0.12, 0.9)
+	await w._lad_move("foot", 1, (w.lad.foot[1] as Vector3) + rt * 0.16, 0.6, Vector3.ZERO, 0.08)   # шаг вправо: дверь идёт мимо
+	var p1: Vector3 = w.lad.pelvis
+	await _tw(1.0, func(u: float) -> void:                                                 # доводит дверь до упора
+		var a := lerpf(0.55, DOOR_OPEN, u); door_set(a); w.lad.hand[1] = edge.call(a); w.lad.pelvis = p1 + rt * 0.03 * u)
+	await w._lad_move("foot", 0, (w.lad.foot[0] as Vector3) + rt * 0.14, 0.6, Vector3.ZERO, 0.08)
+	await w._lad_release()
+	w.lad = {}
+func _enter_cab(w, laptop: bool) -> void:
+	await w.walk_to(Vector3(2.98, DECK_Y, 3.62)); await w.turn_to(-PI / 2)                # лицом в кабину; левая сторона — к переду машины
+	w._lad_from_pose(-PI / 2)
+	await w._lad_move("hand", 0, Vector3(2.77, 4.5, 3.9), 0.5, Vector3(0.05, 0.04, 0.0))  # левая — за передний край проёма
+	await w._lad_move("hand", 1, Vector3(2.76, 4.42, 3.12), 0.5, Vector3(0.05, 0.04, 0.0)) # правая — за стойку у петель
+	w._lad_pel_to(Vector3(2.82, DECK_Y + 0.9, 3.42), 0.9)
+	await w._lad_move("foot", 1, Vector3(2.56, CAB_FLOOR + 0.085, 3.36), 0.9, Vector3(0.04, 0, 0), 0.17)   # правая нога — через порог
+	w._lad_pel_to(Vector3(2.64, CAB_FLOOR + 0.92, 3.47), 0.9)
+	await w._lad_move("foot", 0, Vector3(2.57, CAB_FLOOR + 0.085, 3.6), 0.9, Vector3(0.04, 0, 0), 0.15)    # левая следом
+	await w._lad_move("hand", 1, _hand_side(w, 1), 0.5, Vector3.ZERO)
+	if laptop and w.bag != null:                                                           # сумку — со спины в правую руку
+		await w._lad_move("hand", 1, w._skel_to_par(w._bone_pt("upperarm.R", Vector3(0.05, 0.04, 0.1))), 0.5, Vector3.ZERO)
+		w.bag_auto = false; w._bag_from = w.bag.transform; w._bag_blend = 0.6; w.bag_mode = "hand"; w.bag_hand = 1
+		await w._lad_move("hand", 1, _hand_side(w, 1) + Vector3(0.0, 0.02, 0.0), 0.8, Vector3.ZERO)
+	# посадка: левая — на подлокотник у двери, таз — над подлокотником к подушке, корпус разворачивается к рулю
+	await w._lad_move("hand", 0, Vector3(2.53, 3.9, 3.12), 0.5, Vector3.ZERO)
+	var sd := _driver_seat()
+	var hip: Vector3 = sd.hip; var fl: float = sd.floor; var pz: float = sd.pedal_z
+	var pA: Vector3 = w.lad.pelvis; var pB := Vector3(2.4, 4.02, 3.24)
+	w._lad_move("foot", 1, Vector3(hip.x - 0.12, fl + 0.085, 3.55), 1.4, Vector3(0, 0, 0), 0.06)
+	var yaw0: float = w.lad.yaw
+	var hold := func(u: float) -> Vector3:                                                 # сумка в правой руке — у правого бедра, над подлокотником
+		return (w.lad.pelvis as Vector3) + Basis(Vector3.UP, float(w.lad.yaw)) * Vector3(-0.2, 0.02 + 0.1 * u, 0.12 * u)
+	await _tw(1.4, func(u: float) -> void:
+		w.lad.pelvis = pA.lerp(pB, u) + Vector3(0, 0.05 * sin(u * PI), 0); w.lad.yaw = lerp_angle(yaw0, 0.0, u * 0.6)
+		if laptop: w.lad.hand[1] = hold.call(u))
+	w._lad_move("foot", 0, Vector3(hip.x + 0.14, fl + 0.085, pz), 1.2, Vector3(0, 0, 0), 0.08)
+	await _tw(1.2, func(u: float) -> void:
+		w.lad.pelvis = pB.lerp(hip, u); w.lad.yaw = lerp_angle(yaw0, 0.0, 0.6 + 0.4 * u)
+		if laptop: w.lad.hand[1] = hold.call(1.0))
+	await w._lad_move("foot", 1, Vector3(hip.x - 0.14, fl + 0.085, pz), 0.7, Vector3.ZERO, 0.05)
+	vhms_in_cab = laptop
+	# сидит: дальше поза сидя (ноги у педалей); руки — на бёдрах, сумка на коленях
+	var seat := sd.duplicate(); seat["rest"] = true
+	if laptop:
+		var hr: Vector3 = w._skel_to_par(w.skel.get_bone_global_pose(w.bi["hand.R"]).origin)
+		seat["hand_tg"] = [null, hr]; seat["hand_curl"] = [0.3, 0.95]
+	w.lad = {}; w.rotation = Vector3.ZERO
+	w.seat = seat; w.set("_seat_placed", false)
+	if laptop:
+		await _seat_hand(w, 1, hip + Vector3(-0.02, 0.47, 0.30), 0.7)                     # сумку — на колени
+		_bag_free(w, Transform3D(Basis.IDENTITY, hip + Vector3(-0.02, 0.43, 0.345)))
+		await _seat_hand(w, 1, null, 0.5)
+func _driver_seat() -> Dictionary:
+	if _cab_seat.is_empty(): _cab_seat = AuxVehicle.seat_def("hd785", "hd785_chassis")
+	return _cab_seat.duplicate()
+## Кисть сидящего — к точке (оси машины) за sec; null — рука возвращается на бедро
+func _seat_hand(w, i: int, to, sec: float, curl := 0.9) -> void:
+	var s: Dictionary = w.seat
+	if not s.has("hand_tg"): s["hand_tg"] = [null, null]; s["hand_curl"] = [0.4, 0.4]
+	var cur = (s.hand_tg as Array)[i]
+	var from: Vector3 = cur if cur != null else w._skel_to_par(w.skel.get_bone_global_pose(w.bi["hand." + ("L" if i == 0 else "R")]).origin)
+	var dst: Vector3 = to if to != null else (s.hip as Vector3) + Vector3((0.13 if i == 0 else -0.13), 0.13, 0.3)
+	(s.hand_curl as Array)[i] = 0.3
+	await _tw(sec, func(u: float) -> void: (s.hand_tg as Array)[i] = from.lerp(dst, u) + Vector3(0, 0.04 * sin(u * PI), 0))
+	(s.hand_curl as Array)[i] = curl if to != null else 0.3
+	if to == null: (s.hand_tg as Array)[i] = null
+## Сумка остаётся лежать (родитель — машина): xf — в осях машины
+func _bag_free(w, xf: Transform3D) -> void:
+	w.bag_set("free", 1, _vis(), xf)
+func _bag_take(w, hand: int) -> void:                     # сумку — в руку (плавно от текущего положения)
+	var gt: Transform3D = w.bag.global_transform
+	w.bag_set("hand", hand)
+	w.bag.global_transform = gt; w._bag_from = w.bag.transform; w._bag_blend = 0.4
+## Ноутбук: корпус, клавиатура, крышка на петлях (закрыта/открыта), экран программы VHMS, полоса хода выгрузки
+func _laptop_make() -> Node3D:
+	var M := Kit.mats()
+	var root := Node3D.new(); root.name = "VhmsLaptop"; _vis().add_child(root)
+	var k := Kit.new()
+	k.box(M.black_paint, Vector3(0.33, 0.022, 0.23), Vector3(0, 0.011, 0))
+	k.box(M.steel, Vector3(0.29, 0.003, 0.12), Vector3(0, 0.0235, 0.03))
+	k.box(M.steel, Vector3(0.09, 0.002, 0.06), Vector3(0, 0.0235, -0.07))
+	k.box(M.steel, Vector3(0.004, 0.008, 0.014), Vector3(-0.165, 0.011, 0.0))            # гнездо кабеля (справа)
+	k.build(root)
+	var lid := Node3D.new(); lid.position = Vector3(0, 0.022, 0.115); lid.rotation.x = -PI / 2; root.add_child(lid)   # закрыта
+	var k2 := Kit.new(); k2.box(M.black_paint, Vector3(0.33, 0.215, 0.012), Vector3(0, 0.1075, 0.006)); k2.build(lid)
+	var scr := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.30, 0.185); scr.mesh = q
+	var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.05, 0.12, 0.22); sm.emission_enabled = true
+	sm.emission = Color(0.22, 0.42, 0.7); sm.emission_energy_multiplier = 1.4; sm.roughness = 0.2
+	scr.material_override = sm; scr.position = Vector3(0, 0.1075, -0.0005); scr.rotation.y = PI; lid.add_child(scr)
+	var bar := MeshInstance3D.new(); var bq := QuadMesh.new(); bq.size = Vector2(0.24, 0.012); bar.mesh = bq
+	var bm := StandardMaterial3D.new(); bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bm.albedo_color = Color(0.35, 0.95, 0.45); bar.material_override = bm
+	bar.position = Vector3(0, 0.06, -0.0012); bar.rotation.y = PI; lid.add_child(bar); _laptop_bar = bar
+	var tx := Label3D.new(); tx.text = "VHMS Technical Analysis Tool\nПодключение…"; tx.font_size = 22; tx.pixel_size = 0.0006
+	tx.modulate = Color(0.9, 0.95, 1.0); tx.outline_size = 0; tx.position = Vector3(0, 0.13, -0.0012); tx.rotation.y = PI; tx.shaded = false
+	lid.add_child(tx); _laptop_txt = tx
+	_lap = root; _lap_lid = lid; _laptop = root
+	return root
+## Разъём в кисти: точка перед кулаком по направлению ввода; ось +z разъёма — направление ввода
+func _plug_xf(tip: Vector3, dir: Vector3, roll := 0.0) -> Transform3D:
+	var z := dir.normalized(); var x := z.cross(Vector3.UP); if x.length() < 0.1: x = Vector3.RIGHT
+	x = x.normalized(); var y := z.cross(x)
+	return Transform3D(Basis(x, y, z).rotated(z, roll), tip)
+func _vhms_connect(w) -> void:
+	var s: Dictionary = w.seat; var hip: Vector3 = s.hip
+	s["lean"] = Vector3(0.12, 0.0, 0.0); s["look"] = Vector2(0.5, -0.5)
+	var bag_top := Vector3(1.52, 3.71 + 0.30, 3.2)                                          # сумка — на сиденье стажёра (рядом справа)
+	var bxf: Transform3D = w.bag.transform                                                    # сумка лежит на коленях (оси машины)
+	await _seat_hand(w, 1, bxf * Vector3(0.0, 0.05, -0.045) + Vector3(0, 0.075, 0), 0.6, 0.95)   # кисть — к ручке
+	_bag_take(w, 1)
+	s["lean"] = Vector3(0.12, 0.0, -0.22)
+	await _seat_hand(w, 1, bag_top + Vector3(0, 0.1, 0.0), 1.0)
+	await _seat_hand(w, 1, bag_top + Vector3(0, 0.06, 0.0), 0.5)
+	_bag_free(w, Transform3D(Basis.IDENTITY, bag_top - Vector3(0, 0.0, -0.045)))
+	await _wait(0.2)
+	# ноутбук — из сумки на колени, крышку открыть двумя руками
+	var lap := _laptop_make(); lap.visible = false
+	await _seat_hand(w, 1, bag_top + Vector3(0.0, 0.02, -0.03), 0.5, 0.6)
+	lap.visible = true
+	var lap_on := hip + Vector3(0.0, 0.17, 0.36)
+	var src := bag_top + Vector3(0.0, -0.05, -0.04)
+	s["lean"] = Vector3(0.12, 0.0, -0.1)
+	await _tw(1.1, func(u: float) -> void:
+		var p := src.lerp(lap_on, u) + Vector3(0, 0.12 * sin(u * PI), 0)
+		lap.position = p; lap.rotation = Vector3(0, 0, PI * 0.5 * (1.0 - u))
+		(s.hand_tg as Array)[1] = p + Vector3(-0.17, 0.02, 0.0))
+	s["lean"] = Vector3(0.18, 0.0, 0.0); s["look"] = Vector2(0.45, 0.0)
+	await _seat_hand(w, 0, lap_on + Vector3(0.1, 0.03, 0.11), 0.5, 0.5)
+	await _seat_hand(w, 1, lap_on + Vector3(-0.1, 0.03, 0.11), 0.3, 0.5)
+	await _tw(0.8, func(u: float) -> void:
+		_lap_lid.rotation.x = lerpf(-PI / 2, 0.28, u)
+		(s.hand_tg as Array)[0] = lap_on + Basis(Vector3.RIGHT, _lap_lid.rotation.x) * Vector3(0.1, 0.02, 0.0) + Vector3(0.1 * 0.0, 0.03, 0.115) + Vector3(0, 0.15 * sin(u * PI * 0.5), 0)
+		(s.hand_tg as Array)[1] = (s.hand_tg as Array)[0] + Vector3(-0.2, 0, 0))
+	# кабель: из кармана сумки; штекер — в гнездо ноутбука (справа), затем разъём — к гнезду на пульте
+	var pocket := bag_top + Vector3(0.0, -0.12, -0.1)
+	await _seat_hand(w, 1, pocket + Vector3(0, 0.06, 0), 0.8, 0.8)
+	_cable = CableRope.new(1.25); _vis().add_child(_cable); _cable.setup(pocket, pocket + Vector3(0, -0.05, 0.02))
+	_cable.floor_y = CAB_FLOOR
+	_cable.boxes = [AABB(Vector3(1.94, 3.54, 2.88), Vector3(0.54, 0.12, 0.52)), AABB(Vector3(1.30, 3.61, 3.08), Vector3(0.44, 0.10, 0.42)),
+		AABB(Vector3(1.67, 3.27, 3.38), Vector3(0.2, 0.36, 0.54)), AABB(Vector3(1.37, 3.27, 3.14), Vector3(0.3, 0.34, 0.32))]
+	_cable.spheres = func() -> Array: return _body_spheres(w)
+	var hand_plug := func(dir: Vector3, roll := 0.0) -> Transform3D:
+		return _plug_xf(((s.hand_tg as Array)[1] as Vector3) + dir.normalized() * 0.085, dir, roll)
+	var port := lap_on + Vector3(-0.165, 0.011, 0.0)
+	_cable.end_a = func() -> Transform3D: return hand_plug.call(Vector3(1, 0, 0))
+	_cable.end_b = func() -> Transform3D: return Transform3D(Basis(Vector3.UP, PI * 0.5), pocket)
+	s["look"] = Vector2(0.5, -0.4)
+	await _seat_hand(w, 1, port + Vector3(-0.07 - 0.085, 0.0, 0.0), 0.9, 0.85)          # штекер — напротив гнезда ноутбука
+	await _seat_hand(w, 1, port + Vector3(-0.004 - 0.085, 0.0, 0.0), 0.35, 0.85)         # ввод по оси
+	_cable.end_a = func() -> Transform3D: return _plug_xf(port + Vector3(-0.004, 0, 0), Vector3(1, 0, 0))
+	# второй конец: из кармана, к гнезду на боковине пульта; подвод на 7 см, совмещение ключа (поворот), ввод
+	await _seat_hand(w, 1, pocket + Vector3(0, 0.06, 0), 0.8, 0.85)
+	_cable.end_b = func() -> Transform3D: return hand_plug.call(Vector3(-1, 0, 0), _plug_roll)
+	_plug_roll = 0.9
+	s["lean"] = Vector3(0.3, 0.0, -0.2); s["look"] = Vector2(0.7, -0.6)
+	await _seat_hand(w, 1, SOCKET + Vector3(0.07 + 0.085, 0.0, 0.0), 1.2, 0.85)
+	await _tw(0.5, func(u: float) -> void: _plug_roll = lerpf(0.9, 0.0, u))                # ключ разъёма — по пазу гнезда
+	await _seat_hand(w, 1, SOCKET + Vector3(0.008 + 0.085, 0.0, 0.0), 0.4, 0.85)         # ввод только при совпадении
+	_cable.end_b = func() -> Transform3D: return _plug_xf(SOCKET + Vector3(0.008, 0, 0), Vector3(-1, 0, 0))
+	await _wait(0.3)
+	if _laptop_txt != null: _laptop_txt.text = "VHMS Technical Analysis Tool\nКонтроллер подключён"
+	# проверка и руки — к клавиатуре: дальше поза «ноутбук на коленях» (печатает)
+	s.erase("lean"); s.erase("look")
+	await _seat_hand(w, 1, null, 0.6)
+	s.erase("hand_tg"); s.erase("hand_curl"); s["rest"] = false; s["laptop"] = lap_on + Vector3(0, 0.024, -0.02)
+var _plug_roll := 0.0
+## Бёдра и колени сидящего — сферы для кабеля (кабель ложится на ноги, а не проходит сквозь них)
+func _body_spheres(w) -> Array:
+	var out := []
+	if w == null or not is_instance_valid(w) or w.skel == null: return out
+	var inv := _vis().global_transform.affine_inverse()
+	for sd in ["L", "R"]:
+		var a: Vector3 = inv * (w.skel.global_transform * w.skel.get_bone_global_pose(w.bi["thigh." + sd]).origin)
+		var b: Vector3 = inv * (w.skel.global_transform * w.skel.get_bone_global_pose(w.bi["shin." + sd]).origin)
+		for t in [0.15, 0.45, 0.75, 1.0]: out.append([a.lerp(b, t), 0.075 - 0.012 * t])
+	return out
+func _vhms_disconnect(w) -> void:
+	var s: Dictionary = w.seat; var hip: Vector3 = s.hip
+	s.erase("laptop"); s["rest"] = true
+	var lap_on := hip + Vector3(0.0, 0.17, 0.36)
+	var bag_top := Vector3(1.52, 3.71 + 0.30, 3.2)
+	var pocket := bag_top + Vector3(0.0, -0.12, -0.1)
+	s["lean"] = Vector3(0.3, 0.0, -0.2); s["look"] = Vector2(0.7, -0.6)
+	await _seat_hand(w, 1, SOCKET + Vector3(0.008 + 0.085, 0.0, 0.0), 1.0, 0.85)
+	if _cable != null: _cable.end_b = func() -> Transform3D: return _plug_xf((((w.seat.hand_tg as Array)[1]) as Vector3) + Vector3(-0.085, 0, 0), Vector3(-1, 0, 0))
+	await _seat_hand(w, 1, SOCKET + Vector3(0.08 + 0.085, 0.0, 0.0), 0.4, 0.85)          # вывод по оси
+	await _seat_hand(w, 1, pocket + Vector3(0, 0.06, 0), 1.0, 0.85)
+	if _cable != null: _cable.end_b = func() -> Transform3D: return Transform3D(Basis(Vector3.UP, PI * 0.5), pocket)
+	s["look"] = Vector2(0.5, -0.4); s["lean"] = Vector3(0.15, 0.0, 0.0)
+	var port := lap_on + Vector3(-0.165, 0.011, 0.0)
+	await _seat_hand(w, 1, port + Vector3(-0.004 - 0.085, 0, 0), 0.8, 0.85)
+	if _cable != null: _cable.end_a = func() -> Transform3D: return _plug_xf((((w.seat.hand_tg as Array)[1]) as Vector3) + Vector3(0.085, 0, 0), Vector3(1, 0, 0))
+	await _seat_hand(w, 1, port + Vector3(-0.07 - 0.085, 0, 0), 0.35, 0.85)
+	await _seat_hand(w, 1, pocket + Vector3(0, 0.06, 0), 0.9, 0.85)
+	if _cable != null: _cable.queue_free(); _cable = null                                  # кабель — в карман сумки
+	# крышку закрыть, ноутбук — в сумку, сумку — в руку
+	await _seat_hand(w, 0, lap_on + Vector3(0.1, 0.2, 0.08), 0.5, 0.5)
+	await _tw(0.6, func(u: float) -> void: if _lap_lid != null: _lap_lid.rotation.x = lerpf(0.28, -PI / 2, u))
+	await _seat_hand(w, 0, null, 0.5)
+	await _seat_hand(w, 1, lap_on + Vector3(-0.17, 0.02, 0.0), 0.5, 0.8)
+	var lap := _lap
+	await _tw(1.0, func(u: float) -> void:
+		var p := lap_on.lerp(bag_top + Vector3(0.0, -0.05, -0.04), u) + Vector3(0, 0.12 * sin(u * PI), 0)
+		if lap != null: lap.position = p; lap.rotation = Vector3(0, 0, PI * 0.5 * u)
+		(s.hand_tg as Array)[1] = p + Vector3(-0.17, 0.02, 0.0))
+	if _lap != null: _lap.queue_free(); _lap = null; _laptop = null
+	s["lean"] = Vector3(0.12, 0.0, -0.22)
+	await _seat_hand(w, 1, bag_top + Vector3(0, 0.06, -0.045), 0.6, 0.95)
+	_bag_take(w, 1)
+	s["lean"] = Vector3(0.1, 0.0, 0.0)
+	await _seat_hand(w, 1, hip + Vector3(-0.02, 0.47, 0.30), 0.9, 0.95)                 # сумка — на колени
+	s.erase("lean"); s.erase("look")
+	vhms_in_cab = false
+func _leave_cab(w) -> void:
+	var sd: Dictionary = w.seat if not w.seat.is_empty() else _driver_seat()
+	var hip: Vector3 = sd.hip
+	var had_bag: bool = w.bag != null and w.bag_mode == "hand"
+	# встать: обратный путь посадки — к проёму, лицом наружу, правая нога через порог, левая; держится за проём
+	w.seat = {}; w.set("_seat_placed", false)
+	w._lad_from_pose(0.0)
+	w.lad.pelvis = hip
+	var pB := Vector3(2.4, 4.02, 3.24); var pA := Vector3(2.64, CAB_FLOOR + 0.92, 3.47)
+	await w._lad_move("hand", 0, Vector3(2.53, 3.9, 3.12), 0.5, Vector3.ZERO)
+	w._lad_move("foot", 0, Vector3(2.57, CAB_FLOOR + 0.085, 3.6), 1.0, Vector3.ZERO, 0.08)
+	await _tw(1.2, func(u: float) -> void: w.lad.pelvis = hip.lerp(pB, u); w.lad.yaw = lerp_angle(0.0, PI / 2, u * 0.5))
+	w._lad_move("foot", 1, Vector3(2.56, CAB_FLOOR + 0.085, 3.36), 1.0, Vector3.ZERO, 0.08)
+	await _tw(1.2, func(u: float) -> void: w.lad.pelvis = pB.lerp(pA, u) + Vector3(0, 0.04 * sin(u * PI), 0); w.lad.yaw = lerp_angle(0.0, PI / 2, 0.5 + 0.5 * u))
+	if had_bag:                                                                            # сумку — за спину (ремень через голову и плечо)
+		w.bag_auto = true; w._bag_from = w.bag.transform; w._bag_blend = 0.7
+	await w._lad_move("hand", 0, Vector3(2.77, 4.5, 3.9), 0.5, Vector3(-0.04, 0.04, 0.0))
+	await w._lad_move("hand", 1, Vector3(2.76, 4.42, 3.12), 0.5, Vector3(-0.04, 0.04, 0.0))
+	w._lad_pel_to(Vector3(2.82, DECK_Y + 0.9, 3.5), 0.9)
+	await w._lad_move("foot", 1, Vector3(2.98, DECK_Y + 0.085, 3.52), 0.9, Vector3(-0.04, 0, 0), 0.17)    # правая — на проход
+	w._lad_pel_to(Vector3(2.98, DECK_Y + 0.93, 3.62), 0.9)
+	await w._lad_move("foot", 0, Vector3(2.99, DECK_Y + 0.085, 3.74), 0.9, Vector3(-0.04, 0, 0), 0.15)
+	await w._lad_release()
+	w.lad = {}; w.rotation = Vector3(0, PI / 2, 0)
+	# закрыть дверь: правой рукой за кромку, тянет к проёму, затем за поручень — до защёлки
+	await w.walk_to(Vector3(3.08, DECK_Y, 4.02))
+	var hp := door_point(DOOR_HANDLE)
+	await w.turn_to(atan2(hp.x - w.position.x, hp.z - w.position.z))
+	w._lad_from_pose(w.rotation.y)
+	var wrist := func(a: float) -> Vector3: return door_point(DOOR_HANDLE + Vector3(0.055, -0.02, -0.02), a)
+	await w._lad_move("hand", 0, wrist.call(door_angle), 0.6, Vector3(0.04, 0.05, 0.04))
+	var a0 := door_angle; var p0: Vector3 = w.lad.pelvis
+	await _tw(1.3, func(u: float) -> void:
+		var a := lerpf(a0, 0.0, u); door_set(a); w.lad.hand[0] = wrist.call(a); w.lad.pelvis = p0 + Vector3(-0.02, 0.0, -0.05) * u)
+	await w._lad_release()
+	w.lad = {}
+
 func alight(w) -> void:
 	var vis := _vis()
 	if w.get_parent() != vis:
 		_board_par = w.get_parent()
 		var gt: Transform3D = w.global_transform
 		_board_par.remove_child(w); vis.add_child(w); w.global_transform = gt
-	w.seat = {}; w.set("_seat_placed", false); w.visible = true
-	_laptop_on(false); _cab_light(false)
-	w.position = DOOR_PATH[2]; w.rotation = Vector3(0, PI / 2, 0)               # вышел из двери на боковой проход
+	w.visible = true
+	if vhms_in_cab and not w.seat.is_empty(): await _vhms_disconnect(w)
+	await _leave_cab(w)
+	_cab_light(false)
 	await w.walk_to(DOOR_PATH[1]); await w.walk_to(DOOR_PATH[0])
 	await w.turn_to(PI)                                                          # лицом к лестнице, спуск спиной вперёд
 	var gy := _ladder_ground_y()

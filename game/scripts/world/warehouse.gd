@@ -1266,6 +1266,7 @@ class Worker extends Node3D:
 	func _bag_update(dt: float) -> void:
 		if bag_mode == "free":
 			_strap_lay(bag.transform, bag.get_parent() as Node3D); return
+		var frozen := dt < 0.002                                          # время почти стоит (пауза, кадр съёмки): инерцию не пересчитывать
 		dt = clampf(dt, 0.001, 0.05)
 		if bag_mode == "back" or bag_mode == "side" or (bag_mode == "hand" and bag_auto):   # три положения: на плече, за спиной, в руке (плавно)
 			var pref := bag_pref
@@ -1287,20 +1288,21 @@ class Worker extends Node3D:
 			B = Basis(Vector3.UP, (_delta(bi["pelvis"]).get_euler().y))
 		# ускорение точки подвеса в мировых осях → эффективная тяжесть в осях опоры
 		var wa: Vector3 = skel.global_transform * anchor
-		if _bag_prev == Vector3.INF: _bag_prev = wa; _bag_pv = Vector3.ZERO
-		var v := (wa - _bag_prev) / dt; var acc := ((v - _bag_pv) / dt).limit_length(30.0)
-		_bag_prev = wa; _bag_pv = _bag_pv.lerp(v, minf(1.0, dt * 20.0))
-		var gw := Vector3(0, -9.81, 0) - acc
-		var gl := (skel.global_transform.basis.orthonormalized() * B).inverse() * gw
-		var eq := Vector2(atan2(-gl.z, -gl.y), atan2(gl.x, -gl.y))           # равновесие: сумка висит вдоль эффективной тяжести
-		var w0 := 7.0; var z0 := 0.3 if bag_mode == "back" else 0.18
-		_bag_vel += (w0 * w0 * (eq - _bag_ang) - 2.0 * z0 * w0 * _bag_vel) * dt
-		_bag_ang += _bag_vel * dt
+		if _bag_prev == Vector3.INF or (wa - _bag_prev).length() > 0.5: _bag_prev = wa; _bag_pv = Vector3.ZERO   # перенос фигуры — без рывка
+		if not frozen:
+			var v := (wa - _bag_prev) / dt; var acc := ((v - _bag_pv) / dt).limit_length(12.0)
+			_bag_prev = wa; _bag_pv = _bag_pv.lerp(v, minf(1.0, dt * 20.0))
+			var gw := Vector3(0, -9.81, 0) - acc
+			var gl := (skel.global_transform.basis.orthonormalized() * B).inverse() * gw
+			var eq := Vector2(atan2(-gl.z, -gl.y), atan2(gl.x, -gl.y))       # равновесие: сумка висит вдоль эффективной тяжести
+			var w0 := 7.0; var z0 := 0.35 if bag_mode == "back" else 0.22
+			_bag_vel += (w0 * w0 * (eq - _bag_ang) - 2.0 * z0 * w0 * _bag_vel) * dt
+			_bag_ang += _bag_vel * dt
 		if bag_mode == "back":
 			var amin := 0.13                                                    # упор в ягодицы: не ближе к телу
 			if _bag_ang.x < amin: _bag_ang.x = amin; _bag_vel.x = absf(_bag_vel.x) * 0.25
 			_bag_ang.y = clampf(_bag_ang.y, -0.3, 0.3)
-			_bag_ang.x = minf(_bag_ang.x, 0.9)
+			_bag_ang.x = minf(_bag_ang.x, 0.55)                                 # ремень через грудь не даёт сумке отлететь от спины
 		elif bag_mode == "side":
 			if _bag_ang.y > -0.05: _bag_ang.y = -0.05; _bag_vel.y = -absf(_bag_vel.y) * 0.25   # упор в бедро: качается только наружу
 			_bag_ang.y = maxf(_bag_ang.y, -0.6); _bag_ang.x = clampf(_bag_ang.x, -0.55, 0.55)
