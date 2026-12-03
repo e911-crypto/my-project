@@ -615,7 +615,8 @@ func ev_shot(tag: String, at: Vector3, yaw := 0.0, off := Vector3.ZERO, look_h :
 ## a — спереди-справа, b — сбоку у лестницы, c — стопы крупно, d — кисти крупно, e — площадка и дверь, f — салон
 const LAD_CAMS := {"a": [Vector3(3.6, 2.2, 8.2), Vector3(1.35, 1.9, 5.0)], "b": [Vector3(-0.9, 1.9, 6.4), Vector3(1.35, 1.8, 5.0)],
 	"c": [Vector3(2.5, 1.1, 6.6), Vector3(1.35, 1.2, 5.0)], "d": [Vector3(2.0, 3.2, 6.6), Vector3(1.35, 2.7, 5.0)],
-	"e": [Vector3(3.9, 4.6, 6.4), Vector3(2.4, 3.8, 4.2)], "f": [Vector3(2.42, 4.3, 4.05), Vector3(1.6, 3.8, 3.4)]}
+	"e": [Vector3(3.9, 4.6, 6.4), Vector3(2.4, 3.8, 4.2)], "f": [Vector3(2.42, 4.3, 4.05), Vector3(1.6, 3.8, 3.4)],
+	"g": [Vector3(3.3, 4.25, 5.0), Vector3(2.8, 3.85, 3.55)], "h": [Vector3(2.3, 4.4, 4.02), Vector3(1.95, 3.68, 3.35)]}
 var lad_phase := ""
 func _ladder_test() -> void:
 	print("LADTEST: старт")
@@ -626,7 +627,10 @@ func _ladder_test() -> void:
 		if v != null and v.get_node_or_null("Visual") != null: break
 	if v == null: print("LADTEST: нет самосвала"); return
 	print("LADTEST: самосвал ", v.number)
-	v.set_process(false); v.set_physics_process(false)
+	for x in vehicles:                                       # на время съёмки техника стоит: соседние машины не заезжают в кадр
+		if not is_instance_valid(x): continue
+		x.set_process(false); x.set_physics_process(false)
+		if x is RigidBody3D: (x as RigidBody3D).freeze = true
 	var eng: Dictionary = G.staff.by_position("Инженер по планированию и учету", "А")
 	if eng.is_empty(): eng = G.staff.on_duty("Старший механик")
 	var w := Warehouse.Worker.new(eng, Color(0.95, 0.95, 0.95), Color(0.95, 0.95, 0.95)); add_child(w); workers.append(w)
@@ -646,9 +650,10 @@ func _ladder_test() -> void:
 			print("LADTEST кадр ", k, " ", lad_phase, " ", path)
 			k += 1
 			await _shot_now(path, 3)
-	shoot.call()
+	if str(args.get("shot", "none")) != "none": shoot.call()
 	lad_phase = "подъём"; await v.board(w, true)
 	lad_phase = "в кабине"; await get_tree().create_timer(float(args.get("ladsit", "6")), false).timeout
+	print("LADTEST: сел, ", G.format_time())
 	lad_phase = "выход"; await v.alight(w)
 	await get_tree().create_timer(1.5, false).timeout
 	running = false

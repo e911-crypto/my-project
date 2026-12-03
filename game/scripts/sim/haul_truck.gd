@@ -194,10 +194,13 @@ func board(w, laptop := false) -> void:
 	if w.name_label != null: w.name_label.visible = false                       # на технике табличка с именем не нужна (уходит в козырёк)
 	if laptop: w.bag_make()                                                      # сумка с ноутбуком и кабелем — на спине, ремень через плечо и грудь
 	var gy := _ladder_ground_y()
-	await w.walk_to(Vector3(LADDER.x, gy, LADDER.z + 0.3)); await w.walk_to(Vector3(LADDER.x, gy, 5.24))
-	await w.turn_to(PI)                                                          # лицом к лестнице
-	G.world.ev_shot("vhms", w.global_position, w.global_rotation.y, Vector3(2.6, 1.6, 5.5), 1.6)
-	await w.ladder_up(ladder_spec(gy))
+	if str(G.world.args.get("ladfrom", "")) == "deck":                           # отладка: съёмка от площадки (подъём уже проверен)
+		w.position = Vector3(1.35, DECK_Y, 4.72); w.rotation = Vector3(0, PI, 0)
+	else:
+		await w.walk_to(Vector3(LADDER.x, gy, LADDER.z + 0.3)); await w.walk_to(Vector3(LADDER.x, gy, 5.24))
+		await w.turn_to(PI)                                                      # лицом к лестнице
+		G.world.ev_shot("vhms", w.global_position, w.global_rotation.y, Vector3(2.6, 1.6, 5.5), 1.6)
+		await w.ladder_up(ladder_spec(gy))
 	for pt in DOOR_PATH.slice(0, 2): await w.walk_to(pt)
 	await _open_door(w)
 	G.world.ev_shot("vhms_door", w.global_position, w.global_rotation.y + 0.9, Vector3(2.5, 1.2, 4.5), 1.3)
