@@ -20,7 +20,7 @@ void fragment() {
 	float front = lp.z / eye_r;                                       // 1 — полюс глаза
 	vec3 col;
 	float rough = 0.2;
-	if (part == 1 || rad < iris_r * 1.12) {
+	if (part == 1 || (rad < iris_r * 1.12 && lp.z > 0.0)) {
 		float t = rad / iris_r;
 		float ang = atan(lp.y, lp.x);
 		// волокна: несколько октав по углу, разная длина

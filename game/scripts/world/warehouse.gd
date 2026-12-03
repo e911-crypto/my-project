@@ -884,6 +884,8 @@ class Worker extends Node3D:
 				# (_fix_philtrum отключена: формы моргания у импортированной сетки не копируются — тень над губой убирает шейдер)
 				for eb: MeshInstance3D in hd.find_children("eye_bg*", "MeshInstance3D", true, false):   # уголки глаз: розоватое слёзное мясцо в тени, не серое
 					var bm0 := StandardMaterial3D.new(); bm0.albedo_color = Color(0.46, 0.33, 0.30); bm0.roughness = 0.35; bm0.cull_mode = BaseMaterial3D.CULL_DISABLED
+					if G.world != null and G.world.args.has("ebgdbg"): bm0.albedo_color = Color(0, 1, 0)   # отладка
+					if G.world != null and G.world.args.has("ebghide"): eb.visible = false   # отладка
 					for si in eb.mesh.get_surface_count(): eb.set_surface_override_material(si, bm0)
 					eb.scale = Vector3(1.08, 1.2, 1.0)                              # закрывает уголки (без светлых просветов)
 				_lashes_build(hd)
@@ -892,14 +894,23 @@ class Worker extends Node3D:
 					var en: MeshInstance3D = e[0]
 					en.position.z -= 0.0011                                          # глазное яблоко чуть за кромку век: веко не режет радужку, уголки без щелей
 					e[1] = (e[1] as Basis) * Basis.from_scale(Vector3(1.035, 1.035, 1.035)); en.transform.basis = e[1]
-					if String(en.name).begins_with("eye_R"):                          # правый глаз смотрел к носу — радужка по центру прорези, как у левого
-						e[1] = (e[1] as Basis) * Basis(Vector3.UP, -0.08); en.transform.basis = e[1]
 					for si in en.mesh.get_surface_count():
 						var nm0 := String(en.mesh.surface_get_material(si).resource_name) if en.mesh.surface_get_material(si) != null else ""
 						var em := ShaderMaterial.new(); em.shader = EYE_REAL_SH
 						em.set_shader_parameter("part", 0 if nm0.begins_with("eye_white") else 1)
 						em.set_shader_parameter("iris_col", Color(0.36, 0.46, 0.57))
 						en.set_surface_override_material(si, em)
+				# правый глаз — копия левого (то же яблоко, тот же поворот), позиция зеркальная
+				var eLe: Array = []; var eRe: Array = []
+				for e in eyes:
+					if String((e[0] as Node).name).begins_with("eye_L"): eLe = e
+					elif String((e[0] as Node).name).begins_with("eye_R"): eRe = e
+				if not eLe.is_empty() and not eRe.is_empty():
+					var enL: MeshInstance3D = eLe[0]; var enR: MeshInstance3D = eRe[0]
+					enR.mesh = enL.mesh
+					for si in enL.mesh.get_surface_count(): enR.set_surface_override_material(si, enL.get_surface_override_material(si))
+					enR.position = Vector3(-enL.position.x, enL.position.y, enL.position.z)
+					eRe[1] = eLe[1]; enR.transform.basis = eLe[1]
 				for fmi: MeshInstance3D in hd.find_children("face*", "MeshInstance3D", true, false):   # кожа просвечивает: тени лица не уходят в черноту
 					for si in fmi.mesh.get_surface_count():
 						var fm0: Material = fmi.get_surface_override_material(si) if fmi.get_surface_override_material(si) != null else fmi.mesh.surface_get_material(si)
@@ -2959,7 +2970,7 @@ class Worker extends Node3D:
 			"look": gaze = Vector2(0.32, 0.0); jaw_v = 0.25
 		if G.world != null and G.world.args.has("facehd"): bv = 0.05 + 0.95 * bv   # опытный вид: веко в покое чуть опущено
 		if G.world != null and G.world.args.has("noblink"): bv = 0.0            # портретная съёмка: глаза открыты
-		if Staff.head_id(person) in LASH_ON: bv = 0.1 + 0.9 * bv               # верхнее веко чуть прикрывает радужку (как на фото), не «распахнутый» взгляд
+		if Staff.head_id(person) in LASH_ON: bv = 0.1 + 0.9 * bv               # верхнее веко чуть прикрывает радужку
 		for ln in lash_nodes: (ln as Node3D).visible = bv < 0.45                 # 3D-ресницы: при моргании скрыты
 		for fb in face_bs:
 			var mi: MeshInstance3D = fb[0]
