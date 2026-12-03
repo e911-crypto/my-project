@@ -888,12 +888,23 @@ class Worker extends Node3D:
 					if G.world != null and G.world.args.has("ebghide"): eb.visible = false   # отладка
 					for si in eb.mesh.get_surface_count(): eb.set_surface_override_material(si, bm0)
 					eb.scale = Vector3(1.08, 1.2, 1.0)                              # закрывает уголки (без светлых просветов)
+				# уголки глаз: тёмно-розовая подложка за яблоком, поверх кожи век — дыры в уголке не видно
+				for e in eyes:
+					var ec: MeshInstance3D = e[0]
+					var cp := MeshInstance3D.new(); cp.name = "CornerFill"
+					var cs := SphereMesh.new(); cs.radius = 0.0125; cs.height = 0.025; cs.radial_segments = 32; cs.rings = 16; cp.mesh = cs
+					var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.40, 0.25, 0.23); cm.roughness = 0.4
+					cp.material_override = cm; cp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					var nose_dir := -1.0 if String(ec.name).begins_with("eye_L") else 1.0
+					ec.get_parent().add_child(cp)
+					cp.position = ec.position + Vector3(nose_dir * 0.004, -0.0015, -0.0035)
+					cp.scale = Vector3(1.3, 0.85, 0.6)
 				_lashes_build(hd)
 				# брови — с фото (3D-брови _brows_build отключены по просьбе заказчика)
 				for e in eyes:                                                     # глаз: живая радужка, тень века на белке, малый блик (шейдер eye_real)
 					var en: MeshInstance3D = e[0]
-					en.position.z -= 0.0011                                          # глазное яблоко чуть за кромку век: веко не режет радужку, уголки без щелей
-					e[1] = (e[1] as Basis) * Basis.from_scale(Vector3(1.035, 1.035, 1.035)); en.transform.basis = e[1]
+					en.position.z -= 0.0024                                          # глазное яблоко за кромку век (крупнее): белок не выходит из-под века в уголках
+					e[1] = (e[1] as Basis) * Basis.from_scale(Vector3(1.10, 1.10, 1.10)); en.transform.basis = e[1]
 					for si in en.mesh.get_surface_count():
 						var nm0 := String(en.mesh.surface_get_material(si).resource_name) if en.mesh.surface_get_material(si) != null else ""
 						var em := ShaderMaterial.new(); em.shader = EYE_REAL_SH
