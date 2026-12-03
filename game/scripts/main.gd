@@ -616,7 +616,8 @@ func ev_shot(tag: String, at: Vector3, yaw := 0.0, off := Vector3.ZERO, look_h :
 const LAD_CAMS := {"a": [Vector3(3.6, 2.2, 8.2), Vector3(1.35, 1.9, 5.0)], "b": [Vector3(-0.9, 1.9, 6.4), Vector3(1.35, 1.8, 5.0)],
 	"c": [Vector3(2.5, 1.1, 6.6), Vector3(1.35, 1.2, 5.0)], "d": [Vector3(2.0, 3.2, 6.6), Vector3(1.35, 2.7, 5.0)],
 	"e": [Vector3(3.9, 4.6, 6.4), Vector3(2.4, 3.8, 4.2)], "f": [Vector3(2.42, 4.3, 4.05), Vector3(1.6, 3.8, 3.4)],
-	"g": [Vector3(3.3, 4.25, 5.0), Vector3(2.8, 3.85, 3.55)], "h": [Vector3(2.3, 4.4, 4.02), Vector3(1.95, 3.68, 3.35)]}
+	"g": [Vector3(3.35, 4.7, 4.75), Vector3(2.8, 4.0, 3.5)], "h": [Vector3(2.3, 4.4, 4.02), Vector3(1.95, 3.68, 3.35)],
+	"i": [Vector3(2.12, 4.12, 3.98), Vector3(1.9, 3.6, 3.48)], "j": [Vector3(1.05, 4.35, 3.95), Vector3(1.95, 3.72, 3.38)]}
 var lad_phase := ""
 func _ladder_test() -> void:
 	print("LADTEST: старт")

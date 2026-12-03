@@ -6,7 +6,7 @@ extends Node3D
 ## в осях родителя, либо null — конец свободен). Отрисовка — звенья-цилиндры (MultiMesh) и корпуса разъёмов.
 const N := 30
 var length := 1.2
-var radius := 0.0042
+var radius := 0.0055
 var pts: PackedVector3Array = []
 var prev: PackedVector3Array = []
 var end_a = null          # Callable → Transform3D (ось разъёма — +z: направление ввода в гнездо)
@@ -27,13 +27,13 @@ func setup(a0: Vector3, b0: Vector3) -> void:
 		var u := float(i) / float(N - 1)
 		var p := a0.lerp(b0, u) + Vector3(0, -0.15 * sin(u * PI), 0)
 		pts[i] = p; prev[i] = p
-	var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.025, 0.025, 0.03); cm.roughness = 0.55
+	var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.07, 0.07, 0.075); cm.roughness = 0.45; cm.metallic_specular = 0.6
 	var cy := CylinderMesh.new(); cy.top_radius = radius; cy.bottom_radius = radius; cy.height = 1.0; cy.radial_segments = 8; cy.rings = 1
 	cy.material = cm
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = cy; mm.instance_count = N - 1
 	_mm = MultiMeshInstance3D.new(); _mm.multimesh = mm; add_child(_mm)
-	plug_a = _plug(Vector3(0.016, 0.009, 0.03), Color(0.08, 0.08, 0.09))      # штекер USB к ноутбуку
-	plug_b = _plug(Vector3(0.032, 0.032, 0.045), Color(0.12, 0.12, 0.13))     # круглый разъём к контроллеру (байонет)
+	plug_a = _plug(Vector3(0.018, 0.011, 0.034), Color(0.16, 0.16, 0.17))      # штекер USB к ноутбуку
+	plug_b = _plug(Vector3(0.034, 0.034, 0.05), Color(0.2, 0.2, 0.21))     # круглый разъём к контроллеру (байонет)
 	var ring := MeshInstance3D.new(); var cyl := CylinderMesh.new(); cyl.top_radius = 0.019; cyl.bottom_radius = 0.019; cyl.height = 0.018
 	var rm := StandardMaterial3D.new(); rm.albedo_color = Color(0.6, 0.6, 0.62); rm.metallic = 0.9; rm.roughness = 0.3; cyl.material = rm
 	ring.mesh = cyl; ring.rotation.x = PI / 2; ring.position = Vector3(0, 0, 0.022); plug_b.add_child(ring)
