@@ -190,6 +190,11 @@ func _ready() -> void:
 		rig.set_process(false); rig.set_physics_process(false)
 		rig.cam.global_position = Vector3(vv[0], vv[1], vv[2]); rig.cam.look_at(Vector3(vv[3], vv[4], vv[5]), Vector3.UP); rig.cam.near = 0.02
 		if args.has("camfov"): rig.cam.fov = float(args.camfov)          # отладка: угол обзора (портрет — 20–25°, как объектив 85 мм)
+		if args.has("dof"):   # портрет: фон размыт (глубина резкости), резко — на расстоянии до человека (--dof=метры)
+			var ca := CameraAttributesPractical.new(); var fd := float(args.dof)
+			ca.dof_blur_far_enabled = true; ca.dof_blur_far_distance = fd + 1.2; ca.dof_blur_far_transition = maxf(4.0, fd * 2.0); ca.dof_blur_amount = 0.06
+			ca.auto_exposure_enabled = false
+			rig.cam.attributes = ca
 	if args.has("fp"):   # отладка: вид от первого лица в точке x,z (курс и наклон взгляда в градусах)
 		var fq: PackedStringArray = str(args.fp).split(",")
 		toggle_fp(Vector3(float(fq[0]), 0, float(fq[1])), deg_to_rad(float(fq[2])) if fq.size() > 2 else 0.0)
@@ -303,6 +308,9 @@ func _ready() -> void:
 				if pv.has(str(av.number)) or pv.has("all"): av.call_deferred("drive_to", "PIT_BOT")
 	if args.has("bus"): transport.call_deferred("_on_hour", {"hour": 7})   # отладка: рейс автобусов
 	if args.has("vhms"): vhms.call_deferred("start_round")   # отладка: внеплановый съём VHMS
+	if args.has("vehlog"):   # отладка: где стоит техника (подбор места для съёмки)
+		get_tree().create_timer(float(args.vehlog) if str(args.vehlog).is_valid_float() else 5.0, false).timeout.connect(func() -> void:
+			for vv in vehicles: if is_instance_valid(vv): print("ТЕХНИКА ", vv.get("kind"), " №", vv.get("number"), " ", Vector3i(vv.global_position), " ", vv.get("status_text")))
 	if args.has("laddertest"): call_deferred("_ladder_test")   # отладка: подъём в кабину, кабель, спуск — покадровая съёмка
 	if args.has("weld"):   # отладка: длительный сварочный ремонт в карьере «715:6» (номер:часы)
 		var wp: PackedStringArray = str(args.weld).split(":")

@@ -227,7 +227,7 @@ class Worker extends Node3D:
 		var m := _col(Color(0.84, 0.85, 0.86), 0.3); m.metallic = 0.25; return m
 	func _band(r: float, h: float, pos: Vector3, mat: Material) -> MeshInstance3D:
 		var mi := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = r; c.bottom_radius = r; c.height = h; c.radial_segments = 10; c.material = mat; mi.mesh = c; mi.position = pos; return mi
-	## Куртка спецодежды: ИТР — зелёная с жёлтым воротником, клапанами карманов, кокеткой на спине и поясом;
+	## Куртка спецодежды: ИТР — тёмно-синяя с жёлтым воротником, клапанами карманов, кокеткой на спине и поясом;
 	## рабочие — синяя с оранжевой кокеткой. Световозвращающая полоса по груди и спине.
 	## ---- Тело: плавный торс из эллиптических сечений (плечи → грудь → талия → бёдра), без «коробок» ----
 	const _KM := [[-0.09, 0.17, 0.11, 0.0], [0.03, 0.19, 0.122, 0.0], [0.14, 0.178, 0.112, 0.0], [0.22, 0.168, 0.106, 0.0], [0.36, 0.19, 0.12, 0.004],
@@ -270,7 +270,7 @@ class Worker extends Node3D:
 					else: ind.append_array(tri)
 		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ind
 		k._append(mat, arr, Transform3D.IDENTITY)
-	## Торс с одеждой: ИТР — зелёная куртка с жёлтыми воротником, поясом, кокеткой на спине и клапанами карманов; рабочие — синяя с оранжевой кокеткой;
+	## Торс с одеждой: ИТР — тёмно-синяя куртка с жёлтыми воротником, поясом, кокеткой на спине и клапанами карманов; рабочие — синяя с оранжевой кокеткой;
 	## у всех световозвращающая полоса. Без спецодежды — торс в цвете одежды (жилет — если задан).
 	func _body(k: Kit, cloth: Material, kind: String, fem: bool, sx: float, vest: Material) -> void:
 		_loft(k, cloth, -0.09, 0.65, 0.0, fem, sx, 0.0, TAU, 16, 32)
@@ -730,7 +730,7 @@ class Worker extends Node3D:
 					m.uv1_triplanar = false; m.uv1_scale = Vector3(18.0, 18.0, 1.0)
 					m.roughness_texture = null; m.roughness = 0.62; m.metallic_specular = 0.4          # зерно матовое, без «блёсток»
 				match nm:
-					"m_main": m.albedo_color = _robe_color(p) if kind == "itr" and ROBE_COLOR.has(_robe_key(p)) else (Color(0.09, 0.40, 0.29) if kind == "itr" else (Color(0.11, 0.17, 0.42) if kind == "work" else vest))
+					"m_main": m.albedo_color = (ITR_ROBE if kind == "itr" else (Color(0.11, 0.17, 0.42) if kind == "work" else vest))
 					"m_zone": m.albedo_color = (Color(1.0, 0.80, 0.04) if kind == "itr" else (Color(0.97, 0.48, 0.12) if kind == "work" else vest))
 					"m_reflect": m.albedo_color = Color(0.84, 0.85, 0.86); m.metallic = 0.2; m.roughness_texture = null; m.roughness = 0.38
 					"m_nail", "m_lunula", "m_nail_tip":
@@ -783,7 +783,7 @@ class Worker extends Node3D:
 		for cl: MeshInstance3D in skel.get_parent().find_children("Collar", "MeshInstance3D", true, false) + model.find_children("Collar", "MeshInstance3D", true, false):   # новая стойка воротника: ткань куртки
 			if cl.material_override != null: continue
 			var own: MeshInstance3D = cl.get_meta("collar_of")
-			var col_c := Color(1.0, 0.80, 0.04) if kind == "itr" else (Color(0.11, 0.17, 0.42) if kind == "work" else Color(0.09, 0.40, 0.29))
+			var col_c := Color(1.0, 0.80, 0.04) if kind == "itr" else (Color(0.11, 0.17, 0.42) if kind == "work" else ITR_ROBE)
 			cl.material_override = _cloth_mat(col_c, false)
 			cl.set_instance_shader_parameter("dirt", _dirt_k(p))
 			if not fem: cl.set_instance_shader_parameter("wind_k", 0.0)
@@ -923,14 +923,8 @@ class Worker extends Node3D:
 				am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 				am.surface_set_material(si, src.surface_get_material(si))
 			_skull_eye_cache[key] = am; mi.mesh = am
-	## Цвет робы по сотруднику (по просьбе заказчика): инженер по планированию — в тёмно-синей робе с жёлтыми зонами
-	const ROBE_COLOR := {"Еркабаев": Color(0.06, 0.10, 0.24)}
-	static func _robe_key(p: Dictionary) -> String:
-		var nm := str(p.get("name", ""))
-		for k in ROBE_COLOR: if nm.begins_with(k): return k
-		return ""
-	static func _robe_color(p: Dictionary) -> Color:
-		return ROBE_COLOR.get(_robe_key(p), Color(0.09, 0.40, 0.29))
+	## Роба ИТР — тёмно-синяя с жёлтыми зонами (по просьбе заказчика; была зелёная)
+	const ITR_ROBE := Color(0.06, 0.10, 0.24)
 	## Стоячий воротник спецодежды. В сетке тела стойка собрана из кусков горловины исходной одежды: складки «гофре», трещины
 	## между кусками, рваный край горловины поверх стойки. При загрузке стойка и край горловины убираются (треугольники выше
 	## уровня на 1 см ниже основания шеи), вместо них строится новая стойка: ровная лента по контуру горловины (радиус по
@@ -2947,7 +2941,7 @@ class Worker extends Node3D:
 		var cloth: Material = M.dark_grey
 		var kind: String = Staff.uniform_kind(p)          # спецодежда по образцам заказчика
 		if kind != "":
-			var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.07, 0.27, 0.2) if kind == "itr" else Color(0.1, 0.14, 0.4); cm.roughness = 0.85; cloth = cm
+			var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.05, 0.08, 0.2) if kind == "itr" else Color(0.1, 0.14, 0.4); cm.roughness = 0.85; cloth = cm
 			hm.albedo_color = Color(0.95, 0.95, 0.95) if kind == "itr" else Color(0.98, 0.45, 0.05)   # каски: ИТР — белые, рабочие — оранжевые
 		var boots := StandardMaterial3D.new(); boots.albedo_color = Color(0.1, 0.08, 0.07)
 		var hid: String = Staff.head_id(p)               # голова по фотографии (Blender → GLB) вместо шара
