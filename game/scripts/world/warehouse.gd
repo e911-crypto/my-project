@@ -889,6 +889,8 @@ class Worker extends Node3D:
 				for e in eyes:                                                     # глаз: живая радужка, тень века на белке, малый блик (шейдер eye_real)
 					var en: MeshInstance3D = e[0]
 					en.position.z -= 0.0016                                          # глазное яблоко — за кромку век: веко ложится поверх ровно, не режет радужку
+					if String(en.name).begins_with("eye_R"):                          # правый глаз смотрел к носу — радужка по центру прорези, как у левого
+						e[1] = (e[1] as Basis) * Basis(Vector3.UP, -0.08); en.transform.basis = e[1]
 					for si in en.mesh.get_surface_count():
 						var nm0 := String(en.mesh.surface_get_material(si).resource_name) if en.mesh.surface_get_material(si) != null else ""
 						var em := ShaderMaterial.new(); em.shader = EYE_REAL_SH
@@ -1006,67 +1008,95 @@ class Worker extends Node3D:
 			_philtrum_cache[key] = am; mi.mesh = am
 	## Роба ИТР — тёмно-синяя с жёлтыми зонами (по просьбе заказчика; была зелёная)
 	const ITR_ROBE := Color(0.06, 0.10, 0.24)
-	## Ресницы (3D): по кромке верхнего века (граница прорези сетки лица у каждого глаза) — веер тёмных прядей, загнутых
-	## вперёд и вверх, к внешнему уголку длиннее. Одинаковые на обоих глазах; при моргании скрываются.
+	## Ресницы (3D): отдельные волоски по кромке век (граница прорези сетки лица у каждого глаза). Верхние — 80 штук,
+	## 5–9 мм, изогнуты вперёд и вверх, к внешнему уголку длиннее и гуще; нижние — 34 штуки, 1,5–3 мм, вперёд и вниз.
+	## Каждый волосок — тонкая лента (0,22 → 0,04 мм), лежит вдоль кромки века, 5 сегментов дуги. Одинаковы на обоих
+	## глазах (зеркально), с лёгким разбросом длины и наклона; при моргании скрываются.
 	var lash_nodes: Array = []
+	static func _lid_line(vv: PackedVector3Array, ecount: Dictionary, c: Vector3, upper: bool) -> Array:
+		var pts: Array = []
+		var cc := c - Vector3(0, 0, 0.0016)
+		for key in ecount:
+			if int(ecount[key]) != 1: continue
+			for vi in [key.x, key.y]:
+				var p: Vector3 = vv[vi]
+				if p.distance_to(cc) > 0.0119 + 0.0035 or p.z < c.z: continue
+				if upper and p.y > c.y - 0.0005: pts.append(p)
+				elif not upper and p.y < c.y - 0.0015: pts.append(p)
+		pts.sort_custom(func(a, b): return a.x < b.x)
+		var out: Array = []
+		for p in pts: if out.is_empty() or (p as Vector3).distance_to(out[-1]) > 0.0003: out.append(p)
+		return out
+	static func _poly_at(line: Array, cum: Array, s: float) -> Vector3:
+		for i in range(1, line.size()):
+			if float(cum[i]) >= s:
+				var t := (s - float(cum[i - 1])) / maxf(float(cum[i]) - float(cum[i - 1]), 1e-6)
+				return (line[i - 1] as Vector3).lerp(line[i], t)
+		return line[-1]
 	func _lashes_build(hd: Node3D) -> void:
 		var face: MeshInstance3D = null
 		for fm: MeshInstance3D in hd.find_children("face*", "MeshInstance3D", true, false): face = fm; break
 		if face == null: return
 		var arr := face.mesh.surface_get_arrays(0)
+		if arr.is_empty(): return
 		var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var ii: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 		var ecount := {}
 		for t in range(0, ii.size(), 3):
 			for k in 3:
 				var a := ii[t + k]; var b := ii[t + (k + 1) % 3]
 				var key := Vector2i(mini(a, b), maxi(a, b)); ecount[key] = int(ecount.get(key, 0)) + 1
-		var tex: Texture2D = load("res://assets/textures/lashes.png") if ResourceLoader.exists("res://assets/textures/lashes.png") else null
-		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.09, 0.07, 0.065); m.roughness = 0.6
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.albedo_texture = tex
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = 0.18
-		if tex != null: m.uv1_scale = Vector3(1, 1, 1); m.texture_repeat = true
-		m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.02, 0.016, 0.015); m.roughness = 0.4; m.metallic_specular = 0.45
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		for e0 in ["eye_L", "eye_R"]:
 			var en := hd.find_child(e0 + "*", true, false) as Node3D
 			if en == null: continue
 			var c := en.position
-			var pts: Array = []
-			for key in ecount:
-				if int(ecount[key]) != 1: continue
-				for vi in [key.x, key.y]:
-					var p: Vector3 = vv[vi]
-					var dd := p.distance_to(c - Vector3(0, 0, 0.0016))
-					if dd < 0.0119 + 0.0035 and p.y > c.y - 0.0005 and p.z > c.z: pts.append(p)       # кромка века — вплотную к глазу
-			if pts.size() < 4: continue
-			pts.sort_custom(func(a, b): return a.x < b.x)
-			var uniq: Array = []
-			for p in pts: if uniq.is_empty() or (p as Vector3).distance_to(uniq[-1]) > 0.0004: uniq.append(p)
-			var x0: float = (uniq[0] as Vector3).x; var x1: float = (uniq[-1] as Vector3).x
-			var outer_right := c.x < 0.0                                   # внешний уголок — дальше от середины лица
 			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			for layer in 2:                                                  # два слоя: густые ресницы, без просветов
-				var rows: Array = []
-				for i in uniq.size():
-					var p: Vector3 = uniq[i]
-					var u := (p.x - x0) / maxf(x1 - x0, 0.001)
-					var t_out := u if c.x > 0.0 else 1.0 - u                    # 1 — у внешнего уголка
-					var L := 0.0066 * (0.6 + 0.6 * t_out) * (0.72 + 0.28 * sin(PI * clampf(u, 0.0, 1.0))) * (1.0 if layer == 0 else 0.82)
+			var rng := RandomNumberGenerator.new(); rng.seed = 7                   # одинаковый разброс на обоих глазах (зеркально)
+			for upper in [true, false]:
+				var line := _lid_line(vv, ecount, c, upper)
+				if line.size() < 4: continue
+				var cum: Array = [0.0]
+				for i in range(1, line.size()): cum.append(float(cum[-1]) + (line[i] as Vector3).distance_to(line[i - 1]))
+				var total: float = cum[-1]
+				var n := 130 if upper else 46
+				for j in n:
+					var u := (float(j) + 0.5 + rng.randf_range(-0.3, 0.3)) / float(n)
+					if c.x < 0.0: u = 1.0 - u                                        # зеркально: 0 — внутренний уголок
+					var t_out := u if c.x > 0.0 else 1.0 - u                        # 1 — внешний уголок
+					var sp := clampf(u, 0.02, 0.98) * total
+					var p := _poly_at(line, cum, sp)
+					var tg := (_poly_at(line, cum, minf(sp + 0.0005, total)) - _poly_at(line, cum, maxf(sp - 0.0005, 0.0))).normalized()
 					var outw := Vector3(p.x - c.x, p.y - c.y, 0.0).normalized()
-					var root := p + Vector3(0, -0.0002, 0.0009 + 0.0003 * layer)
-					var d1 := (outw * 0.22 + Vector3(0, 0.18, 1.0)).normalized()
-					var d2 := (outw * 0.32 + Vector3(0, 0.95, 0.55)).normalized()
-					var mid := root + d1 * L * 0.5; var tip := mid + d2 * L * 0.5
-					rows.append([root, mid, tip, u * (1.7 if layer == 0 else 2.3) + 0.37 * layer])
-				for i in rows.size() - 1:
-					for r in 2:
-						var a: Array = rows[i]; var b: Array = rows[i + 1]
-						var va := [a[r], b[r], b[r + 1], a[r + 1]]; var uvs := [Vector2(a[3], 1.0 - r * 0.5), Vector2(b[3], 1.0 - r * 0.5), Vector2(b[3], 0.5 - r * 0.5), Vector2(a[3], 0.5 - r * 0.5)]
-						for q in [0, 1, 2, 0, 2, 3]: st.set_uv(uvs[q]); st.add_vertex(va[q])
+					var edge := smoothstep(0.0, 0.18, t_out) * smoothstep(1.0, 0.86, t_out) if not upper else smoothstep(0.0, 0.12, t_out) * smoothstep(1.0, 0.94, t_out)
+					var L: float
+					var d0: Vector3; var d1: Vector3
+					if upper:
+						L = (0.0046 + 0.0032 * t_out) * (0.55 + 0.45 * edge) * rng.randf_range(0.85, 1.08)
+						d0 = (outw * (0.15 + 0.25 * t_out) + Vector3(0, 0.12, 1.0)).normalized()
+						d1 = (outw * (0.25 + 0.35 * t_out) + Vector3(0, 1.0, 0.35)).normalized()
+					else:
+						L = (0.0026 + 0.0018 * t_out) * (0.45 + 0.55 * edge) * rng.randf_range(0.85, 1.1)
+						d0 = (outw * 0.25 + Vector3(0, -0.75, 1.0)).normalized()
+						d1 = (outw * 0.35 + Vector3(0, -1.0, 0.25)).normalized()
+					d0 = d0.rotated(Vector3(0, 0, 1), rng.randf_range(-0.06, 0.06))
+					var root := p + Vector3(0, 0.0, 0.0005) - outw * (0.0003 if upper else 0.0002)
+					var segs := 5; var prev := root; var w0 := 0.00042 if upper else 0.00026
+					var rows: Array = []
+					for s in segs + 1:
+						var f := float(s) / segs
+						var dir := d0.slerp(d1, f * f).normalized()
+						if s > 0: prev = prev + dir * (L / segs)
+						var half := lerpf(w0, 0.00005, pow(f, 0.8)) * 0.5
+						var side := tg * half
+						rows.append([prev - side, prev + side])
+					for s in segs:
+						var a0: Vector3 = rows[s][0]; var a1: Vector3 = rows[s][1]; var b0: Vector3 = rows[s + 1][0]; var b1: Vector3 = rows[s + 1][1]
+						for q in [a0, a1, b1, a0, b1, b0]: st.add_vertex(q)
 			st.generate_normals()
 			var mi := MeshInstance3D.new(); mi.name = "Lashes3D"; mi.mesh = st.commit(); mi.material_override = m
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			face.get_parent().add_child(mi); mi.transform = face.transform; lash_nodes.append(mi)
-			if G.world != null and G.world.args.has("neckdbg"): print("LASH ", e0, " точек ", uniq.size(), " x ", x0, "…", x1)
 	## Стоячий воротник спецодежды. В сетке тела стойка собрана из кусков горловины исходной одежды: складки «гофре», трещины
 	## между кусками, рваный край горловины поверх стойки. При загрузке стойка и край горловины убираются (треугольники выше
 	## уровня на 1 см ниже основания шеи), вместо них строится новая стойка: ровная лента по контуру горловины (радиус по
