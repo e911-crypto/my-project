@@ -192,6 +192,7 @@ func board(w, laptop := false) -> void:
 	var gt: Transform3D = w.global_transform
 	_board_par.remove_child(w); vis.add_child(w); w.global_transform = gt
 	if w.name_label != null: w.name_label.visible = false                       # на технике табличка с именем не нужна (уходит в козырёк)
+	if laptop: w.bag_make()                                                      # сумка с ноутбуком и кабелем — на спине, ремень через плечо и грудь
 	var gy := _ladder_ground_y()
 	await w.walk_to(Vector3(LADDER.x, gy, LADDER.z + 0.3)); await w.walk_to(Vector3(LADDER.x, gy, 5.24))
 	await w.turn_to(PI)                                                          # лицом к лестнице

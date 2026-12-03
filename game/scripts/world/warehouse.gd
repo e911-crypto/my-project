@@ -730,7 +730,7 @@ class Worker extends Node3D:
 					m.uv1_triplanar = false; m.uv1_scale = Vector3(18.0, 18.0, 1.0)
 					m.roughness_texture = null; m.roughness = 0.62; m.metallic_specular = 0.4          # зерно матовое, без «блёсток»
 				match nm:
-					"m_main": m.albedo_color = (Color(0.09, 0.40, 0.29) if kind == "itr" else (Color(0.11, 0.17, 0.42) if kind == "work" else vest))
+					"m_main": m.albedo_color = _robe_color(p) if kind == "itr" and ROBE_COLOR.has(_robe_key(p)) else (Color(0.09, 0.40, 0.29) if kind == "itr" else (Color(0.11, 0.17, 0.42) if kind == "work" else vest))
 					"m_zone": m.albedo_color = (Color(1.0, 0.80, 0.04) if kind == "itr" else (Color(0.97, 0.48, 0.12) if kind == "work" else vest))
 					"m_reflect": m.albedo_color = Color(0.84, 0.85, 0.86); m.metallic = 0.2; m.roughness_texture = null; m.roughness = 0.38
 					"m_nail", "m_lunula", "m_nail_tip":
@@ -856,6 +856,7 @@ class Worker extends Node3D:
 				if String(hm_.name).begins_with("eye_L") or String(hm_.name).begins_with("eye_R"): eyes.append([hm_, hm_.transform.basis])
 			blink_t = randf_range(0.5, 4.0)
 			if not fem: _nape_hair(hd, p.get("hair", Color(0.06, 0.045, 0.035)))   # затылок: ровная линия роста волос (после подбора тона кожи)
+			if str(p.get("name", "")).begins_with("Еркабаев") and str(p.get("outfit", "")) == "": call_deferred("bag_make")   # инженер по планированию — всегда с ноутбуком в чёрной сумке
 			if not (Staff.head_id(p) in ["zhakhina", "ivanova"]): _trim_skull_eyes(hd, str(p.get("outfit", "")) == "")   # лица Сабины и Лизы — без изменений (по просьбе заказчика)
 			if not fem: call_deferred("_hair_natural")                       # настоящая стрижка из прядей (и под каской — видна ниже ободка)
 			else: call_deferred("_hair_female")                              # причёска из прядей MakeHuman вместо волос модели головы
@@ -922,6 +923,14 @@ class Worker extends Node3D:
 				am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 				am.surface_set_material(si, src.surface_get_material(si))
 			_skull_eye_cache[key] = am; mi.mesh = am
+	## Цвет робы по сотруднику (по просьбе заказчика): инженер по планированию — в тёмно-синей робе с жёлтыми зонами
+	const ROBE_COLOR := {"Еркабаев": Color(0.06, 0.10, 0.24)}
+	static func _robe_key(p: Dictionary) -> String:
+		var nm := str(p.get("name", ""))
+		for k in ROBE_COLOR: if nm.begins_with(k): return k
+		return ""
+	static func _robe_color(p: Dictionary) -> Color:
+		return ROBE_COLOR.get(_robe_key(p), Color(0.09, 0.40, 0.29))
 	## Стоячий воротник спецодежды. В сетке тела стойка собрана из кусков горловины исходной одежды: складки «гофре», трещины
 	## между кусками, рваный край горловины поверх стойки. При загрузке стойка и край горловины убираются (треугольники выше
 	## уровня на 1 см ниже основания шеи), вместо них строится новая стойка: ровная лента по контуру горловины (радиус по
@@ -1201,6 +1210,10 @@ class Worker extends Node3D:
 	## "free" — лежит (родитель — машина). Ремень — лента из звеньев по точкам на одежде, пересчёт каждый кадр.
 	var bag: Node3D = null
 	var bag_mode := ""
+	var bag_pref := "side"                         # обычно — на плече у бедра; на лестнице — за спиной (руки свободны, сумка не бьёт по ступеням)
+	var bag_auto := true                           # положение выбирается само (сценарий может взять сумку в руку и положить — тогда false)
+	var _bag_blend := 0.0
+	var _bag_from := Transform3D.IDENTITY
 	var bag_hand := 1
 	var _bag_ang := Vector2(0.16, 0.0)            # наклон наружу (x) и вбок (y), рад
 	var _bag_vel := Vector2.ZERO
@@ -1211,8 +1224,8 @@ class Worker extends Node3D:
 	const BAG_MASS := 3.2                         # сумка с ноутбуком и кабелем, кг (на частоту маятника не влияет — влияет на затухание о спину)
 	func bag_make() -> Node3D:
 		if bag != null: return bag
-		var M := StandardMaterial3D.new(); M.albedo_color = Color(0.09, 0.10, 0.12); M.roughness = 0.9
-		var M2 := StandardMaterial3D.new(); M2.albedo_color = Color(0.05, 0.05, 0.06); M2.roughness = 0.7
+		var M := StandardMaterial3D.new(); M.albedo_color = Color(0.03, 0.03, 0.035); M.roughness = 0.82
+		var M2 := StandardMaterial3D.new(); M2.albedo_color = Color(0.015, 0.015, 0.018); M2.roughness = 0.6
 		var Mm := StandardMaterial3D.new(); Mm.albedo_color = Color(0.55, 0.56, 0.58); Mm.metallic = 0.9; Mm.roughness = 0.35
 		bag = Node3D.new(); bag.name = "LaptopBag"
 		var k := Kit.new()
@@ -1225,11 +1238,11 @@ class Worker extends Node3D:
 			k.box(Mm, Vector3(0.016, 0.03, 0.006), Vector3(sx * (BAG_W * 0.5 + 0.003), -0.02, -BAG_D * 0.5))  # полукольца ремня
 		k.box(M2, Vector3(0.30, 0.014, 0.022), Vector3(0, 0.044, -BAG_D * 0.5))                              # ручка
 		k.build(bag, false)
-		var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.06, 0.06, 0.07); sm.roughness = 0.8
-		for i in 9:
+		var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.025, 0.025, 0.03); sm.roughness = 0.75
+		for i in 11:
 			var seg := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.038, 1.0, 0.004); seg.mesh = bm; seg.material_override = sm
 			seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; _bag_strap.append(seg)
-		bag_set("back")
+		bag_set(bag_pref)
 		return bag
 	func bag_set(mode: String, hand := 1, par: Node3D = null, xf := Transform3D.IDENTITY) -> void:
 		bag_mode = mode; bag_hand = hand
@@ -1254,12 +1267,23 @@ class Worker extends Node3D:
 		if bag_mode == "free":
 			_strap_lay(bag.transform, bag.get_parent() as Node3D); return
 		dt = clampf(dt, 0.001, 0.05)
+		if bag_mode == "back" or bag_mode == "side" or (bag_mode == "hand" and bag_auto):   # три положения: на плече, за спиной, в руке (плавно)
+			var pref := bag_pref
+			if G.world != null and G.world.args.has("bagmode"): pref = str(G.world.args.bagmode)   # отладка: --bagmode=side|back|hand
+			elif is_indoor: pref = "hand"                                   # в помещении — за ручки в руке
+			var want := "back" if (not lad.is_empty() or climbing or not seat.is_empty()) else pref
+			if want != bag_mode: _bag_from = bag.transform; _bag_blend = 0.6; bag_mode = want; bag_hand = 1; _bag_ang = Vector2(0.16, 0.0) if want == "back" else Vector2(0.0, -0.08); _bag_vel = Vector2.ZERO
+		if bag_mode == "hand" and lad.is_empty() and seat.is_empty():   # несёт за ручки: рука опущена и чуть отведена (сумка не бьёт по бедру), кулак сжат
+			var sdh := "L" if bag_hand == 0 else "R"
+			_arm_side(sdh, 0.04, 0.2, 0.06, dt); _wr("hand." + sdh, _e(0.0)); _fingers_to(sdh, 0.95, dt)
 		var anchor: Vector3; var B: Basis
 		if bag_mode == "back":
 			anchor = _bone_pt("spine", Vector3(0.0, 0.06, -0.155)); B = _delta(bi["spine"])
+		elif bag_mode == "side":                                    # у правого бедра: ремень через правое плечо, сумка плашмя к бедру
+			anchor = _bone_pt("spine", Vector3(-0.165, -0.03, -0.205)); B = _delta(bi["spine"])   # сдвинута назад: рука проходит перед сумкой
 		else:
 			var sd := "L" if bag_hand == 0 else "R"
-			anchor = _bone_pt("hand." + sd, Vector3(0.0, -0.085, 0.0)) + Vector3(0, -0.045, 0)
+			anchor = _bone_pt("hand." + sd, Vector3(0.0, -0.07, 0.015))         # середина кулака — за неё держится ручка
 			B = Basis(Vector3.UP, (_delta(bi["pelvis"]).get_euler().y))
 		# ускорение точки подвеса в мировых осях → эффективная тяжесть в осях опоры
 		var wa: Vector3 = skel.global_transform * anchor
@@ -1277,39 +1301,86 @@ class Worker extends Node3D:
 			if _bag_ang.x < amin: _bag_ang.x = amin; _bag_vel.x = absf(_bag_vel.x) * 0.25
 			_bag_ang.y = clampf(_bag_ang.y, -0.3, 0.3)
 			_bag_ang.x = minf(_bag_ang.x, 0.9)
+		elif bag_mode == "side":
+			if _bag_ang.y > -0.05: _bag_ang.y = -0.05; _bag_vel.y = -absf(_bag_vel.y) * 0.25   # упор в бедро: качается только наружу
+			_bag_ang.y = maxf(_bag_ang.y, -0.6); _bag_ang.x = clampf(_bag_ang.x, -0.55, 0.55)
 		else:
 			_bag_ang = _bag_ang.clamp(Vector2(-0.7, -0.7), Vector2(0.7, 0.7))
 		var R := B * Basis.from_euler(Vector3(_bag_ang.x, 0.0, _bag_ang.y))
-		bag.transform = Transform3D(R if bag_mode == "back" else R * Basis(Vector3.UP, PI * 0.5), anchor)
+		var RB := R if bag_mode == "back" else R * Basis(Vector3.UP, PI * 0.5)
+		var org := anchor
+		if bag_mode == "hand": org = anchor - RB * Vector3(0.0, 0.05, -BAG_D * 0.5)   # середина ручки — в кулаке, сумка висит отвесно под ней
+		var tgt := Transform3D(RB, org)
+		if _bag_blend > 0.0:
+			_bag_blend = maxf(0.0, _bag_blend - dt)
+			var k := smoothstep(0.0, 1.0, 1.0 - _bag_blend / 0.6)
+			tgt = _bag_from.interpolate_with(tgt, k)
+		bag.transform = tgt
 		if bag_mode == "back": _strap_body()
+		elif bag_mode == "side": _strap_side()
 		else: _strap_lay(bag.transform, skel)
+	## Ремень сумки на плече: от переднего верхнего угла по груди к правому плечу, через плечо — по спине к заднему углу
+	func _strap_side() -> void:
+		var bt := bag.transform
+		var pts := [bt * Vector3(-BAG_W * 0.5 - 0.003, -0.02, -BAG_D * 0.5),       # передний угол (ось ширины сумки смотрит назад)
+			_bone_pt("spine", Vector3(-0.19, 0.12, 0.05)),
+			_bone_pt("upperarm.R", Vector3(0.05, 0.02, 0.10)),
+			_bone_pt("upperarm.R", Vector3(0.045, 0.075, 0.0)),
+			_bone_pt("upperarm.R", Vector3(0.035, 0.03, -0.09)),
+			_bone_pt("spine", Vector3(-0.17, 0.14, -0.16)),
+			bt * Vector3(BAG_W * 0.5 + 0.003, -0.02, -BAG_D * 0.5)]
+		_strap_n = _body_normal
+		_strap_draw(pts, skel)
 	## Ремень на теле: правый верхний угол сумки → через правое плечо → по груди наискось → левый бок → левый угол сумки.
 	## Точки — на одежде (кости + отступ поверх ткани), лента идёт по ним (без проникновения в тело при наклонах и шагах)
 	func _strap_body() -> void:
 		var bt := bag.transform
-		var pts := [bt * Vector3(-BAG_W * 0.5 - 0.003, -0.02, -BAG_D * 0.5),
-			_bone_pt("spine", Vector3(-0.12, 0.2, -0.155)),
-			_bone_pt("upperarm.R", Vector3(0.035, 0.03, -0.085)),
-			_bone_pt("upperarm.R", Vector3(0.045, 0.075, 0.0)),
-			_bone_pt("upperarm.R", Vector3(0.06, 0.02, 0.10)),
-			_bone_pt("chest", Vector3(0.0, 0.02, 0.15)),
-			_bone_pt("spine", Vector3(0.12, 0.0, 0.135)),
-			_bone_pt("spine", Vector3(0.195, -0.02, 0.02)),
-			_bone_pt("spine", Vector3(0.18, 0.02, -0.12)),
+		var c0: Vector3 = bt * Vector3(-BAG_W * 0.5 - 0.003, -0.02, -BAG_D * 0.5); var sb := _bone_pt("upperarm.R", Vector3(0.03, 0.05, -0.11))
+		var pts := [c0, _on_back(c0.lerp(sb, 0.33)), _on_back(c0.lerp(sb, 0.66)), sb,
+			_bone_pt("upperarm.R", Vector3(0.045, 0.095, 0.0)),
+			_bone_pt("upperarm.R", Vector3(0.06, 0.03, 0.115)),
+			_bone_pt("chest", Vector3(0.0, 0.02, 0.17)),
+			_bone_pt("spine", Vector3(0.12, 0.0, 0.155)),
+			_bone_pt("spine", Vector3(0.215, -0.02, 0.02)),
+			_bone_pt("spine", Vector3(0.19, 0.02, -0.15)),
 			bt * Vector3(BAG_W * 0.5 + 0.003, -0.02, -BAG_D * 0.5)]
+		_strap_n = _body_normal
 		_strap_draw(pts, skel)
+	## Точка ремня на спине: не ближе поверхности куртки (оценка по кости груди — 17,5 см за её осью), лежит на ней
+	func _on_back(p: Vector3) -> Vector3:
+		var i: int = bi["chest"]; var o := skel.get_bone_global_pose(i).origin; var D := _delta(i)
+		var q := D.inverse() * (p - o)
+		q.z = minf(q.z, -0.172) if q.z > -0.2 else q.z
+		q.z = -0.172 if q.z > -0.172 else maxf(q.z, -0.185)                        # прижат к спине (не висит в воздухе)
+		return o + D * q
+	## Нормаль поверхности тела в точке (оси скелета): от оси корпуса наружу, у плеча — вверх
+	func _body_normal(p: Vector3) -> Vector3:
+		var c: Vector3 = skel.get_bone_global_pose(bi["chest"]).origin
+		var n := Vector3(p.x - c.x, 0.0, p.z - c.z)
+		var sh: Vector3 = skel.get_bone_global_pose(bi["upperarm.R"]).origin
+		var up := clampf(1.0 - (sh.y + 0.03 - p.y) / 0.1, 0.0, 1.0) * (1.0 - clampf((Vector2(p.x - sh.x, p.z - sh.z).length() - 0.06) / 0.06, 0.0, 1.0))
+		return (n.normalized() * (1.0 - up) + Vector3.UP * up).normalized()
 	## Ремень, сложенный поверх сумки (в руке, на сиденье): петля над ручкой
 	func _strap_lay(bt: Transform3D, par: Node3D) -> void:
-		var pts := [bt * Vector3(-BAG_W * 0.5 - 0.003, -0.02, -BAG_D * 0.5), bt * Vector3(-0.17, 0.03, -BAG_D * 0.5), bt * Vector3(-0.08, 0.05, -BAG_D * 0.5),
-			bt * Vector3(0.0, 0.055, -BAG_D * 0.5), bt * Vector3(0.08, 0.05, -BAG_D * 0.5), bt * Vector3(0.17, 0.03, -BAG_D * 0.5), bt * Vector3(BAG_W * 0.5 + 0.003, -0.02, -BAG_D * 0.5)]
+		var zf := -BAG_D - 0.02                                                     # ремень сложен на наружной стороне сумки (не через руку)
+		var pts := [bt * Vector3(-BAG_W * 0.5 - 0.003, -0.02, -BAG_D * 0.5), bt * Vector3(-BAG_W * 0.5 + 0.01, -0.03, zf), bt * Vector3(-0.15, -0.17, zf),
+			bt * Vector3(-0.05, -0.2, zf), bt * Vector3(0.05, -0.2, zf), bt * Vector3(0.15, -0.17, zf), bt * Vector3(BAG_W * 0.5 - 0.01, -0.03, zf), bt * Vector3(BAG_W * 0.5 + 0.003, -0.02, -BAG_D * 0.5)]
+		var face_n := (bt.basis * Vector3(0, 0, -1)).normalized()
+		_strap_n = func(_p: Vector3) -> Vector3: return face_n
 		_strap_draw(pts, par)
+	## Ремень лежит плашмя: толщина — по нормали поверхности (наружу от тела или от стенки сумки), ширина — поперёк
+	var _strap_n := Callable()
 	func _strap_draw(pts: Array, _par: Node3D) -> void:
 		for i in _bag_strap.size():
 			var seg: MeshInstance3D = _bag_strap[i]
 			if i + 1 >= pts.size(): seg.visible = false; continue
 			seg.visible = true
 			var a: Vector3 = pts[i]; var b: Vector3 = pts[i + 1]; var d := b - a; var L := maxf(d.length(), 0.001)
-			var y := d / L; var x := y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.FORWARD).normalized(); var z := x.cross(y)
+			var y := d / L
+			var n: Vector3 = _strap_n.call((a + b) * 0.5) if _strap_n.is_valid() else Vector3.FORWARD
+			n = (n - y * n.dot(y)); if n.length() < 0.05: n = y.cross(Vector3.UP).cross(y)
+			n = n.normalized()
+			var x := y.cross(n).normalized(); var z := x.cross(y)
 			seg.transform = Transform3D(Basis(x, y * L, z), (a + b) * 0.5)
 
 	# ---------- лестница по точкам опоры (правило трёх точек) ----------
