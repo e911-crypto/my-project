@@ -696,7 +696,7 @@ class Worker extends Node3D:
 		var skin_c: Color = p.get("skin", Color(0.8, 0.62, 0.5))
 		var has_lod := not model.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.has_meta("lod")).is_empty()
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-			if kind != "" and mi.skin != null and bi.has("neck") and bi.has("chest"): _smooth_collar(mi, skel.get_bone_global_rest(bi["neck"]).origin, fem, kind)
+			if kind != "" and mi.skin != null and bi.has("neck") and bi.has("chest"): _smooth_collar(mi, skel.get_bone_global_rest(bi["neck"]).origin, fem, kind, skel.get_bone_global_rest(bi["pelvis"]).origin.y)
 			mi.visibility_range_end = 45.0 if String(mi.name).begins_with("logo") else 420.0; mi.visibility_range_end_margin = 10.0   # дальность отрисовки фигуры и логотипа
 			if has_lod:                                                  # полное тело до 18 м, облегчённое — дальше
 				if mi.has_meta("lod"): mi.visibility_range_begin = 18.0; mi.visibility_range_begin_margin = 2.0
@@ -929,7 +929,7 @@ class Worker extends Node3D:
 	## горловины; спереди — молния. Веса: низ — грудь, верх — 40 % шеи (воротник следует за наклоном головы без изломов).
 	static var _collar_cache := {}
 	const COLLAR_H := 0.045
-	static func _smooth_collar(mi: MeshInstance3D, neck0: Vector3, fem := false, kind := "itr") -> void:
+	static func _smooth_collar(mi: MeshInstance3D, neck0: Vector3, fem := false, kind := "itr", pel_y := 1.0) -> void:
 		var key := mi.mesh.get_rid()
 		if _collar_cache.has(key):
 			var c: Array = _collar_cache[key]; mi.mesh = c[0]
@@ -975,6 +975,26 @@ class Worker extends Node3D:
 			var acc := 0.0
 			for j in range(-2, 3): acc += float(rad[(k + j + NS) % NS])
 			sm.append(acc / 5.0 + 0.006)                                   # низ стойки — чуть снаружи края горловины (закрывает его)
+		# 0) подол куртки поверх брюк: в сетке брюки местами выходили наружу сквозь жёлтый подол (рваная кромка на поясе).
+		# Наружная поверхность подола — по секторам (72) и высоте (5 мм); брюки в этой зоне утапливаются на 6 мм под неё
+		var hem := {}; var hem_c := {}; var hem_top := {}
+		for si in src.get_surface_count():
+			var m0 := src.surface_get_material(si)
+			if m0 == null or String(m0.resource_name) != "m_zone": continue
+			var vv: PackedVector3Array = src.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+			for v in vv:
+				if v.y > pel_y + 0.06 or v.y < pel_y - 0.25 or absf(v.x) > 0.215: continue    # только корпус (манжеты опущенных рук — мимо)
+				var yb := int(floor(v.y / 0.005))
+				if not hem_c.has(yb): hem_c[yb] = [INF, -INF]
+				hem_c[yb][0] = minf(hem_c[yb][0], v.z); hem_c[yb][1] = maxf(hem_c[yb][1], v.z)
+			for v in vv:
+				if v.y > pel_y + 0.06 or v.y < pel_y - 0.25 or absf(v.x) > 0.215: continue
+				var yb := int(floor(v.y / 0.005)); var cz := (float(hem_c[yb][0]) + float(hem_c[yb][1])) * 0.5
+				var d := Vector2(v.x, v.z - cz); var sec := int(floor((atan2(d.x, d.y) + PI) / TAU * 72.0)) % 72
+				var kk := Vector2i(sec, yb)
+				hem[kk] = maxf(float(hem.get(kk, 0.0)), d.length())
+				hem_top[sec] = maxf(float(hem_top.get(sec, -INF)), v.y)
+		var hem_n := 0
 		# 1) убрать старую стойку и рваный край горловины
 		var am := ArrayMesh.new()
 		for si in src.get_surface_count():
@@ -991,9 +1011,23 @@ class Worker extends Node3D:
 						if dc.length() < rs + 0.008: continue                    # только кромка горловины и старая стойка (плечи остаются)
 					out.append(ii[t]); out.append(ii[t + 1]); out.append(ii[t + 2])
 				arr[Mesh.ARRAY_INDEX] = out
+			if mnm == "m_main" and not hem.is_empty():
+				var vv2: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				for i in vv2.size():
+					var v := vv2[i]; var yb := int(floor(v.y / 0.005))
+					if not hem_c.has(yb): continue
+					var cz := (float(hem_c[yb][0]) + float(hem_c[yb][1])) * 0.5
+					var d := Vector2(v.x, v.z - cz); var sec := int(floor((atan2(d.x, d.y) + PI) / TAU * 72.0)) % 72
+					var ro: float = hem.get(Vector2i(sec, yb), 0.0)
+					if v.y > float(hem_top.get(sec, -INF)) - 0.006: continue                # выше подола — сама куртка (не трогать)
+					if ro <= 0.0 or d.length() <= ro - 0.006 or d.length() > ro + 0.02 or absf(v.x) > 0.215: continue   # только брюки у подола (не рукава)
+					var nd := d.normalized() * (ro - 0.006)
+					vv2[i] = Vector3(nd.x, v.y, cz + nd.y); hem_n += 1
+				arr[Mesh.ARRAY_VERTEX] = vv2
 			var bsa: Array = src.surface_get_blend_shape_arrays(si) if src.get_blend_shape_count() > 0 else []
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, bsa)
 			am.surface_set_material(si, m0)
+		if G.world != null and G.world.args.has("neckdbg"): print("HEM утоплено вершин брюк: ", hem_n)
 		# 2) новая стойка: наружная и внутренняя стенки, скруглённая кромка, нижний подгиб
 		var seg := 72
 		var prof := [[-0.02, 0.0, 1.0], [0.0, 0.0, 1.0], [0.015, 0.0, 1.0], [COLLAR_H - 0.006, -0.004, 1.0], [COLLAR_H - 0.0015, -0.0045, 1.0], [COLLAR_H, -0.0065, 0.0],
