@@ -1,7 +1,7 @@
 """Облегающая спортивная одежда Нияры: топ и легинсы строятся прямо по поверхности тела модели (оболочка в 2–3 мм от кожи),
 поэтому повторяют фигуру и не могут пересечь тело; кроссовки — готовые MakeHuman (shoes05, CC0) через манекен.
 Тело под одеждой скрывается; зазоры проверяются числом. python cloth_sport.py -- model.blend mh_on_model.npy out.blend"""
-import bpy, bmesh, sys, os, glob, numpy as np
+import bpy, bmesh, sys, os, glob, json, numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image
@@ -46,6 +46,16 @@ cn_ = (float(_r[2]) - (zf_ + an_ * (float(_r[1]) - yf_))) / 0.075 ** 2
 F_neck = zf_ + an_ * (co[:, 1] - yf_) + cn_ * np.minimum(co[:, 0] ** 2, 0.10 ** 2) - co[:, 2]
 F_top = np.minimum(np.minimum(co[:, 2] - z_hem, np.where(w_arm > 0.3, (0.55 - tt) * ulen, 1.0)), F_neck)
 print("вырез горловины: спереди %.0f мм ниже основания шеи, сзади %.0f мм выше, на трапеции — в 75 мм от оси" % ((z_nb - zf_) * 1e3, (zb_ - z_nb) * 1e3))
+UNDER = bool(os.environ.get("UNDER"))                       # комплект белья (непрозрачная ткань): бюстгальтер-топ до линии под грудью и трусы
+if UNDER:
+    _mc = skin & (np.abs(co[:, 0]) < 0.012) & (co[:, 2] < float(J["spine_tail"][2])) & (co[:, 2] > float(J["thigh.L_tail"][2])); _mc2 = skin & (np.abs(co[:, 0]) < 0.02) & (co[:, 2] < float(J["thigh.L_head"][2])) & (co[:, 2] > float(J["thigh.L_head"][2]) - 0.25) & (w_leg < 0.55); zc_ = float(co[_mc2][:, 2].min()) if _mc2.sum() else float(J["thigh.L_head"][2]) - 0.14; print("уровень паха: %.0f мм ниже тазобедренного сустава" % ((float(J["thigh.L_head"][2]) - zc_) * 1e3)); yc2_ = float(J["spine_tail"][1])
+    _t = (mat_of == 4) & (w_arm < 0.2) & (co[:, 2] > zc_ + 0.22) & (co[:, 2] < z_nb - 0.04); zb2_ = float(co[_t][np.argmin(co[_t][:, 1]), 2]); z_ub = zb2_ - 0.085
+    back_ = 1 / (1 + np.exp(-(co[:, 1] - yc2_) / 0.02)); slope_ = 0.80 * (1 - back_) + 0.38 * back_
+    F_open = co[:, 2] - (zc_ - 0.03 + slope_ * np.maximum(np.abs(co[:, 0]) - 0.035, 0.0)); z_bt = z_waist - 0.035
+    sel_leg = skin & (co[:, 2] > zc_ - 0.10) & (co[:, 2] < z_bt + 0.05) & (w_arm < 0.3); F_leg = np.minimum(z_bt - co[:, 2], F_open)
+    sel_top = skin & (co[:, 2] > z_ub - 0.05) & (co[:, 2] < z_nb + 0.06) & (w_fore < 0.2) & ((w_arm < 0.3) | (tt < 0.5))
+    F_top = np.minimum(np.minimum(co[:, 2] - z_ub, np.where(w_arm > 0.3, (0.04 - tt) * ulen, 1.0)), F_neck - 0.03); z_hem = z_ub; z_ltop = z_bt
+    print("бельё: низ топа на %.0f мм ниже линии груди, верх трусов на %.0f мм ниже пояса" % ((zb2_ - z_ub) * 1e3, 75))
 _dg = bpy.context.evaluated_depsgraph_get(); _m = o.evaluated_get(_dg).to_mesh(); _m.calc_loop_triangles()
 _bb = BVHTree.FromPolygons([v.co[:] for v in _m.vertices], [t.vertices[:] for t in _m.loop_triangles])
 _bbc = BVHTree.FromPolygons(co.tolist(), [p.vertices[:] for p in me.polygons])          # исходная (несглаженная) сетка тела: вещи строятся от неё и сглаживаются вместе с телом
@@ -121,14 +131,18 @@ def fabric(name, col, rough, band=None):
         mx = nt.nodes.new("ShaderNodeMixRGB"); mx.inputs[1].default_value = lin(col); mx.inputs[2].default_value = lin(band[1]); nt.links.new(mr.outputs[0], mx.inputs[0]); nt.links.new(mx.outputs[0], b.inputs["Base Color"])
     # мелкая фактура трикотажа
     nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 900; bp = nt.nodes.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.06; nt.links.new(nz.outputs[0], bp.inputs["Height"]); nt.links.new(bp.outputs[0], b.inputs["Normal"])
+    if os.environ.get("MESHTEX"):                              # рисунок мелкой сетки (ячейка ~2,5 мм), ткань непрозрачная
+        ck = nt.nodes.new("ShaderNodeTexChecker"); ck.inputs["Scale"].default_value = 260.0; ck.inputs["Color1"].default_value = lin(col); ck.inputs["Color2"].default_value = lin(tuple(int(c_ * 0.90) for c_ in col))
+        tc = nt.nodes.new("ShaderNodeTexCoord"); nt.links.new(tc.outputs["Object"], ck.inputs["Vector"]); nt.links.new(ck.outputs["Color"], b.inputs["Base Color"])
+        bp2 = nt.nodes.new("ShaderNodeBump"); bp2.inputs["Strength"].default_value = 0.2; bp2.inputs["Distance"].default_value = 0.0006; nt.links.new(ck.outputs["Fac"], bp2.inputs["Height"]); nt.links.new(bp2.outputs[0], b.inputs["Normal"])
     return m
-leg, leg_v = shell("leggings", sel_leg, 0.0025, fabric("ny_leggings", (34, 36, 44), 0.55), F_leg)
-top, top_v = shell("top", sel_top, 0.0030, fabric("ny_sport_top", (176, 66, 92), 0.6), F_top)
+leg, leg_v = shell("leggings", sel_leg, 0.0025, fabric("ny_leggings", tuple(json.loads(os.environ.get("LEGCOL", "[34, 36, 44]"))), 0.55), F_leg)
+top, top_v = shell("top", sel_top, 0.0030, fabric("ny_sport_top", tuple(json.loads(os.environ.get("TOPCOL", "[176, 66, 92]"))), 0.6), F_top)
 # топ поверх пояса легинсов: в зоне перекрытия топ на 3 мм дальше
 smz = lambda x, a_, b_: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a_) / (b_ - a_), 0, 1))
 off_leg = lambda P: 0.0025 - 0.0013 * smz(P[:, 2], z_hem - 0.02, z_hem)                    # под топом легинсы ближе к телу
 off_top = lambda P: 0.0030 + 0.0020 * (1 - smz(P[:, 2], z_hem + 0.02, z_hem + 0.05))          # низ топа — поверх пояса легинсов
-tidy(leg, off_leg, lambda P: smz(P[:, 2], z_crotch + 0.015, z_crotch + 0.06) * (1 - smz(P[:, 2], z_hem - 0.05, z_hem - 0.015)), 50)
+tidy(leg, off_leg, lambda P: smz(P[:, 2], z_crotch + 0.015, z_crotch + 0.06) * (1 - smz(P[:, 2], z_hem - 0.05, z_hem - 0.015)), int(os.environ.get("LEGFILL", 50)))
 kd_ = __import__("mathutils").kdtree.KDTree(n)
 for i_, c_ in enumerate(co): kd_.insert(c_, i_)
 kd_.balance()
@@ -180,13 +194,16 @@ sm_.materials.append(mt); sb = sn.modifiers.new("sub", "SUBSURF"); sb.levels = 1
 # подошвы на уровень пола: печатается высота подошвы
 sole = float(min(v.co.z for v in sm_.vertices)); ground = float(co[:, 2].min()); print("кроссовки: низ подошвы на %.1f мм ниже стопы" % ((ground - sole) * 1e3))
 # ---------------- скрытие тела под одеждой (кольцо у края остаётся), стопы — в кроссовках
-hid = np.zeros(n, bool); hid[leg_v] = True; hid[top_v] = True; hid |= skin & (co[:, 2] < z_ank + 0.01)
+BARE = bool(os.environ.get("BAREFOOT"))
+if BARE: bpy.data.objects.remove(bpy.data.objects["sneakers"])          # босиком: обувь не надевается, стопы видны
+hid = np.zeros(n, bool); hid[leg_v] = True; hid[top_v] = True
+if not BARE: hid |= skin & (co[:, 2] < z_ank + 0.01)
 vis = ~hid
 grow = vis.copy()
 for e in me.edges:
     i, j = e.vertices
     if vis[i] or vis[j]: grow[i] = grow[j] = True
-grow[skin & (co[:, 2] < z_ank + 0.01)] = False                   # стопа скрыта целиком
+if not BARE: grow[skin & (co[:, 2] < z_ank + 0.01)] = False                   # стопа скрыта целиком
 vg = o.vertex_groups.get("show") or o.vertex_groups.new(name="show"); vg.remove(list(range(n))); vg.add([int(i) for i in np.nonzero(grow)[0]], 1.0, 'REPLACE')
 mk = o.modifiers.new("hide_under_clothes", 'MASK'); mk.vertex_group = "show"; o.modifiers.move(len(o.modifiers) - 1, 0)
 print("скрыто под одеждой: %d вершин тела из %d" % (int((~grow).sum()), n))
@@ -197,7 +214,7 @@ def layer(ob):
 o.modifiers["hide_under_clothes"].show_viewport = False; dg = bpy.context.evaluated_depsgraph_get(); Vb, Tb, Nb = layer(o); bfull = BVHTree.FromPolygons(Vb.tolist(), Tb.tolist())
 o.modifiers["hide_under_clothes"].show_viewport = True; dg = bpy.context.evaluated_depsgraph_get(); Vv, Tv, Nv = layer(o)
 bvis = BVHTree.FromPolygons(Vv.tolist(), Tv.tolist()); tot_bad = 0
-for nm in ("leggings", "top", "sneakers"):
+for nm in (("leggings", "top") if BARE else ("leggings", "top", "sneakers")):
     Vg, Tg, Ng = layer(bpy.data.objects[nm]); under = 0; dmin = 1e9
     for p in Vg[::3]:                                        # под ВИДИМОЙ кожей (скрытое под одеждой тело не отображается)
         r_ = bvis.find_nearest(Vector(p), 0.01)
