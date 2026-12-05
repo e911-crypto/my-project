@@ -14,7 +14,7 @@ import body_mh as BM
 
 OUT = os.path.join(HERE, "../../game/assets/hair")
 NAMES = ["short01", "short02", "short03", "short04"]
-NAMES_F = ["long01", "bob02"]                 # женские: длинные (Лиза), удлинённое каре (Сабина)
+NAMES_F = ["long01", "bob02"]                 # женские: длинные, удлинённое каре
 
 def mh_coords(fem=False):
     """Вершины базовой сетки MakeHuman с морфом пола (в единицах MakeHuman) и перевод в метры игры."""

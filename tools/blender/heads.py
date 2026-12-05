@@ -25,8 +25,6 @@ PEOPLE = {
     "opperman":    {"name": "Опперман В.В.",    "hair": "receding",     "hc": (0.34, 0.27, 0.2),  "cloth": (0.07, 0.09, 0.2),  "cheek": 0.3, "neck": 1.0, "shirt": True},
     "rasskazov":   {"name": "Рассказов И.И.",   "hair": "side_combed",  "hc": (0.3, 0.24, 0.17),  "cloth": (0.95, 0.4, 0.05),  "cheek": 0.5, "neck": 1.05},
     "vokhtomin":   {"name": "Вохтомин А.П.",    "hair": "buzz",         "hc": (0.2, 0.15, 0.11),  "cloth": (0.05, 0.05, 0.06), "cheek": 0.6, "neck": 1.12, "w": 1.04},
-    "zhakhina":    {"name": "Жахина С.Ж.",      "hair": "bob",          "hc": (0.19, 0.12, 0.085), "cloth": (0.32, 0.14, 0.18), "cheek": 0.8, "neck": 0.92, "w": 1.08},
-    "ivanova":     {"name": "Иванова Е.В.",     "hair": "long_wavy",    "hc": (0.7, 0.6, 0.44),   "cloth": (0.05, 0.05, 0.06), "cheek": 0.6, "neck": 0.92},
     "dosbergenov": {"name": "Досбергенов Н.Т.", "hair": "crew",         "hc": (0.04, 0.04, 0.05), "cloth": (0.14, 0.24, 0.27), "cheek": 0.1, "neck": 0.95, "fur": True},
     "chepeleva":   {"name": "Чепелева Т.",      "hair": "long_wavy",    "hc": (0.2, 0.12, 0.08),  "cloth": (0.1, 0.1, 0.13),   "cheek": 0.2, "neck": 0.9},
 }

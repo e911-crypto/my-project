@@ -244,8 +244,8 @@ func _ready() -> void:
 	if args.has("lineup"):   # отладка: ряд сотрудников для осмотра фигур (--lineup=x,z)
 		var lp: PackedStringArray = str(args.lineup).split(",")
 		var lx := float(lp[0]); var lz := float(lp[1]); var li := 0
-		var want := ["Еркабаев", "Опперман", "Рассказов", "Вохтомин", "Досбергенов", "Колодин", "Томчук", "Петров", "Казаев", "Романько", "Жахина", "Иванова"]
-		if args.has("lineupnames"): want = str(args.lineupnames).split(",")   # --lineupnames=Еркабаев,Жахина — только эти сотрудники
+		var want := ["Еркабаев", "Опперман", "Рассказов", "Вохтомин", "Досбергенов", "Колодин", "Томчук", "Петров", "Казаев", "Романько", "Соколова", "Орлова"]
+		if args.has("lineupnames"): want = str(args.lineupnames).split(",")   # --lineupnames=Еркабаев,Соколова — только эти сотрудники
 		var lineup_ws: Array = []; _lineup = lineup_ws
 		for nm in want:
 			for pp in G.staff.people:

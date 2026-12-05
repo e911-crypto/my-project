@@ -447,7 +447,7 @@ class Worker extends Node3D:
 	var _p_prev := Vector3.ZERO; var _v_prev := Vector3.ZERO
 	var _cl_off := Vector3.ZERO; var _cl_vel := Vector3.ZERO
 	var _hr_prev := Vector3.ZERO; var _hr_vprev := Vector3.ZERO; var _hr_off := Vector3.ZERO; var _hr_vel := Vector3.ZERO; var _hr_acc := Vector3.ZERO
-	var _hair_len := 0.24          # длина прядей причёски, м (длинные волосы Лизы — 0,84): мягче пружина, больше размах
+	var _hair_len := 0.24          # длина прядей причёски, м (длинные волосы ниже плеч — 0,84): мягче пружина, больше размах
 	var soft: Array = []
 	## Параметры мягких тканей по биомеханике ходьбы в плотной одежде: у женщин ткани легче и подвижнее — ниже частота,
 	## мягче затухание, больше смещение (грудь до 2 см, ягодицы до 1,8 см); у мужчин — до 0,8 см, жёстче.
@@ -815,7 +815,7 @@ class Worker extends Node3D:
 			if G.world != null and G.world.args.has("neckdbg"): print("NECK ", p.get("name"), " yc=", yc_n)
 			# опытный вид лица (--facehd: маска кожи, новые глаза, ресницы, тёмные зубы, фото без сжатия) — по умолчанию выключен:
 			# лица — как до правок 1 декабря (по просьбе заказчика)
-			var face_hd: bool = (G.world != null and G.world.args.has("facehd")) or Staff.head_id(p) in FACE_HD_ON   # Лиза — улучшенный вид лица (сходство с фото)
+			var face_hd: bool = (G.world != null and G.world.args.has("facehd")) or Staff.head_id(p) in FACE_HD_ON   # улучшенный вид лица для выбранных голов
 			var finfo := _face_info(Staff.head_id(p)) if face_hd else {}
 			if Staff.head_id(p) in LASH_ON:
 				finfo["philtrum"] = true
@@ -930,7 +930,7 @@ class Worker extends Node3D:
 							fm2.emission_enabled = true; fm2.emission_texture = fm2.albedo_texture; fm2.emission = Color(1.0, 0.9, 0.85); fm2.emission_energy_multiplier = 0.09
 							fm2.subsurf_scatter_enabled = true; fm2.subsurf_scatter_strength = 0.45; fm2.subsurf_scatter_skin_mode = true
 							fmi.set_surface_override_material(si, fm2)
-			if not (Staff.head_id(p) in ["zhakhina"]): _trim_skull_eyes(hd, str(p.get("outfit", "")) == "")   # у Лизы — тоже (череп перед глазами давал полупрозрачный клин)   # лица Сабины и Лизы — без изменений (по просьбе заказчика)
+			_trim_skull_eyes(hd, str(p.get("outfit", "")) == "")
 			if not fem: call_deferred("_hair_natural")                       # настоящая стрижка из прядей (и под каской — видна ниже ободка)
 			else: call_deferred("_hair_female")                              # причёска из прядей MakeHuman вместо волос модели головы
 			var eye_pt := Vector3(0, 1.74, 0)                                      # линия зрачков 1,74 м
@@ -997,10 +997,10 @@ class Worker extends Node3D:
 				am.surface_set_material(si, src.surface_get_material(si))
 			_skull_eye_cache[key] = am; mi.mesh = am
 	## Ресницы (объёмные, три слоя) и пышные волосы — по просьбе заказчика; правка впадины над губой — у тех же лиц
-	const LASH_ON := ["ivanova"]
-	const FACE_HD_ON := ["ivanova"]
+	const LASH_ON: Array[String] = []
+	const FACE_HD_ON: Array[String] = []
 	const EYE_REAL_SH := preload("res://shaders/eye_real.gdshader")
-	const HAIR_VOLUME := {"ivanova": 1.07}
+	const HAIR_VOLUME := {}
 	## Над верхней губой у 3D-лица впадина на 1,2 см глубже подносовой точки: от верхнего солнца в ней тёмная тень («усы»).
 	## Губной желобок выдвигается вперёд (до 6 мм в середине, плавно к краям) — вместе с формами моргания и рта.
 	static var _philtrum_cache := {}
@@ -1154,7 +1154,7 @@ class Worker extends Node3D:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		face.get_parent().add_child(mi); mi.transform = face.transform
 	## Каска выше на голове (брови видны целиком): вершины поверхностей каски сдвигаются вверх (они на кости головы)
-	const HELMET_UP := {"ivanova": 0.01}
+	const HELMET_UP := {}
 	static var _helmet_cache := {}
 	static func _raise_helmet(mi: MeshInstance3D, dy: float) -> void:
 		var src: Mesh = mi.mesh
@@ -3037,7 +3037,7 @@ class Worker extends Node3D:
 		var nm: String = HAIR_F_BY_STYLE.get(str(person.get("hair_style", "")), "")
 		if nm == "" or not ResourceLoader.exists("res://assets/hair/%s.glb" % nm): return
 		_hair_len = 0.84 if nm.begins_with("long") else 0.24
-		if Staff.head_id(person) in LASH_ON: _hair_len = 1.0                       # Лиза: длинные, ниже плеч, как на фото
+		if Staff.head_id(person) in LASH_ON: _hair_len = 1.0                       # длинные волосы ниже плеч
 		var hc: Node3D = (load("res://assets/hair/%s.glb" % nm) as PackedScene).instantiate()
 		var hw := 0.0; var top := 0.0; var back := 0.0
 		for mi in head_node.find_children("skull*", "MeshInstance3D", true, false):

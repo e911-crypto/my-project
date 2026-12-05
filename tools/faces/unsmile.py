@@ -6,7 +6,7 @@ import sys
 S = sys.argv[1] if len(sys.argv) > 1 else "."
 lm = json.load(open(S + '/faces/lm.json')); out = S + '/faces/neutral3'; os.makedirs(out, exist_ok=True)
 LIPS = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146]
-REAL_OK = {'ivanova', 'zhakhina'}
+REAL_OK = set()
 def P(fn):
     d = lm[fn]; return np.array([[p[0] * d['w'], p[1] * d['h']] for p in d['lm']], np.float32)
 DON = {'m': 'npc_m21.jpg', 'f': 'npc_f07.jpg'}

@@ -1,0 +1,2 @@
+source /tmp/claude-0/-home-user-my-project/83ff0ee6-57b6-59a3-9e42-da0c7213531e/scratchpad/shotlib.sh; shot /tmp/claude-0/-home-user-my-project/83ff0ee6-57b6-59a3-9e42-da0c7213531e/scratchpad/int cant_hall --nolabels --hour=12.3 --sim=2 --speed=1 --canteenfill=14 --camxyz=218.7,g2.6,162.8,229,g1.3,168.5
+source /tmp/claude-0/-home-user-my-project/83ff0ee6-57b6-59a3-9e42-da0c7213531e/scratchpad/shotlib.sh; echo "C2"

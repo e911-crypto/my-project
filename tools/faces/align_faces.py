@@ -11,8 +11,6 @@ P = {
     "opperman":    ["2bfc2c48-image.jpg", (465, 540), (700, 540)],
     "rasskazov":   ["2022e6e5-image.jpg", (565, 816), (887, 816)],
     "vokhtomin":   ["60bede0b-image.jpg", (112, 165), (184, 165)],
-    "zhakhina":    ["15472c36-image.jpg", (779, 896), (1150, 943)],
-    "ivanova":     ["8769c022-image.png", (445, 600), (580, 632)],
     "dosbergenov": ["08a76e84-image.png", (310, 815), (520, 815)],
     "chepeleva":   ["513d9965-image.jpg", (496, 380), (663, 374)],
 }
@@ -22,8 +20,6 @@ F = {
     "opperman":    {"a": 252, "top": 190, "chin": 850, "dx": 0,   "gain": 1.0},
     "rasskazov":   {"a": 250, "top": 185, "chin": 915, "dx": 5,   "gain": 1.05},
     "vokhtomin":   {"a": 268, "top": 150, "chin": 895, "dx": 0,   "gain": 1.0},
-    "zhakhina":    {"a": 238, "top": 215, "chin": 800, "dx": 10,  "gain": 1.38},   # на фото слабое освещение — кожа светлее
-    "ivanova":     {"a": 205, "top": 200, "chin": 800, "dx": -5,  "gain": 1.0},
     "dosbergenov": {"a": 240, "top": 250, "chin": 825, "dx": 0,   "gain": 1.0},
     "chepeleva":   {"a": 200, "top": 195, "chin": 800, "dx": -18, "gain": 1.0},
 }

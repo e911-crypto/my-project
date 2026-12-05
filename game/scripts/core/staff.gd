@@ -44,10 +44,10 @@ var rng := RandomNumberGenerator.new()
 func _init() -> void:
 	rng.seed = 2026
 	# ключевые постоянные персонажи
-	_add("Жахина Сабина Жахсылыковна", "Горный диспетчер", "А", {"look": "Молодая девушка, шатенка, удлинённое каре до плеч с прямым пробором, кончики светлее; слегка полноватая (не толстая); бордовый вязаный свитер", "female": true, "hair": Color(0.2, 0.13, 0.09), "build": 1.0, "legs": 1.0}, "dispatch")
-	people.back().merge({"hair_style": "bob_long", "skin": Color(0.84, 0.68, 0.56), "casual": Color(0.35, 0.16, 0.2)}, true)
-	_add("Иванова Елизавета Викторовна", "Горный диспетчер", "Б", {"look": "Молодая девушка, пепельная блондинка, длинные волосы ниже плеч (прямые или слегка волнистые), светлая кожа, полноватая фигура; чёрная кофта, тёмно-синие рабочие брюки с жёлтой полосой", "female": true, "hair": Color(0.60, 0.54, 0.44), "build": 1.0}, "dispatch")
-	people.back().merge({"hair_style": "long_wavy", "skin": Color(0.9, 0.75, 0.66), "casual": Color(0.05, 0.05, 0.06), "pants": Color(0.08, 0.1, 0.22)}, true)
+	_add("Соколова Алиса Андреевна", "Горный диспетчер", "А", {"look": "Молодая женщина, тёмно-русые волосы до плеч, среднего телосложения; серый свитер", "female": true, "hair": Color(0.24, 0.17, 0.12), "build": 1.0}, "dispatch")
+	people.back().merge({"hair_style": "bob_long", "skin": Color(0.86, 0.71, 0.60), "casual": Color(0.38, 0.39, 0.42)}, true)
+	_add("Орлова Виктория Сергеевна", "Горный диспетчер", "Б", {"look": "Молодая женщина, каштановое каре до плеч, среднего телосложения; тёмно-зелёная кофта", "female": true, "hair": Color(0.33, 0.20, 0.12), "build": 1.0}, "dispatch")
+	people.back().merge({"hair_style": "bob_long", "skin": Color(0.88, 0.73, 0.63), "casual": Color(0.10, 0.22, 0.17)}, true)
 	_add("Булбул", "Заведующая столовой", "day", {"look": "Женщина азиатской внешности, полного телосложения, бейдж «Булбул»", "female": true}, "canteen")
 	# бригада поваров — молодые девушки (по 3 в каждой бригаде)
 	for c in COOKS: _add(c[0], "Повар", c[1], {"look": c[2], "female": true, "hair": c[3]}, "canteen"); people.back().merge(c[4], true)
@@ -132,7 +132,7 @@ static func uniform_kind(p: Dictionary) -> String:
 
 ## Идентификатор модели головы по фотографии (game/assets/heads/<id>.glb); пусто — у человека простая голова-шар
 const HEADS := {"Еркабаев": "erkabaev", "Опперман": "opperman", "Рассказов": "rasskazov", "Вохтомин": "vokhtomin",
-	"Жахина": "zhakhina", "Иванова": "ivanova", "Досбергенов": "dosbergenov", "Чепелева": "chepeleva",
+	"Досбергенов": "dosbergenov", "Чепелева": "chepeleva",
 	"Колодин": "kolodin", "Томчук": "tomchuk", "Петров": "petrov", "Казаев": "kazaev", "Романько": "romanko"}
 ## Лица остальных сотрудников — сгенерированные (несуществующие люди): npc_m01…npc_mNN, npc_f01…npc_fNN (tools/blender/heads_game.py --allnpc)
 const NPC_HEADS := {"Рахимов": "npc_m01", "Куандыков": "npc_m02", "Ихласов": "npc_m03",
@@ -163,8 +163,8 @@ func assign_heads() -> void:
 		else: im += 1
 		p["head"] = id; used[id] = true
 
-## Масштаб головы (вместе с каской): по просьбе заказчика у Еркабаева и Жахиной голова крупнее
-const HEAD_SCALE := {"Еркабаев": 1.32, "Жахина": 1.26, "Иванова Елизавета": 1.24}
+## Масштаб головы (вместе с каской): по просьбе заказчика у Еркабаева голова крупнее
+const HEAD_SCALE := {"Еркабаев": 1.32}
 ## Кто сейчас говорит: короткое имя → момент времени (мс), до которого у фигуры двигается рот (ставится при появлении реплики в журнале)
 static var talk_until := {}
 ## Часы реплик (мс игрового времени): идут вместе с миром — при ускорении игры рот и жесты ускоряются тоже,
@@ -173,7 +173,7 @@ static var clock_ms := 0.0
 static func now_ms() -> int: return int(clock_ms)
 static func say(who: String, text: String) -> void:
 	talk_until[who] = now_ms() + int(clampf(1200.0 + 70.0 * text.length(), 1500.0, 6000.0))
-const HEAD_DROP := {"Еркабаев": 0.0, "Жахина": 0.0}   # на сколько метров ещё опущена голова сверх общего NECK_DROP (шея короче)
+const HEAD_DROP := {"Еркабаев": 0.0}   # на сколько метров ещё опущена голова сверх общего NECK_DROP (шея короче)
 static func head_drop(p: Dictionary) -> float:
 	var nm: String = str(p.get("name", ""))
 	for k in HEAD_DROP: if nm.begins_with(k): return float(HEAD_DROP[k])
@@ -185,7 +185,7 @@ static func head_k(p: Dictionary) -> float:
 
 ## Рост сотрудников, см (по данным заказчика); остальным — детерминированно 168–184 см по имени
 const HEIGHTS := {"Еркабаев": 173, "Опперман": 180, "Досбергенов": 173, "Петров": 172, "Томчук": 177, "Колодин": 185, "Казаев": 177,
-	"Романько": 200, "Рассказов": 177, "Вохтомин": 175, "Жахина": 170, "Иванова": 170, "Сиротина": 175}
+	"Романько": 200, "Рассказов": 177, "Вохтомин": 175, "Соколова": 168, "Орлова": 171, "Сиротина": 175}
 static func height_cm(p: Dictionary) -> int:
 	var nm: String = str(p.get("name", ""))
 	for k in HEIGHTS: if nm.begins_with(k): return HEIGHTS[k]

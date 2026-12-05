@@ -206,7 +206,7 @@ def animate_face(o, F, EP):
         kj.data[v.index].co = jaw_move(p, wj[v.index]) if wj[v.index] > 0.001 else p
     o.vertex_groups.clear()
 
-LASH_K = {"zhakhina": 0.8, "ivanova": 1.0}      # длина ресниц по фото: у Сабины естественные, у Лизы — выразительные
+LASH_K = {}      # длина ресниц для отдельных голов (по умолчанию 1.0)
 
 def lash_texture():
     """Текстура ресниц (общая, процедурная): отдельные тёмные волоски от кромки века (низ) к кончикам (верх),
@@ -413,8 +413,6 @@ GENERIC = {   # вариант: (пол, причёска, веса смешен
     "generic_m2": (False, "buzz",  {"rasskazov": 0.25, "vokhtomin": 0.25, "romanko": 0.25, "kazaev": 0.25}),
     "generic_m3": (False, "crew",  {"dosbergenov": 0.3, "erkabaev": 0.25, "kazaev": 0.25, "petrov": 0.2}),
     "generic_m4": (False, "short_fringe", {"kolodin": 0.3, "romanko": 0.2, "opperman": 0.25, "vokhtomin": 0.25}),
-    "generic_f1": (True, "bob",       {"zhakhina": 0.34, "ivanova": 0.33, "chepeleva": 0.33}),
-    "generic_f2": (True, "long_wavy", {"ivanova": 0.4, "chepeleva": 0.4, "zhakhina": 0.2}),
 }
 BROWS = ([70, 63, 105, 66, 107, 55, 65, 52, 53, 46], [300, 293, 334, 296, 336, 285, 295, 282, 283, 276])
 LIPS_OUT = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185]
