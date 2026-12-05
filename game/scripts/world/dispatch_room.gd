@@ -86,8 +86,8 @@ func _seat_liza(p: Dictionary) -> void:
 		if pose == "radio":
 			var rd := LizaProps.radio(); rd.transform = LizaRig.RADIO_IN_HAND; r.hold("radio", rd)
 		elif pose == "sign":
-			r.hold("pen", LizaProps.pen())
-			var sh := LizaProps.sheet(); r.add_child(sh); sh.position = Vector3(-0.02, r.desk_y + 0.001, r.desk_z + 0.19); sh.rotation.y = deg_to_rad(12)
+			var pn := LizaProps.pen(); pn.transform = LizaRig.pen_in_hand(); r.hold("pen", pn)
+			var sh := LizaProps.sheet(); r.add_child(sh); sh.rotation.y = deg_to_rad(-8); sh.position = r.sign_tip() - Vector3(0, 0.0005, 0) - sh.basis * LizaProps.SIGN_AT
 		people.append(r); return
 	if ResourceLoader.exists(LIZA_CHAIR):
 		var ch: Node3D = (load(LIZA_CHAIR) as PackedScene).instantiate(); add_child(ch); ch.global_position = at; ch.rotation.y = PI

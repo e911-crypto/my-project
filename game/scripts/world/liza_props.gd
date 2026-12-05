@@ -69,7 +69,9 @@ static func pen() -> Node3D:
 	var n := Node3D.new(); n.add_child(mi)
 	return n
 
-## Лист А4 с заявлением (текст печатный, подпись — от руки, не дописана). Лежит в плоскости xz, верх листа — по −z.
+## Лист А4 с заявлением (текст печатный, подпись — от руки, не дописана). Лежит в плоскости xz; читающий сидит со стороны −z
+## (верх листа — по +z, строка идёт от +x к −x). SIGN_AT — конец недописанной подписи в осях листа.
+const SIGN_AT := Vector3(-0.0229, 0.0, -0.0465)
 static func sheet(date_text := "5 декабря 2026 г.", signed := 0.55) -> Node3D:
 	var n := Node3D.new()
 	var vp := SubViewport.new(); vp.size = Vector2i(1050, 1485); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; vp.transparent_bg = false; vp.disable_3d = true; n.add_child(vp)
@@ -95,5 +97,5 @@ static func sheet(date_text := "5 декабря 2026 г.", signed := 0.55) -> N
 	sig.points = pts; vp.add_child(sig)
 	var mi := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(0.210, 0.297); mi.mesh = q
 	var m := StandardMaterial3D.new(); m.albedo_texture = vp.get_texture(); m.roughness = 0.85; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(mi)
+	mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.rotation.y = PI; n.add_child(mi)
 	return n

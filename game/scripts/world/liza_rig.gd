@@ -127,10 +127,16 @@ static func ease_io(x: float) -> float: x = clampf(x, 0.0, 1.0); return x * x * 
 static func ease_in(x: float) -> float: x = clampf(x, 0.0, 1.0); return x * x
 static func ease_out(x: float) -> float: x = clampf(x, 0.0, 1.0); return 1.0 - (1.0 - x) * (1.0 - x)
 
-# --- прыжок на месте: присед с замахом рук — толчок — полёт (по баллистике) — приземление с амортизацией — выпрямление
+# --- прыжок на месте: присед с замахом рук — толчок — полёт (по баллистике) — приземление с амортизацией — выпрямление.
+## Таз в опоре движется по законам постоянной силы: в толчке разгоняется от нуля до скорости отрыва g·T/2, после касания
+## тормозится от скорости падения до нуля — без скачков скорости на отрыве и на касании. Поза ног подбирается под эту высоту
+## (таблица «доля перехода — высота таза»). Касание — носками, пятки опускаются по мере сгибания; корпус, голова и руки идут
+## с запаздыванием и отвечают на удар затухающим кивком, после выпрямления — короткая осадка.
 const JUMP_LEN := 2.7
-const J_T := [0.30, 0.72, 0.90, 1.15, 1.33, 1.63, 2.25]      # начало приседа, низ приседа, отрыв, верх, перед касанием, низ амортизации, стойка
-const J_FLIGHT := 0.50                                       # время полёта, с (высота подъёма g·T²/8 ≈ 0,31 м)
+const J_FLIGHT := 0.50                                       # номинальное время полёта, с (высота подъёма g·T²/8 ≈ 0,31 м)
+const J_START := 0.24                                        # начало приседа, с
+const J_DIP := 0.42                                          # длительность приседа, с
+const J_RISE := 0.62                                         # выпрямление после амортизации, с
 const P_STAND := {}
 const P_CROUCH := {"pelvis": Vector3(20, 0, 0), "spine": Vector3(12, 0, 0), "chest": Vector3(8, 0, 0), "neck": Vector3(-12, 0, 0), "head": Vector3(-14, 0, 0),
 	"thigh": Vector3(-78, 0, 0), "shin": Vector3(100, 0, 0), "foot": Vector3(-42, 0, 0), "upperarm": Vector3(48, 0, 6), "forearm": Vector3(-25, 0, 0)}
@@ -138,29 +144,85 @@ const P_TAKEOFF := {"pelvis": Vector3(4, 0, 0), "spine": Vector3(-4, 0, 0), "che
 	"thigh": Vector3(4, 0, 0), "shin": Vector3(4, 0, 0), "foot": Vector3(34, 0, 0), "toe": Vector3(-36, 0, 0), "upperarm": Vector3(-140, 0, 8), "forearm": Vector3(-20, 0, 0)}
 const P_APEX := {"pelvis": Vector3(-2, 0, 0), "spine": Vector3(-2, 0, 0), "head": Vector3(-6, 0, 0),
 	"thigh": Vector3(-28, 0, 0), "shin": Vector3(58, 0, 0), "foot": Vector3(22, 0, 0), "upperarm": Vector3(-160, 0, 14), "forearm": Vector3(-12, 0, 0)}
-const P_PRELAND := {"pelvis": Vector3(6, 0, 0), "thigh": Vector3(-16, 0, 0), "shin": Vector3(14, 0, 0), "foot": Vector3(24, 0, 0), "toe": Vector3(-8, 0, 0),
+const P_PRELAND := {"pelvis": Vector3(6, 0, 0), "thigh": Vector3(-16, 0, 0), "shin": Vector3(14, 0, 0), "foot": Vector3(26, 0, 0), "toe": Vector3(-10, 0, 0),
 	"upperarm": Vector3(-100, 0, 12), "forearm": Vector3(-25, 0, 0)}
-const P_LAND := {"pelvis": Vector3(16, 0, 0), "spine": Vector3(10, 0, 0), "chest": Vector3(6, 0, 0), "neck": Vector3(-8, 0, 0), "head": Vector3(-10, 0, 0),
-	"thigh": Vector3(-62, 0, 0), "shin": Vector3(84, 0, 0), "foot": Vector3(-38, 0, 0), "upperarm": Vector3(-55, 0, 10), "forearm": Vector3(-35, 0, 0)}
+const P_LAND := {"pelvis": Vector3(19, 0, 0), "spine": Vector3(12, 0, 0), "chest": Vector3(8, 0, 0), "neck": Vector3(-9, 0, 0), "head": Vector3(-12, 0, 0),
+	"thigh": Vector3(-72, 0, 0), "shin": Vector3(96, 0, 0), "foot": Vector3(-41, 0, 0), "upperarm": Vector3(-48, 0, 10), "forearm": Vector3(-38, 0, 0)}
 
-func _jump_pose(tt: float) -> Dictionary:
-	if tt < J_T[0]: return P_STAND
-	if tt < J_T[1]: return mix(P_STAND, P_CROUCH, ease_io((tt - J_T[0]) / (J_T[1] - J_T[0])))
-	if tt < J_T[2]: return mix(P_CROUCH, P_TAKEOFF, ease_in((tt - J_T[1]) / (J_T[2] - J_T[1])))
-	if tt < J_T[3]: return mix(P_TAKEOFF, P_APEX, ease_io((tt - J_T[2]) / (J_T[3] - J_T[2])))
-	if tt < J_T[4]: return mix(P_APEX, P_PRELAND, ease_io((tt - J_T[3]) / (J_T[4] - J_T[3])))
-	if tt < J_T[5]: return mix(P_PRELAND, P_LAND, ease_out((tt - J_T[4]) / (J_T[5] - J_T[4])))
-	if tt < J_T[6]: return mix(P_LAND, P_STAND, ease_io((tt - J_T[5]) / (J_T[6] - J_T[5])))
+## таблица высоты таза вдоль перехода a → b и моменты фаз (считаются один раз)
+func _jump_prepare() -> void:
+	if _cache.has("j"): return
+	var tabs := {}
+	for pair in [["push", P_CROUCH, P_TAKEOFF], ["land", P_PRELAND, P_LAND]]:
+		var tab := []
+		for i in 33: apply_pose(mix(pair[1], pair[2], i / 32.0)); tab.append(_ground_offset().y)
+		tabs[pair[0]] = tab
+	var h_c: float = tabs["push"][0]; var h_t: float = tabs["push"][32]; var h_p: float = tabs["land"][0]; var h_l: float = tabs["land"][32]
+	var v0 := 0.5 * G_ACC * J_FLIGHT
+	var t1 := J_START + J_DIP                                  # низ приседа
+	var t2 := t1 + 2.0 * (h_t - h_c) / v0                      # отрыв: разгон от нуля до v0 с постоянным ускорением
+	var vc := sqrt(v0 * v0 + 2.0 * G_ACC * maxf(0.0, h_t - h_p))   # скорость в момент касания (таз ниже, чем на отрыве, — ноги подогнуты)
+	var tc := t2 + (v0 + vc) / G_ACC                           # касание носками
+	var tb := tc + 2.0 * (h_p - h_l) / vc                      # низ амортизации: торможение с постоянным ускорением
+	_cache["j"] = {"tabs": tabs, "h_c": h_c, "h_t": h_t, "h_p": h_p, "h_l": h_l, "v0": v0, "vc": vc, "t1": t1, "t2": t2, "tc": tc, "tb": tb, "ts": tb + J_RISE}
+	if contact_dbg: print("  прыжок: низ приседа %.2f с, отрыв %.2f, касание %.2f, низ амортизации %.2f, стойка %.2f; ход таза в толчке %.0f мм, в амортизации %.0f мм; торможение %.1f g" % [
+		t1, t2, tc, tb, tb + J_RISE, (h_t - h_c) * 1000.0, (h_p - h_l) * 1000.0, vc / (tb - tc) / G_ACC])
+
+## доля перехода, при которой таз стоит на высоте h (обращение таблицы)
+func _jump_k(tab: Array, h: float) -> float:
+	var up: bool = float(tab[32]) > float(tab[0])
+	for i in 32:
+		var a := float(tab[i]); var b := float(tab[i + 1])
+		if (up and h <= b) or (not up and h >= b):
+			return (i + clampf((h - a) / (b - a) if absf(b - a) > 1e-6 else 0.0, 0.0, 1.0)) / 32.0
+	return 1.0
+
+func _jump_key(tt: float) -> Dictionary:
+	var j: Dictionary = _cache["j"]
+	if tt < J_START: return P_STAND
+	if tt < j.t1: return mix(P_STAND, P_CROUCH, ease_io((tt - J_START) / J_DIP))
+	if tt < j.t2:
+		var x: float = (tt - j.t1) / (j.t2 - j.t1)
+		return mix(P_CROUCH, P_TAKEOFF, _jump_k(j.tabs["push"], lerpf(j.h_c, j.h_t, x * x)))
+	var apex: float = 0.5 * (j.t2 + j.tc)
+	if tt < apex: return mix(P_TAKEOFF, P_APEX, ease_io((tt - j.t2) / (apex - j.t2)))
+	if tt < j.tc: return mix(P_APEX, P_PRELAND, ease_io((tt - apex) / (j.tc - apex)))
+	if tt < j.tb:
+		var tau: float = tt - j.tc; var tl: float = j.tb - j.tc
+		return mix(P_PRELAND, P_LAND, _jump_k(j.tabs["land"], j.h_p - j.vc * tau + 0.5 * j.vc * tau * tau / tl))
+	if tt < j.ts: return mix(P_LAND, P_STAND, ease_io((tt - j.tb) / J_RISE))
 	return P_STAND
+
+const J_LAG := [[["spine", "chest"], 0.035], [["upperarm"], 0.05], [["neck", "head"], 0.075], [["forearm"], 0.10]]   # запаздывание звеньев, с
+func _jump_pose(tt: float) -> Dictionary:
+	var j: Dictionary = _cache["j"]
+	var o := _jump_key(tt).duplicate()
+	for g in J_LAG:
+		var late := _jump_key(maxf(0.0, tt - float(g[1])))
+		for k in g[0]:
+			if late.has(k): o[k] = late[k]
+			else: o.erase(k)
+	var add := {}
+	var ti: float = tt - j.tc
+	if ti > 0.0:                                                # отклик на удар о землю: кивок головы, подача груди, руки — затухающее колебание
+		var imp := exp(-ti / 0.16) * sin(TAU * ti / 0.42)
+		add = {"head": Vector3(7.0 * imp, 0, 0), "neck": Vector3(3.0 * imp, 0, 0), "chest": Vector3(3.0 * imp, 0, 0), "spine": Vector3(1.5 * imp, 0, 0),
+			"upperarm": Vector3(6.0 * imp, 0, 0), "forearm": Vector3(-9.0 * imp, 0, 0)}
+	var xs: float = (tt - (j.ts - 0.12)) / 0.5
+	if xs > 0.0 and xs < 1.0:                                   # осадка после выпрямления
+		var s := pow(sin(PI * xs), 2.0)
+		for kv in [["thigh", Vector3(-3.0 * s, 0, 0)], ["shin", Vector3(6.0 * s, 0, 0)], ["foot", Vector3(-3.0 * s, 0, 0)], ["pelvis", Vector3(1.0 * s, 0, 0)]]:
+			add[kv[0]] = (add.get(kv[0], Vector3.ZERO) as Vector3) + (kv[1] as Vector3)
+	for k in add: o[k] = (o.get(k, Vector3.ZERO) as Vector3) + (add[k] as Vector3)
+	return o
 
 func _anim_jump(tt: float) -> void:
 	tt = fmod(tt, JUMP_LEN)
-	if not _cache.has("jump_off"):
-		apply_pose(_jump_pose(J_T[2])); _cache["jump_off"] = _ground_offset().y
+	_jump_prepare(); var j: Dictionary = _cache["j"]
 	apply_pose(_jump_pose(tt)); var off := _ground_offset()
-	var tau := tt - float(J_T[2])
-	if tau > 0.0 and tau < J_FLIGHT + 0.2:
-		off.y = maxf(off.y, float(_cache["jump_off"]) + 0.5 * G_ACC * J_FLIGHT * tau - 0.5 * G_ACC * tau * tau)
+	var tau: float = tt - j.t2
+	if tau > 0.0 and tt < j.tc + 0.05:
+		off.y = maxf(off.y, j.h_t + j.v0 * tau - 0.5 * G_ACC * tau * tau)
 	skel.set_bone_pose_position(bone["pelvis"], _pelvis_rest + off)
 
 # --- стойка: дыхание и лёгкое покачивание
@@ -253,7 +315,7 @@ func _ik_arm(sd: String, wrist: Vector3, pole: Vector3, bh: Basis) -> void:
 	_set_global_basis(bone[nf], ff * _arm_frame(nf, nh).inverse())
 	_set_global_basis(bone[nh], bh * hand_frame(sd).inverse())
 
-## сгиб пальцев вокруг линии костяшек: градусы для трёх фаланг; thumb — [приведение к ладони, сгиб 1, сгиб 2, сгиб 3, отведение в сторону]
+## сгиб пальцев вокруг линии костяшек: градусы для трёх фаланг (+ сведение); thumb — [приведение к ладони, сгиб 1, сгиб 2, сгиб 3, отведение в сторону]
 func _digit(sd: String, fn: String, c: Array) -> void:
 	var sx := 1.0 if sd == "R" else -1.0
 	var ax := Vector3(-0.31 * sx, 0.0, 0.95).normalized(); var axt := Vector3(0.0, 0.70, 0.71).normalized()
@@ -266,6 +328,7 @@ func _digit(sd: String, fn: String, c: Array) -> void:
 				if c.size() > 4: r = Basis(Vector3(1, 0, 0), -deg_to_rad(float(c[4]))) * r          # отведение большого пальца от указательного
 		else:
 			r = Basis(ax, deg_to_rad(float(c[k])) * sx)
+			if k == 0 and c.size() > 3: r = Basis(Vector3(1, 0, 0), deg_to_rad(float(c[3]))) * r          # сведение пальца: + к мизинцу, − к большому
 		skel.set_bone_pose_rotation(i, r.get_rotation_quaternion())
 
 func _fingers(sd: String, curl: Dictionary) -> void:
@@ -321,11 +384,28 @@ func _close_digit(sd: String, fn: String, target: Array, open_pose: Dictionary =
 	var op: Array = open_pose.get(fn, OPEN[fn]); var n := target.size(); var c := []
 	for i in n: c.append(float(op[i]) if i < op.size() else 0.0)
 	var tol := 0.0004
+	if fn != "thumb" and n > 3: c[3] = target[3]                    # сведение пальца не подбирается
+	var from_open := open_pose.has(fn)                             # для пальца задано раскрытое положение — он подводится к предмету от него
+	_digit(sd, fn, target)                                         # заданное положение свободно — берётся как есть
+	if not from_open and _digit_depth(sd, fn) <= tol:
+		_grip[key] = target
+		if contact_dbg: print("  палец %s_%s: заданный сгиб свободен" % [fn, sd])
+		return
+	# согнутые пальцы, которые касаются стола тыльной стороной (письмо): от заданного сгиба к кулаку — первое свободное положение
+	var fist: Array = [60, 20, 40, 50, 0] if fn == "thumb" else [88, 102, 66]
+	for s in range(1, 9 if not from_open else 0):
+		var cf := []
+		for i in n: cf.append(lerpf(float(target[i]), float(fist[i]) if i < fist.size() else float(target[i]), s / 8.0))
+		_digit(sd, fn, cf)
+		if _digit_depth(sd, fn) <= tol:
+			_grip[key] = cf
+			if contact_dbg: print("  палец %s_%s: подогнут к кулаку на %d/8: %s" % [fn, sd, s, str(cf.map(func(v): return snappedf(v, 1.0)))])
+			return
 	_digit(sd, fn, c); var d0 := _digit_depth(sd, fn)
 	if d0 > tol:                                                   # раскрытое положение уже в предмете — ищется свободное, ближайшее к заданному
 		var cands := []
 		if fn == "thumb":
-			for a0 in [0, 20, 40, 60, 80, 100]:
+			for a0 in [-45, -25, 0, 20, 40, 60, 80, 100]:
 				for a4 in [-20, 0, 20, 40, 60, 80]:
 					for a1 in [-15, 0, 15]: cands.append([a0, a1, 0, 0, a4])
 		else:
@@ -333,7 +413,7 @@ func _close_digit(sd: String, fn: String, target: Array, open_pose: Dictionary =
 		var best := c; var bd := d0; var bcost := 1e9
 		for cand in cands:
 			var cc := []; var cost := 0.0
-			for i in n: cc.append(float(cand[i]) if i < cand.size() else 0.0); cost += absf(float(cc[i]) - float(target[i]))
+			for i in n: cc.append(float(cand[i]) if i < cand.size() else float(target[i])); cost += absf(float(cc[i]) - float(target[i]))
 			_digit(sd, fn, cc); var d := _digit_depth(sd, fn)
 			if (d <= tol and (bd > tol or cost < bcost)) or (bd > tol and d < bd): best = cc; bd = d; bcost = cost
 		c = best; d0 = bd; _digit(sd, fn, c)
@@ -367,8 +447,11 @@ func _arm_depth(sd: String) -> Array:
 		if dd > d: d = dd; at = e[0]
 	return [d, at]
 
-## рука в точку с проверкой контакта: кисть и предплечье выталкиваются из препятствий, пальцы сгибаются до касания
+## рука в точку с проверкой контакта: кисть и предплечье выталкиваются из препятствий, пальцы сгибаются до касания; если палец
+## не помещается ни в каком положении — запястье приподнимается от поверхности и хват решается заново
+var _lift := {}
 func place_arm(sd: String, wrist: Vector3, pole: Vector3, bh: Basis, curl: Dictionary, open_pose: Dictionary = {}) -> void:
+	wrist += _lift.get(sd, Vector3.ZERO)
 	for it in 6:
 		_ik_arm(sd, wrist, pole, bh); _fingers(sd, OPEN)
 		var r := _arm_depth(sd)
@@ -376,14 +459,29 @@ func place_arm(sd: String, wrist: Vector3, pole: Vector3, bh: Basis, curl: Dicti
 		wrist += _sdf_normal(r[1]) * (float(r[0]) + 0.0005)
 	contact_depth = maxf(contact_depth, float(_arm_depth(sd)[0]))
 	if contact_dbg and _grip.size() < 10: print("  рука %s: остаток %.2f мм, запястье %s" % [sd, float(_arm_depth(sd)[0]) * 1000.0, wrist.snapped(Vector3.ONE * 0.001)])
+	var solved := _grip.has(sd + String(curl.keys()[0]))
 	for fn in curl: _close_digit(sd, fn, curl[fn], open_pose)
+	if solved: return
+	for it in 4:
+		var worst := 0.0; var wf := ""
+		for fn in curl:
+			var d := _digit_depth(sd, fn)
+			if d > worst: worst = d; wf = fn
+		if worst <= 0.0006: break
+		var at := skel.get_bone_global_pose(bone["%s2_%s" % [wf, sd]]).origin
+		var up := _sdf_normal(at) * (worst + 0.0005); _lift[sd] = (_lift.get(sd, Vector3.ZERO) as Vector3) + up; wrist += up
+		if contact_dbg: print("  рука %s приподнята на %.1f мм из-за пальца %s" % [sd, (worst + 0.0005) * 1000.0, wf])
+		_ik_arm(sd, wrist, pole, bh)
+		for fn in curl: _grip.erase(sd + fn)
+		contact_depth = 0.0
+		for fn in curl: _close_digit(sd, fn, curl[fn], open_pose)
 
 func _anim_sit(tt: float, kind: String) -> void:
 	var b := sin(tt * 1.5); var pose := P_SIT.duplicate()
 	var hip_rest: Vector3 = (_rest[bone["thigh_L"]] as Transform3D).origin
 	match kind:
 		"radio": pose.merge({"pelvis": Vector3(-4, 0, 0), "spine": Vector3(3, -3, 0), "chest": Vector3(2 - 0.8 * b, -4, 0), "neck": Vector3(4, 6, 0), "head": Vector3(2, 10, -3)})
-		"sign": pose.merge({"pelvis": Vector3(10, 0, 0), "spine": Vector3(12, 0, 0), "chest": Vector3(10 - 0.8 * b, 3, 0), "neck": Vector3(12, -4, 0), "head": Vector3(14, -6, 0)})
+		"sign": pose.merge({"pelvis": Vector3(6, 0, 0), "spine": Vector3(9, 0, 0), "chest": Vector3(8 - 0.8 * b, 3, 0), "neck": Vector3(12, -4, 0), "head": Vector3(16, -6, 0)})
 		_: pose.merge({"pelvis": Vector3(-6, 0, 0), "spine": Vector3(2, 0, 0), "chest": Vector3(2 - 0.8 * b, 0, 0), "head": Vector3(1.5 * sin(tt * 0.7), 4.0 * sin(tt * 0.45), 0)})
 	apply_pose(pose)
 	skel.set_bone_pose_position(bone["pelvis"], _pelvis_rest + Vector3(0, seat_hip.x - hip_rest.y, seat_hip.y - hip_rest.z))
@@ -408,10 +506,15 @@ func _anim_sit(tt: float, kind: String) -> void:
 				{"thumb": [78, -8, 0, 0, 75]})                                                       # большой палец подходит к корпусу сбоку
 			rest_arm.call("L")
 		"sign":
-			# правая рука пишет: ребро ладони на листе, ручка в трёх пальцах; левая придерживает лист
-			place_arm("R", Vector3(-0.115, desk_y + 0.038, desk_z + 0.085), Vector3(-0.8, -0.5, -0.4), hand_axes("R", Vector3(0.50, -0.32, 0.80), Vector3(0.75, -0.45, -0.48)),
-				{"index": [42, 58, 30], "middle": [50, 64, 36], "ring": [66, 76, 46], "pinky": [72, 80, 50], "thumb": [34, 16, 20, 30]})
-			place_arm("L", Vector3(0.175, desk_y + 0.022, desk_z + 0.10), Vector3(0.8, -0.5, -0.4), hand_axes("L", Vector3(-0.42, -0.06, 0.90), Vector3(0, -1, 0.05)),
+			# правая рука пишет: ручка в трёх пальцах, остриё на линии подписи, ребро ладони — на листе; левая придерживает лист
+			var tip := sign_tip()
+			# хват тремя пальцами (углы и положение ручки в кисти подобраны решателем tests/liza_anim.gd --pensolve): подушечка
+			# указательного — на корпусе в 34 мм от острия, подушечка большого — сбоку, боковая сторона конечной фаланги среднего —
+			# снизу, корпус лежит на основании указательного; безымянный и мизинец подогнуты, ребро ладони — у листа.
+			var bh := hand_axes("R", Vector3(0.26, 0.0, 0.97), Vector3(0.50, -0.85, -0.13))
+			place_arm("R", tip - bh * PEN_TIP, Vector3(-0.8, -0.5, -0.4), bh,
+				{"index": [16.5, 59.5, 25.1, 16.0], "middle": [20.0, 47.6, 55.0, -12.0], "ring": [40, 66, 48, -8], "pinky": [46, 68, 48, -8], "thumb": [8.0, 0.4, 0.0, 30.9, -30.5]})
+			place_arm("L", Vector3(0.150, desk_y + 0.024, desk_z + 0.085), Vector3(0.8, -0.5, -0.4), hand_axes("L", Vector3(-0.42, -0.10, 0.90), Vector3(0, -1, 0.05)),
 				{"index": [30, 30, 20], "middle": [30, 30, 20], "ring": [30, 30, 20], "pinky": [30, 30, 20], "thumb": [10, 10, 12, 12]})
 		_:
 			rest_arm.call("L"); rest_arm.call("R")
@@ -427,14 +530,26 @@ func add_seat_obstacles(with_desk := true) -> void:
 const RADIO_TILT := 12.0
 static var RADIO_IN_HAND := Transform3D(Basis(Vector3(1, 0, 0), deg_to_rad(RADIO_TILT)), Vector3(0.0315, -0.076, 0.040))
 
+## точка на столе под остриём ручки (конец недописанной подписи) в осях фигуры
+func sign_tip() -> Vector3: return Vector3(-0.045, desk_y + 0.0015, desk_z + 0.115)
+
+## ручка в «правильных» осях кисти правой руки: остриё PEN_TIP перед кончиками пальцев, корпус идёт через точку PEN_REST у основания
+## указательного пальца и дальше назад над перепонкой большого пальца
+const PEN_TIP := Vector3(0.0678, -0.1339, 0.0053)
+const PEN_REST := Vector3(-0.0328, -0.0645, 0.0471)
+static func pen_in_hand() -> Transform3D:
+	var y := (PEN_REST - PEN_TIP).normalized(); var x := y.cross(Vector3(0, 0, 1)).normalized()
+	return Transform3D(Basis(x, y, x.cross(y)), PEN_TIP)
+
 ## предмет в руке: узел ставится в «правильные» оси кисти (hand_frame): x — из ладони (правая рука), y — против пальцев, z — к большому пальцу
 func hold(nm: String, node: Node3D, sd := "R") -> void:
 	var at := BoneAttachment3D.new(); skel.add_child(at); at.bone_name = "hand_" + sd
 	var fr := Node3D.new(); fr.transform = Transform3D(hand_frame(sd), Vector3.ZERO); at.add_child(fr); fr.add_child(node); props[nm] = node
+	if nm == "pen": add_box(Transform3D(hand_frame(sd), Vector3.ZERO) * node.transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.071, 0)), Vector3(0.0092, 0.142, 0.0092), 0.004, bone["hand_" + sd])
 	if nm == "radio": add_box(Transform3D(hand_frame(sd), Vector3.ZERO) * node.transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0)), Vector3(0.034, 0.058, 0.118), 0.004, bone["hand_" + sd])
 
 func play(name: String) -> void:
-	anim = name; t = 0.0; _grip.clear()
+	anim = name; t = 0.0; _grip.clear(); _lift.clear()
 
 func _process(dt: float) -> void:
 	t += dt
