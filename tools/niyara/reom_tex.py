@@ -1,3 +1,4 @@
+import os
 """Текстура лица: изображение запекается в развёртку головы модели через проекцию анфас; маска — плавный край, только
 обращённые к зрителю поверхности; под маской — кожа модели, приведённая к тону кожи с изображения. Тот же тон — телу."""
 import bpy, json, os, numpy as np
@@ -92,7 +93,7 @@ bvf = BVHTree.FromPolygons([v.co[:] for v in fullm.vertices], [t.vertices[:] for
 va = me.color_attributes.new("vis3", 'FLOAT_COLOR', 'POINT'); nvis = 0; sgn3 = -1.0 if (wl > wr) else 1.0
 for v in me.vertices:
     hit = bvf.ray_cast(v.co + zv * 0.0015, zv)[0]; f_ = 0.0 if hit is not None else 1.0
-    lat_ = min(1.0, max(0.0, (sgn3 * (v.co.x - P[1, 0]) - 0.048) / 0.016)); f_ *= lat_ * lat_ * (3 - 2 * lat_)          # кадр в повороте — только боковая часть лица (за наружным углом глаза), центр лица — чистый анфас
+    lat_ = min(1.0, max(0.0, (sgn3 * (v.co.x - P[1, 0]) - float(os.environ.get('LAT0', 0.048))) / float(os.environ.get('LATW', 0.016)))); f_ *= lat_ * lat_ * (3 - 2 * lat_)          # кадр в повороте — только боковая часть лица (за наружным углом глаза), центр лица — чистый анфас
     va.data[v.index].color = (f_, f_, f_, 1.0); nvis += f_ > 0.5
 print("кадр в повороте: вершин лица, видимых из его камеры: %d из %d" % (nvis, len(me.vertices)))
 sk3 = np.load(S + "ref/seg3_skin.npy"); lab3, n3 = ndi.label(sk3); nose3 = (lm3[1] * [W3, H3]).astype(int); sk3 = lab3 == lab3[nose3[1], nose3[0]]

@@ -124,7 +124,7 @@ def _ds(i, j, ph_):
     k_ = (i, j, int(round(ph_[2] * 2000)))
     if k_ not in _DS: uq, vq = proj(C0, ph_[None]); _DS[k_] = float(sample(C0["dskin"], uq, vq)[0][0])
     return _DS[k_]
-ZTOP3 = ZTOPH; zendL3 = zendL; zend3 = zend.copy()
+ZTOP3 = ZTOPH; zendL3 = zendL; zendR3 = zendR; zend3 = zend.copy()
 def build(TTv, report=False):
     V = np.zeros((NZ + NL, NT, 3)); neutral = (TTv != TT); ZT = ZTOP3 if neutral else ZTOPH; zend_ = zend3 if neutral else zend
     for i, t in enumerate(tt):
@@ -190,14 +190,15 @@ for it_fit in range(NFIT):
     V0 = build(TT, report=(it_fit == NFIT - 1)); V3 = build(TT3, report=(it_fit == NFIT - 1))
     e0, e3 = edges(C0, V0, zax0), edges(C3, V3, zax3)
     dL0 = (e0[:, 2] - e0[:, 0]) / g0; dR0 = (e0[:, 1] - e0[:, 3]) / g0; dL3 = (e3[:, 2] - e3[:, 0]) / gn3; dR3 = (e3[:, 1] - e3[:, 3]) / gn3          # плюс — оболочке не хватает ширины с этой стороны, м
-    for d_ in (dL0, dR0, dL3, dR3): d_[np.abs(d_) > 0.03] = np.nan                  # грубые промахи (маска зацепила одежду/рамку) не учитываются
+    for d_ in (dL0, dR0, dR3): d_[np.abs(d_) > 0.03] = np.nan
+    dL3[np.abs(dL3) > 0.06] = np.nan                  # грубые промахи (маска зацепила одежду/рамку) не учитываются
     if it_fit in (0, NFIT - 1): print("   уровень z, мм: анфас слева/справа; поворот слева/справа (плюс — оболочке не хватает), мм\n" + "\n".join("   %+4.0f: %5.1f %5.1f ; %5.1f %5.1f" % (zg[k] * 1e3, dL0[k] * 1e3, dR0[k] * 1e3, dL3[k] * 1e3, dR3[k] * 1e3) for k in range(0, len(zg), 5)))
     stat = lambda d: "%.1f/%.1f" % (np.nanmean(np.abs(d)) * 1e3, np.nanmax(np.abs(d)) * 1e3) if (~np.isnan(d)).any() else "—"
     print("подгонка силуэта, проход %d: расхождение края (средн./макс., мм) — анфас слева %s, справа %s; поворот слева %s, справа %s" % (it_fit, stat(dL0), stat(dR0), stat(dL3), stat(dR3)))
     if it_fit == NFIT - 1: break
     sm1 = lambda d: ndi.gaussian_filter1d(np.where(np.isnan(d), 0.0, np.clip(d, -0.02, 0.02)), 2.0)
     A_L = np.maximum(A_L + 0.8 * sm1(dL0), 2e-3); A_R = np.maximum(A_R + 0.8 * sm1(dR0), 2e-3); Am_ = np.maximum(0.5 * (A_R + A_L), 2e-3)
-    hl_m = np.maximum((e3[:, 4] - e3[:, 2]) / gn3, 0.02); B_back = np.clip(B_back * (1 + 1.2 * sm1(dL3) / np.where(np.isnan(hl_m), 0.1, hl_m)), 0.6 * Am_, 1.9 * Am_)
+    hl_m = np.maximum((e3[:, 4] - e3[:, 2]) / gn3, 0.02); B_back = np.clip(B_back * (1 + 1.2 * sm1(dL3) / np.where(np.isnan(hl_m), 0.1, hl_m)), 0.4 * Am_, 1.9 * Am_)
     hr_m = np.maximum((e3[:, 3] - e3[:, 4]) / gn3, 0.02); up = sm(zg, 0.05, 0.07); B_front = np.clip(B_front * (1 + 1.2 * sm1(dR3) / np.where(np.isnan(hr_m), 0.1, hr_m)), 0.6 * A_R, 1.6 * A_R)
     OFF_R = np.clip(ndi.gaussian_filter1d(OFF_R + 0.8 * (1 - up) * sm1(dR3), 1.5), 0.004, 0.055)
     _t = sm(zg, 0.07, 0.10)
@@ -215,7 +216,11 @@ for it_fit in range(NFIT):
     Ps_ = V3[:NZ][:, (th < -math.radians(60)) & (th > -math.radians(140))].reshape(-1, 3); vs_ = np.c_[Ps_, np.ones(len(Ps_))] @ A3_[:, 1]; dbl3 = float(np.clip((rb_.max() - vs_.max()) / float(A3_[2, 1]), -0.015, 0.015)) if len(rb_) else 0.0
     if len(rb_) and rb_.max() >= hm3.shape[0] - 8: dbl3 = min(dbl3, 0.0)
     print("   ровная причёска (кадр 3): верх %+.1f мм, низ со стороны уха %+.1f мм" % (dtop3 * 1e3, dbl3 * 1e3))
-    ZTOP3 += 0.8 * dtop3; zendL3 += 0.8 * dbl3; zend3 = (zendL3 * (1 - kside) + zendR * kside - 0.012 * sm(np.abs(np.sin(th)), 0.5, 0.9)) * (1 - wback) + zendB * wback
+    rbr_ = np.nonzero(hm3[:, max(1, int(ucen3_)):].sum(1) >= 24)[0]; Pr_ = V3[:NZ][:, (th > math.radians(20)) & (th < math.radians(110))].reshape(-1, 3); vr_ = np.c_[Pr_, np.ones(len(Pr_))] @ A3_[:, 1]
+    dbr3 = float(np.clip((rbr_.max() - vr_.max()) / float(A3_[2, 1]), -0.015, 0.015)) if len(rbr_) else 0.0
+    if len(rbr_) and rbr_.max() >= hm3.shape[0] - 8: dbr3 = min(dbr3, 0.0)
+    print("   ровная причёска (кадр 3): низ дальней пряди %+.1f мм" % (dbr3 * 1e3))
+    ZTOP3 += 0.8 * dtop3; zendL3 += 0.8 * dbl3; zendR3 += 0.8 * dbr3; zend3 = (zendL3 * (1 - kside) + zendR3 * kside - 0.012 * sm(np.abs(np.sin(th)), 0.5, 0.9)) * (1 - wback) + zendB * wback
     ZTOPH += 0.8 * dtop; zendL += 0.8 * dbl; zendR += 0.8 * dbr; zendB += 0.8 * dbb
     zend = (zendL * (1 - kside) + zendR * kside - 0.012 * sm(np.abs(np.sin(th)), 0.5, 0.9)) * (1 - wback) + zendB * wback
 # ---------------- текстура: развёртка (азимут, высота); цвет и прозрачность с изображений
@@ -257,7 +262,7 @@ np.save(S + 'reom/_dbg_alpha0.npy', alpha.reshape(TH, TW).astype(np.float32)); n
 alpha = np.where(front_neck, alpha * np.maximum(hair3, cov_), alpha)       # перед шеей без данных кадров волос нет
 in_ear = (thf > -a0f) & (thf < -np.radians(12)); alpha = np.where(in_ear, alpha * np.maximum(np.maximum(sm(zf, -0.035, -0.015), hair3), cov_), alpha)       # перед ухом ниже мочки волос нет; выше — решают маски изображений
 alpha = np.where(zf > ZTOPH - 0.035, np.maximum(alpha, 1 - cov_), alpha)          # макушка: где кадры её не видят — сплошные волосы
-alpha_pre_ear = alpha.copy()
+alpha_pre_ear = alpha.copy(); earf = np.ones(len(alpha))
 # ---- ухо: оболочка не проходит сквозь ушную раковину — рядом с ней (ближе 1–3,5 мм: только само пересечение) волос нет (заправленные за ухо пряди скрыты самим ухом)
 sys.path.insert(0, S + "work"); import reomlib as _RL
 _bm = o.data; _bco = np.array([v.co[:] for v in _bm.vertices]); _ew = np.zeros(len(_bco))
@@ -271,7 +276,7 @@ if _ef:
             Q_ = PP * [sgn_, 1, 1]; idx_ = np.nonzero(((Q_ > lo_) & (Q_ < hi_)).all(1))[0]
             for i_ in idx_:
                 r_ = _eb.find_nearest(Vector(Q_[i_]), 0.012)
-                if r_[0] is not None and abs(Q_[i_][0]) > abs(r_[0].x) - 0.0005: f_ = float(sm(r_[3], 0.0012, 0.0035)); nclr += f_ < 0.5; alpha[i_] *= f_
+                if r_[0] is not None and abs(Q_[i_][0]) > abs(r_[0].x) - 0.0005: f_ = float(sm(r_[3], 0.0012, 0.0035)); nclr += f_ < 0.5; alpha[i_] *= f_; earf[i_] *= f_
     print("ухо: участков текстуры волос, убранных из-за близости к ушной раковине: %d" % nclr)
 # ---- изнанка оболочки: там, где из камеры кадра видна внутренняя сторона пряди, она получает пиксели этого кадра,
 #      а форма пряди (нижний край) — маску волос кадра
@@ -305,7 +310,7 @@ finish(col, alpha, S + "reom/hair_tex_t.png")          # причёска «с �
 f3 = (Nf @ C3["Z"] > 0.05) & ok3; cand3 = np.nonzero(f3 & (Pf[:, 0] > -0.02) & sub)[0]; v3m = np.zeros(len(Pf), np.float32)
 for i_ in cand3: v3m[i_] = float(bvh.ray_cast(Vector(Pf[i_]) + CZ3v * 0.004, CZ3v)[0] is None)
 v3m = ndi.gaussian_filter(ndi.maximum_filter(v3m.reshape(TH, TW), 3), 1.5).reshape(-1); A3n = sm(Nf @ C3["Z"], 0.10, 0.40) * ok3 * np.where(Pf[:, 0] > -0.02, v3m, 1.0)
-clr_ = np.clip(alpha / np.maximum(alpha_pre_ear, 1e-4), 0, 1) if "alpha_pre_ear" in globals() else 1.0
+clr_ = earf
 alphaN = alpha * (1 - A3n) + (1 - sm(k3, 0.25, 0.75)) * clr_ * A3n; hp3 = sm(m3, 0.88, 0.99) * A3n; colN = col * (1 - hp3[:, None]) + c3 * hp3[:, None]
 print("ровная причёска: доля текстуры, где край волос решает кадр в повороте: %.1f %%" % (100 * float((A3n > 0.5).mean())))
 finish(colN, alphaN, S + "reom/hair_tex.png")

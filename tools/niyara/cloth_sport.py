@@ -55,6 +55,18 @@ if UNDER:
     sel_leg = skin & (co[:, 2] > zc_ - 0.10) & (co[:, 2] < z_bt + 0.05) & (w_arm < 0.3); F_leg = np.minimum(z_bt - co[:, 2], F_open)
     sel_top = skin & (co[:, 2] > z_ub - 0.05) & (co[:, 2] < z_nb + 0.06) & (w_fore < 0.2) & ((w_arm < 0.3) | (tt < 0.5))
     F_top = np.minimum(np.minimum(co[:, 2] - z_ub, np.where(w_arm > 0.3, (0.04 - tt) * ulen, 1.0)), F_neck - 0.03); z_hem = z_ub; z_ltop = z_bt
+    if os.environ.get("SET3"):                                # комплект по образцу заказчика: топ на широких бретелях, трусы с полным покрытием; кромки — гладкие кривые
+        ax_ = np.abs(co[:, 0]); front_ = co[:, 1] < yc2_; z_bt = z_waist - 0.015; zlo_ = zc_ - 0.022; zside_ = z_bt - 0.075
+        _hs = skin & (w_arm < 0.3) & (np.abs(co[:, 2] - (z_bt - 0.06)) < 0.02); xs_ = float(ax_[_hs].max()) if _hs.sum() else 0.19
+        bl_ = 1 / (1 + np.exp(-(co[:, 1] - yc2_) / 0.03)); ex_ = 1.7 * (1 - bl_) + 3.6 * bl_; zl_ = zlo_ + (zside_ - zlo_) * np.clip(ax_ / xs_, 0, 1.3) ** ex_          # вырез для ноги: спереди выше, сзади — по ягодичной складке
+        F_leg = np.minimum(z_bt - co[:, 2], co[:, 2] - zl_); sel_leg = skin & (co[:, 2] > zc_ - 0.10) & (co[:, 2] < z_bt + 0.05) & (w_arm < 0.3)
+        zs_ = np.where(front_, zb2_ + 0.060, zb2_ + 0.095); F_sc = (zs_ + 0.13 * (ax_ / 0.072) ** 4) - co[:, 2]                       # вырез спереди и сзади
+        z_arm = float(J["upper_arm.L_head"][2]) - 0.075; F_ah = (0.122 + 3.0 * np.maximum(z_arm + 0.035 - co[:, 2], 0.0)) - ax_       # пройма только выше подмышки; бретель ~45 мм
+        F_top = np.minimum(np.minimum(co[:, 2] - z_ub, F_sc), F_ah); F_top = np.where(w_arm > 0.5, -0.01, F_top)
+        sel_top = skin & (co[:, 2] > z_ub - 0.05) & (co[:, 2] < z_nb + 0.06) & (w_fore < 0.2) & (w_arm < 0.7); z_ltop = z_bt
+    if os.environ.get("VNECK"):                               # V-образный вырез спереди (низ выреза у линии груди) и широкие бретели
+        zv_ = zb2_ - 0.015; front_ = co[:, 1] < yc2_; Fv_ = (zv_ + 2.6 * np.abs(co[:, 0])) - co[:, 2]; F_top = np.where(front_, np.minimum(F_top, Fv_), F_top)
+        Fst_ = 0.105 - np.abs(co[:, 0]); up_ = co[:, 2] > zb2_ + 0.06; F_top = np.where(up_, np.minimum(F_top, Fst_ + 0.9 * np.maximum(zb2_ + 0.13 - co[:, 2], 0)), F_top)
     print("бельё: низ топа на %.0f мм ниже линии груди, верх трусов на %.0f мм ниже пояса" % ((zb2_ - z_ub) * 1e3, 75))
 _dg = bpy.context.evaluated_depsgraph_get(); _m = o.evaluated_get(_dg).to_mesh(); _m.calc_loop_triangles()
 _bb = BVHTree.FromPolygons([v.co[:] for v in _m.vertices], [t.vertices[:] for t in _m.loop_triangles])
@@ -135,6 +147,12 @@ def fabric(name, col, rough, band=None):
         ck = nt.nodes.new("ShaderNodeTexChecker"); ck.inputs["Scale"].default_value = 260.0; ck.inputs["Color1"].default_value = lin(col); ck.inputs["Color2"].default_value = lin(tuple(int(c_ * 0.90) for c_ in col))
         tc = nt.nodes.new("ShaderNodeTexCoord"); nt.links.new(tc.outputs["Object"], ck.inputs["Vector"]); nt.links.new(ck.outputs["Color"], b.inputs["Base Color"])
         bp2 = nt.nodes.new("ShaderNodeBump"); bp2.inputs["Strength"].default_value = 0.2; bp2.inputs["Distance"].default_value = 0.0006; nt.links.new(ck.outputs["Fac"], bp2.inputs["Height"]); nt.links.new(bp2.outputs[0], b.inputs["Normal"])
+    if os.environ.get("SET3"):
+        ws = nt.nodes.new("ShaderNodeTexWave"); ws.inputs["Scale"].default_value = 380.0; ws.inputs["Distortion"].default_value = 0.6; tc2 = nt.nodes.new("ShaderNodeTexCoord"); nt.links.new(tc2.outputs["Object"], ws.inputs["Vector"])
+        at = nt.nodes.new("ShaderNodeAttribute"); at.attribute_name = "f"; rmp = nt.nodes.new("ShaderNodeMapRange"); rmp.inputs[1].default_value = 0.0055; rmp.inputs[2].default_value = 0.0075; nt.links.new(at.outputs["Fac"], rmp.inputs[0])
+        mxc = nt.nodes.new("ShaderNodeMixRGB"); mxc.inputs[1].default_value = lin(tuple(int(c_ * 0.78) for c_ in col)); mxc.inputs[2].default_value = lin(col); nt.links.new(rmp.outputs[0], mxc.inputs[0]); nt.links.new(mxc.outputs[0], b.inputs["Base Color"])
+        add = nt.nodes.new("ShaderNodeMath"); add.operation = 'ADD'; mul = nt.nodes.new("ShaderNodeMath"); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = 0.25; nt.links.new(ws.outputs["Fac"], mul.inputs[0]); nt.links.new(mul.outputs[0], add.inputs[0]); nt.links.new(rmp.outputs[0], add.inputs[1])
+        bp3 = nt.nodes.new("ShaderNodeBump"); bp3.inputs["Strength"].default_value = 0.5; bp3.inputs["Distance"].default_value = 0.0008; nt.links.new(add.outputs[0], bp3.inputs["Height"]); nt.links.new(bp3.outputs[0], b.inputs["Normal"]); b.inputs["Roughness"].default_value = 0.72
     return m
 leg, leg_v = shell("leggings", sel_leg, 0.0025, fabric("ny_leggings", tuple(json.loads(os.environ.get("LEGCOL", "[34, 36, 44]"))), 0.55), F_leg)
 top, top_v = shell("top", sel_top, 0.0030, fabric("ny_sport_top", tuple(json.loads(os.environ.get("TOPCOL", "[176, 66, 92]"))), 0.6), F_top)
