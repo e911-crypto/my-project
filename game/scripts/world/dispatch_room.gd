@@ -55,14 +55,51 @@ func _staff() -> void:
 	# за пультом — оба горных диспетчера: Сабина (Жахина С. Ж.) и Лиза (Иванова Е. В.)
 	var sab: Array = G.staff.people.filter(func(q): return str(q.name).begins_with("Жахина"))
 	var liz: Array = G.staff.people.filter(func(q): return str(q.name).begins_with("Иванова Елизавета"))
-	if not sab.is_empty(): _seat(sab[0], -1.2, 0.0)
-	if not liz.is_empty(): _seat(liz[0], 1.2, 13.0)
+	if not sab.is_empty() and not OS.get_cmdline_user_args().has("--lizaalone"): _seat(sab[0], -1.2, 0.0)      # --lizaalone: постановочный снимок, Лиза одна
+	if not liz.is_empty(): _seat_liza(liz[0])
 
 func _seat(p: Dictionary, x: float, phase: float) -> void:
 	var w = Warehouse.Worker.new(p, Color(0.15, 0.3, 0.2), Color(0.95, 0.75, 0.1)); add_child(w); w.indoor()
 	w.sit_table(Vector3(O.x + x, floor_y + 0.47, O.z - 1.62), PI, floor_y, floor_y + 0.74)
 	w.seat["work"] = "desk"; w.seat["plate_z"] = 0.72; w.t = phase
 	people.append(w)
+
+## Лиза за вторым АРМ: готовая сидящая фигура (нога на ногу, предплечье на подлокотнике; спецодежда, каска, рабочие ботинки) в своём
+## кресле. Кресло — models/props/dispatch_chair_liza.glb; фигура с лицом по фото — assets/heads/liza_sit.glb (папка лиц не хранится
+## в репозитории): если файла нет, в то же кресло садится обычная фигура сотрудника.
+const LIZA_CHAIR := "res://assets/models/props/dispatch_chair_liza.glb"
+const LIZA_SIT := "res://assets/heads/liza_sit.glb"
+const LIZA_SEAT_Z := -1.42          # начало координат фигуры (пол под сиденьем) относительно O.z: колени и носки не доходят до пульта
+func _seat_liza(p: Dictionary) -> void:
+	var at := Vector3(O.x + 1.2, floor_y, O.z + LIZA_SEAT_Z)
+	# постановочные позы для снимков (--lizapose=radio|sign|sit): фигура со скелетом (LizaRig) — говорит по рации или подписывает
+	# заявление; кресло придвинуто к пульту, кисти и пальцы упираются в подлокотники, столешницу и рацию, а не проходят сквозь них
+	var pose := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--lizapose="): pose = a.get_slice("=", 1)
+	if pose != "" and LizaRig.available() and ResourceLoader.exists(LIZA_CHAIR):
+		at += Vector3(0.42, 0, -0.30) if pose == "sign" else Vector3(0, 0, -0.10)
+		var ch2: Node3D = (load(LIZA_CHAIR) as PackedScene).instantiate(); add_child(ch2); ch2.global_position = at; ch2.rotation.y = PI
+		var r := LizaRig.new(); r.name = "LizaRig"; add_child(r); r.global_position = at; r.rotation.y = PI
+		r.desk_y = 0.75; r.desk_z = at.z - (O.z - 2.1); r.add_seat_obstacles()
+		r.play("sit" if pose == "sit" else "sit_" + pose)
+		if pose == "radio":
+			var rd := LizaProps.radio(); rd.transform = LizaRig.RADIO_IN_HAND; r.hold("radio", rd)
+		elif pose == "sign":
+			r.hold("pen", LizaProps.pen())
+			var sh := LizaProps.sheet(); r.add_child(sh); sh.position = Vector3(-0.02, r.desk_y + 0.001, r.desk_z + 0.19); sh.rotation.y = deg_to_rad(12)
+		people.append(r); return
+	if ResourceLoader.exists(LIZA_CHAIR):
+		var ch: Node3D = (load(LIZA_CHAIR) as PackedScene).instantiate(); add_child(ch); ch.global_position = at; ch.rotation.y = PI
+		for mi: MeshInstance3D in ch.find_children("*", "MeshInstance3D", true, false): mi.visibility_range_end = 80.0
+	if not ResourceLoader.exists(LIZA_SIT):
+		var w = Warehouse.Worker.new(p, Color(0.15, 0.3, 0.2), Color(0.95, 0.75, 0.1)); add_child(w); w.indoor()
+		w.sit_table(Vector3(at.x, floor_y + 0.42, at.z - 0.09), PI, floor_y, floor_y + 0.74)
+		w.seat["work"] = "desk"; w.seat["plate_z"] = 0.72; w.t = 13.0
+		people.append(w); return
+	var n: Node3D = (load(LIZA_SIT) as PackedScene).instantiate(); n.name = "LizaSit"; add_child(n); n.global_position = at; n.rotation.y = PI
+	LizaModel.setup_materials(n)
+	people.append(n)
 
 func _process(dt: float) -> void:
 	_t -= dt / maxf(1.0, Engine.time_scale)
