@@ -35,8 +35,16 @@ Pe = P.copy(); c0 = P.mean(0); Pe = c0 + (Pe - c0) * [1.10, 1.0]; top = Pe[:, 1]
 lim = Image.new("L", (W, H), 0); ImageDraw.Draw(lim).polygon([tuple(p) for p in Pe], fill=255); lim = np.asarray(lim) > 0
 sk = ndi.binary_erosion(sk & lim, iterations=int(fw * 0.012)); m = np.asarray(Image.fromarray((sk * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(fw * 0.016))).astype(np.float32) / 255
 m = np.clip(m * 1.25 - 0.125, 0, 1)
+chin_y = px(152)[1]; rampf = np.clip((chin_y + 0.02 * fw - np.arange(H)) / (0.07 * fw), 0, 1)[:, None]; m = m * rampf * rampf * (3 - 2 * rampf)      # под подбородком — плавный переход в кожу шеи
 EY = [[33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246], [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466]]
 for e in EY: m *= 1 - poly([px(i) for i in e], 0.72, fw * 0.008)                         # прорези глаз — глазные яблоки модели
 Image.fromarray((np.clip(m, 0, 1) * 255).astype(np.uint8)).save(S + "reom/mask.png")
 prev = (im * m[..., None] + 0.5 * (1 - m[..., None])); Image.fromarray((prev * 255).astype(np.uint8)).crop((int(cen[0] - fw), int(cen[1] - fw), int(cen[0] + fw), int(cen[1] + fw))).save(S + "reom/mask_prev.png")
 print("кожа", (skin * 255).round(), "ширина лица px", round(fw))
+
+# ---- маска глазной щели (для переноса глаз с изображения): по кольцам век, без пикселей волос
+hairpx = np.load(S + "ref/seg0_hair.npy"); hairpx = ndi.binary_dilation(hairpx, iterations=4)
+em = Image.new("L", (W, H), 0); dd = ImageDraw.Draw(em)
+for e in EY:
+    Pe_ = np.array([px(i) for i in e]); ce = Pe_.mean(0); Pe_ = ce + (Pe_ - ce) * 1.03; dd.polygon([tuple(p) for p in Pe_], fill=255)
+em = np.asarray(em).astype(np.float32) / 255 * (~hairpx); em = Image.fromarray((em * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4)); em.save(S + "reom/eyemask.png")

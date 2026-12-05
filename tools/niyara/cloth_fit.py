@@ -27,7 +27,7 @@ def eval_layer(ob, mats=None):
 def bvh_of(ls):
     Vv = np.concatenate([l[0] for l in ls]); off = np.cumsum([0] + [len(l[0]) for l in ls[:-1]]); T = np.concatenate([l[1] + k for l, k in zip(ls, off)])
     return BVHTree.FromPolygons(Vv.tolist(), T.tolist())
-BODY = eval_layer(o, [3, 4, 5, 6])
+BODY = eval_layer(o, [3, 4, 5, 6]); CYB = float(Jr['spine.002_tail'][1])          # середина туловища по глубине: спинка топа всегда под жакетом
 def load(path, keep):
     obj, sc, refs, dels = CM.read_mhclo(path); folder = os.path.dirname(path); nv, vts, faces = CM.load_obj_faces(os.path.join(folder, obj))
     def s_(ax, pax):                                         # масштаб смещений — по исходной фигуре MakeHuman (≈ рост модели), не по голове манекена
@@ -101,8 +101,8 @@ def finalize(ob, lowers, gap, name, sm_it=1):
     me = ob.data; Vd = np.array([v.co[:] for v in me.vertices]); bb_ = bvh_of([BODY])
     # ориентация: нормаль грани должна смотреть от тела
     vote = 0
-    for pl in me.polygons[::7]:
-        l_, n_, _, d_ = bb_.find_nearest(Vector(pl.center)); vote += 1 if (Vector(pl.center) - l_).dot(pl.normal) > 0 else -1
+    for pi_ in range(0, len(me.polygons), 7):
+        pl = me.polygons[pi_]; l_, n_, _, d_ = bb_.find_nearest(Vector(pl.center)); vote += 1 if (Vector(pl.center) - l_).dot(pl.normal) > 0 else -1
     if vote < 0: me.flip_normals()
     lw = bvh_of(lowers); nb = {}
     for e in me.edges: i, j = e.vertices; nb.setdefault(i, []).append(j); nb.setdefault(j, []).append(i)
@@ -162,6 +162,10 @@ find1 = lambda n: glob.glob(S + "clo/**/%s.mhclo" % n, recursive=True)[0]
 X, vts, faces, folder, ids = load(find1("toigo_camisole_top"), lambda Y, n: True)
 bb = bvh_of([BODY])
 top = make("top", X, vts, faces, cloth_mat("ny_top", os.path.join(folder, "CamisoleTop.png"), (226, 188, 178), rough=0.75, keep_detail=0.0), sub=1); LT = finalize(top, [BODY], 0.003, "топ")
+_bb = bvh_of([BODY]); _me = top.data
+for v in _me.vertices:                                      # топ под жакетом — по фигуре (не топорщится сквозь жакет)
+    l_, n_, _, d_ = _bb.find_nearest(v.co); v.co = l_ + n_ * 0.0028
+_me.update(); _me.calc_loop_triangles(); LT = (np.array([v.co[:] for v in _me.vertices]), np.array([t.vertices[:] for t in _me.loop_triangles]))
 # ------------------------------------------------ ботильоны: по стопе модели (длина и ширина — с запасом 8 и 5 мм)
 X, vts, faces, folder, ids = load(find1("toigo_ankle_boots_female"), lambda Y, n: True)
 for sg, sd in ((1, "L"), (-1, "R")):
@@ -176,7 +180,7 @@ boots = make("boots", X, vts, faces, bm_, sub=1); LB = finalize(boots, [BODY], 0
 # ------------------------------------------------ джинсы
 X, vts, faces, folder, ids = load(S + "mh/clothes/female_casualsuit01/female_casualsuit01.mhclo", lambda Y, n: Y[:, 2].min() < 0.6)
 dj = glob.glob(os.path.join(folder, "*_diffuse.png"))[0]; nj = glob.glob(os.path.join(folder, "*_normal.png"))
-jeans = make("jeans", X, vts, faces, cloth_mat("ny_jeans", dj, (38, 66, 100), nrm=nj[0] if nj else None, rough=0.85, keep_detail=0.8, sheen=0.15), sub=1); LJ = finalize(jeans, [BODY, LB], 0.004, "джинсы")
+jeans = make("jeans", X, vts, faces, cloth_mat("ny_jeans", dj, (38, 66, 100), nrm=nj[0] if nj else None, rough=0.85, keep_detail=0.8, sheen=0.15), sub=1); LJ = finalize(jeans, [BODY, LB], 0.006, "джинсы")
 print("джинсы: верх пояса z = %.3f, низ штанин z = %.3f; верх голенища ботильона z = %.3f" % (X[ids][:, 2].max(), X[ids][:, 2].min(), boot_top))
 # ------------------------------------------------ жакет (без брюк, рубашки, галстука; рукав 3/4)
 X, vts, faces, folder, ids = load(find1("toigo_female_suit_2"), lambda Y, n: (n > 3000) or (n == 65 and np.abs(Y[:, 0]).max() < 0.05))
@@ -186,13 +190,19 @@ for sd in ("L", "R"):
         if (X[i][0] > 0) != (sd == "L") or abs(X[i][0]) < 0.17: continue
         t = float(np.dot(X[i] - el, ax))
         if t > cut: X[i] = X[i] - ax * (t - cut) * 0.985 + (X[i] - (el + ax * t)) * 0.10
-jacket = make("jacket", X, vts, faces, cloth_mat("ny_jacket", os.path.join(folder, "Fsuit2.png"), (203, 162, 154), nrm=os.path.join(folder, "Fsuit2-norm.png"), rough=0.82, keep_detail=0.55), sub=1); LK = finalize(jacket, [BODY, LT, LJ], 0.004, "жакет")
+hem = float(Jr["thigh.L_head"][2]) - 0.075                       # низ жакета — по бёдрам, как на изображении (без «хвоста» сзади)
+faces = [fc for fc in faces if np.mean([X[i][2] for i, _ in fc]) > hem]
+jacket = make("jacket", X, vts, faces, cloth_mat("ny_jacket", os.path.join(folder, "Fsuit2.png"), (203, 162, 154), nrm=os.path.join(folder, "Fsuit2-norm.png"), rough=0.82, keep_detail=0.55), sub=1); LK = finalize(jacket, [BODY, LT, LJ], 0.006, "жакет")
 print("жакет: z %.3f..%.3f, |x| до %.3f" % (X[ids][:, 2].min(), X[ids][:, 2].max(), np.abs(X[ids][:, 0]).max()))
 # ------------------------------------------------ скрытие нижних слоёв и контроль по видимым поверхностям
 feet = (co0[:, 2] < boot_top - 0.012)                         # стопа и голень ниже края голенища — целиком в ботильоне
-hide_under(o, [LT, LJ, LB, LK], "тело", rings=1, extra=feet)
-hide_under(top, [LJ, LK], "топ под жакетом и джинсами", rings=2)
-hide_under(boots, [LJ], "голенище ботильона под штаниной", rings=1)
+Wr = RL.weights(); sem = np.zeros(len(co0))
+for n_, (idx_, w_) in Wr.items():
+    if any(n_.startswith("DEF-" + k_) for k_ in ("spine.001", "spine.002", "spine.003", "spine", "pelvis", "breast", "shoulder", "upper_arm", "thigh", "shin")) and not n_.startswith(("DEF-spine.004", "DEF-spine.005", "DEF-spine.006")): sem[idx_] += w_
+_g = bvh_of([LT, LJ, LB, LK]); near_g = np.array([_g.find_nearest(Vector(c), 0.03)[0] is not None for c in co0])
+hide_under(o, [LT, LJ, LB, LK], "тело", rings=1, extra=feet | ((sem > 0.35) & near_g))
+_tv = np.array([v.co[:] for v in top.data.vertices]); hide_under(top, [LJ, LK], "топ под жакетом и джинсами", rings=1, extra=(np.abs(_tv[:, 0]) > 0.10) | (_tv[:, 1] > CYB))
+hide_under(boots, [LJ], "голенище ботильона под штаниной", rings=0)
 bad = 0
 bad += visible_control("тело под одеждой", o, [LT, LJ, LB, LK], 0.0)
 bad += visible_control("топ под жакетом", top, [LJ, LK], 0.0)

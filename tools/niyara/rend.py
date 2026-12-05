@@ -6,8 +6,9 @@ bpy.ops.wm.open_mainfile(filepath=src)
 sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = int(__import__("os").environ.get("SPP", 48)); sc.cycles.device = 'CPU'; sc.cycles.use_denoising = True
 w = bpy.data.worlds.new("w"); w.use_nodes = True; sc.world = w; w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.62, 0.62, 0.62, 1); w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
 sc.view_settings.view_transform = 'Standard'
-tgt = Vector((0, float(__import__("os").environ.get("TY", -0.05)), float(__import__("os").environ.get("TZ", 1.70)))) if mode == "head" else Vector((0, 0.05, 1.02)); dist = 1.15 if mode == "head" else 5.6
-sc.render.resolution_x = 700 if mode == "head" else 560; sc.render.resolution_y = 800 if mode == "head" else 1120
+if __import__("os").environ.get("THREADS"): sc.render.threads_mode = 'FIXED'; sc.render.threads = int(__import__("os").environ["THREADS"])
+tgt = Vector((0, float(__import__("os").environ.get("TY", -0.05)), float(__import__("os").environ.get("TZ", 1.70)))) if mode == "head" else Vector((0, 0.05, float(__import__("os").environ.get("FZ", 1.02)))); dist = 1.15 if mode == "head" else float(__import__("os").environ.get("DIST", 5.6))
+sc.render.resolution_x = 700 if mode == "head" else int(__import__("os").environ.get("RESX", 560)); sc.render.resolution_y = 800 if mode == "head" else int(__import__("os").environ.get("RESY", 1120))
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.lens = 85 if mode == "head" else 70
 for nm, loc, e, sz in (("k", (-1.2, -2.2, 2.6), 60, 1.6), ("f", (1.8, -1.8, 1.6), 24, 2.0), ("r", (0.3, 2.0, 2.4), 30, 1.0)):
     l = bpy.data.lights.new(nm, 'AREA'); l.energy = e; l.size = sz; lo = bpy.data.objects.new(nm, l); sc.collection.objects.link(lo); lo.location = loc

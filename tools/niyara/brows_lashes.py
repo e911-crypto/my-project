@@ -50,7 +50,7 @@ for up_ids, lo_ids in BROWS:
     band = (dd < 0.62 * thick * (1.0 - 0.45 * sm(tt, 0.55, 1.0))) & (tt > 0.02) & (tt < 0.985)          # полоса брови; к хвосту уже
     hairpx = lum[py, px] < 0.30                                                                         # пиксели причёски (почти чёрные) — не бровь
     acc = (rng.random(NCAND) < dark ** 1.6 * 0.20) & band & ~(hairpx & (tt > 0.7)); X = X[acc]; dk = dark[acc]
-    if len(X) > 620: sel_ = rng.choice(len(X), 620, replace=False); X = X[sel_]; dk = dk[sel_]
+    if len(X) > 240: sel_ = rng.choice(len(X), 240, replace=False); X = X[sel_]; dk = dk[sel_]
     for x, d_ in zip(X, dk):
         dist, t, q, tan = poly_param(mid, x); l_, n_ = surf(x)
         if n_[1] > 0: n_ = -n_
@@ -66,7 +66,7 @@ for up_ids, lo_ids in BROWS:
             l2, n2 = surf(x + dvec * Ln * tau)
             if n2[1] > 0: n2 = -n2
             pts.append(l2 + n2 * (0.00012 + 0.00055 * math.sin(math.pi * min(1.0, tau * 0.9)) * (0.5 + 0.5 * rng.random())))
-        strands["brows"].append((np.array(pts), 0.000045))
+        strands["brows"].append((np.array(pts), 0.000034))
     print("бровь: волосков", len(X))
 # ------------------------------------------------ ресницы
 EYES = [(-1, [33, 246, 161, 160, 159, 158, 157, 173, 133], [33, 7, 163, 144, 145, 153, 154, 155, 133]),
@@ -74,10 +74,10 @@ EYES = [(-1, [33, 246, 161, 160, 159, 158, 157, 173, 133], [33, 7, 163, 144, 145
 UPV = np.array([0, 0, 1.0]); FW = np.array([0, -1.0, 0])
 for sg, up_ids, lo_ids in EYES:
     c = eyec[sg]; lat = np.array([float(sg), 0, 0])
-    for ids, upper, n_l in ((up_ids, True, 140), (lo_ids, False, 50)):
+    for ids, upper, n_l in ():          # объёмные ресницы отключены: линия ресниц перенесена с изображения в текстуру глаз и век
         Pm = np.array([Q[i] for i in ids if i in Q]); seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Pm, axis=0), axis=1))]; seg /= seg[-1]
         for j in range(n_l):
-            t = (0.05 + 0.85 * (j + rng.random()) / n_l) if upper else (0.10 + 0.72 * (j + rng.random()) / n_l)        # 0 — наружный угол
+            t = (0.14 + 0.68 * (j + rng.random()) / n_l) if upper else (0.10 + 0.72 * (j + rng.random()) / n_l)        # 0 — наружный угол
             p = np.array([np.interp(t, seg, Pm[:, k]) for k in range(3)])
             root, nrm = surf(p + FW * 0.0006)                                                     # край века (кожа), не яблоко
             out = root - c; out /= np.linalg.norm(out)
@@ -88,8 +88,8 @@ for sg, up_ids, lo_ids in EYES:
             if upper: B1 = root + d0 * 0.50 * Ln - UPV * 0.12 * Ln; B2 = root + d0 * 0.82 * Ln + UPV * 0.42 * Ln
             else:     B1 = root + d0 * 0.45 * Ln - UPV * 0.16 * Ln; B2 = root + d0 * 0.66 * Ln - UPV * 0.48 * Ln
             taus = np.linspace(0, 1, 7); pts = np.array([(1 - u_) ** 2 * root + 2 * u_ * (1 - u_) * B1 + u_ * u_ * B2 for u_ in taus])
-            strands["lashes"].append((pts, 0.000055 if upper else 0.000040))
-    print("глаз %s: ресниц верхних 120, нижних 60" % ("Л" if sg < 0 else "П"))
+            strands["lashes"].append((pts, 0.000040 if upper else 0.000036))
+    print("глаз %s: ресницы" % ("Л" if sg < 0 else "П"))
 # контроль: волоски не уходят в кожу и в глазное яблоко
 def clearance(name):
     full = BVHTree.FromPolygons(co.tolist(), tri.tolist()); bad = 0; dmin = 1e9
@@ -103,11 +103,11 @@ def fix(name):
         for k in range(1, len(pts)):
             l_, n_, _, d_ = full.find_nearest(Vector(pts[k])); sd = (Vector(pts[k]) - l_).dot(n_)
             if sd < 0.00015: pts[k] = np.array(l_ + n_ * 0.00015)
-for nm in ("brows", "lashes"): fix(nm); clearance(nm)
+for nm in ("brows",): fix(nm); clearance(nm)
 def mat(name, col, rough):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); out = nt.nodes.new("ShaderNodeOutputMaterial"); hb = nt.nodes.new("ShaderNodeBsdfHairPrincipled")
     hb.parametrization = 'COLOR'; hb.inputs["Color"].default_value = (*col, 1); hb.inputs["Roughness"].default_value = rough; hb.inputs["Radial Roughness"].default_value = 0.5; nt.links.new(hb.outputs[0], out.inputs[0]); return m
-for nm, col in (("brows", (0.020, 0.014, 0.011)), ("lashes", (0.012, 0.009, 0.008))):
+for nm, col in (("brows", (0.075, 0.055, 0.043)),):
     st = strands[nm]; n = len(st); npt = len(st[0][0]); hc = bpy.data.hair_curves.new(nm); hc.add_curves([npt] * n)
     hc.attributes["position"].data.foreach_set("vector", np.concatenate([p for p, _ in st]).reshape(-1).astype(np.float32))
     rad = hc.attributes.get("radius") or hc.attributes.new("radius", 'FLOAT', 'POINT')

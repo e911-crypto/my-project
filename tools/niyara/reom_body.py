@@ -7,8 +7,12 @@ bpy.ops.wm.open_mainfile(filepath=a[0])
 o = bpy.data.objects["cm_reom"]; me = o.data; co = np.array([v.co[:] for v in me.vertices]); n = len(co)
 def sm(x, a_, b_): t = np.clip((x - a_) / (b_ - a_), 0, 1); return t * t * (3 - 2 * t)
 wz = 1 - sm(co[:, 2], 1.47, 1.55)                           # морфы тела не трогают подогнанную голову
-for nm, k in M.items(): co += RL.delta(nm, n) * k * wz[:, None]
-piv = np.array([0.0, 0.03, 1.535]); s = K + (1 - K) * sm(co[:, 2], 1.48, 1.56); co = piv + (co - piv) * s[:, None]
+if os.environ.get("DELTA_ONLY"):                             # поправка телосложения на уже уменьшенном теле: добавляется только разница весов морфов
+    s = K + (1 - K) * sm(co[:, 2], 1.48, 1.56)
+    for nm, k in M.items(): co += RL.delta(nm, n) * k * (wz * s)[:, None]
+else:
+    for nm, k in M.items(): co += RL.delta(nm, n) * k * wz[:, None]
+    piv = np.array([0.0, 0.03, 1.535]); s = K + (1 - K) * sm(co[:, 2], 1.48, 1.56); co = piv + (co - piv) * s[:, None]
 for v, c in zip(me.vertices, co): v.co = c
 # ---- замеры
 dg = bpy.context.evaluated_depsgraph_get(); ev = o.evaluated_get(dg).to_mesh(); E = np.array([v.co[:] for v in ev.vertices])
