@@ -202,7 +202,7 @@ for it_fit in range(NFIT):
     hr_m = np.maximum((e3[:, 3] - e3[:, 4]) / gn3, 0.02); up = sm(zg, 0.05, 0.07); B_front = np.clip(B_front * (1 + 1.2 * sm1(dR3) / np.where(np.isnan(hr_m), 0.1, hr_m)), 0.6 * A_R, 1.6 * A_R)
     OFF_R = np.clip(ndi.gaussian_filter1d(OFF_R + 0.8 * (1 - up) * sm1(dR3), 1.5), 0.004, 0.055)
     _t = sm(zg, 0.07, 0.10)
-    for _nm in ('A_L', 'A_R', 'B_back', 'B_front'): globals()[_nm] = globals()[_nm] * (1 - _t) + ndi.gaussian_filter1d(globals()[_nm], 5.0) * _t
+    for _nm in ('A_L', 'A_R', 'B_back', 'B_front'): globals()[_nm] = globals()[_nm] * (1 - _t) + ndi.gaussian_filter1d(globals()[_nm], float(os.environ.get('TOPSM', 2.0)) if _nm in ('A_L', 'A_R') else 5.0) * _t          # макушка: сглаживание слабее — форма купола следует силуэту изображения
     # верх и низ причёски — по анфасу: верхняя строка силуэта и нижние строки прядей слева/справа
     P_ = V0[:NZ].reshape(-1, 3); u_ = np.c_[P_, np.ones(len(P_))] @ A0[:, 0]; v_ = np.c_[P_, np.ones(len(P_))] @ A0[:, 1]; thv_ = np.tile(th, NZ); sL_ = (thv_ < -math.radians(60)) & (thv_ > -math.radians(110)); sR_ = (thv_ > math.radians(60)) & (thv_ < math.radians(110)); ucen_ = float(np.array([0.0, CY, ZE, 1.0]) @ A0[:, 0]); gz = float(A0[2, 1])
     cntL = (hm0[:, :int(ucen_)]).sum(1); cntR = (hm0[:, int(ucen_):]).sum(1); rows_all = np.nonzero(hm0.sum(1) >= 30)[0]
@@ -260,7 +260,7 @@ a0f = np.radians(86.0) * np.ones(len(zf))
 ear_side = (thf > -a0f) & (thf < -np.radians(12)) & (zf < 0.0)                                 # сторона с ухом: перед ухом и под ним волос нет (они за ухом)
 np.save(S + 'reom/_dbg_alpha0.npy', alpha.reshape(TH, TW).astype(np.float32)); np.save(S + 'reom/_dbg_cov.npy', np.stack([W0_, W3_, cutavg, k0, k3]).reshape(5, TH, TW).astype(np.float16))
 alpha = np.where(front_neck, alpha * np.maximum(hair3, cov_), alpha)       # перед шеей без данных кадров волос нет
-in_ear = (thf > -a0f) & (thf < -np.radians(12)); alpha = np.where(in_ear, alpha * np.maximum(np.maximum(sm(zf, -0.035, -0.015), hair3), cov_), alpha)       # перед ухом ниже мочки волос нет; выше — решают маски изображений
+in_ear = (thf > -a0f) & (thf < -np.radians(12)); hair0_ = sm(m0, 0.6, 0.9) * ok0; alpha = np.where(in_ear, alpha * np.maximum(np.maximum(np.maximum(sm(zf, -0.035, -0.015), hair3), cov_), hair0_), alpha)          # на анфасе там видны волосы — не вырезать       # перед ухом ниже мочки волос нет; выше — решают маски изображений
 alpha = np.where(zf > ZTOPH - 0.035, np.maximum(alpha, 1 - cov_), alpha)          # макушка: где кадры её не видят — сплошные волосы
 alpha_pre_ear = alpha.copy(); earf = np.ones(len(alpha))
 # ---- ухо: оболочка не проходит сквозь ушную раковину — рядом с ней (ближе 1–3,5 мм: только само пересечение) волос нет (заправленные за ухо пряди скрыты самим ухом)
@@ -276,7 +276,7 @@ if _ef:
             Q_ = PP * [sgn_, 1, 1]; idx_ = np.nonzero(((Q_ > lo_) & (Q_ < hi_)).all(1))[0]
             for i_ in idx_:
                 r_ = _eb.find_nearest(Vector(Q_[i_]), 0.012)
-                if r_[0] is not None and abs(Q_[i_][0]) > abs(r_[0].x) - 0.0005: f_ = float(sm(r_[3], 0.0012, 0.0035)); nclr += f_ < 0.5; alpha[i_] *= f_; earf[i_] *= f_
+                if r_[0] is not None and abs(Q_[i_][0]) > abs(r_[0].x) - 0.0005: f_ = float(sm(r_[3], 0.0012, 0.0035)); nclr += f_ < 0.5; earf[i_] *= f_
     print("ухо: участков текстуры волос, убранных из-за близости к ушной раковине: %d" % nclr)
 # ---- изнанка оболочки: там, где из камеры кадра видна внутренняя сторона пряди, она получает пиксели этого кадра,
 #      а форма пряди (нижний край) — маску волос кадра
@@ -294,10 +294,21 @@ for C_, zv, m_, k_, c_, sect in ((C0, CZ0v, m0, k0, c0, ((thf < -np.radians(40))
     vmap = ndi.gaussian_filter(vmap.reshape(TH, TW), 2.0).reshape(-1)
     hairpix = sm(m_, 0.88, 0.99) * vmap; col_in = col_in * (1 - hairpix[:, None]) + c_ * hairpix[:, None]
     alpha = alpha * (1 - float(os.environ.get('INNERCUT', 1)) * vmap * sm(k_ * (1 - np.clip(kc0 * 1.5, 0, 1)), 0.35, 0.65) * ((thf < 0) | (zf < -0.08))); nvis_in += int((vmap > 0.5).sum())          # форма нижнего края по маске — только на стороне с ухом
-print("изнанка прядей, видимая из камер кадров: %d точек текстуры получили пиксели изображений" % nvis_in)
+cand3_ = np.nonzero((-(Nf @ C3["Z"]) > 0.05) & (thf > 0) & ok3 & sub)[0]; vm3_ = np.zeros(len(Pf), np.float32)
+for i_ in cand3_: vm3_[i_] = float(bvh.ray_cast(Vector(Pf[i_]) + CZ3v * 0.004, CZ3v)[0] is None)
+vm3_ = ndi.gaussian_filter(ndi.maximum_filter(vm3_.reshape(TH, TW), 3), 2.0).reshape(-1) * ((-(Nf @ C3["Z"]) > 0.05) & (thf > 0))
+hp3_ = sm(m3, 0.88, 0.99) * vm3_; col_in = col_in * (1 - hp3_[:, None]) + c3 * hp3_[:, None]; nvis_in += int((hp3_ > 0.5).sum())
+print("изнанка прядей, видимая из камер кадров: %d точек текстуры получили пиксели изображений (из них с кадра 3: %d)" % (nvis_in, int((hp3_ > 0.5).sum())))
 np.save(S + 'reom/_dbg_alpha1.npy', alpha.reshape(TH, TW).astype(np.float32)); np.save(S + 'reom/_dbg_geo.npy', np.stack([thf, zf]).reshape(2, TH, TW).astype(np.float32))
 tin = np.concatenate([col_in, np.clip(alpha, 0, 1)[:, None]], 1).reshape(TH, TW, 4)
 Image.fromarray((np.clip(tin, 0, 1) * 255).astype(np.uint8), "RGBA").save(S + "reom/hair_tex_in.png")
+def declip(col_, a_=None):
+    C = col_.reshape(TH, TW, 3).copy(); Lm = C @ np.array([0.3, 0.59, 0.11]); hh = np.arange(TH)[:, None] / TH
+    bad = ndi.binary_dilation((Lm > 0.40) & (hh > 0.3) & ((a_.reshape(TH, TW) > 0.95) if a_ is not None else True), iterations=2); good = (~bad).astype(np.float32)          # только в сплошных волосах (край пряди у кожи светлый, как на изображении)
+    num = np.stack([ndi.gaussian_filter(C[..., k] * good, 6, mode=('nearest', 'wrap')) for k in range(3)], -1); den = ndi.gaussian_filter(good, 6, mode=('nearest', 'wrap'))[..., None]
+    C = np.where(bad[..., None], num / np.maximum(den, 1e-3), C); return C.reshape(-1, 3), int(bad.sum())
+col, _nb = declip(col, alpha); col_in, _nbi = declip(col_in); print("выбросы яркости в нижней части причёски (воротник/фон на кадрах): заменено текселей %d (изнанка %d)" % (_nb, _nbi))
+tin = np.concatenate([col_in, np.clip(alpha, 0, 1)[:, None]], 1).reshape(TH, TW, 4); Image.fromarray((np.clip(tin, 0, 1) * 255).astype(np.uint8), "RGBA").save(S + "reom/hair_tex_in.png")
 def finish(col_, alpha_, path_):
     tex = np.concatenate([col_, np.clip(alpha_, 0, 1)[:, None]], 1).reshape(TH, TW, 4)
     # нижний срез: прозрачность выравнивается вдоль среза (без зубцов)
@@ -305,22 +316,83 @@ def finish(col_, alpha_, path_):
     lipv = int(TH * (NZ - 1) / (NR - 1)); tex[lipv:, :, :3] = tex[lipv - 1:lipv, :, :3] * np.linspace(0.8, 0.45, TH - lipv)[:, None, None]; tex[lipv:, :, 3] = tex[lipv - 1:lipv, :, 3] * np.linspace(1.0, 0.0, TH - lipv)[:, None] ** 0.5
     # заполнение цвета под прозрачными участками (чтобы край не давал светлой каймы)
     Image.fromarray((np.clip(tex, 0, 1) * 255).astype(np.uint8), "RGBA").save(path_)
-finish(col, alpha, S + "reom/hair_tex_t.png")          # причёска «с наклоном» (сверка с анфасом): край волос по анфасу
+alphaT = np.where((np.abs(thf) > np.radians(105)) & (zf < 0.0), np.maximum(alpha, sm(m0, 0.6, 0.9) * ok0), alpha)          # причёска для анфаса: задние пряди, видимые в просвете у шеи, — по маске анфаса (непрозрачны, где на изображении волосы)
+finish(col, alphaT, S + "reom/hair_tex_t.png")          # причёска «с наклоном» (сверка с анфасом): край волос по анфасу
 # ---- ровная причёска: там, где оболочку видит кадр в повороте (голова ровно), край и цвет волос берутся с него
 f3 = (Nf @ C3["Z"] > 0.05) & ok3; cand3 = np.nonzero(f3 & (Pf[:, 0] > -0.02) & sub)[0]; v3m = np.zeros(len(Pf), np.float32)
 for i_ in cand3: v3m[i_] = float(bvh.ray_cast(Vector(Pf[i_]) + CZ3v * 0.004, CZ3v)[0] is None)
 v3m = ndi.gaussian_filter(ndi.maximum_filter(v3m.reshape(TH, TW), 3), 1.5).reshape(-1); A3n = sm(Nf @ C3["Z"], 0.10, 0.40) * ok3 * np.where(Pf[:, 0] > -0.02, v3m, 1.0)
 clr_ = earf
-alphaN = alpha * (1 - A3n) + (1 - sm(k3, 0.25, 0.75)) * clr_ * A3n; hp3 = sm(m3, 0.88, 0.99) * A3n; colN = col * (1 - hp3[:, None]) + c3 * hp3[:, None]
+alphaN = alpha * (1 - A3n) + (1 - sm(k3, 0.25, 0.75)) * clr_ * A3n; hp3 = sm(m3, 0.88, 0.99) * A3n; colN = col * (1 - hp3[:, None]) + c3 * hp3[:, None]; colN, _nbn = declip(colN, alphaN)
 print("ровная причёска: доля текстуры, где край волос решает кадр в повороте: %.1f %%" % (100 * float((A3n > 0.5).mean())))
+# ---- «что видит камера кадра 3»: участок оболочки, который камера видит первым непрозрачным (лицевая сторона или изнанка, в том числе
+#      скользящие углы у края пряди), получает пиксель изображения кадра 3 — дальняя прядь и край причёски повторяют изображение
+fl_ = []
+for i in range(NR - 1):
+    for j in range(NT):
+        j2 = (j + 1) % NT; a_, b_, c_, d_ = i * NT + j, i * NT + j2, (i + 1) * NT + j2, (i + 1) * NT + j; fl_.append((a_, b_, c_)); fl_.append((a_, c_, d_))
+bv3 = BVHTree.FromPolygons(V3.reshape(-1, 3).tolist(), fl_); aN2 = np.clip(alphaN, 0, 1).reshape(TH, TW)
+def _alpha_at(r_):
+    fi = r_[2]; q = fi // 2; i, j = q // NT, q % NT; t3 = fl_[fi]; A_, B_, C_ = V3.reshape(-1, 3)[list(t3)]; p = np.array(r_[0])
+    v0, v1, v2 = B_ - A_, C_ - A_, p - A_; d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1; den = d00 * d11 - d01 * d01 + 1e-18; bb = (d11 * d20 - d01 * d21) / den; cc = (d00 * d21 - d01 * d20) / den
+    gu, gv = (j + bb + cc, i + cc) if fi % 2 == 0 else (j + bb, i + bb + cc)
+    return aN2[min(TH - 1, int(gv / (NR - 1) * TH)), int(gu / NT * TW) % TW]
+cand_ = np.nonzero((m3 > 0.5) & ok3 & sub)[0]; visF = np.zeros(len(Pf), np.float32); visB = np.zeros(len(Pf), np.float32); dirc = -CZ3v
+for t_ in cand_:
+    P_ = Vector(Pf[t_])
+    if bvh.ray_cast(P_ + CZ3v * 0.002, CZ3v, 0.6)[0] is not None: continue          # заслонено кожей
+    org = P_ + CZ3v * 0.6; tt_ = 0.0
+    for _k in range(6):
+        r_ = bv3.ray_cast(org, dirc, 1.2)
+        if r_[0] is None: break
+        if (r_[0] - P_).length < 0.0025:                                            # первая непрозрачная поверхность на луче — этот участок
+            if r_[1].dot(CZ3v) < 0: visF[t_] = 1.0          # нормали fl_ направлены внутрь: лицевая (наружная) сторона видна, когда нормаль fl_ смотрит от камеры
+            else: visB[t_] = 1.0
+            break
+        if _alpha_at(r_) > 0.5: break                                               # раньше попалась непрозрачная прядь — участок не виден
+        org = r_[0] + dirc * 1e-4
+visF = ndi.gaussian_filter(ndi.maximum_filter(visF.reshape(TH, TW), 3), 1.0).reshape(-1); visB = ndi.gaussian_filter(ndi.maximum_filter(visB.reshape(TH, TW), 3), 1.0).reshape(-1)
+hpF = np.clip(visF, 0, 1); hpB = np.clip(visB, 0, 1) * sm(m3, 0.3, 0.6)          # лицевая сторона: прозрачность решает маска, цвет — всегда пиксель изображения
+vB_ = np.clip(visB, 0, 1)[:, None]; col_in = col_in * (1 - vB_) + colN * vB_          # видимая изнанка у края пряди — цвет лицевой стороны (без затемнения), иначе по краю волос тёмный контур
+colN = colN * (1 - hpF[:, None]) + c3 * hpF[:, None]; col_in = col_in * (1 - hpB[:, None]) + c3 * hpB[:, None]; col_in, _ = declip(col_in); colN, _ = declip(colN, alphaN)
+tin = np.concatenate([col_in, np.clip(alpha, 0, 1)[:, None]], 1).reshape(TH, TW, 4); Image.fromarray((np.clip(tin, 0, 1) * 255).astype(np.uint8), "RGBA").save(S + "reom/hair_tex_in.png")
+print("камера кадра 3 видит: лицевую сторону оболочки — %d, изнанку — %d точек текстуры (получили пиксели изображения)" % (int((hpF > 0.5).sum()), int((hpB > 0.5).sum())))
+# ---- то же для причёски «с наклоном» (сверка с анфасом) и камеры анфаса: видимые из неё участки — цвет и край волос с изображения анфаса
+bv0 = BVHTree.FromPolygons(V0.reshape(-1, 3).tolist(), fl_); aT2 = np.clip(alphaT, 0, 1).reshape(TH, TW)
+def _alpha_at0(r_):
+    fi = r_[2]; q = fi // 2; i, j = q // NT, q % NT; t3 = fl_[fi]; A_, B_, C_ = V0.reshape(-1, 3)[list(t3)]; p = np.array(r_[0])
+    v0, v1, v2 = B_ - A_, C_ - A_, p - A_; d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1; den = d00 * d11 - d01 * d01 + 1e-18; bb = (d11 * d20 - d01 * d21) / den; cc = (d00 * d21 - d01 * d20) / den
+    gu, gv = (j + bb + cc, i + cc) if fi % 2 == 0 else (j + bb, i + bb + cc)
+    return aT2[min(TH - 1, int(gv / (NR - 1) * TH)), int(gu / NT * TW) % TW]
+cand0 = np.nonzero((m0 > 0.5) & ok0 & sub)[0]; v0F = np.zeros(len(Pf0), np.float32); v0B = np.zeros(len(Pf0), np.float32); dir0 = -CZ0v
+for t_ in cand0:
+    P_ = Vector(Pf0[t_])
+    if bvh.ray_cast(P_ + CZ0v * 0.002, CZ0v, 0.6)[0] is not None: continue
+    org = P_ + CZ0v * 0.6
+    for _k in range(6):
+        r_ = bv0.ray_cast(org, dir0, 1.2)
+        if r_[0] is None: break
+        if (r_[0] - P_).length < 0.0025:
+            if r_[1].dot(CZ0v) < 0: v0F[t_] = 1.0
+            else: v0B[t_] = 1.0
+            break
+        if _alpha_at0(r_) > 0.5: break
+        org = r_[0] + dir0 * 1e-4
+v0F = ndi.gaussian_filter(ndi.maximum_filter(v0F.reshape(TH, TW), 3), 1.0).reshape(-1); v0B = ndi.gaussian_filter(ndi.maximum_filter(v0B.reshape(TH, TW), 3), 1.0).reshape(-1)
+a0F = np.clip(v0F, 0, 1); alphaT2 = alphaT * (1 - a0F) + (1 - sm(k0, 0.25, 0.75)) * a0F          # видимые с анфаса участки: край волос — по маске анфаса
+colT = col * (1 - a0F[:, None]) + c0 * a0F[:, None]; colT, _ = declip(colT, alphaT2)
+col_inT = col * 0.7; vB0 = np.clip(v0B, 0, 1)[:, None]; col_inT = col_inT * (1 - vB0) + colT * vB0; hB0 = np.clip(v0B, 0, 1) * sm(m0, 0.3, 0.6); col_inT = col_inT * (1 - hB0[:, None]) + c0 * hB0[:, None]
+tinT = np.concatenate([col_inT, np.clip(alphaT2, 0, 1)[:, None]], 1).reshape(TH, TW, 4); Image.fromarray((np.clip(tinT, 0, 1) * 255).astype(np.uint8), "RGBA").save(S + "reom/hair_tex_in_t.png")
+finish(colT, alphaT2, S + "reom/hair_tex_t.png")
+print("камера анфаса видит у причёски «с наклоном»: лицевую сторону — %d, изнанку — %d точек текстуры" % (int((a0F > 0.5).sum()), int((v0B > 0.5).sum())))
 finish(colN, alphaN, S + "reom/hair_tex.png")
 # ---------------- сетка и материал
 def make_obj(name, Vx):
     bm = bmesh.new(); uvl = bm.loops.layers.uv.verify(); bv = [[bm.verts.new(Vx[i, j]) for j in range(NT)] for i in range(NR)]
     for i in range(NR - 1):
         for j in range(NT):
-            j2 = (j + 1) % NT; f = bm.faces.new((bv[i][j], bv[i][j2], bv[i + 1][j2], bv[i + 1][j])); f.smooth = True
-            uvs = ((j / NT, 1 - i / (NR - 1)), ((j + 1) / NT, 1 - i / (NR - 1)), ((j + 1) / NT, 1 - (i + 1) / (NR - 1)), (j / NT, 1 - (i + 1) / (NR - 1)))
+            j2 = (j + 1) % NT; f = bm.faces.new((bv[i][j], bv[i + 1][j], bv[i + 1][j2], bv[i][j2])); f.smooth = True          # обход против часовой снаружи: нормаль наружу
+            uvs = ((j / NT, 1 - i / (NR - 1)), (j / NT, 1 - (i + 1) / (NR - 1)), ((j + 1) / NT, 1 - (i + 1) / (NR - 1)), ((j + 1) / NT, 1 - i / (NR - 1)))
             for lp, uv_ in zip(f.loops, uvs): lp[uvl].uv = uv_
     bmesh.ops.remove_doubles(bm, verts=bv[0], dist=1e-5)
     me_ = bpy.data.meshes.new(name); bm.to_mesh(me_); bm.free(); ob_ = bpy.data.objects.new(name, me_); bpy.context.scene.collection.objects.link(ob_); return ob_, me_
@@ -330,9 +402,11 @@ tx = nt.nodes.new("ShaderNodeTexImage"); tx.image = bpy.data.images.load(S + "re
 EMI = float(os.environ.get("EMI", 0.5)); mu = nt.nodes.new("ShaderNodeMixRGB"); mu.blend_type = 'MULTIPLY'; mu.inputs[0].default_value = 1.0; mu.inputs[2].default_value = (0.3, 0.3, 0.3, 1); nt.links.new(tx.outputs[0], mu.inputs[1])
 ti = nt.nodes.new("ShaderNodeTexImage"); ti.image = bpy.data.images.load(S + "reom/hair_tex_in.png"); gm = nt.nodes.new("ShaderNodeNewGeometry"); sel = nt.nodes.new("ShaderNodeMixRGB")
 nt.links.new(gm.outputs["Backfacing"], sel.inputs[0]); nt.links.new(tx.outputs[0], sel.inputs[1]); nt.links.new(ti.outputs[0], sel.inputs[2]); nt.links.new(sel.outputs[0], mu.inputs[1])
-nt.links.new(mu.outputs[0], b.inputs["Base Color"]); nt.links.new(sel.outputs[0], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = 1.0; nt.links.new(tx.outputs["Alpha"], b.inputs["Alpha"]); b.inputs["Roughness"].default_value = 0.55; b.inputs["Specular IOR Level"].default_value = 0.15
+nt.links.new(mu.outputs[0], b.inputs["Base Color"]); nt.links.new(sel.outputs[0], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = float(os.environ.get("HAIRGAIN", 0.8)); nt.links.new(tx.outputs["Alpha"], b.inputs["Alpha"]); b.inputs["Roughness"].default_value = 0.55; b.inputs["Specular IOR Level"].default_value = 0.15
 mt_ = m.copy(); mt_.name = "ny_hair_t"
 for nd_ in mt_.node_tree.nodes:
     if nd_.type == 'TEX_IMAGE' and nd_.image and nd_.image.name.startswith('hair_tex.png'): nd_.image = bpy.data.images.load(S + "reom/hair_tex_t.png")
+    elif nd_.type == 'TEX_IMAGE' and nd_.image and nd_.image.name.startswith('hair_tex_in.png'): nd_.image = bpy.data.images.load(S + "reom/hair_tex_in_t.png")
 me.materials.append(m); ho.visible_shadow = False; me_t.materials.append(mt_); ht.visible_shadow = False; ht.hide_render = True; ht.hide_viewport = True             # оболочка не отбрасывает тень на лоб (тень волос уже есть в пикселях изображения)
+np.savez(S + "reom/hair_grid.npz", V3=V3, V0=V0, NT=NT, NZ=NZ, NL=NL, TH=TH, TW=TW, CY=CY, ZE=ZE)          # сетка оболочки — для причёски из прядей (hair_strands.py)
 bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=a[1])

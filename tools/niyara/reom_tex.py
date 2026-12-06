@@ -60,7 +60,8 @@ def bake(img_path, name, facing, uvname="proj", zdir=None, rng_=(0.2, 0.6), vis=
     for p in me.polygons: p.material_index = 0
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 4; sc.render.bake.margin = 8
     bpy.ops.object.bake(type='EMIT')
-    a = np.array(tgt.pixels[:], np.float32).reshape(N, N, 4)[::-1, :, :3]
+    buf = np.empty(N * N * 4, np.float32); tgt.pixels.foreach_get(buf); a = buf.reshape(N, N, 4)[::-1, :, :3].copy(); del buf
+    im_ = tx.image; bpy.data.images.remove(tgt); bpy.data.images.remove(im_); me.materials.clear(); bpy.data.materials.remove(m)          # память: запечённые карты не накапливаются
     return a
 lin2s = lambda x: np.where(x <= 0.0031308, x * 12.92, 1.055 * np.clip(x, 0, None) ** (1 / 2.4) - 0.055)
 photo = lin2s(bake(S + "nw/photo.jpg", "b_photo", False))
@@ -76,7 +77,8 @@ from mathutils.bvhtree import BVHTree
 L3 = json.load(open(S + "ref/landmarks.json"))["face3.png"]; lm3 = np.array(L3["lm"])[:, :2]; W3, H3 = L3["w"] * 4, L3["h"] * 4
 im3 = Image.open(S + "ref/face3.png").convert("RGB").resize((W3, H3), Image.LANCZOS); im3.save(S + "nw/photo3.jpg", quality=97, subsampling=0)
 pp3 = lm3[qi]; left = P[qi, 0] < P[1, 0]; wl = np.abs(pp3[left, 0] - lm3[1, 0]).mean(); wr = np.abs(pp3[~left, 0] - lm3[1, 0]).mean(); near = left if wl > wr else ~left
-A3, *_ = np.linalg.lstsq(np.c_[Qc[near], np.ones(near.sum())], pp3[near], rcond=None); RES3 = pp3[near] - np.c_[Qc[near], np.ones(near.sum())] @ A3; Qn = Qc[near]
+_GV3 = np.load(S + "nw/views_G.npy")[3]; _tb3 = lambda v: np.array([v[0], -v[2], v[1]]); _Xg, _Yg = _tb3(_GV3[0]), _tb3(_GV3[1])          # камера кадра 3 (поворот уточнён), а не свободная аффинная: глубина у лица мала, и ухо при экстраполяции уезжало
+_rp3 = np.c_[Qc @ _Xg, -(Qc @ _Yg)]; _M3, *_ = np.linalg.lstsq(np.c_[_rp3[near], np.ones(near.sum())], pp3[near], rcond=None); A3 = np.vstack([np.c_[_Xg, -_Yg] @ _M3[:2], _M3[2]]); RES3 = pp3[near] - np.c_[Qc[near], np.ones(near.sum())] @ A3; Qn = Qc[near]
 print("кадр в повороте: аффинная привязка по ближней половине лица — остаток %.2f мм, снимается гладкой поправкой" % (np.linalg.norm(RES3 * [W3, H3], axis=1).mean() * mmpx * 4 / 4 * 1e3 * (D["w"] / W3) * 4))
 def proj3(X, sig=0.012):
     out = np.c_[X, np.ones(len(X))] @ A3
@@ -115,7 +117,7 @@ inner = mk_front > 0.97; gain = np.median(photo_front[inner], axis=0) / np.media
 # тон базовой кожи: общий коэффициент + мягкая поправка по низким частотам вблизи лица (без пятен на переходе)
 from scipy import ndimage as ndi
 low = np.stack([ndi.gaussian_filter(base[..., k], 24) for k in range(3)], -1)
-base = low + 0.45 * (base - low)                             # пятнистость базовой кожи приглушена: на изображении кожа ровная
+base = low + float(os.environ.get("BASEDET", 0.18)) * (base - low)          # мелкий рисунок базовой кожи (шея сзади, плечи) приглушён: на теле кожа гладкая, иначе на спине видна граница «шея — тело»                             # пятнистость базовой кожи приглушена: на изображении кожа ровная
 based = np.clip(base * gain, 0, 1)
 rg = np.clip((based[..., 0] - based[..., 1] - 0.115) / 0.07, 0, 1)[..., None]            # красные глазницы базовой текстуры → цвет края века
 lidc = np.array(photo[band].mean(0)) * np.array([0.80, 0.66, 0.64]); based = based * (1 - rg) + lidc * rg
@@ -124,6 +126,44 @@ _em = (earuv > 0.5) & (mk > 0.85)
 if _em.sum() > 200:
     _tone = np.median(photo[_em], axis=0); _w = np.clip(earuv * 1.6, 0, 1)[..., None]; based = based * (1 - _w) + (_tone * 0.94) * _w; print("ухо: ровный тон кожи вне покрытия кадром:", (_tone * 255).round())
 res = based * (1 - mk[..., None]) + photo * mk[..., None]
+# ухо: целиком с кадра в повороте (камера видит всё ухо); пиксели вне кожи изображения (волосы у края раковины) заменены ближайшей кожей,
+# без отбора по повороту поверхности — иначе на складках получались светлые/тёмные «контуры» и тёмные штрихи
+_sk = np.load(S + "ref/seg3_skin.npy"); _lb, _n = ndi.label(_sk); _sk = _lb == _lb[nose3[1], nose3[0]]; _sk = ndi.binary_erosion(_sk, iterations=3)
+_im = np.asarray(im3).copy(); _ix = ndi.distance_transform_edt(~_sk, return_distances=False, return_indices=True); _im = _im[_ix[0], _ix[1]]
+Image.fromarray(_im).save(S + "nw/photo3_fill.jpg", quality=97, subsampling=0)
+_p3f = np.clip(lin2s(bake(S + "nw/photo3_fill.jpg", "b_photo3f", False, uvname="proj3")) * g3, 0, 1); _we = np.clip((earuv - 0.55) / 0.25, 0, 1)[..., None]          # только сама раковина: вокруг уха (кожа головы под волосами) — ровная кожа, без кусков фото
+res = res * (1 - _we) + _p3f * _we; print("ухо: текстура с кадра в повороте на %.2f %% текстуры лица" % (100 * (_we[..., 0] > 0.5).mean()))
+# ================= кадры без волос: кожа всей головы (кроме середины лица, она с анфаса) — попиксельно с них,
+# каждый участок — с тех кадров, которые видят его прямее (вес по углу и видимости, плавное смешение, тон приведён к анфасу)
+if os.path.exists(S + "ref3/cams.json") and not os.environ.get("NOBALD"):
+    CB = json.load(open(S + "ref3/cams.json")); accC = np.zeros((N, N, 3), np.float32); accW = np.zeros((N, N), np.float32); mk_keep = ndi.gaussian_filter(np.clip((mk_front - 0.55) / 0.4, 0, 1) * np.clip((mk_front - 0.55) / 0.4, 0, 1), N / 90.0)          # широкий плавный переход «лицо с анфаса ↔ кожа с кадров без волос» (без шва по линии волос)
+    ORDER = [k for k in ("b4panelA_0", "b34L", "bprofR", "b4panelA_3", "bprofL", "bbelow1", "bbelow2", "b3panel_1") if k in CB]; earX = np.clip((earuv - 0.2) / 0.2, 0, 1)
+    for bn in ORDER:
+        cb = CB[bn]
+        Xb, Yb, Zb = np.array(cb["X"]), np.array(cb["Y"]), np.array(cb["Z"]); ub = (co @ Xb * cb["s"] + cb["tx"]) / cb["w"]; vb = (-(co @ Yb) * cb["s"] + cb["ty"]) / cb["h"]
+        lay = me.uv_layers.get("pb") or me.uv_layers.new(name="pb")
+        for l in me.loops: lay.data[l.index].uv = (ub[l.vertex_index], 1 - vb[l.vertex_index])
+        me.uv_layers["UVMap"].active = True; me.uv_layers["UVMap"].active_render = True
+        vb_ = me.color_attributes.get("visb") or me.color_attributes.new("visb", 'FLOAT_COLOR', 'POINT'); zvb = Vector(Zb)
+        for v in me.vertices:
+            f_ = 0.0 if bvf.ray_cast(v.co + zvb * 0.0015, zvb)[0] is not None else 1.0; vb_.data[v.index].color = (f_, f_, f_, 1.0)
+        pr_ = np.load(S + "ref3/seg_%s_prob.npy" % bn).astype(np.float32); skb = (pr_[2] + pr_[3]) > 0.5; skb = ndi.binary_erosion(skb, iterations=max(2, int(0.004 * cb["w"])))
+        mb_ = np.clip(ndi.gaussian_filter(skb.astype(np.float32), 0.004 * cb["w"]) * 1.3 - 0.15, 0, 1); Image.fromarray((np.stack([mb_] * 3, -1) * 255).astype(np.uint8)).save(S + "reom/_mb.png")
+        imb = np.asarray(Image.open(S + "ref3/%s.png" % bn).convert("RGB")); ixb = ndi.distance_transform_edt(~skb, return_distances=False, return_indices=True); Image.fromarray(imb[ixb[0], ixb[1]]).save(S + "reom/_pb.jpg", quality=96)
+        ph_ = lin2s(bake(S + "reom/_pb.jpg", "b_pb_" + bn, False, uvname="pb")); wb_ = np.clip(lin2s(bake(S + "reom/_mb.png", "b_mb_" + bn, True, uvname="pb", zdir=Zb, rng_=(0.25, 0.8), vis="visb"))[..., 0], 0, 1)
+        wb_ = wb_ * (1 - earX)                                  # ухо — не с этих кадров (его форма у модели другая: проекция ложится мимо)
+        # тон: плавное поле поправки (освещение на снимках разное) — по перекрытию с уже собранной кожей (лицо с анфаса + предыдущие кадры)
+        ref_ = np.where((accW > 0.05)[..., None], accC / np.maximum(accW, 1e-4)[..., None], res); rel = ((wb_ > 0.5) & ((mk > 0.9) | (accW > 0.3))).astype(np.float32)
+        sg = N / 40.0
+        if rel.sum() > 500:
+            g0 = np.median(ref_[rel > 0], 0) / np.maximum(np.median(ph_[rel > 0], 0), 1e-3)
+            num = np.stack([ndi.gaussian_filter(ref_[..., k] * rel, sg) for k in range(3)], -1); den = np.stack([ndi.gaussian_filter(ph_[..., k] * rel, sg) for k in range(3)], -1); cw = ndi.gaussian_filter(rel, sg)[..., None]
+            gfield = np.where(cw > 0.02, num / np.maximum(den, 1e-4), g0); gfield = np.clip(gfield, g0 * 0.8, g0 * 1.25); ph_ = np.clip(ph_ * gfield, 0, 1); gb = g0
+        else: gb = np.ones(3)
+        wb_ = ndi.gaussian_filter(wb_, 6.0); accC += ph_ * (wb_ ** 3)[..., None]; accW += wb_ ** 3; print("кадр без волос %s: покрывает %.1f %% текстуры головы; тон ×%s" % (bn, 100 * (wb_ > 0.5).mean(), np.round(gb, 2)))
+    bald = accC / np.maximum(accW, 1e-4)[..., None]; covb = np.clip(accW ** (1 / 3) * 1.6, 0, 1) * (1 - mk_keep)
+    covb = ndi.gaussian_filter(covb, 8.0); res = res * (1 - covb[..., None]) + bald * covb[..., None]; mk = np.maximum(mk, covb)
+    print("кожа головы с кадров без волос: %.1f %% текстуры" % (100 * (covb > 0.5).mean()))
 Image.fromarray((np.clip(res, 0, 1) * 255).astype(np.uint8)).save(S + "reom/face_albedo.png")
 Image.fromarray((mk * 255).astype(np.uint8)).save(S + "reom/face_mask_uv.png")
 for part in ("Torso", "Arms", "Legs"):
