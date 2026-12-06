@@ -574,7 +574,8 @@ def z_topV(P_):
     """Верхний край: опускание по окружности тела (спереди DF, сбоку DS, сзади DB — по Y) и сзади V-мыс к началу
     межъягодичной складки: TOPV·(1 − |x|/TVX)^VPOW (VPOW > 1 — дуги, круто сходящиеся к центру)."""
     yy = P_[:, 1]; DS_ = E("DS", 0.0); drop = DS_ + (E("DF", 0.0) - DS_) * sig((E("YF", -0.02) - yy) / E("YW", 0.025)) + (E("DROPB", 0.0) - DS_) * sig((yy - E("YB", 0.10)) / E("YW", 0.025))
-    return z_top7 - drop - TOPV * sig((yy - 0.02) / 0.015) * np.maximum(0.0, 1 - np.abs(P_[:, 0]) / TVX) ** E("VPOW", 1.0)
+    vf = E("TOPVF", 0.0) * sig((E("YVF", -0.03) - yy) / 0.015) * np.maximum(0.0, 1 - np.abs(P_[:, 0]) / E("TVXF", 0.16)) ** E("VPOWF", 3.0)     # спереди — такой же V-мыс (мельче)
+    return z_top7 - drop - vf - TOPV * sig((yy - 0.02) / 0.015) * np.maximum(0.0, 1 - np.abs(P_[:, 0]) / TVX) ** E("VPOW", 1.0)
 def F_legg(P_, w=None): return np.minimum(z_topV(P_) - P_[:, 2], P_[:, 2] - z_h7)
 dom_g = skin & (V[:, 2] > z_h7 - 0.03) & (V[:, 2] < z_top7 + 0.03) & (wa < 0.3) & (vm != 5)
 print("лосины: верх %.3f (на %.0f мм выше пупка), пояс %.0f мм, низ %.3f (шаговый шов %.0f мм)" % (z_top7, (z_top7 - z_nav) * 1e3, (z_top7 - z_wb) * 1e3, z_h7, (zc - z_h7) * 1e3))
@@ -650,6 +651,11 @@ if cc_.any(): print("   отладка: перед по центру на пах
 zfk = frP * (1 - smz(x_, E("FKX0", 0.12), E("FKX1", 0.16))) * smz(z, zc - 0.012, zc + 0.004) * (1 - smz(z, z_wb - 0.02, z_wb + 0.005)) * ~bnd
 P2, _, fk_ = hf_fit(P2, N0, M, zfk, off, E("FKR", 0.060), 4, E("FKA", 10.0), 0, gap_max=E("FKG", 0.03))
 print("лосины: развилка спереди сглажена шаром R = %.0f мм, только наружу (ткань отошла до %.1f мм)" % (E("FKR", 0.060) * 1e3, fk_ * 1e3))
+if E("GG", 0) > 0:                       # паховые линии спереди: ткань ложится в канавку тела (тело — препятствие)
+    fz_ = zc + E("GA", 0.315) * np.sqrt(np.maximum(x_ - E("GX0", 0.015), 0)); gz_ = np.exp(-((z - fz_) / (1.6 * E("GWI", 0.008))) ** 2) * smz(x_, 0.035, 0.055) * (1 - smz(x_, 0.17, 0.21)) * (P2[:, 1] < y_hs) * ~bnd
+    ig_ = np.nonzero(gz_ > 0.02)[0]; sdg, Lg, Ng = sd_near(P2[ig_]); tg = Lg + Ng * off[ig_, None]; P2[ig_] += gz_[ig_, None] * (tg - P2[ig_])
+    for _ in range(3): P2[ig_] = 0.5 * P2[ig_] + 0.5 * (M @ P2)[ig_]
+    P2 = obstacle(P2, off, ig_); print("лосины: паховые линии — ткань прижата к телу (%d вершин)" % len(ig_))
 P2 = unfold(bm, P2, M, bnd, off, tag="лосины")
 P2 = slot_gap(P2)
 P2 = pocket_bridge(P2, trisP, M, ed, bnd, off, (bk > 0.5) & (z > zc - 0.09) & (z < zc + 0.08) & (x_ > 0.025), D=E("GLPK", 0.005), rings=3, tag="лосины (складка под ягодицами)")
