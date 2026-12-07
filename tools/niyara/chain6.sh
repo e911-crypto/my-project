@@ -1,7 +1,7 @@
 #!/bin/bash
 S=/tmp/claude-0/s/704453742176/scratchpad; cd $S; export PYTHONPATH=bpy_site:mp_site; export EMI=0.7
 O=$1
-python3 work/hair_shell.py -- $S/reom/_e.blend $S/reom/_h.blend 2>&1 | grep "КОНТРОЛЬ\|подгонка\|^   \|ухо\|вынос\|rror\|Trace" -A3 | grep -v "^Info\|^--"
+python3 work/hair_shell.py -- $S/reom/_e.blend $S/reom/_h.blend 2>&1 | grep "КОНТРОЛЬ\|подгонка\|^   \|ухо\|вынос\|камера кадра 3\|камера анфаса\|rror\|Trace" -A3 | grep -v "^Info\|^--"
 python3 work/brows_lashes.py -- $S/reom/_h.blend $S/reom/$O.blend 2>&1 | grep "КОНТРОЛЬ\|rror\|Trace" -A3
 for v in 0 3; do python3 work/shot.py -- $S/reom/$O.blend $S/reom/shot_${O}_v$v.png $v 40 >/dev/null 2>&1; python3 work/pair.py reom/shot_${O}_v$v.png $v reom/pair_${O}_v$v.png >/dev/null
 python3 work/overlay.py -- $S/reom/$O.blend $S/reom/shot_${O}_v$v.png $v $S/reom/ov_${O}_v$v.png 2>&1 | grep "ВИД\|см²\|rror\|Trace" -A2; done

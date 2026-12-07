@@ -19,7 +19,11 @@ bk_ = np.clip(N[:, 1], 0, 1) * (co[:, 1] > yc)
 bump = -E("BUMP", 0) * 1e-3 * bk_ * np.exp(-((dz - E("BUMPZ", -0.215)) / E("BUMPS", 0.04)) ** 2) * np.exp(-((np.abs(co[:, 0]) - 0.09) / 0.07) ** 2) * body
 czm = (np.abs(co[:, 0]) < 0.02) & (dz < 0) & (dz > -0.25) & body; zc_ = co[czm, 2].min() if czm.any() else zh - 0.08
 inner = np.clip(-N[:, 0] * np.sign(co[:, 0]), 0, 1) ** 0.7 * (np.abs(co[:, 0]) > 0.004)
-gap = -E("GAP", 0) * 1e-3 * inner * np.exp(-((co[:, 2] - (zc_ + E("GAPZ", 0.0))) / E("GAPS", 0.035)) ** 2) * (co[:, 1] > yc - 0.01) * body
+ycr = float(co[czm][np.argmin(co[czm, 2]), 1]) if czm.any() else yc       # y промежности (ниже — вперёд, выше — назад)
+gap = -E("GAP", 0) * 1e-3 * inner * sm(co[:, 2], zc_ - 0.03, zc_ - 0.005) * (1 - sm(co[:, 2], zc_ + E("GAPH", 0.07) - 0.025, zc_ + E("GAPH", 0.07))) * sm(co[:, 1], ycr + 0.005, ycr + 0.025) * body
+zkn = zk; inz = sm(co[:, 2], zkn + E("INZ0", 0.03), zkn + E("INZ0", 0.03) + 0.07) * (1 - sm(co[:, 2], zc_ - 0.015, zc_ + 0.005))
+inn_ = np.minimum(E("INNER", 0) * 1e-3, np.maximum(np.abs(co[:, 0]) - 0.0015 + E("INNERX", 0.0), 0)) * np.clip(-N[:, 0] * np.sign(co[:, 0]), 0, 1) ** 0.8 * inz * body * (1 - E("INFRONT", 1.0) * sm(co[:, 1], ycr - 0.01, ycr + 0.015))      # INFRONT=1 — только спереди и снизу: сзади у ягодиц — просвет
+bump = bump + inn_; print("внутренняя сторона бёдер: полнее до %.1f мм (просвет между бёдрами не меньше 3 мм)" % (inn_.max() * 1e3))
 print("просвет между бёдрами сзади: внутрь до %.1f мм (промежность z %.3f)" % (-gap.min() * 1e3, zc_)); bump = bump + gap
 print("бугор сзади бедра: внутрь до %.1f мм" % (-bump.min() * 1e3)); d = d + bump
 for v, c in zip(me.vertices, co + N * d[:, None]): v.co = c
@@ -51,6 +55,25 @@ groin = M('MULTIPLY', M('EXPONENT', M('MULTIPLY', M('MULTIPLY', qg, qg), -1.0)),
 groin = M('MULTIPLY', groin, M('MULTIPLY', smst(ax, 0.035, 0.055), M('SUBTRACT', 1.0, smst(ax, 0.17, 0.21))))
 groin = M('MULTIPLY', groin, M('MULTIPLY', smst(M('MULTIPLY', spn.outputs[1], -1.0), 0.1, 0.35), M('SUBTRACT', 1.0, smst(y, yc - 0.01, yc + 0.02))))
 dsp = M('ADD', dsp, groin)
+if E("NAV", 0) > 0:        # пупок: углубление по месту вершины 6184 исходной сетки (радиус NR)
+    cn = co[6184]; dx_ = M('SUBTRACT', x, float(cn[0])); dy_ = M('SUBTRACT', y, float(cn[1])); dz_ = M('SUBTRACT', z, float(cn[2]))
+    r2 = M('ADD', M('ADD', M('MULTIPLY', dx_, dx_), M('MULTIPLY', dy_, dy_)), M('MULTIPLY', dz_, dz_)); NR = E("NR", 0.006)
+    pit = M('MULTIPLY', M('EXPONENT', M('DIVIDE', r2, -NR * NR)), -E("NAV", 0) * 1e-3)
+    rim = M('MULTIPLY', M('EXPONENT', M('DIVIDE', r2, -(2.2 * NR) ** 2)), E("NAV", 0) * 1e-3 * 0.18)
+    dsp = M('ADD', dsp, M('ADD', pit, rim)); print("пупок: углубление %.0f мм, радиус %.0f мм (z %.3f)" % (E("NAV", 0), NR * 1e3, cn[2]))
+# черты ягодиц (вид сзади): складки под ягодицами — от низа межъягодичной складки вниз-наружу (z = zc + FA·e^(−|x|/FL)),
+# над ними — валик ягодицы; вверху — «Y»: от начала межъягодичной складки вверх-наружу (z = zc + ZY + KY·|x|)
+if E("LINES", 0) > 0:
+    FA, FL, FD, FW, FB = E("FA", 0.12), E("FL", 0.022), E("FD", 5) * 1e-3, E("FW", 0.006), E("FB", 3) * 1e-3
+    zfl = M('ADD', zc_, M('MULTIPLY', FA, M('EXPONENT', M('DIVIDE', M('MULTIPLY', ax, -1.0), FL))))
+    qf = M('DIVIDE', M('SUBTRACT', z, zfl), FW); fold_ = M('MULTIPLY', M('EXPONENT', M('MULTIPLY', M('MULTIPLY', qf, qf), -1.0)), -FD)
+    qb = M('DIVIDE', M('SUBTRACT', M('SUBTRACT', z, zfl), 2.2 * FW), 2.0 * FW); roll_ = M('MULTIPLY', M('EXPONENT', M('MULTIPLY', M('MULTIPLY', qb, qb), -1.0)), FB)
+    lw = M('MULTIPLY', smst(ax, 0.004, 0.012), M('SUBTRACT', 1.0, smst(ax, 0.10, 0.14)))
+    ZY, KY, YD = E("ZY", 0.20), E("KY", 0.9), E("YD", 3) * 1e-3
+    zyl = M('ADD', zc_ + ZY, M('MULTIPLY', KY, ax)); qy = M('DIVIDE', M('SUBTRACT', z, zyl), 0.006); ylin = M('MULTIPLY', M('EXPONENT', M('MULTIPLY', M('MULTIPLY', qy, qy), -1.0)), -YD)
+    ylin = M('MULTIPLY', ylin, M('MULTIPLY', smst(ax, 0.003, 0.010), M('SUBTRACT', 1.0, smst(ax, 0.05, 0.08))))
+    lines = M('MULTIPLY', M('ADD', M('MULTIPLY', M('ADD', fold_, roll_), lw), ylin), back)
+    dsp = M('ADD', dsp, lines); print("черты ягодиц: складки под ягодицами %.0f мм, валик %.0f мм, линии «Y» сверху %.0f мм (промежность z %.3f)" % (FD * 1e3, FB * 1e3, YD * 1e3, zc_))
 wsk = nd.new("GeometryNodeInputNamedAttribute"); wsk.data_type = 'FLOAT'; wsk.inputs["Name"].default_value = "u3_wa"; dsp = M('MULTIPLY', dsp, M('SUBTRACT', 1.0, smst(wsk.outputs["Attribute"], 0.02, 0.1)))
 vs = nd.new("ShaderNodeVectorMath"); vs.operation = 'SCALE'; L.new(nor.outputs[0], vs.inputs[0]); L.new(dsp, vs.inputs["Scale"])
 setp = nd.new("GeometryNodeSetPosition"); L.new(gi.outputs[0], setp.inputs["Geometry"]); L.new(vs.outputs[0], setp.inputs["Offset"]); L.new(setp.outputs[0], go.inputs[0])

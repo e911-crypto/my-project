@@ -22,7 +22,7 @@ def sample(mi, u, v):
     A, w, h = SRC[mi], IMG[mi][2], IMG[mi][3]; x = np.clip(u * w - 0.5, 0, w - 1.001); y = np.clip(v * h - 0.5, 0, h - 1.001); x0 = x.astype(int); y0 = y.astype(int); fx = (x - x0)[:, None]; fy = (y - y0)[:, None]
     return (A[y0, x0] * (1 - fx) + A[y0, x0 + 1] * fx) * (1 - fy) + (A[y0 + 1, x0] * (1 - fx) + A[y0 + 1, x0 + 1] * fx) * fy
 # сетка источника: луч сзади (−Y) в точке (x, z) → материал и UV
-g = 0.001; xs = np.arange(-XMAX - 0.01, XMAX + 0.011, g); zs = np.arange(Z1 + FADE, Z1 + FADE + TILE + 0.002, g); GU = np.full((len(xs), len(zs), 2), np.nan); GM = np.full((len(xs), len(zs)), -1)
+g = 0.001; xs = np.arange(-XMAX - 0.01, XMAX + 0.011, g); SZ = E("SRCZ", Z1 + FADE); zs = np.arange(SZ, SZ + TILE + 0.002, g); GU = np.full((len(xs), len(zs), 2), np.nan); GM = np.full((len(xs), len(zs)), -1)
 for i, x in enumerate(xs):
     for j, z in enumerate(zs):
         hit, nrm, fi, d = bvh.ray_cast(Vector((x, 0.6 * SIDE, z)), Vector((0, -SIDE, 0)))
@@ -46,7 +46,7 @@ for k, (vi, li, mi) in enumerate(tris):
     wgt = sm(p3[:, 2], Z0, Z0 + 0.02) * (1 - sm(p3[:, 2], Z1, Z1 + FADE)) * (1 - sm(np.abs(p3[:, 0]), XMAX - 0.03, XMAX))
     m_ = wgt > 1e-3
     if not m_.any(): continue
-    Q, p3, wgt = Q[m_], p3[m_], wgt[m_]; dz = np.abs(Z1 + FADE - p3[:, 2]); tri_ = TILE - np.abs((dz % (2 * TILE)) - TILE); zsrc = Z1 + FADE + tri_
+    Q, p3, wgt = Q[m_], p3[m_], wgt[m_]; dz = np.abs(Z1 + FADE - p3[:, 2]); tri_ = TILE - np.abs((dz % (2 * TILE)) - TILE); zsrc = SZ + tri_
     ii = np.clip(np.round((p3[:, 0] - xs[0]) / g).astype(int), 0, len(xs) - 1); jj = np.clip(np.round((zsrc - zs[0]) / g).astype(int), 0, len(zs) - 1)
     out = A[Q[:, 1].astype(int).clip(0, h - 1), Q[:, 0].astype(int).clip(0, w - 1)].copy(); col = np.zeros((len(Q), 4), np.float32); ok = np.zeros(len(Q), bool)
     for sm_i in (4, 6):

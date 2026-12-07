@@ -18,7 +18,7 @@ for nm_, (i_, w_) in RL.weights().items():
 sm_ = lambda x, a_, b_: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a_) / (b_ - a_), 0, 1))
 hv = co0[(mi == 3) & (co0[:, 2] > zbrow)]; C0 = np.array([0.0, float(np.median(hv[:, 1])), zbrow - 0.01])
 d_ = co0 - C0; frontness = -d_[:, 1] / (np.linalg.norm(d_[:, :2], axis=1) + 1e-9)
-wface = sm_(frontness, 0.45, 0.75) * (1 - sm_(co0[:, 2], zbrow + 0.015, zbrow + 0.035))          # лицо (спереди ниже лба) — не трогать
+wface = sm_(frontness, 0.45, 0.75) * (1 - sm_(co0[:, 2], zbrow + 0.015, zbrow + 0.035)) * (1 - sm_(np.abs(co0[:, 0]), float(os.environ.get('FACEX', 9)), float(os.environ.get('FACEX', 9)) + 0.015))      # FACEX: бока лица (скулы, челюсть) тоже по силуэтам          # лицо (спереди ниже лба) — не трогать
 wv = (mi >= 3) * sm_(co0[:, 2], zchin - 0.06, zchin - 0.02) * (1 - wface) * (1 - np.clip(ew * 2, 0, 1)); act = np.nonzero(wv > 0.02)[0]
 edges = np.array([e.vertices[:] for e in me.edges]); ea = np.isin(edges[:, 0], act) & np.isin(edges[:, 1], act); E2 = edges[ea]; pos = {v: k for k, v in enumerate(act)}
 rr = np.r_[np.arange(len(E2)), np.arange(len(E2))]; cc = np.r_[[pos[v] for v in E2[:, 0]], [pos[v] for v in E2[:, 1]]]; vals = np.r_[np.ones(len(E2)), -np.ones(len(E2))]
