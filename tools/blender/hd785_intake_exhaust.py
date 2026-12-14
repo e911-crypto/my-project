@@ -738,8 +738,9 @@ REGION = {
     # ключ: (origin, nx, dx, nz, dz, dy_level, ny) — сетка позиций: i — по x, j — по z (или y), l — уровень
     "LUBE_BANK":  dict(o=(-0.300, 0.640, 0.140), nx=13, dx=0.050, nz=5, dz=0.050, plane='xz'),
     "WATER_BANK": dict(o=(-0.300, 0.700, 0.140), nx=13, dx=0.050, nz=4, dz=0.050, plane='xz'),
-    "SHIELD_BANK": dict(o=(-0.550, 0.050, 0.300), nx=21, dx=0.052, nz=3, dz=0.070, plane='xy'),
+    "SHIELD_BANK": dict(o=(-0.550, 0.050, 0.270), nx=21, dx=0.052, nz=3, dz=0.070, plane='xy'),
     "BRAKE_WORLD": dict(o=(0.800, 0.550, -0.300), nx=16, dx=0.030, nz=20, dz=0.030, plane='xz'),  # за торцом блока (ОЦЕНКА)
+    "SHIELD_WORLD": dict(o=(-0.500, 1.250, -0.300), nx=8, dx=0.060, nz=12, dz=0.050, plane='xz'),  # одиночные детали экрана над двигателем (ОЦЕНКА)
     "HEATER_WORLD": dict(o=(-0.900, 0.450, -0.400), nx=6, dx=0.040, nz=6, dz=0.040, plane='xz'),
     "LUBE_WORLD": dict(o=(-0.600, 1.200, -0.200), nx=10, dx=0.040, nz=6, dz=0.040, plane='xz'),
 }
@@ -837,7 +838,7 @@ def build_piping_turbo(coll):
 
 
 def build_shield_brake_heater(coll):
-    place_rows(coll, "A1570-001001A", ROWS["A1570-001001A"], "SHIELD_BANK", "SHIELD_BANK")
+    place_rows(coll, "A1570-001001A", ROWS["A1570-001001A"], "SHIELD_BANK", "SHIELD_WORLD")
     for fig in ("A1650-003001", "A1650-004001", "A1650-004002"):
         place_rows(coll, fig, ROWS[fig], "BRAKE_WORLD", "BRAKE_WORLD")
     place_rows(coll, "A1370-003001", ROWS["A1370-003001"], "HEATER_WORLD", "HEATER_WORLD")

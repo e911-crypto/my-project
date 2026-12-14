@@ -52,6 +52,14 @@ _ax_T = _Mx.Translation(B(0, R, RZ))
 for _o in list(C.objects):
     if _o not in _ax_before and _o.type == "MESH":
         _o.matrix_world = _ax_T @ _o.matrix_world
+# передний мост: ступицы и тормоза по каталогу F4400 (hd785_front_brakes.py, 1177 деталей) — в машинных координатах;
+# переносим объекты в коллекцию шасси, чтобы они попали в выгрузку шасси. В колесе ступицы больше нет.
+import hd785_front_brakes as HFB
+_fb = HFB.build_all(M)
+for _fc in _fb.values():
+    for _fo in list(_fc.objects):
+        C.objects.link(_fo)
+        _fc.objects.unlink(_fo)
 # подвески по каталогу (модули hd785_susp_front: F4400, hd785_susp_rear: S3300/S3310); старые упрощённые цилиндры удалены
 import hd785_susp_front as HSF
 import hd785_susp_rear as HSR

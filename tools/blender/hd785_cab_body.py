@@ -46,6 +46,8 @@ import re
 
 import bmesh
 import bpy
+from mathutils import Vector
+from mathutils.geometry import tessellate_polygon
 
 from mlib import B  # Godot (x, y, z) → Blender (x, -z, y)
 
@@ -63,8 +65,14 @@ CAB_FL = 3.27
 CXM = (CX0 + CX1) / 2.0
 CW = CX1 - CX0
 
+WALL_T = 0.003        # толщина листов стенок, крыши и пола (мм → м): 3 мм по каталогу (листы K0200-296012/296014)
+SIDE_BOT = 3.27       # низ бортов: верх плиты пола (CAB_FL)
+SIDE_TOP = 4.5995     # верх бортов: под верхним рельсом борта (y 4.60…4.685), зазор 0,5 мм
+ROOF_Y0, ROOF_TOP = 4.685, 4.688   # крыша: листы 3 мм на верхних рельсах (низ 4,685 — верх рельса)
+STRUT_TOP = 4.66      # верх осевой линии стоек (сечение 25 мм на концах не выходит выше 4,685)
+
 # профили стёкол в плоскости (z, y) — из hd785.py (WINS, cab_glass_f, cab_glass_r); лобовое и заднее — тоньше (6 и 5 мм)
-WIN_REAR_SIDE = [(2.535, 3.78), (3.125, 3.78), (3.125, 4.60), (2.86, 4.60)]    # заднее боковое (R.H./L.H.)
+WIN_REAR_SIDE = [(2.535, 3.78), (3.125, 3.78), (3.125, SIDE_TOP - 0.0005), (2.86, SIDE_TOP - 0.0005)]    # заднее боковое (R.H./L.H.); верх — 0,5 мм ниже листа
 WIN_DOOR = [(3.209, 3.776), (3.802, 3.776), (3.802, 4.432), (3.209, 4.432)]   # окно двери
 WIN_FRONT_SIDE = [(3.824, 3.779), (4.075, 3.779), (3.876, 4.426), (3.824, 4.426)]   # переднее боковое
 WIN_DOOR_GLASS = [(3.2105, 3.7775), (3.8005, 3.7775), (3.8005, 4.4305), (3.2105, 4.4305)]   # стекло в проёме (зазор 1,5 мм)
@@ -77,10 +85,10 @@ DOOR_T = 0.07
 
 # плоскости, на которых размещаются мелкие детали (ось нормали, смещение, направление, диапазоны (u, v))
 PLANE_CFG = {
-    "floor": dict(axis=1, off=CAB_FL, sign=1, ua=0, va=2, umin=1.20, umax=2.62, vmin=2.75, vmax=4.20),
-    "roof": dict(axis=1, off=4.675, sign=-1, ua=0, va=2, umin=1.20, umax=2.62, vmin=2.80, vmax=3.95),
-    "door_L": dict(axis=0, off=CX1 - DOOR_T, sign=-1, ua=2, va=1, umin=2.30, umax=4.15, vmin=3.30, vmax=4.60),
-    "door_R": dict(axis=0, off=CX0 + DOOR_T + 0.005, sign=1, ua=2, va=1, umin=2.30, umax=4.15, vmin=3.30, vmax=4.60),
+    "floor": dict(axis=1, off=CAB_FL, sign=1, ua=0, va=2, umin=1.20, umax=2.62, vmin=3.00, vmax=4.20),
+    "roof": dict(axis=1, off=4.675, sign=-1, ua=0, va=2, umin=1.20, umax=2.62, vmin=2.86, vmax=3.90),
+    "door_L": dict(axis=0, off=CX1 - DOOR_T, sign=-1, ua=2, va=1, umin=2.86, umax=3.94, vmin=3.30, vmax=4.60),
+    "door_R": dict(axis=0, off=CX0 + DOOR_T + 0.005, sign=1, ua=2, va=1, umin=2.86, umax=3.94, vmin=3.30, vmax=4.60),
     "front": dict(axis=2, off=4.29, sign=-1, ua=0, va=1, umin=1.20, umax=2.62, vmin=3.28, vmax=3.68),
     "rear": dict(axis=2, off=CZ0 + 0.025, sign=1, ua=0, va=1, umin=1.20, umax=2.62, vmin=3.28, vmax=3.68),
     "mount": dict(axis=1, off=3.13, sign=-1, ua=0, va=2, umin=1.14, umax=2.71, vmin=2.15, vmax=4.36),
@@ -149,6 +157,73 @@ def _perp(d):
     return u, _cross(d, u)
 
 
+def _poly_area(pts):
+    """Площадь многоугольника (м²), без знака."""
+    n = len(pts)
+    return abs(sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))) / 2.0
+
+
+def _offset_poly(pts, d):
+    """Смещение замкнутого многоугольника (u, v) внутрь на d: линии рёбер сдвигаются, вершины — пересечения."""
+    n = len(pts)
+    area = sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))
+    sgn = 1.0 if area > 0 else -1.0
+    lines = []
+    for i in range(n):
+        p, q = pts[i], pts[(i + 1) % n]
+        du, dv = q[0] - p[0], q[1] - p[1]
+        L = math.hypot(du, dv)
+        nu, nv = -dv / L * sgn, du / L * sgn            # внутренняя нормаль (слева от направления обхода)
+        lines.append(((p[0] + nu * d, p[1] + nv * d), (du, dv)))
+    out = []
+    for i in range(n):
+        (p1, d1), (p2, d2) = lines[i - 1], lines[i]
+        den = d1[0] * d2[1] - d1[1] * d2[0]
+        t = ((p2[0] - p1[0]) * d2[1] - (p2[1] - p1[1]) * d2[0]) / den
+        out.append((p1[0] + t * d1[0], p1[1] + t * d1[1]))
+    return out
+
+
+def _clip_y(pts, ylo, yhi):
+    """Обрезка многоугольника (z, y) полосой ylo ≤ y ≤ yhi (Sutherland–Hodgman)."""
+    def clip(poly, inside, yv):
+        out = []
+        for i in range(len(poly)):
+            cur, prv = poly[i], poly[i - 1]
+            if inside(cur):
+                if not inside(prv):
+                    out.append(_at_y(prv, cur, yv))
+                out.append(cur)
+            elif inside(prv):
+                out.append(_at_y(prv, cur, yv))
+        return out
+    poly = clip(pts, lambda p: p[1] >= ylo, ylo)
+    return clip(poly, lambda p: p[1] <= yhi, yhi)
+
+
+def _at_y(p, q, yv):
+    t = (yv - p[1]) / (q[1] - p[1])
+    return (p[0] + t * (q[0] - p[0]), yv)
+
+
+def _side_outline():
+    """Внутренний контур борта (z, y): осевая линия стоек каркаса (как у кабины в hd785.py), смещённая внутрь на 26 мм
+    (стойка сечением 50 мм стоит на контуре; борт примыкает к её внутренней грани), обрезанная полосой пола и рельса."""
+    centre = [(2.19, 3.264), (4.36, 3.264), (4.36, 3.40), (4.31, 3.71), (3.984, STRUT_TOP), (2.78, STRUT_TOP)]
+    return _clip_y(_offset_poly(centre, 0.026), SIDE_BOT, SIDE_TOP)
+
+
+def _in_poly(pt, poly):
+    """Точка внутри многоугольника (лучевой тест); для проверки, что проём целиком внутри борта."""
+    x, y = pt
+    inside = False
+    for i in range(len(poly)):
+        (x1, y1), (x2, y2) = poly[i - 1], poly[i]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            inside = not inside
+    return inside
+
+
 class _Acc:
     """Накопитель геометрии одной детали: bmesh (в координатах Godot) и суммарный объём (м³) по номинальным размерам."""
 
@@ -205,6 +280,29 @@ class _Acc:
             z2, y2 = pts[(i + 1) % n]
             area += z1 * y2 - z2 * y1
         self.vol += abs(area) / 2.0 * abs(x1 - x0)
+
+    def plate(self, origin, U, V, outer, holes, t, side):
+        """Лист толщиной t: плоский многоугольник с отверстиями в плоскости origin + U·u + V·v (U, V — ортонормальны,
+        координаты (u, v) в метрах). Выдавлен по нормали side·(U×V) на t. Отверстия — проёмы (стекло, дверь)."""
+        N = _mul(_cross(U, V), float(side))
+        rings = [list(outer)] + [list(h) for h in holes]
+        pts = [p for r in rings for p in r]
+        tris = tessellate_polygon([[Vector(p) for p in r] for r in rings])
+        P = [_add(origin, _add(_mul(U, u), _mul(V, v))) for u, v in pts]
+        Q = [_add(p, _mul(N, t)) for p in P]
+        vp = [self.bm.verts.new(B(*p)) for p in P]
+        vq = [self.bm.verts.new(B(*q)) for q in Q]
+        for i, j, k in tris:
+            self.bm.faces.new([vp[i], vp[j], vp[k]])
+            self.bm.faces.new([vq[k], vq[j], vq[i]])
+        s = 0
+        for r in rings:
+            m = len(r)
+            for k in range(m):
+                i, j = s + k, s + (k + 1) % m
+                self.bm.faces.new([vp[i], vp[j], vq[j], vq[i]])
+            s += m
+        self.vol += (_poly_area(outer) - sum(_poly_area(h) for h in holes)) * t
 
     def emit(self, coll, M, name, mat, mass):
         if len(name.encode("utf-8")) > 63:
@@ -413,23 +511,58 @@ def _emit_item(coll, M, pl, u, v, sp, label, pn, fig):
 
 
 # ---------- крупные детали ----------
+def _rect(vf, u0, u1, yb):
+    """Контур лобового / заднего листа (u — x, v — вдоль стекла) от высоты yb до верха листа ROOF_Y0 − 2,5 мм
+    (наклон нормали даёт ещё 1,1 мм — верх не заходит в крышу). Лист между стойками: x 12 мм от борта."""
+    return [(u0, vf(yb)), (u1, vf(yb)), (u1, vf(ROOF_Y0 - 0.0025)), (u0, vf(ROOF_Y0 - 0.0025))]
+
+
+def _walls(a):
+    """Стенки каркаса (3 мм, в одной сборке K0200-296001): борта, лобовая и задняя стенки над нижними панелями.
+    Борта — листы в плоскости борта, снаружи вровень с кромкой стоек; проёмы: дверь и два боковых окна.
+    Лобовая и задняя — в плоскости стекла (лобовое / заднее), стекло сидит в проёме; тонкий лист снаружи."""
+    door = [(DOOR_Z0, DOOR_Y0), (DOOR_Z1, DOOR_Y0), (DOOR_Z1, DOOR_Y1), (DOOR_Z0, DOOR_Y1)]
+    side = _side_outline()
+    for x_plane, sgn in ((CX1, 1), (CX0, -1)):
+        for win in (WIN_REAR_SIDE, WIN_FRONT_SIDE, door):
+            assert all(_in_poly(p, side) for p in win), "проём выходит за контур борта"
+        a.plate((x_plane, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), side,
+                [door, WIN_REAR_SIDE, WIN_FRONT_SIDE], WALL_T, sgn)
+    # лобовая стенка: плоскость лобового стекла (наружная кромка WIN_FRONT: y 3,72 → 4,52), наружу — +
+    f_o = (0.0, 3.72, 4.252)
+    f_v = _norm((0.0, 0.8, -0.256))
+    fv = lambda y: (y - 3.72) / f_v[1]
+    u0, u1 = CX0 + 0.012, CX1 - 0.012                 # между стойками и рельсами (x 0…12 мм занимают рамы)
+    hw = (CW - 0.14) / 2.0
+    a.plate(f_o, (1.0, 0.0, 0.0), f_v, _rect(fv, u0, u1, 3.71),
+            [[(CXM - hw, 0.0), (CXM + hw, 0.0), (CXM + hw, fv(4.52)), (CXM - hw, fv(4.52))]], WALL_T, 1)
+    # задняя стенка: плоскость заднего стекла (наружная кромка WIN_REAR: y 3,9 → 4,5), наружу — −z
+    r_v = _norm((0.0, 0.6, 0.23))
+    r_o = (0.0, SIDE_BOT, 2.51 + (SIDE_BOT - 3.9) * 0.23 / 0.6)
+    rv = lambda y: (y - SIDE_BOT) / r_v[1]
+    hw = (CW - 0.40) / 2.0
+    a.plate(r_o, (1.0, 0.0, 0.0), r_v, _rect(rv, u0, u1, SIDE_BOT),
+            [[(CXM - hw, rv(3.9)), (CXM + hw, rv(3.9)), (CXM + hw, rv(4.5)), (CXM - hw, rv(4.5))]], WALL_T, -1)
+
+
 def _cab_shell(coll, M):
-    """K0200-296001 «Cab Body Assembly» — каркас: крыша, пол, пороги, нижние панели спереди и сзади, стойки, рельсы, лапы."""
+    """K0200-296001 «Cab Body Assembly» — каркас: пол, пороги, нижние панели спереди и сзади, стойки, рельсы, лапы,
+    стенки (борта, лобовая и задняя) — всё одна сборка (одна позиция каталога, один объект)."""
     a = _Acc()
-    a.box(CX0, CX1, 4.685, 4.689, 2.78, 3.984)                       # крыша
-    a.box(CX0, CX1, 3.264, 3.270, CZ0, CZ1)                          # пол (6 мм)
+    a.box(CX0, CX1, 3.264, 3.270, CZ0, CZ1)                          # пол (6 мм), верх = CAB_FL
     for x0, x1 in ((CX0, CX0 + 0.012), (CX1 - 0.012, CX1)):
         a.box(x0, x1, 3.20, 3.264, CZ0, CZ1)                         # порог продольный
         a.box(x0, x1, 4.60, 4.685, 2.78, 3.984)                      # верхний рельс борта
         xc, hx = (x0 + x1) / 2.0, (x1 - x0) / 2.0
-        p0, p1 = (xc, 3.71, 4.31), (xc, 4.685, 3.984)                # передняя стойка (наклонная)
+        p0, p1 = (xc, 3.71, 4.31), (xc, STRUT_TOP, 3.984)            # передняя стойка (наклонная)
         seg = _sub(p1, p0)
         w = _norm((0.0, seg[2], -seg[1]))
         a.prism(p0, p1, (hx, 0.0, 0.0), _mul(w, 0.025))
-        p0r, p1r = (xc, 3.264, 2.19), (xc, 4.685, 2.78)                 # задняя стойка (наклонная, как верх задней стенки)
+        p0r, p1r = (xc, 3.264, 2.19), (xc, STRUT_TOP, 2.78)             # задняя стойка (наклонная, как верх задней стенки)
         wr = _norm((0.0, p1r[2] - p0r[2], -(p1r[1] - p0r[1])))
         a.prism(p0r, p1r, (hx, 0.0, 0.0), _mul(wr, 0.025))
-        a.prism((xc, 3.264, 3.105), (xc, 4.685, 3.105), (hx, 0.0, 0.0), (0.0, 0.0, 0.02))  # средняя стойка (B)
+        xm = xc + WALL_T if x0 == CX0 else xc - WALL_T                 # средняя стойка — внутри, за листом борта
+        a.prism((xm, 3.264, 3.105), (xm, STRUT_TOP, 3.105), (hx, 0.0, 0.0), (0.0, 0.0, 0.02))  # средняя стойка (B)
     a.box(CX0, CX1, 3.20, 3.264, CZ1 - 0.03, CZ1)                    # порог передний
     a.box(CX0, CX1, 3.20, 3.264, CZ0, CZ0 + 0.03)                    # порог задний
     a.box(CX0, CX1, 3.20, 3.71, 4.356, 4.36)                         # передняя нижняя панель (4 мм)
@@ -437,6 +570,7 @@ def _cab_shell(coll, M):
     for xc in (CX0 + 0.10, CX1 - 0.10):
         for zc in (CZ0 + 0.10, CZ1 - 0.10):
             a.box(xc - 0.06, xc + 0.06, 3.14, 3.20, zc - 0.06, zc + 0.06)   # лапа крепления кабины
+    _walls(a)                                                        # борта, лобовая и задняя стенки
     return [a.emit(coll, M, "cab@(без номера) Cab Body Assembly@K0200-296001", "yellow", a.vol * RHO["steel"])]
 
 
@@ -469,11 +603,11 @@ def _door_body(coll, M, side):
 
 def _hinges(coll, M, side, fig, pn, q):
     """Петли 14X-911-1330 (2 на дверь): цилиндры по оси y у переднего края двери (ОЦЕНКА положения)."""
-    xh = CX1 - 0.004 if side == "L" else CX0 + 0.004
+    xh = CX1 + 0.012 if side == "L" else CX0 - 0.012       # снаружи борта, касается верхней кромки двери (z 3,82)
     out = []
     for ya in (3.50, 4.20)[:q]:
         a = _Acc()
-        a.cyl((xh, ya, 3.835), (xh, ya + 0.10, 3.835), 0.012)
+        a.cyl((xh, ya, DOOR_Z1 + 0.012), (xh, ya + 0.10, DOOR_Z1 + 0.012), 0.012)
         out.append(a.emit(coll, M, "hinge@%s@%s" % (pn, fig), "steel", a.vol * RHO["steel"]))
     return out
 
@@ -498,7 +632,21 @@ _pad.label, _pad.mat = "pad", "black"
 
 
 def _cable(a):
-    a.cyl((CXM + 0.5, CY1 + 0.006, 2.85), (CXM + 0.5, CY1 + 0.006, 3.95), 0.004, seg=8)  # антенный кабель по крыше
+    a.cyl((CXM + 0.5, ROOF_TOP + 0.004, 2.85), (CXM + 0.5, ROOF_TOP + 0.004, 3.95), 0.004, seg=8)  # антенный кабель по крыше
+
+
+def _roof_front(a):
+    a.box(CX0, CX1, ROOF_Y0, ROOF_TOP, 3.25, 3.984)                 # лист крыши передний (позиция 561-54-85810)
+
+
+_roof_front.label, _roof_front.mat = "sheet", "steel"
+
+
+def _roof_rear(a):
+    a.box(CX0, CX1, ROOF_Y0, ROOF_TOP, 2.78, 3.25)                  # лист крыши задний (позиция 561-54-85821)
+
+
+_roof_rear.label, _roof_rear.mat = "sheet", "steel"
 
 
 _cable.label, _cable.mat = "cable", "rubber"
@@ -526,8 +674,9 @@ _decal_plate.label, _decal_plate.mat = "plate", "steel"
 
 
 def _seat(a):
-    a.box(1.90, 2.35, 3.40, 3.50, 2.30, 2.70)                        # подушка вспомогательного сиденья
-    a.box(1.90, 2.35, 3.50, 3.85, 2.25, 2.30)                        # спинка
+    a.box(2.02, 2.23, CAB_FL, 3.40, 2.74, 2.86)                      # стойка основания на полу (ОЦЕНКА размеров)
+    a.box(1.90, 2.35, 3.40, 3.50, 2.60, 3.00)                        # подушка вспомогательного сиденья
+    a.box(1.90, 2.35, 3.50, 3.85, 2.55, 2.60)                        # спинка (перед задней стенкой, зазор ≥ 6 см)
 
 
 _seat.label, _seat.mat = "seat", "black"
@@ -535,11 +684,11 @@ _seat.label, _seat.mat = "seat", "black"
 # (fig, pn) → построитель: количество на машину сверяется по ROWS (число объектов = q)
 GLASS = {
     ("K0200-296002A", "569-54-84311"): (WIN_DOOR_GLASS, CX1 - 0.030, CX1 - 0.025),
-    ("K0200-296002A", "561-54-84283"): (WIN_FRONT_SIDE, CX1 - 0.030, CX1 - 0.025),
+    ("K0200-296002A", "561-54-84283"): (WIN_FRONT_SIDE, CX1 - WALL_T, CX1),        # в проёме борта, вровень с листом
     ("K0200-296005", "56E-54-24333"): (WIN_DOOR_GLASS, CX0 + 0.025, CX0 + 0.030),
-    ("K0200-296005", "56E-54-24343"): (WIN_FRONT_SIDE, CX0 + 0.025, CX0 + 0.030),
-    ("K0200-296009", "561-54-83161"): (WIN_REAR_SIDE, CX1 - 0.030, CX1 - 0.025),   # L.H. по каталогу
-    ("K0200-296009", "561-54-83151"): (WIN_REAR_SIDE, CX0 + 0.025, CX0 + 0.030),   # R.H. по каталогу
+    ("K0200-296005", "56E-54-24343"): (WIN_FRONT_SIDE, CX0, CX0 + WALL_T),
+    ("K0200-296009", "561-54-83161"): (WIN_REAR_SIDE, CX1 - WALL_T, CX1),         # L.H. по каталогу
+    ("K0200-296009", "561-54-83151"): (WIN_REAR_SIDE, CX0, CX0 + WALL_T),         # R.H. по каталогу
     ("K0200-296009", "569-95-82311"): (WIN_FRONT, CXM - (CW - 0.14) / 2.0, CXM + (CW - 0.14) / 2.0),
     ("K0200-296009", "569-54-8A171"): (WIN_REAR, CXM - (CW - 0.40) / 2.0, CXM + (CW - 0.40) / 2.0),
 }
@@ -557,6 +706,10 @@ def _explicit(coll, M, fig, pn, q):
         return _hinges(coll, M, "R", fig, pn, q)
     if key == ("K0200-296014", "561-54-85241"):
         return _single(coll, M, fig, pn, _pad)
+    if key == ("K0200-296012", "561-54-85810"):
+        return _single(coll, M, fig, pn, _roof_front)
+    if key == ("K0200-296012", "561-54-85821"):
+        return _single(coll, M, fig, pn, _roof_rear)
     if key == ("K0200-296010", "566-07-12151"):
         return _single(coll, M, fig, pn, _cable)
     if key == ("K0200-296015", "09690-P0900"):

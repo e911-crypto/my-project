@@ -1,21 +1,31 @@
 """Рулевое управление HD785-7 (узел steering) — каталог LinkOne, рисунки J3630-009001…009003, J3220-061006…061008,
-J3641-002001…002002. Запуск: python3 tools/blender/hd785_steering.py -- <папка_вывода>.
+J3641-002001…002002. Запуск отдельно: python3 tools/blender/hd785_steering.py -- <папка_вывода>.
+Подключение в сборку шасси: HS.build_steering(C, M) — C — коллекция шасси (рама, передняя подвеска, тормоза уже стоят),
+M — материалы (std_mats). Детали строятся в координатах Blender (после поворота Godot → Blender, как B() в mlib).
 
 Состав: сверка tools/hd785_catalog/check_node.py по узлу tools/hd785_catalog/nodes/steering.json. Каждая строка каталога
 с номером — отдельные объекты «метка@номер@рисунок» в количестве строки (строки-сборки разворачиваются в свои листья).
-Массы: o["mass"] = объём × плотность (металл 7850, резина/шланги/уплотнения 1150). Клапан 561-40-83300 — масса 66 кг
-по мануалу SRU05905-00 («Распределительный клапан рулевого управления 66 кг»), объёмы его листьев приведены к этой сумме.
+Массы: o["mass"] = объём × плотность (металл 7850, резина/шланги/уплотнения 1150). Клапан 561-40-83300 «Valve Assembly,
+Steering» (рисунок J3220-061006, Front Support) — масса 66 кг по мануалу SRU05905-00, таблица масс: «Распределительный
+клапан рулевого управления 66»; объёмы его листьев приведены к этой сумме. Строка таблицы «Клапан рулевого управления 24»
+— другой узел (клапан на рулевой колонке, мануал SRU05910-00, позиция 6), в этом узле его нет.
 
 Геометрия машины (Godot: x — левый борт, y — вверх, z — вперёд): передняя ось z = 2,85, ступица y = 1,345,
 |x| = 2,1625 (колея 4325 мм). Схема привода (мануал SRU05910-00, «Привод управления рулевым механизмом»): 1 центральный
-рычаг — 2 поперечная рулевая тяга — 4 рычаг поворотного кулака; рычаг А-образной рамы — 3. Центральный рычаг (лист
-561-40-81210) стоит на оси в центре передней оси (PIV), поперечные тяги (561-84-83550) — к шаровым пальцам кулаков (KL, KR).
+рычаг — 2 поперечная рулевая тяга — 4 рычаг поворотного кулака; рычаг А-образной рамы — 3.
 
-ОЦЕНКА (источника нет): точки крепления ZONES, длины тяг, проводка трубок, диаметры штифтов и болтов, расположение внутренних
-деталей клапана (стопкой вокруг точки VAL, а не по разрезу), геометрия пружин и торсиона. НЕТ ДАННЫХ: место установки
-аварийного насоса с мотором (002001) и трасса его трубок — размещено у бака (EM); разрезы клапана (мануал) не сняты.
-Отклонение: шаровой палец кулака размещён на |x| = 1,72 (внутри колеса с шириной 749 мм), а не на |x| = 2,16 —
-на оси ступицы он попадает в диск колеса; устранить можно после сверки с моделью колеса (hd785_wheel).
+ОБСТАНОВКА, ОТ КОТОРОЙ ОТСТРАИВАЕТСЯ УЗЕЛ (проверка BVH-пересечениями, зазор 2 мм):
+  шасси (рама: лонжероны |x| 0,67…0,89 по всей длине, y 1,0…2,55; балка передней подвески y 1,3…1,7, z 2,6…3,1;
+  тяга передней подвески — труба y 1,25, z 2,40; цилиндры передней подвески; бак гидравлики x −2,35…−1,35);
+  гидравлика по hd785_hydraulic.py (бак, клапаны, рулевые цилиндры L/R — гильза Ø100, STL/STR, кросс-клапан XOV);
+  колёса — кольцо шины: наружный радиус 1,345, внутренний 0,62 (ОЦЕНКА: обод 49″), ширина 749 мм.
+
+РАЗМЕЩЕНИЕ (ОЦЕНКА — источника по местам крепления нет): ось рулевого — перед передней балкой, под лонжеронами
+(PIV (0; 0,90; 3,30)); поперечные тяги — по прямой EL→KL и ER→KR на той же высоте (y 0,90, z 3,30), под нижней
+гранью рамы (y 1,00). Остальные детали — в свободное место у своей зоны (ZONES; поиск по решётке 5 см, без пересечений
+с обстановкой и между собой). Аварийная группа (J3641) — под баком (EM). Точки крепления ZONES, длины трубок,
+проводка, диаметры штифтов и болтов, внутренние детали клапана — ОЦЕНКА. НЕТ ДАННЫХ: место установки аварийного
+насоса с мотором (002001) и его трассы — размещено под баком; разрезы клапана (мануал) не сняты.
 """
 import sys, os, math, re, json
 sys.path.insert(0, "/home/user/my-project/tools/blender")
@@ -25,21 +35,24 @@ from mathutils.bvhtree import BVHTree
 from mlib import reset, std_mats, collection, write_parts, export_detail_glb
 
 CAT = os.environ.get("HD785_CAT", "/tmp/claude-0/s/704453742176/scratchpad/hd/catx")
-OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else "/tmp/claude-0/s/704453742176/scratchpad/steer/out"
-os.makedirs(OUT, exist_ok=True)
+CHASSIS = os.environ.get("HD785_CHASSIS", "/tmp/claude-0/s/704453742176/scratchpad/mounts/out/hd785_chassis.glb")
 
 FIGS = ['J3630-009001', 'J3630-009002', 'J3630-009003', 'J3220-061006', 'J3220-061007', 'J3220-061008',
         'J3641-002001', 'J3641-002002']
 STEEL, RUBBER = 7850.0, 1150.0
 FX, FZ, HUB_Y, R_WHEEL, TW = 4.325 / 2, 2.85, 1.345, 1.345, 0.749
+RIM_R = 0.62                              # внутренний радиус шины у кольца обода (ОЦЕНКА, обод 49″)
+ROT = Matrix.Rotation(math.pi / 2, 4, 'X')  # Godot (x, y, z) → Blender (x, −z, y): то же, что B() в mlib
+EPS = 0.002                               # зазор при проверке пересечений, м
 
-# зоны машины (м): PIV — ось центрального рычага, EL/ER — концы рычага, KL/KR — шаровые пальцы кулаков, VAL — клапан
+# зоны машины (м, Godot): PIV — ось центрального рычага, EL/ER — концы рычага, KL/KR — шаровые пальцы кулаков,
+# VAL — клапан, EM — аварийная группа (под баком). Рычаг и тяги — на высоте y 0,90, в зазоре под нижней гранью рамы.
 ZONES = {
-    'PIV': (0.0, 1.20, 2.55), 'EL': (0.60, 1.20, 2.40), 'ER': (-0.60, 1.20, 2.40),
-    'KL': (1.72, 1.80, 2.30), 'KR': (-1.72, 1.80, 2.30),
+    'PIV': (0.0, 0.90, 3.30), 'EL': (0.60, 0.90, 3.30), 'ER': (-0.60, 0.90, 3.30),
+    'KL': (1.72, 0.90, 3.30), 'KR': (-1.72, 0.90, 3.30),
     'VAL': (0.0, 1.65, 3.55), 'VM1': (0.13, 1.45, 3.68), 'VM2': (-0.13, 1.45, 3.68),
     'VM3': (0.13, 1.45, 3.42), 'VM4': (-0.13, 1.45, 3.42),
-    'EM': (-1.00, 1.20, 0.30),
+    'EM': (-1.85, 0.55, 0.60),
 }
 # зоны для деталей без точной привязки (по рисунку — зона узла, круговое распределение)
 ZONE_SETS = {
@@ -48,6 +61,25 @@ ZONE_SETS = {
     'J3220-061006': ['VAL'], 'J3220-061007': ['VM1', 'VM2', 'VM3', 'VM4'],
     'J3220-061008': ['VAL', 'PIV', 'EL', 'ER'],
     'J3641-002001': ['EM'], 'J3641-002002': ['EM'],
+}
+# тела гидравлики из hd785_hydraulic.py (HOST, ОЦЕНКА размещения) — обстановка для рулевого:
+# ('box', центр, полуразмеры) или ('cap', a, b, радиус) в координатах Godot
+HYD_HOST = {
+    'TANK': ('box', (-1.85, 1.5, 0.65), (0.5, 0.5, 0.7)),
+    'HV': ('box', (-1.85, 2.26, 0.2), (0.28, 0.2, 0.18)),
+    'DV': ('box', (-1.85, 2.26, 0.9), (0.28, 0.2, 0.18)),
+    'CV': ('box', (-1.85, 1.45, 1.55), (0.15, 0.15, 0.12)),
+    'BLK': ('box', (-1.85, 2.25, -0.55), (0.15, 0.15, 0.15)),
+    'PUMP': ('box', (-1.15, 1.15, 0.3), (0.2, 0.2, 0.2)),
+    'DUMP': ('box', (-1.85, 2.25, 1.3), (0.15, 0.15, 0.15)),
+    'EXB': ('box', (-1.6, 2.6, -0.2), (0.15, 0.2, 0.15)),
+    'QC': ('box', (-2.3, 0.55, -1.6), (0.2, 0.2, 0.2)),
+    'XOV': ('box', (0.0, 1.05, 2.4), (0.15, 0.12, 0.12)),
+    'EPC': ('box', (-1.25, 2.2, 0.9), (0.12, 0.15, 0.12)),
+    'STL': ('cap', (1.0, 1.32, 2.15), (1.42, 1.5, 2.7), 0.05),     # рулевой цилиндр L.H.
+    'STR': ('cap', (-1.0, 1.32, 2.15), (-1.42, 1.5, 2.7), 0.05),   # рулевой цилиндр R.H.
+    'HCL': ('cap', (1.2, 1.05, -0.31), (1.2, 2.5, -0.47), 0.11),   # цилиндр подъёма L.H.
+    'HCR': ('cap', (-1.2, 1.05, -0.31), (-1.2, 2.5, -0.47), 0.11),  # цилиндр подъёма R.H.
 }
 RUBBER_WORDS = ('seal', 'o-ring', 'boot', 'hose', 'cushion', 'insulator', 'cap', 'cable')
 
@@ -167,7 +199,6 @@ def _tag(name):
 def shape(bm, leaf, c, axis, k):
     """Геометрия по названию детали каталога; размеры по номеру (болт 01010-8ddLL → d мм, L мм) — ОЦЕНКА."""
     n = leaf['name'].lower(); pn = leaf['pn'] or ''
-    Y = (0, 1, 0)
     m = re.match(r'^01010-8(\d{2})(\d{2})$', pn)
     if n.startswith('bolt'):
         d = int(m.group(1)) / 1000.0 if m else 0.010
@@ -222,60 +253,173 @@ def shape(bm, leaf, c, axis, k):
     return p_box(bm, c, (0.030, 0.030, 0.030))      # прочее — ОЦЕНКА (куб по размеру детали)
 
 
-def _grid_pos(zone, m, cell=0.10):
-    """Обобщённые детали зоны — объёмная сетка 4×4 по x и z, слои вниз по y, шаг 10 см (внутри зоны не перекрываются;
-    счётчик общий для всех рисунков узла). Зоны рычага смещены вперёд на 22 см, чтобы не попадать в узел 009001."""
-    base = Vector(ZONES[zone])
-    if zone in ('PIV', 'EL', 'ER', 'KL', 'KR'): base = base + Vector((0.0, 0.0, 0.22))
-    col, row, lay = m % 4, (m // 4) % 4, m // 16
-    return base + Vector(((col - 1.5) * cell, -lay * cell, (row - 1.5) * cell))
-
-
 def _toward(z_from, z_to, dist):
     a = Vector(ZONES[z_from]); b = Vector(ZONES[z_to])
     return a + (b - a).normalized() * dist
 
 
-def build():
+# ---------------- обстановка и поиск свободного места ----------------
+_LAT = None
+
+
+def _lattice():
+    """Смещения решётки 5 см в шаре радиусом 0,6 м — от близких к дальним (вниз раньше вверх), порядок фиксирован."""
+    global _LAT
+    if _LAT is None:
+        s, pts = 0.05, []
+        for i in range(-12, 13):
+            for j in range(-12, 13):
+                for k in range(-12, 13):
+                    v = Vector((i * s, j * s, k * s))
+                    if v.length <= 0.6 + 1e-9: pts.append(v)
+        pts.sort(key=lambda v: (round(v.length, 4), v.y, v.x, v.z))
+        _LAT = pts
+    return _LAT
+
+
+def _to_b(bm):
+    """Геометрия в координатах Godot → Blender (поворот +90° по X)."""
+    bmesh.ops.transform(bm, matrix=ROT, verts=list(bm.verts))
+    return bm
+
+
+def _host_bm(spec):
+    bm = bmesh.new()
+    if spec[0] == 'box':
+        p_box(bm, spec[1], [2 * h for h in spec[2]])          # полуразмеры → полные размеры
+    else:
+        a, b, r = Vector(spec[1]), Vector(spec[2]), spec[3]
+        p_cyl(bm, (a + b) / 2, b - a, r, (b - a).length, 16)
+    return bm
+
+
+def _wheel_bm(sx):
+    bm = bmesh.new(); p_ring(bm, (sx * FX, HUB_Y, FZ), (1, 0, 0), R_WHEEL, RIM_R, TW, 32)
+    return bm
+
+
+def _obst_list(chassis_objs):
+    """Обстановка (мировые BVH, Blender): шасси из коллекции/GLB, тела гидравлики, кольца шин."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    obst = []
+    for o in chassis_objs:
+        if o.type == 'MESH' and len(o.data.vertices):
+            obst.append(BVHTree.FromObject(o, dg))
+    for spec in HYD_HOST.values():
+        bm = _to_b(_host_bm(spec)); obst.append(BVHTree.FromBMesh(bm)); bm.free()
+    for sx in (-1, 1):
+        bm = _to_b(_wheel_bm(sx)); obst.append(BVHTree.FromBMesh(bm)); bm.free()
+    return obst
+
+
+class _Ctx:
+    def __init__(self, obst):
+        self.obst = obst; self.placed = []; self.fail = 0; self.fixed_hits = 0
+
+    def blocked(self, bm):
+        """Пересекается ли деталь (зазор EPS) с обстановкой или с уже поставленными деталями узла."""
+        vs = [v.co for v in bm.verts]
+        mn = Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs)))
+        mx = Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+        cb = BVHTree.FromBMesh(bm, epsilon=EPS)
+        for ob in self.obst:
+            if cb.overlap(ob): return True
+        for pb, pmn, pmx in self.placed:
+            if pmn.x > mx.x + EPS or pmx.x < mn.x - EPS or pmn.y > mx.y + EPS or pmx.y < mn.y - EPS \
+                    or pmn.z > mx.z + EPS or pmx.z < mn.z - EPS:
+                continue
+            if cb.overlap(pb): return True
+        return False
+
+
+def _commit(ctx, bm, C, mat, name, rubber):
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    vs = [v.co for v in bm.verts]
+    mn = Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs)))
+    mx = Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+    ctx.placed.append((BVHTree.FromBMesh(bm), mn, mx))
+    me = bpy.data.meshes.new("tmp"); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); C.objects.link(o); o.data.materials.append(mat)
+    o["mass"] = _vol(me) * (RUBBER if rubber else STEEL)
+    return o
+
+
+def _place(ctx, C, mk, anchor, mat, name, rubber):
+    """mk(bm, c) — деталь в координатах Godot с центром c. Берётся первое место от anchor без пересечений."""
+    for v in _lattice():
+        bm = bmesh.new(); mk(bm, Vector(anchor) + v); _to_b(bm)
+        if not ctx.blocked(bm):
+            return _commit(ctx, bm, C, mat, name, rubber)
+        bm.free()
+    ctx.fail += 1
+    bm = bmesh.new(); mk(bm, Vector(anchor)); _to_b(bm)
+    return _commit(ctx, bm, C, mat, name, rubber)
+
+
+def _fixed(ctx, C, mk, mat, name, rubber):
+    """Деталь с заданной геометрией (рычаг, тяги): место не ищется, пересечения только считаются."""
+    bm = bmesh.new(); mk(bm); _to_b(bm)
+    if ctx.blocked(bm): ctx.fixed_hits += 1
+    return _commit(ctx, bm, C, mat, name, rubber)
+
+
+MIDS = [(0, 0.06, 0), (0, -0.06, 0), (0, 0.12, 0), (0, -0.12, 0), (0.06, 0, 0), (-0.06, 0, 0), (0, 0, 0.06), (0, 0, -0.06)]
+
+
+def _place_pipe(ctx, C, anchor, tgt, r, mat, name, rubber):
+    """Трубка/шланг: начало и конец — свободные точки у своих зон; трасса — первая свободная из вариантов подъёма."""
+    cands = _lattice()[:40]
+    for vc in cands:
+        c = Vector(anchor) + vc
+        for vt in cands:
+            t = Vector(tgt) + vt
+            if (t - c).length < 0.05: continue
+            for mo in MIDS:
+                pts = [c, (c + t) / 2 + Vector(mo), t]
+                bm = bmesh.new(); p_tube(bm, pts, r); _to_b(bm)
+                if not ctx.blocked(bm):
+                    return _commit(ctx, bm, C, mat, name, rubber)
+                bm.free()
+    ctx.fail += 1
+    bm = bmesh.new(); p_tube(bm, [Vector(anchor), (Vector(anchor) + Vector(tgt)) / 2, Vector(tgt)], r); _to_b(bm)
+    return _commit(ctx, bm, C, mat, name, rubber)
+
+
+def _build_into(C, M, obst):
     zdata = json.load(open(os.path.join(CAT, 'zdata.json'), encoding='utf-8'))
-    reset(); M = std_mats()
-    C = collection("steering"); P = collection("proxy")
+    ctx = _Ctx(obst)
     objs = []; fig_mass = {}
-
-    def new_obj(leaf_name, pn, fig, fill, mat, rubber):
-        bm = bmesh.new(); fill(bm)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        me = bpy.data.meshes.new("tmp"); bm.to_mesh(me); bm.free()
-        o = bpy.data.objects.new("%s@%s@%s" % (leaf_name, pn, fig), me)
-        C.objects.link(o); o.data.materials.append(mat)
-        o["mass"] = _vol(me) * (RUBBER if rubber else STEEL)
-        o["fig"] = fig
-        objs.append(o); fig_mass[fig] = fig_mass.get(fig, 0.0) + o["mass"]
-        return o
-
     rub = lambda nm: any(w in nm.lower() for w in RUBBER_WORDS)
     zi = {}                            # общий счётчик распределения по зонам (все рисунки узла)
+
+    def reg(o, fig):
+        o["fig"] = fig; objs.append(o); fig_mass[fig] = fig_mass.get(fig, 0.0) + o["mass"]
+
     for fig in FIGS:
         leaves = _leaves(fig, zdata)
         for leaf in leaves:
             tag = _tag(leaf['name']); pn = leaf['pn']; n = leaf['name'].lower()
             for k in range(leaf['qty']):
+                name = "%s@%s@%s" % (tag, pn, fig)
+                mat = M['rubber'] if any(w in n for w in RUBBER_WORDS) else M['steel']
+                rb = rub(n)
                 if fig == 'J3630-009001':
                     if n == 'lever':
-                        def fill(bm):
+                        def mk_lever(bm):
                             p_ring(bm, ZONES['PIV'], (0, 1, 0), 0.070, 0.040, 0.100)
                             # рычаг доходит до ушка (0,058 м от оси пальца): ушко тяги и палец — отдельные детали
                             p_bar(bm, ZONES['PIV'], _toward('EL', 'PIV', 0.058), 0.090, 0.060)
                             p_bar(bm, ZONES['PIV'], _toward('ER', 'PIV', 0.058), 0.090, 0.060)
-                        new_obj(tag, pn, fig, fill, M['steel'], False); continue
+                        reg(_fixed(ctx, C, mk_lever, M['steel'], name, False), fig); continue
                     if n == 'rod':
                         a, b = (('EL', 'KL') if k == 0 else ('ER', 'KR'))
-                        def fill(bm, a=a, b=b):
-                            A = Vector(ZONES[a]); B = Vector(ZONES[b]); d = (B - A).normalized()
-                            p_tube(bm, [A + d * 0.065, B - d * 0.065], 0.032)      # стержень — от края ушка до ушка
+
+                        def mk_rod(bm, a=a, b=b):
+                            A = Vector(ZONES[a]); B_ = Vector(ZONES[b]); d = (B_ - A).normalized()
+                            p_tube(bm, [A + d * 0.065, B_ - d * 0.065], 0.032)      # стержень — от края ушка до ушка
                             p_ring(bm, ZONES[a], (0, 1, 0), 0.060, 0.040, 0.090)
                             p_ring(bm, ZONES[b], (0, 1, 0), 0.060, 0.040, 0.090)
-                        new_obj(tag, pn, fig, fill, M['steel'], False); continue
+                        reg(_fixed(ctx, C, mk_rod, M['steel'], name, False), fig); continue
                     # явная привязка узла 009001: (зона, сдвиг по вертикали) по порядку штук
                     EXPL = {
                         '561-40-41130': [('PIV', 0.075), ('PIV', -0.075)],
@@ -292,48 +436,67 @@ def build():
                                         ('ER', 0.10), ('ER', -0.10), ('KR', 0.10), ('KR', -0.10)],
                     }[pn]
                     zn, dy = EXPL[k]
-                    c = Vector(ZONES[zn]) + Vector((0, dy, 0))
-                    new_obj(tag, pn, fig, lambda bm, c=c, leaf=leaf: shape(bm, leaf, c, (0, 1, 0), 0),
-                            M['rubber'] if rub(n) else M['steel'], rub(n))
+                    anchor = Vector(ZONES[zn]) + Vector((0, dy, 0))
+                    reg(_place(ctx, C, lambda bm, c, leaf=leaf: shape(bm, leaf, c, (0, 1, 0), 0),
+                               anchor, M['rubber'] if rb else M['steel'], name, rb), fig)
                     continue
                 # остальные рисунки: круговое распределение по зонам узла (ОЦЕНКА расположения)
                 zones = ZONE_SETS[fig]
-                zn = zones[(zi.get('_n', 0)) % len(zones)]; zi['_n'] = zi.get('_n', 0) + 1
-                cnt = zi.get(zn, 0); zi[zn] = cnt + 1
-                c = _grid_pos(zn, cnt)
+                zn = zones[zi.get('_n', 0) % len(zones)]; zi['_n'] = zi.get('_n', 0) + 1
                 if n.startswith('hose') or n.startswith('tube') or n.startswith('cable'):
-                    tgt = Vector(ZONES[zones[-1]]) if zn in ('VAL', 'EM') else Vector(ZONES['KL'])
-                    pts = [c, (c + tgt) / 2 + Vector((0, 0.06, 0)), tgt]
-                    new_obj(tag, pn, fig, lambda bm, pts=pts: p_tube(bm, pts, 0.009 if n.startswith('hose') else 0.005),
-                            M['hose'] if rub(n) else M['steel'], rub(n))
+                    tz = zones[-1] if zn in ('VAL', 'EM') else 'KL'
+                    r = 0.009 if n.startswith('hose') else 0.005
+                    reg(_place_pipe(ctx, C, ZONES[zn], ZONES[tz], r,
+                                    M['hose'] if rb else M['steel'], name, rb), fig)
                     continue
-                new_obj(tag, pn, fig, lambda bm, c=c, leaf=leaf, nk=cnt: shape(bm, leaf, c, (0, 1, 0), nk),
-                        M['rubber'] if rub(n) else M['steel'], rub(n))
+                reg(_place(ctx, C, lambda bm, c, leaf=leaf: shape(bm, leaf, c, (0, 1, 0), 0),
+                           ZONES[zn], mat, name, rb), fig)
 
     # масса клапана 561-40-83300 по мануалу SRU05905-00 — 66 кг: объёмы листьев приводятся к этой сумме
     vsum = fig_mass.get('J3220-061006', 0.0)
     for o in objs:
         if o["fig"] == 'J3220-061006':
             o["mass"] = o["mass"] * 66.0 / vsum
-    # соседи для проверки пересечений (ОЦЕНКА габаритов по hd785.py): колёса, капот, брус передней оси, стойки подвески
-    proxies = []
-    for name, c, axis, r, L, seg in (('wheel_L', (FX, HUB_Y, FZ), (1, 0, 0), R_WHEEL, TW, 32),
-                                     ('wheel_R', (-FX, HUB_Y, FZ), (1, 0, 0), R_WHEEL, TW, 32),
-                                     ('susp_cyl_L', (1.2, 1.7, FZ), (0, 1, 0), 0.16, 1.4, 16),
-                                     ('susp_cyl_R', (-1.2, 1.7, FZ), (0, 1, 0), 0.16, 1.4, 16)):
-        bm = bmesh.new(); p_cyl(bm, c, axis, r, L, seg); me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
-        o = bpy.data.objects.new(name, me); P.objects.link(o); proxies.append(o)
-    for name, c, size in (('front_beam', (0, 1.5, FZ), (2.1, 0.4, 0.5)),
-                          ('hood', (0, 2.475, 3.025), (1.7, 1.15, 2.35))):
-        bm = bmesh.new(); p_box(bm, c, size); me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
-        o = bpy.data.objects.new(name, me); P.objects.link(o); proxies.append(o)
-    return objs, proxies, fig_mass
+    fig_mass['J3220-061006'] = 66.0 if vsum else 0.0
+    return objs, fig_mass, ctx
 
 
-def penetrations(objs, proxies, samples=24):
-    """Проникновение: вершины одной детали внутри другой (чётность лучей). Касание не считается."""
+def build_steering(C, M):
+    """Подключение в hd785.py: вызывать после рамы, передней подвески и гидравлики-обстановки (тела — из этого файла).
+    C — коллекция шасси (её меши — обстановка), M — материалы. Возвращает список деталей узла."""
+    obst = _obst_list([o for o in C.objects if o.type == 'MESH'])
+    objs, fig_mass, ctx = _build_into(C, M, obst)
+    return objs
+
+
+def _chassis_standalone():
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=CHASSIS)
+    return [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
+
+
+def build():
+    """Отдельная сборка узла: своя сцена, шасси — из GLB (обстановка для проверки пересечений)."""
+    reset(); M = std_mats(); C = collection("steering")
+    obst = _obst_list(_chassis_standalone())
+    objs, fig_mass, ctx = _build_into(C, M, obst)
+    return objs, fig_mass, ctx
+
+
+def obstacle_pairs(objs, obst):
+    """Пары треугольников детали и обстановки (BVH, без зазора): для сверки пересечений."""
+    total = 0; parts = 0
+    for o in objs:
+        pb = BVHTree.FromObject(o, bpy.context.evaluated_depsgraph_get())
+        n = sum(len(pb.overlap(ob)) for ob in obst)
+        if n: total += n; parts += 1
+    return total, parts
+
+
+def penetrations(objs, samples=24):
+    """Проникновение деталей узла друг в друга: вершины одной детали внутри другой (чётность лучей). Касание не считается."""
     data = []
-    for o in objs + proxies:
+    for o in objs:
         me = o.data
         verts = [v.co.copy() for v in me.vertices]
         polys = [list(p.vertices) for p in me.polygons]
@@ -364,15 +527,20 @@ def penetrations(objs, proxies, samples=24):
 
 
 if __name__ == "__main__":
-    objs, proxies, fig_mass = build()
+    OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else "/tmp/claude-0/s/704453742176/scratchpad/steer/out"
+    os.makedirs(OUT, exist_ok=True)
+    objs, fig_mass, ctx = build()
     coll = bpy.data.collections["steering"]
-    pairs = penetrations(objs, proxies)
+    pairs = penetrations(objs)
     write_parts(objs, os.path.join(OUT, "steering.glb.parts.json"))
     export_detail_glb(coll, os.path.join(OUT, "steering.glb"))
+    obst_pairs, obst_parts = obstacle_pairs(objs, ctx.obst)
     rep = {"objects": len(objs), "mass_by_fig": {k: round(v, 2) for k, v in fig_mass.items()},
            "mass_total": round(sum(float(o["mass"]) for o in objs), 2),
+           "obstacle_pairs": obst_pairs, "obstacle_parts": obst_parts,
+           "internal_pairs": len(pairs), "placed_fail": ctx.fail, "fixed_hits": ctx.fixed_hits,
            "pen_pairs": [(a, b, h) for a, b, h in pairs]}
     json.dump(rep, open(os.path.join(OUT, "steering_report.json"), "w"), ensure_ascii=False, indent=1)
-    print("OBJECTS", len(objs), "MASS", rep["mass_total"], "PEN", len(pairs))
+    print("OBJECTS", len(objs), "MASS", rep["mass_total"], "OBST PAIRS", obst_pairs, "PARTS", obst_parts,
+          "INTERNAL", len(pairs), "FAIL", ctx.fail, "FIXED HITS", ctx.fixed_hits)
     for k, v in fig_mass.items(): print("  fig", k, round(v, 2))
-    for a, b, h in pairs[:80]: print("  PEN", a, "|", b, h)
