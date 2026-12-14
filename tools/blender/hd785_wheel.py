@@ -352,13 +352,15 @@ def _rear_drive(coll, M, xa, gap):
     # зуб сателлита; без этого зубья сателлитов входят в зубья коронной (замер глубины: до 59 мм)
     _ring_prism(coll, M, "rear_ring", "561-22-72542", _circle(0.47, 192), _gear_profile(N_RING, RP_RING, M_GEAR, internal=True, phase=math.pi / N_RING), GX0, GX1, mat=ST)
     for phi in (0.0, 2 * math.pi / 3, 4 * math.pi / 3):
+        # центр оси сателлита: в Blender (Y, Z) — для _ring_prism (сателлит, стопорное кольцо) — и в Godot (y, z) — для cyl/sphere
         cy, cz = -D_PL * math.sin(phi), D_PL * math.cos(phi)
+        gy, gz = cz, -cy                  # тот же центр в Godot: B(x, y, z) = (x, −z, y), значит y = Z_blender, z = −Y_blender
         _ring_prism(coll, M, "rear_planet", "561-22-72531", _gear_profile(N_PL, RP_PL, M_GEAR, phase=phi), _circle(0.0175, 64), GX0, GX1, cy, cz, mat=ST)
-        _roller_bearing(coll, M, "rear_needle", "561-22-72520", 0.015, GX0, GX1, cy=cy, cz=cz)
-        pin = cyl(coll, "rear_pin", 0.012, xa - GX0, ((GX0 + xa) / 2, cy, cz), ST, 'x', 64, 0.0005)
+        _roller_bearing(coll, M, "rear_needle", "561-22-72520", 0.015, GX0, GX1, cy=gy, cz=gz)
+        pin = cyl(coll, "rear_pin", 0.012, xa - GX0, ((GX0 + xa) / 2, gy, gz), ST, 'x', 64, 0.0005)
         _mark(pin, "rear_pin", "561-22-72511", _cylm(0.012, xa - GX0))
         _ring_prism(coll, M, "rear_snap", "04071-00180", _circle(0.016, 48), _circle(0.012, 48), GX0 - 0.003, GX0, cy, cz, mat=ST)
-        ball = sphere(coll, "rear_ball", 0.004, (xa - 0.006, cy * (1 + 0.02 / D_PL), cz * (1 + 0.02 / D_PL)), ST, seg=24)
+        ball = sphere(coll, "rear_ball", 0.004, (xa - 0.006, gy * (1 + 0.02 / D_PL), gz * (1 + 0.02 / D_PL)), ST, seg=24)
         _mark(ball, "rear_ball", "04260-01905", _cylm(0.004, 0.008) * 0.5)
 
 def _rv_ring(coll, M, tag, pn, fig, r0, r1, x0, x1, rho=None, mat=None):
