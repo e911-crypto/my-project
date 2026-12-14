@@ -38,27 +38,20 @@ C = collection("chassis")
 # рама
 # боковые рамы — наружу от двигателя: внутренняя грань ≈0,67 (головки двигателя ±0,64), внешняя ≈0,89 (внутренние шины — грань ±0,93)
 FRAME_X, RAIL_T = 0.78, 0.22
-for sx in (-FRAME_X, FRAME_X):
-    profile(C, "frame_rail", [(-3.45, 1.95), (-1.45, 1.9), (-0.6, 1.05), (1.2, 1.0), (4.5, 1.0), (4.5, 1.95), (1.2, 2.05), (-0.6, 2.2), (-3.45, 2.55)], RAIL_T, sx, ST, bevel=0.025)   # над задним мостом рама поднята
-# поперечины между рамами, вне габарита двигателя (двигатель по z 0,17…1,85): −3,25; −0,9; под двигателем −0,05 и 2,0; 3,9
-for z, y in ((-3.25, 2.25), (-0.9, 1.75), (-0.05, 1.30), (2.0, 1.11), (3.9, 1.6)):   # поперечина z=2,0 опущена: её верх y=1,30 — опора под передней подушкой (мануал стр. 31)
-    box(C, "frame_cross", (2 * FRAME_X + 0.1 - RAIL_T, 0.38, 0.36), (0, y, z), ST, bevel=0.02)
-for sx in (-FRAME_X, FRAME_X):
-    box(C, "frame_lug", (0.3, 0.6, 0.5), (sx, PIV[1], PIV[2]), ST, bevel=0.03)   # проушина по центру оси опрокидывания кузова
-# крепление кузова к раме — рисунок J3100-118001 (узлы C/D): на каждом борту бобышка 561-46-61390, палец 568-46-11421, втулка 568-46-11472
-for sx in (-FRAME_X, FRAME_X):
-    _s = 1 if sx > 0 else -1
-    cyl(C, "frame_pivot_boss@561-46-61390@J3100-118001", 0.10, 0.06, (sx + _s * (0.15 + 0.03), PIV[1], PIV[2]), ST, 'x', 24, 0.01)
-    cyl(C, "frame_pivot_pin@568-46-11421@J3100-118001", 0.035, 0.10, (sx + _s * (0.15 + 0.09), PIV[1], PIV[2]), CH, 'x', 16, 0.005)
-    cyl(C, "frame_pivot_bushing@568-46-11472@J3100-118001", 0.06, 0.05, (sx + _s * (0.15 + 0.035), PIV[1], PIV[2]), ST, 'x', 24, 0.005)
-# задний мост (как на фото сзади): кожух полуосей, «банджо» редуктора с крышкой назад, планетарные ступицы
-cyl(C, "axle_housing", 0.42, 2.0, (0, R, RZ), ST, 'x', 28, 0.02)
-sphere(C, "axle_diff", 0.72, (0, R, RZ), ST, (0.95, 0.85, 0.8))
-cyl(C, "axle_diff_cover", 0.42, 0.14, (0, R, RZ - 0.6), ST, 'z', 32, 0.03)   # r 0,42: не задевает задние цилиндры подвески (x ±0,6)
-cyl(C, "axle_diff_cover", 0.12, 0.06, (0, R - 0.1, RZ - 0.68), SL, 'z', 16, 0.01)
-cyl(C, "axle_diff_nose", 0.38, 0.4, (0, R, RZ + 0.6), ST, 'z', 28, 0.02)
-for sx in (-1, 1):
-    cyl(C, "axle_housing", 0.5, 0.12, (sx * 0.98, R, RZ), ST, 'x', 28, 0.02)
+# рама по каталогу J3100 (модуль hd785_frame.py: исполнение 118001 с поддоном и подогревом, 118002, 118003).
+# Старые листы рамы (frame_rail, frame_cross, frame_lug, frame_pivot_*) заменены модулем; строит в машинных координатах.
+import hd785_frame as HF
+HF.build_frame(C, M)
+# задний мост по каталогу F3500 (модуль hd785_rear_axle.py, 2370 деталей): строится в своих координатах
+# (начало — центр оси), затем переносится в точку (0; R; RZ) машины. Старый упрощённый кожух удалён.
+import hd785_rear_axle as HRA
+from mathutils import Matrix as _Mx
+_ax_before = set(C.objects)
+HRA.build_rear_axle(C, M)
+_ax_T = _Mx.Translation(B(0, R, RZ))
+for _o in list(C.objects):
+    if _o not in _ax_before and _o.type == "MESH":
+        _o.matrix_world = _ax_T @ _o.matrix_world
 # подвески по каталогу (модули hd785_susp_front: F4400, hd785_susp_rear: S3300/S3310); старые упрощённые цилиндры удалены
 import hd785_susp_front as HSF
 import hd785_susp_rear as HSR
@@ -130,36 +123,17 @@ for sx in (-1, 1):
 # низ жёлтый, верх — чёрный каркас с большим остеклением (окна сняты с чертежа)
 BLUE = mat("komatsu_blue", (0.02, 0.07, 0.38), 0.4)
 cxm, cw = (CX0 + CX1) / 2, CX1 - CX0
-CAB_LO = [(2.165, DECK), (4.36, DECK), (4.36, 3.40), (4.31, 3.71), (2.395, 3.71)]
-CAB_UP = [(2.388, 3.69), (4.302, 3.69), (4.135, 4.199), (3.984, CY1), (2.78, CY1), (2.586, 4.195)]
-lo = profile(C, "cab_lower", CAB_LO, cw, cxm, Y, bevel=0.04, seg=2)
-CAB_FL = DECK + 0.07                       # пол кабины (низ кабины полый — салон по фото брошюры)
-cut(lo, box(C, "tmp", (cw - 0.12, 0.8, CZ1 - CZ0 - 0.12), (cxm, CAB_FL + 0.4, (CZ0 + CZ1) / 2), BK, bevel=0))
-up = profile(C, "cab_shell", CAB_UP, cw, cxm, BK, bevel=0.035, seg=2)
-inner = [(z, 3.55 if y < 3.8 else y) for (z, y) in inset_poly(CAB_UP, 0.06)]
-cut(up, profile(C, "tmp", inner, cw - 0.12, cxm, BK, bevel=0))
-WINS = [[(2.535, 3.78), (3.125, 3.78), (3.125, 4.60), (2.86, 4.60)],      # заднее боковое
-        [(3.209, 3.776), (3.802, 3.776), (3.802, 4.432), (3.209, 4.432)],  # окно двери
-        [(3.824, 3.779), (4.075, 3.779), (3.876, 4.426), (3.824, 4.426)]]  # переднее боковое
-for w in WINS:
-    cut(up, profile(C, "tmp", w, cw + 0.3, cxm, BK, bevel=0))
-    for x in (CX1 - 0.03, CX0 + 0.03):
-        profile(C, "cab_glass_s", w, 0.02, x, M["glass"], bevel=0)
-cut(up, box(C, "tmp", (cw - 0.16, 0.80, 0.65), (cxm, 4.12, 4.275), BK, bevel=0))      # лобовое
-profile(C, "cab_glass_f", [(4.252, 3.72), (3.996, 4.52), (3.976, 4.52), (4.232, 3.72)], cw - 0.14, cxm, M["glass"], bevel=0)
-cut(up, box(C, "tmp", (cw - 0.42, 0.6, 0.65), (cxm, 4.2, 2.525), BK, bevel=0))        # заднее
-profile(C, "cab_glass_r", [(2.51, 3.9), (2.74, 4.5), (2.76, 4.5), (2.53, 3.9)], cw - 0.4, cxm, M["glass"], bevel=0)
-box(C, "cab_ac", (0.9, 0.4, 0.3), (cxm, 3.45, 2.1), M["white"], bevel=0.04)
-# дверь (левая стенка, выход на проход), ручка, петли
-for zz in (3.15, 3.86): box(C, "cab_door_seam", (0.02, 0.5, 0.025), (CX1 + 0.012, DECK + 0.26, zz), BK, bevel=0)
-box(C, "cab_handle", (0.05, 0.06, 0.25), (CX1 + 0.04, 3.55, 3.7), SL, bevel=0.01)
-for yy in (3.35, 3.6): cyl(C, "cab_hinge", 0.035, 0.14, (CX1 + 0.03, yy, 3.18), SL, 'y', 10, 0.005)
-text3d(C, "decals_maker", "KOMATSU", 0.17, (CX1 + 0.006, 3.33, 3.7), (0, math.pi / 2, 0), BLUE, depth=0.008)
-for i in (-0.35, 0.35):
-    box(C, "cab_wiper", (0.025, 0.012, 0.6), (cxm + i, 3.76, 4.255), BK, bevel=0)
-# салон по фото брошюры Komatsu HD785-7 (tools/blender/cab_int.py)
-from cab_int import hd785_interior
-SEAT_PT, WHEEL_PT = hd785_interior(C, M, CX0, CX1, CZ0, 4.30, CAB_FL, BK)
+# кабина по каталогу K0200-296 (модули hd785_cab_body.py, hd785_cab_dash.py, hd785_cab_controls.py); старый
+# упрощённый каркас, стёкла и салон cab_int.py заменены. Пол кабины — константа CAB_FL (как раньше).
+CAB_FL = DECK + 0.07                       # пол кабины
+import hd785_cab_body as HCB
+import hd785_cab_dash as HCD
+import hd785_cab_controls as HCC
+HCB.build_cab_body(C, M)
+HCD.build_cab_dash(C, M)
+HCC.build_cab_controls(C, M)
+# посадка водителя и руль — как в game/scripts/sim/haul_truck.gd (TRAINER_SEAT)
+SEAT_PT, WHEEL_PT = (1.47, 3.71, 3.24), (2.21, 3.99, 3.68)
 print("CAB seat", SEAT_PT, "wheel", WHEEL_PT)
 # воздухоочистители, впуск, выхлоп
 for x in (-2.3, -1.55):
