@@ -1,9 +1,21 @@
 {
   "name": "Передняя ступица, один борт (F4400-029014): внутренние детали, крепёж, крышка",
-  "figs": ["F4400-029014"],
-  "extern": ["S0120-001001", "S0110-008001", "S0110-008003"],
+  "figs": [
+    "F4400-029014"
+  ],
+  "extern": [
+    "S0120-001001",
+    "S0110-008001",
+    "S0110-008003",
+    "F4400-029015",
+    "F4400-029016",
+    "F4400-029017"
+  ],
   "models": [
-    {"parts": "game/assets/models/hd785/hd785_wheel_front.glb.parts.json", "count": 1}
+    {
+      "parts": "game/assets/models/hd785/hd785_wheel_front.glb.parts.json",
+      "count": 1
+    }
   ],
   "skip": {}
 }

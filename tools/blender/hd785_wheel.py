@@ -428,6 +428,153 @@ def _rear_drive_rest(coll, M, xa, xbb):
     _mark(tube(coll, "tube", [(-0.45, 0.0, 0.35), (-0.25, 0.0, 0.35)], 0.008, ST, seg=32), "tube", "561-22-73212", _cylm(0.008, 0.2) * 0.5)   # трубка смазки, поз. 17
     _ring_prism(coll, M, "oring", "07002-53634", _circle(0.029, 48), _circle(0.027, 48), xbb + 0.014, xbb + 0.0142, -0.07, -0.07, mat=M["rubber"])  # поз. 15
 
+# ---------------- тормоз левый (F4400-029015…017) ----------------
+# Состав и количества — каталог [К]. Устройство: мануал стр. 163–192 (передний тормоз — многодисковый, с масляным
+# охлаждением; поршень 7 прижимает диск 6 и пластину 5; пружина 10 отжимает). Толщины по мануалу: диск 5,1 мм,
+# пластина 2,4 мм, демпфер 6,9 мм, пластина 4,4 мм; сборка 63,8 мм. Каталожные позиции, которых нет в таблице мануала
+# (диск 561-32-71260, пластины 569-33-71760), берутся как диск 5,1 мм и пластина 4,4 мм — оценка; при этом сумма стопки
+# по каталогу больше 63,8 мм (расхождение записано в узле, мануал не даёт сборки по всем позициям).
+# Размещение: стопка и поршни — по поясам внутри корпуса (как в мануале); крепёж — головками на торце крышки;
+# штуцеры, пробки и уплотнения — на наружной поверхности корпуса (r 0,44 м); гидролинии, кронштейн и бачок —
+# приблизительно, трасса не задана источником (нет данных), касаются корпуса, без зазоров и пересечений.
+def _cylr(r, h, rho, hexa=False): return math.pi * r * r * h * (0.83 if hexa else 1.0) * rho
+
+FACE_X = -0.260                                   # наружный торец крышки корпуса (x)
+FACE_RINGS = ((0.41, 60), (0.37, 55), (0.33, 50))  # окружности мест крепежа на торце: (радиус, мест)
+RADIAL_X = (-0.245, -0.200, -0.180)               # осевые места штуцеров на наружной поверхности корпуса
+RADIAL_N = 24                                     # мест на каждом осевом месте (через 15°)
+RADIAL_R = 0.44                                   # радиус наружной поверхности корпуса
+_brake_pos = {"face": 0, "radial": 0}
+
+def _brake_face_slot():
+    k = _brake_pos["face"]; _brake_pos["face"] += 1
+    for R, N in FACE_RINGS:
+        if k < N: return R, 2 * math.pi * k / N
+        k -= N
+    raise RuntimeError("мест на торце корпуса тормоза не хватает")
+
+def _brake_radial_slot():
+    k = _brake_pos["radial"]; _brake_pos["radial"] += 1
+    if k >= len(RADIAL_X) * RADIAL_N: raise RuntimeError("мест на наружной поверхности корпуса не хватает")
+    return RADIAL_X[k // RADIAL_N], 2 * math.pi * (k % RADIAL_N) / RADIAL_N
+
+def _brake_bolts(coll, pn_bolt, n, pn_washer, n_washer, head_r, hexa=True):
+    """n болтов с головкой на торце крышки; шайба — между головкой и торцом, если есть (n_washer штук)."""
+    for i in range(n):
+        R, a = _brake_face_slot(); y, z = R * math.cos(a), R * math.sin(a)
+        _mark(cyl(coll, "brake_bolt", head_r, 0.013, (FACE_X - 0.0085, y, z), M_BRAKE["steel"], 'x', 6 if hexa else 16, 0.0),
+              "brake_bolt", pn_bolt, _cylr(head_r, 0.013, STEEL, hexa))
+        if pn_washer and i < n_washer:
+            _mark(cyl(coll, "brake_washer", 0.0105, 0.0015, (FACE_X - 0.00075, y, z), M_BRAKE["steel"], 'x', 24, 0.0),
+                  "brake_washer", pn_washer, _cylr(0.0105, 0.0015, STEEL))
+
+def _brake_radial(coll, tag, pn, n, r_len, rr, mat, rho=STEEL):
+    """n штуцеров/пробок/уплотнений на наружной поверхности корпуса: цилиндр от r = 0,44 м наружу длиной r_len."""
+    for i in range(n):
+        x, a = _brake_radial_slot()
+        p0 = (x, RADIAL_R * math.cos(a), RADIAL_R * math.sin(a))
+        p1 = (x, (RADIAL_R + r_len) * math.cos(a), (RADIAL_R + r_len) * math.sin(a))
+        _mark(tube(coll, tag, [p0, p1], rr, mat, seg=12), tag, pn, math.pi * rr * rr * r_len * rho)
+
+def _brake_line(coll, tag, pn, p0, p1, rr, mat, rho=STEEL):
+    """Трубка/деталь между двумя точками (Godot, м): масса — объём × плотность."""
+    L = math.dist(p0, p1)
+    _mark(tube(coll, tag, [p0, p1], rr, mat, seg=12), tag, pn, math.pi * rr * rr * L * rho)
+
+M_BRAKE = {}
+
+def _front_brake_lh(coll, M):
+    """Тормоз левый [К F4400-029015…017]: 84 позиции каталога, одна единица — один объект. Размеры — оценка
+    (по мануалу и по расположению на рисунке каталога); точная трасса гидролиний и крепление кронштейна — нет данных."""
+    ST, RB = M["steel"], M["rubber"]
+    M_BRAKE.update({"steel": ST, "rubber": RB})
+    _brake_pos.update({"face": 0, "radial": 0})
+    def ring(r0, r1, x0, x1): return [(r0, x0), (r1, x0), (r1, x1), (r0, x1)]
+    # --- F4400-029015 (1/3): корпус, поршни, уплотнения, пружины
+    _fig("F4400-029015")
+    _solid(coll, "brake_cylinder", "561-32-71115", ring(0.300, 0.440, -0.220, -0.170), ST, 1, seg=96)
+    _solid(coll, "brake_cylinder", "561-34-72114", ring(0.300, 0.440, -0.260, -0.220), ST, 1, seg=96)
+    _solid(coll, "brake_piston", "561-34-72124", ring(0.200, 0.290, -0.215, -0.195), ST, 1, seg=96)
+    _solid(coll, "brake_piston", "561-32-71123", ring(0.200, 0.290, -0.195, -0.175), ST, 1, seg=96)
+    _solid(coll, "brake_seal", "561-34-71610", ring(0.290, 0.297, -0.215, -0.195), RB, 1, seg=96, rho=RUBBER)
+    _solid(coll, "brake_seal", "561-34-71530", ring(0.290, 0.297, -0.195, -0.175), RB, 1, seg=96, rho=RUBBER)
+    _solid(coll, "brake_ring", "561-34-71661", ring(0.190, 0.198, -0.215, -0.195), ST, 1, seg=96)
+    _solid(coll, "brake_ring", "561-34-71580", ring(0.190, 0.198, -0.195, -0.175), ST, 1, seg=96)
+    _solid(coll, "brake_seal", "561-33-71430", ring(0.185, 0.193, -0.170, -0.160), RB, 1, seg=96, rho=RUBBER)
+    _solid(coll, "brake_seal", "561-33-71440", ring(0.185, 0.193, -0.160, -0.150), RB, 1, seg=96, rho=RUBBER)
+    _solid(coll, "brake_ring", "561-33-71471", ring(0.165, 0.175, -0.150, -0.140), ST, 1, seg=96)
+    _solid(coll, "brake_ring", "561-33-71480", ring(0.165, 0.175, -0.140, -0.130), ST, 1, seg=96)
+    _solid(coll, "brake_oring", "07000-55360", ring(0.175, 0.183, -0.167, -0.163), RB, 1, seg=96, rho=RUBBER)
+    for a, y, z in _ring(31, 0.262):
+        _mark(cyl(coll, "brake_spring", 0.007, 0.030, (-0.240, y, z), ST, 'x', 16, 0.0), "brake_spring", "561-34-72230", _cylr(0.007, 0.030, STEEL))
+    for a, y, z in _ring(31, 0.232):
+        _mark(cyl(coll, "brake_spring", 0.007, 0.030, (-0.240, y, z), ST, 'x', 16, 0.0), "brake_spring", "561-34-72210", _cylr(0.007, 0.030, STEEL))
+    _brake_bolts(coll, "01010-62075", 8, "708-8F-11260", 8, 0.0085)
+    _brake_radial(coll, "brake_oring", "07000-52025", 5, 0.002, 0.004, RB, RUBBER)
+    _brake_radial(coll, "brake_oring", "428-22-11920", 1, 0.002, 0.003, RB, RUBBER)
+    _brake_radial(coll, "brake_plug", "07040-10807", 2, 0.020, 0.008, ST)
+    _brake_radial(coll, "brake_oring", "07002-50823", 2, 0.002, 0.003, RB, RUBBER)
+    _brake_radial(coll, "brake_plug", "07040-12012", 8, 0.015, 0.008, ST)
+    _brake_radial(coll, "brake_oring", "07002-52034", 8, 0.002, 0.003, RB, RUBBER)
+    _brake_radial(coll, "brake_plug", "07040-11209", 2, 0.012, 0.008, ST)
+    _brake_radial(coll, "brake_oring", "07002-51223", 2, 0.002, 0.003, RB, RUBBER)
+    _brake_radial(coll, "brake_pin", "569-33-71980", 1, 0.040, 0.008, ST)
+    _brake_radial(coll, "brake_plug", "07040-11409", 2, 0.012, 0.008, ST)
+    _brake_radial(coll, "brake_oring", "07002-51423", 2, 0.002, 0.003, RB, RUBBER)
+    # --- F4400-029016 (2/3): стопка дисков, шестерня, демпфер, крепёж
+    _fig("F4400-029016")
+    for j in range(7):
+        _solid(coll, "brake_disc", "585-33-21240", ring(0.225, 0.400, -0.168 + 0.008 * j, -0.165 + 0.008 * j), ST, 1, seg=96)
+        _solid(coll, "brake_plate", "561-33-61230", ring(0.225, 0.400, -0.164 + 0.008 * j, -0.161 + 0.008 * j), ST, 1, seg=96)
+    _solid(coll, "brake_disc", "561-32-71260", ring(0.225, 0.400, -0.112, -0.109), ST, 1, seg=96)
+    _solid(coll, "brake_plate", "569-33-71760", ring(0.225, 0.400, -0.108, -0.105), ST, 1, seg=96)
+    _solid(coll, "brake_plate", "569-33-71760", ring(0.225, 0.400, -0.104, -0.101), ST, 1, seg=96)
+    _solid(coll, "brake_damper", "561-33-62260", ring(0.160, 0.300, -0.101, -0.089), ST, 1, seg=96)
+    _solid(coll, "brake_spacer", "569-33-71280", ring(0.130, 0.220, -0.089, -0.082), ST, 1, seg=96)
+    _solid(coll, "brake_gear", "561-32-71210", ring(0.100, 0.210, -0.082, -0.070), ST, 1, seg=96)
+    _solid(coll, "brake_retainer", "561-32-71320", ring(0.100, 0.250, -0.070, -0.066), ST, 1, seg=96)
+    _solid(coll, "brake_seal", "428-33-11970", ring(0.100, 0.120, -0.066, -0.063), RB, 1, seg=96, rho=RUBBER)
+    _solid(coll, "brake_oring", "568-22-19810", ring(0.090, 0.100, -0.063, -0.061), RB, 1, seg=96, rho=RUBBER)
+    _brake_radial(coll, "brake_oring", "07000-52020", 3, 0.002, 0.003, RB, RUBBER)
+    _brake_bolts(coll, "01010-61230", 12, "01643-31232", 12, 0.0085)
+    _brake_bolts(coll, "01010-60820", 4, None, 0, 0.0085)
+    _brake_bolts(coll, "01011-62060", 38, "01643-32060", 38, 0.0085)
+    _brake_bolts(coll, "01010-62070", 30, "708-8F-11260", 30, 0.0085)
+    _brake_radial(coll, "brake_plug", "07040-11209", 4, 0.012, 0.008, ST)
+    _brake_radial(coll, "brake_oring", "07002-51223", 4, 0.002, 0.003, RB, RUBBER)
+    _brake_radial(coll, "brake_oring", "428-22-11920", 1, 0.002, 0.003, RB, RUBBER)
+    _brake_radial(coll, "brake_plug", "07040-11612", 1, 0.014, 0.010, ST)
+    _brake_radial(coll, "brake_oring", "07002-51623", 1, 0.002, 0.003, RB, RUBBER)
+    _brake_radial(coll, "brake_seal", "(без номера) Seal", 2, 0.002, 0.012, RB, RUBBER)           # уплотнение плавающее: 2 шт.
+    _brake_radial(coll, "brake_oring", "(без номера) O-ring", 2, 0.002, 0.004, RB, RUBBER)         # кольцо плавающего уплотнения: 2 шт.
+    # --- F4400-029017 (3/3): гидролинии, бачок, датчик, кронштейн
+    _fig("F4400-029017")
+    _brake_radial(coll, "brake_cap", "232-32-11350", 2, 0.010, 0.010, ST)
+    _brake_radial(coll, "brake_bleeder", "566-32-11431", 2, 0.015, 0.006, ST)
+    _brake_radial(coll, "brake_joint", "569-33-72140", 2, 0.030, 0.010, ST)
+    _brake_radial(coll, "brake_oring", "07002-51223", 4, 0.002, 0.003, RB, RUBBER)                  # 4 шт.: поз. 4, 17, 22 рисунка
+    _brake_radial(coll, "brake_oring", "07002-52034", 1, 0.002, 0.003, RB, RUBBER)                  # поз. 14
+    _brake_radial(coll, "brake_oring", "07000-52018", 1, 0.002, 0.003, RB, RUBBER)                  # поз. 15
+    _brake_radial(coll, "brake_plug", "07040-11209", 2, 0.012, 0.008, ST)                           # поз. 16, 21
+    _brake_radial(coll, "brake_oring", "07000-51005", 1, 0.002, 0.003, RB, RUBBER)
+    _brake_radial(coll, "brake_oring", "07002-52434", 1, 0.002, 0.004, RB, RUBBER)
+    _brake_bolts(coll, "01010-62090", 4, "01643-32060", 4, 0.0085)
+    _brake_bolts(coll, "01010-61035", 12, "01643-31032", 12, 0.0085)
+    _brake_bolts(coll, "01010-81225", 1, "01643-31232", 1, 0.0085)
+    # бачок и датчик — на верхней части корпуса (касаются кронштейна), кронштейн — на поверхности корпуса
+    _brake_line(coll, "brake_bracket", "195-49-37150", (-0.200, 0.0, RADIAL_R), (-0.200, 0.0, 0.490), 0.020, ST)
+    _brake_line(coll, "brake_clip", "04434-51012", (-0.200, 0.030, 0.452), (-0.200, 0.030, 0.472), 0.006, ST)
+    _brake_line(coll, "brake_tank", "561-32-71921", (-0.250, 0.0, 0.530), (-0.150, 0.0, 0.530), 0.040, ST)
+    _brake_line(coll, "brake_gauge", "561-32-71742", (-0.200, 0.040, 0.530), (-0.200, 0.070, 0.530), 0.012, ST)
+    _brake_line(coll, "brake_guide", "569-33-71720", (-0.230, 0.040, 0.530), (-0.230, 0.070, 0.530), 0.012, ST)
+    _brake_line(coll, "brake_cap", "569-33-71730", (-0.250, 0.0, 0.530), (-0.270, 0.0, 0.530), 0.020, ST)
+    _brake_line(coll, "brake_adapter", "569-33-81242", (-0.150, 0.0, 0.530), (-0.130, 0.0, 0.530), 0.020, ST)
+    _brake_line(coll, "brake_cover", "561-32-71251", (-0.200, -0.040, 0.530), (-0.200, -0.070, 0.530), 0.012, ST)
+    _brake_line(coll, "brake_elbow", "07834-00617", (-0.200, 0.030, RADIAL_R), (-0.200, 0.030, 0.452), 0.010, ST)
+    _brake_line(coll, "brake_tube", "07822-00608", (-0.200, 0.030, 0.452), (-0.270, 0.0, 0.520), 0.004, ST)
+    _brake_line(coll, "brake_sleeve", "07831-00612", (-0.270, 0.0, 0.520), (-0.268, 0.0, 0.527), 0.008, ST)
+    _brake_line(coll, "brake_nut", "07832-00614", (-0.268, 0.0, 0.527), (-0.262, 0.0, 0.530), 0.009, ST)
+
 def build_wheel(coll, kind, M, R, TW):
     """kind: front — переднее; rear — заднее наружное; inner — заднее внутреннее.
     Сдвоенные задние колёса [М стр. 154]: обод один и тот же (561-30-91104 ×4); у внутреннего колеса фланец смещён к наружной
@@ -455,7 +602,8 @@ def build_wheel(coll, kind, M, R, TW):
             objs.append(cyl(coll, "b", 0.021, 0.022, (xb + 0.062, y, z), Y, 'x', 32, 0.004))
             objs.append(cyl(coll, "b", 0.009, 0.004, (xb + 0.0735, y, z), BK, 'x', 24, 0.0))
         _mark(join(coll, "wheel_hub", objs), "wheel_hub", "561-27-71212", m)
-        revolve(coll, "wheel_back", [(0.47, -0.26), (0.47, 0.02), (0.3, 0.02), (0.0, 0.02)], (0, 0, 0), ST, seg=96, smooth=40)   # корпус тормоза (узел F4400-029015)
+        _front_brake_lh(coll, M)                                                                                  # тормоз левый, узел F4400-029015…017 [К]
+        _fig("F4400-029014")                                                                                      # вернуть рисунок ступицы для деталей ниже
         xc = xb + 0.085                                                                                           # крышка 561-27-71220 [К]
         cover = [(0.235, xc), (0.235, xc + 0.012), (0.205, xc + 0.014), (0.20, xc + 0.027), (0.197, xc + 0.06), (0.18, xc + 0.085), (0.14, xc + 0.10),
                  (0.07, xc + 0.108), (0.0, xc + 0.11), (0.0, xc + 0.10), (0.13, xc + 0.09), (0.185, xc + 0.05), (0.19, xc)]
