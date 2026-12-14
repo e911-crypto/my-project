@@ -284,9 +284,19 @@ def _unwrap(loop):
     out.append(out[0] + 2 * math.pi)
     return out
 
+def _start_at(loop, ref):
+    """Тот же контур, список начинается с вершины, ближайшей по углу к ref. Положения вершин не меняются:
+    все углы сдвигаются на одно и то же кратное 2π, чтобы развёртка _unwrap стартовала в той же ветке, что ref.
+    Без этого _zipper строит веер треугольников (полоса от отверстия до венца)."""
+    k = min(range(len(loop)), key=lambda i: abs(math.remainder(loop[i][1] - ref, 2 * math.pi)))
+    out = loop[k:] + loop[:k]
+    s = 2 * math.pi * round((out[0][1] - ref) / (2 * math.pi))
+    return [(r, a - s) for r, a in out]
+
 def _ring_prism(coll, M, tag, pn, outer, inner, x0, x1, cy=0.0, cz=0.0, mat=None, fig=None):
     """Призма с кольцевым сечением вдоль оси X: outer — внешний контур, inner — внутренний, (радиус, угол),
     центр в (cy, cz). Возвращает объект с массой (объём × плотность стали, вычитается внутренняя полость)."""
+    inner = _start_at(inner, outer[0][1])
     bm = bmesh.new(); V = {}
     def vtx(r, a, x): return bm.verts.new(Vector((x, cy - r * math.sin(a), cz + r * math.cos(a))))
     for nm, loop in (("o", outer), ("i", inner)):
