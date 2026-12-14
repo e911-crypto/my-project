@@ -30,6 +30,9 @@ CAM_JOURNAL_R = 0.0255               # отверстие втулки расп�
 # 7 шеек распредвала — в промежутках между кулачковыми группами цилиндров (шаг 0,17 м), концы — у торцов (ОЦЕНКА)
 CAM_JOURNAL_X = [-0.55, -0.34, -0.17, 0.0, 0.17, 0.34, 0.55]
 RHO_CI, RHO_ST, RHO_RB = 7200.0, 7850.0, 1150.0
+# доля металла в объёме картера (полости и рубашки охлаждения), ОЦЕНКА: подобрана так, чтобы построенный ДВС
+# без навесного весил не больше 3400 кг (мануал, стр. 1687) при головках по 30 кг (стр. 1666)
+BLOCK_FILL = 0.773
 FIG = "A2010-001001"
 NBANK = 6
 ALPHA = math.radians(V_DEG / 2.0)
@@ -184,7 +187,7 @@ def build_block(coll, M):
     banks.append(crankcase)
     block = join(coll, "cylinder_block", banks)
     vol = 2 * (length * HEIGHT * BANK_W - NBANK * math.pi * BORE_R * BORE_R * HEIGHT) + cc_len * cc_h * cc_w
-    HW._mark(block, "cylinder_block", "(без номера) Block, Cylinder", vol * RHO_CI)
+    HW._mark(block, "cylinder_block", "(без номера) Block, Cylinder", vol * RHO_CI * BLOCK_FILL)
     _snap_small(coll, block)
     _snap_small(coll, block)                       # второй проход: убирает остаточные зазоры в 1–2 мм
 

@@ -247,7 +247,9 @@ def build_engine_heads(coll, M):
             made, others, cover_parts = _build_head_local(coll, M)
             HW._fig(FIG_HEAD)
             body = _head_body(coll, M)
-            HW._mark(body, "head_body", "(без номера) Head", max(HEAD_MASS - others, 1.0))  # калибровка 30 кг
+            # калибровка: головка в сборе (корпус + крышка + мелочь) = 30 кг (мануал, стр. 1666)
+            cover_m = sum(float(o.get("mass", 0.0)) for o in cover_parts)
+            HW._mark(body, "head_body", "(без номера) Head", max(HEAD_MASS - others - cover_m, 1.0))
             made.append(body)
             bolts = _cover_bolts(coll, M, idx)
             all_objs = made + cover_parts + bolts
