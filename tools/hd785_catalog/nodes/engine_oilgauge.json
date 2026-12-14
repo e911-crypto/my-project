@@ -1,0 +1,9 @@
+{
+  "name": "Щуп уровня масла двигателя (A2110-009003 «Engine Oil Level Gauge»)",
+  "figs": ["A2110-009003"],
+  "extern": [],
+  "models": [
+    {"parts": "game/assets/models/hd785/engine_oilgauge.glb.parts.json", "count": 1}
+  ],
+  "skip": {}
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Маслозаборник двигателя (A2110-009004 «Engine Oil Pan (Suction Tube)»)",
+  "figs": ["A2110-009004"],
+  "extern": [],
+  "models": [
+    {"parts": "game/assets/models/hd785/engine_suction.glb.parts.json", "count": 1}
+  ],
+  "skip": {}
+}
