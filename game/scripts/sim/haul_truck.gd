@@ -73,6 +73,14 @@ static func create(s: Dictionary) -> HaulTruck:
 	t.cyls = []
 	for sx in [-1.0, 1.0]:
 		t.cyls.append(HydCyl.new(vis, Vector3(sx * 1.2, 1.05, -0.31), t.body_pivot, Vector3(sx * 1.2, -0.209, 2.765), 0.15, 2))
+	# двигатель: ось X модели (коленвал) → назад машины (−Z), Z модели → вправо (+X), Y → вверх; начало — ось коленвала
+	# под кабиной, между осями (по фото заказчика, левый борт): y = 1,7 м, z = 0,95 м
+	var eng := Node3D.new(); eng.name = "Engine"
+	eng.transform = Transform3D(Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0)), Vector3(0, 1.7, 0.95))
+	vis.add_child(eng)
+	for nm in ENGINE_PARTS:
+		var ep: String = GLB + String(nm) + ".glb"
+		if ResourceLoader.exists(ep): eng.add_child(GlbModel.load_merged(ep))
 	# колёса: передние управляемые, задние сдвоенные ведущие. Точка подвески = R + ход − статическая осадка
 	# жёсткость подбирается так, чтобы осадка передних и задних колёс была одинаковой
 	# (на передние 2 колеса приходится ~47 % массы, на задние 4 — ~53 %)
@@ -91,6 +99,10 @@ static func create(s: Dictionary) -> HaulTruck:
 	return t
 
 const GLB := "res://assets/models/hd785/"
+## Модели двигателя SAA12V140E-3 (tools/blender/hd785_*.py, каталог A-группа); ось коленвала — вдоль машины.
+const ENGINE_PARTS := ["engine_block", "engine_head", "engine_front", "engine_covers", "engine_filler", "engine_pan",
+	"engine_oilgauge", "engine_suction", "engine_idler", "engine_crank", "engine_piston", "engine_camshaft",
+	"engine_flywheel", "engine_damper", "engine_pulley", "engine_front_support", "engine_housing", "engine_thermostat"]
 
 ## Колёса трёх видов: переднее (ступица с группами гаек), заднее наружное (крышка бортового редуктора), заднее внутреннее
 static func _wvis(sx: float, inner: bool, front := false) -> Node3D:
