@@ -1,0 +1,9 @@
+{
+  "name": "Термостат и корпус термостата двигателя (A1730-001001 «Thermostat and Thermostat Housing»)",
+  "figs": ["A1730-001001"],
+  "extern": [],
+  "models": [
+    {"parts": "game/assets/models/hd785/engine_thermostat.glb.parts.json", "count": 1}
+  ],
+  "skip": {}
+}
