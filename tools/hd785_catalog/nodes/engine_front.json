@@ -1,0 +1,9 @@
+{
+  "name": "Передняя крышка и корпус шестерён привода двигателя (A2040-002001, A2041-003001)",
+  "figs": ["A2040-002001", "A2041-003001"],
+  "extern": [],
+  "models": [
+    {"parts": "game/assets/models/hd785/engine_front.glb.parts.json", "count": 1}
+  ],
+  "skip": {}
+}

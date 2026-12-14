@@ -1,0 +1,9 @@
+{
+  "name": "Блок цилиндров SAA12V140E-3 (A2010-001001): блок, гильзы, крышки коренных, форсунки, втулки, заглушки, кольца",
+  "figs": ["A2010-001001"],
+  "extern": [],
+  "models": [
+    {"parts": "game/assets/models/hd785/engine_block.glb.parts.json", "count": 1}
+  ],
+  "skip": {}
+}
