@@ -53,7 +53,7 @@ XFACE = XF + 0.048                         # наружный торец бор�
 XT = 0.094                                 # плоскость фланца под гайки (в осях обода: фланец со стороны, обращённой к наружному краю)
 XB = 0.062                                 # плоскость прилегания к ступице (толщина фланца 32 мм по разрезу)
 XCAR = (0.15, 0.19)                        # [М] водило бортового редуктора утоплено в обод: торец на 0,19 м от середины колеса
-TREAD = 0.055
+TREAD = 84 / 32 * IN                       # [Ш] глубина протектора VRLS E-4: 84/32" = 66,7 мм (то же — r_base в shaders/tire.gdshader)
 NLUG = 36                                  # [Ш]
 NPAIR = 10                                 # [К]
 R_STUD, D_PAIR = 0.505, 0.07               # [Ф]
@@ -128,7 +128,7 @@ def _tire(coll, M, R, TW):
         for sd in (-1, 1):
             a = 2 * math.pi * (i + (0.5 if sd > 0 else 0.0)) / NLUG
             ca, sa = math.cos(a), math.sin(a)
-            objs.append(box(coll, "wheel_lug", (TW * 0.5, TREAD + 0.02, 0.135), (sd * TW * 0.215, ca * (R - 0.0375), sa * (R - 0.0375)), M["rubber"],
+            objs.append(box(coll, "wheel_lug", (TW * 0.5, TREAD + 0.02, 0.135), (sd * TW * 0.215, ca * (R - (TREAD + 0.02) / 2), sa * (R - (TREAD + 0.02) / 2)), M["rubber"],
                             rot=(a, 0, 0), local_ry=sd * 0.35, bevel=0.014, seg=1))
             objs.append(box(coll, "wheel_lug", (0.07, 0.2, 0.135), (sd * (hw - 0.035), ca * (R - 0.115), sa * (R - 0.115)), M["rubber"], rot=(a, 0, 0), bevel=0.014, seg=1))
     # надписи на боковинах (плоский пояс боковины r 0,955–1,035 м): марка — сверху, обозначение и размер — снизу, с обеих сторон
@@ -180,7 +180,7 @@ def _rim_assy(coll, M, sx, xt, xb, rear):
     _solid(coll, "wheel_lock_ring", "561-30-81541", lock, Y, sx)                                   # замочное кольцо
     oring = [(RSEAT - 0.019 + 0.004 * math.cos(t), XF + 0.02 + 0.004 * math.sin(t)) for t in [i * math.pi / 4 for i in range(8)]]
     _fig("S0120-001001")
-    _solid(coll, "wheel_oring", "561-30-11250", oring, M["rubber"], sx, seg=48, rho=RUBBER)         # уплотнение посадочного кольца
+    _solid(coll, "wheel_oring", "561-30-11250", oring, M["rubber"], sx, seg=96, rho=RUBBER)         # уплотнение посадочного кольца
 
 def _nuts(coll, M, xt, stud_pn, stud_fig, painted=False):
     """Гайки 569-22-72870 с шайбами 569-22-72840 на шпильках ступицы — 10 пар [К], размеры [Ф]."""
@@ -189,10 +189,10 @@ def _nuts(coll, M, xt, stud_pn, stud_fig, painted=False):
         for dt in (-D_PAIR / 2, D_PAIR / 2):
             q = (y - math.sin(a) * dt, z + math.cos(a) * dt)
             _fig("S0110-008003")
-            _mark(cyl(coll, "w", 0.037, 0.008, (xt + 0.004, q[0], q[1]), Z, 'x', 16, 0.002), "wheel_nut_washer", "569-22-72840", _cylm(0.037, 0.008) * 0.8)
+            _mark(cyl(coll, "w", 0.037, 0.008, (xt + 0.004, q[0], q[1]), Z, 'x', 48, 0.002), "wheel_nut_washer", "569-22-72840", _cylm(0.037, 0.008) * 0.8)
             _mark(cyl(coll, "n", 0.03, 0.036, (xt + 0.026, q[0], q[1]), Z, 'x', 6, 0.004, rot=(a, 0, 0)), "wheel_nut", "569-22-72870", _cylm(0.03, 0.036, True) * 0.75)
             _fig(stud_fig)
-            _mark(cyl(coll, "s", 0.014, 0.016, (xt + 0.052, q[0], q[1]), Z, 'x', 10, 0.003), "wheel_stud", stud_pn, _cylm(0.014, 0.14))
+            _mark(cyl(coll, "s", 0.014, 0.016, (xt + 0.052, q[0], q[1]), Z, 'x', 32, 0.003), "wheel_stud", stud_pn, _cylm(0.014, 0.14))
 
 def _valve(coll, M, a, xseat, xtip, r_ax, pn_valve, pn_core, fig, cap_x=None, tag="wheel_valve"):
     """Вентиль (координаты — в осях колеса): седло на ободе, трубка к радиусу r_ax и вдоль оси до xtip, золотник, колпачок
@@ -201,10 +201,10 @@ def _valve(coll, M, a, xseat, xtip, r_ax, pn_valve, pn_core, fig, cap_x=None, ta
     ca, sa = math.cos(a), math.sin(a)
     def P(r, x): return (x, ca * r, sa * r)
     ST = M["steel_light"]
-    _mark(cyl(coll, "v", 0.02, 0.02, P(RB - 0.01, xseat), ST, 'y', 12, 0.003, rot=(a, 0, 0)), tag + "_seat", "09283-00000", _cylm(0.02, 0.02) * 0.6)
-    _mark(tube(coll, "v", [P(RB - 0.02, xseat), P(r_ax, xseat), P(r_ax, xtip)], 0.008, ST), tag, pn_valve, _cylm(0.008, RB - r_ax + abs(xtip - xseat)) * 0.6)
-    _mark(cyl(coll, "v", 0.005, 0.02, P(r_ax, xtip + 0.011), ST, 'x', 8, 0.0), tag + "_core", pn_core, 0.01)
-    _mark(cyl(coll, "v", 0.011, 0.016, P(r_ax, (xtip + 0.029) if cap_x is None else cap_x), M["black"], 'x', 10, 0.002), tag + "_cap", "09282-00022", 0.02)
+    _mark(cyl(coll, "v", 0.02, 0.02, P(RB - 0.01, xseat), ST, 'y', 32, 0.003, rot=(a, 0, 0)), tag + "_seat", "09283-00000", _cylm(0.02, 0.02) * 0.6)
+    _mark(tube(coll, "v", [P(RB - 0.02, xseat), P(r_ax, xseat), P(r_ax, xtip)], 0.008, ST, seg=32), tag, pn_valve, _cylm(0.008, RB - r_ax + abs(xtip - xseat)) * 0.6)
+    _mark(cyl(coll, "v", 0.005, 0.02, P(r_ax, xtip + 0.011), ST, 'x', 24, 0.0), tag + "_core", pn_core, 0.01)
+    _mark(cyl(coll, "v", 0.011, 0.016, P(r_ax, (xtip + 0.029) if cap_x is None else cap_x), M["black"], 'x', 32, 0.002), tag + "_cap", "09282-00022", 0.02)
 
 def _hub_flange(coll, M, x0, x1, a_notch):
     """Фланец ступицы под шпильки: сплошной диск (на фото [Ф] между парами гаек видна жёлтая ступица) с одним вырезом под
@@ -217,7 +217,7 @@ def _hub_flange(coll, M, x0, x1, a_notch):
     bm = bmesh.new(); ring = []; area = 0.0
     for i in range(N):
         a = 2 * math.pi * i / N
-        ro, ri = rout(a), 0.44
+        ro, ri = rout(a), 0.455                       # фланец — кольцо от наружного радиуса тарелки ступицы (0,455) до выступа
         area += 0.5 * (ro * ro - ri * ri) * (2 * math.pi / N)
         def v(r, x): return bm.verts.new(Vector((x, -r * math.sin(a), r * math.cos(a))))
         ring.append((v(ri, x1), v(ro, x1), v(ro, x0), v(ri, x0)))
@@ -251,18 +251,53 @@ def build_wheel(coll, kind, M, R, TW):
         objs = [_solid(coll, "wheel_hub", "x", hub, Y, 1)]; m = objs[0]["mass"]
         f, vf = _hub_flange(coll, M, xb - 0.03, xb - 0.001, gap); objs.append(f); m += vf * STEEL
         for a, y, z in _ring(6, 0.345, math.pi / 6):                                                              # бобышки тарелки [Ф]
-            objs.append(cyl(coll, "b", 0.021, 0.022, (xb + 0.062, y, z), Y, 'x', 12, 0.004))
-            objs.append(cyl(coll, "b", 0.009, 0.004, (xb + 0.0735, y, z), BK, 'x', 8, 0.0))
+            objs.append(cyl(coll, "b", 0.021, 0.022, (xb + 0.062, y, z), Y, 'x', 32, 0.004))
+            objs.append(cyl(coll, "b", 0.009, 0.004, (xb + 0.0735, y, z), BK, 'x', 24, 0.0))
         _mark(join(coll, "wheel_hub", objs), "wheel_hub", "561-27-71212", m)
-        revolve(coll, "wheel_back", [(0.47, -0.26), (0.47, 0.02), (0.3, 0.02), (0.0, 0.02)], (0, 0, 0), ST, seg=48, smooth=40)   # корпус тормоза (узел F4400-029015)
+        revolve(coll, "wheel_back", [(0.47, -0.26), (0.47, 0.02), (0.3, 0.02), (0.0, 0.02)], (0, 0, 0), ST, seg=96, smooth=40)   # корпус тормоза (узел F4400-029015)
         xc = xb + 0.085                                                                                           # крышка 561-27-71220 [К]
         cover = [(0.235, xc), (0.235, xc + 0.012), (0.205, xc + 0.014), (0.20, xc + 0.027), (0.197, xc + 0.06), (0.18, xc + 0.085), (0.14, xc + 0.10),
                  (0.07, xc + 0.108), (0.0, xc + 0.11), (0.0, xc + 0.10), (0.13, xc + 0.09), (0.185, xc + 0.05), (0.19, xc)]
-        _solid(coll, "wheel_hub_cover", "561-27-71220", cover, Y, 1, seg=48)
+        _solid(coll, "wheel_hub_cover", "561-27-71220", cover, Y, 1, seg=96)
         for a, y, z in _ring(6, 0.218, math.pi / 6):
-            _mark(cyl(coll, "b", 0.016, 0.003, (xc + 0.0135, y, z), Y, 'x', 12, 0.0), "wheel_hub_cover_washer", "01643-31645", _cylm(0.016, 0.003) * 0.7)
+            _mark(cyl(coll, "b", 0.016, 0.003, (xc + 0.0135, y, z), Y, 'x', 32, 0.0), "wheel_hub_cover_washer", "01643-31645", _cylm(0.016, 0.003) * 0.7)
             _mark(cyl(coll, "b", 0.014, 0.011, (xc + 0.0205, y, z), Y, 'x', 6, 0.003), "wheel_hub_cover_bolt", "01010-61635", _cylm(0.008, 0.035) + _cylm(0.014, 0.011, True))
         _mark(cyl(coll, "b", 0.016, 0.012, (xc + 0.018, 0.218, 0.0), Y, 'x', 6, 0.003), "wheel_hub_cover_plug", "07044-12412", _cylm(0.016, 0.03, True))
+        # --- внутренние детали ступицы по рисунку F4400-029014 (поз. 1–19): подшипники, стопорные и регулировочные кольца,
+        # крепежные болты и штифты, уплотнения. Положение — от рисунка и замыкания по каталогу; размеры — оценка.
+        # Внутренности находятся в расточке ступицы (r < 0,20) и не видны снаружи: механик видит их при разборке (detail/).
+        _fig("F4400-029014")
+        def _ring_part(tag, pn, r0, r1, x0, x1, mat, rho=STEEL):
+            return _solid(coll, tag, pn, [(r0, x0), (r1, x0), (r1, x1), (r0, x1)], mat, 1, seg=96, smooth=40, rho=rho)
+        def _bearing(tag, pn, r0, r1, x0, x1, n=22, tr=0.008):
+            """Подшипник: наружная и внутренняя обоймы и ролики в сепараторе — один объект каталожной позиции."""
+            rr = (r1 - r0 - 2 * tr) / 2; rm = r0 + tr + rr; L = (x1 - x0) * 0.72
+            parts = [_solid(coll, tag, pn, [(r1 - tr, x0), (r1, x0), (r1, x1), (r1 - tr, x1)], ST, 1, seg=96),
+                     _solid(coll, tag, pn, [(r0, x0), (r0 + tr, x0), (r0 + tr, x1), (r0, x1)], ST, 1, seg=96)]
+            for a, y, z2 in _ring(n, rm):
+                parts.append(cyl(coll, "roller", rr, L, ((x0 + x1) / 2, y, z2), ST, 'x', 32, 0.0003))
+            m = math.pi * (r1 * r1 - r0 * r0) * (x1 - x0) * STEEL * 0.5
+            return _mark(join(coll, tag, parts), tag, pn, m)
+        _bearing("hub_bearing", "561-27-61940", 0.135, 0.19, 0.047, 0.066)              # подшипник наружный, поз. 3
+        _bearing("hub_bearing", "561-27-71960", 0.12, 0.165, 0.086, 0.102)               # подшипник внутренний, поз. 4
+        _ring_part("hub_retainer", "561-27-71130", 0.135, 0.19, 0.036, 0.046, ST)              # уплотнительное кольцо, поз. 2
+        _ring_part("hub_retainer", "561-27-71151", 0.12, 0.19, 0.102, 0.108, ST)               # стопорное кольцо, поз. 5
+        zs = 0.108
+        for thk, nm, cnt in ((0.2, "0.2", 2), (0.3, "0.3", 3), (1.0, "1.0", 2), (0.05, "0.05", 1)):   # регулировочные шайбы, поз. 6 (8 шт.) — названия как в каталоге
+            for _ in range(cnt):
+                _ring_part("hub_shim", "(без номера) Shim,T=%smm" % nm, 0.12, 0.165, zs, zs + thk / 1000.0, ZN)
+                zs += thk / 1000.0
+        zr = zs + 0.0002                                                                        # стопорное кольцо болтов, поз. 7
+        _ring_part("hub_retainer", "561-27-71141", 0.12, 0.19, zs + 0.0002, zr + 0.002, ST)
+        for a, y, z2 in _ring(8, 0.175):                                                       # 8 болтов с шайбами, поз. 8–9
+            _mark(cyl(coll, "w", 0.0105, 0.002, (zr + 0.003, y, z2), ST, 'x', 48, 0.0005), "hub_washer", "01643-32460", _cylm(0.0105, 0.002) * 0.7)
+            _mark(cyl(coll, "b", 0.0085, 0.009, (zr + 0.0085, y, z2), ST, 'x', 6, 0.002, rot=(a, 0, 0)), "hub_bolt", "01011-62405", _cylm(0.0085, 0.009, True))
+        for a, y, z2 in _ring(2, 0.175):                                                       # 2 штифта, поз. 10 (в отверстиях, не видны)
+            _mark(cyl(coll, "d", 0.004, 0.006, (zr - 0.001, y, z2), ST, 'x', 32, 0.0), "dowel_pin", "04020-01842", _cylm(0.004, 0.006))
+        _mark(cyl(coll, "c", 0.09, 0.02, (xc + 0.03, 0.0, 0.0), ST, 'x', 64, 0.001), "hub_cap", "561-27-71160", _cylm(0.09, 0.02))   # крышка-заглушка, поз. 12
+        _ring_part("hub_oring", "07000-52090", 0.186, 0.19, xc, xc + 0.003, M["rubber"], RUBBER)   # уплотнение в расточке, поз. 13
+        _ring_part("hub_oring", "07000-55375", 0.09, 0.1, xc + 0.024, xc + 0.026, M["rubber"], RUBBER)   # уплотнение крышки, поз. 17
+        _ring_part("hub_oring", "07002-52434", 0.09, 0.1, xc + 0.02, xc + 0.024, M["rubber"], RUBBER)   # уплотнение крышки, поз. 19
     elif kind == "rear":
         xa, xbb = XCAR
         # вентиль наружного колеса: седло на ободе, трубка к водилу [М]
@@ -277,39 +312,39 @@ def build_wheel(coll, kind, M, R, TW):
         # 6_rear_wheel_bracket_marked: планка на торце водила у края обода)
         for a, y, z in _ring(40, 0.432):                                                                          # наружный радиус венца 0,453 [Ф]
             if abs(a - gap) < 1e-6: continue
-            objs.append(cyl(coll, "b", 0.025, xbb - xa, ((xa + xbb) / 2, y, z), Y, 'x', 8, 0.003))
-            _mark(cyl(coll, "b", 0.023, 0.004, (xbb + 0.002, y, z), Y, 'x', 12, 0.0), "wheel_final_washer", "581-22-14680", _cylm(0.023, 0.004) * 0.7)
+            objs.append(cyl(coll, "b", 0.025, xbb - xa, ((xa + xbb) / 2, y, z), Y, 'x', 24, 0.003))
+            _mark(cyl(coll, "b", 0.023, 0.004, (xbb + 0.002, y, z), Y, 'x', 32, 0.0), "wheel_final_washer", "581-22-14680", _cylm(0.023, 0.004) * 0.7)
             _mark(cyl(coll, "b", 0.021, 0.015, (xbb + 0.0115, y, z), Y, 'x', 6, 0.003, rot=(a, 0, 0)), "wheel_final_bolt", "01010-62465", _cylm(0.012, 0.065) + _cylm(0.021, 0.015, True))
         _mark(join(coll, "wheel_final_carrier", objs), "wheel_final_carrier", "561-22-72613", m)
         _fig("F3500-011005")
         cov = [(0.33, xbb - 0.01), (0.33, xbb + 0.002), (0.0, xbb + 0.004), (0.0, xbb - 0.01)]                  # крышка 561-22-72622
-        _solid(coll, "wheel_final_cover", "561-22-72622", cov, Y, 1, seg=56)
+        _solid(coll, "wheel_final_cover", "561-22-72622", cov, Y, 1, seg=96)
         btn = [(0.05, xbb + 0.004), (0.05, xbb + 0.012), (0.045, xbb + 0.022), (0.0, xbb + 0.024), (0.0, xbb + 0.004)]
-        _solid(coll, "wheel_final_button", "562-22-12630", btn, Y, 1, seg=24)
+        _solid(coll, "wheel_final_button", "562-22-12630", btn, Y, 1, seg=64)
         for a, y, z in _ring(14, 0.315):
-            _mark(cyl(coll, "b", 0.012, 0.0025, (xbb + 0.00325, y, z), Y, 'x', 10, 0.0), "wheel_final_cover_washer", "01643-31232", _cylm(0.012, 0.0025) * 0.7)
+            _mark(cyl(coll, "b", 0.012, 0.0025, (xbb + 0.00325, y, z), Y, 'x', 32, 0.0), "wheel_final_cover_washer", "01643-31232", _cylm(0.012, 0.0025) * 0.7)
             _mark(cyl(coll, "b", 0.0105, 0.008, (xbb + 0.0085, y, z), Y, 'x', 6, 0.002), "wheel_final_cover_bolt", "01010-61235", _cylm(0.006, 0.035) + _cylm(0.0105, 0.008, True))
         _mark(cyl(coll, "b", 0.027, 0.014, (xbb + 0.011, -0.07, -0.07), M["red"], 'x', 6, 0.003), "wheel_final_plug", "07044-13620", _cylm(0.027, 0.03, True))
         # кронштейн удлинителя вентиля 561-30-71621 (поз. 20) — планка на торце водила, выступает за его край к ободу;
         # два болта М12 01010-81245 с шайбами 01643-31232 (поз. 21, 22); в отверстии наружного конца — конец удлинителя
         _mark(box(coll, "b", (0.012, 0.17, 0.08), P(0.44, xbb + 0.006), Y, rot=(gap, 0, 0), bevel=0.003, seg=1), "wheel_valve_bracket", "561-30-71621", 0.012 * 0.17 * 0.08 * STEEL)
         for rq in (0.375, 0.415):
-            _mark(cyl(coll, "b", 0.012, 0.0025, P(rq, xbb + 0.01325), Y, 'x', 10, 0.0), "wheel_valve_bracket_washer", "01643-31232", _cylm(0.012, 0.0025) * 0.7)
+            _mark(cyl(coll, "b", 0.012, 0.0025, P(rq, xbb + 0.01325), Y, 'x', 32, 0.0), "wheel_valve_bracket_washer", "01643-31232", _cylm(0.012, 0.0025) * 0.7)
             _mark(cyl(coll, "b", 0.0105, 0.008, P(rq, xbb + 0.0185), Y, 'x', 6, 0.002), "wheel_valve_bracket_bolt", "01010-81245", _cylm(0.006, 0.045) + _cylm(0.0105, 0.008, True))
     else:
         # внутреннее колесо: вентиль 561-30-81611 у наружного края обода; удлинитель 561-30-81121 идёт вдоль ступицы между колёсами
         # и через просвет фланца наружного колеса к кронштейну у водила [М стр. 154, поз. 4]; центр наружного колеса — +0,892 м [Ч]
         XO = 0.892; xe = XO + XCAR[1] + 0.016                      # конец удлинителя проходит сквозь отверстие планки кронштейна на торце водила
         _valve(coll, M, gap, 0.25, 0.30, 0.50, "561-30-81611", "561-30-81440", "S0110-008002", cap_x=xe + 0.008)
-        _mark(tube(coll, "v", [P(0.50, 0.325), P(0.45, 0.39), P(0.45, 0.62), P(0.50, 0.68), P(0.50, xe)], 0.009, ZN), "wheel_valve_extension", "561-30-81121", _cylm(0.009, xe - 0.3) * 0.5)
+        _mark(tube(coll, "v", [P(0.50, 0.325), P(0.45, 0.39), P(0.45, 0.62), P(0.50, 0.68), P(0.50, xe)], 0.009, ZN, seg=32), "wheel_valve_extension", "561-30-81121", _cylm(0.009, xe - 0.3) * 0.5)
         for xq in (0.45, 0.57):                                    # два хомута с подкладками на ступице [К поз. 14–18]
-            _mark(cyl(coll, "v", 0.014, 0.022, P(0.45, xq), M["rubber"], 'x', 12, 0.002), "wheel_valve_cushion", "07095-30213", 0.01)
+            _mark(cyl(coll, "v", 0.014, 0.022, P(0.45, xq), M["rubber"], 'x', 32, 0.002), "wheel_valve_cushion", "07095-30213", 0.01)
             o1 = box(coll, "v", (0.018, 0.005, 0.066), P(0.4665, xq, 0.013), ZN, rot=(gap, 0, 0), bevel=0.001, seg=1)
             o2 = box(coll, "v", (0.018, 0.033, 0.022), P(0.4475, xq, 0.035), ZN, rot=(gap, 0, 0), bevel=0.001, seg=1)
             _mark(join(coll, "wheel_valve_clip", [o1, o2]), "wheel_valve_clip", "04434-51912", 0.06)
-            _mark(cyl(coll, "v", 0.013, 0.002, P(0.470, xq, 0.035), ZN, 'y', 10, 0.0, rot=(gap, 0, 0)), "wheel_valve_clip_flat_washer", "01640-21223", 0.005)
-            _mark(cyl(coll, "v", 0.011, 0.002, P(0.472, xq, 0.035), ZN, 'y', 10, 0.0, rot=(gap, 0, 0)), "wheel_valve_clip_washer", "01643-31232", 0.004)
+            _mark(cyl(coll, "v", 0.013, 0.002, P(0.470, xq, 0.035), ZN, 'y', 32, 0.0, rot=(gap, 0, 0)), "wheel_valve_clip_flat_washer", "01640-21223", 0.005)
+            _mark(cyl(coll, "v", 0.011, 0.002, P(0.472, xq, 0.035), ZN, 'y', 32, 0.0, rot=(gap, 0, 0)), "wheel_valve_clip_washer", "01643-31232", 0.004)
             _mark(cyl(coll, "v", 0.0105, 0.008, P(0.477, xq, 0.035), ZN, 'y', 6, 0.002, rot=(gap, 0, 0)), "wheel_valve_clip_bolt", "01010-81220", _cylm(0.006, 0.02) + _cylm(0.0105, 0.008, True))
         # ступица моста между колёсами и корпус тормоза (узлы F3500-011004/6 — сдаются отдельно)
-        revolve(coll, "wheel_back", [(RB, xb - 0.006), (0.43, xb - 0.006), (0.43, 0.39), (0.36, 0.39)], (0, 0, 0), ST, seg=48, smooth=40)
-        revolve(coll, "wheel_brake", [(RB - 0.02, -(XF + 0.02)), (0.5, -(XF - 0.05)), (0.5, xb - 0.01), (RB, xb - 0.01)], (0, 0, 0), ST, seg=48, smooth=40)
+        revolve(coll, "wheel_back", [(RB, xb - 0.006), (0.43, xb - 0.006), (0.43, 0.39), (0.36, 0.39)], (0, 0, 0), ST, seg=96, smooth=40)
+        revolve(coll, "wheel_brake", [(RB - 0.02, -(XF + 0.02)), (0.5, -(XF - 0.05)), (0.5, xb - 0.01), (RB, xb - 0.01)], (0, 0, 0), ST, seg=96, smooth=40)

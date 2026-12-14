@@ -98,7 +98,33 @@ static func _wvis(sx: float, inner: bool, front := false) -> Node3D:
 	if front and ResourceLoader.exists(GLB + "hd785_wheel_front.glb"): path = GLB + "hd785_wheel_front.glb"
 	var w: Node3D = GlbModel.load_merged(path) if ResourceLoader.exists(path) else ModelHD785.wheel(inner)
 	if sx < 0.0: w.rotation.y = PI
+	# Узел VehicleWheel3D в Godot отражён (базис с определителем −1: «вперёд» = вверх × вправо), поэтому сетка колеса
+	# отражается обратно по Z — иначе надписи на шине, номер и положение вентиля в игре зеркальны.
+	w.scale = Vector3(1, 1, -1)
+	_tire_dress(w)
 	return w
+
+## Шина на колесе: резина — шейдером с видимым состоянием протектора (своим у каждого колеса), на обеих боковинах —
+## индивидуальный серийный номер шины: мелкий, выдавленный в резине, читается вблизи (как на настоящей шине);
+## текст задаёт учёт шин WearSystem.show_on_wheels.
+const TIRE_SH := preload("res://shaders/tire.gdshader")
+static var _tire_mat: ShaderMaterial
+static func _tire_dress(w: Node3D) -> void:
+	var mi := w as MeshInstance3D
+	if mi == null or mi.mesh == null: return
+	if _tire_mat == null: _tire_mat = ShaderMaterial.new(); _tire_mat.shader = TIRE_SH
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i)
+		if m != null and str(m.resource_name).begins_with("rubber"): mi.set_surface_override_material(i, _tire_mat)
+	for sd in [1.0, -1.0]:
+		var lb := Label3D.new(); lb.name = "SerialOut" if sd > 0.0 else "SerialIn"
+		lb.text = ""; lb.font_size = 64; lb.pixel_size = 0.00036; lb.outline_size = 0      # высота знака ≈ 17 мм
+		lb.modulate = Color(0.085, 0.085, 0.09); lb.shaded = true; lb.double_sided = false   # тон резины, чуть светлее — рельеф клейма
+		lb.alpha_cut = Label3D.ALPHA_CUT_DISCARD; lb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# на «3 часах» боковины, верхом к протектору (как остальные надписи шины), читается снаружи
+		var turn := Basis(Vector3.RIGHT, PI / 2.0)
+		lb.transform = Transform3D(turn * Basis(Vector3.UP, sd * PI / 2.0), turn * Vector3(sd * (ModelHD785.TW / 2.0 + 0.004), 0.995, 0.0))
+		mi.add_child(lb)
 
 var trips_done := 0      # рейсов с начала игры (для PLM в отчёте VHMS)
 func _process(_dt: float) -> void:

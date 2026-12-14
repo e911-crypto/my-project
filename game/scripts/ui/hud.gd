@@ -33,7 +33,7 @@ func _ready() -> void:
 	l_money = _lbl(top, Color(0.37, 0.83, 0.55)); l_weather = _lbl(top, Color.WHITE); l_prod = _lbl(top, Color(0.85, 0.85, 0.85))
 	# вкладки внизу
 	var bar := HBoxContainer.new(); bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); bar.position = Vector2(10, -48); bar.anchor_top = 1.0; bar.anchor_bottom = 1.0; bar.offset_top = -48; root.add_child(bar)
-	for t in [["disp", "🚛 Диспетчерская"], ["prod", "⛏ Производство"], ["fin", "₸ Финансы"], ["shifts", "👷 Смены"], ["comp", "🔩 Агрегаты"], ["dev", "📈 Развитие"], ["tb", "🦺 ТБ"], ["sched", "📅 График ТО"], ["store", "📦 Склад и ТО"], ["down", "⚠ Простои"], ["docs", "📄 Документы"], ["log", "📋 Журнал"]]:
+	for t in [["disp", "🚛 Диспетчерская"], ["prod", "⛏ Производство"], ["fin", "₸ Финансы"], ["shifts", "👷 Смены"], ["comp", "🔩 Агрегаты"], ["tires", "🛞 Шины"], ["dev", "📈 Развитие"], ["tb", "🦺 ТБ"], ["sched", "📅 График ТО"], ["store", "📦 Склад и ТО"], ["down", "⚠ Простои"], ["docs", "📄 Документы"], ["log", "📋 Журнал"]]:
 		var b := Button.new(); b.text = t[1]; b.focus_mode = Control.FOCUS_NONE; b.pressed.connect(_open.bind(t[0])); bar.add_child(b)
 	panel = PanelContainer.new(); panel.add_theme_stylebox_override("panel", _sb(Color(0.07, 0.09, 0.12, 0.93)))
 	panel.anchor_top = 1.0; panel.anchor_bottom = 1.0; panel.offset_top = -470; panel.offset_bottom = -56; panel.offset_left = 10; panel.offset_right = 760; panel.visible = false; root.add_child(panel)
@@ -244,6 +244,8 @@ func _render() -> void:
 			t = w.development.render() if w.get("development") else ""
 		"comp":
 			t = w.components.render() if w.get("components") else ""
+		"tires":
+			t = w.wear.render_tires() if w.get("wear") else ""
 		"docview": return
 		"store":
 			var ms: MaintenanceService = w.maintenance

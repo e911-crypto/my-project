@@ -1,11 +1,14 @@
 extends Node3D
 ## СТЕНД ВИДА HD785-7: самосвал на ровной площадке, снимки с тех же точек, что фото заказчика от 14.12.2026
 ## (docs/reference/hd785_site), и крупные планы узлов. Запуск:
-##   godot --path game res://tests/hd785_view.tscn -- --out=<папка> [--only=<часть имени>] [--nodirt] [--dirt=0.3]
+##   godot --path game res://tests/hd785_view.tscn -- --out=<папка> [--only=<часть имени>] [--nodirt] [--dirt=0.3] [--wear=0.7]
 
 var out_dir := "/tmp/claude-0/hd785_view"
 var only := ""
 var dirt := -1.0            # −1: как в игре (Effects.DIRT_K), 0: без слоя пыли
+var wear := -1.0            # ≥ 0: износ протектора всех шин (0 — новая, 1 — стёрта до основания)
+var chunk := 0.0            # выкрашивание грунтозацепов 0..1
+var sep := 0.0              # расслоение: ширина сорванного участка, рад
 var cam: Camera3D
 var terrain := Flat.new()
 var roads = null
@@ -26,6 +29,10 @@ const VIEWS := [
 	["5_wheel_front_left", Vector3(2.2, 1.35, 2.85), Vector3(8.5, 1.5, 3.2), 28.0],
 	["6_wheel_rear_left", Vector3(2.3, 1.35, -2.1), Vector3(8.5, 1.5, -2.4), 28.0],
 	["7_wheel_rear_right", Vector3(-2.3, 1.35, -2.1), Vector3(-8.5, 1.5, -2.4), 28.0],
+	["t1_tire_side", Vector3(2.6, 1.3, 2.85), Vector3(8.5, 1.2, 2.85), 20.0],
+	["t2_tire_tread", Vector3(2.2, 1.5, 4.3), Vector3(4.6, 2.0, 8.6), 22.0],
+	["t3_serial", Vector3(2.58, 1.345, 3.845), Vector3(4.4, 1.345, 3.845), 14.0],
+	["t4_brand", Vector3(2.58, 2.34, 2.85), Vector3(4.6, 2.5, 2.85), 16.0],
 	["8_front_left34", Vector3(0, 2.6, 1.0), Vector3(11.0, 3.2, 15.0), 40.0],
 	["9_rear_right34", Vector3(0, 2.6, -1.0), Vector3(-11.0, 3.2, -15.0), 40.0],
 ]
@@ -36,11 +43,16 @@ func _ready() -> void:
 		if a.begins_with("--only="): only = a.trim_prefix("--only=")
 		if a == "--nodirt": dirt = 0.0
 		if a.begins_with("--dirt="): dirt = float(a.trim_prefix("--dirt="))
+		if a.begins_with("--wear="): wear = float(a.trim_prefix("--wear="))
+		if a.begins_with("--chunk="): chunk = float(a.trim_prefix("--chunk="))
+		if a.begins_with("--sep="): sep = float(a.trim_prefix("--sep="))
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	G.world = self
 	_stage()
 	var t := HaulTruck.create(Fleet.spec(Fleet.LIST[0])); add_child(t); vehicles.append(t)
 	t.place(Vector3.ZERO, 0.0)
+	if wear >= 0.0:
+		for wh in t.wheels: wh.wheel_radius = ModelHD785.R - 0.0667 * wear      # изношенная шина меньше по радиусу — машина садится ниже
 	await get_tree().create_timer(3.0, false, true).timeout      # осадка на подвеске
 	t.freeze = true
 	t.set_process(false)                                          # на стенде — без водителя (фигура до посадки стоит под машиной)
@@ -49,6 +61,22 @@ func _ready() -> void:
 		Effects.apply_dirt(t, "haul")
 		if dirt > 0.0:
 			for mi: MeshInstance3D in t.find_children("*", "MeshInstance3D", true, false): mi.set_instance_shader_parameter("dirt_k", dirt)
+	for i in t.wheels.size():                                     # на стенде учёта шин нет: образцы серийных номеров и заданный износ
+		var vis: Node = t.wheels[i].get_child(0)
+		if wear >= 0.0 and vis is GeometryInstance3D:
+			vis.set_instance_shader_parameter("wear", wear); vis.set_instance_shader_parameter("seed", float(i) * 1.37)
+			vis.set_instance_shader_parameter("chunk", chunk)
+			vis.set_instance_shader_parameter("sep_width", sep); vis.set_instance_shader_parameter("sep_angle", -1.0)
+			t.wheels[i].wheel_radius = ModelHD785.R - 0.0667 * wear
+		for nm in ["SerialOut", "SerialIn"]:
+			var lb := vis.get_node_or_null(nm) as Label3D
+			if lb != null: lb.text = "YK2650-%05d" % (i + 1)
+	if OS.get_cmdline_user_args().has("--dbg"):
+		var m0: MeshInstance3D = t.wheels[0].get_child(0)
+		for si in m0.mesh.get_surface_count():
+			var mm := m0.mesh.surface_get_material(si)
+			print("поверхность ", si, " материал «", mm.resource_name if mm else "нет", "» замена: ", m0.get_surface_override_material(si), " вершин ", m0.mesh.surface_get_array_len(si))
+		print("wear = ", m0.get_instance_shader_parameter("wear"), " масштаб узла ", m0.scale, " det колеса ", t.wheels[0].global_transform.basis.determinant())
 	var o := t.global_position
 	for v in VIEWS:
 		if only != "" and str(v[0]).find(only) < 0: continue
