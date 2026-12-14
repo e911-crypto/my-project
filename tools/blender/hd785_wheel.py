@@ -227,6 +227,197 @@ def _hub_flange(coll, M, x0, x1, a_notch):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return mlib._finish(mlib._mesh_obj("wheel_hub_flange", bm), coll, M["yellow"], 0, smooth_angle=40), area * abs(x1 - x0)
 
+# ---------- зубчатая передача бортового редуктора (зацепление проверяется в _gear_check) ----------
+M_GEAR = 0.0092            # модуль, м: из коронной шестерни 96 зубьев и радиуса венца 0,4416 м
+N_SUN, N_PL, N_RING = 18, 39, 96   # сателлиты 39 — условие зацепления 96 = 18 + 2·39 (в мануале 37 — расхождение, см. коммит)
+RP_SUN = N_SUN * M_GEAR / 2        # 0,0828
+RP_PL = N_PL * M_GEAR / 2          # 0,1794
+RP_RING = N_RING * M_GEAR / 2      # 0,4416
+D_PL = RP_SUN + RP_PL              # радиус расположения осей сателлитов, 0,2622
+
+def _gear_profile(N, rp, m, internal=False, K=8, phase=0.0):
+    """Венец с N зубьями: трапецеидальный профиль с округлением, точки (радиус, угол) по возрастанию угла.
+    Наружный зуб: основание на rp − 1,25m, вершина на rp + m. Внутренний (коронная): основание на rp + 1,25m, вершина на rp − m.
+    phase — угол центра первого зуба: задаёт фазу зацепления (см. _rear_drive)."""
+    rb, rt = (rp + 1.25 * m, rp - m) if internal else (rp - 1.25 * m, rp + m)
+    p = 2 * math.pi / N; hb, ht = 0.27 * p, 0.17 * p
+    pts = []
+    for k in range(N):
+        c = k * p + phase
+        for i in range(K):
+            s_ = i / K; pts.append((rb + (rt - rb) * s_, c - hb + (hb - ht) * s_))
+        for i in range(4):
+            s_ = i / 4; pts.append((rt, c - ht + 2 * ht * s_))
+        for i in range(K):
+            s_ = i / K; pts.append((rt + (rb - rt) * s_, c + ht + (hb - ht) * s_))
+        for i in range(4):
+            s_ = i / 4; pts.append((rb, c + hb + (p - 2 * hb) * s_))
+    # углы не приводятся по модулю 2π: _zipper требует монотонной развёртки, иначе крышка коронной
+    # превращается в веер треугольников через центр (найдено замером 14.12.2026)
+    return pts
+
+def _circle(r, n=96):
+    return [(r, 2 * math.pi * i / n) for i in range(n)]
+
+def _loop_area(loop):
+    xy = [(r * math.cos(a), r * math.sin(a)) for r, a in loop]
+    return abs(sum(xy[i][0] * xy[(i + 1) % len(xy)][1] - xy[(i + 1) % len(xy)][0] * xy[i][1] for i in range(len(xy)))) / 2
+
+def _tri(bm, a, b, c):
+    try: bm.faces.new((a, b, c))
+    except ValueError: pass
+
+def _zipper(bm, A, ta, B, tb):
+    """Кольцо между двумя замкнутыми контурами: треугольники по возрастанию угла (ta, tb — развёрнутые углы, длина n+1)."""
+    na, nb = len(A), len(B); i = j = 0
+    while i < na or j < nb:
+        an = ta[i + 1] if i < na else float("inf")
+        bn = tb[j + 1] if j < nb else float("inf")
+        if an <= bn: _tri(bm, A[i % na], A[(i + 1) % na], B[j % nb]); i += 1
+        else: _tri(bm, B[j % nb], B[(j + 1) % nb], A[i % na]); j += 1
+
+def _unwrap(loop):
+    out = [loop[0][1]]
+    for _, a in loop[1:]:
+        while a < out[-1]: a += 2 * math.pi
+        out.append(a)
+    out.append(out[0] + 2 * math.pi)
+    return out
+
+def _ring_prism(coll, M, tag, pn, outer, inner, x0, x1, cy=0.0, cz=0.0, mat=None, fig=None):
+    """Призма с кольцевым сечением вдоль оси X: outer — внешний контур, inner — внутренний, (радиус, угол),
+    центр в (cy, cz). Возвращает объект с массой (объём × плотность стали, вычитается внутренняя полость)."""
+    bm = bmesh.new(); V = {}
+    def vtx(r, a, x): return bm.verts.new(Vector((x, cy - r * math.sin(a), cz + r * math.cos(a))))
+    for nm, loop in (("o", outer), ("i", inner)):
+        for xx in (x0, x1): V[(nm, xx)] = [vtx(r, a, xx) for r, a in loop]
+        n = len(loop)
+        for k in range(n):
+            A0, A1 = V[(nm, x0)][k], V[(nm, x0)][(k + 1) % n]
+            B0, B1 = V[(nm, x1)][k], V[(nm, x1)][(k + 1) % n]
+            _tri(bm, A0, A1, B1); _tri(bm, A0, B1, B0)
+    for xx in (x0, x1):
+        _zipper(bm, V[("o", xx)], _unwrap(outer), V[("i", xx)], _unwrap(inner))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # ориентация: у замкнутой сетки знак объёма положителен, если нормали смотрят наружу; иначе грани переворачиваются
+    vol = sum(f.calc_area() * f.normal.dot(f.calc_center_median()) for f in bm.faces)
+    if vol < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    obj = mlib._finish(mlib._mesh_obj(tag, bm), coll, mat or M["steel"], 0, smooth_angle=30)
+    m = (_loop_area(outer) - _loop_area(inner)) * (x1 - x0) * STEEL
+    return _mark(obj, tag, pn, m)
+
+def _roller_bearing(coll, M, tag, pn, rc, x0, x1, n=20, rr=0.0025, cy=0.0, cz=0.0):
+    """Игольчатый подшипник: ролики по окружности радиуса rc — один объект каталожной позиции."""
+    parts = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        parts.append(cyl(coll, "roller", rr, (x1 - x0) * 0.9, ((x0 + x1) / 2, cy - rc * math.sin(a), cz + rc * math.cos(a)), M["steel"], 'x', 24, 0.0002))
+    m = n * math.pi * rr * rr * (x1 - x0) * 0.9 * STEEL
+    return _mark(join(coll, tag, parts), tag, pn, m)
+
+def _gear_check():
+    """Зацепление по геометрии: коронная = солнечная + 2·сателлит (радиусы), радиальный зазор = 0,25·m (стандарт).
+    Если не сходится — сборка останавливается, а не выводится модель с непрогрызаемыми шестернями."""
+    ring_pitch_from_planets = RP_SUN + 2 * RP_PL
+    assert abs(ring_pitch_from_planets - RP_RING) < 1e-9, "зацепление: коронная %d не равна солнечной %d + 2·сателлит %d" % (N_RING, N_SUN, N_PL)
+    tip_sun, root_pl = RP_SUN + M_GEAR, RP_PL - 1.25 * M_GEAR
+    clearance = (D_PL - (tip_sun + root_pl))
+    assert abs(clearance - 0.25 * M_GEAR) < 1e-9, "зазор солнечная–сателлит должен быть 0,25·m = %.4f м, а не %.4f м" % (0.25 * M_GEAR, clearance)
+    planet_tip_ring = D_PL + RP_PL + M_GEAR
+    assert planet_tip_ring <= RP_RING + 1.25 * M_GEAR, "вершина сателлита задевает коронную"
+    print("ЗАЦЕПЛЕНИЕ OK: коронная %d = %d + 2·%d; зазор солнечная–сателлит %.2f мм" % (N_RING, N_SUN, N_PL, clearance * 1000))
+
+def _rear_drive(coll, M, xa, gap):
+    """Бортовой редуктор заднего колеса (зона зацепления у водила, x от xa−0,10 до xa−0,05):
+    солнечная 18 (561-22-72420), три сателлита 39 (561-22-72531) на осях (561-22-72511) с игольчатыми подшипниками
+    (561-22-72520) и стопорными кольцами (04071-00180) и шариками фиксации (04260-01905), коронная 96 (561-22-72542).
+    Зубья — трапецеидальный профиль с округлением, сегментов на зуб 24: зацепление по геометрии, см. _gear_check."""
+    _gear_check()
+    ST = M["steel"]
+    GX0, GX1 = xa - 0.10, xa - 0.05
+    _fig("F3500-011005")
+    _ring_prism(coll, M, "rear_sun", "561-22-72420", _gear_profile(N_SUN, RP_SUN, M_GEAR), _circle(0.03, 64), GX0, GX1, mat=ST)
+    _fig("F3500-011004")
+    # фаза зацепления: в направлении осей сателлитов (углы 0°, 120°, 240° = 32 шага коронной) впадина коронной,
+    # зуб сателлита; без этого зубья сателлитов входят в зубья коронной (замер глубины: до 59 мм)
+    _ring_prism(coll, M, "rear_ring", "561-22-72542", _circle(0.47, 192), _gear_profile(N_RING, RP_RING, M_GEAR, internal=True, phase=math.pi / N_RING), GX0, GX1, mat=ST)
+    for phi in (0.0, 2 * math.pi / 3, 4 * math.pi / 3):
+        cy, cz = -D_PL * math.sin(phi), D_PL * math.cos(phi)
+        _ring_prism(coll, M, "rear_planet", "561-22-72531", _gear_profile(N_PL, RP_PL, M_GEAR, phase=phi), _circle(0.0175, 64), GX0, GX1, cy, cz, mat=ST)
+        _roller_bearing(coll, M, "rear_needle", "561-22-72520", 0.015, GX0, GX1, cy=cy, cz=cz)
+        pin = cyl(coll, "rear_pin", 0.012, xa - GX0, ((GX0 + xa) / 2, cy, cz), ST, 'x', 64, 0.0005)
+        _mark(pin, "rear_pin", "561-22-72511", _cylm(0.012, xa - GX0))
+        _ring_prism(coll, M, "rear_snap", "04071-00180", _circle(0.016, 48), _circle(0.012, 48), GX0 - 0.003, GX0, cy, cz, mat=ST)
+        ball = sphere(coll, "rear_ball", 0.004, (xa - 0.006, cy * (1 + 0.02 / D_PL), cz * (1 + 0.02 / D_PL)), ST, seg=24)
+        _mark(ball, "rear_ball", "04260-01905", _cylm(0.004, 0.008) * 0.5)
+
+def _rv_ring(coll, M, tag, pn, fig, r0, r1, x0, x1, rho=None, mat=None):
+    """Кольцо/диск вдоль оси X: каталожная позиция fig/pn."""
+    _fig(fig)
+    return _solid(coll, tag, pn, [(r0, x0), (r1, x0), (r1, x1), (r0, x1)], mat or M["steel"], 1, seg=96, smooth=40, rho=rho or STEEL)
+
+def _rv_bearing(coll, M, pn, fig, r0, r1, x0, x1, n=24, tr=0.008):
+    """Подшипник с обоймами и роликами — один объект каталожной позиции."""
+    _fig(fig)
+    rr = (r1 - r0 - 2 * tr) / 2; rm = r0 + tr + rr; L = (x1 - x0) * 0.72
+    parts = [_solid(coll, "brg_race", pn, [(r1 - tr, x0), (r1, x0), (r1, x1), (r1 - tr, x1)], M["steel"], 1, seg=96),
+             _solid(coll, "brg_race", pn, [(r0, x0), (r0 + tr, x0), (r0 + tr, x1), (r0, x1)], M["steel"], 1, seg=96)]
+    for a, y, z in _ring(n, rm):
+        parts.append(cyl(coll, "roller", rr, L, ((x0 + x1) / 2, y, z), M["steel"], 'x', 32, 0.0003))
+    m = math.pi * (r1 * r1 - r0 * r0) * (x1 - x0) * STEEL * 0.5
+    return _mark(join(coll, "bearing", parts), "bearing", pn, m)
+
+def _rear_drive_rest(coll, M, xa, xbb):
+    """Остальные позиции бортового редуктора (схема F3500-011004/5): внутренняя ступица, подшипники, держатели, крепёж,
+    уплотнения, вал, стопорные и регулировочные кольца, крышка с торца моста, трубка смазки.
+    Расположение — по схеме каталога (ориентировочно), размеры — оценка. Зазоры между деталями заданы явно."""
+    ST, Y, BK = M["steel"], M["yellow"], M["black"]
+    # --- F3500-011004 ---
+    _rv_ring(coll, M, "hub_inner", "561-22-72314", "F3500-011004", 0.30, 0.455, -0.01, 0.02)               # ступица внутренняя, поз. 7
+    _rv_bearing(coll, M, "561-22-72961", "F3500-011004", 0.26, 0.30, -0.06, -0.04)                          # подшипник наружный, поз. 4
+    _rv_bearing(coll, M, "561-22-62990", "F3500-011004", 0.20, 0.26, -0.04, -0.02)                          # подшипник внутренний, поз. 5
+    for a, y, z in _ring(8, 0.43):                                                                          # 8 держателей, поз. 8
+        _fig("F3500-011004")
+        _mark(box(coll, "holder", (0.025, 0.03, 0.02), (0.0325, -0.43 * math.sin(a), 0.43 * math.cos(a)), ST, rot=(a, 0, 0), bevel=0.003, seg=2),
+              "holder", "285-22-12341", 0.025 * 0.03 * 0.02 * STEEL * 0.8)
+    for a, y, z in _ring(16, 0.38):                                                                         # 16 болтов со шайбами, поз. 9–10
+        _fig("F3500-011004")
+        _mark(cyl(coll, "w", 0.0115, 0.002, (-0.026, y, z), ST, 'x', 32, 0.0005), "washer", "01643-31232", _cylm(0.0115, 0.002) * 0.7)
+        _mark(cyl(coll, "b", 0.008, 0.015, (-0.0175, y, z), ST, 'x', 6, 0.002, rot=(a, 0, 0)), "bolt", "01010-61225", _cylm(0.008, 0.015, True))
+    _fig("F3500-011004")
+    _mark(cyl(coll, "p", 0.012, 0.02, (0.0, 0.0, 0.51), ST, 'z', 32, 0.0005), "plug", "07044-12412", _cylm(0.012, 0.02))        # пробка, поз. 16 (наружу от обечайки)
+    _rv_ring(coll, M, "oring", "07002-52434", "F3500-011004", 0.46, 0.47, 0.142, 0.144, rho=RUBBER, mat=M["rubber"])   # поз. 17
+    _rv_ring(coll, M, "oring", "07000-52025", "F3500-011004", 0.46, 0.47, 0.144, 0.146, rho=RUBBER, mat=M["rubber"])   # поз. 20
+    _rv_ring(coll, M, "oring", "562-22-19920", "F3500-011004", 0.46, 0.47, 0.146, 0.148, rho=RUBBER, mat=M["rubber"])  # поз. 21
+    # --- F3500-011005 ---
+    _fig("F3500-011005")
+    _mark(cyl(coll, "shaft", 0.03, 0.35, (-0.055, 0.0, 0.0), ST, 'x', 96, 0.0005), "shaft", "561-22-72410", _cylm(0.03, 0.35))  # вал, поз. 16
+    _rv_ring(coll, M, "retainer", "561-22-72143", "F3500-011005", 0.03, 0.11, -0.23, -0.22)                # поз. 1
+    _rv_ring(coll, M, "oring", "07000-55320", "F3500-011005", 0.11, 0.114, -0.2285, -0.2265, rho=RUBBER, mat=M["rubber"])   # поз. 2
+    x = -0.22
+    for thk, nm, cnt in ((1.0, "1.0", 3), (0.3, "0.3", 3), (0.2, "0.2", 2), (0.05, "0.05", 1)):            # регулировочные шайбы, поз. 3 (9 шт.)
+        for _ in range(cnt):
+            _rv_ring(coll, M, "shim", "(без номера) Shim,T=%smm" % nm, "F3500-011005", 0.03, 0.075, x, x + thk / 1000.0)
+            x += thk / 1000.0
+    _rv_ring(coll, M, "retainer", "561-22-72210", "F3500-011005", 0.03, 0.10, x, x + 0.01)                  # поз. 4
+    _rv_ring(coll, M, "oring", "41E-14-11110", "F3500-011005", 0.10, 0.104, x + 0.0, x + 0.002, rho=RUBBER, mat=M["rubber"])  # поз. 11
+    xb2 = x + 0.01
+    for a, y, z in _ring(16, 0.088):                                                                        # 16 болтов, поз. 5
+        _fig("F3500-011005")
+        _mark(cyl(coll, "b", 0.008, 0.01, (xb2 + 0.005, y, z), ST, 'x', 6, 0.002, rot=(a, 0, 0)), "bolt", "01010-62090", _cylm(0.008, 0.01, True))
+    _rv_ring(coll, M, "spacer", "568-22-12442", "F3500-011005", 0.03, 0.055, xb2, xb2 + 0.01)              # поз. 6
+    _rv_ring(coll, M, "ring", "561-22-62810", "F3500-011005", 0.33, 0.37, 0.025, 0.03)                     # поз. 8
+    _rv_ring(coll, M, "cover", "561-22-72891", "F3500-011005", 0.0, 0.46, -0.52, -0.50)                    # поз. 23, с торца моста
+    for a, y, z in _ring(4, 0.40):                                                                          # 4 болта со шайбами, поз. 24–25
+        _fig("F3500-011005")
+        _mark(cyl(coll, "w", 0.0125, 0.002, (-0.521, y, z), ST, 'x', 32, 0.0005), "washer", "01643-31645", _cylm(0.0125, 0.002) * 0.7)
+        _mark(cyl(coll, "b", 0.0105, 0.018, (-0.531, y, z), ST, 'x', 6, 0.002), "bolt", "01010-61650", _cylm(0.0105, 0.018, True))
+    _fig("F3500-011005")
+    _rv_ring(coll, M, "oring", "561-22-78290", "F3500-011005", 0.44, 0.46, -0.50, -0.498, rho=RUBBER, mat=M["rubber"])   # поз. 19
+    _rv_ring(coll, M, "oring", "07000-55405", "F3500-011005", 0.36, 0.364, -0.4595, -0.4575, rho=RUBBER, mat=M["rubber"])  # поз. 18
+    _mark(tube(coll, "tube", [(-0.45, 0.0, 0.35), (-0.25, 0.0, 0.35)], 0.008, ST, seg=32), "tube", "561-22-73212", _cylm(0.008, 0.2) * 0.5)   # трубка смазки, поз. 17
+    _ring_prism(coll, M, "oring", "07002-53634", _circle(0.029, 48), _circle(0.027, 48), xbb + 0.014, xbb + 0.0142, -0.07, -0.07, mat=M["rubber"])  # поз. 15
+
 def build_wheel(coll, kind, M, R, TW):
     """kind: front — переднее; rear — заднее наружное; inner — заднее внутреннее.
     Сдвоенные задние колёса [М стр. 154]: обод один и тот же (561-30-91104 ×4); у внутреннего колеса фланец смещён к наружной
@@ -301,34 +492,36 @@ def build_wheel(coll, kind, M, R, TW):
     elif kind == "rear":
         xa, xbb = XCAR
         # вентиль наружного колеса: седло на ободе, трубка к водилу [М]
-        _valve(coll, M, gap2, 0.05, xbb - 0.02, 0.50, "561-84-89110", "565-30-11191", "S0110-008002")
+        _valve(coll, M, gap2, 0.05, xbb - 0.02, 0.52, "561-84-89110", "565-30-11191", "S0110-008002")
         _fig("F3500-011004")
         # бортовой редуктор: ступица 561-22-72715 проходит сквозь фланец обода, водило 561-22-72613 на 39 болтах М24 [К]
-        hub = [(0.43, -0.50), (0.43, xa), (0.36, xa), (0.36, -0.50)]               # ступица идёт внутрь до зоны внутреннего колеса
+        hub = [(0.50, -0.50), (0.50, xa), (0.47, xa), (0.47, -0.50)]               # ступица: полая, расточка 0,47 м под коронную шестерню
         _solid(coll, "wheel_final_hub", "561-22-72715", hub, Y, 1)
-        car = [(0.425, xa), (0.425, xbb), (0.40, xbb), (0.395, xbb - 0.01), (0.335, xbb - 0.01), (0.335, xa)]
+        _rear_drive(coll, M, xa, gap)                                              # шестерни, оси, подшипники, стопорные кольца, шарики
+        _rear_drive_rest(coll, M, xa, xbb)                                         # ступица, подшипники, держатели, крепёж, уплотнения, вал, крышка
+        _fig("F3500-011004")                                                       # водило и болты — по рисунку 011004 (вспомогательные вызовы сменили рисунок)
+        car = [(0.49, xa), (0.49, xbb), (0.24, xbb), (0.24, xa)]                  # водило: пластина с осями сателлитов (r 0,24…0,49)
         objs = [_solid(coll, "wheel_final_carrier", "x", car, Y, 1)]; m = objs[0]["mass"]
         # венец: 40 мест с шагом 9°, 39 болтов; на 40-м месте — кронштейн удлинителя вентиля (замечание заказчика по фото
         # 6_rear_wheel_bracket_marked: планка на торце водила у края обода)
-        for a, y, z in _ring(40, 0.432):                                                                          # наружный радиус венца 0,453 [Ф]
+        for a, y, z in _ring(40, 0.48):                                                                          # 39 болтов по окружности r 0,48 — на наружной грани водила
             if abs(a - gap) < 1e-6: continue
-            objs.append(cyl(coll, "b", 0.025, xbb - xa, ((xa + xbb) / 2, y, z), Y, 'x', 24, 0.003))
             _mark(cyl(coll, "b", 0.023, 0.004, (xbb + 0.002, y, z), Y, 'x', 32, 0.0), "wheel_final_washer", "581-22-14680", _cylm(0.023, 0.004) * 0.7)
             _mark(cyl(coll, "b", 0.021, 0.015, (xbb + 0.0115, y, z), Y, 'x', 6, 0.003, rot=(a, 0, 0)), "wheel_final_bolt", "01010-62465", _cylm(0.012, 0.065) + _cylm(0.021, 0.015, True))
         _mark(join(coll, "wheel_final_carrier", objs), "wheel_final_carrier", "561-22-72613", m)
         _fig("F3500-011005")
-        cov = [(0.33, xbb - 0.01), (0.33, xbb + 0.002), (0.0, xbb + 0.004), (0.0, xbb - 0.01)]                  # крышка 561-22-72622
+        cov = [(0.33, xbb), (0.33, xbb + 0.014), (0.0, xbb + 0.014), (0.0, xbb)]                                # крышка 561-22-72622: диск на наружной грани
         _solid(coll, "wheel_final_cover", "561-22-72622", cov, Y, 1, seg=96)
-        btn = [(0.05, xbb + 0.004), (0.05, xbb + 0.012), (0.045, xbb + 0.022), (0.0, xbb + 0.024), (0.0, xbb + 0.004)]
+        btn = [(0.05, xbb + 0.014), (0.05, xbb + 0.024), (0.045, xbb + 0.03), (0.0, xbb + 0.03), (0.0, xbb + 0.014)]
         _solid(coll, "wheel_final_button", "562-22-12630", btn, Y, 1, seg=64)
         for a, y, z in _ring(14, 0.315):
-            _mark(cyl(coll, "b", 0.012, 0.0025, (xbb + 0.00325, y, z), Y, 'x', 32, 0.0), "wheel_final_cover_washer", "01643-31232", _cylm(0.012, 0.0025) * 0.7)
-            _mark(cyl(coll, "b", 0.0105, 0.008, (xbb + 0.0085, y, z), Y, 'x', 6, 0.002), "wheel_final_cover_bolt", "01010-61235", _cylm(0.006, 0.035) + _cylm(0.0105, 0.008, True))
-        _mark(cyl(coll, "b", 0.027, 0.014, (xbb + 0.011, -0.07, -0.07), M["red"], 'x', 6, 0.003), "wheel_final_plug", "07044-13620", _cylm(0.027, 0.03, True))
+            _mark(cyl(coll, "b", 0.012, 0.002, (xbb + 0.015, y, z), Y, 'x', 32, 0.0), "wheel_final_cover_washer", "01643-31232", _cylm(0.012, 0.002) * 0.7)
+            _mark(cyl(coll, "b", 0.0105, 0.010, (xbb + 0.021, y, z), Y, 'x', 6, 0.002), "wheel_final_cover_bolt", "01010-61235", _cylm(0.006, 0.035) + _cylm(0.0105, 0.010, True))
+        _mark(cyl(coll, "b", 0.027, 0.014, (xbb + 0.021, -0.07, -0.07), M["red"], 'x', 6, 0.003), "wheel_final_plug", "07044-13620", _cylm(0.027, 0.03, True))
         # кронштейн удлинителя вентиля 561-30-71621 (поз. 20) — планка на торце водила, выступает за его край к ободу;
         # два болта М12 01010-81245 с шайбами 01643-31232 (поз. 21, 22); в отверстии наружного конца — конец удлинителя
         _mark(box(coll, "b", (0.012, 0.17, 0.08), P(0.44, xbb + 0.006), Y, rot=(gap, 0, 0), bevel=0.003, seg=1), "wheel_valve_bracket", "561-30-71621", 0.012 * 0.17 * 0.08 * STEEL)
-        for rq in (0.375, 0.415):
+        for rq in (0.425, 0.465):
             _mark(cyl(coll, "b", 0.012, 0.0025, P(rq, xbb + 0.01325), Y, 'x', 32, 0.0), "wheel_valve_bracket_washer", "01643-31232", _cylm(0.012, 0.0025) * 0.7)
             _mark(cyl(coll, "b", 0.0105, 0.008, P(rq, xbb + 0.0185), Y, 'x', 6, 0.002), "wheel_valve_bracket_bolt", "01010-81245", _cylm(0.006, 0.045) + _cylm(0.0105, 0.008, True))
     else:
