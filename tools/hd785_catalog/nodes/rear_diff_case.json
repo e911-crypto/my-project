@@ -1,0 +1,9 @@
+{
+  "name": "Картер дифференциала заднего моста (F3500-011001 «Rear Axle (Differential) (1/3)»)",
+  "figs": ["F3500-011001"],
+  "extern": [],
+  "models": [
+    {"parts": "game/assets/models/hd785/rear_axle_diff_case.glb.parts.json", "count": 1}
+  ],
+  "skip": {}
+}
