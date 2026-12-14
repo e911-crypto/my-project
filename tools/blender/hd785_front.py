@@ -106,6 +106,9 @@ def build_front(coll, M):
     ly, lz = COVER_Y[1] - COVER_Y[0], COVER_Z[1] - COVER_Z[0]
     t_cov = COVER_T - 0.001                                          # крышка тоньше на 1 мм: прокладка — между крышкой и картером
     cover = box(coll, "cover_gear_case", (t_cov, ly, lz), ((X_COVER0 + X_BLOCK_FRONT - 0.001) / 2, sum(COVER_Y) / 2, 0.0), ST, bevel=0.003)
+    # отверстия под шейки распредвалов (ось X): глобальные координаты оси ряда y 0,2544, z ±0,3594 (hd785_camshaft.py)
+    for sgn_c in (1, -1):
+        cut(cover, cyl(coll, "cam_bore_cover", 0.0255, 0.10, (X_COVER0 - 0.03, 0.2544, sgn_c * 0.3594), ST, 'x', 24, 0.0))
     HW._mark(cover, "cover_gear_case", "6219-21-3210", _box_m(t_cov, ly, lz))
     # прокладка крышки: рамка 1 мм между крышкой и картером (касается картера)
     _frame(coll, "gasket_cover", "6215-21-3811", X_BLOCK_FRONT - 0.001, X_BLOCK_FRONT, COVER_Y[0], COVER_Y[1], COVER_Z[0], COVER_Z[1], RHO_RB, RB)

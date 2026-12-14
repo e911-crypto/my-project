@@ -25,11 +25,13 @@ from mathutils import Matrix  # noqa: E402
 
 FIG = "A2410-001001"
 STEEL_RHO = 7850.0
-Y_CAM = HB.L_DECK + 0.26          # ось распредвала над палубой ряда, ОЦЕНКА
+Y_CAM = 0.40                     # ось распредвала в системе ряда: высота втулок блока (hd785_block.py, 0,40 м)
+Z_CAM = HB.BANK_W / 2 + 0.034    # ось снаружи грани ряда: радиус втулки 0,034 м (hd785_block.py)
 R_SHAFT = 0.025
 R_LOBE_BASE, LOBE_H = 0.020, 0.015
-X_FRONT = -0.66                   # шестерня у передней крышки (в картере шестерён), ОЦЕНКА
-X0, X1 = -0.62, 0.62                    # вал по ряду (от торца до торца), ОЦЕНКА
+X_FRONT = -0.809                  # шестерня привода — перед передней гранью корпуса шестерён (x −0,779), ОЦЕНКА
+X_PLATE0 = -0.643                # упорная пластина — у передней грани крышки (x −0,635), ОЦЕНКА
+X0, X1 = X_FRONT, 0.56                  # вал: от шестерни до задней шейки (x 0,55) + 10 мм, ОЦЕНКА
 GEAR_N, GEAR_M = 60, 0.004
 
 
@@ -58,23 +60,28 @@ def _shaft_cam(coll, M, sgn, rh):
     rp = GEAR_N * GEAR_M / 2
     outer = HW._gear_profile(GEAR_N, rp, GEAR_M, internal=False)
     gpn = "6215-41-1130" if rh else "6210-41-1120"
-    gear = HW._ring_prism(coll, M, "cam_gear", gpn, outer, HW._circle(R_SHAFT, 32),
-                          X_FRONT, X_FRONT + 0.030, cy=Y_CAM, cz=0.0, mat=ST)
+    gear = HW._ring_prism(coll, M, "cam_gear", gpn, outer, HW._circle(R_SHAFT + 0.006, 32),
+                          X_FRONT, X_FRONT + 0.030, cy=0.0, cz=Y_CAM, mat=ST)
     made.append(gear)
     # шпонка Вудраффа в пазу вала у шестерни
-    key = box(coll, "cam_key", (0.012, 0.008, 0.006), (X_FRONT + 0.012, Y_CAM + R_SHAFT, 0.0), ST, bevel=0.0005)
-    HW._mark(key, "cam_key", "04010-00725", 0.012 * 0.008 * 0.006 * STEEL_RHO)
+    # ключ лежит в зазоре между валом (r 0,025) и ступицей шестерни (r 0,031): касается обоих
+    key = box(coll, "cam_key", (0.012, 0.006, 0.006), (X_FRONT + 0.015, Y_CAM + R_SHAFT + 0.003, 0.0), ST, bevel=0.0005)
+    HW._mark(key, "cam_key", "04010-00725", 0.012 * 0.006 * 0.006 * STEEL_RHO)
     made.append(key)
     # упорная пластина у шестерни (перед головкой), с отверстием под вал
-    plate = cyl(coll, "cam_thrust_plate", 0.035, 0.008, (X_FRONT + 0.030 + 0.004, Y_CAM, 0.0), ST, 'x', 24, 0.0)
-    cut(plate, cyl(coll, "cam_thrust_hole", R_SHAFT, 0.02, (X_FRONT + 0.034, Y_CAM, 0.0), ST, 'x', 16, 0.0))
-    HW._mark(plate, "cam_thrust_plate", "6210-41-1131", _cylm(0.035, 0.008) - _cylm(R_SHAFT, 0.008))
+    # пластина — кольцо 8 мм, прилегает к передней грани крышки (x −0,643…−0,635), отверстие 0,0255 под вал
+    plate = HW._ring_prism(coll, M, "cam_thrust_plate", "6210-41-1131", HW._circle(0.035, 24), HW._circle(R_SHAFT + 0.0005, 16),
+                           X_PLATE0, X_PLATE0 + 0.008, cy=0.0, cz=Y_CAM, mat=ST)
     made.append(plate)
     # два болта пластины (головки снаружи пластины, у передней стороны)
-    for dz in (-0.022, 0.022):
-        b = cyl(coll, "cam_bolt", 0.0085, 0.008, (X_FRONT + 0.034 + 0.004 + 0.004, Y_CAM, dz), ST, 'x', 6, 0.0)
+    for dy in (-0.0345, 0.0345):
+        b = cyl(coll, "cam_bolt", 0.0085, 0.008, (X_PLATE0 - 0.004, Y_CAM + dy, 0.0), ST, 'x', 6, 0.0)
         HW._mark(b, "cam_bolt", "01437-01220", _cylm(0.005, 0.022) * 0.83)
         made.append(b)
+    # смещение оси на грань ряда (в системе ряда, до поворота): симметрично для обоих рядов
+    shift = Matrix.Translation(B(0.0, 0.0, sgn * Z_CAM))
+    for o in made:
+        o.matrix_world = shift @ o.matrix_world
     # поворот ряда (как у поршней и головок): каждый объект этого распредвала — в системе своего ряда
     rot = Matrix.Rotation(sgn * HB.ALPHA, 4, 'X')
     for o in made:

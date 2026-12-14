@@ -26,6 +26,9 @@ BANK_W = 0.30                        # ширина ряда блока, ОЦЕ�
 BORE_R = 0.070                       # радиус расточки: диаметр 140 мм [М]
 LINER_OUT_R = BORE_R                 # гильза садится в расточку без зазора
 LINER_IN_R = 0.063                   # внутренний радиус гильзы, ОЦЕНКА (толщина стенки 7 мм)
+CAM_JOURNAL_R = 0.0255               # отверстие втулки распредвала: шейка 0,025 м + зазор 0,5 мм (ОЦЕНКА)
+# 7 шеек распредвала — в промежутках между кулачковыми группами цилиндров (шаг 0,17 м), концы — у торцов (ОЦЕНКА)
+CAM_JOURNAL_X = [-0.55, -0.34, -0.17, 0.0, 0.17, 0.34, 0.55]
 RHO_CI, RHO_ST, RHO_RB = 7200.0, 7850.0, 1150.0
 FIG = "A2010-001001"
 NBANK = 6
@@ -151,15 +154,18 @@ def build_block(coll, M):
             k = (n + 1) // 2 if share["A"] else n // 2       # в ряд A — ceil, в ряд B — floor
             for _ in range(k):
                 if tag == "camshaft_bushing":
-                    # втулки распредвала: по шагу цилиндров, на высоте 0,40 м (выше нижней кромки ряда на радиус втулки)
-                    x, y, zs = (cb - 3) * 0.10, 0.40, 1          # 7 мест, от −0,30 до +0,30 м: без торцов ряда
+                    # втулки распредвала: ось вдоль X, высота 0,40 м, снаружи грани ряда (касание), сторона sgn —
+                    # одинаково для обоих рядов (симметрия относительно оси картера); 7 мест на ряд, без торцов ряда
+                    x, y, zs = CAM_JOURNAL_X[cb], 0.40, sgn
                     cb += 1
-                else:
-                    x, y, zs = slots[si % len(slots)]
-                    si += 1
-                if tag == "camshaft_bushing":
-                    pos = (x, y, zs * (BANK_W / 2 + L / 2))
-                elif tag in ("seal_crevice", "o_ring_center", "o_ring_lower"):
+                    # кольцо: наружный радиус r, отверстие CAM_JOURNAL_R (без булевой операции)
+                    o = HW._ring_prism(coll, M, tag, pn, HW._circle(r, 24), HW._circle(CAM_JOURNAL_R, 16),
+                                       x - L / 2, x + L / 2, cy=-zs * (BANK_W / 2 + r), cz=y, mat=mat)
+                    rot_parts.append(o)
+                    continue
+                x, y, zs = slots[si % len(slots)]
+                si += 1
+                if tag in ("seal_crevice", "o_ring_center", "o_ring_lower"):
                     pos = (x, y, zs * (BANK_W / 2 + 0.002))
                 else:
                     pos = (x, y, zs * (BANK_W / 2 + L / 2))
