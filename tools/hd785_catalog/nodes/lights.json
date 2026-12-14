@@ -1,0 +1,1897 @@
+{
+ "name": "Освещение (фары, противотуманки, маячок, задние фонари, боковые фонари, фонарь моторного отсека, фонари счётчика нагрузки)",
+ "figs": [
+  "J3220-111001",
+  "J3220-111010",
+  "E0340-001001",
+  "E0350-001001",
+  "E0350-002001",
+  "E0350-003002",
+  "E0302-022002",
+  "E0370-002001",
+  "E0820-004001",
+  "E0820-004002"
+ ],
+ "extern": [],
+ "models": [
+  {
+   "parts": "/tmp/claude-0/s/704453742176/scratchpad/lights/out/hd785_lights.glb.parts.json",
+   "count": 1
+  }
+ ],
+ "skip": {},
+ "bom": [
+  {
+   "fig": "J3220-111001",
+   "pn": "561-85-8B310",
+   "name": "Support",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "569-54-81391",
+   "name": "Plate",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01010-81025",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "561-54-86910",
+   "name": "Cover",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01010-81020",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "561-86-8A970",
+   "name": "Cover",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01010-81230",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01643-31232",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "09415-03614",
+   "name": "Cap",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "561-86-8A950",
+   "name": "Bracket",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "415-64-13130",
+   "name": "Cushion",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "419-43-17930",
+   "name": "Cushion",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "419-43-17920",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 6,
+   "total": 6,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "417-54-13470",
+   "name": "Spacer",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01010-81250",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01643-31232",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "561-06-83380",
+   "name": "Lamp Assembly",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "561-06-83370",
+   "name": "Lamp Assembly,LED",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "23B-06-42460",
+   "name": "Lamp Assembly",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": false
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "41G-06-13210",
+   "name": "Lens,Orange,Front",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "41G-06-13220",
+   "name": "Lens,Orange,Rear",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "41G-06-13230",
+   "name": "Bulb,5watt",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "08105-12420",
+   "name": "Bulb,25watt",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "08053-01510",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01010-81020",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "561-84-86160",
+   "name": "Wiring Harness",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "561-84-86450",
+   "name": "Wiring Harness",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "04434-51010",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 5,
+   "total": 5,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01010-81016",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 7,
+   "total": 7,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 7,
+   "total": 7,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "08034-20519",
+   "name": "Band",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01643-31445",
+   "name": "Washer, Flat",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "561-54-8H141",
+   "name": "Bracket",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "569-54-82373",
+   "name": "Viscous Mount",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01596-03024",
+   "name": "Nut, Flanged",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01643-33080",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01010-62065",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111001",
+   "pn": "01643-32060",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "561-54-87560",
+   "name": "Support",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "561-86-8A980",
+   "name": "Cover",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01010-81230",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01643-31232",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "09415-03614",
+   "name": "Cap",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "561-54-86920",
+   "name": "Cover",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01010-81020",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "561-86-8A960",
+   "name": "Bracket",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "415-64-13130",
+   "name": "Cushion",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "419-43-17930",
+   "name": "Cushion",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "419-43-17920",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 6,
+   "total": 6,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "417-54-13470",
+   "name": "Spacer",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01010-81250",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01643-31232",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "561-06-83380",
+   "name": "Lamp Assembly",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "561-06-83370",
+   "name": "Lamp Assembly",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "23B-06-42460",
+   "name": "Lamp Assembly",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": false
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "41G-06-13210",
+   "name": "Lens,Orange",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "41G-06-13220",
+   "name": "Lens,Orange",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "41G-06-13230",
+   "name": "Bulb,5watt",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "08105-12420",
+   "name": "Bulb,25watt",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "08053-01510",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01010-81020",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "561-84-86170",
+   "name": "Wiring Harness",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "561-84-86450",
+   "name": "Wiring Harness",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "04434-51010",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 5,
+   "total": 5,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01010-81016",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 7,
+   "total": 7,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 7,
+   "total": 7,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "08034-20519",
+   "name": "Band",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "561-84-86440",
+   "name": "Wiring Harness",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "04434-50610",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "04434-50810",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01010-81016",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "09415-02520",
+   "name": "Cap",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "08034-20834",
+   "name": "Band",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "561-85-81360",
+   "name": "Cover",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01010-81040",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "561-85-81310",
+   "name": "Bracket",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01010-81220",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01643-31232",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "22T-06-24110",
+   "name": "Lamp",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": false
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "421-06-23330",
+   "name": "Bulb,70watt",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "09415-03614",
+   "name": "Cap",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "08037-03614",
+   "name": "Grommet",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "08053-01510",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01010-81016",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "J3220-111010",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "08154-12400",
+   "name": "Lamp, Amber Color Beacon",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": false
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "08103-02460",
+   "name": "Bulb,35watt",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "08154-10003",
+   "name": "Globe, Amber Color",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "561-85-81340",
+   "name": "Bracket",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "01010-81020",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "561-85-81350",
+   "name": "Cover",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "01010-81025",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "04434-50810",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "01010-80825",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "01643-30823",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "01643-30823",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "01580-10806",
+   "name": "Nut",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "01010-81016",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0340-001001",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0350-001001",
+   "pn": "561-85-81180",
+   "name": "Cover",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0350-001001",
+   "pn": "01010-81035",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0350-001001",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0350-002001",
+   "pn": "561-84-81250",
+   "name": "Cover",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0350-002001",
+   "pn": "561-84-84250",
+   "name": "Cover",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0350-002001",
+   "pn": "01010-81045",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0350-002001",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0350-002001",
+   "pn": "04434-50810",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0350-003002",
+   "pn": "561-85-81211",
+   "name": "Wiring Harness",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0350-003002",
+   "pn": "04434-50810",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 11,
+   "total": 11,
+   "leaf": true
+  },
+  {
+   "fig": "E0350-003002",
+   "pn": "01010-81016",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 6,
+   "total": 6,
+   "leaf": true
+  },
+  {
+   "fig": "E0350-003002",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 6,
+   "total": 6,
+   "leaf": true
+  },
+  {
+   "fig": "E0350-003002",
+   "pn": "561-85-81220",
+   "name": "Wiring Harness",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "421-06-23350",
+   "name": "Lamp Assembly",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": false
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "421-06-23320",
+   "name": "Lens",
+   "lvl": 1,
+   "qty": 1,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "421-06-23330",
+   "name": "Bulb,70watt",
+   "lvl": 1,
+   "qty": 1,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "08164-B0000",
+   "name": "Alarm, Back-up",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "01010-81095",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "561-06-85620",
+   "name": "Lamp,light-emitting diode, Red",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "561-06-85630",
+   "name": "Lamp,light-emitting diode, Amber",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "561-06-85660",
+   "name": "Bracket",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "01010-80820",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 13,
+   "total": 13,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "01643-30823",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 13,
+   "total": 13,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "561-84-86291",
+   "name": "Wiring Harness",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "561-84-8A130",
+   "name": "Wiring Harness",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "04434-52210",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "04434-51710",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "04434-51210",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "04434-51010",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "04434-50810",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "04434-50510",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "08053-01510",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "08193-21012",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "01010-81016",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 12,
+   "total": 12,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 12,
+   "total": 12,
+   "leaf": true
+  },
+  {
+   "fig": "E0302-022002",
+   "pn": "08034-20414",
+   "name": "Band,Black",
+   "lvl": 0,
+   "qty": 6,
+   "total": 6,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "561-85-81471",
+   "name": "Bracket",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "01010-81020",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "421-06-23350",
+   "name": "Lamp Assembly",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "08034-20834",
+   "name": "Band",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "08063-01000",
+   "name": "Switch, Lever",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "09679-0200A",
+   "name": "Plate, Symbol, Headlamp Switch",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "561-85-81490",
+   "name": "Wiring Harness",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "08038-10519",
+   "name": "Cap",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "566-44-83531",
+   "name": "Plate",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "01010-81225",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "01643-31232",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "04434-50610",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 7,
+   "total": 7,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "04434-50612",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "01010-81016",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "01010-81025",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0370-002001",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "561-86-8A200",
+   "name": "Lamp Assembly,R.H.",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": false
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "561-86-8A320",
+   "name": "Bracket",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "561-86-87410",
+   "name": "Lamp,Green",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": false
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "08110-12410",
+   "name": "Bulb,12watt",
+   "lvl": 2,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "561-86-87420",
+   "name": "Lamp,Amber",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": false
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "08110-12410",
+   "name": "Bulb,12watt",
+   "lvl": 2,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "561-86-87430",
+   "name": "Lamp,Red",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": false
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "08110-12410",
+   "name": "Bulb,12watt",
+   "lvl": 2,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "08037-02512",
+   "name": "Grommet",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "561-86-8A340",
+   "name": "Cover",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "01010-81020",
+   "name": "Bolt",
+   "lvl": 1,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 1,
+   "qty": 2,
+   "total": 2,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "421-62-18550",
+   "name": "Cushion",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "421-62-23710",
+   "name": "Cushion",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "175-54-34170",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "01010-81235",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "561-84-86140",
+   "name": "Wiring Harness",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "04434-50810",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 9,
+   "total": 9,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "01010-81016",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004001",
+   "pn": "08034-20834",
+   "name": "Band",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "569-86-87321",
+   "name": "Bracket",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "01010-81020",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "421-62-23710",
+   "name": "Cushion",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "561-86-8A110",
+   "name": "Lamp Assembly,L.H",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": false
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "561-86-8A330",
+   "name": "Bracket",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "561-86-87410",
+   "name": "Lamp,Green",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": false
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "08110-12410",
+   "name": "Bulb,12watt",
+   "lvl": 2,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "561-86-87420",
+   "name": "Lamp,Amber",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": false
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "08110-12410",
+   "name": "Bulb,12watt",
+   "lvl": 2,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "561-86-87430",
+   "name": "Lamp,Red",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": false
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "08110-12410",
+   "name": "Bulb,12watt",
+   "lvl": 2,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "561-86-8A350",
+   "name": "Cover",
+   "lvl": 1,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "01010-81020",
+   "name": "Bolt",
+   "lvl": 1,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 1,
+   "qty": 3,
+   "total": 3,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "421-62-18550",
+   "name": "Cushion",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "175-54-34170",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "01010-81235",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "561-84-86150",
+   "name": "Wiring Harness",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "04434-51010",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 5,
+   "total": 5,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "04434-50810",
+   "name": "Clip",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "01010-81016",
+   "name": "Bolt",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "01643-31032",
+   "name": "Washer",
+   "lvl": 0,
+   "qty": 4,
+   "total": 4,
+   "leaf": true
+  },
+  {
+   "fig": "E0820-004002",
+   "pn": "08034-20834",
+   "name": "Band",
+   "lvl": 0,
+   "qty": 1,
+   "total": 1,
+   "leaf": true
+  }
+ ]
+}

@@ -54,23 +54,16 @@ for sx in (-FRAME_X, FRAME_X):
 # задний мост (как на фото сзади): кожух полуосей, «банджо» редуктора с крышкой назад, планетарные ступицы
 cyl(C, "axle_housing", 0.42, 2.0, (0, R, RZ), ST, 'x', 28, 0.02)
 sphere(C, "axle_diff", 0.72, (0, R, RZ), ST, (0.95, 0.85, 0.8))
-cyl(C, "axle_diff_cover", 0.5, 0.14, (0, R, RZ - 0.6), ST, 'z', 32, 0.03)
+cyl(C, "axle_diff_cover", 0.42, 0.14, (0, R, RZ - 0.6), ST, 'z', 32, 0.03)   # r 0,42: не задевает задние цилиндры подвески (x ±0,6)
 cyl(C, "axle_diff_cover", 0.12, 0.06, (0, R - 0.1, RZ - 0.68), SL, 'z', 16, 0.01)
 cyl(C, "axle_diff_nose", 0.38, 0.4, (0, R, RZ + 0.6), ST, 'z', 28, 0.02)
 for sx in (-1, 1):
     cyl(C, "axle_housing", 0.5, 0.12, (sx * 0.98, R, RZ), ST, 'x', 28, 0.02)
-    # подвеска задняя: два гидропневмоцилиндра между кронштейнами моста и рамой (чёрные, шток хром внизу)
-    box(C, "axle_susp_bracket", (0.3, 0.3, 0.5), (sx * 0.6, 0.98, RZ - 0.42), ST, bevel=0.03)
-    cyl(C, "axle_susp_eye", 0.1, 0.34, (sx * 0.6, 0.98, RZ - 0.62), CH, 'x', 16, 0.01)
-    cyl(C, "axle_susp_rod", 0.085, 0.5, (sx * 0.6, 1.3, RZ - 0.62), CH, 'y', 20, 0.01)
-    cyl(C, "axle_susp_barrel", 0.155, 0.62, (sx * 0.6, 1.62, RZ - 0.62), BK, 'y', 24, 0.02)
-    cyl(C, "axle_susp_cap", 0.165, 0.06, (sx * 0.6, 1.93, RZ - 0.62), BK, 'y', 24, 0.01)
-    box(C, "frame_susp_bracket", (0.28, 0.12, 0.42), (sx * 0.6, 1.92, RZ - 0.62), ST, bevel=0.02)
-# передняя подвеска: цилиндры Neo-Con, балка, рулевые тяги
-for sx in (-1, 1):
-    cyl(C, "front_susp_rod", 0.13, 0.75, (sx * 1.2, 1.85, FZ), CH, 'y', 20, 0.01)
-    cyl(C, "front_susp_barrel", 0.24, 0.7, (sx * 1.2, 2.55, FZ), Y, 'y', 24, 0.03)
-    cyl(C, "front_susp_cap", 0.27, 0.08, (sx * 1.2, 2.94, FZ), ST, 'y', 24, 0.01)
+# подвески по каталогу (модули hd785_susp_front: F4400, hd785_susp_rear: S3300/S3310); старые упрощённые цилиндры удалены
+import hd785_susp_front as HSF
+import hd785_susp_rear as HSR
+HSF.build_front(C, M)
+HSR.build_rear(C, M)
 box(C, "front_susp_beam", (2.1, 0.4, 0.5), (0, 1.5, FZ), ST, bevel=0.04)
 tube(C, "front_susp_tierod", [(-1.4, 1.25, FZ - 0.45), (1.4, 1.25, FZ - 0.45)], 0.06, ST)
 # капот двигателя (под палубой, тёмный — как на чертеже)
@@ -98,10 +91,6 @@ for sx in (-1, 1):
 # передние крылья под палубой с фарами (чертёж: ±1,56…2,70 м, низ 2,35 м)
 for sx in (-1, 1):
     profile(C, "deck_fender", [(4.0, DECK - 0.12), (4.6, DECK - 0.12), (4.6, 2.42), (4.48, 2.33), (4.0, 2.33)], 1.14, sx * 2.13, Y, bevel=0.03)
-    box(C, "lights_housing", (0.5, 0.16, 0.06), (sx * 2.32, 2.58, 4.61), BK, bevel=0.01)
-    for k in (-0.11, 0.11):
-        box(C, "lights_lens", (0.18, 0.11, 0.03), (sx * (2.32 + k), 2.58, 4.635), M["light"], bevel=0.01)
-    box(C, "lights_lens", (0.07, 0.09, 0.03), (sx * 2.62, 2.58, 4.635), M["amber"], bevel=0.005)
 # палуба: справа до x −2,75, слева проход до перил (x 3,18); от z 1,87 до переднего края 4,48
 DZ0, DZ1, DXR = 1.87, 4.48, -2.75
 box(C, "deck_plate", (DW - DXR, 0.12, DZ1 - DZ0), ((DW + DXR) / 2, DECK - 0.06, (DZ0 + DZ1) / 2), Y, bevel=0.03)
@@ -172,7 +161,6 @@ for i in (-0.35, 0.35):
 from cab_int import hd785_interior
 SEAT_PT, WHEEL_PT = hd785_interior(C, M, CX0, CX1, CZ0, 4.30, CAB_FL, BK)
 print("CAB seat", SEAT_PT, "wheel", WHEEL_PT)
-cyl(C, "cab_beacon", 0.1, 0.15, (DW - 0.05, DECK + 1.1, 4.58), M["amber"], 'y', 16, 0.01)
 # воздухоочистители, впуск, выхлоп
 for x in (-2.3, -1.55):
     cyl(C, "deck_eq_aircleaner", 0.3, 0.85, (x, DECK + 0.38, 3.85), ST, 'z', 28, 0.03)
@@ -201,15 +189,10 @@ HC_BODY = (1.2, 2.50 - PIV[1], -0.47 - PIV[2])   # верхний шарнир (
 for sx in (-1, 1):
     box(C, "frame_hoist_bracket", (0.52, 0.55, 0.36), (sx * (FRAME_X + RAIL_T / 2 + 0.26), 1.2, HC_FRAME[2]), ST, bevel=0.03)   # снаружи рамы, к её внешней грани
     cyl(C, "frame_hoist_pin", 0.09, 0.32, (sx * HC_FRAME[0], HC_FRAME[1], HC_FRAME[2]), CH, 'x', 16, 0.01)
-# задние фонари: чёрная поперечина с четырьмя красными фонарями (как на фото сзади); брызговиков нет
-box(C, "lights_tail_bar", (1.1, 0.42, 0.14), (0, 2.12, -3.4), BK, bevel=0.02)
-for x in (-0.28, 0.0, 0.28):
-    cyl(C, "lights_tail", 0.1, 0.05, (x, 2.03, -3.49), M["tail"], 'z', 20, 0.01)
-for x in (-0.46, 0.46):
-    cyl(C, "lights_tail", 0.045, 0.05, (x, 2.03, -3.49), M["amber"], 'z', 14, 0.005)
-    cyl(C, "lights_reverse", 0.06, 0.05, (x * 0.85, 2.27, -3.49), M["light"], 'z', 16, 0.005)
-for x in (-0.2, 0.2):
-    box(C, "lights_tail_conn", (0.3, 0.12, 0.06), (x, 1.83, -3.46), SL, bevel=0.01)
+# освещение по каталогу HD785-7 (узел lights): фары, противотуманка, маячок, задний фонарный блок, фонари счётчика.
+# Старые фонари (lights_housing/lights_lens у крыльев, lights_tail_*, lights_reverse, cab_beacon) удалены: пересекались с узлом.
+import hd785_lights as HL
+HL.build_lights(C, M)
 
 # ---- опоры двигателя (каталог B0100-001001; мануал SRU05949-00 стр. 31): подушки, пластины, болты
 import hd785_mounts as HM

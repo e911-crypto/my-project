@@ -259,7 +259,7 @@ def fig_cyl(coll, M, side):
 def fig_valve(coll, M, side):
     s = SIDE[side]; sx = s['sx']; HW._fig(s['valve'])
     ST = M['steel']
-    cI = Vector((sx * RX - sx * 0.37, 0.0, FZ))       # блок пружин/клапанов — внутрь от бочки (ОЦЕНКА)
+    cI = Vector((sx * RX + sx * 0.37, 0.0, FZ))       # блок пружин/клапанов — наружу от бочки (ОЦЕНКА; внутрь попадал в капот)
     Y = Vector((0, 1, 0))
     body = [(0.02, 2.29), (0.125, 2.29), (0.125, 2.31), (0.11, 2.31), (0.11, 2.80), (0.02, 2.80)]   # фланец r 0,125: зазор до бочки
     _mk(_rev(coll, 'spring_body', body, cI, Y, ST, 48), 'spring_body', '569-50-81210')
