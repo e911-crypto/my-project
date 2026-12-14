@@ -39,3 +39,7 @@ shots/pose_*.png
 shots/fp_*.png
 shots/game_cab_*
 shots/to_rmu*
+
+# кэш Python (пересоздаётся при запуске скриптов)
+__pycache__/
+*.pyc
