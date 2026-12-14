@@ -1,0 +1,9 @@
+{
+  "name": "Картер маховика двигателя (A2210-003001 «Flywheel Housing»)",
+  "figs": ["A2210-003001"],
+  "extern": [],
+  "models": [
+    {"parts": "game/assets/models/hd785/engine_housing.glb.parts.json", "count": 1}
+  ],
+  "skip": {}
+}

@@ -27,6 +27,7 @@ FIG = "A2250-001001"
 STEEL_RHO = 7850.0
 X_CASE_FRONT = -0.779        # наружная грань корпуса шестерён (hd785_front.py: X_CASE_FRONT)
 X_BLOCK_END = 0.610          # торец блока со стороны маховика (BLOCK X ±0,61)
+X_BR0 = 0.630               # задние кронштейны — на наружной стенке картера маховика (hd785_housing.py)
 R_DAMP = 0.120               # радиус гасителя (hd785_damper.py: R_DAMP)
 
 
@@ -68,23 +69,23 @@ def build_front_support(coll, M):
 
     # (5) кронштейны 561-01-61121 ×2: торец блока, x 0,610…0,640; центры z = ±0,10
     BR5 = (0.030, 0.100, 0.120)
-    for dz in (-0.10, 0.10):
+    for dz in (-0.39, 0.39):
         PIN_Y = (-0.025, 0.025)
-        kr = box(coll, "rear_bracket", BR5, (X_BLOCK_END + BR5[0] / 2, 0.0, dz), ST, bevel=0.002)
+        kr = box(coll, "rear_bracket", BR5, (X_BR0 + BR5[0] / 2, 0.0, dz), ST, bevel=0.002)
         for py in PIN_Y:
-            cut(kr, cyl(coll, "rear_bracket_pin_hole", 0.0047, BR5[0] + 0.02, (X_BLOCK_END + BR5[0] / 2, py, dz),
+            cut(kr, cyl(coll, "rear_bracket_pin_hole", 0.0047, BR5[0] + 0.02, (X_BR0 + BR5[0] / 2, py, dz),
                         ST, 'x', 12, 0.0))
         HW._mark(kr, "rear_bracket", "561-01-61121", _vol_mass(*BR5))
 
         # (6) штифты 04020-01434 ×2 на кронштейн: в отверстиях, длина = толщина кронштейна
         for py in PIN_Y:
-            pn_ = cyl(coll, "rear_dowel", 0.0045, BR5[0], (X_BLOCK_END + BR5[0] / 2, py, dz), ST, 'x', 12, 0.0)
+            pn_ = cyl(coll, "rear_dowel", 0.0045, BR5[0], (X_BR0 + BR5[0] / 2, py, dz), ST, 'x', 12, 0.0)
             HW._mark(pn_, "rear_dowel", "04020-01434", _cyl_mass(0.0045, BR5[0]))
 
         # (7) болты 01010-62050 ×4 и (8) шайбы 01643-32060 ×4 на кронштейн: по углам, наружная грань x = 0,640
         for dy, dzz in ((-0.035, -0.035), (0.035, -0.035), (-0.035, 0.035), (0.035, 0.035)):
             yy, zz = dy, dz + dzz
-            xw = X_BLOCK_END + BR5[0] + 0.001
+            xw = X_BR0 + BR5[0] + 0.001
             wsh = cyl(coll, "rear_washer", 0.0105, 0.002, (xw, yy, zz), ST, 'x', 16, 0.0)
             cut(wsh, cyl(coll, "rear_washer_hole", 0.0055, 0.01, (xw, yy, zz), ST, 'x', 12, 0.0))
             HW._mark(wsh, "rear_washer", "01643-32060", _ring_mass(0.0105, 0.0055, 0.002))
