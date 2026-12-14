@@ -1,0 +1,11 @@
+{
+  "name": "Колёса: шины, обода в сборе, крепление (S0120-001001, S0110-008001/2/3)",
+  "figs": ["S0120-001001", "S0110-008001", "S0110-008002", "S0110-008003"],
+  "extern": ["F4400-029014", "F3500-011004", "F3500-011005"],
+  "models": [
+    {"parts": "game/assets/models/hd785/hd785_wheel_front.glb.parts.json", "count": 2},
+    {"parts": "game/assets/models/hd785/hd785_wheel_outer.glb.parts.json", "count": 2},
+    {"parts": "game/assets/models/hd785/hd785_wheel_inner.glb.parts.json", "count": 2}
+  ],
+  "skip": {}
+}

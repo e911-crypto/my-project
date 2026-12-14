@@ -80,7 +80,7 @@ static func create(s: Dictionary) -> HaulTruck:
 	var sag := 0.10
 	var y := ModelHD785.R + ModelHD785.SUSP_REST - sag
 	for sx in [-1.0, 1.0]:
-		t.add_wheel(Vector3(sx * ModelHD785.FRONT_X, y, ModelHD785.FRONT_Z), ModelHD785.R, true, false, _wvis(sx, false), ModelHD785.SUSP_REST, ModelHD785.SUSP_TRAVEL, k_front, 900000.0)
+		t.add_wheel(Vector3(sx * ModelHD785.FRONT_X, y, ModelHD785.FRONT_Z), ModelHD785.R, true, false, _wvis(sx, false, true), ModelHD785.SUSP_REST, ModelHD785.SUSP_TRAVEL, k_front, 900000.0)
 		t.add_wheel(Vector3(sx * ModelHD785.REAR_X[0], y, ModelHD785.REAR_Z), ModelHD785.R, false, true, _wvis(sx, true), ModelHD785.SUSP_REST, ModelHD785.SUSP_TRAVEL, k_rear, 900000.0)
 		t.add_wheel(Vector3(sx * ModelHD785.REAR_X[1], y, ModelHD785.REAR_Z), ModelHD785.R, false, true, _wvis(sx, false), ModelHD785.SUSP_REST, ModelHD785.SUSP_TRAVEL, k_rear, 900000.0)
 	# бортовой номер: на передней кромке козырька, на решётке радиатора и на бортах кузова спереди
@@ -92,8 +92,10 @@ static func create(s: Dictionary) -> HaulTruck:
 
 const GLB := "res://assets/models/hd785/"
 
-static func _wvis(sx: float, inner: bool) -> Node3D:
+## Колёса трёх видов: переднее (ступица с группами гаек), заднее наружное (крышка бортового редуктора), заднее внутреннее
+static func _wvis(sx: float, inner: bool, front := false) -> Node3D:
 	var path := GLB + ("hd785_wheel_inner.glb" if inner else "hd785_wheel_outer.glb")
+	if front and ResourceLoader.exists(GLB + "hd785_wheel_front.glb"): path = GLB + "hd785_wheel_front.glb"
 	var w: Node3D = GlbModel.load_merged(path) if ResourceLoader.exists(path) else ModelHD785.wheel(inner)
 	if sx < 0.0: w.rotation.y = PI
 	return w

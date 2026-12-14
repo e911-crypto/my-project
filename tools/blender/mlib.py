@@ -40,6 +40,7 @@ def std_mats():
         "steel": mat("steel_dark", (0.12, 0.12, 0.13), 0.55, 0.8),
         "steel_light": mat("steel_light", (0.55, 0.56, 0.58), 0.35, 0.9),
         "chrome": mat("chrome", (0.9, 0.9, 0.92), 0.08, 1.0),
+        "zinc": mat("zinc_plated", (0.62, 0.63, 0.62), 0.42, 0.55),          # оцинкованный крепёж (гайки колёс)
         "rubber": mat("rubber", (0.025, 0.025, 0.027), 0.88),
         "glass": mat("glass", (0.05, 0.08, 0.1), 0.04, 0.3),
         "grille": mat("grille_core", (0.02, 0.02, 0.022), 0.6, 0.5),
@@ -184,7 +185,7 @@ def join(coll, name, objs):
     return objs[0]
 
 # ---------------- затенение в стыках и запылённость (в цвет вершин) ----------------
-def bake_ao_and_dirt(coll, samples=24, dirt_height=1.6, dirt=(0.62, 0.52, 0.4), dirt_amount=0.55, seed_noise=True, objs=None):
+def bake_ao_and_dirt(coll, samples=24, dirt_height=1.6, dirt=(0.62, 0.52, 0.4), dirt_amount=0.55, seed_noise=True, objs=None, ao_floor=0.25):
     """Запекает Ambient Occlusion в цвет вершин и добавляет пыль/грязь снизу.
     Итоговый цвет вершин умножается на цвет материала в Godot."""
     scn = bpy.context.scene; scn.render.engine = 'CYCLES'; scn.cycles.device = 'CPU'; scn.cycles.samples = samples
@@ -203,7 +204,7 @@ def bake_ao_and_dirt(coll, samples=24, dirt_height=1.6, dirt=(0.62, 0.52, 0.4), 
         ca = o.data.color_attributes[0]; mw = o.matrix_world
         for i, v in enumerate(o.data.vertices):
             c = ca.data[i].color
-            ao = c[0] * 0.75 + 0.25   # не чернить полностью
+            ao = c[0] * (1.0 - ao_floor) + ao_floor   # не чернить полностью (ao_floor — нижняя граница затенения)
             y = (mw @ v.co).z         # высота над грунтом
             k = max(0.0, min(1.0, 1.0 - y / dirt_height)) ** 1.5 * dirt_amount
             k += (rnd.random() - 0.5) * 0.08 * k
@@ -232,6 +233,7 @@ def write_parts(objs, path):
             w = _g(M @ vs[i].co); pts += [round(w[0], 4), round(w[1], 4), round(w[2], 4)]
         parts.append({"name": o.name, "local": [round(x, 4) for x in lo + [hi[i] - lo[i] for i in range(3)]],
                       "xf": [round(x, 5) for x in list(cx) + list(cy) + list(cz) + list(org)], "pts": pts})
+        if "mass" in o.keys(): parts[-1]["mass"] = round(float(o["mass"]), 3)      # вес детали, кг (детали каталога)
     with open(path, "w") as f: json.dump(parts, f)
 
 def export_glb(coll, path):
@@ -251,6 +253,26 @@ def export_glb(coll, path):
     bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format='GLB', export_apply=True,
                               export_vertex_color='ACTIVE', export_normals=True, export_materials='EXPORT', export_yup=True)
     bpy.data.objects.remove(merged, do_unlink=True)
+
+def export_detail_glb(coll, path):
+    """Выгрузка узла по деталям (для разборки в игре): каждая деталь каталога — отдельная сетка с именем pNNNN;
+    рядом — ведомость <имя>.bom.json: [{"id", "tag", "pn" (номер детали по каталогу), "mass" (кг)}] в том же порядке.
+    Объекты без номера каталога («@» нет в имени) идут с пустым pn — это геометрия соседних узлов."""
+    import json, re
+    objs = [o for o in coll.objects if o.type == 'MESH']
+    bpy.ops.object.select_all(action='DESELECT')
+    dup = []; bom = []
+    for i, o in enumerate(objs):
+        d = o.copy(); d.data = o.data.copy(); bpy.context.scene.collection.objects.link(d)
+        nm = re.sub(r'\.\d+$', '', o.name); tag, _, pn = nm.partition('@')
+        d.name = "p%04d" % i; d.data.name = d.name; dup.append(d)
+        bom.append({"id": d.name, "tag": tag, "pn": pn, "mass": round(float(o["mass"]), 3) if "mass" in o.keys() else None})
+    for d in dup: d.select_set(True)
+    bpy.context.view_layer.objects.active = dup[0]
+    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format='GLB', export_apply=True,
+                              export_vertex_color='ACTIVE', export_normals=True, export_materials='EXPORT', export_yup=True)
+    for d in dup: bpy.data.objects.remove(d, do_unlink=True)
+    with open(path + ".bom.json", "w", encoding="utf-8") as f: json.dump(bom, f, ensure_ascii=False)
 
 def use_vertex_colors_in_materials():
     """Для превью: цвет вершин (затенение, пыль) умножается на цвет материала — как в Godot."""

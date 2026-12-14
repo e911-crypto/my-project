@@ -1,6 +1,7 @@
 """Komatsu HD785-7 — модель для игры (Blender bpy). Запуск:
    python tools/blender/hd785.py -- <папка_вывода>
-Выход: hd785_chassis.glb, hd785_body.glb, hd785_wheel_outer.glb, hd785_wheel_inner.glb + превью-рендеры.
+Выход: hd785_chassis.glb, hd785_body.glb, hd785_wheel_front.glb, hd785_wheel_outer.glb, hd785_wheel_inner.glb + превью-рендеры.
+WHEELS_ONLY=1 — пересобрать только колёса (шасси и кузов строятся для затенения, но не выгружаются).
 Система координат Godot: x — левый борт (кабина), y — вверх, z — вперёд. y = 0 — грунт.
 Размеры согласованы со стендом проверки (game/tests/model_check.gd)."""
 import sys, os, math
@@ -10,10 +11,10 @@ from mlib import *
 OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else '/tmp/hd785'
 os.makedirs(OUT, exist_ok=True)
 # ---- размеры по официальному габаритному чертежу Komatsu HD785-7 (docs/reference/hd785_dimensions_komatsu.png) ----
-R, TW = 1.345, 0.892             # шина 27.00R49: Ø≈2,69 м, ширина 892 мм
+R, TW = 1.345, 0.749             # шина 27.00R49: Ø 2,69 м, ширина 749 мм (Bridgestone VRLS 105,8" × 29,5"; см. hd785_wheel.py)
 FZ, RZ = 2.85, -2.10             # база 4950 мм
 FX = 4.325 / 2                   # колея передних колёс 4325 мм
-RX = (1.75 - 0.52, 1.75 + 0.52)  # задняя колея 3500 мм (центры пар), сдвоенные колёса
+RX = (1.75 - 0.446, 1.75 + 0.446)  # задняя колея 3500 мм (центры пар); между центрами сдвоенных колёс 892 мм (чертёж Komatsu)
 FRONT_END = FZ + 2.15            # передний свес 2150 мм
 TAIL_Z = RZ - 3.19               # задний свес 3190 мм → общая длина 10290 мм
 DECK = 3.20                      # палуба: 5050 − 1870
@@ -291,40 +292,12 @@ for sx in (-1, 1):
         box(Bc, "decals_stripe", (0.012, y1 - y0, 0.4), (xo, (y0 + y1) / 2, zc), BLUE, bevel=0)
 
 # =============================== КОЛЁСА ===============================
-def build_wheel(coll, inner):
-    face = -1 if inner else 1
-    # шина: супер-эллиптическое сечение (плоский протектор, скруглённые плечи, выпуклая боковина)
-    rc, hh, hw = (R + 0.6 * R) / 2, (R - 0.6 * R) / 2, TW / 2
-    pw = 0.32
-    sg = lambda v: (abs(v) ** pw) * (1 if v >= 0 else -1)
-    pts = [(0.6 * R, -hw * 0.62)]
-    for i in range(33):
-        t = -0.9 * math.pi + 1.8 * math.pi * i / 32
-        pts.append((rc + hh * sg(math.cos(t)), hw * sg(math.sin(t))))
-    pts.append((0.6 * R, hw * 0.62))
-    revolve(coll, "wheel_tire", pts, (0, 0, 0), M["rubber"], seg=72, smooth=50)
-    # протектор: направленные шевроны
-    n = 36
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        for sd in (-1, 1):
-            box(coll, "wheel_lug", (TW * 0.4, 0.07, 0.2), (sd * TW * 0.22, math.cos(a) * (R - 0.01), math.sin(a) * (R - 0.01)), M["rubber"], rot=(a, 0, 0), local_ry=sd * 0.42, bevel=0.02)
-    # диск: обод, глубокая тарелка, ступица, гайки
-    # диск: обод с бортовыми закраинами, глубокая (утопленная) тарелка, ступица, гайки
-    revolve(coll, "wheel_rim", [(0.6 * R - 0.03, -TW * 0.45), (0.6 * R + 0.035, -TW * 0.44), (0.6 * R + 0.035, -TW * 0.4), (0.575 * R, -TW * 0.37),
-                                (0.575 * R, TW * 0.37), (0.6 * R + 0.035, TW * 0.4), (0.6 * R + 0.035, TW * 0.44), (0.6 * R - 0.03, TW * 0.45)], (0, 0, 0), Y, seg=72, smooth=40)
-    revolve(coll, "wheel_disc", [(0.575 * R, face * TW * 0.36), (0.56 * R, face * TW * 0.2), (0.44 * R, face * TW * 0.12), (0.34 * R, face * TW * 0.2),
-                                 (0.31 * R, face * TW * 0.3), (0.29 * R, face * TW * 0.32), (0.0, face * TW * 0.32)], (0, 0, 0), Y, seg=72, smooth=35)
-    for i in range(10):   # рёбра жёсткости тарелки
-        a = 2 * math.pi * i / 10
-        box(coll, "wheel_disc_rib", (TW * 0.16, 0.05, 0.16 * R), (face * TW * 0.22, math.cos(a) * 0.45 * R, math.sin(a) * 0.45 * R), Y, rot=(a, 0, 0), bevel=0.015)
-    for i in range(16):
-        a = 2 * math.pi * i / 16
-        cyl(coll, "wheel_nut", 0.035, 0.08, (face * TW * 0.35, math.cos(a) * 0.235 * R, math.sin(a) * 0.235 * R), ST, 'x', 6, 0.005)
-    cyl(coll, "wheel_hubcap", 0.13, 0.12, (face * TW * 0.36, 0, 0), ST, 'x', 20, 0.02)
-
-Wo = collection("wheel_outer"); build_wheel(Wo, False)
-Wi = collection("wheel_inner"); build_wheel(Wi, True)
+# три вида колёс по фото машины заказчика (tools/blender/hd785_wheel.py): переднее, заднее наружное, заднее внутреннее
+from hd785_wheel import build_wheel
+Wf = collection("wheel_front"); build_wheel(Wf, "front", M, R, TW)
+Wo = collection("wheel_outer"); build_wheel(Wo, "rear", M, R, TW)
+Wi = collection("wheel_inner"); build_wheel(Wi, "inner", M, R, TW)
+WHEELS = list(Wf.objects) + list(Wo.objects) + list(Wi.objects)
 
 # ---- временная сборка для запекания затенения и превью ----
 import bpy
@@ -338,30 +311,37 @@ def place_wheel(src, x, z, flip):
         d.matrix_world = m @ o.matrix_world
         bpy.context.scene.collection.objects.link(d); inst.append(d)
 for sx in (-1, 1):
-    place_wheel(Wo, sx * FX, FZ, sx < 0)
+    place_wheel(Wf, sx * FX, FZ, sx < 0)
     place_wheel(Wi, sx * RX[0], RZ, sx < 0)
     place_wheel(Wo, sx * RX[1], RZ, sx < 0)
 
 # исходные колёса (в начале координат) не участвуют в запекании — затенение считается на установленных копиях
-for o in list(Wo.objects) + list(Wi.objects): o.hide_render = True
+for o in WHEELS: o.hide_render = True
 AO = int(os.environ.get("AO_SAMPLES", "20"))
-bake_ao_and_dirt(C, samples=AO, dirt_height=2.2, dirt_amount=0.45)
-bake_ao_and_dirt(Bc, samples=AO, dirt_height=2.2, dirt_amount=0.4)
-n_o, n_i = len(Wo.objects), len(Wi.objects)
-fl = inst[0:n_o]                    # переднее левое колесо (внешнее)
-rl_in = inst[n_o:n_o + n_i]         # заднее левое внутреннее
-bake_ao_and_dirt(None, samples=AO, dirt_height=2.8, dirt_amount=0.35, objs=fl)
-bake_ao_and_dirt(None, samples=AO, dirt_height=2.8, dirt_amount=0.35, objs=rl_in)
-for o in list(Wo.objects) + list(Wi.objects): o.hide_render = False
+if not os.environ.get("WHEELS_ONLY"):
+    bake_ao_and_dirt(C, samples=AO, dirt_height=2.2, dirt_amount=0.45)
+    bake_ao_and_dirt(Bc, samples=AO, dirt_height=2.2, dirt_amount=0.4)
+# колёса: затенение мягче (глубокая тарелка диска иначе чернеет), пыль не запекается — она вращалась бы вместе с колесом
+# одной стороной; пыль и грязь на колёсах даёт слой vehicle_dirt в игре
+n_f, n_i, n_o = len(Wf.objects), len(Wi.objects), len(Wo.objects)
+for grp in (inst[0:n_f], inst[n_f:n_f + n_i], inst[n_f + n_i:n_f + n_i + n_o]):   # левые: переднее, заднее внутреннее, заднее наружное
+    bake_ao_and_dirt(None, samples=AO, dirt_amount=0.0, objs=grp, ao_floor=0.9)
+for o in WHEELS: o.hide_render = False
 
 # ---- экспорт: кузов — с началом координат на оси опрокидывания ----
 for o in Bc.objects:
     o.matrix_world = Matrix.Translation(-B(*PIV)) @ o.matrix_world
-export_glb(C, os.path.join(OUT, "hd785_chassis.glb"))
-export_glb(Bc, os.path.join(OUT, "hd785_body.glb"))
+if not os.environ.get("WHEELS_ONLY"):
+    export_glb(C, os.path.join(OUT, "hd785_chassis.glb"))
+    export_glb(Bc, os.path.join(OUT, "hd785_body.glb"))
 # колёса экспортируются в собственных координатах (временные копии не входят в коллекции)
+export_glb(Wf, os.path.join(OUT, "hd785_wheel_front.glb"))
 export_glb(Wo, os.path.join(OUT, "hd785_wheel_outer.glb"))
 export_glb(Wi, os.path.join(OUT, "hd785_wheel_inner.glb"))
+# те же колёса по деталям каталога — для разборки в игре (assets/models/hd785/detail)
+os.makedirs(os.path.join(OUT, "detail"), exist_ok=True)
+for nm, cl in (("front", Wf), ("outer", Wo), ("inner", Wi)):
+    export_detail_glb(cl, os.path.join(OUT, "detail", "hd785_wheel_%s_detail.glb" % nm))
 for o in Bc.objects:
     o.matrix_world = Matrix.Translation(B(*PIV)) @ o.matrix_world
 print("EXPORT OK", OUT)
@@ -379,7 +359,7 @@ if os.environ.get("PREVIEW", "1") == "1":
     PV = collection("preview_only")
     for sx in (-1, 1):
         hoist_cylinder(PV, (sx * HC_FRAME[0], HC_FRAME[1], HC_FRAME[2]), (sx * HC_BODY[0], HC_BODY[1] + PIV[1], HC_BODY[2] + PIV[2]))
-    for o in list(Wo.objects) + list(Wi.objects): o.hide_render = True
+    for o in WHEELS: o.hide_render = True
     s = int(os.environ.get("PREVIEW_SAMPLES", "40"))
     sx, sy, sz = SEAT_PT
     FLc = CAB_FL
