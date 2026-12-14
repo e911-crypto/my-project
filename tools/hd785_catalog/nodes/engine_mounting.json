@@ -1,0 +1,9 @@
+{
+  "name": "Опоры двигателя (B0100-001001 «Engine Mounting»; мануал SRU05949-00 стр. 31)",
+  "figs": ["B0100-001001"],
+  "extern": [],
+  "models": [
+    {"parts": "/tmp/claude-0/s/704453742176/scratchpad/mounts/out/hd785_chassis.glb.parts.json", "count": 1}
+  ],
+  "skip": {}
+}
