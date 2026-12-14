@@ -1,0 +1,9 @@
+{
+  "name": "Заливная горловина масла двигателя (A2070-001001 «Engine Oil Filler»)",
+  "figs": ["A2070-001001"],
+  "extern": [],
+  "models": [
+    {"parts": "game/assets/models/hd785/engine_filler.glb.parts.json", "count": 1}
+  ],
+  "skip": {}
+}
