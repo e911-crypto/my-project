@@ -81,7 +81,7 @@ def build_thermostat(coll, M):
     g2 = box(coll, "thermostat_gasket_b", (0.18, 0.002, 0.14), (X_T, y_hb - 0.003, 0.0), RB, bevel=0.0)
     HW._mark(g2, "thermostat_gasket_b", "6215-11-6831", _vol_mass(g2, RUBBER_RHO))
     # болты 01011-81015 ×2 (шайбы 01643-31032 ×2) — по концам плиты, в ее плоскости
-    for sz in (-0.06, 0.06):
+    for sz in (-1, 1):                      # знак стороны; смещение — sz * 0,085 м
         bb = cyl(coll, "plate_bolt_a", 0.0085, 0.008, (X_T, y_hb - 0.005, sz * 0.085), ST, 'y', 6, 0.0)
         HW._mark(bb, "plate_bolt_a", "01011-81015", _vol_mass(bb))
         bw = cyl(coll, "plate_washer_a", 0.0105, 0.002, (X_T, y_hb - 0.011, sz * 0.085), ST, 'y', 16, 0.0)
