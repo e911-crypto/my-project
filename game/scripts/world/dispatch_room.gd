@@ -53,9 +53,18 @@ func _monitor(base: Vector3, yaw: float, kind: String, sz: Vector2) -> void:
 func _staff() -> void:
 	if not people.is_empty(): return
 	# за пультом — оба горных диспетчера
-	var dsp: Array = G.staff.people.filter(func(q): return str(q.get("position", "")) == "Горный диспетчер")
+	var all_dsp: Array = G.staff.people.filter(func(q): return str(q.get("position", "")) == "Горный диспетчер")
+	var dsp: Array = all_dsp.filter(func(q): return str(q.get("figure", "")) != "niyara")
 	if dsp.size() > 0: _seat(dsp[0], -1.2, 0.0)
 	if dsp.size() > 1: _seat_arm2(dsp[1])
+	if all_dsp.size() > dsp.size() and NiyaraFigure.available(): _stand_niyara()
+
+## Нияра — детальная модель без скелета: пока стоит в зале за креслами лицом к пульту, каска в помещении снята.
+## Посадка за пульт — после сборки скелета (FigureRig).
+var niyara: NiyaraFigure = null
+func _stand_niyara() -> void:
+	niyara = NiyaraFigure.new(); niyara.helmet_on = false; add_child(niyara)
+	niyara.global_position = Vector3(O.x, floor_y, O.z - 0.45); niyara.rotation.y = PI
 
 func _seat(p: Dictionary, x: float, phase: float) -> void:
 	var w = Warehouse.Worker.new(p, Color(0.15, 0.3, 0.2), Color(0.95, 0.75, 0.1)); add_child(w); w.indoor()

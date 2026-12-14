@@ -537,6 +537,7 @@ func _auto_shot() -> void:
 		await get_tree().create_timer(sim / float(args.get("speed", "10")), true, false, true).timeout
 		hud._set_speed(1)
 	if args.has("docshots"): await _doc_shots(str(args.docshots)); return
+	if args.has("fleetshots"): await _fleet_shots(str(args.fleetshots)); return
 	if args.has("blastshot"):   # кадры снимет служба БВР в момент взрыва и закроет игру
 		if args.has("nohud"): hud.visible = false
 		hud._set_speed(int(args.get("speed", "20"))); return
@@ -684,6 +685,50 @@ func _audio_rec() -> void:
 	else: print("ЗВУК: запись пуста")
 
 ## Кадр посреди прогона: пауза (скорость 1), полное разрешение, снимок, возврат маленького окна и прежней скорости
+## Отладка: общий вид всей техники с четырёх сторон за один запуск (--fleetshots=папка [--fleetkinds=haul,paz]).
+## По одной машине каждого вида. На стоянках машины стоят вплотную и заслоняют друг друга, поэтому каждая на время съёмки
+## переносится на открытую ровную площадку высоко над участком; камера — в осях машины (+z — вперёд), расстояние по габаритам.
+func _fleet_shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	var only: PackedStringArray = str(args.get("fleetkinds", "")).split(",", false)
+	var seen := {}
+	rig.set_process(false); rig.set_physics_process(false); rig.cam.near = 0.05
+	Engine.time_scale = 0.0001                                                   # игра замирает: перенесённые машины никуда не едут
+	var sp := Vector3(0.0, terrain.height_at(0.0, 0.0) + 260.0, 0.0)             # центр съёмочной площадки
+	var pad := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(900, 900); pad.mesh = pm
+	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.46, 0.42, 0.37); gm.roughness = 0.95; pad.material_override = gm
+	add_child(pad); pad.global_position = sp
+	for v in vehicles:
+		if not is_instance_valid(v): continue
+		var kd: String = str(v.get("kind")) if v.get("kind") != null else v.get_class()
+		if v is DrillRig: kd = "drill"
+		if seen.has(kd) or (not only.is_empty() and not (kd in only)): continue
+		seen[kd] = true
+		var bb := AABB(); var first := true                                       # габариты машины в её осях
+		for mi: MeshInstance3D in v.find_children("*", "MeshInstance3D", true, false):
+			if not mi.is_visible_in_tree() or mi.mesh == null: continue
+			var t: Transform3D = v.global_transform.affine_inverse() * mi.global_transform
+			var a: AABB = t * mi.mesh.get_aabb()
+			if a.size.length() > 60.0: continue
+			bb = a if first else bb.merge(a); first = false
+		if first: continue
+		var home: Transform3D = v.global_transform
+		if v is RigidBody3D: (v as RigidBody3D).freeze = true
+		v.global_transform = Transform3D(Basis.IDENTITY, sp - Vector3(bb.get_center().x, bb.position.y, bb.get_center().z))   # низ машины — на площадку
+		var c: Vector3 = bb.get_center(); var r: float = maxf(bb.size.length() * 0.5, 2.0)
+		var d: float = r * 2.05; var h: float = c.y + r * 0.22
+		var views := {"1_front": Vector3(c.x, h, c.z + d), "2_left": Vector3(c.x + d, h, c.z), "3_rear": Vector3(c.x, h, c.z - d), "4_right": Vector3(c.x - d, h, c.z)}
+		for vn in views:
+			var fp := "%s/%s_%s.png" % [dir, kd, vn]
+			if FileAccess.file_exists(fp): continue                                  # уже снято прошлым запуском
+			rig.cam.global_position = v.global_transform * (views[vn] as Vector3)
+			rig.cam.look_at(v.global_transform * c, Vector3.UP)
+			await _shot_now(fp, 2)
+		v.global_transform = home
+		print("FLEET ", kd, " ", v.get("number"), " габариты ", bb.size)
+	print("Скриншот: серия техники готова")
+	get_tree().quit()
+
 func _shot_now(path: String, wait := -1) -> void:
 	hud._set_speed(1)
 	Engine.time_scale = 0.0001          # мгновение замирает: пока программный рендер рисует кадр, игровое время не уходит вперёд
