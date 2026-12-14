@@ -1,0 +1,9 @@
+{
+  "name": "Шкив привода двигателя (A2370-001001 «Crank Pulley»)",
+  "figs": ["A2370-001001"],
+  "extern": [],
+  "models": [
+    {"parts": "game/assets/models/hd785/engine_pulley.glb.parts.json", "count": 1}
+  ],
+  "skip": {}
+}

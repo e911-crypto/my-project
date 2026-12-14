@@ -1,0 +1,11 @@
+{
+  "name": "Маховик двигателя (A2230-001001 «Flywheel»)",
+  "figs": ["A2230-001001"],
+  "extern": [],
+  "models": [
+    {"parts": "game/assets/models/hd785/engine_flywheel.glb.parts.json", "count": 1}
+  ],
+  "skip": {
+    "6219-31-4100": "заголовок сборки маховика (Flywheel Assembly): его детали смоделированы отдельными объектами"
+  }
+}

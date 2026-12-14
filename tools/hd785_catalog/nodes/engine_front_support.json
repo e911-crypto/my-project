@@ -1,0 +1,9 @@
+{
+  "name": "Опоры двигателя (A2250-001001 «Front Support and Bracket»)",
+  "figs": ["A2250-001001"],
+  "extern": [],
+  "models": [
+    {"parts": "game/assets/models/hd785/engine_front_support.glb.parts.json", "count": 1}
+  ],
+  "skip": {}
+}

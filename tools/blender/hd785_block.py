@@ -43,7 +43,7 @@ def _tube_m(ro, ri, h, rho=RHO_ST):
 
 def _bank_box(coll, M):
     """Ряд блока: брус с 6 расточками (булев вырез) в своей системе (ось цилиндров — Godot Y, начало — ось коленвала)."""
-    length = (NBANK - 1) * PITCH + 0.15
+    length = (NBANK - 1) * PITCH + 0.37      # торцы рядов = x ±0,61, как у картера и передней крышки (стык проверен)
     bank = box(coll, "cylinder_block", (length, HEIGHT, BANK_W), (0.0, L_BOT + HEIGHT / 2, 0.0), M["steel"], bevel=0.01)
     for i in range(NBANK):
         x = (i - (NBANK - 1) / 2.0) * PITCH

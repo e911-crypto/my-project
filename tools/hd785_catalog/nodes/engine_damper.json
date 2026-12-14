@@ -1,0 +1,9 @@
+{
+  "name": "Гаситель колебаний коленвала (A2330-001001 «Vibration Damper»)",
+  "figs": ["A2330-001001"],
+  "extern": [],
+  "models": [
+    {"parts": "game/assets/models/hd785/engine_damper.glb.parts.json", "count": 1}
+  ],
+  "skip": {}
+}

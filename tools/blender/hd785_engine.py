@@ -219,6 +219,24 @@ def _cover_bolts(coll, M, idx):
     return out
 
 
+def _head_body(coll, M):
+    """Корпус головки по рисунку 0 (A1010-001001A): ступенчатый контур — нижняя часть полной ширины, верхняя уже
+    и короче; боковые приливы на обеих длинных гранях; прямоугольное окно на торце со стороны коленвала.
+    Размеры — ОЦЕНКА по рисунку (масштаб: диаметр расточки 0,140 м); ось цилиндра — Godot Y, основание y = 0."""
+    ST = M["steel"]
+    H1 = 0.14                                                  # высота нижней (полной) части
+    low = box(coll, "head_body", (HEAD_L, H1, HEAD_W), (0.0, H1 / 2, 0.0), ST, bevel=0.006)
+    up = box(coll, "head_body", (HEAD_L * 0.85, HEAD_H - H1, HEAD_W * 0.80), (0.0, H1 + (HEAD_H - H1) / 2, 0.0), ST, bevel=0.006)
+    bosses = []
+    for sz in (-1, 1):
+        for sx in (-1, 1):
+            bosses.append(box(coll, "head_body", (0.036, 0.070, 0.022), (sx * 0.040, 0.085, sz * (HEAD_W / 2 + 0.008)), ST, bevel=0.002))
+    body = join(coll, "head_body", [low, up] + bosses)
+    win = box(coll, "head_window", (0.030, 0.050, 0.070), (HEAD_L / 2, 0.075, 0.0), ST, bevel=0.0)
+    cut(body, win)
+    return body
+
+
 def build_engine_heads(coll, M):
     """Все 12 головок (два ряда по 6), каждая переносится в своё место на блоке. Крышки — с болтами."""
     alpha = math.radians(V_DEG / 2.0)
@@ -228,7 +246,7 @@ def build_engine_heads(coll, M):
             x = (i - (NHEAD_BANK - 1) / 2.0) * PITCH
             made, others, cover_parts = _build_head_local(coll, M)
             HW._fig(FIG_HEAD)
-            body = box(coll, "head_body", (HEAD_L, HEAD_H, HEAD_W), (0.0, HEAD_H / 2, 0.0), M["steel"], bevel=0.01)
+            body = _head_body(coll, M)
             HW._mark(body, "head_body", "(без номера) Head", max(HEAD_MASS - others, 1.0))  # калибровка 30 кг
             made.append(body)
             bolts = _cover_bolts(coll, M, idx)
