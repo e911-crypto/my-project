@@ -43,7 +43,9 @@ for m in node['models']:
     for p in json.load(open(os.path.join(root, m['parts']), encoding='utf-8')):
         nm = re.sub(r'\.\d+$', '', p['name'])
         if '@' not in nm: unnamed[nm] += m['count']; continue
-        f = nm.split('@'); pn = (f[2] if len(f) > 2 else '?', f[1]); have[pn] += m['count']
+        f = nm.split('@'); fig = f[2] if len(f) > 2 else '?'
+        if fig not in node['figs'] and fig != '?': continue   # деталь другого рисунка (общий файл моделей): не учитывается
+        pn = (fig, f[1]); have[pn] += m['count']
         if 'mass' in p: mass[pn] += p['mass'] * m['count']
         else: nomass.add(pn)
 
