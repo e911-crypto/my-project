@@ -1,0 +1,32 @@
+{
+  "name": "КПП HD785-7, часть 3: трубопроводы, фильтры, слив и всасывание (F3300-008039 всасывание 1/2, 008040 предфильтр, 008041 фильтр, 008042 дыхание, 008043 поддон 2/2, 008044 всасывание насоса, 008045 насос-тормоз, 008046 клапан тормоза-фильтр, 008047 всасывание 2/2, 008048 тормозная магистраль, 008049 ниппель, 008050 холодный сброс)",
+  "figs": [
+    "F3300-008039",
+    "F3300-008040",
+    "F3300-008041",
+    "F3300-008042",
+    "F3300-008043",
+    "F3300-008044",
+    "F3300-008045",
+    "F3300-008046",
+    "F3300-008047",
+    "F3300-008048",
+    "F3300-008049",
+    "F3300-008050"
+  ],
+  "extern": [],
+  "models": [
+    {
+      "parts": "/tmp/claude-0/s/704453742176/scratchpad/tx2/out/tx_piping.glb.parts.json",
+      "count": 1
+    }
+  ],
+  "skip": {
+    "(561-84-82770)": "Block (Transmission Piping, Cold Relief Valve), Refer to Page 604: клапан холодного сброса — деталь другого узла",
+    "(285-35-12720)": "Tee (Transmission Piping, Breather Piping), Refer to Page 602: тройник сапуна — деталь другого узла",
+    "(561-84-82870)": "Tube (Hydraulic Tank, Transmission to Hydraulic Tank Piping), Refer to Page 583: трубопровод в гидробак — узел гидросистемы",
+    "(561-61-81130)": "Tube (Steering and Hoist Hydraulic Piping, Pump Suction), Refer to Page 618: трубка всасывания насоса рулевого и подъёма — узел гидросистемы",
+    "(561-61-85353)": "Tube (Brake Oil Cooling Hydraulic Piping, Transmission to Front Brake), Refer to Page 626: охлаждение тормоза — узел тормозной системы",
+    "(561-16-81290)": "Joint (Torque Converter and Transmission, Breather Piping), Refer to Page 476: соединение с сапуном — узел КПП (гидротрансформатор)"
+  }
+}

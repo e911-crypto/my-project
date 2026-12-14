@@ -1,0 +1,14 @@
+{
+  "name": "Маячок Amber Color Beacon HD785-7 (E0340-001001 «Beacon Lamp»): кольцо-кронштейн на углу поручня, колпак, лампочка 35 Вт, козырёк, 2 скобы кабеля, стопор M8 и болт M10×16 на настиле; точки крепления — ОЦЕНКА (НЕТ ДАННЫХ)",
+  "figs": [
+    "E0340-001001"
+  ],
+  "extern": [],
+  "models": [
+    {
+      "parts": "/tmp/claude-0/s/704453742176/scratchpad/pl2/out/platform_beacon.glb.parts.json",
+      "count": 1
+    }
+  ],
+  "skip": {}
+}

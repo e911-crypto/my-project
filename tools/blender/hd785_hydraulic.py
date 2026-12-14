@@ -69,12 +69,12 @@ FIGS = (['H0100-%s' % n for n in (
 # Опорные тела: box (центр, полуразмер) или cap (отрезок a–b и радиус) — в координатах Godot.
 HOST = {
     'TANK': {'box': ((-1.85, 1.5, 0.65), (0.5, 0.5, 0.7))},         # бак 1,0 × 1,0 × 1,4 м (полый, см. build_tank)
-    'HV': {'box': ((-1.85, 2.22, 0.2), (0.28, 0.2, 0.18))},         # клапан подъёма на крышке бака (спереди)
-    'DV': {'box': ((-1.85, 2.22, 0.9), (0.28, 0.2, 0.18))},         # демпфер / клапан управления на крышке
+    'HV': {'box': ((-1.85, 2.26, 0.2), (0.28, 0.2, 0.18))},         # клапан подъёма на крышке бака (спереди)
+    'DV': {'box': ((-1.85, 2.26, 0.9), (0.28, 0.2, 0.18))},         # демпфер / клапан управления на крышке
     'CV': {'box': ((-1.85, 1.45, 1.55), (0.15, 0.15, 0.12))},       # обратный клапан у передней грани бака
-    'BLK': {'box': ((-2.6, 1.5, -0.7), (0.15, 0.12, 0.15))},        # блок (011015), сзади справа
+    'BLK': {'box': ((-1.85, 2.25, -0.55), (0.15, 0.15, 0.15))},     # блок (011015), на крышке бака сзади (ОЦЕНКА)
     'PUMP': {'box': ((-1.15, 1.15, 0.3), (0.2, 0.2, 0.2))},         # место насоса (НЕТ ДАННЫХ — ОЦЕНКА)
-    'DUMP': {'box': ((-2.6, 2.05, 0.4), (0.15, 0.12, 0.15))},       # клапан управления разгрузкой (ОЦЕНКА)
+    'DUMP': {'box': ((-1.85, 2.25, 1.3), (0.15, 0.15, 0.15))},      # клапан управления разгрузкой (ОЦЕНКА)
     'EXB': {'box': ((-1.6, 2.6, -0.2), (0.15, 0.2, 0.15))},         # тормоз-выхлоп (ОЦЕНКА)
     'QC': {'box': ((-2.3, 0.55, -1.6), (0.2, 0.2, 0.2))},           # подъёмник быстросъёмника (ОЦЕНКА)
     'XOV': {'box': ((0.0, 1.05, 2.4), (0.15, 0.12, 0.12))},         # кросс-клапан рулевого (ОЦЕНКА)
@@ -140,7 +140,36 @@ CYL = {
 }
 HOST_WALL = {'TANK': 0.008, 'HV': 0.012, 'DV': 0.012, 'CV': 0.005, 'BLK': 0.005, 'XOV': 0.005,
              'EPC': 0.005}   # толщина стенки корпуса (ОЦЕНКА)
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+NB_JSON = ['game/assets/models/hd785/hd785_chassis.glb.parts.json', 'game/assets/models/hd785/hd785_body.glb.parts.json']
+NB_SKIP = {'tanks_hyd', 'tanks_fuel'}   # бак этого узла заменяет заглушку tanks_hyd в шасси
+
+
+def neighbor_obstacles():
+    """Детали шасси и кузова в зоне бака (боксы по вершинам из parts.json) — деталь не ставится внутрь них."""
+    lo, hi = (-3.3, 0.0, -2.2), (-0.6, 3.0, 2.6)
+    out = []
+    for rel in NB_JSON:
+        path = os.path.join(ROOT, rel)
+        if not os.path.exists(path):
+            continue
+        for p in json.load(open(path, encoding='utf-8')):
+            if p['name'] in NB_SKIP or not p['pts']:
+                continue
+            xs, ys, zs = p['pts'][0::3], p['pts'][1::3], p['pts'][2::3]
+            a = (min(xs), min(ys), min(zs))
+            b = (max(xs), max(ys), max(zs))
+            if any(b[i] < lo[i] or a[i] > hi[i] for i in range(3)):
+                continue
+            c = tuple((a[i] + b[i]) / 2 for i in range(3))
+            h = tuple(max((b[i] - a[i]) / 2, 0.005) for i in range(3))
+            out.append({'box': (c, h)})
+    return out
+
+
 CYL_FIGS = {'T3130-005001A', 'T3130-005002A', 'T3130-005003A', 'T3130-005004A', 'H3410-036001', 'H3410-036003'}
+INTERNAL_FIGS = {'T3130-005001A', 'T3130-005003A', 'H3410-036001', 'H3410-036003'}   # уплотнения внутри гильзы;
+# блок и заглушки (005002A, 005004A) и их кольца — наружные детали, их размещает обычный цикл
 INTERNAL_KEYS = ('seal', 'packing', 'ring, wear', 'ring, piston', 'ring, buffer', 'ring, back-up', 'o-ring',
                  'bushing', 'ring, snap', 'piston', 'dust')
 CAV = ((-2.342, -1.358), (1.008, 1.992), (-0.042, 1.342))   # внутренняя полость бака (x, y, z), стенка 0,008 м
@@ -584,27 +613,41 @@ class Space:
         return False
 
 
+def _dist_arr(P, H):
+    """Расстояние от массива точек P (N×3) до опорного тела (0 внутри) — векторно."""
+    import numpy as np
+    if 'box' in H:
+        c = np.array(H['box'][0], dtype=float)
+        h = np.array(H['box'][1], dtype=float)
+        q = np.clip(P, c - h, c + h)
+        return np.linalg.norm(P - q, axis=1)
+    a = np.array(H['cap'][0], dtype=float)
+    b = np.array(H['cap'][1], dtype=float)
+    ab = b - a
+    ll = float(ab @ ab) or 1e-9
+    t = np.clip(((P - a) @ ab) / ll, 0.0, 1.0)
+    q = a + t[:, None] * ab
+    return np.maximum(0.0, np.linalg.norm(P - q, axis=1) - H['cap'][2])
+
+
 def candidates(H, obs, rmax):
-    """Точки оболочки вокруг опорного тела: вне всех опорных тел, ближе к телу — раньше."""
+    """Точки оболочки вокруг опорного тела: вне всех опорных тел и деталей соседей, ближе к телу — раньше."""
+    import numpy as np
     lo, hi = aabb(H)
-    lo = [lo[i] - rmax for i in range(3)]
-    hi = [hi[i] + rmax for i in range(3)]
-    out = []
-    xs = [lo[0] + GRID * i for i in range(int((hi[0] - lo[0]) / GRID) + 1)]
-    ys = [lo[1] + GRID * i for i in range(int((hi[1] - lo[1]) / GRID) + 1)]
-    zs = [lo[2] + GRID * i for i in range(int((hi[2] - lo[2]) / GRID) + 1)]
-    for x in xs:
-        for y in ys:
-            for z in zs:
-                p = [x, y, z]
-                dh, _ = near(p, H)
-                if dh < 0.02 or dh > rmax:
-                    continue
-                if dist_obs(p, obs) < 0.02:
-                    continue
-                out.append((dh, p))
-    out.sort(key=lambda t: t[0])
-    return [p for _, p in out]
+    xs = np.arange(lo[0] - rmax, hi[0] + rmax + GRID, GRID)
+    ys = np.arange(lo[1] - rmax, hi[1] + rmax + GRID, GRID)
+    zs = np.arange(lo[2] - rmax, hi[2] + rmax + GRID, GRID)
+    G = np.stack(np.meshgrid(xs, ys, zs, indexing='ij'), -1).reshape(-1, 3)
+    dh = _dist_arr(G, H)
+    keep = (dh >= 0.02) & (dh <= rmax)
+    G, dh = G[keep], dh[keep]
+    dobs = np.full(len(G), 1e9)
+    for Ho in obs:
+        dobs = np.minimum(dobs, _dist_arr(G, Ho))
+    keep = dobs >= 0.02
+    G, dh = G[keep], dh[keep]
+    order = np.argsort(dh, kind='stable')
+    return [[float(v) for v in G[i]] for i in order]
 
 
 def cavity_candidates(r):
@@ -656,7 +699,7 @@ def build_cyl(coll, mats, host, role, mark_fn, leaf, fig):
     else:
         ri, ro, t = G['hr']
         o = rev_obj(coll, 'cyl_head', mats['steel'], ring_prof(ri, ro, t),
-                    [a[i] - d[i] * 0.015 for i in range(3)], d, seg=32)
+                    [a[i] - d[i] * 0.0175 for i in range(3)], d, seg=32)
         mass = _mass(o, STEEL)
     return o, mass, d, a
 
@@ -672,7 +715,7 @@ def run(out_dir):
 
     count = {'parts': 0, 'mass': 0.0}
     placed = Space()
-    obs_static = list(STATIC)
+    obs_static = list(STATIC) + neighbor_obstacles()
 
     def mark(o, leaf, fig, mass):
         tag = re.sub(r'[^0-9A-Za-zА-Яа-я_\-]', '_', leaf['name'])[:28] or 'part'
@@ -755,31 +798,32 @@ def run(out_dir):
         a, b = H[0], H[1]
         ln = math.dist(a, b)
         d = [(b[i] - a[i]) / ln for i in range(3)]
-        t = 0.03
+        t0 = 0.46 if kind == 'HC' else 0.03      # у рамы кронштейн подъёма: ряд колец — выше его верха (y 1,48)
+        t, last_h = t0 - 0.0008, 0.0             # t — центр предыдущей детали; шаг — сумма полувысот соседей
         for fig_no, leaf, inst in host_items[host]:
-            if fig_no not in CYL_FIGS or not any(k in leaf['name'].lower() for k in INTERNAL_KEYS):
+            if fig_no not in INTERNAL_FIGS or not any(k in leaf['name'].lower() for k in INTERNAL_KEYS):
                 continue
             if (fig_no, leaf['pn']) in explicit_pns:
                 continue
             sp = spec(leaf['name'], leaf['pn'])
-            if sp['kind'] in ('ring', 'torus'):
-                ri, ro = G['sr'] + 0.001, G['ri'] - 0.001
-                if sp['kind'] == 'torus':
-                    sp = dict(sp, R=(G['sr'] + G['ri']) / 2, rc=(G['ri'] - G['sr']) / 2 * 0.6)
-                    base = [a[i] + d[i] * t for i in range(3)]
-                    o, mass = build_part(C, mats, sp, base, d, 'int_oring')
-                else:
-                    sp = dict(sp, ri=ri, ro=ro, t=0.006)
-                    base = [a[i] + d[i] * t for i in range(3)]
-                    o, mass = build_part(C, mats, sp, base, d, 'int_ring')
+            ri, ro = G['sr'] + 0.001, G['ri'] - 0.001
+            if sp['kind'] == 'torus':
+                sp = dict(sp, R=(G['sr'] + G['ri']) / 2, rc=(G['ri'] - G['sr']) / 2 * 0.6)
+                h = sp['rc']
+            elif sp['kind'] == 'ring':
+                sp = dict(sp, ri=ri, ro=ro, t=0.006)
+                h = 0.003
             else:
                 sp = dict(sp, kind='ann', ro=G['ri'] - 0.001, ri=G['sr'] + 0.001, L=0.03)
-                base = [a[i] + d[i] * (t + 0.015) for i in range(3)]
-                o, mass = build_part(C, mats, sp, base, d, 'int_piston')
+                h = 0.015
+            center = t + last_h + h + 0.0008
+            if center + h > G['L'] - 0.02:
+                print('ВНИМАНИЕ: кольца не помещаются в гильзе', host, leaf['pn'], flush=True)
+            base = [a[i] + d[i] * center for i in range(3)]
+            tag = 'int_' + sp['kind']
+            o, mass = build_part(C, mats, sp, base, d, tag)
             mark(o, leaf, fig_no, mass)
-            t += 0.012
-            if t > G['L'] - 0.02:
-                t = 0.03
+            t, last_h = center, h
 
     # Внутри бака: сетка, элементы, нагреватели (полость)
     if 'H0100-011001B' in fig_list:
@@ -827,7 +871,7 @@ def run(out_dir):
             key = (fig_no, leaf['name'])
             if inst == 0 and (fig_no, leaf['pn']) in explicit_pns:
                 continue
-            if fig_no in CYL_FIGS and any(kk in leaf['name'].lower() for kk in INTERNAL_KEYS):
+            if fig_no in INTERNAL_FIGS and any(kk in leaf['name'].lower() for kk in INTERNAL_KEYS):
                 continue
             if host == 'TANK' and fig_no == 'H0100-011001B' and any(
                     kk in leaf['name'].lower() for kk in ('strainer', 'element', 'heater', 'spring')):
