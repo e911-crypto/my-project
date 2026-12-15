@@ -26,6 +26,8 @@ Steering» (рисунок J3220-061006, Front Support) — масса 66 кг �
 с обстановкой и между собой). Аварийная группа (J3641) — под баком (EM). Точки крепления ZONES, длины трубок,
 проводка, диаметры штифтов и болтов, внутренние детали клапана — ОЦЕНКА. НЕТ ДАННЫХ: место установки аварийного
 насоса с мотором (002001) и его трассы — размещено под баком; разрезы клапана (мануал) не сняты.
+Три шланга/кабеля без найденной свободной трассы (hose_face_seal 02766-00423, hose 561-61-82320 — J3220-061008;
+hose_face_seal 02765-00405 — J3641-002001) стоят короткими отрезками в свободном месте, без присоединения: трасса — НЕТ ДАННЫХ.
 """
 import sys, os, math, re, json
 sys.path.insert(0, "/home/user/my-project/tools/blender")
@@ -52,7 +54,7 @@ ZONES = {
     'KL': (1.72, 0.90, 3.30), 'KR': (-1.72, 0.90, 3.30),
     'VAL': (0.0, 1.65, 3.55), 'VM1': (0.13, 1.45, 3.68), 'VM2': (-0.13, 1.45, 3.68),
     'VM3': (0.13, 1.45, 3.42), 'VM4': (-0.13, 1.45, 3.42),
-    'EM': (-1.85, 0.55, 0.60),
+    'EM': (-1.85, 0.55, 0.60), 'EM2': (-1.45, 0.55, 0.95),
 }
 # зоны для деталей без точной привязки (по рисунку — зона узла, круговое распределение)
 ZONE_SETS = {
@@ -315,6 +317,7 @@ def _obst_list(chassis_objs):
 class _Ctx:
     def __init__(self, obst):
         self.obst = obst; self.placed = []; self.fail = 0; self.fixed_hits = 0
+        self.fail_names = []; self.fixed_names = []
 
     def blocked(self, bm):
         """Пересекается ли деталь (зазор EPS) с обстановкой или с уже поставленными деталями узла."""
@@ -351,7 +354,7 @@ def _place(ctx, C, mk, anchor, mat, name, rubber):
         if not ctx.blocked(bm):
             return _commit(ctx, bm, C, mat, name, rubber)
         bm.free()
-    ctx.fail += 1
+    ctx.fail += 1; ctx.fail_names.append(name)
     bm = bmesh.new(); mk(bm, Vector(anchor)); _to_b(bm)
     return _commit(ctx, bm, C, mat, name, rubber)
 
@@ -359,20 +362,31 @@ def _place(ctx, C, mk, anchor, mat, name, rubber):
 def _fixed(ctx, C, mk, mat, name, rubber):
     """Деталь с заданной геометрией (рычаг, тяги): место не ищется, пересечения только считаются."""
     bm = bmesh.new(); mk(bm); _to_b(bm)
-    if ctx.blocked(bm): ctx.fixed_hits += 1
+    if ctx.blocked(bm): ctx.fixed_hits += 1; ctx.fixed_names.append(name)
     return _commit(ctx, bm, C, mat, name, rubber)
 
 
 MIDS = [(0, 0.06, 0), (0, -0.06, 0), (0, 0.12, 0), (0, -0.12, 0), (0.06, 0, 0), (-0.06, 0, 0), (0, 0, 0.06), (0, 0, -0.06)]
 
 
+def _free_pts(ctx, anchor, r, n):
+    """Первые n свободных точек (шарик радиуса r) в решётке от anchor, по возрастанию расстояния."""
+    out = []
+    for v in _lattice():
+        p = Vector(anchor) + v
+        bm = bmesh.new(); p_sphere(bm, p, r); _to_b(bm)
+        if not ctx.blocked(bm): out.append(p)
+        bm.free()
+        if len(out) >= n: break
+    return out
+
+
 def _place_pipe(ctx, C, anchor, tgt, r, mat, name, rubber):
     """Трубка/шланг: начало и конец — свободные точки у своих зон; трасса — первая свободная из вариантов подъёма."""
-    cands = _lattice()[:40]
-    for vc in cands:
-        c = Vector(anchor) + vc
-        for vt in cands:
-            t = Vector(tgt) + vt
+    cs = _free_pts(ctx, anchor, r, 12)           # свободные точки начала и конца (в плотной зоне — дальше от якоря)
+    ts = _free_pts(ctx, tgt, r, 40)
+    for c in cs:
+        for t in ts:
             if (t - c).length < 0.05: continue
             for mo in MIDS:
                 pts = [c, (c + t) / 2 + Vector(mo), t]
@@ -380,7 +394,14 @@ def _place_pipe(ctx, C, anchor, tgt, r, mat, name, rubber):
                 if not ctx.blocked(bm):
                     return _commit(ctx, bm, C, mat, name, rubber)
                 bm.free()
-    ctx.fail += 1
+    # трасса не найдена: короткий свободный отрезок (без присоединения — НЕТ ДАННЫХ по трассе), чтобы не было пересечений
+    ctx.fail += 1; ctx.fail_names.append(name)
+    for c in _free_pts(ctx, anchor, r, 60):
+        for d in ((0.08, 0, 0), (-0.08, 0, 0), (0, 0, 0.08), (0, 0, -0.08), (0, 0.08, 0), (0, -0.08, 0)):
+            bm = bmesh.new(); p_tube(bm, [c, c + Vector(d)], r); _to_b(bm)
+            if not ctx.blocked(bm):
+                return _commit(ctx, bm, C, mat, name, rubber)
+            bm.free()
     bm = bmesh.new(); p_tube(bm, [Vector(anchor), (Vector(anchor) + Vector(tgt)) / 2, Vector(tgt)], r); _to_b(bm)
     return _commit(ctx, bm, C, mat, name, rubber)
 
@@ -391,6 +412,7 @@ def _build_into(C, M, obst):
     objs = []; fig_mass = {}
     rub = lambda nm: any(w in nm.lower() for w in RUBBER_WORDS)
     zi = {}                            # общий счётчик распределения по зонам (все рисунки узла)
+    pn_seen = {}                       # сквозной номер экземпляра по номеру детали (левая/правая половины рисунка)
 
     def reg(o, fig):
         o["fig"] = fig; objs.append(o); fig_mass[fig] = fig_mass.get(fig, 0.0) + o["mass"]
@@ -403,16 +425,17 @@ def _build_into(C, M, obst):
                 name = "%s@%s@%s" % (tag, pn, fig)
                 mat = M['rubber'] if any(w in n for w in RUBBER_WORDS) else M['steel']
                 rb = rub(n)
+                g = pn_seen.get(pn, 0); pn_seen[pn] = g + 1      # g — порядковый номер экземпляра этого номера
                 if fig == 'J3630-009001':
                     if n == 'lever':
                         def mk_lever(bm):
                             p_ring(bm, ZONES['PIV'], (0, 1, 0), 0.070, 0.040, 0.100)
-                            # рычаг доходит до ушка (0,058 м от оси пальца): ушко тяги и палец — отдельные детали
-                            p_bar(bm, ZONES['PIV'], _toward('EL', 'PIV', 0.058), 0.090, 0.060)
-                            p_bar(bm, ZONES['PIV'], _toward('ER', 'PIV', 0.058), 0.090, 0.060)
+                            # рычаг доходит до ушка тяги (ушко r 0,06 м, конец рычага — в 0,064 м от оси пальца, зазор 4 мм)
+                            p_bar(bm, ZONES['PIV'], _toward('EL', 'PIV', 0.064), 0.090, 0.060)
+                            p_bar(bm, ZONES['PIV'], _toward('ER', 'PIV', 0.064), 0.090, 0.060)
                         reg(_fixed(ctx, C, mk_lever, M['steel'], name, False), fig); continue
                     if n == 'rod':
-                        a, b = (('EL', 'KL') if k == 0 else ('ER', 'KR'))
+                        a, b = (('EL', 'KL') if g == 0 else ('ER', 'KR'))     # левая и правая тяги (две строки каталога)
 
                         def mk_rod(bm, a=a, b=b):
                             A = Vector(ZONES[a]); B_ = Vector(ZONES[b]); d = (B_ - A).normalized()
@@ -435,7 +458,7 @@ def _build_into(C, M, obst):
                         '04071-00110': [('EL', 0.10), ('EL', -0.10), ('KL', 0.10), ('KL', -0.10),
                                         ('ER', 0.10), ('ER', -0.10), ('KR', 0.10), ('KR', -0.10)],
                     }[pn]
-                    zn, dy = EXPL[k]
+                    zn, dy = EXPL[g]
                     anchor = Vector(ZONES[zn]) + Vector((0, dy, 0))
                     reg(_place(ctx, C, lambda bm, c, leaf=leaf: shape(bm, leaf, c, (0, 1, 0), 0),
                                anchor, M['rubber'] if rb else M['steel'], name, rb), fig)
@@ -444,7 +467,7 @@ def _build_into(C, M, obst):
                 zones = ZONE_SETS[fig]
                 zn = zones[zi.get('_n', 0) % len(zones)]; zi['_n'] = zi.get('_n', 0) + 1
                 if n.startswith('hose') or n.startswith('tube') or n.startswith('cable'):
-                    tz = zones[-1] if zn in ('VAL', 'EM') else 'KL'
+                    tz = {'VAL': zones[-1], 'EM': 'EM2'}.get(zn, 'KL')
                     r = 0.009 if n.startswith('hose') else 0.005
                     reg(_place_pipe(ctx, C, ZONES[zn], ZONES[tz], r,
                                     M['hose'] if rb else M['steel'], name, rb), fig)
@@ -535,11 +558,38 @@ if __name__ == "__main__":
     write_parts(objs, os.path.join(OUT, "steering.glb.parts.json"))
     export_detail_glb(coll, os.path.join(OUT, "steering.glb"))
     obst_pairs, obst_parts = obstacle_pairs(objs, ctx.obst)
+    dg = bpy.context.evaluated_depsgraph_get()
+    n_ch = len(ctx.obst) - len(HYD_HOST) - 2
+    labels = ['chassis%d' % i for i in range(n_ch)] + list(HYD_HOST) + ['wheel_L', 'wheel_R']
+    by_obst = []
+    for o in objs:
+        pb = BVHTree.FromObject(o, dg)
+        hit = [(labels[i], len(pb.overlap(ob))) for i, ob in enumerate(ctx.obst) if pb.overlap(ob)]
+        if hit: by_obst.append((o.name, hit))
+    boxes = {}
+    for o in objs:
+        vs = [v.co for v in o.data.vertices]
+        boxes[o.name] = (Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs))),
+                         Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs))))
+    bvhs = {o.name: BVHTree.FromObject(o, dg) for o in objs}
+    int_bvh = []
+    for i in range(len(objs)):
+        for j in range(i + 1, len(objs)):
+            a, b = objs[i].name, objs[j].name
+            (amn, amx), (bmn, bmx) = boxes[a], boxes[b]
+            if amn.x > bmx.x or amx.x < bmn.x or amn.y > bmx.y or amx.y < bmn.y or amn.z > bmx.z or amx.z < bmn.z:
+                continue
+            n = len(bvhs[a].overlap(bvhs[b]))
+            if n: int_bvh.append((a, b, n))
     rep = {"objects": len(objs), "mass_by_fig": {k: round(v, 2) for k, v in fig_mass.items()},
            "mass_total": round(sum(float(o["mass"]) for o in objs), 2),
-           "obstacle_pairs": obst_pairs, "obstacle_parts": obst_parts,
-           "internal_pairs": len(pairs), "placed_fail": ctx.fail, "fixed_hits": ctx.fixed_hits,
+           "obstacle_pairs": obst_pairs, "obstacle_parts": obst_parts, "obstacle_by_part": by_obst,
+           "internal_bvh_pairs": len(int_bvh), "internal_bvh": int_bvh[:200],
+           "internal_pairs": len(pairs), "placed_fail": ctx.fail, "fail_names": ctx.fail_names,
+           "fixed_hits": ctx.fixed_hits, "fixed_names": ctx.fixed_names,
            "pen_pairs": [(a, b, h) for a, b, h in pairs]}
+    print("OBST BY PART", by_obst[:20]); print("INTERNAL BVH PAIRS", len(int_bvh), int_bvh[:20])
+    print("FAIL NAMES", ctx.fail_names); print("FIXED NAMES", ctx.fixed_names)
     json.dump(rep, open(os.path.join(OUT, "steering_report.json"), "w"), ensure_ascii=False, indent=1)
     print("OBJECTS", len(objs), "MASS", rep["mass_total"], "OBST PAIRS", obst_pairs, "PARTS", obst_parts,
           "INTERNAL", len(pairs), "FAIL", ctx.fail, "FIXED HITS", ctx.fixed_hits)

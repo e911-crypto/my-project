@@ -49,7 +49,7 @@ PITCH = 0.170                               # шаг цилиндров вдол
 NHEAD = 6                                   # цилиндров в ряду
 INJ_R = 0.0095                              # корпус форсунки, радиус — ОЦЕНКА
 INJ_TOP = 0.370                             # верх корпуса форсунки над деком (через головку и крышку), ОЦЕНКА
-STACK0 = 0.390                              # начало стопки деталей над форсункой (выше крышки), ОЦЕНКА
+STACK0 = INJ_TOP                            # стопка деталей над форсункой: первая деталь садится на торец корпуса
 RAIL_LY, RAIL_PZ, RAIL_R, RAIL_LEN = 0.22, 0.18, 0.03, 1.20   # рампа: высота, вынос наружу, радиус, длина — ОЦЕНКА
 RHO_ST, RHO_RB = 7850.0, 1150.0
 RUBBER_MATS = ("rubber", "hose")
@@ -951,7 +951,7 @@ def build_fuel(coll, M):
         fr = BF(s)
         xi = _x_of(i)
         fig, pn, name, sh = item
-        _path(coll, fig, pn, name, sh, [(xi, RAIL_LY, RAIL_PZ), (xi, 0.44, 0.12), (xi, 0.36, 0.0115)], fr, Mats)
+        _path(coll, fig, pn, name, sh, [(xi, RAIL_LY, RAIL_PZ + RAIL_R + 0.0035 + 0.0005), (xi, 0.40, 0.20), (xi, 0.44, 0.10), (xi, 0.36, INJ_R + 0.0035 + 0.0005)], fr, Mats)
     for (s, k), item in sorted(slot_limiter.items()):
         fr = BF(s)
         fig, pn, name, sh = item
