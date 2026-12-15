@@ -92,24 +92,45 @@ WIN_REAR = [(2.51, 3.9), (2.74, 4.5), (2.745, 4.5), (2.515, 3.9)]             # 
 DOOR_Z0, DOOR_Z1, DOOR_Y0, DOOR_Y1 = 3.13, 3.82, 3.40, 4.52
 DOOR_T = 0.07
 
+# дверные зоны: мелкие детали дверей опираются на поверхность (обшивка двери, борт, стекло), а не висят у кромки.
+# Плоскость зоны — внутренняя поверхность обшивки (x CX0+3 мм / CX1−3 мм) или кабинная плоскость стекла окна двери
+# (WIN_DOOR_GLASS: x CX0+30 мм / CX1−30 мм). Зоны не заходят на раму двери (кромка 30 мм), стойку (z 3,085…3,125),
+# стекло заднего бокового окна (y ≥ 3,78) и друг на друга. Размеры зон — по геометрии корпуса двери (_door_body).
+def _door_zones(side):
+    """Зоны одного борта: u — z, v — y. A — панель под стеклом (обшивка); C — окно (стекло); B — полоса под нижней
+    кромкой двери (борт); D — заднее поле борта (борт)."""
+    if side == "R":
+        x_skin, x_glass, sg = CX0 + WALL_T, CX0 + 0.030, 1
+    else:
+        x_skin, x_glass, sg = CX1 - WALL_T, CX1 - 0.030, -1
+    base = dict(axis=0, sign=sg, ua=2, va=1)
+    return {
+        "door_%s_A" % side: dict(base, off=x_skin, umin=3.17, umax=3.78, vmin=3.44, vmax=3.74),
+        "door_%s_C" % side: dict(base, off=x_glass, umin=3.215, umax=3.795, vmin=3.785, vmax=4.42),
+        "door_%s_B" % side: dict(base, off=x_skin, umin=3.13, umax=3.94, vmin=3.30, vmax=3.39),
+        "door_%s_D" % side: dict(base, off=x_skin, umin=2.45, umax=3.08, vmin=3.30, vmax=3.74),
+        "door_%s_F" % side: dict(base, off=x_skin, umin=3.95, umax=4.26, vmin=3.30, vmax=3.80),
+    }
+
+
 # плоскости, на которых размещаются мелкие детали (ось нормали, смещение, направление, диапазоны (u, v))
 PLANE_CFG = {
     "floor": dict(axis=1, off=CAB_FL, sign=1, ua=0, va=2, umin=1.20, umax=2.62, vmin=3.00, vmax=4.20),
     "roof": dict(axis=1, off=4.675, sign=-1, ua=0, va=2, umin=1.20, umax=2.62, vmin=2.86, vmax=3.90),
-    "door_L": dict(axis=0, off=CX1 - DOOR_T, sign=-1, ua=2, va=1, umin=2.86, umax=3.94, vmin=3.30, vmax=4.60),
-    "door_R": dict(axis=0, off=CX0 + DOOR_T + 0.005, sign=1, ua=2, va=1, umin=2.86, umax=3.94, vmin=3.30, vmax=4.60),
     "front": dict(axis=2, off=4.29, sign=-1, ua=0, va=1, umin=1.20, umax=2.62, vmin=3.28, vmax=3.68),
     "rear": dict(axis=2, off=CZ0 + 0.025, sign=1, ua=0, va=1, umin=1.20, umax=2.62, vmin=3.28, vmax=3.68),
     "mount": dict(axis=1, off=3.13, sign=-1, ua=0, va=2, umin=1.14, umax=2.71, vmin=2.15, vmax=4.36),
+    **_door_zones("L"), **_door_zones("R"),
 }
+_DZ = {s: ["door_%s_A" % s, "door_%s_C" % s, "door_%s_B" % s, "door_%s_D" % s, "door_%s_F" % s, "floor"] for s in ("L", "R")}
 FIG_PLANES = {
-    "K0200-296002A": ["door_L", "floor"],
-    "K0200-296003": ["door_L", "floor"],
-    "K0200-296004A": ["door_L", "floor"],
-    "K0200-296005": ["door_R", "floor"],
-    "K0200-296006": ["door_R", "floor"],
-    "K0200-296007": ["door_R", "floor"],
-    "K0200-296008": ["floor", "door_R"],
+    "K0200-296002A": _DZ["L"],
+    "K0200-296003": _DZ["L"],
+    "K0200-296004A": _DZ["L"],
+    "K0200-296005": _DZ["R"],
+    "K0200-296006": _DZ["R"],
+    "K0200-296007": _DZ["R"],
+    "K0200-296008": ["floor"] + _DZ["R"][:-1],
     "K0200-296009": ["front", "roof"],
     "K0200-296010": ["roof", "floor"],
     "K0200-296011": ["front", "floor"],
@@ -463,7 +484,10 @@ class _Plane:
         self.rowh = 0.0
 
     def take(self, fu, fv):
-        """Полка: следующая свободная позиция (u, v) для footprint fu × fv; None, если плоскость заполнена."""
+        """Полка: следующая свободная позиция (u, v) для footprint fu × fv; None, если плоскость заполнена или деталь
+        длиннее зоны (без этой проверки деталь длиннее зоны уходила бы за её границу umax)."""
+        if fu > self.umax - self.umin + 1e-9:
+            return None
         if self.u + fu > self.umax + 1e-9:
             self.u = self.umin
             self.v += self.rowh + GAP
