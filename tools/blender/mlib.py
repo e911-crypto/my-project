@@ -69,6 +69,26 @@ def _rot_matrix(rot):
     Rz = Matrix.Rotation(-rz, 4, 'Y')       # ось Z Godot = −Y Blender
     return Ry @ Rx @ Rz
 
+_SCRATCH = "_mlib_scratch"
+
+def _isolated(obj, fn):
+    """Выполняет операторы Blender над одной деталью во вспомогательной сцене, где кроме неё ничего нет.
+    В общей сцене каждый оператор пересчитывает зависимости всех объектов: при 4000 деталей одна новая деталь стоила
+    0,58 с вместо 0,009 с (замер 15.12.2026), полная сборка самосвала не укладывалась в 40 минут. Результат тот же."""
+    scr = bpy.data.scenes.get(_SCRATCH) or bpy.data.scenes.new(_SCRATCH)
+    vl = scr.view_layers[0]
+    scr.collection.objects.link(obj)
+    vl.objects.active = obj; obj.select_set(True, view_layer=vl)
+    try:
+        with bpy.context.temp_override(scene=scr, view_layer=vl, object=obj, active_object=obj,
+                                       selected_objects=[obj], selected_editable_objects=[obj]):
+            fn()
+            out = vl.objects.active or obj
+    finally:
+        for o in list(scr.collection.objects):
+            scr.collection.objects.unlink(o)
+    return out
+
 def _finish(obj, coll, material, bevel=0.0, seg=2, smooth_angle=35.0, subdiv=0):
     obj.data.materials.append(material)
     if bevel > 0:
@@ -76,13 +96,12 @@ def _finish(obj, coll, material, bevel=0.0, seg=2, smooth_angle=35.0, subdiv=0):
         m.harden_normals = False
     if subdiv > 0:
         s = obj.modifiers.new("dense", 'SUBSURF'); s.subdivision_type = 'SIMPLE'; s.levels = subdiv; s.render_levels = subdiv
+    def ops():
+        for md in list(obj.modifiers):
+            bpy.ops.object.modifier_apply(modifier=md.name)
+        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(smooth_angle))
+    _isolated(obj, ops)
     _link(obj, coll)
-    bpy.context.view_layer.objects.active = obj
-    obj.select_set(True)
-    for md in list(obj.modifiers):
-        bpy.ops.object.modifier_apply(modifier=md.name)
-    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(smooth_angle))
-    obj.select_set(False)
     return obj
 
 def _mesh_obj(name, bm):
@@ -154,11 +173,13 @@ def tube(coll, name, pts, radius, material, seg=10):
     sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1)
     for i, p in enumerate(pts): sp.points[i].co = (*B(*p), 1.0)
     cu.bevel_depth = radius; cu.bevel_resolution = max(1, seg // 4); cu.use_fill_caps = True
-    ob = bpy.data.objects.new(name, cu); _link(ob, coll)
-    bpy.context.view_layer.objects.active = ob; ob.select_set(True)
-    bpy.ops.object.convert(target='MESH'); ob = bpy.context.view_layer.objects.active
+    ob = bpy.data.objects.new(name, cu)
+    def ops():
+        bpy.ops.object.convert(target='MESH')
+        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(60))
+    ob = _isolated(ob, ops)
     ob.data.materials.append(material)
-    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(60)); ob.select_set(False)
+    _link(ob, coll)
     return ob
 
 def cut(target, cutter):
@@ -170,11 +191,11 @@ def cut(target, cutter):
 
 def text3d(coll, name, txt, size, pos, rot, material, depth=0.02):
     cu = bpy.data.curves.new(name, 'FONT'); cu.body = txt; cu.size = size; cu.extrude = depth; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'
-    ob = bpy.data.objects.new(name, cu); _link(ob, coll)
+    ob = bpy.data.objects.new(name, cu)
     ob.matrix_world = Matrix.Translation(B(*pos)) @ _rot_matrix(rot) @ Matrix.Rotation(math.pi / 2, 4, 'X')
-    bpy.context.view_layer.objects.active = ob; ob.select_set(True)
-    bpy.ops.object.convert(target='MESH'); ob = bpy.context.view_layer.objects.active
-    ob.data.materials.append(material); ob.select_set(False)
+    ob = _isolated(ob, lambda: bpy.ops.object.convert(target='MESH'))
+    ob.data.materials.append(material)
+    _link(ob, coll)
     return ob
 
 def join(coll, name, objs):
@@ -187,29 +208,60 @@ def join(coll, name, objs):
 # ---------------- затенение в стыках и запылённость (в цвет вершин) ----------------
 def bake_ao_and_dirt(coll, samples=24, dirt_height=1.6, dirt=(0.62, 0.52, 0.4), dirt_amount=0.55, seed_noise=True, objs=None, ao_floor=0.25):
     """Запекает Ambient Occlusion в цвет вершин и добавляет пыль/грязь снизу.
-    Итоговый цвет вершин умножается на цвет материала в Godot."""
+    Итоговый цвет вершин умножается на цвет материала в Godot.
+
+    Запекание идёт ОДНИМ проходом по временной склейке всех деталей (15.12.2026): Blender запекает выбранные объекты по
+    одному и для каждого заново готовит всю сцену, поэтому при ~10 тысячах деталей шасси запекание не заканчивалось за
+    часы. Вершины склейки идут в порядке деталей, результат раскладывается обратно по смещениям. На время запекания сами
+    детали скрыты от рендера (иначе склейка затенялась бы их же копиями); остальные объекты сцены затеняют как раньше."""
+    import numpy as np
     scn = bpy.context.scene; scn.render.engine = 'CYCLES'; scn.cycles.device = 'CPU'; scn.cycles.samples = samples
     scn.render.bake.target = 'VERTEX_COLORS'
     objs = objs if objs is not None else [o for o in coll.objects if o.type == 'MESH']
+    objs = [o for o in objs if o.type == 'MESH' and len(o.data.vertices)]
+    if not objs: return
     for o in objs:
         if not o.data.color_attributes: o.data.color_attributes.new("Col", 'FLOAT_COLOR', 'POINT')
         o.data.color_attributes.active_color = o.data.color_attributes[0]
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in objs: o.select_set(True)
-    bpy.context.view_layer.objects.active = objs[0]
-    bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
-    import random
-    rnd = random.Random(7)
+    # --- временная склейка: вершины в порядке objs, в мировых координатах ---
+    bm = bmesh.new(); counts = []
     for o in objs:
-        ca = o.data.color_attributes[0]; mw = o.matrix_world
-        for i, v in enumerate(o.data.vertices):
-            c = ca.data[i].color
-            ao = c[0] * (1.0 - ao_floor) + ao_floor   # не чернить полностью (ao_floor — нижняя граница затенения)
-            y = (mw @ v.co).z         # высота над грунтом
-            k = max(0.0, min(1.0, 1.0 - y / dirt_height)) ** 1.5 * dirt_amount
-            k += (rnd.random() - 0.5) * 0.08 * k
-            col = [ao * (1 - k + k * dirt[j]) for j in range(3)]
-            ca.data[i].color = (*col, 1.0)
+        tmp = o.data.copy(); tmp.transform(o.matrix_world)
+        bm.from_mesh(tmp); counts.append(len(o.data.vertices)); bpy.data.meshes.remove(tmp)
+    me = bpy.data.meshes.new("_ao_bake"); bm.to_mesh(me); bm.free()
+    assert len(me.vertices) == sum(counts), "склейка для запекания: число вершин не сошлось"
+    for old in list(me.color_attributes): me.color_attributes.remove(old)        # слои цвета деталей в склейку не нужны (иначе их два)
+    me.color_attributes.new("AO", 'FLOAT_COLOR', 'POINT'); me.color_attributes.active_color = me.color_attributes["AO"]
+    me.materials.append(objs[0].data.materials[0] if objs[0].data.materials else bpy.data.materials.new("_ao_bake"))
+    tob = bpy.data.objects.new("_ao_bake", me); scn.collection.objects.link(tob)
+    hidden = [(o, o.hide_render) for o in objs]
+    for o in objs: o.hide_render = True
+    try:
+        bpy.ops.object.select_all(action='DESELECT')
+        tob.select_set(True); bpy.context.view_layer.objects.active = tob
+        res = bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
+        baked = np.empty(len(me.vertices) * 4, dtype=np.float32)
+        me.color_attributes["AO"].data.foreach_get("color", baked)
+        baked = baked.reshape(-1, 4)
+        if os.environ.get("MLIB_BAKE_DEBUG"):
+            print("BAKE_DBG", res, len(objs), "дет.,", len(me.vertices), "верш.; AO: среднее %.3f мин %.3f макс %.3f" % (baked[:, 0].mean(), baked[:, 0].min(), baked[:, 0].max()), flush=True)
+    finally:
+        for o, h in hidden: o.hide_render = h
+        bpy.data.objects.remove(tob, do_unlink=True); bpy.data.meshes.remove(me)
+    # --- раскладка по деталям + пыль снизу (то же правило, что раньше; шум — тем же зерном, но другим генератором) ---
+    rnd = np.random.RandomState(7); dirt_c = np.array(dirt, dtype=np.float32); off = 0
+    for o, n in zip(objs, counts):
+        c0 = baked[off:off + n, 0]; off += n
+        co = np.empty(n * 3, dtype=np.float32); o.data.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+        mw = np.array(o.matrix_world, dtype=np.float32)
+        y = co @ mw[2, :3] + mw[2, 3]                      # высота над грунтом (Z Blender)
+        ao = c0 * (1.0 - ao_floor) + ao_floor              # не чернить полностью (ao_floor — нижняя граница затенения)
+        k = np.clip(1.0 - y / dirt_height, 0.0, 1.0) ** 1.5 * dirt_amount
+        k = k + (rnd.random_sample(n).astype(np.float32) - 0.5) * 0.08 * k
+        col = np.ones((n, 4), dtype=np.float32)
+        col[:, :3] = ao[:, None] * (1.0 - k[:, None] + k[:, None] * dirt_c[None, :])
+        o.data.color_attributes[0].data.foreach_set("color", col.ravel())
+        o.data.update()
 
 def _g(v):
     """Blender → Godot: (x, y, z)_G = (x, z, −y)_B"""
