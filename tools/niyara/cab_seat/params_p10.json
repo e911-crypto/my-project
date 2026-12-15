@@ -1,0 +1,153 @@
+{
+"seat_slide": 0.12,
+"wheel_tel": 0.04,
+"pedal_deg": 12,
+"pelvis": -14,
+"sp1": 3,
+"sp2": 1,
+"sp3": -2,
+"head_pitch": 4,
+"clav": 8,
+"clav_up": 0,
+"grip_a": -3,
+"gamma": 0,
+"phi": 35,
+"grip_d": 0.062,
+"palm_gap": 0.0005,
+"elbow_out": 0.6,
+"elbow_back": 0.3,
+"tw_f": 0.25,
+"tw_f1": 0.7,
+"rfoot_yaw": 8,
+"rfoot_dx": 0.0,
+"rfoot_x": -0.025,
+"gap": 0.0005,
+"lfoot_yaw": 10,
+"lfoot_x": 2.34,
+"lfoot_heel_z": 3.73,
+"knee_out": 0.12,
+"curl": {
+"index": [
+40,
+50,
+30
+],
+"middle": [
+45,
+55,
+30
+],
+"ring": [
+50,
+55,
+30
+],
+"pinky": [
+55,
+55,
+30
+]
+},
+"thumb": [
+10,
+0,
+20,
+20
+],
+"sink": 0.015,
+"back_sink": 0.008,
+"hip_y0": 3.7,
+"hip_z0": 0.12,
+"iters": 14,
+"scap_sink": 0.004,
+"back_deg": 5,
+"skin_gap": 0.003,
+"tune_gamma": [
+-10,
+0,
+10,
+20,
+30,
+40
+],
+"tune_phi": [
+15,
+20,
+25,
+30,
+35
+],
+"tune_eout": [
+0.15,
+0.3,
+0.45,
+0.6
+],
+"tune_eback": [
+-0.1,
+0.1,
+0.3
+],
+"tune_grip": false,
+"fingers": true,
+"finger_gap": 0.0004,
+"flex_lim": {
+"01": [
+-10,
+95
+],
+"02": [
+0,
+105
+],
+"03": [
+0,
+80
+]
+},
+"thumb_flex": [
+-10,
+0,
+10,
+20,
+30
+],
+"thumb_abd": [
+-30,
+-15,
+0,
+15,
+30
+],
+"gaze": true,
+"gaze_dist": 40.0,
+"eye_down": 3.0,
+"ground_y": 0.0,
+"hair_gap": 0.001,
+"syn": [
+1.0,
+1.15,
+0.8
+],
+"thumb_lim": [
+[
+0,
+60
+],
+[
+0,
+80
+]
+],
+"thumb_syn": [
+1.0,
+0.9
+],
+"boot_fix": true,
+"leg_check": true,
+"boot_z": [
+0.0,
+0.045
+],
+"rfoot_search": true
+}

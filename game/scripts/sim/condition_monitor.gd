@@ -41,7 +41,7 @@ const GENERIC := [
 const SPOT := {
 	"engine": [Vector3(0, 2.6, 3.0), 1.0], "turbo": [Vector3(0.8, 3.0, 2.6), 1.0], "radiator": [Vector3(0, 2.8, 4.6), 0.0],
 	"transmission": [Vector3(0, 1.6, 0.6), 1.0], "final_drive": [Vector3(2.3, 1.35, -2.27), 1.0], "brakes": [Vector3(-2.3, 1.35, -2.27), -1.0],
-	"suspension": [Vector3(2.2, 1.9, 2.16), 1.0], "steering": [Vector3(-0.6, 1.4, 2.6), -1.0], "hoist": [Vector3(1.2, 1.8, -0.4), 1.0],
+	"suspension": [Vector3(2.2, 1.9, 2.16), 1.0], "steering": [Vector3(-0.6, 1.4, 2.6), -1.0], "hoist": [Vector3(1.12, 1.78, -0.49), 1.0],
 	"frame": [Vector3(0.6, 1.1, 0.0), 1.0], "body": [Vector3(0, 4.2, -3.2), 1.0], "tires": [Vector3(-2.3, 1.35, 2.16), -1.0],
 	"electric": [Vector3(1.6, 2.4, 3.2), 1.0], "fire": [Vector3(-1.6, 3.6, 2.4), -1.0], "lube": [Vector3(1.0, 1.6, 1.2), 1.0],
 }
