@@ -174,30 +174,9 @@ for sx in (-1, 1):
 # нижние кронштейны гидроцилиндров подъёма кузова (на лонжеронах)
 HC_FRAME = (1.2, 1.05, -0.31)    # нижний шарнир цилиндра (±x) — перед задним колесом
 HC_BODY = (1.035, 2.265 - PIV[1], -0.47 - PIV[2])  # верхний шарнир (в координатах кузова): под днищем, как в hd785_body_build.py (HCX 1,035 — вилка снаружи лонжерона рамы, 15.12.2026; по фото кузова снизу 0,97; было 1,2). Нижний — на раме x 1,2: цилиндр наклонён внутрь
-# Кронштейн нижней опоры (без номера; в каталоге рамы J3100-118001/2 отдельной позицией нет — часть сварной рамы, форма — НЕТ
-# ДАННЫХ, ОЦЕНКА). 15.12.2026: лонжерон поднят по линии кузова (низ у z −0,31 — y 1,77), прежний брусок (y 0,93…1,48) висел
-# в 0,29 м под рамой. Теперь: передняя плита (z −0,160…−0,125, перед цилиндром — он при подъёме кузова уходит назад),
-# приварена к наружной грани лонжерона (x 0,89) до y низ лонжерона + 0,25; от неё назад — две щеки вокруг проушины цилиндра
-# (x 1,02…1,05 и 1,35…1,38, зазор 8 мм до гильзы r 0,128 и колец r 0,142), отверстия под палец. Палец Ø80 — мануал
-# SRU05914-00 стр. 13 («опорный палец цилиндра 80»; было Ø180).
-for sx in (-1, 1):
-    _zp, _yp = HC_FRAME[2], HC_FRAME[1]
-    _zf0, _zf1 = -0.160, -0.125
-    _bm = bmesh.new()
-    _x0, _x1 = sorted((sx * (FRAME_X + RAIL_T / 2), sx * 1.38))
-    HF._prism_zy(_bm, [(_zf0, 0.93), (_zf1, 0.93), (_zf1, HF.RAIL_BOT(_zf1) + 0.25), (_zf0, HF.RAIL_BOT(_zf0) + 0.25)], _x0, _x1)
-    _pts = [Vector((_zf1 - 0.035, 0.95)), Vector((_zf1 - 0.035, 1.15))]
-    _pts += [Vector((_zp + 0.10 * math.cos(2 * math.pi * k / 32), _yp + 0.10 * math.sin(2 * math.pi * k / 32))) for k in range(32)]
-    from mathutils.geometry import convex_hull_2d as _ch2
-    _hull = [(_pts[i].x, _pts[i].y) for i in _ch2(_pts)]
-    if sum(_hull[i - 1][0] * _hull[i][1] - _hull[i][0] * _hull[i - 1][1] for i in range(len(_hull))) < 0: _hull = _hull[::-1]
-    _hole = [(_zp + 0.041 * math.cos(-2 * math.pi * k / 24), _yp + 0.041 * math.sin(-2 * math.pi * k / 24)) for k in range(24)]
-    for _ca, _cb in ((1.02, 1.05), (1.35, 1.38)):
-        _xa, _xb = sorted((sx * _ca, sx * _cb))
-        HF._prism_zy(_bm, _hull, _xa, _xb, [_hole])
-    _me = bpy.data.meshes.new("frame_hoist_bracket"); _bm.to_mesh(_me); _bm.free()
-    _o = bpy.data.objects.new("frame_hoist_bracket", _me); _o.data.materials.append(ST); C.objects.link(_o)
-    cyl(C, "frame_hoist_pin", 0.04, 0.37, (sx * HC_FRAME[0], HC_FRAME[1], HC_FRAME[2]), CH, 'x', 16, 0.004)
+# кронштейн нижней опоры цилиндра подъёма (часть сварной рамы, без номера) — hd785_hoist.build_frame_bracket
+import hd785_hoist as HH
+HH.build_frame_bracket(C, M, HC_FRAME)
 # освещение по каталогу HD785-7 (узел lights): фары, противотуманка, маячок, задний фонарный блок, фонари счётчика.
 # Старые фонари (lights_housing/lights_lens у крыльев, lights_tail_*, lights_reverse, cab_beacon) удалены: пересекались с узлом.
 import hd785_lights as HL
@@ -220,6 +199,12 @@ Bc = collection("body")
 P = PIV
 _body_sub = HBB.build_body(Bc, M)
 BODY_FIG = HBB.BODY_FIG
+
+# =============================== ЦИЛИНДРЫ ПОДЪЁМА ===============================
+# по каталогу T3130 (hd785_hoist.py): гильзой вверх (к кузову), штоком вниз (к раме), втянутые; отдельный файл
+# hd785_hoist.glb — в игре цилиндры двигаются (HydCyl в haul_truck.gd), в выгрузку шасси не входят
+H = collection("hoist")
+HH.build_hoist(H, M)
 
 # =============================== КОЛЁСА ===============================
 # три вида колёс по фото машины заказчика (tools/blender/hd785_wheel.py): переднее, заднее наружное, заднее внутреннее
@@ -264,6 +249,7 @@ for o in Bc.objects:
 if not os.environ.get("WHEELS_ONLY"):
     export_glb(C, os.path.join(OUT, "hd785_chassis.glb"))
     export_glb(Bc, os.path.join(OUT, "hd785_body.glb"))
+    export_glb(H, os.path.join(OUT, "hd785_hoist.glb"))
 # колёса экспортируются в собственных координатах (временные копии не входят в коллекции)
 export_glb(Wf, os.path.join(OUT, "hd785_wheel_front.glb"))
 export_glb(Wo, os.path.join(OUT, "hd785_wheel_outer.glb"))
@@ -276,21 +262,8 @@ for o in Bc.objects:
     o.matrix_world = Matrix.Translation(B(*PIV)) @ o.matrix_world
 print("EXPORT OK", OUT)
 
-def hoist_cylinder(coll, a, b):
-    """Двухступенчатый гидроцилиндр между точками a (рама) и b (кузов), координаты Godot."""
-    import mathutils
-    A, Bp = mathutils.Vector(a), mathutils.Vector(b); d = Bp - A; L = d.length; u = d / L
-    def seg(name, r, t0, t1, m):
-        p0, p1 = A + u * (L * t0), A + u * (L * t1)
-        return tube(coll, name, [tuple(p0), tuple(p1)], r, m, seg=16)
-    # радиусы — по мануалу SRU05914-00 стр. 13 и SRU05905 (цилиндр подъёмника): гильза — расточка 1-й ступени Ø215 + стенка 20 мм
-    # (ОЦЕНКА) → r 0,128; подвижный цилиндр 1-й ступени Ø200 → r 0,100; шток Ø130 → r 0,065 (было 0,20 / 0,15 / 0,10 — в 1,5 раза больше)
-    seg("hoist_barrel", 0.128, 0.0, 0.6, Y); seg("hoist_ring", 0.142, 0.55, 0.6, BK); seg("hoist_ring", 0.142, 0.0, 0.06, BK)
-    seg("hoist_stage1", 0.100, 0.58, 0.82, CH); seg("hoist_stage2", 0.065, 0.8, 0.97, CH)
 if os.environ.get("PREVIEW", "1") == "1":
     PV = collection("preview_only")
-    for sx in (-1, 1):
-        hoist_cylinder(PV, (sx * HC_FRAME[0], HC_FRAME[1], HC_FRAME[2]), (sx * HC_BODY[0], HC_BODY[1] + PIV[1], HC_BODY[2] + PIV[2]))
     for o in WHEELS: o.hide_render = True
     s = int(os.environ.get("PREVIEW_SAMPLES", "40"))
     sx, sy, sz = SEAT_PT
