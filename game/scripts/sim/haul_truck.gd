@@ -69,10 +69,12 @@ static func create(s: Dictionary) -> HaulTruck:
 		_walkway(vis)
 	t.load_mi = ModelHD785.load_mesh(); t.load_mi.position = Vector3(0, ModelHD785.BODY_FLOOR + 0.2, 1.1); t.load_mi.visible = false; t.body_pivot.add_child(t.load_mi)
 	t.load_rocks = MultiMeshInstance3D.new(); t.load_rocks.name = "LoadRocks"; t.load_rocks.visible = false; t.body_pivot.add_child(t.load_rocks)
-	# двухступенчатые гидроцилиндры подъёма кузова: рама (±1.2, 1.05, −0.31) → проушины под дном кузова
+	# двухступенчатые гидроцилиндры подъёма кузова: рама (±1.2, 1.05, −0.31) → пальцы вилок под дном кузова (±1.035, 2.265, −0.47)
+	# (вилка снаружи лонжерона рамы, 15.12.2026; по фото кузова снизу ±0.97 — расхождение записано в hd785_body_build.py)
+	# (tools/blender/hd785_body_build.py HCX/HCY/HCZ; в координатах кузова — от оси опрокидывания (0, 2.709, −3.235))
 	t.cyls = []
 	for sx in [-1.0, 1.0]:
-		t.cyls.append(HydCyl.new(vis, Vector3(sx * 1.2, 1.05, -0.31), t.body_pivot, Vector3(sx * 1.2, -0.209, 2.765), 0.15, 2))
+		t.cyls.append(HydCyl.new(vis, Vector3(sx * 1.2, 1.05, -0.31), t.body_pivot, Vector3(sx * 1.035, -0.444, 2.765), 0.15, 2))
 	# двигатель: ось X модели (коленвал) → назад машины (−Z), Z модели → вправо (+X), Y → вверх; начало — ось коленвала
 	# под кабиной, между осями (по фото заказчика, левый борт): y = 1,7 м, z = 0,95 м
 	var eng := Node3D.new(); eng.name = "Engine"
