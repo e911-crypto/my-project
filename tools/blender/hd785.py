@@ -140,6 +140,8 @@ import hd785_cab_controls as HCC
 HCB.build_cab_body(C, M)
 HCD.build_cab_dash(C, M)
 HCC.build_cab_controls(C, M)
+import hd785_cab_fit as HCF                 # сборка салона: места и вид деталей частей 1–3 по каталогу и брошюре
+HCF.fit(C, M)
 # посадка водителя и руль — как в game/scripts/sim/haul_truck.gd (TRAINER_SEAT)
 SEAT_PT, WHEEL_PT = (1.47, 3.71, 3.24), (2.21, 3.99, 3.68)
 print("CAB seat", SEAT_PT, "wheel", WHEEL_PT)
