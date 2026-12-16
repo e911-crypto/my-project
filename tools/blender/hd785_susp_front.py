@@ -576,6 +576,25 @@ def _hole(coll, mat, target, C, A, r, t0, t1, seg=32):
     cut(target, _rev(coll, 'tmp_cut', [(0, t0), (r, t0), (r, t1), (0, t1)], C, A, mat, seg))
 
 
+def _beam(coll, name, cl, wh0, wh1, ch, mat):
+    """Литая балка переменного сечения: прямоугольник с фасками (ширина в плане × высота) тянется вдоль оси cl
+    (машинные координаты), размеры линейно меняются от wh0 к wh1. Замкнутая сетка, торцы закрыты."""
+    bm = bmesh.new(); rings = []; n = len(cl); up = Vector((0, 1, 0))
+    for i, c in enumerate(cl):
+        tg = (cl[min(i + 1, n - 1)] - cl[max(i - 1, 0)]).normalized()
+        sd = up.cross(tg).normalized(); u2 = tg.cross(sd).normalized(); q = i / (n - 1.0)
+        w = (wh1[0] + (wh0[0] - wh1[0]) * (1 - q) ** 2.4) / 2; h = (wh0[1] + (wh1[1] - wh0[1]) * q) / 2
+        prof = [(w - ch, h), (w, h - ch), (w, -h + ch), (w - ch, -h), (-w + ch, -h), (-w, -h + ch), (-w, h - ch), (-w + ch, h)]
+        rings.append([bm.verts.new(B(*(c + sd * a + u2 * b))) for a, b in prof])
+    for i in range(n - 1):
+        for k in range(8):
+            j = (k + 1) % 8
+            bm.faces.new((rings[i][k], rings[i][j], rings[i + 1][j], rings[i + 1][k]))
+    bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return _finish(_mesh_obj(name, bm), coll, mat, 0.0, 2, smooth_angle=30.0)
+
+
 def fig_lever(coll, M, side):
     """Рычаг поворотного кулака и А-образный рычаг — рисунок LinkOne F4400-029010A / 029023A, мануал SRU05910-00.
     Строится в системе стойки (ось вертикальна, x = ±RX), затем переносится _strut_matrix (наклон INCL, без разворота).
@@ -589,7 +608,7 @@ def fig_lever(coll, M, side):
       • А-рычаг: вершина (гнездо втулки), две ветви и проушины опор B и C; в проушинах — втулки 07137-06010
         (Ø60 / сфера Ø120, поз. 10–13), кольца 07000-B2060 ×2 и пыльники 561-40-61610 ×2 на опору.
     ОЦЕНКА: все размеры, кроме диаметров пальцев и втулок из таблицы мануала (стр. 161 PDF); форма плиты, вилки и ветвей
-    (ветви — круглый прокат Ø110, в оригинале — литая балка); положение проушин, опор B и C — замер по чертежу мануала.
+    (ветви — литая балка прямоугольного сечения с фасками, сужается к проушинам; сечение и косынка — ОЦЕНКА по рис. 029010A); положение проушин, опор B и C — замер по чертежу мануала.
     Упрощения: шпонки утоплены в паз плиты, ответный паз в дне
     корпуса не прорезан; сферическая втулка — цилиндр Ø210 × 120 (обойма), сфера не моделируется; флажки пальцев —
     круглая головка Ø80, стопорный болт стоит рядом на вилке.
@@ -661,6 +680,7 @@ def fig_lever(coll, M, side):
     for o in [o for o in coll.objects if o not in before]:
         o.matrix_world = Mx @ o.matrix_world
     # --- ветви и проушины А-рычага (мировые координаты): подход к проушине — поперёк оси пальца; палец B вдоль машины, палец C — по диагонали
+    eyes_c = []
     K = S2W(side, (cx, YK, cz))
     for (px, py, pz), elbow, AJ in ((PIV_B, 0.25, Z), (PIV_C, 0.35, axis_C(side))):
         Cj = Vector((sx * px, py, pz))
@@ -668,18 +688,80 @@ def fig_lever(coll, M, side):
         Pe = Cj + N * elbow
         arm_parts.append(_rev(coll, 'arm_eye', [(0.060, -0.035), (0.095, -0.035), (0.095, 0.035), (0.060, 0.035)],
                               Cj, AJ, ST, 32))
-        leg = tube(coll, 'arm_leg', [K, tuple(Pe), tuple(Cj)], 0.055, ST, 16)
-        # ветвь входит в тело вершины и проушины (объединение без совпадающих граней), вырезаются только отверстия под втулки
-        hc = _rev(coll, 'tmp_cut', [(0, YK - 0.3), (0.105, YK - 0.3), (0.105, YK + 0.3), (0, YK + 0.3)], C0, Y, ST, 32)
-        hc.matrix_world = Mx @ hc.matrix_world
-        cut(leg, hc)
-        _hole(coll, ST, leg, Cj, AJ, 0.060, -0.25, 0.25)
-        arm_parts.append(leg)
+        eyes_c.append((Cj, AJ))
+        arm_parts.append(_rev(coll, 'arm_boss', [(0, 0.085), (0.016, 0.085), (0.016, 0.108), (0, 0.108)], Cj, Vector((0, 1, 0)), ST, 16))
         _ring(coll, ST, 'bushing', '07137-06010', Cj, AJ, 0.060, 0.030, -0.035, 0.035, seg=32)
         for sg in (1, -1):
             _torus(coll, RB, 'oring', '07000-B2060', Cj, AJ, 0.033, 0.003, sg * 0.038)
             t0, t1 = sorted((sg * 0.035, sg * 0.066))
             _ring(coll, RB, 'boot', '561-40-61610', Cj, AJ, 0.056, 0.042, t0, t1, rho=RUBBER, seg=32)
+    # тело рычага — литая треугольная плита (рис. 029010A, поз. 9): наружные кромки прямые (от гнезда шкворня к проушинам),
+    # внутренний контур — большая дуга; прямая длинная ветвь идёт к передней опоре C (на её наружной грани три прилива), короткая — к задней опоре B
+    Kv = Vector(K); (Bc, aB), (Cc, aC) = eyes_c
+    nrm = (Bc - Kv).cross(Cc - Kv).normalized()
+    if nrm.y < 0: nrm = -nrm
+    dB = (Bc - Kv).normalized(); dC = (Cc - Kv).normalized(); LB = (Bc - Kv).length; LC = (Cc - Kv).length
+    oB = aB if aB.dot(Cc - Bc) < 0 else -aB                 # наружу от второй ветви
+    oC = aC if aC.dot(Bc - Cc) < 0 else -aC
+    nB = dB.cross(nrm); nB = nB if nB.dot(oB) > 0 else -nB
+    nC = dC.cross(nrm); nC = nC if nC.dot(oC) > 0 else -nC
+    RA = 0.165
+    Be = Bc - dB * 0.078; Ce = Cc - dC * 0.078               # торцы плиты — в стенке проушин (Ø120…190), отверстия не затрагиваются
+    P0 = Be - oB * 0.030; P3 = Ce - oC * 0.030
+    P1 = P0 - dB * 0.80 * LB; P2 = P3 - dC * 0.98 * LC        # прямая длинная ветвь — к передней опоре C (рис. J3630-009002)
+    bez = [(1 - q) ** 3 * P0 + 3 * q * (1 - q) ** 2 * P1 + 3 * q * q * (1 - q) * P2 + q ** 3 * P3 for q in [i / 32.0 for i in range(33)]]
+    e1 = nB; e2 = nrm.cross(nB)
+    a0 = math.atan2(nC.dot(e2), nC.dot(e1))                 # угол от nB до nC вокруг nrm
+    sweep = a0 if a0 > 0 else a0 + 2 * math.pi
+    if (e1 * math.cos(sweep / 2) + e2 * math.sin(sweep / 2)).dot(dB + dC) > 0: sweep -= 2 * math.pi   # обход вершины с тыльной стороны
+    arc = [Kv + (e1 * math.cos(sweep * i / 16.0) + e2 * math.sin(sweep * i / 16.0)) * RA for i in range(17)]
+    outl = [Be + oB * 0.030] + [P0] + bez[1:-1] + [P3, Ce + oC * 0.030] + arc[::-1]
+    if os.environ.get('ARMDBG'):
+        _p = [((q - Kv).dot(e1), (q - Kv).dot(e2)) for q in outl]
+        def _x(a, b, c, d):
+            o = lambda p, q, r: (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+            return o(a, b, c) * o(a, b, d) < 0 and o(c, d, a) * o(c, d, b) < 0
+        _n = len(_p)
+        print('ARMDBG cross', [(i, j) for i in range(_n) for j in range(i + 2, _n) if (i, j) != (0, _n - 1) and _x(_p[i], _p[(i + 1) % _n], _p[j], _p[(j + 1) % _n])])
+        print('ARMDBG pts', [(round(a, 3), round(b, 3)) for a, b in _p])
+    TPL = 0.115                                              # толщина плиты — ОЦЕНКА по рисунку (ниже гнезда шкворня 160 мм)
+    bm = bmesh.new()
+    lo = [bm.verts.new(B(*(q - nrm * TPL / 2))) for q in outl]; hi = [bm.verts.new(B(*(q + nrm * TPL / 2))) for q in outl]
+    f0 = bm.faces.new(lo); f1 = bm.faces.new(hi[::-1]); n = len(outl)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((lo[j], lo[i], hi[i], hi[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    cap_e = [e for e in bm.edges if any(f in (f0, f1) for f in e.link_faces)]
+    if not os.environ.get('NOBEV'): bmesh.ops.bevel(bm, geom=cap_e, offset=0.012, segments=2, profile=0.5, affect='EDGES')   # литейные радиусы кромок
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    body = _finish(_mesh_obj('arm_body', bm), coll, ST, 0.0, 2, smooth_angle=35.0)
+    if os.environ.get('ARMDBG'):
+        _b = bmesh.new(); _b.from_mesh(body.data); print('ARMDBG pre', len(_b.verts), round(_b.calc_volume(), 5), sum(1 for e in _b.edges if not e.is_manifold)); _b.free()
+    hc = _rev(coll, 'tmp_cut', [(0, YK - 0.3), (0.105, YK - 0.3), (0.105, YK + 0.3), (0, YK + 0.3)], C0, Y, ST, 32)
+    hc.matrix_world = Mx @ hc.matrix_world
+    cut(body, hc)
+    if os.environ.get('ARMDBG'):
+        _b = bmesh.new(); _b.from_mesh(body.data); print('ARMDBG cut', len(_b.verts), round(_b.calc_volume(), 5), sum(1 for e in _b.edges if not e.is_manifold)); _b.free()
+
+    arm_parts.append(body)
+    def ob(c, size, ex, ew):
+        """Брусок: size = (вдоль ex, по нормали плиты, вдоль ew), центр c (машинные координаты)."""
+        o = box(coll, 'arm_blk', size, (0, 0, 0), ST, bevel=0.0)
+        bx, bn, bw = Vector(B(*ex)), Vector(B(*nrm)), Vector(B(*ew))
+        if bx.cross(bw).dot(bn) < 0: bw = -bw              # правая тройка: без зеркалирования (иначе булево объединение ломается)
+        o.matrix_world = Matrix(((bx.x, bw.x, bn.x, 0), (bx.y, bw.y, bn.y, 0), (bx.z, bw.z, bn.z, 0), (0, 0, 0, 1)))
+        o.matrix_world.translation = Vector(B(*c))
+        bpy.context.view_layer.update()
+        return o
+    for q in (0.30, 0.50, 0.70):                             # три прилива на наружной грани прямой ветви к опоре C (назначение — НЕТ ДАННЫХ)
+        arm_parts.append(ob(Kv + dC * LC * q + nC * (RA + (0.030 - RA) * q * LC / (LC - 0.078) + 0.006), (0.045, 0.06, 0.03), dC, nC))
+    # гнездо шкворня по рисунку: со стороны прямой ветви — плоская грань (прилив вдоль ветви) с бобышкой пробки
+    arm_parts.append(ob(Kv + dC * 0.07 + nC * 0.142, (0.30, 0.150, 0.064), dC, nC))   # вне отверстия Ø210 — вырез не нужен
+    arm_parts.append(_rev(coll, 'arm_boss', [(0, 0.170), (0.014, 0.170), (0.014, 0.186), (0, 0.186)], Kv + dC * 0.13, nC, ST, 16))
+    # шейки проушин: проушина опоры B — вытянутый блок выше плиты, у проушины C — пояс перед кольцом (рис., вид A)
+    arm_parts.append(ob(Cc - dC * 0.125, (0.11, 0.170, 0.066), dC, oC))
+    arm_parts.append(ob(Bc - dB * 0.115, (0.09, 0.150, 0.066), dB, oB))
     _mk(_union(arm_parts), 'arm', s['arm'])                # вершина, ветви и проушины — одна деталь
 
 

@@ -123,7 +123,7 @@ def build_side(coll, M, side):
     # 3 пластина: плоское основание на приливе корпуса цилиндра (2 болта 4 с шайбами 5) и круглая стойка под хомуты (рис., вид A)
     tmA = (TO_A[0] + TO_A[1]) / 2
     foot = obox(coll, P(tmA, H_A, 0.174), eo, eh, ef, 0.080, 0.100, 0.008, st)
-    O["pl3"] = clean(HFB.union(foot, cones(coll, [{"r": 0.014, "L": 0.036, "seg": 32, "c": tuple(P(tmA, H_A, 0.194)), "d": tuple(ef)}], st)))
+    O["pl3"] = clean(HFB.union(foot, cones(coll, [{"r": 0.011, "L": 0.0335, "seg": 32, "c": tuple(P(tmA, H_A, 0.19475)), "d": tuple(ef)}], st)))
     for dh in (-0.032, 0.032):
         bolt_w(coll, fp, "01010-81230", "01643-31232", P(tmA, H_A + dh, 0.178), ef, 0.012, 0.030, st, CT, ("pl3",))
     pads = [("pl3", H_A, "01010-81260", 0.060, (TO_A[1], TO_A[0]), 1)]
@@ -142,31 +142,31 @@ def build_side(coll, M, side):
     R1, R2 = 0.012, 0.015
     def saddle(ta, tb, sg):
         """Хомут 19 — седловидная пластина: две дуги вокруг подушек и плоская перемычка с отверстием под болт."""
-        w = math.sqrt(R2 * R2 - 0.003 ** 2); poly = []
-        a0 = math.asin(0.003 / R2)
-        for i in range(13):                                    # наружная дуга вокруг ta: от 180° до перемычки
-            a = math.pi - (math.pi - a0) * i / 12
+        G, W = 0.0005, 0.0035                                  # зазор между половинами и верх перемычки
+        a0, g2, g1 = math.asin(W / R2), math.asin(G / R2), math.asin(G / R1); poly = []; N = 24
+        for i in range(N + 1):                                 # наружная дуга вокруг ta
+            a = (math.pi - g2) - (math.pi - g2 - a0) * i / N
             poly.append((ta + R2 * math.cos(a), TF_B + sg * R2 * math.sin(a)))
-        for i in range(13):                                    # наружная дуга вокруг tb
-            a = math.pi - a0 - (math.pi - a0) * i / 12
+        for i in range(N + 1):                                 # наружная дуга вокруг tb
+            a = (math.pi - a0) - (math.pi - a0 - g2) * i / N
             poly.append((tb + R2 * math.cos(a), TF_B + sg * R2 * math.sin(a)))
-        for i in range(13):                                    # внутренняя дуга вокруг tb (обратно)
-            a = math.pi * i / 12
+        for i in range(N + 1):                                 # внутренняя дуга вокруг tb (обратно)
+            a = g1 + (math.pi - 2 * g1) * i / N
             poly.append((tb + R1 * math.cos(a), TF_B + sg * R1 * math.sin(a)))
-        for i in range(13):
-            a = math.pi * i / 12
+        for i in range(N + 1):
+            a = g1 + (math.pi - 2 * g1) * i / N
             poly.append((ta + R1 * math.cos(a), TF_B + sg * R1 * math.sin(a)))
         return poly
     for host, hc, pnb, Lb, (ta, tb), side_b in pads:
         tm = (ta + tb) / 2
         for to in (ta, tb):                                    # 20 подушки — круглые резиновые втулки на трубках
-            put(annular_prism(coll, "tmp", P(to, hc - 0.015, TF_B), eh, R1 - 0.0003, 0.0052, 0.030, 36, rb, 16), "подушка", "07095-10421", fp, RUBBER)
+            put(annular_prism(coll, "tmp", P(to, hc - 0.013, TF_B), eh, 0.01194, 0.0052, 0.026, 36, rb, 16), "подушка", "07095-10421", fp, RUBBER)
         for sg in (-1, 1):                                     # 19 хомуты — две седловидные пластины с обеих сторон
             cl = pr(saddle(ta, tb, sg), hc - 0.013, hc + 0.013)
             cut(cl, cones(coll, [{"r": 0.0066, "L": 0.02, "seg": 16, "c": tuple(P(tm, hc, TF_B)), "d": tuple(ef)}], st))
             cl.data.materials.clear(); cl.data.materials.append(zn)
             put(clean(cl), "хомут", "07094-30417", fp)
-        bolt_w(coll, fp, pnb, "01643-31232", P(tm, hc, TF_B + side_b * 0.003), ef * side_b, 0.012, Lb, st, CT, (host,))
+        bolt_w(coll, fp, pnb, "01643-31232", P(tm, hc, TF_B + side_b * 0.0035), ef * side_b, 0.012, Lb, st, CT, (host,))
     dn = -eh
     for k, key in enumerate(("t9", "t14")):
         E = hub + pp["el"][k] + Vector((0, 0.002, 0))

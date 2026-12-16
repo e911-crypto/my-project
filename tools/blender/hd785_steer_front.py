@@ -19,17 +19,25 @@ B, C, D и пальцев гидроцилиндров; длины пальце�
 наклонена вместе с пальцем рычага (6,4°), сама тяга прямая.
 Координаты — машинные (x вбок, y вверх, z вперёд), масса — объём × плотность.
 """
-import sys, os
+import sys, os, math
+import bpy
+import bmesh
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mlib import *  # noqa: F401,F403,E402
 import hd785_susp_front as HSF  # noqa: E402
 from hd785_susp_front import _ring, _rev, _mk, _torus, _fasten, _hole, _union, RUBBER  # noqa: E402
 
+from mlib import _mesh_obj, _finish  # noqa: E402
 HW = HSF.HW
 FZ = HSF.FZ
 RAIL_XO = 0.89                     # наружная грань лонжерона (hd785_frame.XO)
 RAIL_XI = 0.67                     # внутренняя грань лонжерона (hd785_frame.XI)
 RAIL_BOT = 1.35                    # низ лонжерона в зоне моста (hd785_frame.RAILS, участок z 2,20…3,95)
+def rail_bot(z):
+    """Низ лонжерона у переднего моста (hd785_frame.PORTAL): 1,35 до z 3,143, дальше наклонно вниз к бамперу."""
+    return RAIL_BOT if z <= 3.143 else RAIL_BOT + (1.251 - RAIL_BOT) * (z - 3.143) / (4.258 - 3.143)
+
+
 Z_D = 2.65                         # ось центрального рычага (палец D) — ОЦЕНКА по виду сверху: на оси машины, позади оси колёс
 X_TIE_IN = 0.10                    # пальцы тяг на центральном рычаге, x = ±0,10 — ОЦЕНКА
 TOWER_T = 0.08                     # толщина стойки опоры A — ОЦЕНКА
@@ -73,23 +81,47 @@ def build_mount_plates(coll, M):
         for key, pn, hd, AJ in (('B', '561-40-61560', 1, Z), ('C', '561-40-61550', -1, HSF.axis_C(side))):
             Cj = Vector(J[key])
             W = Vector((AJ.z, 0.0, -AJ.x))                      # вдоль щеки (поперёк оси пальца), в плане
+            Hh = rail_bot(Cj.z) - Cj.y                          # до нижней полки лонжерона на этой станции
+            prof = [(0.075 * math.cos(math.radians(a)), 0.075 * math.sin(math.radians(a))) for a in range(200, 341, 10)] + [(0.11, Hh), (-0.11, Hh)]
             for sg in (1, -1):
-                c = Cj + AJ * (sg * 0.081)
-                quad = [(c.x + a * W.x * 0.08 + b * AJ.x * 0.015, c.z + a * W.z * 0.08 + b * AJ.z * 0.015)
-                        for a, b in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
-                lug = plan(coll, "tmp", quad, 0.92, RAIL_BOT, ST, bevel=0.0)
-                _hole(coll, ST, lug, Cj, AJ, 0.030, -0.3, 0.3)
+                # щека по рис. J3630-009002 (вид B, C): ухо со скруглённым низом вокруг пальца, расширяется к лонжерону
+                bm = bmesh.new(); L2 = []
+                for off in (sg * 0.081 - 0.015, sg * 0.081 + 0.015):
+                    L2.append([bm.verts.new(B(*(Cj + W * u + Y * v + AJ * off))) for u, v in prof])
+                bm.faces.new(L2[0]); bm.faces.new(L2[1][::-1]); n = len(prof)
+                for i in range(n):
+                    j = (i + 1) % n
+                    bm.faces.new((L2[0][j], L2[0][i], L2[1][i], L2[1][j]))
+                bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+                lug = _finish(_mesh_obj('tmp', bm), coll, ST, 0.0, 2, smooth_angle=30.0)
+                _hole(coll, ST, lug, Cj, AJ, 0.040, -0.3, 0.3)          # под втулку рамы 561-40-61160 (J3100-118001, поз. 6)
+                if sg == hd:                                    # резьбовое гнездо стопорного болта M14 в щеке со стороны флажка
+                    _hole(coll, ST, lug, Cj + Y * 0.0565, AJ, 0.007, -0.3, 0.3, 12)
                 _mk(lug, "mount_lug", NO_PN % ('щека опоры ' + key))
                 t0, t1 = sorted((sg * 0.041, sg * 0.066))
                 _ring(coll, ST, 'spacer', '566-52-41950', Cj, AJ, 0.042, 0.030, t0, t1, seg=32)
-            _mk(_rev(coll, 'pin_' + key, [(0, -0.096), (0.030, -0.096), (0.030, 0.096), (0.042, 0.096), (0.042, 0.106),
-                                          (0, 0.106)], Cj, AJ * hd, ST, 32), 'pin_' + key, pn)
-            base = Cj + Y * (0.042 + 0.0145) + AJ * (hd * 0.096)
+            # палец с приварным флажком (рис., поз. 1, 2): флажок — пластина с отверстием под стопорный болт 7 с шайбой 6
+            pin = _rev(coll, 'pin_' + key, [(0, -0.096), (0.030, -0.096), (0.030, 0.096), (0.042, 0.096), (0.042, 0.106),
+                                            (0, 0.106)], Cj, AJ * hd, ST, 32)
+            bm = bmesh.new(); L2 = []
+            fl = [(-0.030, -0.01), (0.030, -0.01), (0.030, 0.070), (0.018, 0.085), (-0.018, 0.085), (-0.030, 0.070)]
+            for off in (0.0965, 0.1055):
+                L2.append([bm.verts.new(B(*(Cj + W * u + Y * v + AJ * (hd * off)))) for u, v in fl])
+            bm.faces.new(L2[0]); bm.faces.new(L2[1][::-1])
+            for i in range(6):
+                j = (i + 1) % 6
+                bm.faces.new((L2[0][j], L2[0][i], L2[1][i], L2[1][j]))
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+            flag = _finish(_mesh_obj('tmp', bm), coll, ST, 0.0, 2)
+            _hole(coll, ST, flag, Cj + Y * 0.0565, AJ, 0.0075, -0.3, 0.3, 12)
+            _mk(_union([pin, flag]), 'pin_' + key, pn)
+            base = Cj + Y * 0.0565 + AJ * (hd * 0.1055)
             _lock(coll, M, tuple(base), tuple(AJ * hd))
         # --- пальцы гидроцилиндров поворота 561-40-61570 (Ø50): щека под лонжероном, палец снизу, пыльники 561-40-61631 ×2
         px, pz = sx * CYL_PIN[0], CYL_PIN[1]
         Cp = Vector((px, 0.0, pz))
-        lug = box(coll, "tmp", (0.16, 0.0598, 0.10), (px, RAIL_BOT - 0.0002 - 0.0299, pz), ST, bevel=0.0)   # y 1,29…1,3498: под лонжероном
+        ytop = rail_bot(pz + 0.05) - 0.0002                 # верх щеки — под наклонной нижней полкой лонжерона
+        lug = box(coll, "tmp", (0.16, ytop - 1.29, 0.10), (px, (ytop + 1.29) / 2, pz), ST, bevel=0.0)   # y 1,29…1,3498: под лонжероном
         _hole(coll, ST, lug, Cp, Y, 0.025, 1.0, 1.34)
         _mk(lug, "mount_lug", NO_PN % 'щека пальца гидроцилиндра')
         _mk(_rev(coll, 'pin_cyl', [(0, 1.16), (0.035, 1.16), (0.035, 1.17), (0.025, 1.17), (0.025, 1.34), (0, 1.34)],
