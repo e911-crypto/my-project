@@ -45,7 +45,7 @@ from mathutils import Vector, Matrix
 
 sys.path.insert(0, "/home/user/my-project/tools/blender")
 import mlib
-from mlib import reset, std_mats, collection, revolve, tube, box, profile, write_parts
+from mlib import reset, std_mats, collection, revolve, tube, box, profile, write_parts, cut, cyl
 
 STEEL, RUBBER = 7850.0, 1150.0
 FX, R_HUB, Z_HUB = 4.325 / 2, 1.345, 2.85
@@ -312,7 +312,9 @@ def build_brake(coll, s, M, figs, pn):
     N = 60
     tooth = [((0.220 if k % 2 == 0 else 0.205) * math.cos(math.pi * k / N),
               (0.220 if k % 2 == 0 else 0.205) * math.sin(math.pi * k / N)) for k in range(2 * N)]
-    put(profile(coll, "tmp", tooth, 0.012, s * -0.076, st, bevel=0.0, seg=2), "шестерня", pn["gear"], f2)
+    gear_obj = profile(coll, "tmp", tooth, 0.012, s * -0.076, st, bevel=0.0, seg=2)
+    cut(gear_obj, cyl(coll, "tmp", 0.200, 0.02, (s * -0.076, 0.0, 0.0), st, 'x', 48, 0.0))         # посадка на втулку ступицы r 0,20
+    put(gear_obj, "шестерня", pn["gear"], f2)
     put(ring(coll, s, 0.200, 0.220, -0.089, -0.082, st), "распорка", "569-33-71280", f2)                # поз. 10
     for j in range(7):                                                                                   # поз. 11, 12 (по 7)
         put(ring(coll, s, 0.225, 0.400, -0.168 + 0.008 * j, -0.165 + 0.008 * j, st), "диск", "585-33-21240", f2)
@@ -344,7 +346,7 @@ def build_brake(coll, s, M, figs, pn):
     run_group(coll, s, M, f3, rad, 1, [("07000-51005", "кольцо уплотнительное", "oring", dict(R=0.012, rc=0.0015), RUBBER, rb)])  # поз. 7
     run_group(coll, s, M, f3, rad, 1, [("569-33-71730", "колпак", "cone", dict(r=0.020, L=0.020, seg=12), STEEL, st)])     # поз. 8
     run_group(coll, s, M, f3, rad, 1, [("07002-52434", "кольцо уплотнительное", "oring", dict(R=0.010, rc=0.0015), RUBBER, rb)])  # поз. 9
-    put(box(coll, "tmp", (0.16, 0.10, 0.10), (s * -0.19, 0.496, 0.065), st, bevel=0.005), "бачок", "561-32-71921", f3)  # поз. 10 (НЕТ ДАННЫХ — положение)
+    put(box(coll, "tmp", (0.16, 0.10, 0.10), (s * -0.19, 0.496, 0.10), st, bevel=0.005), "бачок", "561-32-71921", f3)  # поз. 10 (НЕТ ДАННЫХ — положение)
     run_group(coll, s, M, f3, rad, 4, [("01010-62090", "болт", "bolt", dict(dia=0.012, L=0.030, wash=True), STEEL, st),
                                        ("01643-32060", "шайба", "washer", dict(dia=0.012), STEEL, st)])                     # поз. 11, 12
     run_group(coll, s, M, f3, rad, 1, [("569-33-81242", "переходник", "cone", dict(r=0.020, L=0.040, seg=12), STEEL, st)])   # поз. 13
@@ -352,7 +354,7 @@ def build_brake(coll, s, M, figs, pn):
     run_group(coll, s, M, f3, rad, 1, [("07000-52018", "кольцо уплотнительное", "oring", dict(R=0.010, rc=0.0015), RUBBER, rb)])  # поз. 15
     run_group(coll, s, M, f3, rad, 1, [("07040-11209", "пробка", "cone", dict(r=0.008, L=0.012, seg=6), STEEL, st)])      # поз. 16
     run_group(coll, s, M, f3, rad, 1, [("07002-51223", "кольцо уплотнительное", "oring", dict(R=0.008, rc=0.0015), RUBBER, rb)])  # поз. 17
-    put(box(coll, "tmp", (0.20, 0.02, 0.20), (s * -0.18, 0.56, 0.0), st, bevel=0.002), "крышка", "561-32-71251", f3)    # поз. 18 (НЕТ ДАННЫХ — положение)
+    put(box(coll, "tmp", (0.20, 0.02, 0.20), (s * -0.18, 0.56, 0.20), st, bevel=0.002), "крышка", "561-32-71251", f3)    # поз. 18 (НЕТ ДАННЫХ — положение)
     run_group(coll, s, M, f3, rad, 12, [("01010-61035", "болт", "bolt", dict(dia=0.010, L=0.025, wash=True), STEEL, st),
                                         ("01643-31032", "шайба", "washer", dict(dia=0.010), STEEL, st)])                    # поз. 19, 20
     run_group(coll, s, M, f3, rad, 1, [("07040-11209", "пробка", "cone", dict(r=0.008, L=0.012, seg=6), STEEL, st)])      # поз. 21
@@ -361,7 +363,7 @@ def build_brake(coll, s, M, figs, pn):
     run_group(coll, s, M, f3, rad, 1, [("07832-00614", "гайка муфты", "cone", dict(r=0.010, L=0.012, seg=6), STEEL, st)])  # поз. 24
     run_group(coll, s, M, f3, rad, 1, [("07831-00612", "муфта", "cone", dict(r=0.009, L=0.020, seg=12), STEEL, st)])      # поз. 25
     run_group(coll, s, M, f3, rad, 1, [("07822-00608", "трубка", "tube", dict(r=0.006, L=0.08), STEEL, st)])            # поз. 26 (трасса НЕТ ДАННЫХ)
-    put(box(coll, "tmp", (0.04, 0.10, 0.10), (s * -0.20, 0.49, 0.0), st, bevel=0.003), "кронштейн", "195-49-37150", f3)  # поз. 27 (НЕТ ДАННЫХ)
+    put(box(coll, "tmp", (0.04, 0.10, 0.10), (s * -0.20, 0.49, -0.10), st, bevel=0.003), "кронштейн", "195-49-37150", f3)  # поз. 27 (НЕТ ДАННЫХ — положение: под бачком и пластиной трубок)
     run_group(coll, s, M, f3, rad, 1, [("04434-51012", "клипса", "cone", dict(r=0.006, L=0.020, seg=8), STEEL, st)])      # поз. 28
     run_group(coll, s, M, f3, rad, 1, [("01643-31232", "шайба", "washer", dict(dia=0.010), STEEL, st)])                    # поз. 29
     run_group(coll, s, M, f3, rad, 1, [("01010-81225", "болт", "bolt", dict(dia=0.012, L=0.025, wash=False), STEEL, st)])  # поз. 30
@@ -459,8 +461,7 @@ def cooler_rows(side):
     ]
 
 
-def build_rows(coll, s, M, fig, rows):
-    sl = slots_radial(pipe_items(), PIPE_R)
+def build_rows(coll, s, M, fig, rows, sl):
     for n, els in rows:
         elements = []
         for pn, tag, kind, p, rb, _ in els:
@@ -468,7 +469,7 @@ def build_rows(coll, s, M, fig, rows):
         run_group(coll, s, M, fig, sl, n, elements)
 
 
-def build_transport(coll, s, M, fig):
+def build_transport(coll, s, M, fig, sl):
     rows = [
         (2, [EL("07376-70422", "пробка", "cone", False, r=0.012, L=0.020, seg=6)]),
         (2, [EL("02896-61012", "кольцо уплотнительное", "oring", True, R=0.010, rc=0.0015)]),
@@ -478,10 +479,10 @@ def build_transport(coll, s, M, fig):
              EL("01643-51032", "шайба", "washer", False, dia=0.010)]),
         (2, [EL("07000-B3038", "кольцо уплотнительное", "oring", True, R=0.010, rc=0.0015)]),
     ]
-    build_rows(coll, s, M, fig, rows)
+    build_rows(coll, s, M, fig, rows, sl)
 
 
-def build_clips(coll, s, M, fig):
+def build_clips(coll, s, M, fig, sl):
     rows = [
         (2, [EL("01010-81020", "болт", "bolt", False, dia=0.010, L=0.020, wash=True),
              EL("01643-31032", "шайба", "washer", False, dia=0.010)]),
@@ -489,25 +490,27 @@ def build_clips(coll, s, M, fig):
              EL("01643-31032", "шайба", "washer", False, dia=0.010)]),
         (3, [EL("04434-50810", "клипса", "cone", False, r=0.008, L=0.020, seg=8)]),
     ]
-    build_rows(coll, s, M, fig, rows)
+    build_rows(coll, s, M, fig, rows, sl)
 
 
 def build_all(M):
     """Строит оба борта: коллекция «front_brakes_L» — левый (s = +1), «front_brakes_R» — правый (s = −1).
     Возвращает {s: коллекция}. Геометрия — в локальной рамке (начало — центр ступицы)."""
     side = {+1: collection("front_brakes_L"), -1: collection("front_brakes_R")}
+    slots = {}
     for s in (+1, -1):
         c = side[s]
+        slots[s] = slots_radial(pipe_items(), PIPE_R)                # один набор мест на борт: трубки не делят места
         build_hub(c, s, M, FIG_HUB[s])
         build_brake(c, s, M, FIG_BRK[s], PN_SIDE[s])
         if s < 0:
-            build_rows(c, s, M, "F4400-029011", pipes_rows("08210-02905", "561-43-84822", "561-43-84832", "561-44-84660", s))
-            build_rows(c, s, M, "F4400-029012A", cooler_rows(s))
+            build_rows(c, s, M, "F4400-029011", pipes_rows("08210-02905", "561-43-84822", "561-43-84832", "561-44-84660", s), slots[s])
+            build_rows(c, s, M, "F4400-029012A", cooler_rows(s), slots[s])
         else:
-            build_rows(c, s, M, "F4400-029024", pipes_rows("08210-02903", "561-43-84843", "561-43-84852", "561-44-84670", s))
-            build_rows(c, s, M, "F4400-029025A", cooler_rows(s))
-        build_transport(c, s, M, "F4400-029013" if s < 0 else "F4400-029026")
-    build_clips(side[+1], +1, M, "F4400-029027")
+            build_rows(c, s, M, "F4400-029024", pipes_rows("08210-02903", "561-43-84843", "561-43-84852", "561-44-84670", s), slots[s])
+            build_rows(c, s, M, "F4400-029025A", cooler_rows(s), slots[s])
+        build_transport(c, s, M, "F4400-029013" if s < 0 else "F4400-029026", slots[s])
+    build_clips(side[+1], +1, M, "F4400-029027", slots[+1])
     return side
 
 
