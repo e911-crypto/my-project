@@ -259,7 +259,7 @@ def fig_cyl(coll, M, side):
 def fig_valve(coll, M, side):
     s = SIDE[side]; sx = s['sx']; HW._fig(s['valve'])
     ST = M['steel']
-    cI = Vector((sx * RX + sx * 0.37, 0.0, FZ))       # блок пружин/клапанов — наружу от бочки (ОЦЕНКА; внутрь попадал в капот)
+    cI = Vector((sx * RX + sx * 0.50, 0.0, FZ))       # блок пружин/клапанов — наружу от клапанного блока (ОЦЕНКА; радиус 0,125)
     Y = Vector((0, 1, 0))
     body = [(0.02, 2.29), (0.125, 2.29), (0.125, 2.31), (0.11, 2.31), (0.11, 2.80), (0.02, 2.80)]   # фланец r 0,125: зазор до бочки
     _mk(_rev(coll, 'spring_body', body, cI, Y, ST, 48), 'spring_body', '569-50-81210')
@@ -341,7 +341,7 @@ def fig_lube(coll, M, side):
     ST, RB = M['steel'], M['rubber']
     cx, cz = sx * RX, FZ
     Y = Vector((0, 1, 0)); X = Vector((sx, 0, 0)); Zd = Vector((0, 0, 1))
-    xo = cx + sx * 0.36                                  # линия смазки — по наружной стороне блока (ОЦЕНКА)
+    xo = cx + sx * 0.66                                  # линия смазки — за блоком пружин (ось +0,50, радиус 0,125; ОЦЕНКА)
     t1 = tube(coll, 'lube_tube', [(xo, 2.95, cz), (xo, 2.10, cz)], 0.006, ST, 8)
     _mk(t1, 'lube_tube', s['tube1'])
     t2 = tube(coll, 'lube_tube', [(xo, 2.06, cz), (xo, 1.68, cz + 0.45)], 0.006, ST, 8)
@@ -355,7 +355,7 @@ def fig_lube(coll, M, side):
         o = cyl(coll, 'nipple', 0.005, 0.02, (cx, yy, cz + 0.34), ST, 'z', 12, 0.0)
         _mk(o, 'nipple', '562-95-13150')
     # масленка 423-70-11160 — на трубке, сбоку (ось x)
-    o = cyl(coll, 'nipple', 0.005, 0.02, (cx + sx * 0.376, 2.50, cz), ST, 'x', 12, 0.0)
+    o = cyl(coll, 'nipple', 0.005, 0.02, (xo + sx * 0.016, 2.50, cz), ST, 'x', 12, 0.0)
     _mk(o, 'nipple', '423-70-11160')
     # хомуты 04434-50610 ×4 на трубке 1
     for ty in (2.80, 2.55, 2.30, 2.15):
