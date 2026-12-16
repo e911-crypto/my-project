@@ -42,7 +42,7 @@ FRAME_X, RAIL_T = 0.78, 0.22
 # Старые листы рамы (frame_rail, frame_cross, frame_lug, frame_pivot_*) заменены модулем; строит в машинных координатах.
 import hd785_frame as HF
 HF.build_frame(C, M)
-# задний мост по каталогу F3500 (модуль hd785_rear_axle.py, 2370 деталей): строится в своих координатах
+# задний мост по каталогу F3500 (модуль hd785_rear_axle.py): строится в своих координатах
 # (начало — центр оси), затем переносится в точку (0; R; RZ) машины. Старый упрощённый кожух удалён.
 import hd785_rear_axle as HRA
 from mathutils import Matrix as _Mx
