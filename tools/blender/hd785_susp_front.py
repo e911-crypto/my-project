@@ -40,7 +40,7 @@ import sys
 
 import bpy  # noqa: F401  (до bmesh: модуль bmesh поставляется с bpy)
 import bmesh
-from mathutils import Vector
+from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -175,7 +175,7 @@ def fig_cyl(coll, M, side):
                                   (0, 2.98), (0, 2.80), (0.19, 2.80)], CY, Y, M['steel'], 48)
     _mk(o, 'cyl_barrel', '561-50-8A110')
     # (2) шток 561-50-8A131 с поршнем (поршень ОЦЕНКА — внутри бочки, снаружи не виден)
-    o = _rev(coll, 'rod', [(0, 1.475), (0.13, 1.475), (0.13, 2.70), (0.16, 2.70), (0.16, 2.75), (0, 2.75)],
+    o = _rev(coll, 'rod', [(0, ROD_END), (0.13, ROD_END), (0.13, 2.70), (0.16, 2.70), (0.16, 2.75), (0, 2.75)],
              CY, Y, ST, 40)
     _mk(o, 'rod', '561-50-8A131')
     # (3) упор 561-50-81410 — кольцо на штоке под фланцем
@@ -197,8 +197,8 @@ def fig_cyl(coll, M, side):
     for k in range(15):
         px, pz = _polar(cx, cz, 0.245, 360.0 * k / 15)
         _fasten(coll, M, '01011-81425', '01643-31445', (px, 2.12, pz), (0, -1, 0))
-    # (12) втулка 561-50-81340 — на нижнем конце штока
-    _ring(coll, ST, 'bushing', '561-50-81340', CY, Y, 0.15, 0.13, 1.475, 1.525)
+    # (12) втулка направляющая 561-50-81340 — внутри бочки, на штоке, над поршнем (ОЦЕНКА положения; в гнезде фланца — манжеты)
+    _ring(coll, ST, 'bushing', '561-50-81340', CY, Y, 0.15, 0.13, 2.60, 2.65)
     # (13) кольцо опорное 561-50-81320 — на поршне
     _ring(coll, ST, 'wearring', '561-50-81320', CY, Y, 0.18, 0.16, 2.70, 2.73)
     # (14) втулки направляющие 561-50-82331 ×2 — в проёме фланца
@@ -213,8 +213,9 @@ def fig_cyl(coll, M, side):
     # (18) кольца 07000-52080 ×2 — на головке, под посадкой крышки
     _torus(coll, RB, 'oring', '07000-52080', CY, Y, 0.10, 0.0035, 2.9835)
     _torus(coll, RB, 'oring', '07000-52080', CY, Y, 0.125, 0.0035, 2.9835)
-    # (19) втулка верхней проушины 561-50-62310 — в посадке крышки
-    _ring(coll, ST, 'bushing', '561-50-62310', CY, Y, 0.065, 0.045, 2.98, 3.03)
+    # (19) втулка проушины 561-50-62310 — на конце ШТОКА (по рисунку 029005 поз. 19 у верхней проушины штока);
+    # до поворота — нижний конец штока, после поворота — верх (крепление к раме штифтом 12)
+    _ring(coll, ST, 'bushing', '561-50-62310', CY, Y, 0.065, 0.045, ROD_END - 0.055, ROD_END)
     # (20) стопорные кольца 04071-00130 ×2 — на штоке ниже упора
     _ring(coll, ST, 'snapring', '04071-00130', CY, Y, 0.15, 0.13, 1.94, 1.955)
     _ring(coll, ST, 'snapring', '04071-00130', CY, Y, 0.15, 0.13, 1.98, 1.995)
@@ -306,9 +307,8 @@ def fig_cover(coll, M, side):
     s = SIDE[side]; sx = s['sx']; HW._fig(s['cover'])
     ST = M['steel']
     cx, cz = sx * RX, FZ
-    # седло 561-50-81190 — на головке цилиндра, с отверстием под втулку 561-50-62310
+    # седло 561-50-81190 — на закрытом торце бочки (до поворота — верх, после — низ, у рычага поворотного кулака)
     seat = box(coll, 'seat', (0.36, 0.06, 0.30), (cx, 3.0175, cz), ST, bevel=0.0)
-    cut(seat, cyl(coll, 'seat_hole', 0.0655, 0.2, (cx, 3.02, cz), ST, 'y', 32, 0.0))
     _mk(seat, 'seat', '561-50-81190')
     # крышки 561-50-83171 и 561-50-83181 — на переднем торце бочки (ОЦЕНКА посадки)
     for pn, yc in (('561-50-83171', 2.43), ('561-50-83181', 2.72)):
@@ -428,13 +428,64 @@ def fig_lever(coll, M, side):
                 _fasten(coll, M, '01011-63620', '01643-33690', (cx + sgn * 0.05, yy, zc + dz), (sgn, 0, 0))
 
 
+HUB_IN = 4.325 / 2 - 0.100                  # внутренняя грань ступицы: центр ступицы − 0,10 м (hd785_front_brakes.py)
+
+
+# Ориентация цилиндра по рисункам LinkOne (029005, 029001) и мануалу (SRU05954-00, стр. 1842–1843):
+# бочка ВНИЗУ, шток ВВЕРХ к раме (проушина с штифтом 12 и болтом 11), низ бочки — 8 болтами (поз. 9) к рычагу
+# поворотного кулака (поз. 8, 170 кг), на нём сидит ступица. В модели узел цилиндра строится в исходной ориентации
+# (бочка сверху), затем поворачивается на 180° вокруг горизонтальной оси x.
+# FLIP_Y0 — ОЦЕНКА: высота оси поворота. Низ седла после поворота = 2·FLIP_Y0 − 3,0475 = 1,73 (ОЦЕНКА высоты кулака).
+FLIP_SEAT_BOT_T = 1.60                       # низ седла после поворота = верх кулака — ОЦЕНКА (ступица y 1,345 + шейка)
+FLIP_Y0 = (FLIP_SEAT_BOT_T + 3.0475) / 2
+ROD_EYE_T = 2.75                             # центр проушины штока после поворота = крепление к раме — ОЦЕНКА по фото 2_left
+ROD_END = 2 * FLIP_Y0 - ROD_EYE_T           # нижний (до поворота) торец штока; ход 320 мм — середина хода (мануал/Komatsu AU)
+FLIP_SEAT_BOT = 2 * FLIP_Y0 - 3.0475         # низ седла 561-50-81190 после поворота (седло y 2,9875…3,0475 до поворота)
+R_HUB_Y = 1.345                              # высота оси ступицы = центр ступицы (hd785_front_brakes.py, R_HUB)
+KNUCKLE_FLANGE_TOP = FLIP_SEAT_BOT           # фланец кулака лежит под седлом
+KNUCKLE_FLANGE_BOT = KNUCKLE_FLANGE_TOP - 0.06   # толщина фланца — ОЦЕНКА
+
+
+def _flip_cylinder(objs):
+    """Поворот узла цилиндра на 180° вокруг оси x на высоте FLIP_Y0 и глубине FZ. В машинных координатах:
+    (x, y, z) → (x, 2·FLIP_Y0 − y, 2·FZ − z). В Blender (x, −z, y) — поворот вокруг оси X, без зеркалирования."""
+    pivot = Vector((0.0, -FZ, FLIP_Y0))
+    R = Matrix.Translation(pivot) @ Matrix.Rotation(math.pi, 4, 'X') @ Matrix.Translation(-pivot)
+    for o in objs:
+        o.matrix_world = R @ o.matrix_world
+
+
+def fig_knuckle(coll, M, side):
+    """Рычаг поворотного кулака 561-?/поз. 8 — ОЦЕНКА формы и размеров. Наличие и связи — по мануалу (поз. 8, 9, 11):
+    фланец под бочкой, шейка вниз до оси ступицы, горизонтальная цапфа до внутренней грани ступицы (|x| = 2,062),
+    8 болтов фланца на радиусе 0,245. Номера болтов и шайб — НЕТ ДАННЫХ (в мануале только количество)."""
+    s = SIDE[side]; sx = s['sx']; HW._fig(s['cyl'])
+    ST = M['steel']
+    x_rod, x_hub = sx * RX, sx * HUB_IN
+    tag = '(без номера) Рычаг поворотного кулака ОЦЕНКА'
+    fl = cyl(coll, 'knuckle_flange', 0.27, KNUCKLE_FLANGE_TOP - KNUCKLE_FLANGE_BOT,
+             (x_rod, (KNUCKLE_FLANGE_TOP + KNUCKLE_FLANGE_BOT) / 2, FZ), ST, 'y', 40, 0.0)
+    _mk(fl, 'knuckle_flange', tag)
+    neck = cyl(coll, 'knuckle_neck', 0.13, KNUCKLE_FLANGE_BOT - R_HUB_Y, (x_rod, (KNUCKLE_FLANGE_BOT + R_HUB_Y) / 2, FZ),
+               ST, 'y', 40, 0.0)
+    _mk(neck, 'knuckle_neck', tag)
+    stub = cylinder_between(coll, 'knuckle_stub', Vector((x_rod, R_HUB_Y, FZ)), Vector((x_hub, R_HUB_Y, FZ)), 0.080, ST, 32)
+    _mk(stub, 'knuckle_stub', tag)
+    for k in range(8):
+        px, pz = _polar(x_rod, FZ, 0.245, 360.0 * k / 8)
+        _fasten(coll, M, '(без номера) болт 9', '(без номера) шайба 9', (px, KNUCKLE_FLANGE_BOT, pz), (0, -1, 0))
+
+
 def build_front(coll, M):
     for side in ('R', 'L'):
+        before = set(coll.objects)
         fig_cyl(coll, M, side)
         fig_valve(coll, M, side)
         fig_cover(coll, M, side)
         fig_sensor(coll, M, side)
         fig_lube(coll, M, side)
+        _flip_cylinder([o for o in coll.objects if o not in before and o.type == 'MESH'])
+        fig_knuckle(coll, M, side)
         fig_lever(coll, M, side)
     return coll
 
