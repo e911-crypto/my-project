@@ -250,9 +250,9 @@ def fig_cyl(coll, M, side):
         _ring(coll, RB, 'backup', '07001-03045', Vector((cx + sx * 0.27, 0, cz + dz)), Y, 0.0155, 0.0125,
               2.3845, 2.3945, rho=RUBBER)
     # второй клапан 561-86-8A740 (позиция 34) и сердечник 56E-50-28330 (позиция 35) — ниже бочки, ОЦЕНКА
-    b = box(coll, 'valve86', (0.06, 0.11, 0.14), (cx + sx * 0.27, 2.07, cz), ST, bevel=0.0)   # верх касается фланца (2,12)
+    b = box(coll, 'valve86', (0.06, 0.11, 0.14), (cx + sx * 0.27, 2.065, cz), ST, bevel=0.0)  # верх 2,12 касается низа фланца
     _mk(b, 'valve86', '561-86-8A740')
-    _cyl(coll, ST, 'core', '56E-50-28330', Vector((cx + sx * 0.27, 0, cz - 0.045)), Y, 0.008, 1.97, 2.03)
+    _cyl(coll, ST, 'core', '56E-50-28330', Vector((cx + sx * 0.27, 0, cz - 0.045)), Y, 0.008, 1.95, 2.01)  # под блоком 86 (низ 2,01), касается низа
     # крепление блока 561-86-8A700 — НЕТ ДАННЫХ (см. докстринг): блок стоит без крепежа в модели
 
 
@@ -312,7 +312,7 @@ def fig_cover(coll, M, side):
     ST = M['steel']
     cx, cz = sx * RX, FZ
     # седло 561-50-81190 — на закрытом торце бочки (до поворота — верх, после — низ, у рычага поворотного кулака)
-    seat = box(coll, 'seat', (0.36, 0.06, 0.30), (cx, 3.01, cz), ST, bevel=0.0)   # касается торца бочки (верх 2,98)
+    seat = box(coll, 'seat', (0.36, 0.06, 0.30), (cx, 3.017, cz), ST, bevel=0.0)  # опирается на кольца 07000-52080 (верх 2,987), они на торце бочки (2,98)
     _mk(seat, 'seat', '561-50-81190')
     # крышки 561-50-83171 и 561-50-83181 — на переднем торце бочки (ОЦЕНКА посадки)
     for pn, yc in (('561-50-83171', 2.43), ('561-50-83181', 2.72)):
@@ -399,16 +399,17 @@ def fig_lever(coll, M, side):
         b = box(coll, 'key', (0.012, 0.012, 0.02), (cx + sgn * 0.078, 1.27, zc), ST, bevel=0.0)
         _mk(b, 'key', '561-40-81170')
     # рычаг 561-40-81121 (R) / 561-40-81111 (L): тяга от рычага к балке
-    arm = box(coll, 'arm', (0.08, 0.08, 0.50), (cx, 1.22, FZ + 0.10), ST, bevel=0.0)
-    cut(arm, cyl(coll, 'arm_bore', 0.0305, 0.2, (cx, 1.22, FZ + 0.10), ST, 'x', 48, 0.0))
+    AY = 1.205                                          # ось рычага/кронштейна: верх 1,245 касается низа цапфы кулака (1,247)
+    arm = box(coll, 'arm', (0.08, 0.08, 0.50), (cx, AY, FZ + 0.10), ST, bevel=0.0)
+    cut(arm, cyl(coll, 'arm_bore', 0.0305, 0.2, (cx, AY, FZ + 0.10), ST, 'x', 48, 0.0))
     _mk(arm, 'arm', s['arm'])
     for t0, t1 in ((-0.04, 0.0), (0.0, 0.04)):           # втулки 07137-06010 ×2
-        _ring(coll, ST, 'bushing', '07137-06010', Vector((cx, 1.22, FZ + 0.10)), X, 0.03, 0.02, t0, t1)
+        _ring(coll, ST, 'bushing', '07137-06010', Vector((cx, AY, FZ + 0.10)), X, 0.03, 0.02, t0, t1)
     _mk(_rev(coll, 'pin', [(0, -0.07), (0.0195, -0.07), (0.0195, 0.07), (0, 0.07)],
-             Vector((cx, 1.22, FZ + 0.10)), X, ST, 24), 'pin', '561-40-81510')
+             Vector((cx, AY, FZ + 0.10)), X, ST, 24), 'pin', '561-40-81510')
     for t0 in (-0.045, 0.045, -0.055, 0.055):             # кольца 07000-B2060 ×4
-        _torus(coll, RB, 'oring', '07000-B2060', Vector((cx, 1.22, FZ + 0.10)), X, 0.024, 0.003, t0)
-    _ring(coll, ST, 'snapring', '04071-00210', Vector((cx, 1.22, FZ + 0.10)), X, 0.03, 0.0195, 0.07, 0.076)
+        _torus(coll, RB, 'oring', '07000-B2060', Vector((cx, AY, FZ + 0.10)), X, 0.024, 0.003, t0)
+    _ring(coll, ST, 'snapring', '04071-00210', Vector((cx, AY, FZ + 0.10)), X, 0.03, 0.0195, 0.07, 0.076)
     # держатель 561-40-81150 на рычаге, втулка 561-40-61260 в нём
     h = box(coll, 'holder', (0.12, 0.08, 0.20), (cx, 1.62, zc), ST, bevel=0.0)
     _mk(h, 'holder', '561-40-81150')
@@ -427,11 +428,11 @@ def fig_lever(coll, M, side):
     # масленки 562-95-13150 ×2 — на передней грани рычага (z = cz + 0,35), на оси рычага y 1,22 (НЕ в fig_lube:
     # группа лубрикации поворачивается с цилиндром, рычаг — нет)
     for yy in (1.20, 1.24):
-        o = cyl(coll, 'nipple', 0.005, 0.02, (cx, yy, FZ + 0.345), ST, 'z', 12, 0.0)
+        o = cyl(coll, 'nipple', 0.005, 0.02, (cx, yy, FZ + 0.36), ST, 'z', 12, 0.0)
         _mk(o, 'nipple', '562-95-13150')
     # колена 561-95-63290 ×2 — у передней грани рычага, ось z (ОЦЕНКА)
     for dx in (-0.03, 0.03):
-        _cyl(coll, ST, 'elbow', '561-95-63290', Vector((cx + dx, 1.22, FZ + 0.35)), Zd, 0.011, -0.025, 0.005, seg=6)
+        _cyl(coll, ST, 'elbow', '561-95-63290', Vector((cx + dx, 1.22, FZ + 0.35)), Zd, 0.011, 0.0, 0.03, seg=6)
 
 HUB_IN = 4.325 / 2 - 0.100                  # внутренняя грань ступицы: центр ступицы − 0,10 м (hd785_front_brakes.py)
 
@@ -445,7 +446,7 @@ FLIP_SEAT_BOT_T = 1.60                       # низ седла после по
 FLIP_Y0 = (FLIP_SEAT_BOT_T + 3.0475) / 2
 ROD_EYE_T = 2.75                             # центр проушины штока после поворота = крепление к раме — ОЦЕНКА по фото 2_left
 ROD_END = 2 * FLIP_Y0 - ROD_EYE_T           # нижний (до поворота) торец штока; ход 320 мм — середина хода (мануал/Komatsu AU)
-FLIP_SEAT_BOT = 2 * FLIP_Y0 - 3.04            # низ седла 561-50-81190 после поворота (седло y 2,98…3,04 до поворота)
+FLIP_SEAT_BOT = 2 * FLIP_Y0 - 3.047           # низ седла 561-50-81190 после поворота (седло y 2,98…3,04 до поворота)
 R_HUB_Y = 1.345                              # высота оси ступицы = центр ступицы (hd785_front_brakes.py, R_HUB)
 KNUCKLE_FLANGE_TOP = FLIP_SEAT_BOT           # фланец кулака лежит под седлом
 KNUCKLE_FLANGE_BOT = KNUCKLE_FLANGE_TOP - 0.06   # толщина фланца — ОЦЕНКА
@@ -475,7 +476,7 @@ def fig_knuckle(coll, M, side):
     neck = cyl(coll, 'knuckle_neck', 0.13, KNUCKLE_FLANGE_BOT - R_HUB_Y, (x_rod, (KNUCKLE_FLANGE_BOT + R_HUB_Y) / 2, FZ),
                ST, 'y', 40, 0.0)
     _mk(neck, 'knuckle_neck', tag)
-    stub = cylinder_between(coll, 'knuckle_stub', Vector((x_rod, R_HUB_Y, FZ)), Vector((x_hub, R_HUB_Y, FZ)), 0.098, ST, 32)
+    stub = cylinder_between(coll, 'knuckle_stub', Vector((sx * (RX + 0.13), R_HUB_Y, FZ)), Vector((x_hub, R_HUB_Y, FZ)), 0.098, ST, 32)
     _mk(stub, 'knuckle_stub', tag)
     for k in range(8):
         px, pz = _polar(x_rod, FZ, 0.245, 360.0 * k / 8)
