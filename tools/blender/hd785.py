@@ -224,7 +224,7 @@ inst = []
 def place_wheel(src, x, z, flip):
     for o in src.objects:
         d = o.copy(); d.data = o.data
-        m = Matrix.Translation(B(x, R - 0.04, z))
+        m = Matrix.Translation(B(x, R, z))            # центр колеса = ось ступицы (было R − 0,04: шпильки не попадали в отверстия ободьев)
         if flip: m = m @ Matrix.Rotation(math.pi, 4, 'Z')
         d.matrix_world = m @ o.matrix_world
         bpy.context.scene.collection.objects.link(d); inst.append(d)
