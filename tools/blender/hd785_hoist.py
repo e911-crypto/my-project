@@ -259,6 +259,9 @@ def build_frame_bracket(coll, M, hc_frame=BOT):
     (x 1,02…1,05 и 1,35…1,38; между ними проушина штока ширины 0,16 — цилиндр стоит гильзой вверх, рисунок 697), отверстия
     под палец. Палец Ø80 — мануал
     SRU05914-00 стр. 13 («опорный палец цилиндра 80»; было Ø180).
+    16.12.2026: по каталогу рамы J3100-118001, деталь D — опора консольная: ОДНА щека (x 1,065…1,115) с расточкой Ø140 под
+    бобышку 561-46-61390, проушина штока сидит на цапфе бобышки Ø81,2 и держится держателем 04080-08018 (hd785_frame.py).
+    Наружная щека (x 1,35…1,38) и безномерной палец Ø80 удалены — в каталоге их нет.
     """
     import hd785_frame as HF
     from mlib import cyl
@@ -267,20 +270,19 @@ def build_frame_bracket(coll, M, hc_frame=BOT):
         _zp, _yp = hc_frame[2], hc_frame[1]
         _zf0, _zf1 = -0.160, -0.125
         _bm = bmesh.new()
-        _x0, _x1 = sorted((sx * (HF.XO), sx * 1.38))
+        _x0, _x1 = sorted((sx * (HF.XO), sx * 1.115))
         # высоты — от оси пальца (было при пальце y 1,05: плита от 0,93, щёки 0,95…1,15)
         HF._prism_zy(_bm, [(_zf0, _yp - 0.12), (_zf1, _yp - 0.12), (_zf1, HF.RAIL_BOT(_zf1) + 0.25), (_zf0, HF.RAIL_BOT(_zf0) + 0.25)], _x0, _x1)
         _pts = [Vector((_zf1 - 0.035, _yp - 0.10)), Vector((_zf1 - 0.035, _yp + 0.10))]
         _pts += [Vector((_zp + 0.10 * math.cos(2 * math.pi * k / 32), _yp + 0.10 * math.sin(2 * math.pi * k / 32))) for k in range(32)]
         _hull = [(_pts[i].x, _pts[i].y) for i in _ch2(_pts)]
         if sum(_hull[i - 1][0] * _hull[i][1] - _hull[i][0] * _hull[i - 1][1] for i in range(len(_hull))) < 0: _hull = _hull[::-1]
-        _hole = [(_zp + 0.041 * math.cos(-2 * math.pi * k / 24), _yp + 0.041 * math.sin(-2 * math.pi * k / 24)) for k in range(24)]
-        for _ca, _cb in ((1.02, 1.05), (1.35, 1.38)):
+        _hole = [(_zp + 0.070 * math.cos(-2 * math.pi * k / 40), _yp + 0.070 * math.sin(-2 * math.pi * k / 40)) for k in range(40)]
+        for _ca, _cb in ((1.065, 1.115),):
             _xa, _xb = sorted((sx * _ca, sx * _cb))
             HF._prism_zy(_bm, _hull, _xa, _xb, [_hole])
         _me = bpy.data.meshes.new("frame_hoist_bracket"); _bm.to_mesh(_me); _bm.free()
         _o = bpy.data.objects.new("frame_hoist_bracket", _me); _o.data.materials.append(M['steel']); coll.objects.link(_o)
-        cyl(coll, "frame_hoist_pin", 0.04, 0.37, (sx * hc_frame[0], hc_frame[1], hc_frame[2]), M['chrome'], 'x', 16, 0.004)
 
 
 if __name__ == "__main__":
