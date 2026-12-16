@@ -374,12 +374,13 @@ def fig_lube(coll, M, side):
     xo2 = cx + sx * 0.2722                       # обход фланца: радиус 0,29 (снаружи r 0,27), y 2,07…2,26
     t1 = tube(coll, 'lube_tube', [(xo, 2.85, zt), (xo, 2.26, zt), (xo2, 2.26, zt), (xo2, 2.07, zt), (xo, 2.07, zt)], 0.006, ST, 8)
     _mk(t1, 'lube_tube', s['tube1'])
-    t2 = tube(coll, 'lube_tube', [(xo, 2.07, zt), (xo, 1.66, zt + 0.45)], 0.006, ST, 8)
+    # трубка 2: от колена 2,07 к входу блока клапана 561-86-8A740 (грань z = cz+0,07, x 0,27) — конец закреплён в блоке,
+    # а не висит (раньше уходила к y 1,66 и обрывалась в воздухе)
+    t2 = tube(coll, 'lube_tube', [(xo, 2.07, zt), (cx + sx * 0.27, 2.07, cz + 0.07)], 0.006, ST, 8)
     _mk(t2, 'lube_tube', s['tube2'])
     _cyl(coll, ST, 'elbow', '421-09-12540', Vector((xo, 0, zt)), Y, 0.012, 2.85, 2.88, seg=6)
     _cyl(coll, ST, 'elbow', '421-09-12540', Vector((xo, 0, zt)), Y, 0.012, 2.07, 2.10, seg=6)
     _cyl(coll, ST, 'connector', '423-09-12110', Vector((xo, 0, zt)), Y, 0.010, 2.88, 2.91, seg=6)
-    _cyl(coll, ST, 'connector', '423-09-12110', Vector((xo, 0, zt + 0.45)), Y, 0.011, 1.63, 1.66, seg=6)
     # масленка 423-70-11160 — на трубке, сбоку (ось x)
     o = cyl(coll, 'nipple', 0.005, 0.02, (xo + sx * 0.016, 2.50, zt), ST, 'x', 12, 0.0)
     _mk(o, 'nipple', '423-70-11160')
