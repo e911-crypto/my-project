@@ -58,13 +58,16 @@ PN_SIDE = {+1: {"cyl_a": "561-32-71115", "cyl_b": "561-34-72114", "gear": "561-3
 
 FACE_U = -0.26                                        # торец корпуса тормоза к подвеске (ОЦЕНКА, FACE_X)
 FACE_RINGS = ((0.41, 60), (0.37, 55), (0.33, 50))     # места крепежа на торце: (радиус, мест)
-RAD_R = 0.44                                          # наружный радиус корпуса тормоза (RADIAL_R)
+# 18.12.2026 — посадка на подвеску по рисунку F4400-029001 (LinkOne JM001222):
+FL_T = 0.030          # толщина фланца корпуса подвески 561-50-8A110 под корпус тормоза (u −0,29…−0,26) — ОЦЕНКА
+SHIM_SUM = 0.00335    # пакет прокладок 561-27-71200: 2×0,2 + 3×0,3 + 2×1,0 + 0,05 мм
+SP_END = 0.060 - SHIM_SUM   # торец цапфы (u от центра ступицы): под торцевой шайбой 561-27-71141 лежат прокладки
+END_BOLT_R, END_BOLT_N = 0.060, 8     # 8 болтов 01011-62405 (M24×105) в торец цапфы — радиус ОЦЕНКА
+END_DOWEL_R = 0.030                   # 2 штифта 04020-01842 между шайбой и торцом цапфы — радиус ОЦЕНКА
+END_HOLES = ([(END_BOLT_R, 2 * math.pi * k / END_BOLT_N, 0.0125) for k in range(END_BOLT_N)]
+             + [(END_DOWEL_R, a, 0.0047) for a in (math.pi / 8, math.pi + math.pi / 8)])
+RAD_R = 0.445                                         # наружный радиус корпуса тормоза (RADIAL_R)
 RAD_U = (-0.245, -0.225, -0.205, -0.185, -0.175, -0.165)   # осевые места штуцеров на наружной поверхности
-PIPE_R = 0.50                                         # наружная поверхность монтажного кольца трассы (ОЦЕНКА)
-PIPE_U = (-0.25, -0.20, -0.15)                        # места на кольце: шаг 0,05 м (Ø элементов ≤ 0,04 м)
-MOUNT_R0, MOUNT_R1 = 0.49, 0.50                      # монтажное кольцо: над датчиком (вылет до r 0,49) и штуцерами, наружный 0,50
-MOUNT_U0, MOUNT_U1 = -0.27, -0.14                    # осевой диапазон кольца
-MOUNT_ANGLES = [math.radians(7.5 + 60 * j) for j in range(6)]   # стойки между штуцерами (штуцеры на 15°)
 HUB_PROF = [(0.14, 0.094), (0.455, 0.094), (0.455, 0.062), (0.20, 0.062), (0.20, -0.10), (0.14, -0.10), (0.14, 0.094)]
 
 
@@ -198,16 +201,20 @@ def cones(coll, pieces, mat):
     return mlib._finish(mlib._mesh_obj("tmp", bm), coll, mat, 0.0, 2, smooth_angle=35.0)
 
 
-def torus(coll, c, d, R, rc, mat, n=None):
-    """Кольцо круглого сечения (уплотнительное, шайба): ось d, радиус R, сечение rc.
-    Число сегментов по окружности подбирается по радиусу (шаг ≈ 10 мм, не больше 120): иначе многогранник
-    «проваливается» внутрь цилиндра на несколько мм (для R 0,44 м при 20 сегментах — на 5 мм)."""
-    if n is None:
-        n = max(24, min(120, int(2 * math.pi * R / 0.01)))
-    e1, e2 = perp(d)
-    cv = Vector(c)
-    pts = [tuple(cv + R * (math.cos(2 * math.pi * k / n) * e1 + math.sin(2 * math.pi * k / n) * e2)) for k in range(n + 1)]
-    return tube(coll, "tmp", pts, rc, mat, seg=8)
+def torus(coll, c, d, R, rc, mat, n=None, m=8):
+    """Кольцо круглого сечения — замкнутая сетка без швов."""
+    n = n or max(24, min(120, int(2 * math.pi * R / 0.01)))
+    e1, e2 = perp(d); dv = Vector(d).normalized(); cv = Vector(c)
+    bm = bmesh.new(); V = []
+    for i in range(n):
+        a = 2 * math.pi * i / n; rad = e1 * math.cos(a) + e2 * math.sin(a)
+        V.append([bm.verts.new(mlib.B(*(cv + rad * (R + rc * math.cos(2 * math.pi * j / m)) + dv * (rc * math.sin(2 * math.pi * j / m)))))
+                  for j in range(m)])
+    for i in range(n):
+        for j in range(m):
+            bm.faces.new((V[i][j], V[(i + 1) % n][j], V[(i + 1) % n][(j + 1) % m], V[i][(j + 1) % m]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return mlib._finish(mlib._mesh_obj("tmp", bm), coll, mat, 0.0, 2, smooth_angle=60.0)
 
 
 def helix(coll, c, d, rad, length, turns, wire, mat):
@@ -227,7 +234,7 @@ def helix(coll, c, d, rad, length, turns, wire, mat):
 def ring(coll, s, r0, r1, u0, u1, mat, seg=40):
     """Кольцо вокруг оси колеса: радиусы r0..r1, осевые координаты u0..u1 (u — наружу, x = s·u)."""
     pts = [(r, s * u) for r, u in [(r0, u0), (r1, u0), (r1, u1), (r0, u1), (r0, u0)]]
-    return revolve(coll, "tmp", pts, (0.0, 0.0, 0.0), mat, seg=seg, smooth=40.0)
+    return clean(revolve(coll, "tmp", pts, (0.0, 0.0, 0.0), mat, seg=seg, smooth=40.0))
 
 
 def box_oriented(coll, name, sz, base, d, mat, bevel=0.002):
@@ -342,12 +349,17 @@ def face_items():
     return [(R, 2 * math.pi * k / N) for R, N in FACE_RINGS for k in range(N)]
 
 
+A_OFF = 0.011         # сдвиг угловой разметки болтов от меридианов сетки (0,63°): вершины отверстий не попадают на рёбра тел вращения
+FLANGE_R = 0.27       # наружный радиус фланца корпуса подвески под тормоз (рис. 029002: фланец меньше цилиндра 1) — ОЦЕНКА
+
+
+def face_holes(n=38, r=0.0105):
+    """Отверстия Ø21 во фланце подвески под 8 болтов 5 и 30 болтов 20 (M20) — ряд R 0,235: [(R, угол, радиус)]."""
+    return [(0.235, A_OFF + 2 * math.pi * k / n, r) for k in range(n)]
+
+
 def radial_items(n_angles=24):
     return [(u, 2 * math.pi * k / n_angles) for k in range(n_angles) for u in RAD_U]
-
-
-def pipe_items():
-    return [(u, 2 * math.pi * k / 36) for k in range(36) for u in PIPE_U]
 
 
 def build_hub(coll, s, M, fig):
@@ -356,33 +368,47 @@ def build_hub(coll, s, M, fig):
         "ступица", "561-27-71212", fig)                                                     # поз. 1
     put(ring(coll, s, 0.10, 0.14, -0.112, -0.102, st), "обойма", "561-27-71130", fig)       # поз. 2
     put(ring(coll, s, 0.10, 0.14, -0.100, -0.060, st), "подшипник", "561-27-61940", fig)    # поз. 3
-    cur = -0.060
+    # 18.12.2026: порядок по рисунку F4400-029001 — на цапфе корпуса подвески изнутри наружу: обойма 2, подшипник 3,
+    # (ступица), подшипник 4, обойма 5; на торце цапфы — пакет прокладок 6 и торцевая шайба 7 на 8 болтах 8 с шайбами 9
+    # и 2 штифтах 10; снаружи ступицу закрывает крышка 14 (6 болтов 15) с пробкой 18. Раньше прокладки стояли между
+    # подшипником 3 и обоймой 5, шайба 7 была кольцом, а болты 8 держали колпак снаружи крышки — ступицу ничто не держало.
+    put(ring(coll, s, 0.10, 0.14, 0.0, 0.050, st), "подшипник", "561-27-71960", fig)          # поз. 4
+    put(ring(coll, s, 0.10, 0.14, 0.050, 0.060, st), "обойма", "561-27-71151", fig)           # поз. 5 (выступает за торец цапфы)
+    cur = SP_END
     for label, t_mm, cnt in (("0.2", 0.2, 2), ("0.3", 0.3, 3), ("1.0", 1.0, 2), ("0.05", 0.05, 1)):   # поз. 6 (8 шт.)
         for _ in range(cnt):
             t = t_mm / 1000.0
-            put(ring(coll, s, 0.10, 0.14, cur, cur + t, st), "шайба регулировочная",
+            put(ring_through_holes(coll, s, 0.020, 0.098, cur, cur + t, st, END_HOLES, seg=40), "шайба регулировочная",
                 "(без номера) Shim,T=%smm" % label, fig)
             cur += t
-    put(ring(coll, s, 0.10, 0.14, cur, cur + 0.010, st), "обойма", "561-27-71151", fig)       # поз. 5
-    put(ring(coll, s, 0.10, 0.14, 0.0, 0.050, st), "подшипник", "561-27-71960", fig)          # поз. 4
-    put(ring(coll, s, 0.10, 0.14, 0.050, 0.060, st), "обойма", "561-27-71141", fig)           # поз. 7
+    # поз. 7: торцевая шайба — прижимает обойму 5 и подшипник 4 (преднатяг подбирается прокладками)
+    put(ring_through_holes(coll, s, 0.004, 0.14, 0.060, 0.072, st, END_HOLES), "обойма", "561-27-71141", fig)
+    # поз. 8 и 9: болт 01011-62405 (M24×105) с шайбой, 8 мест, в торец цапфы
+    run_group(coll, s, M, fig, slots_plane([(END_BOLT_R, 2 * math.pi * k / END_BOLT_N) for k in range(END_BOLT_N)], 0.072, +1), 8,
+              [("01011-62405", "болт", "bolt", dict(dia=0.024, L=0.105, wash=True), STEEL, st),
+               ("01643-32460", "шайба", "washer", dict(dia=0.024), STEEL, st)])
+    # поз. 10: штифты 2 шт. между торцевой шайбой и торцом цапфы
+    for a in (math.pi / 8, math.pi + math.pi / 8):
+        put(cones(coll, [{"r": 0.0045, "L": 0.032, "seg": 12,
+                          "c": (s * 0.054, END_DOWEL_R * math.cos(a), END_DOWEL_R * math.sin(a)), "d": (s, 0, 0)}], st),
+            "штифт", "04020-01842", fig)
     # поз. 14: крышка на торце ступицы (u 0,094…0,102); 6 сквозных отверстий под болты M16 на R 0,15 (те же углы, что и болты)
-    put(ring_through_holes(coll, s, 0.004, 0.165, 0.0963, 0.102, st,
-                           [(0.15, 2 * math.pi * k / 6, 0.0085) for k in range(6)]),
-        "крышка", "561-27-71220", fig)
-    put(ring(coll, s, 0.004, 0.12, 0.102, 0.112, st), "колпак", "561-27-71160", fig)          # поз. 12
-    put(torus(coll, (s * 0.1045, 0.0, 0.0), (s, 0, 0), 0.13, 0.0025, rb), "кольцо уплотнительное",
-        "07000-52090", fig, RUBBER)                                                            # поз. 13 (на грани крышки u 0,102)
+    cov = ring_through_holes(coll, s, 0.0123, 0.165, 0.0963, 0.102, st,
+                             [(0.15, 2 * math.pi * k / 6, 0.0085) for k in range(6)])
+    cut(cov, cones(coll, [{"r": 0.0162, "L": 0.006, "seg": 32, "c": (s * 0.102, 0.0, 0.0), "d": (s, 0, 0)}], st))   # выточка под кольцо 19
+    put(clean(cov), "крышка", "561-27-71220", fig)
     put(torus(coll, (s * 0.0941, 0.0, 0.0), (s, 0, 0), 0.128, 0.0022, rb), "кольцо уплотнительное",
         "07000-55375", fig, RUBBER)                                                            # поз. 17
-    put(cones(coll, [{"r": 0.011, "L": 0.013, "seg": 6, "c": (s * 0.1185, 0.0, 0.0), "d": (s, 0, 0)}], st),
-        "пробка", "07044-12412", fig)                                                          # поз. 18
-    put(torus(coll, (s * 0.112, 0.0, 0.0), (s, 0, 0), 0.0095, 0.0015, rb), "кольцо уплотнительное",
-        "07002-52434", fig, RUBBER)                                                            # поз. 19
-    # поз. 8 и 9: болт M12 с шайбой, 8 мест на колпаке
-    run_group(coll, s, M, fig, slots_plane([(0.09, 2 * math.pi * k / 8) for k in range(8)], 0.112, +1), 8,
-              [("01011-62405", "болт", "bolt", dict(dia=0.012, L=0.030, wash=True), STEEL, st),
-               ("01643-32460", "шайба", "washer", dict(dia=0.012), STEEL, st)])
+    put(cones(coll, [{"r": 0.0202, "L": 0.010, "seg": 6, "c": (s * 0.107, 0.0, 0.0), "d": (s, 0, 0)},
+                     {"r": 0.012, "L": 0.0055, "seg": 16, "c": (s * 0.09925, 0.0, 0.0), "d": (s, 0, 0)}], st),
+        "пробка", "07044-12412", fig)                                                          # поз. 18 — M24 в резьбе крышки
+    put(torus(coll, (s * 0.1005, 0.0, 0.0), (s, 0, 0), 0.0142, 0.0013, rb), "кольцо уплотнительное",
+        "07002-52434", fig, RUBBER)                                                            # поз. 19 — в выточке под головкой
+    # поз. 12, 13: колпак и кольцо — на рисунке между ступицей и тормозом; поставлены на внутренний торец втулки ступицы
+    # (ОЦЕНКА места, НЕТ ДАННЫХ о посадке)
+    put(ring(coll, s, 0.141, 0.199, -0.110, -0.100, st), "колпак", "561-27-71160", fig)       # поз. 12
+    put(torus(coll, (s * -0.1125, 0.0, 0.0), (s, 0, 0), 0.170, 0.0025, rb), "кольцо уплотнительное",
+        "07000-52090", fig, RUBBER)                                                            # поз. 13
     # поз. 15 и 16: болт M16 с шайбой, 6 мест на наружной грани крышки 561-27-71220 (u 0,102); шанк через крышку и фланец
     run_group(coll, s, M, fig, slots_plane([(0.15, 2 * math.pi * k / 6) for k in range(6)], 0.102, +1), 6,
               [("01010-61635", "болт", "bolt", dict(dia=0.016, L=0.035, wash=True), STEEL, st),
@@ -390,274 +416,462 @@ def build_hub(coll, s, M, fig):
     # поз. 11: шпильки колеса M16, 20 мест, R 0,42; головка с внутренней стороны фланца
     run_group(coll, s, M, fig, slots_plane([(0.42, 2 * math.pi * k / 20) for k in range(20)], 0.062, -1), 20,
               [("561-27-71861", "шпилька", "bolt", dict(dia=0.016, L=0.092, wash=False), STEEL, st)])
-    # поз. 10: штифты 2 шт. в фланце (углы 0 и π, r 0,20)
-    for a in (0.0, math.pi):
-        put(cones(coll, [{"r": 0.0045, "L": 0.032, "seg": 12, "c": (s * 0.078, 0.20 * math.cos(a), 0.20 * math.sin(a)),
-                          "d": (s, 0, 0)}], st), "штифт", "04020-01842", fig)
+
+
+# ---------------------------------------------------------------- тормоз: рисунки F4400-029002…004 (R) / 029015…017 (L)
+BR_R = RAD_R                    # наружный радиус корпуса тормоза
+R_IN, N_IN = 0.235, 38          # внутренний ряд: 8 болтов 5 + 30 болтов 20 (M20) — фланец подвески → цилиндр 1
+R_LONG, N_LONG = 0.425, 38      # наружный ряд: 38 болтов 17 (M20×160) — цилиндр 1 → цилиндр 3 → шестерня 9
+U_P1, U_C3, U_G9, U_WALL = -0.225, -0.135, -0.095, -0.005   # стыки: цилиндр 1 | цилиндр 3 | фланец шестерни | стенка шестерни
+TANK_A = math.radians(225.0)    # бачок 561-32-71921 — снизу-сзади (ОЦЕНКА: на рисунке 029004 он в нижней части цилиндра 1)
+TANK_R0, TANK_R1, TANK_U0 = 0.28, 0.345, -0.32
+
+
+def pos(s, u, R, a):
+    return (s * u, R * math.cos(a), R * math.sin(a))
+
+
+def rad_dir(a):
+    return (0.0, math.cos(a), math.sin(a))
+
+
+def rev(coll, s, prof, mat, seg=96):
+    pts = [(r, s * u) for r, u in prof] + [(prof[0][0], s * prof[0][1])]
+    return clean(revolve(coll, "tmp", pts, (0.0, 0.0, 0.0), mat, seg=seg, smooth=40.0))
+
+
+def sector(coll, s, r0, r1, u0, u1, a0, a1, mat, n=24):
+    """Сектор кольца (бачок, крышка, окна): радиусы r0…r1, осевые u0…u1, углы a0…a1 (рад). Замкнутая сетка."""
+    bm = bmesh.new(); st = []
+    for k in range(n + 1):
+        a = a0 + (a1 - a0) * k / n
+        st.append([bm.verts.new(mlib.B(*pos(s, u, r, a))) for r, u in ((r0, u0), (r1, u0), (r1, u1), (r0, u1))])
+    for k in range(n):
+        for j in range(4):
+            bm.faces.new((st[k][j], st[k][(j + 1) % 4], st[k + 1][(j + 1) % 4], st[k + 1][j]))
+    bm.faces.new(st[0]); bm.faces.new(st[n])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return mlib._finish(mlib._mesh_obj("tmp", bm), coll, mat, 0.0, 2, smooth_angle=35.0)
+
+
+def star(coll, s, lo, hi, N, u0, u1, mat):
+    """Призма с зубчатым контуром (шлицы): N зубьев, впадина lo, вершина hi, осевые u0…u1."""
+    pts = []
+    for k in range(4 * N):
+        t = 2 * math.pi * k / (4 * N)
+        R = hi if k % 4 in (0, 1) else lo
+        pts.append((R * math.sin(t), R * math.cos(t)))
+    return profile(coll, "tmp", pts, abs(u1 - u0), s * (u0 + u1) / 2, mat, bevel=0.0, seg=2)
+
+
+def clean(o):
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges[:])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
+    loose = [e for e in bm.edges if not e.link_faces]                        # остатки булевых вырезов: рёбра без граней
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context='EDGES')
+    lv = [v for v in bm.verts if not v.link_edges]
+    if lv:
+        bmesh.ops.delete(bm, geom=lv, context='VERTS')
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(o.data); bm.free()
+    return o
+
+
+def union(a, b):
+    m = a.modifiers.new("u", 'BOOLEAN'); m.operation = 'UNION'; m.object = b; m.solver = 'EXACT'
+    bpy.context.view_layer.objects.active = a; a.select_set(True)
+    bpy.ops.object.modifier_apply(modifier=m.name); a.select_set(False)
+    bpy.data.objects.remove(b, do_unlink=True)
+    return a
+
+
+class Cuts:
+    """Накопитель вырезов по деталям: все отверстия одной детали режутся одной булевой операцией."""
+    def __init__(self, coll, mat):
+        self.coll, self.mat, self.d = coll, mat, {}
+
+    def hole(self, host, c0, d, r, t0, t1, seg=16):
+        """Цилиндрический вырез радиуса r вдоль d от c0 + d·t0 до c0 + d·t1."""
+        c = Vector(c0) + Vector(d).normalized() * ((t0 + t1) / 2)
+        self.d.setdefault(host, []).append({"r": r, "L": abs(t1 - t0), "seg": seg, "c": tuple(c), "d": tuple(d)})
+
+    def apply(self, objs):
+        for host, pieces in self.d.items():
+            # соосные вырезы (гнездо + карман кольца) пересекаются между собой: режутся разными заходами,
+            # иначе режущая сетка самопересекается и точный решатель портит деталь
+            batches = []
+            for p in pieces:
+                rb = math.hypot(p["r"], p["L"] / 2); c = Vector(p["c"])
+                for bt in batches:
+                    if all((c - Vector(q["c"])).length > rb + math.hypot(q["r"], q["L"] / 2) + 1e-4 for q in bt):
+                        bt.append(p); break
+                else:
+                    batches.append([p])
+            for bt in batches:
+                cut(objs[host], cones(self.coll, bt, self.mat))
+            clean(objs[host])
+
+
+def bolt_w(coll, fig, pn, pnw, base, d, dia, L, st, CT=None, hosts=(), depth=None):
+    """Болт с плоской шайбой: шайба на плоскости base, головка над ней, стержень длиной L под головкой (сквозь шайбу).
+    hosts — детали, в которых режется отверстие под стержень (через Cuts)."""
+    dv = Vector(d).normalized(); b = Vector(base)
+    wt = max(0.002, 0.17 * dia)
+    hh = 0.65 * dia
+    if pnw:
+        put(annular_prism(coll, "tmp", tuple(b), tuple(dv), 0.95 * dia, 0.53 * dia, wt, 36, st), "шайба", pnw, fig)
+    else:
+        wt = 0.0
+    put(cones(coll, [{"r": 0.92 * dia, "L": hh, "seg": 6, "c": tuple(b + dv * (wt + hh / 2)), "d": tuple(dv)},
+                     {"r": 0.5 * dia, "L": L, "seg": 16, "c": tuple(b + dv * (wt - L / 2)), "d": tuple(dv)}], st),
+        "болт", pn, fig)
+    if CT is not None:
+        for h in hosts:
+            CT.hole(h, b, dv, 0.5 * dia + 0.0005, -(depth or (L - wt + 0.003)), 0.001)
+
+
+def plug_o(coll, fig, CT, host, base, d, pn, pno, thr, thr_L, st, rb, tag="пробка", head_h=None, head_seg=6):
+    """Пробка (штуцер) с кольцом: резьбовое гнездо и фаска-карман под кольцо режутся в детали host; кольцо лежит
+    в кармане ПОД головкой и снаружи не видно."""
+    dv = Vector(d).normalized(); b = Vector(base)
+    r = thr / 2
+    hex_r = (r + 0.0055) / 0.866
+    hh = head_h or 0.6 * thr
+    CT.hole(host, b, dv, r + 0.0003, -(thr_L + 0.002), 0.001)
+    CT.hole(host, b, dv, r + 0.0042, -0.003, 0.001, 24)
+    o = put(cones(coll, [{"r": hex_r, "L": hh, "seg": head_seg, "c": tuple(b + dv * (hh / 2)), "d": tuple(dv)},
+                         {"r": r, "L": thr_L, "seg": 16, "c": tuple(b - dv * (thr_L / 2)), "d": tuple(dv)}], st), tag, pn, fig)
+    if pno:
+        put(torus(coll, tuple(b - dv * 0.0015), tuple(dv), r + 0.0022, 0.0013, rb), "кольцо уплотнительное", pno, fig, RUBBER)
+    return o, b + dv * hh
+
+
+def vent_start(s):
+    """Точка начала трубки 07822-00608 (над втулкой 07831-00612) в рамке ступицы (x, y, z) и направление штуцера."""
+    a = TANK_A - math.radians(19.0)
+    p = Vector(pos(s, TANK_U0 - 0.006 - 0.009, 0.3125, a)) + Vector((0, 0, -1)) * 0.022
+    return p
+
+
+# ---------------- то, что стоит на цилиндре 1 из рисунков трубок (029011/024 и 029012A/025A)
+SA_A, SA_R = math.radians(280.0), 0.318        # регулятор зазора 561-43-86160: сзади, на высоте оси — место ОЦЕНКА
+SA_FL, SA_L = 0.016, 0.085                     # фланец 90×90×16 и цилиндрический корпус Ø70 (кольцо MY566-8090-30, D = 70 мм) длиной 85
+EL16_A, EL16_R = math.radians(303.0), 0.356    # колено 16 (трубка 14) — прямо в цилиндре 1, отдельно от регулятора (рис., вид C)
+CP_A, CP_R, CP_T = (math.radians(67.5), math.radians(112.5)), 0.308, 0.016   # порты охлаждения: спереди; толщина фланца
+FIG_PIPE = {+1: "F4400-029024", -1: "F4400-029011"}
+FIG_COOL = {+1: "F4400-029025A", -1: "F4400-029012A"}
+
+
+def tang(a):
+    return (0.0, -math.sin(a), math.cos(a))
+
+
+def prism(coll, pts, vec, mat):
+    """Призма: многоугольник pts (точки Godot, обход в одну сторону) вытянут на вектор vec. Замкнутая сетка."""
+    bm = bmesh.new(); v = Vector(vec)
+    lo = [bm.verts.new(mlib.B(*p)) for p in pts]
+    hi = [bm.verts.new(mlib.B(*(Vector(p) + v))) for p in pts]
+    n = len(pts)
+    for k in range(n):
+        bm.faces.new((lo[k], lo[(k + 1) % n], hi[(k + 1) % n], hi[k]))
+    bm.faces.new(lo); bm.faces.new(hi)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return mlib._finish(mlib._mesh_obj("tmp", bm), coll, mat, 0.0, 2, smooth_angle=35.0)
+
+
+def obox(coll, c, e1, e2, e3, a, b, d, mat):
+    """Брусок с центром c и осями e1, e2, e3 (единичные, взаимно перпендикулярные), размеры a × b × d."""
+    c, e1, e2, e3 = Vector(c), Vector(e1) * (a / 2), Vector(e2) * (b / 2), Vector(e3)
+    return prism(coll, [c - e1 - e2 - e3 * (d / 2), c + e1 - e2 - e3 * (d / 2), c + e1 + e2 - e3 * (d / 2), c - e1 + e2 - e3 * (d / 2)],
+                 e3 * d, mat)
+
+
+def join(objs):
+    """Сшивка сеток в одну деталь без булевых операций (оболочки касаются торцами). Материал каждой части сохраняется
+    (резиновый рукав со стальными штуцерами, оцинкованная трубка с гайками)."""
+    bm = bmesh.new(); mats = []
+    for o in objs:
+        m = o.data.materials[0] if o.data.materials else None
+        if m not in mats:
+            mats.append(m)
+        n0 = len(bm.faces)
+        t = bmesh.new(); t.from_mesh(o.data); t.transform(o.matrix_world); me = bpy.data.meshes.new("t"); t.to_mesh(me); t.free()
+        bm.from_mesh(me); bpy.data.meshes.remove(me)
+        bm.faces.ensure_lookup_table()
+        for f in bm.faces[n0:]:
+            f.material_index = mats.index(m)
+    a = objs[0]; a.matrix_world = Matrix.Identity(4)
+    bm.to_mesh(a.data); bm.free()
+    a.data.materials.clear()
+    for m in mats:
+        a.data.materials.append(m)
+    for o in objs[1:]:
+        bpy.data.objects.remove(o, do_unlink=True)
+    return a
+
+
+def elbow_bases(s):
+    """Привалочные точки колен: 11 — торец корпуса регулятора, 16 — торец цилиндра 1; вылет колена от плоскости."""
+    return [(Vector(pos(s, FACE_U - SA_FL - SA_L, SA_R, SA_A)), 0.022), (Vector(pos(s, FACE_U, EL16_R, EL16_A)), 0.030)]
+
+
+def port_points(s):
+    """Точки стыка трубок с тормозом в рамке ступицы: 'el' — торцы колен 11, 16 (трубки 9, 14 идут вверх),
+    'cool' — центры портов охлаждения на торце цилиндра 1 (центр, радиальный и касательный орты)."""
+    up = Vector((0.0, 1.0, 0.0)); dv = Vector((-s, 0.0, 0.0))
+    el = [b + dv * L + up * 0.030 for b, L in elbow_bases(s)]
+    cool = [(Vector(pos(s, FACE_U, CP_R, a)), Vector(rad_dir(a)), Vector(tang(a))) for a in CP_A]
+    return {"el": el, "cool": cool}
+
+
+def build_ports(coll, s, M, CT, O):
+    """На торце цилиндра 1 (к подвеске) — по рисунку каталога 029011, вид C:
+      6 регулятор зазора 561-43-86160: цилиндрический корпус с квадратным фланцем, 4 болта 7 01010-81245 (M12×45) с шайбами 8
+        по углам фланца в цилиндр 1; 11 колено 02782-10422 в торце корпуса (кольцо 13 07002-62034 под шестигранником),
+        кольцо 12 02896-61012 на торце колена под гайкой трубки 9;
+      16 колено 02782-10423 — отдельно, прямо в цилиндре 1 (кольцо 18 07002-62034, кольцо 17 02896-61012), к нему трубка 14;
+      рис. 029012A/025A: порты трубок охлаждения — кольца 7 07000-B3048 в выточках, болты 5 07372-21240 (R, M12×40) /
+        4, 10 07372-21245 (L, M12×45) с шайбами 01643-51232; у R фланцы трубок разъёмные — 4 полуфланца 07371-31465.
+    ОЦЕНКА: места на торце по окружности, размеры регулятора (узел в каталоге без деталировки и размеров)."""
+    st, rb = M["steel"], M["rubber"]
+    fp, fc = FIG_PIPE[s], FIG_COOL[s]
+    dv = Vector((-s, 0.0, 0.0)); ax_in = tuple(dv); up = Vector((0.0, 1.0, 0.0)); zf = Vector((0.0, 0.0, 1.0))
+    dr, tg = Vector(rad_dir(SA_A)), Vector(tang(SA_A))
+    c0 = Vector(pos(s, FACE_U, SA_R, SA_A))
+    sa = obox(coll, c0 + dv * (SA_FL / 2), dr, tg, dv, 0.090, 0.090, SA_FL, st)
+    sa = union(sa, cones(coll, [{"r": 0.035, "L": SA_L + 0.002, "seg": 40, "c": tuple(c0 + dv * (SA_FL - 0.002 + (SA_L + 0.002) / 2)), "d": ax_in}], st))
+    O["sa"] = clean(sa)
+    for i in (-1, 1):
+        for j in (-1, 1):
+            bolt_w(coll, fp, "01010-81245", "01643-31232", tuple(c0 + dv * SA_FL + dr * (0.033 * i) + tg * (0.033 * j)), ax_in,
+                   0.012, 0.045, st, CT, ("sa", "c1"))
+    for (b, L), pn, host in zip(elbow_bases(s), ("02782-10422", "02782-10423"), ("sa", "c1")):
+        kn = b + dv * L
+        CT.hole(host, b, dv, 0.0103, -0.014, 0.001); CT.hole(host, b, dv, 0.0142, -0.003, 0.001, 24)
+        e = join([cones(coll, [{"r": 0.010, "L": 0.012, "seg": 16, "c": tuple(b - dv * 0.006), "d": ax_in},
+                               {"r": 0.0155, "L": 0.008, "seg": 6, "c": tuple(b + dv * 0.004), "d": ax_in},
+                               {"r": 0.008, "L": L - 0.017, "seg": 16, "c": tuple(b + dv * (0.008 + (L - 0.017) / 2)), "d": ax_in},
+                               {"r": 0.008, "L": 0.021, "seg": 16, "c": tuple(kn + up * 0.0195), "d": tuple(up)}], st),
+                  obox(coll, kn, zf, up, dv, 0.018, 0.018, 0.018, st)])
+        put(e, "колено", pn, fp)
+        put(torus(coll, tuple(b - dv * 0.0015), ax_in, 0.0122, 0.0013, rb), "кольцо уплотнительное", "07002-62034", fp, RUBBER)
+        put(torus(coll, tuple(kn + up * 0.031), tuple(up), 0.0045, 0.001, rb), "кольцо уплотнительное", "02896-61012", fp, RUBBER)
+    CT.hole("c1", pos(s, FACE_U, 0.462, math.radians(330.0)), dv, 0.0065, -0.020, 0.001, 12)   # резьба болта 30 (рис. 3/3) в приливе обода
+    for b, rr, tt in port_points(s)["cool"]:
+        CT.hole("c1", b, dv, 0.014, -0.030, 0.001, 24); CT.hole("c1", b, dv, 0.0265, -0.003, 0.001, 32)
+        put(torus(coll, tuple(b - dv * 0.0015), ax_in, 0.0245, 0.0014, rb), "кольцо уплотнительное", "07000-B3048", fc, RUBBER)
+        for i in (-1, 1):
+            for j in (-1, 1):
+                bolt_w(coll, fc, "07372-21240" if s < 0 else "07372-21245", "01643-51232",
+                       tuple(b + dv * CP_T + rr * (0.025 * i) + tt * (0.025 * j)), ax_in, 0.012, 0.040 if s < 0 else 0.045, st, CT, ("c1",))
+        if s < 0:                                                   # разъёмные фланцы: две половины вокруг буртика трубки
+            for i in (-1, 1):
+                h = obox(coll, b + dv * (CP_T / 2) + tt * (0.0185 * i), rr, tt, dv, 0.072, 0.035, CP_T, st)
+                cut(h, cones(coll, [{"r": 0.0195, "L": 0.05, "seg": 32, "c": tuple(b), "d": ax_in}] +
+                             [{"r": 0.0066, "L": 0.05, "seg": 12, "c": tuple(b + rr * (0.025 * j) + tt * (0.025 * i)), "d": ax_in} for j in (-1, 1)], st))
+                cut(h, cones(coll, [{"r": 0.0250, "L": 0.014, "seg": 32, "c": tuple(b), "d": ax_in}], st))
+                put(clean(h), "полуфланец", "07371-31465", fc)
 
 
 def build_brake(coll, s, M, figs, pn):
+    """Тормоз передний — рисунки LinkOne F4400-029002/003/004 (R), 029015/016/017 (L). Изнутри (от подвески) наружу:
+      цилиндр 1 (плита с центральной гильзой) — на фланце корпуса подвески: 8 болтов 5 и 30 болтов 20 (M20) сквозь фланец;
+      поршень 7 с 31 + 31 пружинами 11, 12 (в гнёздах поршня, упор в цилиндр 1) и поршень 8 — в цилиндре 3;
+      пакет: демпфер 14, 7 дисков 11 (шлицы ступицы) и 7 пластин 12 (зубья шестерни 9), диск 13, проставка 10;
+      шестерня 9 — наружный корпус с внутренними зубьями и торцевой стенкой; 38 болтов 17 (M20×160) стягивают 1–3–9;
+      плавающее уплотнение (2 кольца + 2 кольца круглого сечения) между стенкой шестерни 9 и обоймой 5 на ступице (12 болтов 8).
+    Все пробки стоят в резьбовых гнёздах с кольцами под головкой; кольца стыков — в канавках.
+    ОЦЕНКА: все размеры (в каталоге и мануале сечения тормоза с размерами нет), число зубьев, места пробок по окружности."""
     st, rb = M["steel"], M["rubber"]
     f1, f2, f3 = figs
-    face = slots_plane(face_items(), FACE_U, -1)                 # крепёж на торце со стороны подвески
-    rad = slots_radial(radial_items(), RAD_R)                    # штуцеры и пробки на корпусе
-    gear = slots_plane([(0.235, 2 * math.pi * k / 12) for k in range(12)], -0.066, +1)
-    dstk = slots_plane([(0.26, 2 * math.pi * k / 4) for k in range(4)], -0.089, +1)
-
-    # ---------- рисунок 1/3: корпус, поршни, уплотнения, пружины ----------
-    put(ring(coll, s, 0.300, 0.440, -0.22, -0.17, st), "цилиндр", pn["cyl_a"], f1)                       # поз. 1
-    # крепёж на торце (поз. 5, 6): 8 болтов M12 на R 0,41 (места первые 8 из FACE_RINGS), шаг угла 2π/60;
-    # через всю толщину кольца поз. 3 (u −0,26…−0,22) проходят 8 отверстий радиусом 6,5 мм
-    # сквозные отверстия под все крепёжные места корпуса: M11 (38 шт., R 0,41), M10 (22 шт., R 0,41 и 8 шт., R 0,37)
-    BOLT_HOLES = ([(0.41, 2 * math.pi * k / 60, 0.0062) for k in range(38)]
-                  + [(0.41, 2 * math.pi * k / 60, 0.0056) for k in range(38, 60)]
-                  + [(0.37, 2 * math.pi * k / 55, 0.0056) for k in range(8)])
-    put(ring_through_holes(coll, s, 0.300, 0.440, -0.26, -0.22, st, BOLT_HOLES), "цилиндр", pn["cyl_b"], f1)  # поз. 3
-    for u in (-0.250, -0.235, -0.205, -0.185, -0.172):                                                   # поз. 2 (5)
-        put(torus(coll, (s * u, 0.0, 0.0), (s, 0, 0), 0.4425, 0.0025, rb), "кольцо уплотнительное", "07000-52025", f1, RUBBER)
-    put(torus(coll, (s * -0.22, 0.0, 0.0), (s, 0, 0), 0.30, 0.002, rb), "кольцо уплотнительное", "428-22-11920", f1, RUBBER)  # поз. 4
-    put(ring(coll, s, 0.20, 0.29, -0.215, -0.195, st), "поршень", "561-34-72124", f1)                   # поз. 7
-    put(ring(coll, s, 0.20, 0.29, -0.195, -0.175, st), "поршень", "561-32-71123", f1)                   # поз. 8
-    put(torus(coll, (s * -0.175, 0.0, 0.0), (s, 0, 0), 0.18, 0.0025, rb), "кольцо уплотнительное", "07000-55360", f1, RUBBER)  # поз. 17
-    for k in range(31):                                                                                  # поз. 11 (31)
-        a = 2 * math.pi * k / 31
-        put(helix(coll, (s * -0.225, 0.262 * math.cos(a), 0.262 * math.sin(a)), (s, 0, 0), 0.007, 0.020, 4, 0.0012, st),
-            "пружина", "561-34-72230", f1)
-    for k in range(31):                                                                                  # поз. 12 (31)
-        a = 2 * math.pi * k / 31
-        put(helix(coll, (s * -0.225, 0.232 * math.cos(a), 0.232 * math.sin(a)), (s, 0, 0), 0.007, 0.020, 4, 0.0012, st),
-            "пружина", "561-34-72210", f1)
-    put(ring(coll, s, 0.290, 0.297, -0.215, -0.195, rb), "уплотнение", "561-34-71610", f1, RUBBER)     # поз. 21
-    put(ring(coll, s, 0.290, 0.297, -0.195, -0.175, rb), "уплотнение", "561-34-71530", f1, RUBBER)     # поз. 22
-    put(ring(coll, s, 0.190, 0.198, -0.215, -0.195, st), "кольцо", "561-34-71661", f1)                  # поз. 23
-    put(ring(coll, s, 0.190, 0.198, -0.195, -0.175, st), "кольцо", "561-34-71580", f1)                  # поз. 24
-    put(ring(coll, s, 0.185, 0.193, -0.170, -0.160, rb), "уплотнение", "561-33-71430", f1, RUBBER)     # поз. 25
-    put(ring(coll, s, 0.185, 0.193, -0.160, -0.150, rb), "уплотнение", "561-33-71440", f1, RUBBER)     # поз. 26
-    put(ring(coll, s, 0.185, 0.193, -0.150, -0.140, st), "кольцо", "561-33-71471", f1)                  # поз. 27 (стык с 26 по торцу)
-    put(ring(coll, s, 0.185, 0.193, -0.140, -0.130, st), "кольцо", "561-33-71480", f1)                  # поз. 28
-    run_group(coll, s, M, f1, face, 8, [("01010-62075", "болт", "bolt", dict(dia=0.012, L=0.040, wash=True), STEEL, st),
-                                        ("708-8F-11260", "шайба", "washer", dict(dia=0.012), STEEL, st)])       # поз. 5, 6
-    run_group(coll, s, M, f1, rad, 2, [("07040-10807", "пробка", "cone", dict(r=0.008, L=0.020, seg=6), STEEL, st)])   # поз. 9
-    run_group(coll, s, M, f1, rad, 2, [("07002-50823", "кольцо уплотнительное", "oring", dict(R=0.008, rc=0.0015), RUBBER, rb)])  # поз. 10
-    run_group(coll, s, M, f1, rad, 8, [("07040-12012", "пробка", "cone", dict(r=0.008, L=0.015, seg=6), STEEL, st)])  # поз. 13
-    run_group(coll, s, M, f1, rad, 8, [("07002-52034", "кольцо уплотнительное", "oring", dict(R=0.008, rc=0.0015), RUBBER, rb)])  # поз. 14
-    run_group(coll, s, M, f1, rad, 2, [("07040-11209", "пробка", "cone", dict(r=0.008, L=0.012, seg=6), STEEL, st)])   # поз. 15
-    run_group(coll, s, M, f1, rad, 2, [("07002-51223", "кольцо уплотнительное", "oring", dict(R=0.008, rc=0.0015), RUBBER, rb)])  # поз. 16
-    run_group(coll, s, M, f1, rad, 1, [("569-33-71980", "штифт", "cone", dict(r=0.004, L=0.040, seg=12), STEEL, st)])  # поз. 18
-    run_group(coll, s, M, f1, rad, 2, [("07040-11409", "пробка", "cone", dict(r=0.008, L=0.012, seg=6), STEEL, st)])   # поз. 19
-    run_group(coll, s, M, f1, rad, 2, [("07002-51423", "кольцо уплотнительное", "oring", dict(R=0.008, rc=0.0015), RUBBER, rb)])  # поз. 20
-
-    # ---------- рисунок 2/3: плавающее уплотнение, шестерня, диски, пластины, демпфер, крепёж ----------
-    for k in range(2):                                                                                   # FSA: 2 уплотнения
-        put(ring(coll, s, 0.200, 0.212, -0.066 + 0.0005 * k, -0.0655 + 0.0005 * k, rb), "уплотнение",
-            "(без номера) Seal", f2, RUBBER)
-    for k in range(2):                                                                                   # FSA: 2 кольца
-        put(torus(coll, (s * (-0.0595 - 0.0005 * k), 0.0, 0.0), (s, 0, 0), 0.206, 0.0013, rb), "кольцо уплотнительное",
-            "(без номера) O-ring", f2, RUBBER)
-    for u in (-0.080, -0.0765, -0.073):                                                                  # поз. 3 (3)
-        put(torus(coll, (s * u, 0.0, 0.0), (s, 0, 0), 0.250, 0.0015, rb), "кольцо уплотнительное", "07000-52020", f2, RUBBER)
-    put(ring(coll, s, 0.200, 0.215, -0.063, -0.060, rb), "уплотнение", "428-33-11970", f2, RUBBER)       # поз. 4
-    put(ring(coll, s, 0.220, 0.250, -0.070, -0.066, st), "обойма", "561-32-71320", f2)                    # поз. 5
-    put(torus(coll, (s * -0.0715, 0.0, 0.0), (s, 0, 0), 0.240, 0.0015, rb), "кольцо уплотнительное", "568-22-19810", f2, RUBBER)  # поз. 6 (садится на торец обоймы u −0,070; канавки НЕТ ДАННЫХ)
-    # поз. 9: шестерня — профиль зубьев (ОЦЕНКА: 60 зубьев, головка 0,220, впадина 0,205)
-    N = 60
-    tooth = [((0.220 if k % 2 == 0 else 0.205) * math.cos(math.pi * k / N),
-              (0.220 if k % 2 == 0 else 0.205) * math.sin(math.pi * k / N)) for k in range(2 * N)]
-    gear_obj = profile(coll, "tmp", tooth, 0.012, s * -0.076, st, bevel=0.0, seg=2)
-    cut(gear_obj, cyl(coll, "tmp", 0.200, 0.02, (s * -0.076, 0.0, 0.0), st, 'x', 48, 0.0))         # посадка на втулку ступицы r 0,20
-    put(gear_obj, "шестерня", pn["gear"], f2)
-    put(ring(coll, s, 0.200, 0.220, -0.089, -0.082, st), "распорка", "569-33-71280", f2)                # поз. 10
-    for j in range(7):                                                                                   # поз. 11, 12 (по 7)
-        put(ring(coll, s, 0.225, 0.400, -0.168 + 0.008 * j, -0.165 + 0.008 * j, st), "диск", "585-33-21240", f2)
-        put(ring(coll, s, 0.225, 0.400, -0.164 + 0.008 * j, -0.161 + 0.008 * j, st), "пластина", "561-33-61230", f2)
-    put(ring(coll, s, 0.225, 0.400, -0.112, -0.109, st), "диск", "561-32-71260", f2)                    # поз. 13
-    put(ring(coll, s, 0.200, 0.300, -0.101, -0.089, st), "демпфер", "561-33-62260", f2)                  # поз. 14
-    put(ring(coll, s, 0.225, 0.400, -0.108, -0.105, st), "пластина", "569-33-71760", f2)                  # поз. 15
-    put(ring(coll, s, 0.225, 0.400, -0.104, -0.101, st), "пластина", "569-33-71760", f2)
-    run_group(coll, s, M, f2, gear, 12, [("01643-31232", "шайба", "washer", dict(dia=0.010), STEEL, st),
-                                         ("01010-61230", "болт", "bolt", dict(dia=0.010, L=0.024, wash=True), STEEL, st)])  # поз. 7, 8
-    run_group(coll, s, M, f2, dstk, 4, [("01010-60820", "болт", "bolt", dict(dia=0.010, L=0.020, wash=False), STEEL, st)])  # поз. 16
-    run_group(coll, s, M, f2, face, 38, [("01011-62060", "болт", "bolt", dict(dia=0.011, L=0.035, wash=True), STEEL, st),
-                                         ("01643-32060", "шайба", "washer", dict(dia=0.011), STEEL, st)])  # поз. 17, 18
-    put(torus(coll, (s * -0.170, 0.0, 0.0), (s, 0, 0), 0.355, 0.002, rb), "кольцо уплотнительное", "428-22-11920", f2, RUBBER)  # поз. 19
-    run_group(coll, s, M, f2, face, 30, [("01010-62070", "болт", "bolt", dict(dia=0.010, L=0.030, wash=True), STEEL, st),
-                                         ("708-8F-11260", "шайба", "washer", dict(dia=0.010), STEEL, st)])  # поз. 20, 21
-    run_group(coll, s, M, f2, rad, 4, [("07040-11209", "пробка", "cone", dict(r=0.008, L=0.012, seg=6), STEEL, st)])  # поз. 22
-    run_group(coll, s, M, f2, rad, 4, [("07002-51223", "кольцо уплотнительное", "oring", dict(R=0.008, rc=0.0015), RUBBER, rb)])  # поз. 23
-    run_group(coll, s, M, f2, rad, 1, [("07040-11612", "пробка", "cone", dict(r=0.010, L=0.014, seg=6), STEEL, st)])  # поз. 24
-    run_group(coll, s, M, f2, rad, 1, [("07002-51623", "кольцо уплотнительное", "oring", dict(R=0.010, rc=0.0015), RUBBER, rb)])  # поз. 25
-
-    # ---------- рисунок 3/3: колпаки, штуцеры, бачок, кронштейн, трубка ----------
-    run_group(coll, s, M, f3, rad, 2, [("232-32-11350", "колпак", "cone", dict(r=0.010, L=0.010, seg=6), STEEL, st)])        # поз. 1
-    run_group(coll, s, M, f3, rad, 2, [("566-32-11431", "клапан прокачки", "cone", dict(r=0.006, L=0.015, seg=8), STEEL, st)])  # поз. 2
-    run_group(coll, s, M, f3, rad, 2, [("569-33-72140", "штуцер", "cone", dict(r=0.010, L=0.030, seg=12), STEEL, st)])     # поз. 3
-    run_group(coll, s, M, f3, rad, 2, [("07002-51223", "кольцо уплотнительное", "oring", dict(R=0.008, rc=0.0015), RUBBER, rb)])  # поз. 4
-    run_group(coll, s, M, f3, rad, 1, [("569-33-71720", "направляющая", "cone", dict(r=0.020, L=0.040, seg=12), STEEL, st)])  # поз. 5
-    run_group(coll, s, M, f3, rad, 1, [("561-32-71742", "датчик", "cone", dict(r=0.015, L=0.050, seg=12), STEEL, st)])     # поз. 6
-    run_group(coll, s, M, f3, rad, 1, [("07000-51005", "кольцо уплотнительное", "oring", dict(R=0.012, rc=0.0015), RUBBER, rb)])  # поз. 7
-    run_group(coll, s, M, f3, rad, 1, [("569-33-71730", "колпак", "cone", dict(r=0.020, L=0.020, seg=12), STEEL, st)])     # поз. 8
-    run_group(coll, s, M, f3, rad, 1, [("07002-52434", "кольцо уплотнительное", "oring", dict(R=0.010, rc=0.0015), RUBBER, rb)])  # поз. 9
-    TA = math.radians(135.0) if s < 0 else math.radians(150.0)   # бачок/кронштейн: правый 135°, левый 150° (обход трубки 561-61-8A710 на 130°); НЕТ ДАННЫХ
-    put(box_oriented(coll, "tmp", (0.16, 0.10, 0.10), (s * -0.19, 0.60 * math.cos(TA), 0.60 * math.sin(TA)), (0, math.cos(TA), math.sin(TA)), st, 0.005), "бачок", "561-32-71921", f3)  # поз. 10 (НЕТ ДАННЫХ — положение; стоит на кольце трассы, низ 0,50)
-    run_group(coll, s, M, f3, rad, 4, [("01010-62090", "болт", "bolt", dict(dia=0.012, L=0.030, wash=True), STEEL, st),
-                                       ("01643-32060", "шайба", "washer", dict(dia=0.012), STEEL, st)])                     # поз. 11, 12
-    run_group(coll, s, M, f3, rad, 1, [("569-33-81242", "переходник", "cone", dict(r=0.020, L=0.040, seg=12), STEEL, st)])   # поз. 13
-    run_group(coll, s, M, f3, rad, 1, [("07002-52034", "кольцо уплотнительное", "oring", dict(R=0.010, rc=0.0015), RUBBER, rb)])  # поз. 14
-    run_group(coll, s, M, f3, rad, 1, [("07000-52018", "кольцо уплотнительное", "oring", dict(R=0.010, rc=0.0015), RUBBER, rb)])  # поз. 15
-    run_group(coll, s, M, f3, rad, 1, [("07040-11209", "пробка", "cone", dict(r=0.008, L=0.012, seg=6), STEEL, st)])      # поз. 16
-    run_group(coll, s, M, f3, rad, 1, [("07002-51223", "кольцо уплотнительное", "oring", dict(R=0.008, rc=0.0015), RUBBER, rb)])  # поз. 17
-    put(box_oriented(coll, "tmp", (0.20, 0.02, 0.20), (s * -0.18, 0.70 * math.cos(TA), 0.70 * math.sin(TA)), (0, math.cos(TA), math.sin(TA)), st, 0.002), "крышка", "561-32-71251", f3)    # поз. 18 (НЕТ ДАННЫХ — положение)
-    run_group(coll, s, M, f3, rad, 12, [("01010-61035", "болт", "bolt", dict(dia=0.010, L=0.025, wash=True), STEEL, st),
-                                        ("01643-31032", "шайба", "washer", dict(dia=0.010), STEEL, st)])                    # поз. 19, 20
-    run_group(coll, s, M, f3, rad, 1, [("07040-11209", "пробка", "cone", dict(r=0.008, L=0.012, seg=6), STEEL, st)])      # поз. 21
-    run_group(coll, s, M, f3, rad, 1, [("07002-51223", "кольцо уплотнительное", "oring", dict(R=0.008, rc=0.0015), RUBBER, rb)])  # поз. 22
-    run_group(coll, s, M, f3, rad, 1, [("07834-00617", "колено", "cone", dict(r=0.012, L=0.030, seg=8), STEEL, st)])      # поз. 23
-    run_group(coll, s, M, f3, rad, 1, [("07832-00614", "гайка муфты", "cone", dict(r=0.010, L=0.012, seg=6), STEEL, st)])  # поз. 24
-    run_group(coll, s, M, f3, rad, 1, [("07831-00612", "муфта", "cone", dict(r=0.009, L=0.020, seg=12), STEEL, st)])      # поз. 25
-    run_group(coll, s, M, f3, rad, 1, [("07822-00608", "трубка", "tube", dict(r=0.006, L=0.08), STEEL, st)])            # поз. 26 (трасса НЕТ ДАННЫХ)
-    put(box_oriented(coll, "tmp", (0.04, 0.10, 0.10), (s * -0.20, 0.50 * math.cos(TA), 0.50 * math.sin(TA)), (0, math.cos(TA), math.sin(TA)), st, 0.003), "кронштейн", "195-49-37150", f3)  # поз. 27 (НЕТ ДАННЫХ — положение: под бачком и пластиной трубок)
-    run_group(coll, s, M, f3, rad, 1, [("04434-51012", "клипса", "cone", dict(r=0.006, L=0.020, seg=8), STEEL, st)])      # поз. 28
-    run_group(coll, s, M, f3, rad, 1, [("01643-31232", "шайба", "washer", dict(dia=0.010), STEEL, st)])                    # поз. 29
-    run_group(coll, s, M, f3, rad, 1, [("01010-81225", "болт", "bolt", dict(dia=0.012, L=0.025, wash=False), STEEL, st)])  # поз. 30
-
-
-def EL(pn, tag, kind, rb=False, **p):
-    return (pn, tag, kind, p, rb, None)
-
-
-def pipes_rows(spiral, tube9, tube14, plate, side):
-    """Трубки тормозов 029011 (правый) / 029024 (левый): строки (количество, элементы)."""
-    P = [
-        (2, [EL("02765-00412", "шланг", "tube", True, r=0.011, L=0.06)]),
-        (2, [EL(spiral, "трубка спиральная", "tube", False, r=0.006, L=0.06)]),
-        (1, [EL(plate, "пластина", "box", False, sz=(0.02, 0.10, 0.08))]),
-        (2, [EL("01010-81230", "болт", "bolt", False, dia=0.012, L=0.025, wash=True),
-             EL("01643-31232", "шайба", "washer", False, dia=0.012)]),
-        (1, [EL("MY566-8090-30", "кольцо уплотнительное", "oring", True, R=0.035, rc=0.0025)]),
-        (4, [EL("01010-81245", "болт", "bolt", False, dia=0.012, L=0.025, wash=True),
-             EL("01643-31232", "шайба", "washer", False, dia=0.012)]),
-        (1, [EL(tube9, "трубка", "tube", False, r=0.008, L=0.05)]),
-        (1, [EL("02896-61012", "кольцо уплотнительное", "oring", True, R=0.009, rc=0.0015)]),
-        (1, [EL("02782-10422", "колено", "cone", False, r=0.012, L=0.03, seg=8)]),
-        (1, [EL("02896-61012", "кольцо уплотнительное", "oring", True, R=0.009, rc=0.0015)]),
-        (1, [EL("07002-62034", "кольцо уплотнительное", "oring", True, R=0.009, rc=0.0015)]),
-        (1, [EL(tube14, "трубка", "tube", False, r=0.008, L=0.05)]),
-        (1, [EL("02896-61012", "кольцо уплотнительное", "oring", True, R=0.009, rc=0.0015)]),
-        (1, [EL("02782-10423", "колено", "cone", False, r=0.012, L=0.03, seg=8)]),
-        (1, [EL("02896-61012", "кольцо уплотнительное", "oring", True, R=0.009, rc=0.0015)]),
-        (1, [EL("07002-62034", "кольцо уплотнительное", "oring", True, R=0.009, rc=0.0015)]),
-        (4, [EL("07094-30417", "хомут", "box", False, sz=(0.03, 0.012, 0.03))]),
-        (4, [EL("07095-10421", "подушка", "box", True, sz=(0.03, 0.01, 0.03))]),
-        (1, [EL("01010-81260", "болт", "bolt", False, dia=0.010, L=0.02, wash=True),
-             EL("01643-31232", "шайба", "washer", False, dia=0.010)]),
-        (1, [EL("01010-81270", "болт", "bolt", False, dia=0.010, L=0.02, wash=True),
-             EL("01643-31232", "шайба", "washer", False, dia=0.010)]),
-    ]
-    if side < 0:                                  # 1/2: кронштейн, U-болт, гайки и шайбы крепления
-        P += [(1, [EL("561-43-84810", "кронштейн", "box", False, sz=(0.12, 0.02, 0.10))]),
-              (1, [EL("07283-34346", "U-болт", "tube", False, r=0.006, L=0.05)]),
-              (2, [EL("01597-01009", "гайка", "cone", False, r=0.009, L=0.008, seg=6)]),
-              (2, [EL("01643-31032", "шайба", "washer", False, dia=0.010)])]
-    return P
-
-
-def cooler_rows(side):
-    if side < 0:                                  # 029012A
-        return [
-            (1, [EL("561-61-8A740", "трубка", "tube", False, r=0.012, L=0.06)]),
-            (1, [EL("07002-61023", "кольцо уплотнительное", "oring", True, R=0.012, rc=0.0015)]),
-            (1, [EL("07040-11007", "пробка", "cone", False, r=0.010, L=0.012, seg=6)]),
-            (2, [EL("07371-31465", "фланец", "box", False, sz=(0.03, 0.008, 0.05))]),
-            (4, [EL("07372-21240", "болт", "bolt", False, dia=0.012, L=0.03, wash=True),
-                 EL("01643-51232", "шайба", "washer", False, dia=0.012)]),
-            (1, [EL("07000-B3048", "кольцо уплотнительное", "oring", True, R=0.015, rc=0.0015)]),
-            (1, [EL("561-61-8A730", "трубка", "tube", False, r=0.012, L=0.06)]),
-            (1, [EL("07002-61023", "кольцо уплотнительное", "oring", True, R=0.012, rc=0.0015)]),
-            (1, [EL("07040-11007", "пробка", "cone", False, r=0.010, L=0.012, seg=6)]),
-            (2, [EL("07371-31465", "фланец", "box", False, sz=(0.03, 0.008, 0.05))]),
-            (4, [EL("07372-21240", "болт", "bolt", False, dia=0.012, L=0.03, wash=True),
-                 EL("01643-51232", "шайба", "washer", False, dia=0.012)]),
-            (1, [EL("07000-B3048", "кольцо уплотнительное", "oring", True, R=0.015, rc=0.0015)]),
-            (1, [EL("561-61-8A780", "кронштейн", "box", False, sz=(0.12, 0.02, 0.10))]),
-            (2, [EL("01010-81235", "болт", "bolt", False, dia=0.010, L=0.02, wash=True),
-                 EL("01643-31232", "шайба", "washer", False, dia=0.010)]),
-            (2, [EL("07283-34346", "U-болт", "tube", False, r=0.006, L=0.05)]),
-            (4, [EL("01643-31032", "шайба", "washer", False, dia=0.010),
-                 EL("01597-01009", "гайка", "cone", False, r=0.009, L=0.008, seg=6)]),
-            (1, [EL("561-54-8A830", "рукоятка", "box", True, sz=(0.12, 0.02, 0.03))]),
-            (4, [EL("01010-81030", "болт", "bolt", False, dia=0.010, L=0.02, wash=True),
-                 EL("01643-31032", "шайба", "washer", False, dia=0.010)]),
-        ]
-    return [                                      # 029025A
-        (1, [EL("561-61-8A720", "трубка", "tube", False, r=0.012, L=0.06)]),
-        (1, [EL("07002-61023", "кольцо уплотнительное", "oring", True, R=0.012, rc=0.0015)]),
-        (1, [EL("07040-11007", "пробка", "cone", False, r=0.010, L=0.012, seg=6)]),
-        (4, [EL("07372-21245", "болт", "bolt", False, dia=0.012, L=0.03, wash=True),
-             EL("01643-51232", "шайба", "washer", False, dia=0.012)]),
-        (1, [EL("07000-B3048", "кольцо уплотнительное", "oring", True, R=0.015, rc=0.0015)]),
-        (1, [EL("561-61-8A710", "трубка", "tube", False, r=0.012, L=0.06)]),
-        (1, [EL("07002-61023", "кольцо уплотнительное", "oring", True, R=0.012, rc=0.0015)]),
-        (1, [EL("07040-11007", "пробка", "cone", False, r=0.010, L=0.012, seg=6)]),
-        (4, [EL("07372-21245", "болт", "bolt", False, dia=0.012, L=0.03, wash=True),
-             EL("01643-51232", "шайба", "washer", False, dia=0.012)]),
-        (1, [EL("07000-B3048", "кольцо уплотнительное", "oring", True, R=0.015, rc=0.0015)]),
-        (1, [EL("561-61-8A770", "кронштейн", "box", False, sz=(0.12, 0.02, 0.10))]),
-        (2, [EL("01010-81235", "болт", "bolt", False, dia=0.010, L=0.02, wash=True),
-             EL("01643-31232", "шайба", "washer", False, dia=0.010)]),
-        (2, [EL("07283-34949", "скоба", "cone", False, r=0.006, L=0.02, seg=8)]),
-        (4, [EL("01643-31032", "шайба", "washer", False, dia=0.010),
-             EL("01597-01009", "гайка", "cone", False, r=0.009, L=0.008, seg=6)]),
-        (1, [EL("561-54-8A830", "рукоятка", "box", True, sz=(0.12, 0.02, 0.03))]),
-        (4, [EL("01010-81030", "болт", "bolt", False, dia=0.010, L=0.02, wash=True),
-             EL("01643-31032", "шайба", "washer", False, dia=0.010)]),
-    ]
-
-
-def build_rows(coll, s, M, fig, rows, sl):
-    for n, els in rows:
-        elements = []
-        for pn, tag, kind, p, rb, _ in els:
-            elements.append((pn, tag, kind, p, RUBBER if rb else STEEL, M["rubber"] if rb else M["steel"]))
-        run_group(coll, s, M, fig, sl, n, elements)
-
-
-def build_transport(coll, s, M, fig, sl):
-    rows = [
-        (2, [EL("07376-70422", "пробка", "cone", False, r=0.012, L=0.020, seg=6)]),
-        (2, [EL("02896-61012", "кольцо уплотнительное", "oring", True, R=0.010, rc=0.0015)]),
-        (2, [EL("07378-11200", "головка", "cone", False, r=0.014, L=0.018, seg=8)]),
-        (4, [EL("07371-31255", "фланец разъёмный", "box", False, sz=(0.030, 0.010, 0.040))]),
-        (8, [EL("07372-21035", "болт", "bolt", False, dia=0.012, L=0.025, wash=True),
-             EL("01643-51032", "шайба", "washer", False, dia=0.010)]),
-        (2, [EL("07000-B3038", "кольцо уплотнительное", "oring", True, R=0.010, rc=0.0015)]),
-    ]
-    build_rows(coll, s, M, fig, rows, sl)
-
-
-def build_clips(coll, s, M, fig, sl):
-    rows = [
-        (2, [EL("01010-81020", "болт", "bolt", False, dia=0.010, L=0.020, wash=True),
-             EL("01643-31032", "шайба", "washer", False, dia=0.010)]),
-        (1, [EL("01010-81016", "болт", "bolt", False, dia=0.010, L=0.016, wash=True),
-             EL("01643-31032", "шайба", "washer", False, dia=0.010)]),
-        (3, [EL("04434-50810", "клипса", "cone", False, r=0.008, L=0.020, seg=8)]),
-    ]
-    build_rows(coll, s, M, fig, rows, sl)
-
-
-def build_mount(coll, s, M, fig):
-    """Монтажное кольцо трассы (ОЦЕНКА, НЕТ ДАННЫХ в каталоге): кольцо r 0,49…0,50 вокруг корпуса тормоза,
-    опирается на корпус шестью стойками (Ø 16 мм, от r 0,44 до r 0,49) между штуцерами. Стойки стоят в 7,5° от
-    штуцеров, поэтому с ними не пересекаются. Все элементы трассы крепятся к этому кольцу."""
-    st = M["steel"]
-    put(ring(coll, s, MOUNT_R0, MOUNT_R1, MOUNT_U0, MOUNT_U1, st), "кольцо трассы",
-        "(без номера) Кольцо монтажное ОЦЕНКА", fig)
-    for th in MOUNT_ANGLES:
-        u_m = -0.255
-        a = (s * u_m, 0.44 * math.cos(th), 0.44 * math.sin(th))
-        b = (s * u_m, MOUNT_R0 * math.cos(th), MOUNT_R0 * math.sin(th))
-        put(tube(coll, "tmp", [a, b], 0.008, st, seg=12), "стойка",
-            "(без номера) Стойка кольца ОЦЕНКА", fig)
+    CT = Cuts(coll, st)
+    ax_in, ax_out = (-s, 0.0, 0.0), (s, 0.0, 0.0)
+    O = {}
+    # ---------------- корпусные детали
+    O["c1"] = rev(coll, s, [(0.172, FACE_U), (0.179, FACE_U), (0.179, FACE_U + 0.0056), (0.186, FACE_U + 0.0056), (0.186, FACE_U), (BR_R, FACE_U), (BR_R, U_P1), (0.255, U_P1), (0.255, -0.14), (0.172, -0.14)], st)
+    for ad in (30, 150, 210, 330):                                          # приливы-уши на ободе (рис. 029002, поз. 1)
+        a = math.radians(ad)
+        O["c1"] = union(O["c1"], sector(coll, s, 0.43, 0.475, FACE_U, U_P1, a - 0.105, a + 0.105, st, 6))
+    for ad in (0, 45, 90, 135, 315):                                        # облегчающие окна-карманы с внутренней стороны
+        a = math.radians(ad)
+        cut(O["c1"], sector(coll, s, 0.275, 0.335, FACE_U - 0.002, FACE_U + 0.015, a - 0.218, a + 0.218, st, 8))
+    O["c3"] = rev(coll, s, [(0.345, U_P1), (0.385, U_P1), (0.385, U_P1 + 0.0042), (0.391, U_P1 + 0.0042), (0.391, U_P1), (BR_R, U_P1), (BR_R, U_C3), (0.395, U_C3), (0.395, -0.165), (0.345, -0.165)], st)
+    O["g9"] = rev(coll, s, [(BR_R, U_C3), (BR_R, U_G9), (0.432, U_G9), (0.432, 0.02), (0.262, 0.02),
+                            (0.262, 0.034), (0.254, 0.034), (0.254, 0.0195), (0.225, 0.0195), (0.225, U_WALL), (0.390, U_WALL), (0.390, U_C3), (0.4375, U_C3), (0.4375, U_C3 + 0.0038), (0.4425, U_C3 + 0.0038), (0.4425, U_C3)], st)
+    cut(O["g9"], star(coll, s, 0.399, 0.406, 71, U_C3 - 0.002, U_WALL - 0.0005, st))                        # внутренние зубья
+    # ---------------- крепёж корпуса
+    fl_u = FACE_U - FL_T
+    k5 = {0, 5, 10, 14, 19, 24, 29, 33}
+    for k in range(N_IN):
+        a = A_OFF + 2 * math.pi * k / N_IN
+        if k in k5:
+            bolt_w(coll, f1, "01010-62075", "708-8F-11260", pos(s, fl_u, R_IN, a), ax_in, 0.020, 0.075, st, CT, ("c1",))
+        else:
+            bolt_w(coll, f2, "01010-62070", "708-8F-11260", pos(s, fl_u, R_IN, a), ax_in, 0.020, 0.070, st, CT, ("c1",))
+    amid = lambda k: A_OFF + 2 * math.pi * k / N_LONG                              # углы МЕЖДУ длинными болтами
+    for k in range(N_LONG):
+        a = A_OFF + 2 * math.pi * (k + 0.5) / N_LONG
+        bolt_w(coll, f2, "01011-62060", "01643-32060", pos(s, FACE_U, R_LONG, a), ax_in, 0.020, 0.160, st, CT,
+               ("c1", "c3", "g9"), depth=0.161)
+    # ---------------- рисунок 1/3: кольца стыков, штифт, пробки, поршни, пружины, уплотнения
+    put(torus(coll, (s * (FACE_U + 0.0028), 0, 0), (s, 0, 0), 0.1825, 0.0027, rb), "кольцо уплотнительное", "07000-55360", f1, RUBBER)  # 17
+    put(torus(coll, (s * (U_P1 + 0.0021), 0, 0), (s, 0, 0), 0.388, 0.0019, rb), "кольцо уплотнительное", "428-22-11920", f1, RUBBER)    # 4
+    for k in (3, 10, 18, 25, 33):                                           # 2: кольца масляных каналов в стыке 1–3
+        b = pos(s, U_P1, R_LONG, amid(k))
+        CT.hole("c3", b, ax_out, 0.0145, -0.001, 0.003, 24)
+        CT.hole("c3", b, ax_out, 0.006, 0.0, 0.03)
+        CT.hole("c1", b, ax_out, 0.006, -0.02, 0.001)
+        put(torus(coll, pos(s, U_P1 + 0.0015, R_LONG, amid(k)), (s, 0, 0), 0.0125, 0.0014, rb), "кольцо уплотнительное", "07000-52025", f1, RUBBER)
+    b = pos(s, U_P1, R_LONG, amid(7))                                       # 18: штифт между цилиндрами 1 и 3
+    CT.hole("c1", b, ax_out, 0.004, -0.0205, 0.001, 12); CT.hole("c3", b, ax_out, 0.004, -0.001, 0.0205, 12)
+    put(cones(coll, [{"r": 0.004, "L": 0.040, "seg": 12, "c": b, "d": ax_out}], st), "штифт", "569-33-71980", f1)
+    for k in range(8):                                                      # 13, 14: пробки M20 на внутреннем торце цилиндра 1
+        a = math.radians(22.5 + 45 * k)
+        plug_o(coll, f1, CT, "c1", pos(s, FACE_U, 0.365, a), ax_in, "07040-12012", "07002-52034", 0.020, 0.012, st, rb)
+    for ad in (30, 210):                                                    # 15, 16: пробки M12 в приливах обода
+        a = math.radians(ad)
+        plug_o(coll, f1, CT, "c1", pos(s, (FACE_U + U_P1) / 2, 0.475, a), rad_dir(a), "07040-11209", "07002-51223", 0.012, 0.012, st, rb)
+    for kk in (6, 25):                                                      # 9, 10: пробки M8 на цилиндре 3 (между болтами 17)
+        a = amid(kk)
+        plug_o(coll, f1, CT, "c3", pos(s, -0.195, BR_R, a), rad_dir(a), "07040-10807", "07002-50823", 0.008, 0.010, st, rb)
+    for kk in (13, 32):                                                     # 19, 20: пробки M14 на цилиндре 3 (между болтами 17)
+        a = amid(kk)
+        plug_o(coll, f1, CT, "c3", pos(s, -0.150, BR_R, a), rad_dir(a), "07040-11409", "07002-51423", 0.014, 0.012, st, rb)
+    p7 = rev(coll, s, [(0.255, -0.205), (0.345, -0.205), (0.345, -0.189), (0.339, -0.189), (0.339, -0.181), (0.345, -0.181),
+                       (0.345, -0.165), (0.255, -0.165), (0.255, -0.181), (0.261, -0.181), (0.261, -0.189), (0.255, -0.189)], st)
+    pk = []
+    for R, pns in ((0.325, "561-34-72230"), (0.285, "561-34-72210")):       # 11, 12: пружины в гнёздах поршня 7
+        for k in range(31):
+            a = 2 * math.pi * (k + (0.5 if R < 0.3 else 0.0)) / 31
+            pk.append({"r": 0.0095, "L": 0.022, "seg": 16, "c": pos(s, -0.195, R, a), "d": ax_out})
+            put(helix(coll, pos(s, -0.205, R, a), (s, 0, 0), 0.0065, 0.040, 6, 0.0015, st), "пружина", pns, f1)
+    cut(p7, cones(coll, pk, st)); clean(p7)
+    put(p7, "поршень", "561-34-72124", f1)                                                               # 7
+    put(ring(coll, s, 0.339, 0.345, -0.189, -0.185, rb, seg=96), "уплотнение", "561-34-71610", f1, RUBBER)   # 21
+    put(ring(coll, s, 0.339, 0.345, -0.185, -0.181, st, seg=96), "кольцо", "561-34-71661", f1)              # 23
+    put(ring(coll, s, 0.255, 0.261, -0.189, -0.185, rb, seg=96), "уплотнение", "561-34-71530", f1, RUBBER)   # 22
+    put(ring(coll, s, 0.255, 0.261, -0.185, -0.181, st, seg=96), "кольцо", "561-34-71580", f1)              # 24
+    put(rev(coll, s, [(0.255, -0.165), (0.395, -0.165), (0.395, -0.150), (0.389, -0.150), (0.389, -0.142), (0.395, -0.142),
+                      (0.395, -0.125), (0.390, -0.125), (0.390, -0.084), (0.300, -0.084), (0.300, -0.125), (0.255, -0.125),
+                      (0.255, -0.152), (0.261, -0.152), (0.261, -0.160), (0.255, -0.160)], st), "поршень", "561-32-71123", f1)   # 8
+    put(ring(coll, s, 0.389, 0.395, -0.150, -0.146, rb, seg=96), "уплотнение", "561-33-71430", f1, RUBBER)   # 25
+    put(ring(coll, s, 0.389, 0.395, -0.146, -0.142, st, seg=96), "кольцо", "561-33-71471", f1)              # 27
+    put(ring(coll, s, 0.255, 0.261, -0.160, -0.156, rb, seg=96), "уплотнение", "561-33-71440", f1, RUBBER)   # 26
+    put(ring(coll, s, 0.255, 0.261, -0.156, -0.152, st, seg=96), "кольцо", "561-33-71480", f1)              # 28
+    # ---------------- рисунок 2/3: пакет дисков, шлицы ступицы, плавающее уплотнение, обойма
+    hub = [o for o in coll.objects if o.name.startswith("ступица@561-27-71212@")][0]
+    sp = star(coll, s, 0.2075, 0.2145, 61, -0.095, -0.004, st)
+    cut(sp, cyl(coll, "tmp", 0.190, 0.12, (s * -0.05, 0.0, 0.0), st, 'x', 64, 0.0))
+    hub = union(hub, sp)
+    put(ring(coll, s, 0.300, 0.390, -0.084, -0.072, st, seg=96), "демпфер", "561-33-62260", f2)             # 14
+    u = -0.072
+    for j in range(8):
+        d = profile(coll, "tmp", [(0.392 * math.sin(2 * math.pi * k / 96), 0.392 * math.cos(2 * math.pi * k / 96)) for k in range(96)],
+                    0.005, s * (u + 0.0025), st, bevel=0.0, seg=2)
+        cut(d, star(coll, s, 0.2075 * 1.004, 0.2145 * 1.004, 61, u - 0.002, u + 0.007, st)); clean(d)
+        put(d, "диск", "585-33-21240" if j < 7 else "561-32-71260", f2)                                     # 11 ×7, 13
+        u += 0.005
+        if j < 7:
+            p = star(coll, s, 0.399 * 0.9985, 0.406 * 0.9985, 71, u, u + 0.003, st)
+            cut(p, cyl(coll, "tmp", 0.225, 0.02, (s * (u + 0.0015), 0.0, 0.0), st, 'x', 96, 0.0)); clean(p)
+            put(p, "пластина", "561-33-61230", f2)                                                          # 12 ×7
+            u += 0.003
+    put(ring(coll, s, 0.262, 0.390, u, U_WALL, st, seg=96), "распорка", "569-33-71280", f2)                 # 10
+    put(ring(coll, s, 0.228, 0.246, 0.0205, 0.035, st, seg=96), "уплотнение", "(без номера) Seal", f2)      # 1 (стальные кольца)
+    put(ring(coll, s, 0.228, 0.246, 0.035, 0.0495, st, seg=96), "уплотнение", "(без номера) Seal", f2)
+    for uu in (0.027, 0.042):                                                                               # 2
+        put(torus(coll, (s * uu, 0, 0), (s, 0, 0), 0.250, 0.0037, rb), "кольцо уплотнительное", "(без номера) O-ring", f2, RUBBER)
+    O["ret"] = rev(coll, s, [(0.205, 0.0495), (0.254, 0.0495), (0.254, 0.035), (0.262, 0.035), (0.262, 0.047), (0.300, 0.047),
+                             (0.300, 0.062), (0.205, 0.062)], st)
+    O["hub"] = hub
+    for k in range(12):                                                                                     # 7, 8
+        bolt_w(coll, f2, "01010-61230", "01643-31232", pos(s, 0.047, 0.282, 2 * math.pi * k / 12), ax_in, 0.012, 0.030, st, CT, ("ret", "hub"))
+    put(ring(coll, s, 0.2003, 0.205, 0.050, 0.062, rb, seg=96), "уплотнение", "428-33-11970", f2, RUBBER)   # 4
+    put(torus(coll, (s * 0.042, 0, 0), (s, 0, 0), 0.2026, 0.0022, rb), "кольцо уплотнительное", "568-22-19810", f2, RUBBER)   # 6
+    put(torus(coll, (s * (U_C3 + 0.0019), 0, 0), (s, 0, 0), 0.440, 0.0017, rb), "кольцо уплотнительное", "428-22-11920", f2, RUBBER)  # 19
+    for ad in (45, 135, 225, 315):                                          # 22, 23: пробки M12 на шестерне
+        a = math.radians(ad)
+        plug_o(coll, f2, CT, "g9", pos(s, -0.045, 0.432, a), rad_dir(a), "07040-11209", "07002-51223", 0.012, 0.012, st, rb)
+    a = math.radians(180.0)                                                 # 24, 25: сливная пробка M16 снизу
+    plug_o(coll, f2, CT, "g9", pos(s, -0.045, 0.432, a), rad_dir(a), "07040-11612", "07002-51623", 0.016, 0.014, st, rb)
+    for ad in (0.0, 160.0):                                                 # 15, 16, 3: крышки смотровых окон на шестерне
+        a = math.radians(ad); dr = Vector(rad_dir(a)); tg = Vector((0.0, -math.sin(a), math.cos(a)))
+        b = Vector(pos(s, -0.045, 0.4318, a))
+        pl = prism(coll, [b + tg * i * 0.030 + Vector((s * j * 0.015, 0, 0)) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], dr * 0.004, st)
+        cut(pl, cones(coll, [{"r": 0.0045, "L": 0.02, "seg": 12, "c": tuple(b + tg * (sg * 0.021)), "d": tuple(dr)} for sg in (1, -1)], st))
+        put(clean(pl), "пластина", "569-33-71760", f2)
+        CT.hole("g9", b, dr, 0.0125, -0.003, 0.001, 24); CT.hole("g9", b, dr, 0.006, -0.03, 0.0)
+        put(torus(coll, tuple(b - dr * 0.0014), tuple(dr), 0.0105, 0.0013, rb), "кольцо уплотнительное", "07000-52020", f2, RUBBER)
+        for sg in (1, -1):
+            bolt_w(coll, f2, "01010-60820", None, tuple(b + tg * (sg * 0.021) + dr * 0.004), tuple(dr), 0.008, 0.020, st, CT, ("g9",))
+    b = pos(s, U_C3, R_LONG, amid(20))                                      # 3: третье кольцо — канал в стыке 3–9
+    CT.hole("g9", b, ax_out, 0.0118, -0.001, 0.003, 24); CT.hole("g9", b, ax_out, 0.005, 0.0, 0.02); CT.hole("c3", b, ax_out, 0.005, -0.02, 0.001)
+    put(torus(coll, pos(s, U_C3 + 0.0015, R_LONG, amid(20)), (s, 0, 0), 0.0100, 0.0013, rb), "кольцо уплотнительное", "07000-52020", f2, RUBBER)
+    # ---------------- рисунок 3/3: прокачка, указатель износа, бачок с крышкой
+    for ad in (-10.0, 10.0):                                                # 3, 4, 2, 1
+        a = math.radians(ad)
+        _, tip = plug_o(coll, f3, CT, "c1", pos(s, FACE_U, 0.365, a), ax_in, "569-33-72140", "07002-51223", 0.012, 0.012, st, rb,
+                        tag="штуцер", head_h=0.020)
+        CT.hole("c1", pos(s, FACE_U, 0.365, a), ax_in, 0.003, -0.04, 0.0, 12)
+        dv = Vector(ax_in)
+        put(cones(coll, [{"r": 0.006, "L": 0.008, "seg": 6, "c": tuple(tip + dv * 0.004), "d": ax_in},
+                         {"r": 0.0035, "L": 0.014, "seg": 12, "c": tuple(tip + dv * 0.013), "d": ax_in}], st), "клапан прокачки", "566-32-11431", f3)
+        cp = cones(coll, [{"r": 0.0065, "L": 0.014, "seg": 16, "c": tuple(tip + dv * 0.017), "d": ax_in}], rb)
+        cut(cp, cones(coll, [{"r": 0.0036, "L": 0.012, "seg": 12, "c": tuple(tip + dv * 0.0139), "d": ax_in}], rb))
+        put(cp, "колпак", "232-32-11350", f3, RUBBER)
+    a = math.radians(165.0)                                                 # 5–9: указатель износа (стержень до поршня 7)
+    gb = Vector(pos(s, FACE_U, 0.300, a)); dv = Vector(ax_in)
+    g, tip = plug_o(coll, f3, CT, "c1", tuple(gb), ax_in, "569-33-71720", "07002-52434", 0.024, 0.016, st, rb, tag="направляющая", head_h=0.018)
+    bpy.data.objects.remove(g, do_unlink=True)                              # направляющая — полая с самого начала (без булевых вырезов)
+    g = join([annular_prism(coll, "tmp", tuple(gb - dv * 0.016), ax_in, 0.012, 0.0048, 0.016, 36, st, 16),
+              annular_prism(coll, "tmp", tuple(gb), ax_in, (0.012 + 0.0055) / 0.866, 0.0048, 0.018, 6, st, 16)])
+    put(g, "направляющая", "569-33-71720", f3)
+    CT.hole("c1", gb, ax_in, 0.0048, -0.04, 0.0, 16)
+    put(cones(coll, [{"r": 0.0038, "L": 0.065, "seg": 12, "c": tuple(gb + dv * (0.065 / 2 - 0.055)), "d": ax_in}], st), "датчик", "561-32-71742", f3)  # 6: до поршня 7
+    put(torus(coll, tuple(tip + dv * 0.0013), ax_in, 0.0057, 0.0013, rb), "кольцо уплотнительное", "07000-51005", f3, RUBBER)   # 7: на торце направляющей, под колпаком
+    cp = cones(coll, [{"r": 0.016, "L": 0.022, "seg": 6, "c": tuple(tip + dv * 0.011), "d": ax_in}], st)
+    cut(cp, cones(coll, [{"r": 0.008, "L": 0.016, "seg": 16, "c": tuple(tip + dv * 0.007), "d": ax_in}], st))
+    put(cp, "колпак", "569-33-71730", f3)                                                                   # 8
+    TA = TANK_A; U0 = TANK_U0
+    O["tank"] = sector(coll, s, TANK_R0, TANK_R1, U0, FACE_U, TA - 0.75, TA + 0.75, st, 32)
+    cut(O["tank"], sector(coll, s, 0.303, 0.322, U0 - 0.002, U0 + 0.045, TA - 0.314, TA + 0.314, st, 16))  # полость бачка
+    O["cov"] = sector(coll, s, 0.285, 0.340, U0 - 0.006, U0, TA - 0.436, TA + 0.436, st, 24)
+    for da in (-38, -31, 31, 38):                                           # 11, 12: болты M20×90 бачка
+        bolt_w(coll, f3, "01010-62090", "01643-32060", pos(s, U0, 0.3125, TA + math.radians(da)), ax_in, 0.020, 0.090, st, CT, ("tank", "c1"))
+    cb = [(0.3325, d_) for d_ in (-20, -10, 0, 10, 20)] + [(0.2935, d_) for d_ in (-20, -10, 0, 10, 20)] + [(0.3125, -23), (0.3125, 23)]
+    for R, da in cb:                                                        # 19, 20: болты M10×35 крышки
+        bolt_w(coll, f3, "01010-61035", "01643-31032", pos(s, U0 - 0.006, R, TA + math.radians(da)), ax_in, 0.010, 0.035, st, CT, ("cov", "tank"))
+    ab = Vector(pos(s, FACE_U, 0.3125, TA))                                 # 13–15: переходник между бачком и цилиндром 1
+    CT.hole("tank", ab, ax_in, 0.013, -0.001, 0.0105, 24); CT.hole("c1", ab, ax_in, 0.013, -0.0105, 0.001, 24)
+    CT.hole("tank", ab, ax_in, 0.006, 0.0, 0.02); CT.hole("c1", ab, ax_in, 0.006, -0.03, 0.0)
+    put(annular_prism(coll, "tmp", tuple(ab - dv * 0.010), ax_in, 0.010, 0.006, 0.020, 36, st), "переходник", "569-33-81242", f3)
+    put(torus(coll, tuple(ab + dv * 0.006), ax_in, 0.0115, 0.0013, rb), "кольцо уплотнительное", "07002-52034", f3, RUBBER)
+    put(torus(coll, tuple(ab - dv * 0.006), ax_in, 0.0115, 0.0013, rb), "кольцо уплотнительное", "07000-52018", f3, RUBBER)
+    plug_o(coll, f3, CT, "tank", pos(s, U0 + 0.025, TANK_R1, TA + math.radians(5)), rad_dir(TA + math.radians(5)), "07040-11209", "07002-51223", 0.012, 0.012, st, rb)   # 16, 17
+    plug_o(coll, f3, CT, "cov", pos(s, U0 - 0.006, 0.3125, TA - math.radians(5)), ax_in, "07040-11209", "07002-51223", 0.012, 0.006, st, rb)  # 21, 22
+    ae = TA - math.radians(19.0)                                             # 23–25: угольник, гайка и втулка трубки 26 (отвод назад, под плитой рычага)
+    eb = Vector(pos(s, U0 - 0.006, 0.3125, ae)); up = Vector((0.0, 0.0, -1.0))
+    CT.hole("cov", eb, ax_in, 0.0052, -0.007, 0.001, 12)
+    kn = eb + dv * 0.009
+    put(cones(coll, [{"r": 0.005, "L": 0.006, "seg": 12, "c": tuple(eb - dv * 0.003), "d": ax_in},
+                     {"r": 0.009, "L": 0.016, "seg": 6, "c": tuple(eb + dv * 0.008), "d": ax_in},
+                     {"r": 0.005, "L": 0.016, "seg": 12, "c": tuple(kn + up * 0.014), "d": tuple(up)}], st), "колено", "07834-00617", f3)
+    put(annular_prism(coll, "tmp", tuple(kn + up * 0.016), tuple(up), 0.0085, 0.0056, 0.016, 6, st), "гайка муфты", "07832-00614", f3)
+    put(annular_prism(coll, "tmp", tuple(kn + up * 0.022), tuple(up), 0.0054, 0.0032, 0.008, 24, st), "муфта", "07831-00612", f3)
+    build_ports(coll, s, M, CT, O)
+    # ---------------- вырезы и сдача корпусных деталей
+    CT.apply(O)
+    put(O["sa"], "регулятор зазора", "561-43-86160", FIG_PIPE[s])
+    put(O["c1"], "цилиндр", pn["cyl_a"], f1)                                                                # 1
+    put(O["c3"], "цилиндр", pn["cyl_b"], f1)                                                                # 3
+    put(O["g9"], "шестерня", pn["gear"], f2)                                                                # 9
+    put(O["ret"], "обойма", "561-32-71320", f2)                                                             # 5
+    put(O["tank"], "бачок", "561-32-71921", f3)                                                             # 10
+    put(O["cov"], "крышка", "561-32-71251", f3)                                                             # 18
+    put(O["hub"], "ступица", "561-27-71212", hub.name.split("@")[2])
 
 
 def annular_prism(coll, name, base, d, r_out, r_in, L, n_out, mat, n_in=24):
@@ -700,7 +914,7 @@ def build_studs(coll, s, M, fig):
         y, z = R * math.cos(a), R * math.sin(a)
         put(cyl(coll, "tmp", 0.014, 0.082, (s * 0.103, y, z), st, axis="x", seg=16, bevel=0.0),
             "шпилька", "561-27-71861", fig)                                   # u 0,062…0,144
-        put(annular_prism(coll, "tmp", (s * 0.094, y, z), (s, 0, 0), 0.037, 0.0155, 0.008, 36, st),
+        put(annular_prism(coll, "tmp", (s * 0.094, y, z), (s, 0, 0), 0.0335, 0.0155, 0.008, 36, st),
             "шайба", "569-22-72840", fig)                                     # u 0,094…0,102 (на фланце)
         put(annular_prism(coll, "tmp", (s * 0.102, y, z), (s, 0, 0), 0.029, 0.0145, 0.036, 6, st),
             "гайка", "569-22-72870", fig)                                     # u 0,102…0,138 (на шайбе)
@@ -710,22 +924,11 @@ def build_all(M):
     """Строит оба борта: коллекция «front_brakes_L» — левый (s = +1), «front_brakes_R» — правый (s = −1).
     Возвращает {s: коллекция}. Геометрия — в локальной рамке (начало — центр ступицы)."""
     side = {+1: collection("front_brakes_L"), -1: collection("front_brakes_R")}
-    slots = {}
     for s in (+1, -1):
         c = side[s]
-        slots[s] = slots_radial(pipe_items(), PIPE_R)                # один набор мест на борт: трубки не делят места
         build_hub(c, s, M, FIG_HUB[s])
         build_studs(c, s, M, FIG_HUB[s])                              # шпильки, шайбы, гайки колеса
         build_brake(c, s, M, FIG_BRK[s], PN_SIDE[s])
-        build_mount(c, s, M, FIG_BRK[s][0])                           # монтажное кольцо и стойки — опора трассы
-        if s < 0:
-            build_rows(c, s, M, "F4400-029011", pipes_rows("08210-02905", "561-43-84822", "561-43-84832", "561-44-84660", s), slots[s])
-            build_rows(c, s, M, "F4400-029012A", cooler_rows(s), slots[s])
-        else:
-            build_rows(c, s, M, "F4400-029024", pipes_rows("08210-02903", "561-43-84843", "561-43-84852", "561-44-84670", s), slots[s])
-            build_rows(c, s, M, "F4400-029025A", cooler_rows(s), slots[s])
-        build_transport(c, s, M, "F4400-029013" if s < 0 else "F4400-029026", slots[s])
-    build_clips(side[+1], +1, M, "F4400-029027", slots[+1])
     return side
 
 

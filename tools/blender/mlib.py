@@ -50,6 +50,7 @@ def std_mats():
         "red": mat("paint_red", (0.55, 0.03, 0.02), 0.4),
         "white": mat("paint_white", (0.85, 0.86, 0.86), 0.4),
         "hose": mat("hose", (0.02, 0.02, 0.02), 0.7),
+        "plastic": mat("plastic_black", (0.035, 0.035, 0.04), 0.45),          # полиэтиленовая спиральная защита шлангов
     }
 
 def _link(obj, coll):
