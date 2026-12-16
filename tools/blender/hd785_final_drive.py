@@ -225,6 +225,8 @@ def build_side(coll, M, sx):
     _cut(o, [(P(X_SPF0 - 0.002) + HRB.E(a - TH_ASM) * HRB.R_ST, X, 0.0145, X_SPF1 - X_SPF0 + 0.004, 16) for a in HRB.stud_angles()])
     _cut(o, [(P(X_SPF0 - 0.002) + HRB.E(a - TH_ASM) * HRB.R_ST, X, 0.0068, X_SPF1 - X_SPF0 + 0.004, 16) for a in HRB.SBOLT_A])
     _cut(o, [(P(X_SPF1 + 0.002) + HRB.E(a - TH_ASM) * HRB.R_ST, -X, 0.0095, 0.0155, 24) for a in HRB.SBOLT_A])
+    # гнёзда под головки двух болтов М12 диска маслоотражательной трубы 561-22-73320 (hd785_axle_small.py; ОЦЕНКА)
+    _cut(o, [(P(X_SPF0 - 0.002) + HRB.E(a - TH_ASM) * 0.235, X, 0.0135, 0.0145, 24) for a in (0.0, math.pi)])
     # 16 ведущий вал Ø87: от дифференциала (x 0,10 — ОЦЕНКА, полуосевая шестерня не в этих рисунках) до солнечной; упорный бурт
     bm = bmesh.new()
     _rv(bm, sx, [(0.10, 0.0), (0.10, R_SHAFT), (2.062, R_SHAFT), (2.062, R_SHAFT + 0.006), (2.082, R_SHAFT + 0.006), (2.082, R_SHAFT),

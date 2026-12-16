@@ -334,6 +334,40 @@ def build_side(coll, M, side):
     for num, s in (("6215-81-9520", 25), ("07040-11409", 35), ("07040-11409", 50)):
         a = slot_angle(s)
         c3_cuts[1].append(plug(F6, num, "07002-51423", PX(1.249) + E(a) * 0.466, E(a), 0.014))
+    # ---- F3500-011019 «Blind Parts» (рис. 316): заглушки двух портов охлаждающего масла на ступенчатом торце цилиндра —
+    # головка (поз. 1 — 2", поз. 6 — 1 1/2"), O-ring в канавке головки, две половины разъёмного фланца, 4 болта М12 × 40
+    # с шайбами. Порты закрыты на мосте в сборе (без шлангов охлаждения). Размеры головок и сетка болтов — по SAE J518
+    # код 61 (2": Ø71,4, 77,8 × 42,9; 1 1/2": Ø60,3, 69,9 × 35,7); углы портов 165° и 195° — ОЦЕНКА по рис. 316.
+    F19 = "F3500-011019"
+    for deg, hn, on, fn, rh, rn, bu, bv, oid in ((165.0, "07378-12000", "07000-52060", "07371-32076", 0.0357, 0.0290, 0.0389, 0.02145, 0.0567),
+                                                 (195.0, "07378-11400", "07000-53048", "07371-31465", 0.03015, 0.0240, 0.03495, 0.01785, 0.0472)):
+        # правый борт строится поворотом левого на 180° вокруг вертикали: чтобы порты и там были сзади, угол зеркалится
+        a = math.radians(deg if side > 0 else 180.0 - deg)
+        qp = PX(X_C1S) + E(a) * 0.397
+        c1_cuts[3].append((qp - X * 0.002, X, rn - 0.008, 0.020, 24))                      # канал порта
+        g0, g1 = oid / 2 - 0.0003, oid / 2 + 0.0045
+        bm = bmesh.new(); _rev(bm, qp, -X, [(TINY, 0.0), (g0, 0.0), (g0, 0.0028), (g1, 0.0028), (g1, 0.0), (rh, 0.0), (rh, 0.0095), (rn, 0.0095),
+                                            (rn, 0.024), (TINY, 0.024)], 32)
+        emit(F19, "head", hn, bm, "steel_light")
+        bm = bmesh.new(); _rev(bm, qp, -X, [(g0 + 0.0003, 0.0), (g1 - 0.0003, 0.0), (g1 - 0.0003, 0.0027), (g0 + 0.0003, 0.0027)], 32)
+        emit(F19, "o-ring", on, bm, "rubber", RUBBER)
+        hu, hv, rnn = bu + 0.0115, bv + 0.0125, rn + 0.0005
+        f0 = math.asin(0.001 / rnn)
+        for sg in (1, -1):
+            loc = [(-hu, sg * 0.001)] + [(-rnn * math.cos(f0 + (math.pi - 2 * f0) * k / 12), sg * rnn * math.sin(f0 + (math.pi - 2 * f0) * k / 12))
+                                         for k in range(13)] + [(hu, sg * 0.001), (hu, sg * hv), (-hu, sg * hv)]
+            pts = [qp + T(a) * u + E(a) * v for u, v in loc]
+            bm = bmesh.new(); _prism_zy(bm, [(q.z, q.y) for q in pts][::sg], X_C1S - 0.019, X_C1S - 0.0003)
+            fo = emit(F19, "flange, split" if hn.endswith("12000") else "flange", fn, bm, smooth=False)
+            fc = [(qp - X * 0.0097, X, rh + 0.0004, 0.010, 32)]
+            for su in (-1, 1):
+                q = qp + T(a) * (su * bu) + E(a) * (sg * bv)
+                fc.append((q - X * 0.021, X, 0.0068, 0.023, 12))
+                c1_cuts[3].append((q - X * 0.002, X, 0.0061, 0.022, 48))
+                bm = bmesh.new(); _washer(bm, q - X * 0.0215, X, 0.012, 0.0025); emit(F19, "washer", "01643-51232", bm)
+                bm = bmesh.new(); _bolt(bm, q - X * 0.0215, -X, 0.012, 0.040); emit(F19, "bolt", "07372-21240", bm)
+            import hd785_differential as HDF          # сплошные резцы: в сквозных отверстиях не остаётся осевых игл
+            HDF._cut(fo, fc[:1]); HDF._cut(fo, fc[1:])
     # 31–34 фланец подвода масла 561-33-71840 на ступенчатом торце, O-ring, 4 болта М12×30 с шайбами
     a = math.radians(330.0)
     qc = PX(X_C1S) + E(a) * 0.397
@@ -640,12 +674,16 @@ def build_rear_brakes(coll, M):
     """Оба борта. Проверяет количество по таблице hd785_rear_axle.ROWS (каталог)."""
     import hd785_rear_axle as HRA
     objs = []
+    blind = {}
     for side in (1, -1):
         part = build_side(coll, M, side)
         got = {}
         for o in part:
             lab, num, fig = o.name.split("@")[:3]
             fig = fig.split(".")[0]
+            if fig == "F3500-011019":                   # заглушки портов — общий рисунок на оба борта, сверка ниже
+                blind[num] = blind.get(num, 0) + 1
+                continue
             got[(fig, num)] = got.get((fig, num), 0) + 1
         need = {}
         for fig, key, nm, q in HRA.ROWS:
@@ -657,4 +695,9 @@ def build_rear_brakes(coll, M):
         print("ЗАДНИЙ ТОРМОЗ %s: позиций %d, деталей %d, масса по объёму %.0f кг"
               % ("L.H." if side > 0 else "R.H.", len(need), len(part), sum(o["mass"] for o in part)))
         objs += part
+    need = {}
+    for fig, key, nm, q in HRA.ROWS:
+        if fig == "F3500-011019" and not key.startswith("02789"):       # пробки 02789 — на регуляторе зазора
+            need[key] = need.get(key, 0) + q
+    assert blind == need, "заглушки портов 011019: %s" % sorted(set(blind.items()) ^ set(need.items()))
     return objs

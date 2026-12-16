@@ -97,17 +97,19 @@ def _bolt_pts(c, a, f, s_face):
 def housing_adds():
     """Приливы картера под шарниры: [(bmesh, операция)] — объединить с картером ДО вырезания полостей, затем вырезать пазы
     верхних вилок (между щёк, от задней стенки в сторону штанги)."""
-    g1, g2 = bmesh.new(), bmesh.new()
+    g1, g2, g3, extra = bmesh.new(), bmesh.new(), bmesh.new(), []
     for sx in (1, -1):
         # верхняя вилка: литой прилив на банджо — две щеки поперёк пальца, задняя стенка и дно; паз между щёк — g2
         d, n = HF.rod_axes(sx)
         c = Vector((sx * UP[0], UP[1], UP[2]))
-        pts = [Vector(q) for q in _circ(0.0, 0.0, 0.10, SEG)] + [Vector((-0.16, 0.20 - UP[1])), Vector((0.06, 0.20 - UP[1])),
-                                                                  Vector((-0.16, 0.03))]
+        # задняя сторона — наклонная косынка от верха проушины к банджо (рис. 011016A), а не вертикальная стенка
+        pts = [Vector(q) for q in _circ(0.0, 0.0, 0.10, SEG)] + [Vector((-0.34, 0.20 - UP[1])), Vector((0.06, 0.20 - UP[1])),
+                                                                  Vector((-0.34, 0.40 - UP[1]))]
         hull = [(pts[i].x, pts[i].y) for i in convex_hull_2d(pts)]
         if sum(hull[i - 1][0] * hull[i][1] - hull[i][0] * hull[i - 1][1] for i in range(len(hull))) < 0:
             hull = hull[::-1]
-        HF._prism_uv(g1, c - n * UP_S[1], d, Y, n, hull, 2 * UP_S[1])
+        gu = bmesh.new(); extra.append((gu, 'UNION'))      # отдельным проходом: косынки двух бортов сходятся у середины
+        HF._prism_uv(gu, c - n * UP_S[1], d, Y, n, hull, 2 * UP_S[1])
         slot = [(-0.125, -0.125), (0.25, -0.125), (0.25, 0.20), (-0.125, 0.20)]
         HF._prism_uv(g2, c - n * UP_S[0], d, Y, n, slot, 2 * UP_S[0])
         # нижняя вилка штанги и вилка цилиндра подвески: по две щеки, врезанные в рукав
@@ -116,7 +118,10 @@ def housing_adds():
                 xa, xb = sorted((sx * (cx + sg * si), sx * (cx + sg * so)))
                 boss = _circ(cz + bz, cy + by, 0.032, 16) if sg > 0 else []      # прилив под второй болт планки (наружная щека)
                 _lug_zy(g1, xa, xb, list(top) + boss, (cz, cy), 0.09, [])
-    return [(g1, 'UNION'), (g2, 'DIFFERENCE')]
+        # ребро от внутренней щеки нижней вилки к банджо (рис. 011016A: щека переходит в корпус банджо) — ОЦЕНКА формы
+        gp = [(LO[0] - LO_S[1] + 0.015, -0.14), (0.42, -0.14), (0.38, -0.30), (LO[0] - LO_S[1] + 0.015, -0.33)]
+        HF._prism_uv(g3, Vector((0.0, 0.0, 0.14 if sx > 0 else 0.17)), X * sx, Y, Z * sx, gp, 0.030)
+    return [(g1, 'UNION')] + extra + [(g3, 'UNION'), (g2, 'DIFFERENCE')]
 
 
 def housing_cutters():
@@ -156,6 +161,11 @@ def build_support(coll, M):
         HDF._scyl(bm, c + a * s0, a, rp, so - s0, SEG)
         o = emit(F20, "pin", pn, bm)
         HDF._cut(o, [(c + a * (so + 0.002), -a, BOLT_D / 2 + 0.0002, 0.028, 12)])
+        # канал смазки ([М] стр. 204, разрезы): гнездо под угольник в противоположном торце, осевое сверление до середины,
+        # радиальное — к сферической втулке штанги (диаметры Ø6 — ОЦЕНКА); угольники — hd785_axle_small.py
+        HDF._cut(o, [(c + a * (s0 - 0.002), a, 0.0048, 0.014, 12)])
+        HDF._cut(o, [(c + a * (s0 + 0.010), a, 0.003, -s0 - 0.010 + 0.0045, 12)])
+        HDF._cut(o, [(c - f * 0.0017, f, 0.003, rp + 0.0037, 12)])
         # стопорная планка 561-52-81440 на торце пальца и щеки, два болта М14 × 35 с плоскими шайбами
         bm = bmesh.new()
         holes = [[(u0 + 0.008 * math.cos(2 * math.pi * k / 12), 0.008 * math.sin(2 * math.pi * k / 12))

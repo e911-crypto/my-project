@@ -685,7 +685,10 @@ def _housing(coll, M):
     _solid(cavity, [(0.0, 0.0, -CAV_X), (CAV_R, CAV_R, -CAV_X), (CAV_R, CAV_R, -0.585), (0.19, 0.19, -0.47), (0.19, 0.19, 0.47),
                     (CAV_R, CAV_R, 0.585), (CAV_R, CAV_R, CAV_X), (0.0, 0.0, CAV_X)], 40, 'x')
     bore = bmesh.new()                    # сквозной канал полуоси Ø0,52 — концы трубы открыты (нет глухих полостей)
-    _solid(bore, [(0.0, 0.0, -1.05), (0.20, 0.20, -1.05), (0.20, 0.20, 1.05), (0.0, 0.0, 1.05)], 96, 'x')
+    import hd785_axle_small as HSM        # в торцах — расточки Ø501 × 4,7 под диски маслоотражательных труб 561-22-73320
+    rb, xb = HSM.TB_R + 0.0005, HSM.X_END - HSM.TB_T - 0.0002
+    _solid(bore, [(0.0, 0.0, -1.05), (rb, rb, -1.05), (rb, rb, -xb), (0.20, 0.20, -xb), (0.20, 0.20, xb), (rb, rb, xb), (rb, rb, 1.05),
+                  (0.0, 0.0, 1.05)], 96, 'x')
     ob = _tmp_obj("tmp_housing", banjo)
     _boolean(ob, _tmp_obj("tmp_tube", tube), 'UNION')
     _boolean(ob, _tmp_obj("tmp_cover", cover), 'UNION')
@@ -710,6 +713,12 @@ def _housing(coll, M):
     for base, ax, r, L, sg in HAS.housing_cutters():
         HDF._scyl(holes, base, ax, r, L, sg)
     _boolean(ob, _tmp_obj("tmp_holes3", holes), 'DIFFERENCE')
+    import hd785_axle_small as HSM        # сапун, пробки, табличка, расточки под трубы 561-22-73320, крепёж смазки
+    for k, cs in enumerate(HSM.housing_cutters()):
+        holes = bmesh.new()
+        for base, ax, r, L, sg in cs:
+            HDF._scyl(holes, base, ax, r, L, sg)
+        _boolean(ob, _tmp_obj("tmp_holes_s%d" % k, holes), 'DIFFERENCE')
     bm = bmesh.new()
     bm.from_mesh(ob.data)
     me = ob.data
@@ -719,7 +728,8 @@ def _housing(coll, M):
     open_e = [e for e in bm.edges if e.is_boundary]
     if open_e:
         bmesh.ops.holes_fill(bm, edges=open_e, sides=8)
-    assert not [e for e in bm.edges if not e.is_manifold], "картер моста: сетка не замкнута"
+    bad = [e for e in bm.edges if not e.is_manifold]
+    assert not bad, "картер моста: сетка не замкнута: %s" % sorted({tuple(round(q, 2) for q in e.verts[0].co) for e in bad})[:12]
     bpy.data.meshes.remove(me)
     return _emit(coll, M, "housing@561-22-73116@F3500-011016A", bm, "steel", STEEL)
 
@@ -744,6 +754,8 @@ def build_rear_axle(coll, M):
     # опора моста: втулки проушин (011016A поз. 8, 9), пальцы 011020B, нижние штанги 011022 — по мануалу стр. 204
     import hd785_axle_support as HAS
     objs += HAS.build_support(coll, M)
+    import hd785_axle_small as HSM
+    objs += HSM.build_small(coll, M)
     return objs
 
 
