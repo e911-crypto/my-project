@@ -60,7 +60,14 @@ _FIG = [FIG_C]
 
 Y0 = 1.33                    # торец корпуса цилиндра (нижняя плоскость бочки), м
 ZC = -2.72                   # ось цилиндра по z, м
-RODEYE_Y = 0.98              # центр нижней проушины штока, м
+RODEYE_Y = 0.9302            # центр нижней проушины штока до постановки на место, м (между проушинами 1,0198 м — [М] стр. 204)
+# ПОСТАНОВКА НА МЕСТО (16.12.2026). Цилиндр строится вертикально в точке (ZC; HEADEYE_Y), затем весь узел поворачивается и
+# переносится так, чтобы проушины встали по чертежу мануала SRU05912-00 стр. 204 «Опора заднего моста» (вид сбоку в масштабе,
+# привязка — ось заднего моста z −2,10, y 1,345; точность ± 20 мм): верхняя — на раме (y 2,232; z −2,576), нижняя — на вилке
+# картера моста (y 1,215; z −2,500). Наклон оси 4,27° (верх назад). Было: вертикально на z −2,72, нижняя проушина y 0,98 —
+# на 0,24 м ниже и на 0,22 м позади места по чертежу, вилки на мосту под неё не было. Координата x 0,60 — ОЦЕНКА.
+EYE_TOP = (2.232, -2.576)    # верхняя проушина на месте (y, z)
+EYE_BOT = (1.215, -2.500)    # нижняя проушина на месте (y, z) = hd785_axle_support.SP + ось моста
 HEADEYE_Y = 1.95             # центр верхней проушины головы, м (кольца проушины R 62 мм не входят в крышку головки, y 1,88)
 PORT_LO_Y = Y0 + 0.35        # нижний порт (клапан 561-50-8A200), м
 PORT_UP_Y = Y0 + 0.45        # верхний порт (альтернативный клапан, не монтируется), м
@@ -152,8 +159,8 @@ def _cylinder_side(coll, M, sx):
 
     # --- Cylinder 561-50-8B111: корпус, головка, верхняя проушина, порты (одна деталь)
     parts = [
-        _rev(coll, "cyl_tube", BK, (xc, Y0, zc), 'y', _ann(0.140, 0.160, 0.0, 0.52)),     # корпус Ø 321 / внутр. Ø 280, высота 0,52 м
-        cyl(coll, "cyl_head", 0.160, 0.030, (xc, Y0 + 0.535, zc), BK, 'y', 40, 0),          # крышка головки
+        _rev(coll, "cyl_tube", BK, (xc, Y0, zc), 'y', _ann(0.140, 0.160, 0.0, 0.505)),    # корпус Ø 321 / внутр. Ø 280, высота 0,505 м
+        cyl(coll, "cyl_head", 0.160, 0.030, (xc, Y0 + 0.520, zc), BK, 'y', 40, 0),          # крышка головки (верх y 1,865: на 85 мм ниже оси проушины — после наклона 4,27° не задевает щёки рамы)
         _rev(coll, "cyl_eye", BK, (xc, HEADEYE_Y, zc), 'x', _ann(0.060, 0.110, -0.04, 0.04)),  # проушина головы, отв. Ø 120
         cyl(coll, "port_lo", 0.018, 0.030, (xc + 0.165 * sx, PORT_LO_Y, zc), BK, 'x', 24, 0),  # прилив нижнего порта
         cyl(coll, "port_up", 0.018, 0.030, (xc + 0.165 * sx, PORT_UP_Y, zc), BK, 'x', 24, 0),  # прилив верхнего порта
@@ -204,16 +211,16 @@ def _cylinder_side(coll, M, sx):
 
     # --- Втулки проушин 561-50-82311 ×2, стопорные кольца 04071-00140 ×4, уплотнения втулок 07000-52090 ×4
     for yy in (HEADEYE_Y, RODEYE_Y):
-        _mark(_rev(coll, "eyebush25", ST, (xc, yy, zc), 'x', _ann(0.045, 0.060, -0.05, 0.05)), "eyebush", "561-50-82311")
+        _mark(_rev(coll, "eyebush25", ST, (xc, yy, zc), 'x', _ann(0.0452, 0.060, -0.05, 0.05)), "eyebush", "561-50-82311")   # зазор 0,2 мм на палец Ø90
         for d in (-1, 1):
             _mark(_rev(coll, "snap26", ST, (xc + d * 0.0575, yy, zc), 'x', _ann(0.045, 0.062, -0.0015, 0.0015)),
                   "snap", "04071-00140")
-            _mark(_rev(coll, "oring27", RB, (xc + d * 0.0515, yy, zc), 'x', _torus(0.04625, 0.00155)), "oring", "07000-52090", RUBBER)
+            _mark(_rev(coll, "oring27", RB, (xc + d * 0.0518, yy, zc), 'x', _torus(0.0467, 0.00155)), "oring", "07000-52090", RUBBER)
 
     # --- Клапан зарядки (базовый вариант 561-50-8A200): 14 — ниппель, 15 — сердечник, 16 — колпачок, 17 — уплотнение
     valve = _rev(coll, "valve14", ST, (xc, PORT_LO_Y, zc), 'x', _ann(0.0045, 0.0095, 0.18 * sx, 0.21 * sx))
     _mark(valve, "valve", "561-50-8A210")
-    _mark(cyl(coll, "core15", 0.0045, 0.020, (xc + 0.205 * sx, PORT_LO_Y, zc), ST, 'x', 16, 0), "core", "56E-50-28330")
+    _mark(cyl(coll, "core15", 0.0043, 0.020, (xc + 0.205 * sx, PORT_LO_Y, zc), ST, 'x', 16, 0), "core", "56E-50-28330")
     _mark(_rev(coll, "cap16", ST, (xc, PORT_LO_Y, zc), 'x', _ann(0.0095, 0.0125, 0.200 * sx, 0.212 * sx)), "cap", "561-50-8A220")
     _mark(_rev(coll, "oring17", RB, (xc + 0.1985 * sx, PORT_LO_Y, zc), 'x', _torus(0.01045, 0.00095)), "oring", "07000-11006", RUBBER)
     # уплотнение порта 07000-52020 ×2: одно — на ниппеле, второе — на порту альтернативного клапана
@@ -221,15 +228,15 @@ def _cylinder_side(coll, M, sx):
     _mark(_rev(coll, "oring18b", RB, (xc + 0.18155 * sx, PORT_UP_Y, zc), 'x', _torus(0.01125, 0.00155)), "oring", "07000-52020", RUBBER)
 
     # --- Кронштейн 561-92-62331 на головке с двумя болтами 01010-81020 и шайбами 01643-31032
-    plate = box(coll, "guard21", (0.060, 0.004, 0.050), (xc + 0.10 * sx, 1.882, zc), ST, bevel=0.0)
+    plate = box(coll, "guard21", (0.060, 0.004, 0.050), (xc + 0.10 * sx, 1.867, zc), ST, bevel=0.0)
     for bx, bz in ((xc + 0.085 * sx, zc - 0.016), (xc + 0.085 * sx, zc + 0.016)):
-        cut(plate, cyl(coll, "hole", 0.005, 0.020, (bx, 1.882, bz), ST, 'y', 12, 0))
+        cut(plate, cyl(coll, "hole", 0.005, 0.020, (bx, 1.867, bz), ST, 'y', 12, 0))
     _mark(plate, "guard", "561-92-62331")
     for bx, bz in ((xc + 0.085 * sx, zc - 0.016), (xc + 0.085 * sx, zc + 0.016)):
-        bh = cyl(coll, "bolt22_head", 0.008, 0.0065, (bx, 1.8893, bz), ZN, 'y', 16, 0)
-        bs = cyl(coll, "bolt22_shank", 0.005, 0.006, (bx, 1.883, bz), ZN, 'y', 12, 0)
+        bh = cyl(coll, "bolt22_head", 0.008, 0.0065, (bx, 1.8743, bz), ZN, 'y', 16, 0)
+        bs = cyl(coll, "bolt22_shank", 0.005, 0.006, (bx, 1.868, bz), ZN, 'y', 12, 0)
         _mark(join(coll, "bolt22", [bh, bs]), "bolt", "01010-81020")
-        _mark(_rev(coll, "washer23", ST, (bx, 1.884, bz), 'y', _ann(0.0055, 0.0105, 0.0, 0.002)), "washer", "01643-31032")
+        _mark(_rev(coll, "washer23", ST, (bx, 1.869, bz), 'y', _ann(0.0055, 0.0105, 0.0, 0.002)), "washer", "01643-31032")
 
 
 def _sensor_side(coll, M, sx):
@@ -251,10 +258,18 @@ def _sensor_side(coll, M, sx):
 
 def build_rear(coll, M):
     """Задняя подвеска: два цилиндра (по каталогу, базовый вариант клапана) и два датчика давления. Массы в o['mass']."""
+    from mathutils import Matrix
+    before = set(coll.objects)
     for sx in (-1, 1):
         _cylinder_side(coll, M, sx)
     for sx in (-1, 1):
         _sensor_side(coll, M, sx)
+    th = -math.atan2(EYE_BOT[1] - EYE_TOP[1], EYE_TOP[0] - EYE_BOT[0])      # поворот вокруг оси x (Blender X): верх назад
+    T = (Matrix.Translation((0.0, -EYE_TOP[1], EYE_TOP[0])) @ Matrix.Rotation(th, 4, 'X')
+         @ Matrix.Translation((0.0, ZC, -HEADEYE_Y)))
+    for o in list(coll.objects):
+        if o not in before:
+            o.matrix_world = T @ o.matrix_world
     for o in list(coll.objects):
         _shade(o)
     return coll
