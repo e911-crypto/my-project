@@ -1,125 +1,213 @@
 """Поршни, пальцы и шатуны двигателя SAA12V140E-3 — каталог A2350-001001 «Piston and Connecting Rod» (рисунок 61).
 
-Состав по каталогу (сверка check_node.py, 264 объекта на 12 цилиндров): поршень 6219-31-2110 ×12 (поз. 1), палец
-6211-31-2410 ×12 (поз. 2), стопорное кольцо 04065-05220 ×24 (поз. 3), поршневые кольца верхнее / второе / маслосъёмное
-(без номера) по 12 (поз. 4–6); шатун правый 6215-31-3110 ×6 (поз. 7) с крышкой (без номера, поз. 8), втулкой 6261-31-3140
-(поз. 9), болтами 6215-31-3310 ×4 (поз. 10), штифтами 02400-10413 ×2 (поз. 11), шайбами 6215-31-3330 ×4 (поз. 12);
-шатун левый (без номера, поз. 13) ×6 с крышкой (поз. 14), втулкой 6261-31-3140, болтами, штифтами, шайбами (поз. 15–18);
-вкладыши нижней головки «Metal, Standard» по 2 на шатун (поз. 19). Заголовки сборок и ремонтные размеры — в skip узла.
+Состав по каталогу (на 12 цилиндров): поршень 6219-31-2110 ×12 (поз. 1), палец 6211-31-2410 ×12 (2), стопорное кольцо
+04065-05220 ×24 (3), кольца верхнее / второе / маслосъёмное ×12 (4–6, комплект 6261-31-2030); шатун правый 6215-31-3110 ×6 (7)
+и левый ×6 (13), крышки (8, 14), втулка 6261-31-3140 ×12 (9, 15), болты 6215-31-3310 ×48 (10, 16), штифты 02400-10413 ×24
+(11, 17), шайбы 6215-31-3330 ×48 (12, 18), вкладыши нижней головки ×24 (19). Ремонтные размеры вкладышей не строятся.
 
-Расположение — по схеме блока: правый ряд (sgn = +1) — 6 шатунов правых, левый ряд (sgn = −1) — левых; каждый поршень
-в своей расточке (гильза 0,063 м — поршень 0,062 м). Ось поршневого пальца — ось X, поршень движется по оси цилиндра.
+Построено по рисунку 61:
+  * поршень — тело вращения с камерой сгорания в днище, тремя канавками колец, бобышками пальца, плоскими выборками у
+    отверстий пальца и вырезом внизу юбки (вырез проходит над форсункой охлаждения 6219-21-1950 в НМТ);
+  * кольца разрезные (замок), маслосъёмное — с проточкой по наружной поверхности;
+  * палец полый, держится двумя стопорными кольцами в канавках бобышек;
+  * шатун двутаврового сечения, верхняя головка с втулкой и масляным отверстием, нижняя — с прямым разъёмом;
+  * крышка на четырёх болтах снизу (по два на сторону) с шайбами и двумя штифтами в плоскости разъёма;
+  * два шатуна стоят рядом на одной шатунной шейке (ряд sgn = +1 — правые, сдвинут на +STAGGER/2).
 
-ОЦЕНКА: ход поршня 0,19 м (радиус кривошипа 0,095 м), длина шатуна 0,525 м — подобрана так, чтобы поршень в ВМТ
-был на высоте 0,62 м от оси коленвала (верх блока 0,75 м), по каталогу размеров нет. Все шатуны в одном положении
-кривошипа (ВМТ) — упрощение. Размеры колец, пальцев, крышек и болтов — оценка по масштабу (Ø расточки 0,140 м).
-Картер блока в модели сплошной: шатуны внутри него — пересечение с блоком, отмечено в отчёте.
+Кинематика: колено j под углом hd785_crank.PIN_ANG[j], ось ряда под углом ±V/2; каждый поршень стоит в своём положении
+s = R·cos φ + √(L² − R²·sin² φ), шатун наклонён по линии «шатунная шейка — палец» (а не все в ВМТ).
+
+[М] диаметр цилиндра 140, ход 165. Ø пальца 52 — по стопорному кольцу 04065-05220 (кольцо для отверстия 52).
+ОЦЕНКА: длина шатуна 277 мм (плоскость блока 455 = кривошип 82,5 + шатун + высота поршня над пальцем 95 + недоход 0,5),
+высота поршня 150, размеры колец, головок, болты М12, штифты Ø6, материал поршня — алюминиевый сплав.
 """
 import math
 import os
 import sys
 
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mlib import *  # noqa: F401,F403,E402
+import hd785_frame as HF  # noqa: E402
 import hd785_wheel as HW  # noqa: E402
 import hd785_block as HB  # noqa: E402
 import hd785_crank as HCR  # noqa: E402
-from mathutils import Matrix  # noqa: E402
+import hd785_engine_geom as G  # noqa: E402
 
 FIG = "A2350-001001"
-STEEL_RHO, RUBBER_RHO = 7850.0, 1150.0
-R_CRANK = 0.095                     # радиус кривошипа (ход 0,19 м), ОЦЕНКА
-L_ROD = 0.525                       # длина шатуна, ОЦЕНКА
-Y_PP = R_CRANK + L_ROD              # высота оси пальца в ВМТ (0,62 м от оси коленвала)
-R_PISTON = 0.062                    # поршень: радиус (гильза 0,063)
-H_PISTON = 0.120                    # высота поршня, ОЦЕНКА
-Y_CROWN = Y_PP + 0.060              # верх поршня (днище)
-R_PIN, L_PIN = 0.016, 0.126         # палец: радиус и длина (концы входят в стопорные кольца)
-R_BIG = 0.047                       # головка шатуна (внешний радиус), ОЦЕНКА
-R_BIG_IN = 0.0435                   # внутренний радиус постели головки (вкладыш 3,5 мм внутри неё)
-W_BIG = 0.030                       # ширина головки
-X_CAP_OFF = 0.0                     # крышка — на той же оси
-TOP_BANK = "bank"
+RHO_ST, RHO_AL, RHO_BZ = 7850.0, 2700.0, 8800.0
+R_CRANK = HCR.R_CRANK
+H_COMP = 0.095                      # от оси пальца до днища
+L_ROD = G.L_DECK - R_CRANK - H_COMP - 0.0005
+H_SKIRT = 0.055                     # от оси пальца до низа юбки
+R_PISTON = 0.0694                   # гильза Ø140, зазор
+R_RING = 0.0697
+R_GROOVE = 0.0637
+GROOVES = ((0.050, 0.054), (0.063, 0.066), (0.075, 0.078))    # маслосъёмное, второе, верхнее (от оси пальца)
+R_PP, R_PP_IN, L_PP = 0.026, 0.012, 0.112                     # палец Ø52
+R_BE = HCR.R_PIN + 0.003            # расточка нижней головки (вкладыш 3 мм)
+R_SE, R_SE_OUT = 0.0301, 0.042      # расточка и наружный радиус верхней головки
+W_BE, W_SE, W_SH = 0.052, 0.040, 0.030                        # ширина нижней и верхней головок, стержня
+BOLT_Z, BOLT_X, BOLT_D = 0.064, 0.013, 0.012
+CAP_SEAT = 0.040                    # опорная плоскость головок болтов ниже разъёма
+GAP = 0.0001
+X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
+_C = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))      # двигатель → Blender
 
 
-def _cylm(r, h, rho=STEEL_RHO):
-    return math.pi * r * r * h * rho
+def piston_s(j, sgn):
+    """Расстояние от оси коленвала до оси пальца цилиндра j ряда sgn вдоль оси ряда."""
+    phi = HCR.PIN_ANG[j] - sgn * HB.ALPHA
+    return R_CRANK * math.cos(phi) + math.sqrt(L_ROD ** 2 - (R_CRANK * math.sin(phi)) ** 2)
 
 
-def _ring_y(coll, name, pn, ro, ri, h, x, y, z, mat, rho=STEEL_RHO, axis='y'):
-    o = cyl(coll, name, ro, h, (x, y, z), mat, axis, 32, 0.0)
-    cut(o, cyl(coll, name + "_hole", ri, h + 0.02, (x, y, z), mat, axis, 24, 0.0))
-    return HW._mark(o, name, pn, math.pi * (ro * ro - ri * ri) * h * rho)
+def _new(coll, M, tag, bm, mat="steel", rho=RHO_ST, smooth=True):
+    return HF._obj(coll, M, tag, bm, mat, rho, smooth)
 
 
-def _part(coll, name, pn, r, h, x, y, z, axis, mat, mass, seg=24):
-    o = cyl(coll, name, r, h, (x, y, z), mat, axis, seg, 0.0)
-    return HW._mark(o, name, pn, mass)
+def _cut(o, fn):
+    bm = bmesh.new(); fn(bm); HB._boolean(o, bm)
 
 
-def _bank_objects(coll, M, sgn, rh):
-    """Шесть цилиндров одного ряда: поршни, пальцы, кольца, шатуны. rh = True — правый ряд (шатуны 'R.H'), иначе 'L.H'."""
-    ST, RB = M["steel"], M["rubber"]
-    made = []
-    rod_pn = "6215-31-3110" if rh else None
-    rod_name = "Rod, Connecting,R.H." if rh else "Rod, Connecting,L.H."
-    cap_name = "Cap,R.H." if rh else "Cap"
-    for i in range(HB.NBANK):
-        x = (i - (HB.NBANK - 1) / 2.0) * HB.PITCH
-        # поршень и палец (палец — ось X, в бобышках поршня)
-        pst = _part(coll, "piston", "6219-31-2110", R_PISTON, H_PISTON, x, Y_CROWN - H_PISTON / 2, 0.0, 'y', ST,
-                    _cylm(R_PISTON, H_PISTON))
-        cut(pst, cyl(coll, "piston_pin_hole", 0.022, 0.2, (x, Y_PP, 0.0), ST, 'x', 24, 0.0))   # расточка под втулку пальца
-        cut(pst, cyl(coll, "piston_rod_channel", 0.030, 0.070, (x, Y_PP - 0.035, 0.0), ST, 'y', 24, 0.0))   # канал под шатун
-        made.append(pst)
-        pin = _part(coll, "piston_pin", "6211-31-2410", R_PIN, L_PIN, x, Y_PP, 0.0, 'x', ST, _cylm(R_PIN, L_PIN))
-        made.append(pin)
-        for sx in (-1, 1):                                   # стопорные кольца у торцов пальца
-            made.append(_ring_y(coll, "snap_ring", "04065-05220", 0.0200, 0.0160, 0.002, x + sx * (L_PIN / 2 + 0.0015), Y_PP, 0.0, ST, axis='x'))
-        for gy, pn_nm, name in ((Y_CROWN - 0.005, "(без номера) Ring, Top", "ring_top"),
-                                (Y_CROWN - 0.020, "(без номера) Ring, Second", "ring_second"),
-                                (Y_CROWN - 0.035, "(без номера) Ring, Oil", "ring_oil")):
-            made.append(_ring_y(coll, name, pn_nm, R_PISTON + 0.0008, R_PISTON, 0.003, x, gy, 0.0, RB, RUBBER_RHO))
-        # шатун: стержень от кривошипа до пальца; головка у кривошипной шейки; крышка; втулка в поршневой головке
-        y_bot, y_top = R_CRANK + R_BIG, Y_PP - 0.022          # стержень: от наружного радиуса головки до втулки пальца
-        rod = _part(coll, "rod", rod_pn or "(без номера) " + rod_name, 0.020, y_top - y_bot, x, (y_bot + y_top) / 2, 0.0, 'y', ST,
-                    _cylm(0.020, y_top - y_bot))
-        made.append(rod)
-        xb = x + (-0.035 if rh else 0.035)                  # два шатуна на одной шейке — рядом по оси X
-        big = _ring_y(coll, "rod_big_end", "(без номера) " + cap_name, R_BIG, R_BIG_IN, W_BIG, xb, R_CRANK, 0.0, ST, axis='x')
-        made.append(big)
-        bush = _ring_y(coll, "rod_bushing", "6261-31-3140", 0.022, R_PIN, L_PIN * 0.98, x, Y_PP, 0.0, ST, axis='x')
-        made.append(bush)
-        # вкладыши нижней головки: два полукольца (половины постели) вокруг кривошипной шейки
-        for a0, a1 in ((0.0, math.pi), (math.pi, 2 * math.pi)):
-            sh = HCR._c_prism(coll, "rod_metal", "(без номера) Metal,Standard", xb - W_BIG * 0.45, xb + W_BIG * 0.45,
-                              R_BIG_IN, R_PIN, a0, a1, ST, _cylm(R_BIG_IN, W_BIG * 0.9) * 0.5)
-            sh.matrix_world = Matrix.Translation((0.0, R_CRANK, 0.0)) @ sh.matrix_world
-            made.append(sh)
-        # болты крышки (4), штифты (2), шайбы (4) — по периметру головки
-        for k, (bx, bz) in enumerate(((0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0))):
-            ang = math.radians((60, 110, 160, 200)[k])        # вне сектора стержня (±35°) и соседнего ряда
-            yy = R_CRANK + (R_BIG + 0.0095) * math.cos(ang)      # шайба (r 9,5 мм) касается головки
-            zz = (R_BIG + 0.0095) * math.sin(ang)
-            made.append(_part(coll, "rod_bolt", "6215-31-3310", 0.0055, 0.030, xb, yy, zz, 'x', ST,
-                              _cylm(0.005, 0.030)))
-            made.append(_ring_y(coll, "rod_washer", "6215-31-3330", 0.0095, 0.0055, 0.002, xb, yy, zz, ST,
-                                axis='x'))
-        for k in range(2):
-            ang = math.radians((85, 180)[k])                  # штифты — вне сектора стержня и соседнего ряда
-            yy = R_CRANK + (R_BIG + 0.0045) * math.cos(ang)      # штифт касается головки
-            zz = (R_BIG + 0.0045) * math.sin(ang)
-            made.append(_part(coll, "rod_dowel", "02400-10413", 0.0045, 0.010, xb + 0.006 * (k - 0.5), yy, zz, 'x', ST,
-                              _cylm(0.0045, 0.010)))
-    # поворот ряда (как у головок и крышек)
-    rot = Matrix.Rotation(sgn * HB.ALPHA, 4, 'X')
-    for o in made:
-        o.matrix_world = rot @ o.matrix_world
-    return made
+def _add(o, fn):
+    bm = bmesh.new(); fn(bm); HB._boolean(o, bm, "UNION")
+
+
+def _gap_ring(coll, M, tag, prof, y0):
+    """Разрезное кольцо: профиль [(r, t)] вокруг оси поршня, замок 0,8 мм."""
+    bm = bmesh.new(); HF._rev(bm, (0, y0, 0), Y, prof, 64)
+    o = _new(coll, M, tag, bm)
+    _cut(o, lambda b: HF._box(b, -0.0004, 0.0004, y0 - 0.01, y0 + 0.02, 0.05, 0.08))
+    return o
+
+
+def _templates(coll, M):
+    """Детали одного цилиндра в местных осях: x — ось пальца, y — ось детали, начало — ось пальца (поршень) или ось
+    шатунной шейки (шатун)."""
+    T = {}
+    # --- поршень
+    prof = [(HF.TINY, 0.060), (0.050, 0.060), (0.058, 0.045), (0.058, -H_SKIRT), (R_PISTON, -H_SKIRT)]
+    for g0, g1 in GROOVES:
+        prof += [(R_PISTON, g0), (R_GROOVE, g0), (R_GROOVE, g1), (R_PISTON, g1)]
+    prof += [(R_PISTON, H_COMP - 0.002), (R_PISTON - 0.002, H_COMP), (0.046, H_COMP), (0.044, H_COMP - 0.016), (0.030, H_COMP - 0.019), (HF.TINY, H_COMP - 0.009)]
+    bm = bmesh.new(); HF._rev(bm, (0, 0, 0), Y, prof, 64)
+    p = _new(coll, M, "piston", bm, "steel_light", RHO_AL)
+    _add(p, lambda b: [HF._cyl(b, (sx * 0.021, 0, 0), X * sx, 0.037, 0.0405, 40) for sx in (1, -1)])                # бобышки пальца
+    _cut(p, lambda b: HB._solid_cyl(b, (-0.09, 0, 0), X, R_PP + 0.0001, 0.18, 48))                                   # отверстие пальца
+    _cut(p, lambda b: [HF._tube(b, (sx * 0.0565, 0, 0), X * sx, R_PP - 0.001, R_PP + 0.0016, 0.0022, 48) for sx in (1, -1)])   # канавки стопорных колец
+    def cuts(b):
+        for sx in (1, -1):
+            HF._box(b, min(sx * 0.062, sx * 0.09), max(sx * 0.062, sx * 0.09), -0.040, 0.040, -0.046, 0.046)          # плоские выборки у пальца
+        for sz in (1, -1):
+            HF._box(b, -0.022, 0.022, -H_SKIRT - 0.01, -0.018, min(sz * 0.048, sz * 0.09), max(sz * 0.048, sz * 0.09))  # вырезы юбки над форсункой
+        for k in range(4):                                                                                           # выточки под клапаны
+            a = math.radians(45 + 90 * k)
+            HB._solid_cyl(b, (0.052 * math.cos(a), H_COMP - 0.0015, 0.052 * math.sin(a)), Y, 0.015, 0.01, 24)
+    _cut(p, cuts)
+    T["piston"] = (p, "6219-31-2110", "P")
+    # --- кольца
+    (o0, o1), (s0, s1), (t0, t1) = GROOVES
+    e = 0.0001
+    T["ring_top"] = (_gap_ring(coll, M, "ring_top", [(0.0645, 0), (R_RING, 0), (R_RING, t1 - t0 - 2 * e), (0.0645, t1 - t0 - 2 * e)], t0 + e), "(без номера) Ring, Top", "P")
+    T["ring_second"] = (_gap_ring(coll, M, "ring_second", [(0.0645, 0), (R_RING, 0), (R_RING, s1 - s0 - 2 * e), (0.0645, s1 - s0 - 2 * e)], s0 + e), "(без номера) Ring, Second", "P")
+    h = o1 - o0 - 2 * e
+    T["ring_oil"] = (_gap_ring(coll, M, "ring_oil", [(0.0645, 0), (R_RING, 0), (R_RING, h * 0.3), (R_RING - 0.0012, h * 0.3), (R_RING - 0.0012, h * 0.7),
+                                                     (R_RING, h * 0.7), (R_RING, h), (0.0645, h)], o0 + e), "(без номера) Ring, Oil", "P")
+    # --- палец и стопорные кольца
+    bm = bmesh.new(); HF._rev(bm, (-L_PP / 2, 0, 0), X, [(R_PP_IN, 0), (R_PP - 0.001, 0), (R_PP, 0.001), (R_PP, L_PP - 0.001), (R_PP - 0.001, L_PP), (R_PP_IN, L_PP)], 48)
+    T["piston_pin"] = (_new(coll, M, "piston_pin", bm), "6211-31-2410", "P")
+    for sx in (1, -1):
+        bm = bmesh.new(); HF._tube(bm, (sx * 0.0567, 0, 0), X * sx, R_PP - 0.0025, R_PP + 0.0014, 0.0018, 48)
+        o = _new(coll, M, "snap_ring", bm)
+        _cut(o, lambda b: HF._box(b, -0.09, 0.09, 0.015, 0.04, -0.003, 0.003))
+        T["snap_ring%d" % sx] = (o, "04065-05220", "P")
+    # --- шатун
+    L = L_ROD
+    right = [(0.082, GAP), (0.082, 0.045), (0.052, 0.060), (0.026, 0.092), (0.019, L - 0.052)]
+    arc = [(R_SE_OUT * math.cos(math.radians(t)), L + R_SE_OUT * math.sin(math.radians(t))) for t in range(-55, 236, 10)]
+    poly = right + arc + [(-z, y) for z, y in right[::-1]]
+    bm = bmesh.new(); HF._prism_zy(bm, HF._ccw(poly), -W_SH / 2, W_SH / 2)
+    rod = _new(coll, M, "rod", bm, smooth=False)
+    big = right[:3] + [(0.036, 0.082), (-0.036, 0.082)] + [(-z, y) for z, y in right[:3][::-1]]
+    _add(rod, lambda b: HF._prism_zy(b, HF._ccw(big), -W_BE / 2, W_BE / 2))
+    _add(rod, lambda b: HB._solid_cyl(b, (-W_SE / 2, L, 0), X, R_SE_OUT, W_SE, 48))
+    def rcuts(b):
+        HB._solid_cyl(b, (-0.05, 0, 0), X, R_BE, 0.10, 64)
+        HB._solid_cyl(b, (-0.05, L, 0), X, R_SE, 0.10, 48)
+        pocket = [(0.013, 0.104), (0.0105, L - 0.060), (-0.0105, L - 0.060), (-0.013, 0.104)]
+        for sx in (1, -1):
+            HF._prism_zy(b, HF._ccw(pocket), min(sx * 0.006, sx * 0.03), max(sx * 0.006, sx * 0.03))                  # двутавр
+            for sz in (1, -1):
+                HB._solid_cyl(b, (sx * BOLT_X, -0.002, sz * BOLT_Z), Y, BOLT_D / 2 + 0.0001, 0.040, 16)
+        for sz in (1, -1):
+            HB._solid_cyl(b, (0, -0.002, sz * BOLT_Z), Y, 0.0031, 0.009, 12)
+    _cut(rod, rcuts)
+    _cut(rod, lambda b: HB._solid_cyl(b, (0, L + R_SE_OUT + 0.002, 0), -Y, 0.003, 0.016, 12))                        # масляное отверстие верхней головки
+    T["rod"] = (rod, None, "R")
+    # --- крышка нижней головки
+    half = [(0.0, -GAP), (0.082, -GAP), (0.082, -CAP_SEAT), (0.050, -CAP_SEAT), (0.042, -0.072), (0.0, -0.072)]
+    bm = bmesh.new(); HF._prism_zy(bm, HF._ccw(half), -W_BE / 2, W_BE / 2)
+    cap = _new(coll, M, "rod_big_end", bm, smooth=False)
+    _add(cap, lambda b: HF._prism_zy(b, HF._ccw([(-z, y) for z, y in half]), -W_BE / 2, W_BE / 2))
+    def ccuts(b):
+        HB._solid_cyl(b, (-0.05, 0, 0), X, R_BE, 0.10, 64)
+        for sz in (1, -1):
+            for sx in (1, -1):
+                HB._solid_cyl(b, (sx * BOLT_X, 0.002, sz * BOLT_Z), -Y, BOLT_D / 2 + 0.0005, 0.05, 16)
+            HB._solid_cyl(b, (0, 0.002, sz * BOLT_Z), -Y, 0.0031, 0.009, 12)
+    _cut(cap, ccuts)
+    T["rod_big_end"] = (cap, None, "R")
+    # --- втулка верхней головки (бронза), вкладыши нижней
+    bm = bmesh.new(); HF._tube(bm, (-W_SE / 2, L, 0), X, R_PP + 0.0002, R_SE - 0.0001, W_SE, 48)
+    bush = _new(coll, M, "rod_bushing", bm, "bronze", RHO_BZ)
+    _cut(bush, lambda b: HB._solid_cyl(b, (0, L + R_SE + 0.002, 0), -Y, 0.003, 0.008, 12))
+    T["rod_bushing"] = (bush, "6261-31-3140", "R")
+    for k, (a0, a1) in enumerate(((-math.pi / 2, math.pi / 2), (math.pi / 2, 3 * math.pi / 2))):
+        bm = bmesh.new(); HCR._arc_shell(bm, -0.022, 0.022, HCR.R_PIN + 0.0002, R_BE - 0.0001, a0 + 0.003, a1 - 0.003, 32)
+        o = _new(coll, M, "rod_metal", bm)
+        _cut(o, lambda b: HB._solid_cyl(b, (0, (R_BE + 0.002) * (1 if k == 0 else -1), 0), Y * (-1 if k == 0 else 1), 0.003, 0.008, 12))
+        T["rod_metal%d" % k] = (o, "(без номера) Metal,Standard", "R")
+    # --- болты, шайбы, штифты
+    for sx in (1, -1):
+        for sz in (1, -1):
+            base = Vector((sx * BOLT_X, -CAP_SEAT, sz * BOLT_Z))
+            bm = bmesh.new(); HF._washer(bm, base, -Y, BOLT_D, 0.003)
+            T["rod_washer%d%d" % (sx, sz)] = (_new(coll, M, "rod_washer", bm), "6215-31-3330", "R")
+            bm = bmesh.new(); HF._bolt(bm, base - Y * 0.003, -Y, BOLT_D, 0.003 + CAP_SEAT + 0.034)
+            T["rod_bolt%d%d" % (sx, sz)] = (_new(coll, M, "rod_bolt", bm), "6215-31-3310", "R")
+    for sz in (1, -1):
+        bm = bmesh.new(); HF._cyl(bm, (0, -0.0065, sz * BOLT_Z), Y, 0.003, 0.013, 12)
+        T["rod_dowel%d" % sz] = (_new(coll, M, "rod_dowel", bm), "02400-10413", "R")
+    return T
 
 
 def build_piston(coll, M):
     HW._fig(FIG)
-    _bank_objects(coll, M, +1, True)      # правый ряд
-    _bank_objects(coll, M, -1, False)     # левый ряд
+    tmp = bpy.data.collections.new("_piston_tmp"); bpy.context.scene.collection.children.link(tmp)
+    T = _templates(tmp, M)
+    rho = {"piston": RHO_AL, "rod_bushing": RHO_BZ}
+    for sgn in (1, -1):
+        rh = sgn > 0
+        beta = sgn * HB.ALPHA
+        for j in range(HB.NBANK):
+            x = HB.bank_x(j, sgn); s = piston_s(j, sgn); th = HCR.PIN_ANG[j]
+            S = Vector((x, s * math.cos(beta), s * math.sin(beta)))
+            Bc = Vector((x, R_CRANK * math.cos(th), R_CRANK * math.sin(th)))
+            gam = math.atan2(S.z - Bc.z, S.y - Bc.y)
+            MP = _C @ Matrix.Translation(S) @ Matrix.Rotation(beta, 4, 'X') @ _C.inverted()
+            MR = _C @ Matrix.Translation(Bc) @ Matrix.Rotation(gam, 4, 'X') @ _C.inverted()
+            for key, (t, pn, frame) in T.items():
+                o = bpy.data.objects.new(t.name, t.data); coll.objects.link(o)
+                o.matrix_world = MP if frame == "P" else MR
+                tag = t.name.split(".")[0]
+                if tag == "rod":
+                    pn = "6215-31-3110" if rh else "(без номера) Rod, Connecting,L.H."
+                elif tag == "rod_big_end":
+                    pn = "(без номера) Cap,R.H." if rh else "(без номера) Cap"
+                HW._mark(o, tag, pn, HB._vol(t) * rho.get(tag, RHO_ST))
+    for t, pn, frame in T.values():
+        bpy.data.objects.remove(t, do_unlink=True)
+    bpy.data.collections.remove(tmp)
     return coll

@@ -1,209 +1,344 @@
-"""Блок цилиндров двигателя KOMATSU SAA12V140E-3 (HD785-7): V-образный блок на 12 цилиндров с гильзами, крышками
-коренных подшипников и мелкими деталями. Каталог LinkOne, рисунок A2010-001001 (Cylinder Block, 32 строки) [К].
-Диаметр × ход 140 × 165 мм — мануал стр. 81 [М]. Блок — один на машину.
+"""Блок цилиндров двигателя KOMATSU SAA12V140E-3 (HD785-7) — каталог LinkOne, рисунок A2010-001001 (Cylinder Block,
+32 строки) [К]. Переписан 17.12.2026: вместо двух брусков — одна отливка по рисунку каталога.
 
-ОЦЕНКИ (нет данных в источниках, см. узел engine_block.json):
-  V_DEG 60° (угол между рядами), PITCH 0,170 м, L_DECK 0,750 м — те же, что в hd785_engine.py;
-  размеры блока (ширина ряда 0,30 м, низ ряда 0,20 м от оси коленвала), крышки коренных, мелкие детали.
-Картер (масляный поддон) и крышки распредвала — отдельные рисунки, здесь не моделируются.
-Ряды строятся в своих координатах и поворачиваются на ±V/2 вокруг оси коленвала; крышки коренных — общие,
-в системе блока. Расточки вырезаются булевой операцией, гильзы — полые, сидят в расточках.
+Геометрия — hd785_engine_geom (измерено по рисунку A2010-001001): развал 50°, шаг цилиндров 0,190 м, от оси коленвала
+до плоскости головок 0,455 м, смещение рядов 0,053 м. Диаметр × ход 140 × 165 мм — мануал стр. 81 [М].
+
+Что построено по рисунку:
+  • отливка: две плоскости головок под ±25°, между ними плоская «долина», под наружной кромкой плоскости — вертикальная стенка
+    галереи распредвала с окнами толкателей (по 3 на борт, в окнах видны кулачки), ниже — стенки картера с наружными
+    рёбрами напротив коренных опор, фланец поддона; в «долине» три прямоугольных окна; отверстия болтов головок;
+  • 12 расточек под гильзы (сквозные в картер), полость картера, 7 перегородок с постелями коренных шеек,
+    карманы под крышки коренных, два канала распредвалов (по одному на ряд, снаружи ряда — рис. A2410);
+  • гильзы 12 (бурт сверху, пояса под уплотнения), кольца гильз 3 × 12; форсунки охлаждения поршней 12 с болтом и шайбой;
+    крышки коренных 7 с болтами и шайбами по 2; втулки распредвалов 14 — в каналах на перегородках;
+    штифты головок 24 — в плоскостях головок; заглушки и пробки — в отверстиях стенок и торцов.
+ОЦЕНКА (нет размеров в источниках, взято по пропорциям рисунка): ширина плоскости головки 0,231 м, полуширина картера
+0,265 м, низ блока y −0,145 м, длина блока 1,273 м, диаметр постели коренной шейки 0,130 м (шейка Ø123 + вкладыши),
+канал распредвала Ø68 мм (ось — по рис. A2410-001001, ±15 мм), выборки под юбки поршней в перегородках, места заглушек, пробок и штифтов (взяты по рисунку качественно: борт, торец, плоскость).
+Система координат двигателя: x — ось коленвала (перёд −x), y — вверх, z — поперёк; ряд sgn = +1 наклонён к +z.
 """
 import math
 import os
 import sys
 
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mathutils import Matrix  # noqa: E402
 from mlib import *  # noqa: F401,F403,E402
 import hd785_wheel as HW  # noqa: E402
+import hd785_frame as HF  # noqa: E402
+import hd785_engine_geom as G  # noqa: E402
 
-V_DEG = 60.0
-PITCH = 0.170
-L_DECK = 0.750
-L_BOT = 0.300                        # низ ряда от оси коленвала (вдоль оси ряда), ОЦЕНКА: ниже ряды пересекаются
-BANK_W = 0.30                        # ширина ряда блока, ОЦЕНКА
-BORE_R = 0.070                       # радиус расточки: диаметр 140 мм [М]
-LINER_OUT_R = BORE_R                 # гильза садится в расточку без зазора
-LINER_IN_R = 0.063                   # внутренний радиус гильзы, ОЦЕНКА (толщина стенки 7 мм)
-CAM_JOURNAL_R = 0.0255               # отверстие втулки распредвала: шейка 0,025 м + зазор 0,5 мм (ОЦЕНКА)
-# 7 шеек распредвала — в промежутках между кулачковыми группами цилиндров (шаг 0,17 м), концы — у торцов (ОЦЕНКА)
-CAM_JOURNAL_X = [-0.55, -0.34, -0.17, 0.0, 0.17, 0.34, 0.55]
-RHO_CI, RHO_ST, RHO_RB = 7200.0, 7850.0, 1150.0
-# доля металла в объёме картера (полости и рубашки охлаждения), ОЦЕНКА: подобрана так, чтобы построенный ДВС
-# без навесного весил не больше 3400 кг (мануал, стр. 1687) при головках по 30 кг (стр. 1666)
-BLOCK_FILL = 0.773
-FIG = "A2010-001001"
-NBANK = 6
+V_DEG, PITCH, L_DECK, STAGGER, NBANK = G.V_DEG, G.PITCH, G.L_DECK, G.STAGGER, G.NBANK
 ALPHA = math.radians(V_DEG / 2.0)
-HEIGHT = L_DECK - L_BOT
+SA, CA = math.sin(ALPHA), math.cos(ALPHA)
+BANK_W = 0.231                       # ширина плоскости головки: наружная кромка над галереей распредвала (рис. A2010-001001, A2410-001001)
+BORE_R = 0.070                       # цилиндр Ø140 [М]
+LINER_R = 0.0775                     # наружный радиус гильзы = расточка блока Ø155 (ОЦЕНКА, см. hd785_engine_geom)
+LINER_FL_R, LINER_FL_H = 0.0835, 0.010   # бурт гильзы и его гнездо в плоскости блока (ОЦЕНКА)
+LINER_LEN = 0.275                    # длина гильзы: ход 165 + поршень (ОЦЕНКА)
+X_HALF = (5 * PITCH + STAGGER) / 2 + 0.135          # полудлина блока 0,6365
+MAIN_X = [(j - 3) * PITCH for j in range(7)]        # 7 коренных опор
+BULK_T = 0.042                       # толщина перегородки (ОЦЕНКА)
+R_SADDLE = 0.065                     # постель коренной шейки Ø130 (ОЦЕНКА)
+Y_BOT, Y_RAIL = -0.145, -0.115       # низ блока и верх фланца поддона
+Z_WALL, Z_RAIL = 0.265, 0.290        # полуширина картера и фланца
+CAM_L, CAM_OFF, CAM_R = 0.330, 0.120, 0.034         # ось распредвала: под наружной кромкой плоскости ряда (рис. A2410-001001), ОЦЕНКА ±15 мм
+Y_GAL, Y_BAND = 0.200, 0.168         # низ вертикальной стенки галереи распредвала и переход к стенке картера
+CAP_HW, CAP_H = 0.125, 0.145         # крышка коренной: полуширина и высота кармана
+RHO_CI, RHO_ST, RHO_RB = 7200.0, 7850.0, 1150.0
+BLOCK_FILL = 0.80                    # доля металла в отливке (рубашка охлаждения и каналы не моделируются), ОЦЕНКА
+RIB_HW, RIB_H = 0.015, 0.014         # наружные рёбра стенок: полуширина и вылет (ОЦЕНКА)
+VAL_HX, VAL_HZ, VAL_D = 0.100, 0.050, 0.040          # окна развала: полудлина, полуширина, глубина (ОЦЕНКА)
+HEAD_BOLT_R, HEAD_BOLT_OFF = 0.009, 0.060            # отверстия болтов головки (ОЦЕНКА)
+CAP7_X1 = X_HALF                     # крышка №7 (6215-99-4180) шире остальных: до заднего торца блока, на ней упорные полукольца
+CAP7_XB = (MAIN_X[6] - BULK_T / 2 + X_HALF) / 2     # болты крышки №7 — по её середине
+TH_RI, TH_RO, TH_T, TH_RP = 0.064, 0.085, 0.0035, 0.0745   # упорное полукольцо коленвала и радиус его штифтов (ОЦЕНКА)
+CAM_PLATE_B = 0.046                  # полушаг болтов упорной пластины распредвала (ОЦЕНКА)
+WIN_Y0, WIN_Y1 = 0.262, 0.318        # окна толкателей по высоте (ОЦЕНКА по рисунку)
+FIG = "A2010-001001"
 
 
-def _cyl_m(r, h, rho=RHO_ST):
-    return math.pi * r * r * h * rho
+def bank_x(i, sgn):
+    """x оси цилиндра i (0…5) ряда sgn."""
+    return (i - (NBANK - 1) / 2.0) * PITCH + sgn * STAGGER / 2
 
 
-def _tube_m(ro, ri, h, rho=RHO_ST):
-    return math.pi * (ro * ro - ri * ri) * h * rho
+def bank_pt(sgn, L, off=0.0, x=0.0):
+    """Точка в системе двигателя: вдоль оси ряда L от оси коленвала, off — наружу от оси ряда."""
+    return Vector((x, L * CA - off * SA, sgn * (L * SA + off * CA)))
 
 
-def _bank_box(coll, M):
-    """Ряд блока: брус с 6 расточками (булев вырез) в своей системе (ось цилиндров — Godot Y, начало — ось коленвала)."""
-    length = (NBANK - 1) * PITCH + 0.37      # торцы рядов = x ±0,61, как у картера и передней крышки (стык проверен)
-    bank = box(coll, "cylinder_block", (length, HEIGHT, BANK_W), (0.0, L_BOT + HEIGHT / 2, 0.0), M["steel"], bevel=0.01)
-    for i in range(NBANK):
-        x = (i - (NBANK - 1) / 2.0) * PITCH
-        bore = cyl(coll, "bore", BORE_R, HEIGHT, (x, L_BOT + 0.01 + HEIGHT / 2, 0.0), M["steel"], 'y', 32, 0.0)
-        cut(bank, bore)                                  # cut() сам удаляет инструмент; дно расточки 1 см — опора
-    return bank, length
+def bank_ax(sgn):
+    return Vector((0.0, CA, sgn * SA))
 
 
-SMALL_TAGS = {"camshaft_bushing", "plug_expansion", "plug", "o_ring", "pin_dowel", "metal_thrust_pin",
-              "seal_crevice", "o_ring_center", "o_ring_lower"}
+def bank_out(sgn):
+    return Vector((0.0, -SA, sgn * CA))
 
 
-def _snap_small(coll, block):
-    """Прикрепление мелких деталей: для каждой детали берётся ближайшая к блоку вершина; деталь сдвигается так,
-    чтобы эта вершина касалась поверхности блока (зазор 0,3 мм) по направлению от поверхности к вершине."""
-    from mathutils import Vector
-    from mathutils.bvhtree import BVHTree
-    block.data.calc_loop_triangles()
-    verts = [block.matrix_world @ v.co for v in block.data.vertices]
-    tris = [tuple(t.vertices) for t in block.data.loop_triangles]
-    tree = BVHTree.FromPolygons(verts, tris, all_triangles=True)
-    snapped = 0
-    for o in [x for x in coll.objects if x.type == 'MESH' and x.name.split('@')[0] in SMALL_TAGS]:
-        pts = [o.matrix_world @ v.co for v in o.data.vertices]
-        best = None
-        for p_ in pts:
-            loc, nrm, idx, d = tree.find_nearest(p_)
-            if loc is not None and d is not None and (best is None or d < best[0]):
-                best = (d, p_, loc, nrm)
-        if best is None or best[0] > 0.2:
-            continue
-        d, v, loc, nrm = best
-        n = v - loc
-        n = n.normalized() if n.length > 1e-6 else nrm.normalized()
-        target = loc + n * 0.0003
-        o.matrix_world = Matrix.Translation(target - v) @ o.matrix_world
-        snapped += 1
-    return snapped
+def cam_center(sgn, x=0.0):
+    return bank_pt(sgn, CAM_L, CAM_OFF, x)
 
 
-def _slot_list():
-    """Места мелких деталей на двух боковых гранях ряда: (x, y, z-знак); по 33 места на грань."""
+def _section():
+    """Контур сечения отливки (z, y), против часовой стрелки."""
+    d = (L_DECK * SA, L_DECK * CA)
+    inner = (d[0] - BANK_W / 2 * CA, d[1] + BANK_W / 2 * SA)
+    outer = (d[0] + BANK_W / 2 * CA, d[1] - BANK_W / 2 * SA)
+    band = (Z_WALL, Y_BAND)                         # стенка галереи распредвала вертикальна от кромки плоскости ряда до Y_GAL
+    right = [(0.0, Y_BOT), (Z_RAIL, Y_BOT), (Z_RAIL, Y_RAIL), (Z_WALL, Y_RAIL), band, (outer[0], Y_GAL), outer, inner, (inner[0] - 0.012, inner[1] - 0.012)]
+    left = [(-z, y) for z, y in right[1:]][::-1]
+    return right[1:] + left, band, outer, inner
+
+
+def _solid_cyl(bm, p0, a, r, L, seg=32):
+    a = Vector(a).normalized(); u, v = HF._perp(a); p0 = Vector(p0)
+    ra = [bm.verts.new(HF._bl(p0 + (u * math.cos(2 * math.pi * k / seg) + v * math.sin(2 * math.pi * k / seg)) * r)) for k in range(seg)]
+    rb = [bm.verts.new(HF._bl(p0 + a * L + (u * math.cos(2 * math.pi * k / seg) + v * math.sin(2 * math.pi * k / seg)) * r)) for k in range(seg)]
+    bm.faces.new(ra); bm.faces.new(rb[::-1])
+    for k in range(seg):
+        bm.faces.new((ra[k], rb[k], rb[(k + 1) % seg], ra[(k + 1) % seg]))
+
+
+def _boolean(o, bm, op="DIFFERENCE"):
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    me = bpy.data.meshes.new("cutter"); bm.to_mesh(me); bm.free()
+    t = bpy.data.objects.new("cutter", me); bpy.context.scene.collection.objects.link(t)
+    m = o.modifiers.new("b", "BOOLEAN"); m.operation = op; m.solver = "EXACT"; m.object = t
+    new = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    o.modifiers.remove(m); old = o.data; o.data = new; bpy.data.meshes.remove(old)
+    bpy.data.objects.remove(t, do_unlink=True); bpy.data.meshes.remove(me)
+
+
+def _vol(o):
+    bm = bmesh.new(); bm.from_mesh(o.data); v = abs(bm.calc_volume()); bm.free(); return v
+
+
+def _part(coll, M, tag, pn, bm, mat="steel", rho=RHO_ST, smooth=True):
+    o = HF._obj(coll, M, tag, bm, mat, rho, smooth)
+    return HW._mark(o, tag, pn, o["mass"])
+
+
+# места мелких деталей — общие для отверстий в отливке и для самих деталей
+def _deck_dowels():
     out = []
-    for zs in (1, -1):
-        for y in (0.30, 0.45, 0.60):
-            for k in range(11):
-                out.append(((k - 5) * 0.11, y, zs))
+    for sgn in (1, -1):
+        for i in range(NBANK):
+            x = bank_x(i, sgn)
+            for dx, off in ((-0.082, -0.084), (0.082, 0.084)):
+                out.append((bank_pt(sgn, L_DECK, off, x + dx), bank_ax(sgn)))
+    return out                                        # 24
+
+
+def cap_bolt_x(x):
+    return CAP7_XB if x == MAIN_X[6] else x
+
+
+def thrust_pins():
+    """Штифты 6210-21-1390 упорных полуколец (по 2 на полукольцо): (точка на поверхности, ось наружу, в крышке?).
+    Верхнее заднее — на заднем торце блока; два нижних — на переднем и заднем торцах крышки №7 (рис. A2310-001001)."""
+    X = Vector((1, 0, 0)); out = []
+    for ang in (-40, 40):
+        s_, c_ = TH_RP * math.sin(math.radians(ang)), TH_RP * math.cos(math.radians(ang))
+        out.append((Vector((X_HALF, c_, s_)), X, False))
+        out.append((Vector((X_HALF, -c_, s_)), X, True))
+        out.append((Vector((MAIN_X[6] - BULK_T / 2, -c_, s_)), -X, True))
     return out
 
 
-def build_block(coll, M):
-    ST, RB = M["steel"], M["rubber"]
-    HW._fig(FIG)
-    banks = []
+def cam_plate_bolts():
+    """Болты 01437-01220 упорных пластин распредвалов на переднем торце блока: точки на торце (по 2 на вал)."""
+    return [cam_center(sgn, -X_HALF) + Vector((0, dy, 0)) for sgn in (1, -1) for dy in (-CAM_PLATE_B, CAM_PLATE_B)]
+
+
+def head_bolt_holes():
+    """Резьбовые отверстия болтов головок на плоскости ряда: (точка, ось наружу). Сетка — ОЦЕНКА по точкам рис. A2010-001001."""
+    out = []
     for sgn in (1, -1):
-        bank, length = _bank_box(coll, M)
-        rot = Matrix.Rotation(sgn * ALPHA, 4, 'X')
-        bank.matrix_world = rot @ bank.matrix_world
-        banks.append(bank)
-        rot_parts = []
-        # гильзы (6 на ряд, всего 12): полые
-        for i in range(NBANK):
-            x = (i - (NBANK - 1) / 2.0) * PITCH
-            lh = HEIGHT - 0.01
-            lc = L_BOT + 0.01 + lh / 2
-            o = cyl(coll, "liner", LINER_OUT_R, lh, (x, lc, 0.0), ST, 'y', 32, 0.0)
-            inner = cyl(coll, "liner_bore", LINER_IN_R, lh + 0.02, (x, lc, 0.0), ST, 'y', 32, 0.0)
-            cut(o, inner)
-            HW._mark(o, "liner", "6211-22-2220", _tube_m(LINER_OUT_R, LINER_IN_R, lh))
-            rot_parts.append(o)
-        # форсунки охлаждения поршней (6 на ряд, всего 12) с болтами 01437-01025 и шайбами 01643-51032
-        for i in range(NBANK):
-            x = (i - (NBANK - 1) / 2.0) * PITCH
-            o = cyl(coll, "nozzle", 0.008, 0.06, (x, L_BOT + 0.01 + 0.03, 0.0), ST, 'y', 12, 0.0)
-            HW._mark(o, "nozzle", "6219-21-1950", _cyl_m(0.008, 0.06)); rot_parts.append(o)
-            o = cyl(coll, "nozzle_washer", 0.0105, 0.002, (x, L_BOT - 0.001, 0.0), ST, 'y', 16, 0.0)
-            HW._mark(o, "nozzle_washer", "01643-51032", _cyl_m(0.0105, 0.002)); rot_parts.append(o)
-            o = cyl(coll, "nozzle_bolt", 0.0085, 0.010, (x, L_BOT - 0.007, 0.0), ST, 'y', 6, 0.0)
-            HW._mark(o, "nozzle_bolt", "01437-01025", _cyl_m(0.0085, 0.010) * 0.83); rot_parts.append(o)
-        # мелкие детали на боковых гранях ряда: распределяются между рядами (нечётное — в ряд A)
-        slots = _slot_list()
-        share = {"A": sgn > 0}
-        items = [
-            ("camshaft_bushing", "6210-21-1491", 14, 0.034, 0.020, ST, RHO_ST),
-            ("plug_expansion", "6210-81-9210", 12, 0.012, 0.010, ST, RHO_ST),
-            ("plug", "6215-81-9510", 18, 0.010, 0.010, ST, RHO_ST),
-            ("o_ring", "6215-81-9710", 18, 0.0105, 0.002, RB, RHO_RB),
-            ("plug", "07046-44016", 2, 0.009, 0.010, ST, RHO_ST),
-            ("plug", "07046-42010", 1, 0.009, 0.010, ST, RHO_ST),
-            ("plug", "07046-42516", 2, 0.009, 0.010, ST, RHO_ST),
-            ("pin_dowel", "04020-00820", 24, 0.0045, 0.010, ST, RHO_ST),
-            ("pin_dowel", "04020-01434", 2, 0.0045, 0.010, ST, RHO_ST),
-            ("pin_dowel", "6127-21-1160", 2, 0.0045, 0.010, ST, RHO_ST),
-            ("metal_thrust_pin", "6210-21-1390", 6, 0.005, 0.012, ST, RHO_ST),
-            ("plug", "6215-81-9520", 3, 0.009, 0.010, ST, RHO_ST),
-            ("o_ring", "6215-81-9720", 3, 0.0105, 0.002, RB, RHO_RB),
-            ("plug", "6215-81-9540", 1, 0.009, 0.010, ST, RHO_ST),
-            ("o_ring", "6215-81-9740", 1, 0.0105, 0.002, RB, RHO_RB),
-            ("seal_crevice", "6210-21-2270", 12, 0.0075, 0.003, RB, RHO_RB),
-            ("o_ring_center", "6210-21-2240", 12, 0.0105, 0.003, RB, RHO_RB),
-            ("o_ring_lower", "6210-21-2230", 12, 0.0105, 0.003, RB, RHO_RB),
-        ]
-        si, cb = 0, 0
-        for tag, pn, n, r, L, mat, rho in items:
-            k = (n + 1) // 2 if share["A"] else n // 2       # в ряд A — ceil, в ряд B — floor
-            for _ in range(k):
-                if tag == "camshaft_bushing":
-                    # втулки распредвала: ось вдоль X, высота 0,40 м, снаружи грани ряда (касание), сторона sgn —
-                    # одинаково для обоих рядов (симметрия относительно оси картера); 7 мест на ряд, без торцов ряда
-                    x, y, zs = CAM_JOURNAL_X[cb], 0.40, sgn
-                    cb += 1
-                    # кольцо: наружный радиус r, отверстие CAM_JOURNAL_R (без булевой операции)
-                    o = HW._ring_prism(coll, M, tag, pn, HW._circle(r, 24), HW._circle(CAM_JOURNAL_R, 16),
-                                       x - L / 2, x + L / 2, cy=-zs * (BANK_W / 2 + r), cz=y, mat=mat)
-                    rot_parts.append(o)
-                    continue
-                x, y, zs = slots[si % len(slots)]
-                si += 1
-                if tag in ("seal_crevice", "o_ring_center", "o_ring_lower"):
-                    pos = (x, y, zs * (BANK_W / 2 + 0.002))
-                else:
-                    pos = (x, y, zs * (BANK_W / 2 + L / 2))
-                o = cyl(coll, tag, r, L, pos, mat, 'z', 10, 0.0)
-                HW._mark(o, tag, pn, _cyl_m(r, L, rho)); rot_parts.append(o)
-        # поворот деталей ряда на его угол
-        for o in rot_parts:
-            o.matrix_world = rot @ o.matrix_world
-        banks_parts = rot_parts
+        for i in range(NBANK + 1):
+            x = (i - NBANK / 2.0) * PITCH + sgn * STAGGER / 2
+            for off in (-HEAD_BOLT_OFF, HEAD_BOLT_OFF):
+                out.append((bank_pt(sgn, L_DECK, off, x), bank_ax(sgn)))
+    return out                                        # 28
 
-    # блок целиком (один объект на машину): оба ряда соединяются; масса — объём ряда за вычетом расточек × чугун
-    # картерная часть под рядами: соединяет ряды с крышками коренных подшипников (y −0,10 … 0,185 м от оси коленвала)
-    cc_len = 2 * (3 * PITCH + 0.10)
-    cc_h, cc_w = 0.285, 0.26
-    crankcase = box(coll, "cylinder_block", (cc_len, cc_h, cc_w), (0.0, -0.10 + cc_h / 2, 0.0), M["steel"], bevel=0.01)
-    banks.append(crankcase)
-    block = join(coll, "cylinder_block", banks)
-    vol = 2 * (length * HEIGHT * BANK_W - NBANK * math.pi * BORE_R * BORE_R * HEIGHT) + cc_len * cc_h * cc_w
-    HW._mark(block, "cylinder_block", "(без номера) Block, Cylinder", vol * RHO_CI * BLOCK_FILL)
-    _snap_small(coll, block)
-    _snap_small(coll, block)                       # второй проход: убирает остаточные зазоры в 1–2 мм
 
-    # крышки коренных подшипников (7) и болты (14), шайбы (14), штифты (2): в системе блока (под коленвалом)
-    main_x = [(j - 3) * PITCH for j in range(7)]
+def _nozzle_pt(sgn, i):
+    return Vector((bank_x(i, sgn), 0.20, 0.0))        # на своде картера, в полосе между расточками рядов
+
+
+def _small():
+    """(tag, номер, точка на поверхности, ось наружу, вид, радиус): вид plug — резьбовая пробка с шестигранником,
+    cup — чашечная заглушка, pin — штифт (наполовину в отверстии), flush — коническая пробка заподлицо."""
+    X = Vector((1, 0, 0)); out = []
+    for sgn in (1, -1):                               # поз. 15 + 16: пробки масляной магистрали на стенках (по 6) и торцах (по 3)
+        for j in range(6):
+            out.append(("plug", "6215-81-9510", Vector(((MAIN_X[j] + MAIN_X[j + 1]) / 2, 0.045, sgn * Z_WALL)), Vector((0, 0, sgn)), "plug", 0.0088))
+    for sx in (-1, 1):
+        for z in (-0.17, 0.0, 0.17):
+            out.append(("plug", "6215-81-9510", Vector((sx * X_HALF, 0.30 if z == 0.0 else 0.03, z)), X * sx, "plug", 0.0088))
+    for s in (1, -1):                                 # поз. 9: задние концы каналов распредвалов
+        out.append(("plug_expansion", "6210-81-9210", cam_center(s, X_HALF), X, "camcup", CAM_R - 0.0003))
+    for sx in (-1, 1):                                # поз. 14: торцы рубашки охлаждения (по 5)
+        for s in (1, -1):
+            out.append(("plug_expansion", "6210-81-9210", bank_pt(s, 0.40, -0.03, sx * X_HALF), X * sx, "cup", 0.0197))
+            out.append(("plug_expansion", "6210-81-9210", bank_pt(s, 0.40, 0.06, sx * X_HALF), X * sx, "cup", 0.0197))
+        out.append(("plug_expansion", "6210-81-9210", Vector((sx * X_HALF, 0.36, 0.0)), X * sx, "cup", 0.0197))
+    for s in (1, -1):                                 # поз. 10: пробки на переднем торце; поз. 12, 13: штифты торцов
+        out.append(("plug", "07046-44016", Vector((-X_HALF, 0.215, s * 0.20)), -X, "flush", 0.010))
+        out.append(("pin_dowel", "04020-01434", Vector((X_HALF, -0.06, s * 0.24)), X, "pin", 0.007))
+        out.append(("pin_dowel", "6127-21-1160", Vector((-X_HALF, -0.06, s * 0.24)), -X, "pin", 0.006))
+        out.append(("plug", "07046-42516", Vector((s * 0.30, 0.12, Z_WALL)), Vector((0, 0, 1)), "flush", 0.008))     # поз. 18: правая стенка
+    out.append(("plug", "07046-42010", Vector((0.06, 0.12, Z_WALL)), Vector((0, 0, 1)), "flush", 0.007))              # поз. 17
+    for k in range(3):                                # поз. 20 + 21: пробки с O-ring на правой стенке сзади (рис., вид Z)
+        out.append(("plug", "6215-81-9520", Vector((0.43 + 0.05 * k, -0.04, Z_WALL)), Vector((0, 0, 1)), "plug", 0.0105))
+    out.append(("plug", "6215-81-9540", Vector((0.475, 0.115, Z_WALL)), Vector((0, 0, 1)), "plug", 0.012))            # поз. 22 + 23
+    return out
+
+
+ORING_OF = {"6215-81-9510": "6215-81-9710", "6215-81-9520": "6215-81-9720", "6215-81-9540": "6215-81-9740"}
+
+
+def _casting(coll, M):
+    poly, band, outer, inner = _section()
+    bm = bmesh.new(); HF._prism_zy(bm, poly, -X_HALF, X_HALF)
+    blk = HF._obj(coll, M, "cylinder_block", bm, "steel", RHO_CI, False)
+    # 0) наружные вертикальные рёбра стенок картера напротив каждой коренной опоры (рис. A2010-001001; ширина и вылет — ОЦЕНКА)
+    bm = bmesh.new()
+    for x in MAIN_X:
+        for sz in (1, -1):
+            HF._box(bm, x - RIB_HW, x + RIB_HW, Y_RAIL - 0.005, band[1] + 0.020, min(sz * (Z_WALL - 0.01), sz * (Z_WALL + RIB_H)), max(sz * (Z_WALL - 0.01), sz * (Z_WALL + RIB_H)))
+    _boolean(blk, bm, "UNION")
+    # 1) полость картера: шесть отсеков между перегородками (верх — свод под рядами)
+    cav = [(-0.20, Y_BOT - 0.01), (0.20, Y_BOT - 0.01), (0.20, 0.02), (0.10, 0.20), (-0.10, 0.20), (-0.20, 0.02)]
+    bm = bmesh.new()
+    for j in range(6):
+        HF._prism_zy(bm, cav, MAIN_X[j] + BULK_T / 2, MAIN_X[j + 1] - BULK_T / 2)
+    _boolean(blk, bm)
+    # 2) расточки под гильзы с гнездом бурта (один объём на цилиндр), каналы распредвалов
+    bm = bmesh.new()
+    for sgn in (1, -1):
+        for i in range(NBANK):
+            x = bank_x(i, sgn); a = bank_ax(sgn)
+            # ниже гильзы — выборка в перегородках под юбку поршня в НМТ (R72 от 0,100; ОЦЕНКА по ходу поршня)
+            HF._rev(bm, bank_pt(sgn, 0.100, 0.0, x), a, [(0.0005, 0.0), (0.072, 0.0), (0.072, 0.070), (LINER_R, 0.070), (LINER_R, L_DECK - 0.100 - LINER_FL_H),
+                                                           (LINER_FL_R, L_DECK - 0.100 - LINER_FL_H), (LINER_FL_R, L_DECK - 0.100 + 0.004),
+                                                           (0.0005, L_DECK - 0.100 + 0.004)], 48)
+        _solid_cyl(bm, cam_center(sgn, -X_HALF - 0.01), (1, 0, 0), CAM_R, 2 * X_HALF + 0.02, 32)
+    _boolean(blk, bm)
+    # 3) карманы под крышки коренных в перегородках (снизу)
+    bm = bmesh.new()
+    for x in MAIN_X:
+        HF._box(bm, x - BULK_T / 2 - 0.001, (X_HALF + 0.01) if x == MAIN_X[6] else x + BULK_T / 2 + 0.001, Y_BOT - 0.01, 0.0, -CAP_HW, CAP_HW)
+    _boolean(blk, bm)
+    # 4) постель коленвала сквозь все перегородки и торцы; окна толкателей на скосах (по 3 на борт)
+    bm = bmesh.new()
+    _solid_cyl(bm, (-X_HALF - 0.01, 0.0, 0.0), (1, 0, 0), R_SADDLE, 2 * X_HALF + 0.02, 48)
+    for sgn in (1, -1):
+        for k in (-2, 0, 2):
+            xc = k * PITCH + sgn * STAGGER / 2
+            zc = cam_center(sgn).z                          # окно в стенке галереи открывается на распредвал (крышки рис. A2050)
+            HF._box(bm, xc - 0.12, xc + 0.12, WIN_Y0, WIN_Y1, min(sgn * (zc + 0.012), sgn * (outer[0] + 0.01)), max(sgn * (zc + 0.012), sgn * (outer[0] + 0.01)))
+    for k in (-1, 0, 1):                              # три прямоугольных окна развала (закрываются крышками рис. A2030, поз. блока — литьё)
+        HF._box(bm, 2 * k * PITCH - VAL_HX, 2 * k * PITCH + VAL_HX, inner[1] - 0.012 - VAL_D, inner[1] + 0.01, -VAL_HZ, VAL_HZ)
+    _boolean(blk, bm)
+    # 5) отверстия под штифты, пробки, заглушки, болты крышек коренных и болты форсунок
+    holes = [(p, -a, 0.004, 0.010) for p, a in _deck_dowels()]
+    holes += [(p, -a, 0.0041, 0.0062) for p, a, in_cap in thrust_pins() if not in_cap]
+    for tag, pn, p, a, kind, r in _small():
+        if kind != "camcup":
+            holes.append((p, -a, r + (0.0002 if kind in ("plug", "flush") else 0.0001), 0.012 if kind != "pin" else 0.010))
+    for x in MAIN_X:
+        holes += [(Vector((cap_bolt_x(x), 0.0, sz * 0.100)), Vector((0, 1, 0)), 0.0125, 0.045) for sz in (1, -1)]
+    holes += [(p, -a, HEAD_BOLT_R, 0.045) for p, a in head_bolt_holes()]
+    holes += [(p, Vector((1, 0, 0)), 0.0061, 0.016) for p in cam_plate_bolts()]
+    holes += [(Vector((MAIN_X[3], 0.0, sz * 0.118)), Vector((0, 1, 0)), 0.004, 0.0105) for sz in (1, -1)]
+    for sgn in (1, -1):
+        holes += [(_nozzle_pt(sgn, i) + Vector((0.009, 0, 0)), Vector((0, 1, 0)), 0.0052, 0.012) for i in range(NBANK)]
+    bm = bmesh.new()
+    for p, a, r, L in holes:
+        _solid_cyl(bm, p - a * 0.002, a, r, L + 0.002, 16)
+    _boolean(blk, bm)
+    for pl in blk.data.polygons:
+        pl.use_smooth = False
+    HW._mark(blk, "cylinder_block", "(без номера) Block, Cylinder", _vol(blk) * RHO_CI * BLOCK_FILL)
+    return blk
+
+
+def build_block(coll, M):
+    HW._fig(FIG)
+    blk = _casting(coll, M)
+    # гильзы 6211-22-2220 (поз. 27): бурт сверху, три канавки нижнего пояса; кольца в канавках: 6210-21-2270 (28), -2240 (29), -2230 (30)
+    GR = (0.205, 0.219, 0.233)                         # канавки от верха гильзы (ОЦЕНКА)
+    for sgn in (1, -1):
+        a = bank_ax(sgn)
+        for i in range(NBANK):
+            x = bank_x(i, sgn); top = bank_pt(sgn, L_DECK + 0.0005, 0.0, x); ro = LINER_R - 0.0003
+            prof = [(BORE_R, 0.0), (LINER_FL_R - 0.0003, 0.0), (LINER_FL_R - 0.0003, LINER_FL_H + 0.0003), (ro, LINER_FL_H + 0.0003)]
+            for g in GR:
+                prof += [(ro, g - 0.002), (ro - 0.0034, g - 0.002), (ro - 0.0034, g + 0.002), (ro, g + 0.002)]
+            prof += [(ro, LINER_LEN), (BORE_R, LINER_LEN)]
+            bm = bmesh.new(); HF._rev(bm, top, -a, prof, 48); _part(coll, M, "liner", "6211-22-2220", bm)
+            for g, (tag, pn) in zip(GR, (("seal_crevice", "6210-21-2270"), ("o_ring_center", "6210-21-2240"), ("o_ring_lower", "6210-21-2230"))):
+                bm = bmesh.new(); HF._oring(bm, top - a * g, a, 2 * (ro - 0.0033), 0.0016); _part(coll, M, tag, pn, bm, "rubber", RHO_RB)
+            # форсунка охлаждения поршня 6219-21-1950 (24), болт 01437-01025 (25), шайба 01643-51032 (26): на своде картера
+            c = _nozzle_pt(sgn, i)
+            # корпус вытянут вдоль оси двигателя и не выходит за |z| 10 мм: юбка поршня в НМТ проходит рядом (проверка пересечений)
+            bm = bmesh.new(); HF._box(bm, c.x - 0.016, c.x + 0.020, c.y - 0.010, c.y - 0.0002, -0.010, 0.010)
+            HF._tube(bm, Vector((c.x - 0.009, c.y - 0.010, sgn * 0.005)) - a * 0.004, a, 0.0015, 0.0035, 0.004 + 0.008, 12)
+            _part(coll, M, "nozzle", "6219-21-1950", bm)
+            HF._drill(bpy.data.objects[coll.objects[-1].name], [(Vector((c.x + 0.009, c.y - 0.010, 0.0)), Vector((0, 1, 0)), 0.0052, 0.0098)])
+            pb = Vector((c.x + 0.009, c.y - 0.010, 0.0))
+            bm = bmesh.new(); HF._washer(bm, pb, (0, -1, 0), 0.010, 0.002); _part(coll, M, "nozzle_washer", "01643-51032", bm)
+            bm = bmesh.new(); HF._bolt(bm, pb + Vector((0, -0.002, 0)), (0, -1, 0), 0.010, 0.002 + 0.012 + 0.010); _part(coll, M, "nozzle_bolt", "01437-01025", bm)
+    # крышки коренных (поз. 2, 3, 4), болты 6215-21-1710 (6), шайбы 01643-32460 (7): в карманах перегородок
     cap_pn = ["6215-99-4160", "6215-99-4160", "6215-99-4160", "6215-99-4170", "6215-99-4160", "6215-99-4160", "6215-99-4180"]
-    for j, x in enumerate(main_x):
-        o = box(coll, "main_cap", (0.10, 0.08, 0.22), (x, -0.14, 0.0), ST, bevel=0.005)
-        HW._mark(o, "main_cap", cap_pn[j], 0.10 * 0.08 * 0.22 * RHO_ST)
-        for z in (-0.11, 0.11):
-            # шайба касается низа крышки (−0,18 м), болт свисает от шайбы вниз
-            o = cyl(coll, "main_washer", 0.0128, 0.003, (x, -0.1815, z), ST, 'y', 16, 0.0)
-            HW._mark(o, "main_washer", "01643-32460", _cyl_m(0.0128, 0.003))
-            o = cyl(coll, "main_bolt", 0.0105, 0.04, (x, -0.203, z), ST, 'y', 6, 0.0)
-            HW._mark(o, "main_bolt", "6215-21-1710", _cyl_m(0.0105, 0.04) * 0.83)
-    for x, z in ((main_x[0], 0.115), (main_x[0], -0.115)):
-        o = cyl(coll, "cap_dowel", 0.0045, 0.010, (x, -0.13, z), ST, 'z', 10, 0.0)
-        HW._mark(o, "cap_dowel", "04020-00820", _cyl_m(0.0045, 0.010))
+    arc = [(R_SADDLE * math.cos(math.pi * k / 24), min(-0.0004, -R_SADDLE * math.sin(math.pi * k / 24))) for k in range(25)]
+    g = 0.0004
+    for j, x in enumerate(MAIN_X):
+        half = [(0.0, -R_SADDLE)] + [q for q in arc if q[0] > 1e-9][::-1] + [(CAP_HW - g, -g), (CAP_HW - g, -0.075), (0.074, -0.075), (0.060, Y_BOT + 0.004), (0.0, Y_BOT + 0.004)]
+        x0c, x1c = x - BULK_T / 2 + g, (CAP7_X1 if j == 6 else x + BULK_T / 2 - g)
+        bm = bmesh.new(); HF._prism_zy(bm, HF._ccw(half), x0c, x1c)
+        cap = _part(coll, M, "main_cap", cap_pn[j], bm, smooth=False)
+        bm = bmesh.new(); HF._prism_zy(bm, HF._ccw([(-z, y) for z, y in half]), x0c, x1c)
+        _boolean(cap, bm, "UNION")
+        xb = cap_bolt_x(x)
+        HF._drill(cap, [(Vector((xb, -0.075, sz * 0.100)), Vector((0, 1, 0)), 0.0125, 0.080) for sz in (1, -1)])
+        if j == 6:
+            HF._drill(cap, [(p, -a, 0.0041, 0.0062) for p, a, in_cap in thrust_pins() if in_cap])
+        if j == 3:
+            HF._drill(cap, [(Vector((x, -0.0105, sz * 0.118)), Vector((0, 1, 0)), 0.004, 0.012) for sz in (1, -1)])
+        cap["mass"] = float(_vol(cap) * RHO_ST)
+        for sz in (1, -1):
+            bm = bmesh.new(); HF._washer(bm, (xb, -0.075, sz * 0.100), (0, -1, 0), 0.024, 0.004); _part(coll, M, "main_washer", "01643-32460", bm)
+            bm = bmesh.new(); HF._bolt(bm, (xb, -0.079, sz * 0.100), (0, -1, 0), 0.024, 0.004 + 0.075 + 0.040); _part(coll, M, "main_bolt", "6215-21-1710", bm)
+    for sz in (1, -1):                                  # поз. 5: штифты крышки №4 (между крышкой и блоком)
+        bm = bmesh.new(); HF._cyl(bm, (MAIN_X[3], -0.0098, sz * 0.118), (0, 1, 0), 0.0039, 0.0196, 12); _part(coll, M, "cap_dowel", "04020-00820", bm)
+    # втулки распредвалов 6210-21-1491 ×14: по 7 на ряд, в канале на каждой перегородке
+    for sgn in (1, -1):
+        for x in MAIN_X:
+            bm = bmesh.new(); HF._tube(bm, cam_center(sgn, x - 0.020), (1, 0, 0), CAM_R - 0.004, CAM_R - 0.0002, 0.040, 32)
+            _part(coll, M, "camshaft_bushing", "6210-21-1491", bm)
+    for p, a, in_cap in thrust_pins():                  # поз. 19: 6 мм в блоке/крышке, 3 мм в полукольце
+        bm = bmesh.new(); HF._cyl(bm, p - a * 0.006, a, 0.004, 0.006 + TH_T - 0.0005, 12); _part(coll, M, "metal_thrust_pin", "6210-21-1390", bm)
+    for p, a in _deck_dowels():                         # поз. 11: штифты головок, наполовину в плоскости блока
+        bm = bmesh.new(); HF._cyl(bm, p - a * 0.0098, a, 0.0039, 0.020, 12); _part(coll, M, "pin_dowel", "04020-00820", bm)
+    for tag, pn, p, a, kind, r in _small():
+        bm = bmesh.new()
+        if kind == "plug":
+            HF._cyl(bm, p - a * 0.0118, a, r, 0.0118, 16)
+            HF._rev(bm, p + a * 0.0032, a, [(HF.TINY, 0), (r * 1.55, 0), (r * 1.55, 0.008), (HF.TINY, 0.008)], 6)
+            HF._rev(bm, p, a, [(HF.TINY, 0), (r * 0.9, 0), (r * 0.9, 0.0032), (HF.TINY, 0.0032)], 12)
+        elif kind == "flush":
+            HF._cyl(bm, p - a * 0.0118, a, r, 0.0118, 16)
+        elif kind == "pin":
+            HF._cyl(bm, p - a * 0.0098, a, r, 0.020, 12)
+        else:
+            HF._rev(bm, p - a * 0.010, a, [(HF.TINY, 0.0), (r, 0.0), (r, 0.009), (r - 0.002, 0.009), (r - 0.002, 0.002), (HF.TINY, 0.002)], 24)
+        _part(coll, M, tag, pn, bm)
+        if pn in ORING_OF:
+            bm = bmesh.new(); HF._oring(bm, p + a * 0.0016, a, 2 * r * 0.9 + 0.0006, 0.0015); _part(coll, M, "o_ring", ORING_OF[pn], bm, "rubber", RHO_RB)
     return coll

@@ -1,95 +1,114 @@
 """Распределительные валы двигателя SAA12V140E-3 — каталог A2410-001001 «Camshaft» (рисунок 63).
 
-Состав по каталогу (сверка check_node.py, 12 объектов): вал правый (без номера, поз. 1), шестерня 6215-41-1130 (поз. 2,
-правая), шпонка 04010-00725 (поз. 3), упорная пластина 6210-41-1131 (поз. 4); вал левый (без номера, поз. 5), шестерня
-6210-41-1120 (поз. 6), шпонка 04010-00725 (поз. 7), упорная пластина 6210-41-1131 (поз. 8); болты 01437-01220 ×4 (поз. 9).
-Заголовки сборок 6215-41-1100 и 6215-41-1200 — не детали.
+Состав по каталогу: вал правый (поз. 1, без номера, сборка 6215-41-1100), шестерня 6215-41-1130 (2), шпонка 04010-00725 (3),
+упорная пластина 6210-41-1131 (4); вал левый (5, сборка 6215-41-1200), шестерня 6210-41-1120 (6), шпонка (7), пластина (8);
+болты 01437-01220 ×4 (9) — по два на пластину.
 
-Расположение — по рисунку 63: каждый ряд — свой распределительный вал, ось параллельна оси коленвала, вал над клапанами
-головок (высота оси 0,26 м над палубой блока, в системе ряда); на каждый цилиндр — 4 кулачка (впускные и выпускные
-клапаны). Шестерня привода — на переднем конце вала у передней крышки; упорная пластина с болтами — у шестерни.
+По рисунку 63 валы стоят В БЛОКЕ (по одному на ряд, с наружной стороны ряда) и вставляются спереди: ось — в канале блока
+(hd785_block.cam_center), 7 опорных шеек во втулках 6210-21-1491, между шейками — по два кулачка на цилиндр (впуск и выпуск;
+толкателей 6210-41-2320 — 24, рис. A2411-001001). Передняя шейка широкая; за ней шейка под овальную упорную пластину
+(прикручена двумя болтами к переднему торцу блока), затем посадка шестерни со шпонкой. Шестерня — с четырьмя окнами
+(через них доступ к болтам пластины) и ступицей, которая держит вал от осевого смещения о пластину.
 
-ОЦЕНКА: диаметр вала 0,05 м, кулачки — выступ 0,015 м (радиус основания 0,02 м), шестерня 60 зубьев (модуль 0,004 м),
-толщина пластины 0,008 м, болты M10. Опорные втулки и отверстия в головках не моделируются: вал проходит через стенки
-крышек головок — пересечение с головками отмечено в отчёте. Массы — объём × плотность стали.
+ОЦЕНКА: шейка Ø59,6 (втулка Ø60), вершина кулачка не выше шейки (вал проходит сквозь втулки при установке), подъём 8,5 мм,
+углы кулачков — половина угла колена ± 55°; шестерня z = 36, m = 4 (на рисунке Ø ≈ 2,4 Ø шейки); болты М12 × 20 по номеру.
 """
 import math
 import os
 import sys
 
+import bmesh
+import bpy
+from mathutils import Vector
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mlib import *  # noqa: F401,F403,E402
+import hd785_frame as HF  # noqa: E402
 import hd785_wheel as HW  # noqa: E402
 import hd785_block as HB  # noqa: E402
-from mathutils import Matrix  # noqa: E402
+import hd785_crank as HCR  # noqa: E402
 
 FIG = "A2410-001001"
-STEEL_RHO = 7850.0
-Y_CAM = 0.40                     # ось распредвала в системе ряда: высота втулок блока (hd785_block.py, 0,40 м)
-Z_CAM = HB.BANK_W / 2 + 0.034    # ось снаружи грани ряда: радиус втулки 0,034 м (hd785_block.py)
-R_SHAFT = 0.025
-R_LOBE_BASE, LOBE_H = 0.020, 0.015
-X_FRONT = -0.809                  # шестерня привода — перед передней гранью корпуса шестерён (x −0,779), ОЦЕНКА
-X_PLATE0 = -0.643                # упорная пластина — у передней грани крышки (x −0,635), ОЦЕНКА
-X0, X1 = X_FRONT, 0.56                  # вал: от шестерни до задней шейки (x 0,55) + 10 мм, ОЦЕНКА
-GEAR_N, GEAR_M = 60, 0.004
+RHO = 7850.0
+R_J = HB.CAM_R - 0.004 - 0.0002          # шейка во втулке (втулка: внутр. радиус CAM_R − 4 мм)
+R_CORE, R_BASE, LIFT, LOBE_W = 0.018, 0.021, 0.0085, 0.020
+XF = -HB.X_HALF                          # передний торец блока
+PLATE_T = 0.006
+R_NECK, R_SEAT = 0.0238, 0.020
+X_SEAT0 = -0.688
+X_G0, X_G1 = -0.683, -0.653              # венец шестерни
+X_HUB1 = XF - PLATE_T - 0.0004           # торец ступицы у пластины
+X_END = HB.X_HALF - 0.012                # задний торец вала (перед заглушкой канала)
+GEAR_N, GEAR_M = 36, 0.004
+KEY_W, KEY_L, KEY_H = 0.007, 0.022, 0.008
+X = Vector((1, 0, 0))
 
 
-def _cylm(r, h):
-    return math.pi * r * r * h * STEEL_RHO
+def _lobe_poly(cy, cz, ang):
+    """Профиль кулачка (z, y) вокруг оси (cy, cz): базовая окружность + вершина под углом ang (от +y к +z)."""
+    pts = []
+    for k in range(48):
+        t = 2 * math.pi * k / 48
+        d = (t - ang + math.pi) % (2 * math.pi) - math.pi
+        r = R_BASE + LIFT * math.exp(-(d / 0.50) ** 2)
+        pts.append((cz + r * math.sin(t), cy + r * math.cos(t)))
+    return pts
 
 
-def _shaft_cam(coll, M, sgn, rh):
-    """Один распредвал (ряд sgn): вал, кулачки по 4 на цилиндр, шестерня, шпонка, упорная пластина, два болта."""
-    ST = M["steel"]
-    HW._fig(FIG)
-    parts = [cyl(coll, "camshaft", R_SHAFT, X1 - X0, ((X0 + X1) / 2, Y_CAM, 0.0), ST, 'x', 24, 0.0)]
+def _one(coll, M, sgn, rh):
+    c = HB.cam_center(sgn); cy, cz = c.y, c.z
+    P = lambda x: Vector((x, cy, cz))
+    # --- вал: шейки и ступени — тело вращения, кулачки — призмы (объединение)
+    prof = [(HF.TINY, X_SEAT0), (R_SEAT - 0.001, X_SEAT0), (R_SEAT, X_SEAT0 + 0.001), (R_SEAT, XF - PLATE_T - 0.0003), (R_NECK, XF - PLATE_T - 0.0003),
+            (R_NECK, XF + 0.0005), (R_J, XF + 0.0005), (R_J, HB.MAIN_X[0] + 0.020)]
+    for j in range(1, 7):
+        x = HB.MAIN_X[j]
+        prof += [(R_CORE, HB.MAIN_X[j - 1] + 0.020), (R_CORE, x - 0.020), (R_J, x - 0.020), (R_J, x + 0.020)]
+    prof += [(R_CORE, HB.MAIN_X[6] + 0.020), (R_CORE, X_END), (HF.TINY, X_END)]
+    bm = bmesh.new(); HF._rev(bm, (0, cy, cz), X, prof, 48)
+    cam = HF._obj(coll, M, "camshaft", bm, "steel", RHO, True)
+    bm = bmesh.new()
     for i in range(HB.NBANK):
-        xc = (i - (HB.NBANK - 1) / 2.0) * HB.PITCH
-        for k, (dx, ang) in enumerate(((-0.030, 0.0), (-0.010, math.pi), (0.010, 0.0), (0.030, math.pi))):
-            # кулачок: эллипсоидный выступ, ориентированный по углу (впуск/выпуск — ОЦЕНКА)
-            yy = Y_CAM + (R_LOBE_BASE + LOBE_H / 2) * (1.0 if ang == 0.0 else -1.0)
-            parts.append(cyl(coll, "camshaft_lobe", R_LOBE_BASE + 0.005, 0.012, (xc + dx, yy, 0.0), ST, 'x', 16, 0.0))
-    cam = join(coll, "camshaft", parts)
-    made = [cam]
-    if rh:
-        HW._mark(cam, "(без номера) Camshaft,R.H.", "(без номера) Camshaft,R.H.", _cylm(R_SHAFT, X1 - X0) * 1.4)
-    else:
-        HW._mark(cam, "(без номера) Camshaft,L.H", "(без номера) Camshaft,L.H", _cylm(R_SHAFT, X1 - X0) * 1.4)
-    # шестерня привода: 60 зубьев (профиль колёс редуктора), на переднем конце вала
-    rp = GEAR_N * GEAR_M / 2
-    outer = HW._gear_profile(GEAR_N, rp, GEAR_M, internal=False)
-    gpn = "6215-41-1130" if rh else "6210-41-1120"
-    gear = HW._ring_prism(coll, M, "cam_gear", gpn, outer, HW._circle(R_SHAFT + 0.006, 32),
-                          X_FRONT, X_FRONT + 0.030, cy=0.0, cz=Y_CAM, mat=ST)
-    made.append(gear)
-    # шпонка Вудраффа в пазу вала у шестерни
-    # ключ лежит в зазоре между валом (r 0,025) и ступицей шестерни (r 0,031): касается обоих
-    key = box(coll, "cam_key", (0.012, 0.006, 0.006), (X_FRONT + 0.015, Y_CAM + R_SHAFT + 0.003, 0.0), ST, bevel=0.0005)
-    HW._mark(key, "cam_key", "04010-00725", 0.012 * 0.006 * 0.006 * STEEL_RHO)
-    made.append(key)
-    # упорная пластина у шестерни (перед головкой), с отверстием под вал
-    # пластина — кольцо 8 мм, прилегает к передней грани крышки (x −0,643…−0,635), отверстие 0,0255 под вал
-    plate = HW._ring_prism(coll, M, "cam_thrust_plate", "6210-41-1131", HW._circle(0.035, 24), HW._circle(R_SHAFT + 0.0005, 16),
-                           X_PLATE0, X_PLATE0 + 0.008, cy=0.0, cz=Y_CAM, mat=ST)
-    made.append(plate)
-    # два болта пластины (головки снаружи пластины, у передней стороны)
-    for dy in (-0.0345, 0.0345):
-        b = cyl(coll, "cam_bolt", 0.0085, 0.008, (X_PLATE0 - 0.004, Y_CAM + dy, 0.0), ST, 'x', 6, 0.0)
-        HW._mark(b, "cam_bolt", "01437-01220", _cylm(0.005, 0.022) * 0.83)
-        made.append(b)
-    # смещение оси на грань ряда (в системе ряда, до поворота): симметрично для обоих рядов
-    shift = Matrix.Translation(B(0.0, 0.0, sgn * Z_CAM))
-    for o in made:
-        o.matrix_world = shift @ o.matrix_world
-    # поворот ряда (как у поршней и головок): каждый объект этого распредвала — в системе своего ряда
-    rot = Matrix.Rotation(sgn * HB.ALPHA, 4, 'X')
-    for o in made:
-        o.matrix_world = rot @ o.matrix_world
-    return made
+        base = (HCR.PIN_ANG[i] - sgn * HB.ALPHA) / 2
+        for dx, da in ((-0.022, math.radians(55)), (0.022, -math.radians(55))):
+            x = HB.bank_x(i, sgn) + dx
+            HF._prism_zy(bm, HF._ccw(_lobe_poly(cy, cz, base + da)), x - LOBE_W / 2, x + LOBE_W / 2)
+    HB._boolean(cam, bm, "UNION")
+    kx0, kx1 = (X_G0 + X_G1 - KEY_L) / 2, (X_G0 + X_G1 + KEY_L) / 2
+    ky0 = cy + R_SEAT - (KEY_H - 0.003)
+    bm = bmesh.new(); HF._box(bm, kx0 - 0.0001, kx1 + 0.0001, ky0 - 0.0001, cy + R_SEAT + 0.01, cz - KEY_W / 2 - 0.0001, cz + KEY_W / 2 + 0.0001); HB._boolean(cam, bm)
+    nm = "(без номера) Camshaft,R.H." if rh else "(без номера) Camshaft,L.H"
+    HW._mark(cam, "camshaft", nm, HB._vol(cam) * RHO)
+    # --- шестерня с окнами и ступицей, паз под шпонку
+    gear = HW._ring_prism(coll, M, "cam_gear", "6215-41-1130" if rh else "6210-41-1120", HW._gear_profile(GEAR_N, GEAR_N * GEAR_M / 2, GEAR_M),
+                          HW._circle(R_SEAT + 0.0004, 48), X_G0, X_G1, cy=-cz, cz=cy, mat=M["steel"])
+    bm = bmesh.new(); HF._tube(bm, P(X_G1 - 0.003), X, R_SEAT + 0.0004, 0.0287, X_HUB1 - X_G1 + 0.003, 40); HB._boolean(gear, bm, "UNION")
+    HF._drill(gear, [(P(X_G0) + Vector((0, 0.044 * math.cos(a), 0.044 * math.sin(a))), X, 0.0125, X_G1 - X_G0)
+                     for a in (math.radians(41 + 90 * k) for k in range(4))])
+    bm = bmesh.new(); HF._box(bm, X_G0 - 0.01, X_HUB1 + 0.01, cy + R_SEAT - 0.002, cy + R_SEAT + 0.0032, cz - KEY_W / 2 - 0.0001, cz + KEY_W / 2 + 0.0001); HB._boolean(gear, bm)
+    gear["mass"] = float(HB._vol(gear) * RHO)
+    bm = bmesh.new(); HF._box(bm, kx0, kx1, ky0, ky0 + KEY_H, cz - KEY_W / 2, cz + KEY_W / 2); HB._part(coll, M, "cam_key", "04010-00725", bm, smooth=False)
+    # --- упорная пластина (овал с тремя отверстиями) и два болта в передний торец блока
+    b = HB.CAM_PLATE_B
+    out = []
+    for k in range(48):
+        t = 2 * math.pi * k / 48
+        yy, zz = 0.036 * math.cos(t), 0.036 * math.sin(t)
+        r_ear = 0.014
+        for s in (1, -1):                                   # ушки болтов сверху и снизу
+            ey, ez = s * b + r_ear * math.cos(t), r_ear * math.sin(t)
+            if s * math.cos(t) > 0 and abs(ey) > abs(yy):
+                yy, zz = ey, ez
+        out.append((cz + zz, cy + yy))
+    hole = lambda y0, r: [(cz + r * math.sin(-2 * math.pi * k / 24), y0 + r * math.cos(2 * math.pi * k / 24)) for k in range(24)]
+    bm = bmesh.new(); HF._prism_zy(bm, HF._ccw(out), XF - PLATE_T, XF - 0.0001, holes=[hole(cy, R_NECK + 0.0007), hole(cy + b, 0.0065), hole(cy - b, 0.0065)])
+    HB._part(coll, M, "cam_thrust_plate", "6210-41-1131", bm, smooth=False)
+    for s in (1, -1):
+        bm = bmesh.new(); HF._bolt(bm, Vector((XF - PLATE_T, cy + s * b, cz)), -X, 0.012, PLATE_T + 0.014)
+        HB._part(coll, M, "cam_bolt", "01437-01220", bm)
 
 
 def build_camshaft(coll, M):
-    _shaft_cam(coll, M, +1, True)
-    _shaft_cam(coll, M, -1, False)
+    HW._fig(FIG)
+    _one(coll, M, +1, True)
+    _one(coll, M, -1, False)
     return coll

@@ -82,11 +82,14 @@ def build_mount_plates(coll, M):
             Cj = Vector(J[key])
             W = Vector((AJ.z, 0.0, -AJ.x))                      # вдоль щеки (поперёк оси пальца), в плане
             Hh = rail_bot(Cj.z) - Cj.y                          # до нижней полки лонжерона на этой станции
-            prof = [(0.075 * math.cos(math.radians(a)), 0.075 * math.sin(math.radians(a))) for a in range(200, 341, 10)] + [(0.11, Hh), (-0.11, Hh)]
+            # верх щеки — по наклонной нижней полке лонжерона на каждом конце (у опоры C щека стоит наискось: раньше один конец врезался на 7 мм)
+            arc = [(0.075 * math.cos(math.radians(a)), 0.075 * math.sin(math.radians(a))) for a in range(200, 341, 10)]
+            top = lambda u, off: rail_bot(Cj.z + u * W.z + off * AJ.z) - Cj.y - (0.0002 if abs(AJ.x) > 1e-6 else 0.0)
             for sg in (1, -1):
                 # щека по рис. J3630-009002 (вид B, C): ухо со скруглённым низом вокруг пальца, расширяется к лонжерону
                 bm = bmesh.new(); L2 = []
                 for off in (sg * 0.081 - 0.015, sg * 0.081 + 0.015):
+                    prof = arc + [(0.11, top(0.11, off)), (-0.11, top(-0.11, off))]
                     L2.append([bm.verts.new(B(*(Cj + W * u + Y * v + AJ * off))) for u, v in prof])
                 bm.faces.new(L2[0]); bm.faces.new(L2[1][::-1]); n = len(prof)
                 for i in range(n):
