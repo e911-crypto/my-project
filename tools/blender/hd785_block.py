@@ -94,7 +94,23 @@ def _weld(o, d=3e-6):
     if ws: bmesh.ops.delete(bm, geom=ws, context='EDGES')
     bd = [e for e in bm.edges if e.is_boundary]
     if bd:
-        bmesh.ops.holes_fill(bm, edges=bd, sides=12); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bmesh.ops.holes_fill(bm, edges=bd, sides=12)
+    # многоугольники «с прорезью» вокруг отверстий: стандартная триангуляция Blender иногда затягивает отверстие,
+    # поэтому грани с числом вершин > 4 разбиваются здесь корректной тесселяцией
+    from mathutils.geometry import tessellate_polygon
+    for f in [f for f in bm.faces if len(f.verts) > 4]:
+        vs = f.verts[:]; n = f.normal.copy(); sm = f.smooth; mi = f.material_index
+        tris = tessellate_polygon([[v.co for v in vs]])
+        bmesh.ops.delete(bm, geom=[f], context='FACES_ONLY')
+        for a, b, c in tris:
+            if len({a, b, c}) < 3: continue
+            try:
+                t = bm.faces.new((vs[a], vs[b], vs[c]))
+            except ValueError:
+                continue
+            if t.normal.dot(n) < 0: t.normal_flip()
+            t.smooth = sm; t.material_index = mi
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     bm.to_mesh(o.data); bm.free(); o.data.update()
 
 
