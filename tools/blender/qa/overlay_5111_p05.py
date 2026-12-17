@@ -6,13 +6,16 @@ import os
 # ---- 1. камера
 import cv2, numpy as np, sys, json
 img=np.array([(667,1017),(689,1124),(983,1013),(978,1122),(1277,1012),(1260,1124),(771,1125),(902,1125),(1331,1122),(1460,1122)],np.float64)
+sys.path.insert(0, "/home/user/my-project/tools/blender")
+import hd785_exhaust_cast as C
+# точки модели берутся из модуля отливки (не числами): торцы стоек +y, цековки болтов на тыльной плоскости фланца
 obj=[]
-for uc in (-54,50,141):
-    obj += [(uc,52,74.5),(uc,52,27.5)]
-obj += [(-22.1,40.75,20),(22.1,40.75,20),(190-22.1,40.75,20),(190+22.1,40.75,20)]
+for uc in C.POST_U:
+    obj += [(uc,C.POST_D[1][1]/2,C.POST_D[1][0]),(uc,C.POST_D[0][1]/2,C.POST_D[0][0])]
+obj += [(-C.BX,C.BY,C.D_FB),(C.BX,C.BY,C.D_FB),(C.PITCH-C.BX,C.BY,C.D_FB),(C.PITCH+C.BX,C.BY,C.D_FB)]
 obj=np.array(obj,np.float64)
 best=None
-for f in np.concatenate([np.arange(600,2000,50),np.arange(2000,40001,500)]):
+for f in np.arange(600,20001,50):
     K=np.array([[f,0,1000],[0,f,1000],[0,0,1]],np.float64)
     for mir in (1,-1):
         o=obj*np.array([mir,1,1])
@@ -49,7 +52,7 @@ iou=(mm&pm).sum()/(mm|pm).sum(); print("IoU %.3f"%iou)
 # локальные отклонения: расстояние от контура модели до контура фото (мм по масштабу в точке)
 ce_m=cv2.Canny(mm*255,50,150)>0; ce_p=cv2.Canny(pm*255,50,150)>0
 dt_p=cv2.distanceTransform((~ce_p).astype(np.uint8),cv2.DIST_L2,5)
-mmpx=1/2.7
+mmpx=float(tv[2])/f   # мм на пиксель на глубине центра детали
 dev=dt_p[ce_m]*mmpx
 print("контур модели -> контур фото: медиана %.1f мм, 90%% %.1f мм, макс %.1f мм"%(np.median(dev),np.percentile(dev,90),dev.max()))
 # зоны с отклонением > 2 мм
@@ -59,5 +62,5 @@ for k in np.argsort(-st[1:,4])[:8]+1:
     m_=(lab==k)&ce_m; print("  зона x %d..%d y %d..%d: макс %.1f мм"%(st[k,0],st[k,0]+st[k,2],st[k,1],st[k,1]+st[k,3],(dt_p[m_]*mmpx).max()))
 ov=im.copy(); ov[cv2.dilate(ce_m.astype(np.uint8),np.ones((3,3),np.uint8))>0]=(0,0,255); ov[ce_p]=(255,140,0)
 x0,y0,w,h=cv2.boundingRect(pm); crop=ov[y0-60:y0+h+60,x0-60:x0+w+60].copy()
-cv2.putText(crop,"p05 perspective (camera by 10 points, rms 6 px): blue - photo, red - model, IoU %.3f"%iou,(10,30),cv2.FONT_HERSHEY_SIMPLEX,0.7,(0,0,0),2)
+cv2.putText(crop,"p05 perspective (camera by 10 points, rms %.1f px)"%rms+": blue - photo, red - model, IoU %.3f"%iou,(10,30),cv2.FONT_HERSHEY_SIMPLEX,0.7,(0,0,0),2)
 cv2.imwrite(OUT+"/ovl_p05_persp.png",crop); print("crop origin",x0-60,y0-60)
