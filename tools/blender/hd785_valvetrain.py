@@ -35,8 +35,8 @@ RS = 0.011                                               # радиус оси �
 S = (0.212, 0.068)                                       # ось коромысел (y, z)
 T0 = (0.2005, 0.097)                                     # центр шаровой головки регулировочного винта
 LP = T0[0] - B0[0]                                       # длина штанги между центрами сфер
-LX = {"ex": HB.PUSH[0][0], "in": HB.PUSH[1][0]}
-NOSE = {"ex": 0.032, "in": -0.032}
+LX = {"in": HB.PUSH[0][0], "ex": HB.PUSH[1][0]}      # рис. A2411-001002: выпускное коромысло 7 длинное (носок к развалу), впускное 1 короткое
+NOSE = {"in": 0.032, "ex": -0.032}
 
 
 def _rot(v, c, th):
@@ -176,7 +176,7 @@ def _templates(coll, M):
         # ---------- коромысло: рычаг, втулка, регулировочный винт, гайка, шарик (и заклёпка у впускного)
         sy, sz = S
         nz = NOSE[kind]
-        plan = [(xc - 0.008, sz - 0.012), (xc + 0.008, sz - 0.012), (xc + 0.0075, sz - 0.029), (0.006, nz + 0.005), (0.006, nz - 0.006), (-0.006, nz - 0.006), (xc - 0.008, sz - 0.028)] if kind == "ex" else \
+        plan = [(xc - 0.008, sz - 0.012), (xc + 0.008, sz - 0.012), (xc + 0.0075, sz - 0.029), (0.006, nz + 0.005), (0.006, nz - 0.006), (-0.006, nz - 0.006), (xc - 0.008, sz - 0.028)] if kind == "in" else \
                [(xc - 0.008, sz - 0.012), (xc + 0.008, sz - 0.012), (0.006, nz - 0.006), (-0.006, nz - 0.006)]
         bm = bmesh.new(); HF._tube(bm, (xc - 0.008, sy, sz), X, 0.0126, 0.0170, 0.016, 32)
         HF._box(bm, xc - 0.006, xc + 0.006, sy - 0.006, sy + 0.008, sz + 0.0150, T0[1] + 0.009)                  # плечо к штанге
@@ -204,13 +204,13 @@ def _templates(coll, M):
         bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=0.0015)
         bmesh.ops.translate(bm, verts=bm.verts, vec=HF._bl(Vector((xc, sy + 0.0166, sz))))
         add(kind + "_rocker", _new(coll, M, "rocker_ball", bm), "04260-00317", FIG_R)
-        if kind == "in":
-            HB._boolean(ra, (lambda b: (HB._solid_cyl(b, (xc, sy + 0.01, sz - 0.030), -Y, 0.0021, 0.006, 8), b)[1])(bmesh.new()))
-            bm = bmesh.new(); HF._rev(bm, (xc, sy + 0.008, sz - 0.030), Y, [(HF.TINY, -0.004), (0.0020, -0.004), (0.0020, 0.0), (0.0035, 0.0), (0.0025, 0.0015), (HF.TINY, 0.0018)], 10)
+        if kind == "in":                                  # заклёпка 3 — на носке впускного коромысла 1 (рис. A2411-001002)
+            HB._boolean(ra, (lambda b: (HB._solid_cyl(b, (0.0, sy + 0.01, nz), -Y, 0.0021, 0.006, 8), b)[1])(bmesh.new()))
+            bm = bmesh.new(); HF._rev(bm, (0.0, sy + 0.008, nz), Y, [(HF.TINY, -0.004), (0.0020, -0.004), (0.0020, 0.0), (0.0035, 0.0), (0.0025, 0.0015), (HF.TINY, 0.0018)], 10)
             add(kind + "_rocker", _new(coll, M, "rocker_rivet", bm), "6162-43-5340", FIG_R)
     # ---------- ось коромысел 6934-42-5300, стойка 6261-41-5530, втулка-кольцо 6210-41-5440, проставка 6217-41-5540, болты, штифты
     sy, sz = S
-    xa, xb = LX["in"] - 0.0082, 0.006                    # цилиндрическая часть оси
+    xa, xb = LX["ex"] - 0.0082, 0.006                    # цилиндрическая часть оси
     xf0 = xa - 0.012                                     # лыска под болт 6217-81-8311
     bm = bmesh.new(); HF._cyl(bm, (xa - 0.0005, sy, sz), X, 0.0110, xb - xa + 0.0005, 32)
     rs = _new(coll, M, "rocker_shaft", bm)
@@ -223,7 +223,7 @@ def _templates(coll, M):
     bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=0.0032)
     bmesh.ops.translate(bm, verts=bm.verts, vec=HF._bl(Vector((xb - 0.0036, sy, sz))))
     add("head", _new(coll, M, "rocker_shaft_ball", bm), "04260-00635", FIG_R)
-    bm = bmesh.new(); HF._tube(bm, (LX["in"] + 0.0081, sy, sz), X, 0.0111, 0.0150, LX["ex"] - LX["in"] - 0.0162, 24)
+    bm = bmesh.new(); HF._tube(bm, (LX["ex"] + 0.0081, sy, sz), X, 0.0111, 0.0150, LX["in"] - LX["ex"] - 0.0162, 24)
     add("head", _new(coll, M, "rocker_collar", bm), "6210-41-5440", FIG_R)
     xs = (xf0 + xa) / 2
     bm = bmesh.new(); HF._box(bm, xf0, xa, HT, sy - 0.009, sz - 0.014, sz + 0.014)
@@ -241,7 +241,7 @@ def _templates(coll, M):
     add("head", _new(coll, M, "rocker_washer", bm), "01643-51232", FIG_R)
     bm = bmesh.new(); HF._bolt(bm, (xs, sy + 0.011, sz), Y, 0.008, sy + 0.011 - HT + 0.018)
     add("head", _new(coll, M, "rocker_shaft_bolt", bm), "6217-81-8311", FIG_R)
-    bx0, bx1 = LX["ex"] + 0.0082, xb
+    bx0, bx1 = LX["in"] + 0.0082, xb
     prof = [(HT, sz - 0.028), (HT, sz + 0.028), (sy, sz + 0.028), (sy, sz + 0.0150)]
     prof += [(sy + 0.016 * math.sin(math.radians(a)), sz + 0.016 * math.cos(math.radians(a))) for a in range(20, 161, 20)]
     prof += [(sy, sz - 0.0150), (sy, sz - 0.028)]
@@ -266,7 +266,7 @@ def _templates(coll, M):
 def head_holes():
     """Отверстия в головке под болты и штифты стоек коромысел: (x, z, r, глубина)."""
     sy, sz = S
-    xa = LX["in"] - 0.0082; xs = xa - 0.006; xm = (LX["ex"] + 0.0082 + 0.006) / 2
+    xa = LX["ex"] - 0.0082; xs = xa - 0.006; xm = (LX["in"] + 0.0082 + 0.006) / 2
     out = [(xs, sz, 0.0041, 0.020), (xm, sz - 0.021, 0.0041, 0.022), (xm, sz + 0.021, 0.0041, 0.018), (xm, sz, 0.0026, 0.0075)]
     out += [(xs, sz + dz, 0.0026, 0.0075) for dz in (-0.010, 0.010)]
     return out
