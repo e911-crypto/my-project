@@ -1,0 +1,12 @@
+import sys, os, collections
+os.environ['NORENDER'] = '1'
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "blender"))
+import bpy
+from mlib import *
+reset(); M = std_mats()
+import hd785_block as HB, hd785_crank as HC, hd785_piston as HP, hd785_camshaft as HCAM, hd785_head as HH, hd785_valvetrain as HV, hd785_geartrain as HG, hd785_flywheel as HFW, hd785_housing as HHS, hd785_pan as HPN, hd785_damper as HD, hd785_frontsupport as HFS, hd785_intake as HI, hd785_exhaust as HE
+c = collection("blk"); HB.build_block(c, M); HC.build_crank(c, M); HP.build_piston(c, M); HCAM.build_camshaft(c, M); HH.build_heads(c, M, HV.lifts()); HV.build_valvetrain(c, M); HG.build_geartrain(c, M); HFW.build_flywheel(c, M); HHS.build_housing(c, M); HPN.build_pan(c, M); HD.build_damper(c, M); HFS.build_front_support(c, M); HI.build_intake(c, M); HE.build_exhaust(c, M)
+cnt = collections.Counter(o.name.split('@')[1] for o in c.objects if '@' in o.name)
+print("PARTS", len(c.objects), dict(cnt))
+print("MASS", {o.name.split('@')[0]: round(o["mass"], 1) for o in c.objects if o.name.startswith(("cylinder_block", "liner@", "main_cap", "crank", "main_shell", "thrust", "piston", "rod", "ring", "snap", "cam", "head", "valve", "cross"))})
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.environ.get("OUT", "."), "eng.blend")); print("SAVED")
