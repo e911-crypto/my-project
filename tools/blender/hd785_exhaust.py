@@ -6,18 +6,19 @@
 датчики температуры газа 6219-11-8810 ×2 (10, на правом) и 6219-11-8820 ×2 (11, на левом).
 Жгут датчиков с кронштейнами и скобами (поз. 12–46) — отдельный этап, здесь не построен.
 
-Построено по рисунку и фото (komatsu.com, 6215-11-5111 и 6215-11-5131 — по 10 ракурсов):
+Построено по рисунку и фото (komatsu.com, 6215-11-5111 и 6215-11-5131 — по 10 ракурсов); размеры —
+docs/measure/exhaust_end_6215-11-5111.md:
   • коллекторы стоят в развале, на выпускных окнах головок со стороны развала;
-  • каждый ряд — три секции по два окна: концевая — центральная — концевая; детали 3 и 4 одинаковы на обоих рядах;
-  • труба ≈Ø67 идёт вплотную за фланцами; фланец окна ≈72×106 с 4 отверстиями по углам, окно ≈46×62;
-    болты М10×95 с трубчатыми проставками 45 мм опираются на тыльную сторону фланца (фото: цековки на фланце);
-  • концевая секция (фото): ниппель с буртом со стороны центра, торцевое окно — через колено трубы,
-    продольное ребро по оси трубы от бурта до дальнего фланца, по три пояса резьбовых бобышек поперёк трубы (по две в поясе);
-  • центральная (рис. поз. 1, 2): раструбы с обоих концов под ниппели, два окна, высокая горловина (площадка ≈110 мм
-    над осью трубы), площадка турбокомпрессора с двумя окнами и 4 отверстиями; у R.H. площадка горизонтальна и передняя
-    кромка горловины вертикальна, у L.H. площадка наклонена вместе с рядом, от раструба к ней — длинный скат;
-    пробка 8 — на переднем торце горловины под площадкой, два датчика — в приливах под свесом площадки со стороны развала.
-Размеры — ОЦЕНКА по фото и рисунку (чертежей нет); привязка к окнам головок — по hd785_head (EX_*).
+  • каждый ряд — три секции по два окна: концевая — центральная — концевая;
+  • концевая секция — литое тело hd785_exhaust_cast (SDF → marching cubes): фланцы 73×105×18,5 с окнами 53×61 R15
+    и 4 отверстиями (шаг 44,2×81,5), труба-овал 58×72 на глубине 44,5 от фланца, колено 90° прямо в дальнее окно,
+    три пары стоек Ø22,5 (резьба на торцах +y — крепление экрана A1570), ниппель Ø65,5 с буртом Ø85; полость — эквидистанта
+    со стенкой 6 мм и воронки окон; 5131 — зеркальная 5111 (ОЦЕНКА: компоновка сверена по фото 5131, размеры не наложены);
+  • болты М10×95 с проставками 58 мм (ОЦЕНКА) опираются на тыльную сторону фланца;
+  • центральная (рис. поз. 1, 2; фото нет — ОЦЕНКА): раструбы под ниппели, два окна (воронкой, как у концевых), высокая
+    горловина (площадка ≈110 мм над осью трубы), площадка турбокомпрессора с двумя окнами и 4 отверстиями; у R.H. площадка
+    горизонтальна и передняя кромка горловины вертикальна, у L.H. площадка наклонена вместе с рядом; пробка 8 — на переднем
+    торце горловины под площадкой, два датчика — в приливах под свесом площадки со стороны развала.
 Сравнение рисунка с моделью: рисунок показан с L.H. стороны сверху спереди, модель для сверки рендерится с той же
 стороны и отражается по горизонтали (оси модели двигателя: перёд −x, ряд R.H. — +z).
 Местные оси ряда — как у головки: x вдоль двигателя, y вдоль оси цилиндра, z наружу от развала; d — глубина от плоскости
@@ -36,30 +37,31 @@ import hd785_wheel as HW  # noqa: E402
 import hd785_frame as HF  # noqa: E402
 import hd785_block as HB  # noqa: E402
 import hd785_head as HH  # noqa: E402
+import hd785_exhaust_cast as CAST  # noqa: E402
 
 FIG = "A1510-004001"
 RHO_ST, RHO_CI = 7850.0, 7200.0
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 ZE = -HH.HZ - 0.010                     # плоскость фланца выпускного окна головки (местная z)
 T_G = 0.0015                            # прокладка 6218-11-5880
-T_FL = 0.014                            # фланец секции
+T_FL = CAST.T_FL / 1000                 # фланец секции (docs/measure/exhaust_end_6215-11-5111.md: «Толщина фланца ≈18,5»)
 D_FB = T_G + T_FL                       # тыльная плоскость фланца (опора проставок)
-# труба (фото 6215-11-5111/5131 на komatsu.com: труба ≈Ø67 вплотную за фланцами, между фланцами — продольное ребро)
-D_C, R_O, R_I = 0.058, 0.0335, 0.0275   # ось трубы (глубина от плоскости фланца), наружный и внутренний радиусы
+# ось трубы — таблица «Ось трубы ≈44,5»; труба центральной секции круглая Ø60 / Ø48 — ОЦЕНКА (фото 5172/5182 нет)
+D_C, R_O, R_I = CAST.DC / 1000, 0.030, 0.024
 YC = HH.EX_Y
 FU, FV = HH.EX_FL                       # полуразмеры фланца (по x, по y)
 BX = HH.EX_BOLTS[2][0] - HH.EX_X        # болты окна от его центра
 BY = HH.EX_BOLTS[1][1] - HH.EX_Y
-TU, TV = 0.030, 0.034                   # горловина окна между фланцем и трубой (полуразмеры)
-L_SP, R_SP, RI_SP = 0.045, 0.007, 0.0053  # проставка 6215-11-5720 (стоит на тыльной стороне фланца, вдоль трубы)
+TU, TV = 0.0335, 0.034                  # горловина окна центральной секции между фланцем и трубой (полуразмеры)
+L_SP, R_SP, RI_SP = 0.058, 0.007, 0.0053  # проставка 6215-11-5720: таблица «Проставка ≈58» (ОЦЕНКА), опора — тыльная сторона фланца
 BOLT_D, BOLT_L = 0.010, 0.095           # болт 01020-11095 (М10×95)
 R_HOLE = 0.0055
-RBE = R_O + 0.003                       # радиус колена к торцевому окну концевой секции (фото: колено «впритык»)
-# резьбовые бобышки концевых секций (фото: поперёк трубы, по две на поясе — у фланца и у оси трубы; резьба на торцах)
-R_POST, L_POST, D_POST = 0.009, 0.060, (0.022, 0.042)
-# скользящее соединение: ниппель концевой секции с буртом, раструб центральной (от плоскости стыка m)
-R_SPG, R_COL, L_IN = 0.0355, 0.0425, 0.032
-R_BELL, RI_BELL, L_BELL = 0.046, 0.0365, 0.045
+# скользящее соединение (от плоскости стыка m = середина между окнами): ниппель концевой секции Ø65,5 с буртом Ø85
+# (таблица), торец ниппеля заходит за m на L_IN; раструб центральной секции начинается за m на BELL0 (зазор 4 мм до бурта)
+R_SPG, R_COL = CAST.R_SPG / 1000, CAST.R_COL / 1000
+L_IN = -(HB.PITCH / 2 + CAST.NOSE / 1000)              # 0,013
+BELL0 = HB.PITCH / 2 + CAST.COLF / 1000 - 0.004       # 0,014
+R_BELL, RI_BELL, L_BELL = 0.042, 0.0335, 0.045          # раструб: зазор по ниппелю 0,75 мм — ОЦЕНКА
 # центральная секция: горловина и площадка турбокомпрессора (рис. A1510, поз. 1, 2)
 N_UP = Vector((0.0, 1.0, 0.0))          # нормаль площадки L.H.: по оси цилиндров ряда (рис.: поз. 2 наклонена вместе с рядом);
 H_VEC = Vector((0.0, 0.0, 1.0))         #   у R.H. (поз. 1) площадка по рисунку горизонтальна — см. _bank
@@ -105,27 +107,6 @@ def _seal(o):
     bm.to_mesh(o.data); bm.free()
 
 
-def _elbow(bm, c, t0, n, rb, r0, r1, k=12, seg=32, ext=0.0):
-    """Колено: дуга радиуса rb от точки c с касательной t0 до касательной n (90°), сечение — круг r0→r1; ext — продление концов."""
-    c, t0, n = Vector(c), Vector(t0).normalized(), Vector(n).normalized()
-    ctr = c + n * rb
-    w = t0.cross(n).normalized()
-    rings = []
-    for j in range(-1, k + 2):
-        a = max(0.0, min(1.0, j / k)) * math.pi / 2
-        p = ctr - n * rb * math.cos(a) + t0 * rb * math.sin(a)
-        tg = t0 * math.cos(a) + n * math.sin(a)
-        if j < 0: p = p - tg * ext
-        if j > k: p = p + tg * ext
-        r = r0 + (r1 - r0) * max(0.0, min(1.0, j / k))
-        e1 = w; e2 = tg.cross(w).normalized()
-        rings.append([bm.verts.new(HF._bl(p + (e1 * math.cos(2 * math.pi * i / seg) + e2 * math.sin(2 * math.pi * i / seg)) * r)) for i in range(seg)])
-    for a_, b_ in zip(rings, rings[1:]):
-        for i in range(seg):
-            bm.faces.new((a_[i], a_[(i + 1) % seg], b_[(i + 1) % seg], b_[i]))
-    bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1])
-
-
 def _rr(u0, u1, v0, v1, r, n=4):
     """Скруглённый прямоугольник [(u, v)] против часовой."""
     pts = []
@@ -137,22 +118,42 @@ def _rr(u0, u1, v0, v1, r, n=4):
 
 
 def _win(cu, cv):
-    wx, wy, wc = HH.EX_WIN
-    return [(cu - wx + wc, cv - wy), (cu + wx - wc, cv - wy), (cu + wx, cv - wy + wc), (cu + wx, cv + wy - wc),
-            (cu + wx - wc, cv + wy), (cu - wx + wc, cv + wy), (cu - wx, cv + wy - wc), (cu - wx, cv - wy + wc)]
+    wx, wy, wr = HH.EX_WIN
+    return _rr(cu - wx, cu + wx, cv - wy, cv + wy, wr)
+
+
+def _funnel(bm, c):
+    """Полость окна центральной секции: окно 53×61 до d = 5 мм, сужение по y до ±16 к d = 20, далее до оси трубы
+    (как в отливке концевой — hd785_exhaust_cast.funnel): вырез не выходит за стенку трубы."""
+    rings = []
+    hx = CAST.WU / 1000
+    for d, hy in ((-2.0, CAST.WV), (5.0, CAST.WV), (20.0, 16.0), (D_C * 1000, 16.0)):
+        r = min(CAST.WR, hy - 1.0) / 1000
+        rings.append([bm.verts.new(HF._bl((u, YC + v, _zd(d / 1000)))) for u, v in _rr(c - hx, c + hx, -hy / 1000, hy / 1000, r)])
+    _skin(bm, rings)
+
+
+_CAST = {}
+
+
+def _cast_end():
+    """Сетка отливки концевой секции (канонические оси, м): SDF → marching cubes → прореживание. Считается один раз."""
+    if "v" not in _CAST:
+        import numpy as np
+        V, F = CAST.mesh()
+        me = bpy.data.meshes.new("cast_tmp")
+        me.from_pydata((V / 1000.0).tolist(), [], F.tolist())
+        o = bpy.data.objects.new("cast_tmp", me); bpy.context.scene.collection.objects.link(o)
+        m = o.modifiers.new("dec", "DECIMATE"); m.ratio = 0.10; m.use_collapse_triangulate = True
+        new = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        _CAST["v"] = [tuple(v.co) for v in new.vertices]
+        _CAST["f"] = [tuple(p.vertices) for p in new.polygons]
+        bpy.data.objects.remove(o, do_unlink=True); bpy.data.meshes.remove(me); bpy.data.meshes.remove(new)
+    return _CAST["v"], _CAST["f"]
 
 
 def _ax(u):
     return Vector((u, YC, _zd(D_C)))
-
-
-def _pipe(bm, path, r, seg=40):
-    """Труба по ломаной в плоскости x–z (y постоянна): path — [(Vector, касательная)], сечение — круг r."""
-    rings = []
-    for p, t in path:
-        t = Vector(t).normalized(); e2 = t.cross(Y).normalized()
-        rings.append([bm.verts.new(HF._bl(p + (Y * math.cos(2 * math.pi * i / seg) + e2 * math.sin(2 * math.pi * i / seg)) * r)) for i in range(seg)])
-    _skin(bm, rings)
 
 
 def _skin(bm, rings):
@@ -161,16 +162,6 @@ def _skin(bm, rings):
         for i in range(n):
             bm.faces.new((a_[i], a_[(i + 1) % n], b_[(i + 1) % n], b_[i]))
     bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1])
-
-
-def _arc_path(p0, t0, n, rb, k=14):
-    """Дуга 90° от p0 (касательная t0) до касательной n."""
-    ctr = p0 + n * rb
-    out = []
-    for j in range(1, k + 1):
-        a = math.pi / 2 * j / k
-        out.append((ctr - n * rb * math.cos(a) + t0 * rb * math.sin(a), t0 * math.cos(a) + n * math.sin(a)))
-    return out
 
 
 def _fil(r, h, hc):
@@ -212,9 +203,9 @@ def _bank(coll, M, sgn):
     def web(b, c0, c1):                                                # продольное ребро между фланцами (фото: по оси трубы со стороны фланцев)
         HF._box(b, c0 + FU - 0.002, c1 - FU + 0.002, YC - 0.004, YC + 0.004, _zd(D_C), _zd(D_FB - 0.001))
 
-    def pcut(b, qs, depth=D_C):                                        # окна и отверстия болтов
+    def pcut(b, qs):                                                   # окна (воронкой) и отверстия болтов
         for c in qs:
-            HF._prism_uv(b, (0, 0, _zd(-0.002)), X, Y, -Z, HF._ccw(_win(c, YC)), depth + 0.002)
+            _funnel(b, c)
             for su in (-1, 1):
                 for sv in (-1, 1):
                     HB._solid_cyl(b, Vector((c + su * BX, YC + sv * BY, _zd(-0.002))), -Z, R_HOLE, D_FB + 0.004, 12)
@@ -222,38 +213,16 @@ def _bank(coll, M, sgn):
     def finish(o, pn, tag):
         HB._weld(o); _seal(o); o["mass"] = float(HB._vol(o) * RHO_CI); HW._mark(o, tag, pn, o["mass"]); out.append(o)
 
-    # ---------- концевые секции 4 (6215-11-5131) и 3 (6215-11-5111): ниппель к центру, торцевое окно — через колено
+    # ---------- концевые секции 4 (6215-11-5131) и 3 (6215-11-5111): литое тело из hd785_exhaust_cast
+    #   (ниппель с буртом к центру, труба-овал, купол над дальним окном, 3 пояса бобышек, полость со стенкой 6 мм)
     def end_section(qa, qb, m, pn, tag):
-        e = 1.0 if qb > qa else -1.0                                   # от стыка к глухому концу
-        ex = X * e
-        def path(r_end_d, u_start):
-            pts = [(P3(u_start, D_C), ex)]
-            ub = qb - e * RBE
-            pts.append((P3(ub, D_C), ex))
-            pts += _arc_path(P3(ub, D_C), ex, Z, RBE)                  # к головке (+z)
-            pts.append((P3(qb, r_end_d), Z))
-            return pts
-        b = _new(); _pipe(b, path(D_FB - 0.002, m + e * 0.008), R_O)
-        o = HF._obj(coll, M, tag, b, "steel", RHO_CI, False)
-        st = [qa - e * 0.054, qa + e * 0.050, qb - e * 0.046]          # пояса резьбовых бобышек (фото)
-        def add(b):
-            HF._rev(b, P3(m + e * 0.016, D_C), -ex, [(HF.TINY, 0), (0.030, 0), (0.030, 0.005), (R_COL, 0.005), (R_COL, 0.010), (R_SPG, 0.010),
-                                                    (R_SPG, 0.016 + L_IN - 0.003), (R_SPG - 0.002, 0.016 + L_IN), (HF.TINY, 0.016 + L_IN)], 48)
-            ports(b, (qa,)); ports(b, (qb,), False); web(b, min(qa, qb), max(qa, qb))
-            u1 = m + e * 0.010; HF._box(b, min(u1, qa), max(u1, qa), YC - 0.004, YC + 0.004, _zd(D_C), _zd(D_FB - 0.001))   # ребро от бурта (фото)
-            for u in st:
-                for d in D_POST:
-                    HB._solid_cyl(b, Vector((u, YC - L_POST, _zd(d))), Y, R_POST, 2 * L_POST, 24)
-        _op(o, add, "UNION")
-        def cut(b):
-            pts = [(P3(m - e * (L_IN + 0.006), D_C), ex)] + path(D_FB + 0.004, 0)[1:]
-            _pipe(b, pts, R_I)
-            pcut(b, (qa,)); pcut(b, (qb,), D_FB + 0.008)
-            for u in st:
-                for d in D_POST:
-                    for sy in (-1, 1):
-                        HB._solid_cyl(b, Vector((u, YC + sy * (L_POST + 0.002), _zd(d))), -sy * Y, 0.0034, 0.016, 12)
-        _op(o, cut, "DIFFERENCE")
+        e = 1.0 if qb > qa else -1.0                                   # от окна у стыка к глухому концу
+        V, F = _cast_end()
+        b = _new()
+        vs = [b.verts.new(HF._bl((qa + e * u, YC + y, _zd(d)))) for u, y, d in V]
+        for f_ in F:
+            b.faces.new([vs[i] for i in (f_ if e > 0 else f_[::-1])])
+        o = HF._obj(coll, M, tag, b, "steel", RHO_CI, True)
         finish(o, pn, tag)
 
     end_section(q[1], q[0], ma, "6215-11-5131", "exhaust_manifold_end4")
@@ -261,7 +230,7 @@ def _bank(coll, M, sgn):
 
     # ---------- центральная секция: раструбы с двух концов, два окна, высокая горловина, площадка турбокомпрессора
     pn_c, tag_c = ("6215-11-5172", "exhaust_manifold_center_rh") if s > 0 else ("6215-11-5182", "exhaust_manifold_center_lh")
-    u0 = ma - 0.002; L = mb - ma + 0.004
+    u0 = ma - BELL0; L = mb - ma + 2 * BELL0
     b = _new(); HF._rev(b, P3(u0, D_C), X, [(HF.TINY, 0), (R_BELL - 0.002, 0), (R_BELL, 0.002), (R_BELL, L_BELL), (R_O, L_BELL + 0.010),
                                             (R_O, L - L_BELL - 0.010), (R_BELL, L - L_BELL), (R_BELL, L - 0.002), (R_BELL - 0.002, L), (HF.TINY, L)], 48)
     sc = HF._obj(coll, M, tag_c, b, "steel", RHO_CI, False)
@@ -307,16 +276,17 @@ def _bank(coll, M, sgn):
         HF._prism_uv(b, po, X, hv, nu, HF._ccw(_rr(up - PU, up + PU, -PV, PV, 0.010)), T_PAD)
         HB._solid_cyl(b, pp, dp, 0.0125, 0.010, 32)
         for p in ps:
-            HB._solid_cyl(b, p - sdir * 0.012, -sdir, 0.0085, 0.033, 24)
+            HB._solid_cyl(b, p + sdir * 0.006, -sdir, 0.0085, 0.051, 24)    # прилив датчика от самой горловины: отверстие не выходит в воздух
     _op(sc, add, "UNION")
     def cut(b):
-        HB._solid_cyl(b, P3(ma + L_IN + 0.002, D_C), X, R_I, mb - ma - 2 * L_IN - 0.004, 40)
-        for m, e in ((ma, -1), (mb, 1)):
-            HB._solid_cyl(b, P3(m + e * 0.004, D_C), -e * X, RI_BELL, L_IN + 0.008, 48)
+        HB._solid_cyl(b, P3(u0 + L_BELL - 0.006, D_C), X, R_I, L - 2 * L_BELL + 0.012, 40)
+        for m, e in ((ma, -1), (mb, 1)):                               # расточка раструба на 42 мм (ниппель заходит на 27)
+            HB._solid_cyl(b, P3(m + e * (BELL0 + 0.004), D_C), -e * X, RI_BELL, 0.046, 48)
         loft(b, 0.0, H_PAD + 0.002, T_W)
         for sg in (-1, 1):                                             # два окна площадки (двухзаходная турбина)
-            c0, c1 = (up - 0.045, up - 0.005) if sg < 0 else (up + 0.005, up + 0.045)
-            HF._prism_uv(b, po - nu * 0.004, X, hv, nu, HF._ccw(_rr(c0, c1, -0.024, 0.024, 0.010)), T_PAD + 0.008)
+            c0, c1 = (up - 0.042, up - 0.005) if sg < 0 else (up + 0.005, up + 0.042)
+            # окно начинается у низа площадки: ниже неё горловина уже и вырез вскрыл бы её стенку
+            HF._prism_uv(b, po - nu * 0.0005, X, hv, nu, HF._ccw(_rr(c0, c1, -0.024, 0.024, 0.010)), T_PAD + 0.0045)
         for hu, hw in PAD_HOLES:
             HB._solid_cyl(b, po + X * (up + hu) + hv * hw + nu * (T_PAD + 0.002), -nu, 0.0065, T_PAD + 0.006, 16)
         HB._solid_cyl(b, pp + dp * 0.010, -dp, 0.008, 0.018, 20)
@@ -336,8 +306,8 @@ def _bank(coll, M, sgn):
         for su in (-1, 1):
             for sv in (-1, 1):
                 p = Vector((c + su * BX, YC + sv * BY, _zd(D_FB)))
-                b = _new(); HF._tube(b, p, -Z, RI_SP, R_SP, L_SP, 24); P("exhaust_spacer", "6215-11-5720", b)
-                b = _new(); HF._bolt(b, p - Z * L_SP, -Z, BOLT_D, BOLT_L); P("exhaust_bolt", "01020-11095", b)
+                b = _new(); HF._tube(b, p, -Z, RI_SP, R_SP, L_SP, 24); P("exhaust_spacer", "6215-11-5720", b, smooth=False)
+                b = _new(); HF._bolt(b, p - Z * L_SP, -Z, BOLT_D, BOLT_L); P("exhaust_bolt", "01020-11095", b, smooth=False)   # плоское затенение: на гладком низкополигональном стержне болт выглядел изогнутым
 
     # ---------- шпильки турбокомпрессора (две на площадку, по диагонали — ОЦЕНКА), пробка, датчики
     for hu, hw in PAD_HOLES[0::3]:
