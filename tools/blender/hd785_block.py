@@ -53,7 +53,7 @@ RHO_CI, RHO_ST, RHO_RB = 7200.0, 7850.0, 1150.0
 BLOCK_FILL = 0.80                    # доля металла в отливке (рубашка охлаждения и каналы не моделируются), ОЦЕНКА
 RIB_HW, RIB_H = 0.015, 0.014         # наружные рёбра стенок: полуширина и вылет (ОЦЕНКА)
 VAL_HX, VAL_HZ, VAL_D = 0.100, 0.050, 0.040          # окна развала: полудлина, полуширина, глубина (ОЦЕНКА)
-HEAD_BOLT_R, HEAD_BOLT_OFF = 0.009, 0.060            # отверстия болтов головки (ОЦЕНКА)
+HEAD_BOLT_R = 0.009                  # отверстия болтов головки (М16, ОЦЕНКА)
 CAP7_X1 = X_HALF                     # крышка №7 (6215-99-4180) шире остальных: до заднего торца блока, на ней упорные полукольца
 CAP7_XB = (MAIN_X[6] - BULK_T / 2 + X_HALF) / 2     # болты крышки №7 — по её середине
 TH_RI, TH_RO, TH_T, TH_RP = 0.064, 0.085, 0.0035, 0.0745   # упорное полукольцо коленвала и радиус его штифтов (ОЦЕНКА)
@@ -82,6 +82,28 @@ def bank_out(sgn):
 
 def cam_center(sgn, x=0.0):
     return bank_pt(sgn, CAM_L, CAM_OFF, x)
+
+
+def _weld(o, d=3e-6):
+    """Сшить сетку после булевых операций: совпавшие вершины и вырожденные грани дают открытые рёбра."""
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=d)
+    fs = [f for f in bm.faces if f.calc_area() < 1e-13]
+    if fs: bmesh.ops.delete(bm, geom=fs, context='FACES')
+    ws = [e for e in bm.edges if e.is_wire]
+    if ws: bmesh.ops.delete(bm, geom=ws, context='EDGES')
+    bd = [e for e in bm.edges if e.is_boundary]
+    if bd:
+        bmesh.ops.holes_fill(bm, edges=bd, sides=12); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(o.data); bm.free(); o.data.update()
+
+
+def side_z(y):
+    """Полуширина отливки блока на высоте y (боковая стенка ниже плоскости ряда)."""
+    d = (L_DECK * SA, L_DECK * CA); oz = d[0] + BANK_W / 2 * CA
+    if y <= Y_BAND: return Z_WALL
+    if y >= Y_GAL: return oz
+    return Z_WALL + (oz - Z_WALL) * (y - Y_BAND) / (Y_GAL - Y_BAND)
 
 
 def _section():
@@ -124,14 +146,67 @@ def _part(coll, M, tag, pn, bm, mat="steel", rho=RHO_ST, smooth=True):
 
 
 # места мелких деталей — общие для отверстий в отливке и для самих деталей
+# привязка головки к плоскости ряда (общая с hd785_head): местные (x вдоль двигателя, z наружу от оси ряда), ОЦЕНКА по рис. A1010-001001A
+HEAD_BOLTS = [(-0.080, 0.070), (0.020, 0.094), (0.080, 0.070), (-0.080, -0.070), (0.0, -0.100), (0.080, -0.070)]
+HEAD_DOWELS = [(-0.089, -0.035), (0.089, 0.035)]
+HEAD_PIPE = (-0.068, -0.100)         # трубка 6210-11-1150 между блоком и головкой (Ø30 по O-ring 07000-73025)
+
+
+def deck_pt(sgn, i, lx, lz, depth=0.0):
+    """Точка плоскости ряда под головкой цилиндра i: (lx, lz) — местные координаты головки; головки левого ряда
+    развёрнуты на 180° вокруг оси цилиндра (одна и та же головка на обоих рядах)."""
+    return bank_pt(sgn, L_DECK - depth, lz, bank_x(i, sgn) + sgn * lx)
+
+
 def _deck_dowels():
-    out = []
-    for sgn in (1, -1):
-        for i in range(NBANK):
-            x = bank_x(i, sgn)
-            for dx, off in ((-0.082, -0.084), (0.082, 0.084)):
-                out.append((bank_pt(sgn, L_DECK, off, x + dx), bank_ax(sgn)))
-    return out                                        # 24
+    return [(deck_pt(sgn, i, lx, lz), bank_ax(sgn)) for sgn in (1, -1) for i in range(NBANK) for lx, lz in HEAD_DOWELS]     # 24
+
+
+def cam_plate_bolts():
+    """Болты 01437-01220 упорных пластин распредвалов на переднем торце блока: точки на торце (по 2 на вал)."""
+    return [cam_center(sgn, -X_HALF) + Vector((0, dy, 0)) for sgn in (1, -1) for dy in (-CAM_PLATE_B, CAM_PLATE_B)]
+
+
+def head_bolt_holes():
+    """Резьбовые отверстия болтов головок: по 6 на цилиндр (болты 6217-11-1610 ×36 и 6217-11-1620 ×36)."""
+    return [(deck_pt(sgn, i, lx, lz), bank_ax(sgn)) for sgn in (1, -1) for i in range(NBANK) for lx, lz in HEAD_BOLTS]      # 72
+
+
+# ---- камеры толкателей (в осях головки: x вдоль коленвала, y от плоскости ряда вверх, z наружу); ОЦЕНКА по рис. A2411-001001, A2060
+PUSH = [(-0.016, 0.097), (-0.038, 0.097)]                 # колодцы штанг: выпуск, впуск
+FW_X = (-0.075, -0.056, 0.002, 0.021)                    # площадка | камера | площадка
+FW_Y = (-0.135, -0.045)
+FW_Z0 = 0.081
+FW_PAD = (0.1470, 0.1474)                                # плоскости площадок осей толкателей
+FW_P = (-0.088, 0.158)                                   # ось качания рычагов толкателей (y, z)
+_CM = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+
+
+def deck_matrix(sgn, i):
+    """Матрица «оси головки → двигатель» в координатах Blender (левый ряд развёрнут на 180° вокруг оси цилиндра)."""
+    c = bank_pt(sgn, L_DECK, 0.0, bank_x(i, sgn))
+    m = Matrix.Translation(c) @ Matrix.Rotation(sgn * ALPHA, 4, 'X')
+    if sgn < 0:
+        m = m @ Matrix.Rotation(math.pi, 4, 'Y')
+    return _CM @ m @ _CM.inverted()
+
+
+def wall_z():
+    return L_DECK * SA + BANK_W / 2 * CA
+
+
+FC_Y = (0.203, 0.327)                                    # крышка толкателей по высоте (двигатель)
+
+
+def fcover_x(sgn, i):
+    a, b = bank_x(i, sgn) + sgn * FW_X[0], bank_x(i, sgn) + sgn * FW_X[3]
+    return min(a, b) - 0.022, max(a, b) + 0.022
+
+
+def fcover_bolts(sgn, i):
+    """Точки под головками болтов 6215-21-6450 на стенке блока (4 на крышку)."""
+    x0, x1 = fcover_x(sgn, i)
+    return [Vector((x, y, sgn * wall_z())) for x in (x0 + 0.007, x1 - 0.007) for y in (FC_Y[0] + 0.007, FC_Y[1] - 0.007)]
 
 
 def cap_bolt_x(x):
@@ -148,22 +223,6 @@ def thrust_pins():
         out.append((Vector((X_HALF, -c_, s_)), X, True))
         out.append((Vector((MAIN_X[6] - BULK_T / 2, -c_, s_)), -X, True))
     return out
-
-
-def cam_plate_bolts():
-    """Болты 01437-01220 упорных пластин распредвалов на переднем торце блока: точки на торце (по 2 на вал)."""
-    return [cam_center(sgn, -X_HALF) + Vector((0, dy, 0)) for sgn in (1, -1) for dy in (-CAM_PLATE_B, CAM_PLATE_B)]
-
-
-def head_bolt_holes():
-    """Резьбовые отверстия болтов головок на плоскости ряда: (точка, ось наружу). Сетка — ОЦЕНКА по точкам рис. A2010-001001."""
-    out = []
-    for sgn in (1, -1):
-        for i in range(NBANK + 1):
-            x = (i - NBANK / 2.0) * PITCH + sgn * STAGGER / 2
-            for off in (-HEAD_BOLT_OFF, HEAD_BOLT_OFF):
-                out.append((bank_pt(sgn, L_DECK, off, x), bank_ax(sgn)))
-    return out                                        # 28
 
 
 def _nozzle_pt(sgn, i):
@@ -237,11 +296,6 @@ def _casting(coll, M):
     # 4) постель коленвала сквозь все перегородки и торцы; окна толкателей на скосах (по 3 на борт)
     bm = bmesh.new()
     _solid_cyl(bm, (-X_HALF - 0.01, 0.0, 0.0), (1, 0, 0), R_SADDLE, 2 * X_HALF + 0.02, 48)
-    for sgn in (1, -1):
-        for k in (-2, 0, 2):
-            xc = k * PITCH + sgn * STAGGER / 2
-            zc = cam_center(sgn).z                          # окно в стенке галереи открывается на распредвал (крышки рис. A2050)
-            HF._box(bm, xc - 0.12, xc + 0.12, WIN_Y0, WIN_Y1, min(sgn * (zc + 0.012), sgn * (outer[0] + 0.01)), max(sgn * (zc + 0.012), sgn * (outer[0] + 0.01)))
     for k in (-1, 0, 1):                              # три прямоугольных окна развала (закрываются крышками рис. A2030, поз. блока — литьё)
         HF._box(bm, 2 * k * PITCH - VAL_HX, 2 * k * PITCH + VAL_HX, inner[1] - 0.012 - VAL_D, inner[1] + 0.01, -VAL_HZ, VAL_HZ)
     _boolean(blk, bm)
@@ -254,13 +308,44 @@ def _casting(coll, M):
     for x in MAIN_X:
         holes += [(Vector((cap_bolt_x(x), 0.0, sz * 0.100)), Vector((0, 1, 0)), 0.0125, 0.045) for sz in (1, -1)]
     holes += [(p, -a, HEAD_BOLT_R, 0.045) for p, a in head_bolt_holes()]
+    holes += [(deck_pt(sgn, i, *HEAD_PIPE), -bank_ax(sgn), 0.0152, 0.0205) for sgn in (1, -1) for i in range(NBANK)]
     holes += [(p, Vector((1, 0, 0)), 0.0061, 0.016) for p in cam_plate_bolts()]
+    import hd785_geartrain as HG
+    holes += [(p, Vector((1, 0, 0)), r, L) for p, r, L in HG.block_holes()]
+    import hd785_housing as HHS
+    holes += [(p, Vector((-1, 0, 0)), r, L) for p, r, L in HHS.block_holes()]
+    import hd785_pan as HPN
+    holes += [(p, Vector((0, 1, 0)), r, L) for p, r, L in HPN.block_holes()]
     holes += [(Vector((MAIN_X[3], 0.0, sz * 0.118)), Vector((0, 1, 0)), 0.004, 0.0105) for sz in (1, -1)]
     for sgn in (1, -1):
         holes += [(_nozzle_pt(sgn, i) + Vector((0.009, 0, 0)), Vector((0, 1, 0)), 0.0052, 0.012) for i in range(NBANK)]
     bm = bmesh.new()
     for p, a, r, L in holes:
         _solid_cyl(bm, p - a * 0.002, a, r, L + 0.002, 16)
+    _boolean(blk, bm)
+    # 6) камеры толкателей: по одной на цилиндр, открыты наружу (крышки рис. A2060) и на распредвал; площадки осей; колодцы штанг
+    bm = bmesh.new()
+    for sgn in (1, -1):
+        for i in range(NBANK):
+            t = bmesh.new()
+            poly = [(FW_X[1], FW_Z0), (FW_X[2], FW_Z0), (FW_X[2], FW_PAD[1]), (FW_X[3], FW_PAD[1]), (FW_X[3], 0.24), (FW_X[0], 0.24), (FW_X[0], FW_PAD[0]), (FW_X[1], FW_PAD[0])]
+            HF._prism_uv(t, (0, FW_Y[0], 0), (1, 0, 0), (0, 0, 1), (0, -1, 0), HF._ccw(poly), -(FW_Y[1] - FW_Y[0]))
+            bmesh.ops.transform(t, matrix=deck_matrix(sgn, i), verts=t.verts)
+            me = bpy.data.meshes.new("t"); t.to_mesh(me); t.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
+    _boolean(blk, bm)
+    bm = bmesh.new()
+    for sgn in (1, -1):
+        for i in range(NBANK):
+            t = bmesh.new()
+            for k, xc in enumerate(((FW_X[0] + FW_X[1]) / 2, (FW_X[2] + FW_X[3]) / 2)):
+                _solid_cyl(t, (xc - 0.003, FW_P[0], FW_PAD[k] + 0.002), (0, 0, -1), 0.0041, 0.024, 12)
+                _solid_cyl(t, (xc + 0.006, FW_P[0], FW_PAD[k] + 0.002), (0, 0, -1), 0.0031, 0.0075, 12)
+            for lx, lz in PUSH:
+                _solid_cyl(t, (lx, 0.002, lz), (0, -1, 0), 0.0095, 0.002 - FW_Y[1] + 0.002, 20)
+            bmesh.ops.transform(t, matrix=deck_matrix(sgn, i), verts=t.verts)
+            me = bpy.data.meshes.new("t"); t.to_mesh(me); t.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
+            for p in fcover_bolts(sgn, i):
+                _solid_cyl(bm, p + Vector((0, 0, sgn * 0.002)), (0, 0, -sgn), 0.0041, 0.016, 12)
     _boolean(blk, bm)
     for pl in blk.data.polygons:
         pl.use_smooth = False
@@ -276,8 +361,8 @@ def build_block(coll, M):
     for sgn in (1, -1):
         a = bank_ax(sgn)
         for i in range(NBANK):
-            x = bank_x(i, sgn); top = bank_pt(sgn, L_DECK + 0.0005, 0.0, x); ro = LINER_R - 0.0003
-            prof = [(BORE_R, 0.0), (LINER_FL_R - 0.0003, 0.0), (LINER_FL_R - 0.0003, LINER_FL_H + 0.0003), (ro, LINER_FL_H + 0.0003)]
+            x = bank_x(i, sgn); top = bank_pt(sgn, L_DECK, 0.0, x); ro = LINER_R - 0.0003
+            prof = [(BORE_R, 0.0), (LINER_FL_R - 0.0003, 0.0), (LINER_FL_R - 0.0003, LINER_FL_H - 0.0001), (ro, LINER_FL_H - 0.0001)]
             for g in GR:
                 prof += [(ro, g - 0.002), (ro - 0.0034, g - 0.002), (ro - 0.0034, g + 0.002), (ro, g + 0.002)]
             prof += [(ro, LINER_LEN), (BORE_R, LINER_LEN)]

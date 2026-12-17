@@ -47,8 +47,8 @@ WEB_T = 0.020
 R_CW, R_WEB_PIN = 0.130, 0.068          # противовес и скругление щеки у шатунной шейки
 SHELL_W = 0.038
 X_WALL_F = -HB.X_HALF                   # передний торец блока
-X_GEAR0, X_GEAR1 = -0.700, -0.655       # шестерня на носке (в картере передних шестерён), ОЦЕНКА
-X_NOSE = -0.720                         # передний торец носка
+X_GEAR0, X_GEAR1 = -0.716, -0.655       # шестерня на носке (в картере передних шестерён), ОЦЕНКА
+X_NOSE = -0.775                         # передний торец носка
 R_NOSE_IN, R_NOSE = 0.058, 0.050
 X_FL0 = HB.X_HALF + HB.TH_T + 0.0003    # задний фланец: упорный торец
 X_REAR = X_FL0 + 0.050                  # привалочная плоскость маховика
@@ -121,6 +121,7 @@ def build_crank(coll, M):
         if j == 5:
             xb1 = MAIN_X[6] - HB.BULK_T / 2 - HB.TH_T - 0.0003         # перед задней опорой — упорное полукольцо
         HF._prism_zy(bm, poly, xa0, xa1); HF._prism_zy(bm, poly, xb0, xb1)
+    HB._boolean(crank, bm, "UNION"); bm = bmesh.new()                # щёки и концы вала — отдельными проходами
     HF._rev(bm, (X_NOSE, 0, 0), X, [(HF.TINY, 0.0), (R_NOSE - 0.002, 0.0), (R_NOSE, 0.002), (R_NOSE, X_GEAR1 - X_NOSE),
                                      (R_NOSE_IN, X_GEAR1 - X_NOSE), (R_NOSE_IN, X_WALL_F - 0.004 - X_NOSE + e), (HF.TINY, X_WALL_F - 0.004 - X_NOSE + e)], 64)
     HF._rev(bm, (X_FL0 - e, 0, 0), X, [(HF.TINY, 0.0), (R_MAIN, 0.0), (R_MAIN, e), (R_FLANGE, e), (R_FLANGE, X_REAR - X_FL0 + e - 0.002),
@@ -131,6 +132,8 @@ def build_crank(coll, M):
     holes.append((Vector((X_REAR, FW_PCD_R * math.cos(math.pi / FW_N), FW_PCD_R * math.sin(math.pi / FW_N))), -X, 0.0061, 0.014))
     holes += [(Vector((X_NOSE, NOSE_PCD_R * math.cos(2 * math.pi * k / 6), NOSE_PCD_R * math.sin(2 * math.pi * k / 6))), X, NOSE_BOLT_R, 0.035) for k in range(6)]
     holes.append((Vector((X_NOSE, 0, 0)), X, 0.008, 0.030))
+    import hd785_damper as HD
+    p_, r_, d_ = HD.nose_dowel()            # штифт шкива 04020-01024
     for x in MAIN_X:
         holes.append((Vector((x, R_MAIN, 0)), Vector((0, -1, 0)), 0.004, 0.030))
     for j, x in enumerate(PIN_X):
@@ -138,9 +141,11 @@ def build_crank(coll, M):
         for dx in (-0.030, 0.030):
             holes.append((Vector((x + dx, y, z)) + u * R_PIN, -u, 0.004, 0.030))
     HF._drill(crank, holes)
+    HF._drill(crank, [(p_, X, r_, d_)])                                    # отдельным проходом (иначе булева операция рвёт сетку)
     kx0, kx1 = (X_GEAR0 + X_GEAR1 - KEY_L) / 2, (X_GEAR0 + X_GEAR1 + KEY_L) / 2
     ky0 = R_NOSE - (KEY_H - 0.003)
     _cut_box(crank, kx0 - 0.0001, kx1 + 0.0001, ky0 - 0.0001, R_NOSE + 0.01, -KEY_W / 2 - 0.0001, KEY_W / 2 + 0.0001)
+    HB._weld(crank)
     for p in crank.data.polygons:
         p.use_smooth = False
     HW._mark(crank, "crankshaft", "(без номера) Crankshaft", HB._vol(crank) * RHO)

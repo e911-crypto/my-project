@@ -1,159 +1,186 @@
-"""Картер маховика — каталог A2210-003001 «Flywheel Housing» (рисунок 56, id 56).
+"""Картер маховика SAA12V140E-3 (HD785-7) — каталог A2210-003001 «Flywheel Housing» (рис. 56).
 
-Состав (сверка check_node.py, 52 объекта на 21 позицию): картер 6219-21-4210 ×1, прокладка 6215-21-4810 ×1,
-болты 01010-61865 ×14 и шайбы 01643-31845 ×14, пробка сливная 07040-13316 ×1 и уплотнение 07002-23334 ×1,
-уплотнение заднее 6219-21-4261 ×1, пробка 6136-51-4140 ×1 и шайба 07005-02216 ×1, датчик 6261-81-2902 (сборка:
-датчик «без номера» ×1 и уплотнение 6271-81-9220 ×1), болт 01010-80820 ×1 и шайба 01643-30823 ×1, сборка шестерни
-6162-23-4500 (корпус «без номера», вал «без номера», шестерня «без номера», пружина 565-62-11320, стопорный штифт
-6162-23-4531, пылезащитное уплотнение 07016-00306), прокладка 6162-23-4941 ×1, болты 01010-81030 ×3, шайбы 01643-31032 ×3.
-
-Геометрия (ОЦЕНКА по фото машины заказчика и рисунку каталога): картер — кольцо наружным радиусом 0,33 м, стенка
-0,02 м, фланец к блоку у торца x = 0,61; внутри — венец маховика (радиус вершин 0,305 м). Низ картера срезан по
-плоскости поддона y = −0,19 (фото: нижняя кромка картера на уровне поддона). Датчик оборотов на верхней стенке,
-шестерня — на боковом приливе картера; сливная пробка — на нижнем приливе. Массы — объём × 7850 кг/м³
-(прокладка — 1150 кг/м³), измерены по геометрии модели.
+Картер 6219-21-4210, прокладка 6215-21-4810, 14 болтов 01010-61865 с шайбами 01643-31845 (изнутри в задний торец блока),
+сливная пробка 07040-13316 + кольцо 07002-23334, заднее уплотнение 6219-21-4261, пробка 6136-51-4140 + шайба 07005-02216,
+датчик положения 6261-81-2902 (датчик + кольцо 6271-81-9220) с болтом 01010-80820 и шайбой 01643-30823,
+валоповоротное устройство 6162-23-4500 (корпус, вал, шестерня, пружина 565-62-11320, штифт 6162-23-4531, пыльник 07016-00306),
+прокладка 6162-23-4941, 3 болта 01010-81030 с шайбами 01643-31032.
+Форма по рисунку: колокол с прямоугольным верхом, передняя стенка с окнами и рёбрами, боковая площадка, задний фланец.
+Размеры, сторона площадки и датчика — ОЦЕНКА.
 """
 import math
 import os
 import sys
 
+import bmesh
+from mathutils import Vector
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mlib import *  # noqa: F401,F403,E402
+import hd785_frame as HF  # noqa: E402
 import hd785_wheel as HW  # noqa: E402
+import hd785_block as HB  # noqa: E402
+import hd785_crank as HC  # noqa: E402
+import hd785_flywheel as HFW  # noqa: E402
+import hd785_rear_brake as HRB  # noqa: E402
 
 FIG = "A2210-003001"
-STEEL_RHO = 7850.0
-RUBBER_RHO = 1150.0
-
-X_BLK = 0.610               # торец блока
-R_OUT = 0.330               # наружный радиус картера
-R_FL_IN = 0.290             # фланец: внутренний радиус
-R_SH_IN = 0.310             # стенка: внутренний радиус (венец — до 0,305)
-R_PL_IN = 0.100             # заднее окно: радиус под уплотнение
-X_FL0, X_SH0, X_PL0, X_REAR = 0.612, 0.632, 0.750, 0.770
-Y_PAN = -0.190              # плоскость поддона: низ картера
-X_SENS = 0.680              # датчик оборотов — под венцом маховика
-X_TOP = 0.735               # пробка верхняя
-X_DRAIN = 0.755             # сливная пробка — на нижнем приливе заднего окна
-X_CASE = 0.710              # шестерня — боковой прилив
-
-
-def _vol_mass(o, rho=STEEL_RHO):
-    V = [o.matrix_world @ v.co for v in o.data.vertices]
-    vol = 0.0
-    for p in o.data.polygons:
-        idx = list(p.vertices)
-        a = V[idx[0]]
-        for k in range(1, len(idx) - 1):
-            vol += a.dot(V[idx[k]].cross(V[idx[k + 1]])) / 6.0
-    return abs(vol) * rho
+RHO, RHO_AL = 7850.0, 7200.0             # картер — чугун
+X = Vector((1, 0, 0))
+XB = HB.X_HALF                           # задний торец блока
+X_F = XB + 0.001                         # передняя плоскость картера (за прокладкой)
+X_W = X_F + 0.020                        # задняя плоскость передней стенки
+X_R = 0.800                              # задний фланец
+R_OUT, R_CAV = 0.345, 0.312
+Y_TOP, Z_TOP, Y_FLAT = 0.360, 0.300, -0.335
+R_SEAL = 0.0975
+BOLTS = [(s * z, y) for s in (1, -1) for z, y in ((0.235, -0.120), (0.250, -0.030), (0.250, 0.035), (0.240, 0.115), (0.205, 0.185), (0.145, 0.235), (0.070, 0.262))]
+REAR_N, REAR_R = 12, 0.329
+PAD_Z, PAD_Y = (0.300, 0.392), (-0.090, 0.090)     # боковые площадки задних кронштейнов двигателя (рис. A2250), обе стороны
+MNT_B = [(x, y) for x in (0.690, 0.735) for y in (0.055, -0.030)]    # болты 01010-62050 кронштейна (x, y)
+MNT_D = [(0.690, 0.0125), (0.735, 0.0125)]                           # штифты 04020-01434
+BAR_C = (0.322, 0.0)                     # ось валоповоротной шестерни (z, y)
+BAR_B = [(BAR_C[0] + 0.052 * math.cos(math.radians(a)), BAR_C[1] + 0.052 * math.sin(math.radians(a))) for a in (0, 120, 240)]
+N_BAR, M_BAR = 17, 0.004
+B_DOWELS = [(0.240, -0.060), (-0.240, -0.060)]      # штифты 04020-01434 и пробки 6215-81-9510 заднего торца блока
+B_PLUGS = [(0.170, 0.030), (-0.170, 0.030), (0.0, 0.300)]
+SENS = (0.696, 0.050)                    # датчик: x, z (на верхней плоскости, радиально к венцу)
+PLUG_TOP = (0.720, -0.120)               # x, z
+X_DRAIN = 0.740
 
 
-def _bottom_cut(coll, M):
-    # всё ниже плоскости поддона, кроме заднего прилива (его строим отдельно)
-    return box(coll, "housing_bottom_cut", (0.60, 0.40, 1.20), (0.80, Y_PAN - 0.20, 0.0), M["steel"], bevel=0.0)
+def outline():
+    a0 = math.degrees(math.asin(0.170 / R_OUT)); P = []
+    for k in range(0, 73):
+        a = math.radians(180 - a0 + (180 + 2 * a0) * k / 72)
+        z, y = R_OUT * math.cos(a), R_OUT * math.sin(a)
+        if y > Y_FLAT: P.append((z, y))
+    P += [(Z_TOP, 0.300), (Z_TOP - 0.050, Y_TOP), (-Z_TOP + 0.050, Y_TOP + 0.0003), (-Z_TOP, 0.3004)]
+    return HF._ccw(P)
 
 
-def _ring_x(coll, M, name, r_out, r_in, x0, x1, rho=STEEL_RHO, bottom=True):
-    """Кольцо вдоль X от x0 до x1; низ срезан по поддону (если bottom)."""
-    ST = M["steel"]
-    o = cyl(coll, name, r_out, x1 - x0, ((x0 + x1) / 2, 0.0, 0.0), ST, 'x', 96, 0.0)
-    cut(o, cyl(coll, name + "_hole", r_in, (x1 - x0) + 0.04, ((x0 + x1) / 2, 0.0, 0.0), ST, 'x', 64, 0.0))
-    if bottom:
-        cut(o, _bottom_cut(coll, M))
-    return o
+def gasket_poly():
+    o = [(0.262, -0.143), (0.2623, 0.130), (0.232, 0.212), (0.165, 0.272), (0.075, 0.282)]
+    i = [(0.213, -0.1433), (0.2133, 0.110), (0.190, 0.172), (0.135, 0.222), (0.060, 0.236)]
+    m = lambda L: [(-z, y) for z, y in L[::-1]]
+    return HF._ccw(o + m(o) + [(-z * 1.0004, y) for z, y in i] + i[::-1])
+
+
+def block_holes():
+    return [(Vector((XB, y, z)), 0.0092, 0.042) for z, y in BOLTS]
+
+
+def _circ(c, r, n=20):
+    return [(c[0] + r * math.cos(2 * math.pi * k / n), c[1] + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
 
 
 def build_housing(coll, M):
-    ST, RB = M["steel"], M["rubber"]
     HW._fig(FIG)
-
-    # --- прокладка картера к блоку (6215-21-4810): тонкое кольцо, низ срезан
-    gasket = _ring_x(coll, M, "housing_gasket", R_OUT, R_FL_IN, X_BLK, X_FL0, rho=RUBBER_RHO)
-    gasket.data.materials.clear(); gasket.data.materials.append(RB)
-    HW._mark(gasket, "gasket", "6215-21-4810", _vol_mass(gasket, RUBBER_RHO))
-
-    # --- фланец (к блоку): кольцо, низ срезан
-    flange = _ring_x(coll, M, "housing_flange", R_OUT, R_FL_IN, X_FL0, X_SH0)
-    # --- стенка картера: вокруг венца, низ срезан, отверстие датчика сверху
-    shell = _ring_x(coll, M, "housing_shell", R_OUT, R_SH_IN, X_SH0, X_PL0)
-    cut(shell, cyl(coll, "sensor_hole", 0.0085, 0.11, (X_SENS, 0.305, 0.0), ST, 'y', 16, 0.0))
-    # --- заднее окно (фланец под уплотнение)
-    plate = _ring_x(coll, M, "housing_plate", R_OUT, R_PL_IN, X_PL0, X_REAR)
-    # --- приливы: боковой (под шестерню) и нижний (под сливную пробку)
-    boss_side = box(coll, "housing_boss_side", (0.080, 0.150, 0.050), (X_CASE, 0.025, 0.345), ST, bevel=0.0)
-    boss_drain = box(coll, "housing_boss_drain", (0.030, 0.030, 0.120), (X_DRAIN, Y_PAN - 0.015, 0.0), ST, bevel=0.0)
-    housing = join(coll, "housing", [flange, shell, plate, boss_side, boss_drain])
-    HW._mark(housing, "housing", "6219-21-4210", _vol_mass(housing))
-
-    # --- болты фланца (14) и шайбы (14): на окружности R 0,298, головки внутри картера
-    rb = 0.298
-    for k in range(14):
-        a = math.radians(-120.0 + k * 240.0 / 13.0)
-        y, z = rb * math.cos(a), rb * math.sin(a)
-        w = cyl(coll, "flange_washer", 0.0105, 0.002, (0.633, y, z), ST, 'x', 16, 0.0)
-        cut(w, cyl(coll, "flange_washer_hole", 0.0055, 0.01, (0.633, y, z), ST, 'x', 12, 0.0))
-        HW._mark(w, "flange_washer", "01643-31845", _vol_mass(w))
-        b = cyl(coll, "flange_bolt", 0.0085, 0.008, (0.638, y, z), ST, 'x', 6, 0.0)
-        HW._mark(b, "flange_bolt", "01010-61865", _vol_mass(b))
-
-    # --- уплотнение заднее (6219-21-4261): кольцо в заднем окне, выступает назад
-    seal = cyl(coll, "rear_seal", 0.100, 0.012, (X_REAR + 0.006, 0.0, 0.0), ST, 'x', 64, 0.0)
-    cut(seal, cyl(coll, "rear_seal_hole", 0.075, 0.02, (X_REAR + 0.006, 0.0, 0.0), ST, 'x', 48, 0.0))
-    HW._mark(seal, "rear_seal", "6219-21-4261", _vol_mass(seal, RUBBER_RHO))
-
-    # --- датчик оборотов (сборка 6261-81-2902): датчик «без номера» + уплотнение 6271-81-9220
-    s_body = cyl(coll, "sensor_body", 0.0075, 0.026, (X_SENS, 0.319, 0.0), ST, 'y', 16, 0.0)
-    s_head = cyl(coll, "sensor_head", 0.0125, 0.018, (X_SENS, 0.341, 0.0), ST, 'y', 16, 0.0)
-    sensor = join(coll, "sensor", [s_body, s_head])
-    HW._mark(sensor, "sensor", "(без номера) Sensor", _vol_mass(sensor))
-    s_ring = cyl(coll, "sensor_oring", 0.011, 0.0015, (X_SENS, 0.33075, 0.0), RB, 'y', 16, 0.0)
-    cut(s_ring, cyl(coll, "sensor_oring_hole", 0.0080, 0.01, (X_SENS, 0.33075, 0.0), RB, 'y', 12, 0.0))
-    HW._mark(s_ring, "sensor_oring", "6271-81-9220", _vol_mass(s_ring, RUBBER_RHO))
-    # болт и шайба датчика — на верхней стенке, в стороне от головки датчика
-    sw = cyl(coll, "sensor_washer", 0.0105, 0.002, (0.712, 0.331, 0.0), ST, 'y', 16, 0.0)
-    HW._mark(sw, "sensor_washer", "01643-30823", _vol_mass(sw))
-    sb = cyl(coll, "sensor_bolt", 0.0085, 0.008, (0.712, 0.336, 0.0), ST, 'y', 6, 0.0)
-    HW._mark(sb, "sensor_bolt", "01010-80820", _vol_mass(sb))
-
-    # --- верхняя пробка 6136-51-4140 и шайба 07005-02216
-    tw = cyl(coll, "top_washer", 0.0105, 0.002, (X_TOP, 0.331, 0.0), ST, 'y', 16, 0.0)
-    cut(tw, cyl(coll, "top_washer_hole", 0.005, 0.01, (X_TOP, 0.331, 0.0), ST, 'y', 12, 0.0))
-    HW._mark(tw, "top_washer", "07005-02216", _vol_mass(tw))
-    tp = cyl(coll, "top_plug", 0.010, 0.018, (X_TOP, 0.341, 0.0), ST, 'y', 6, 0.0)
-    HW._mark(tp, "top_plug", "6136-51-4140", _vol_mass(tp))
-
-    # --- сливная пробка 07040-13316 и уплотнение 07002-23334 (на нижнем приливе)
-    # низ прилива — y = Y_PAN − 0,03 = −0,22; уплотнение −0,222…−0,220; пробка −0,242…−0,222
-    dp = cyl(coll, "drain_plug", 0.011, 0.020, (X_DRAIN, -0.232, 0.0), ST, 'y', 16, 0.0)
-    HW._mark(dp, "drain_plug", "07040-13316", _vol_mass(dp))
-    do = cyl(coll, "drain_oring", 0.0145, 0.002, (X_DRAIN, -0.221, 0.0), RB, 'y', 16, 0.0)
-    cut(do, cyl(coll, "drain_oring_hole", 0.0115, 0.01, (X_DRAIN, -0.221, 0.0), RB, 'y', 12, 0.0))
-    HW._mark(do, "drain_oring", "07002-23334", _vol_mass(do, RUBBER_RHO))
-
-    # --- шестерня-узел (сборка 6162-23-4500): корпус, вал, шестерня, пружина, штифт, пылезащита
-    case = box(coll, "gear_case", (0.060, 0.110, 0.028), (X_CASE, 0.025, 0.386), ST, bevel=0.0)
-    HW._mark(case, "gear_case", "(без номера) Case", _vol_mass(case))
-    cg = box(coll, "gear_case_gasket", (0.060, 0.110, 0.002), (X_CASE, 0.025, 0.371), RB, bevel=0.0)
-    HW._mark(cg, "gear_case_gasket", "6162-23-4941", _vol_mass(cg, RUBBER_RHO))
-    shaft = cyl(coll, "gear_shaft", 0.008, 0.052, (X_CASE, 0.025, 0.426), ST, 'z', 16, 0.0)
-    cut(shaft, cyl(coll, "gear_shaft_pinhole", 0.0025, 0.04, (X_CASE, 0.025, 0.446), ST, 'x', 8, 0.0))
-    HW._mark(shaft, "gear_shaft", "(без номера) Shaft", _vol_mass(shaft))
-    seal_d = cyl(coll, "gear_dust_seal", 0.012, 0.006, (X_CASE, 0.025, 0.403), RB, 'z', 16, 0.0)
-    cut(seal_d, cyl(coll, "gear_dust_seal_hole", 0.0085, 0.01, (X_CASE, 0.025, 0.403), RB, 'z', 12, 0.0))
-    HW._mark(seal_d, "gear_dust_seal", "07016-00306", _vol_mass(seal_d, RUBBER_RHO))
-    spring = cyl(coll, "gear_spring", 0.0115, 0.020, (X_CASE, 0.025, 0.416), ST, 'z', 16, 0.0)
-    cut(spring, cyl(coll, "gear_spring_hole", 0.0085, 0.03, (X_CASE, 0.025, 0.416), ST, 'z', 12, 0.0))
-    HW._mark(spring, "gear_spring", "565-62-11320", _vol_mass(spring))
-    gear = cyl(coll, "gear_wheel", 0.030, 0.012, (X_CASE, 0.025, 0.432), ST, 'z', 32, 0.0)
-    cut(gear, cyl(coll, "gear_wheel_hole", 0.0085, 0.02, (X_CASE, 0.025, 0.432), ST, 'z', 12, 0.0))
-    HW._mark(gear, "gear_wheel", "(без номера) Gear", _vol_mass(gear))
-    pin = cyl(coll, "gear_snap_pin", 0.0023, 0.024, (X_CASE, 0.025, 0.446), ST, 'x', 8, 0.0)
-    HW._mark(pin, "gear_snap_pin", "6162-23-4531", _vol_mass(pin))
-    # болты шестерни: 3 штуки с шайбами (шайбы на верхней грани корпуса)
-    for (bx, by) in ((0.690, -0.020), (0.730, -0.020), (0.710, 0.070)):
-        cw = cyl(coll, "gear_case_washer", 0.0105, 0.002, (bx, by, 0.401), ST, 'z', 16, 0.0)
-        HW._mark(cw, "gear_case_washer", "01643-31032", _vol_mass(cw))
-        ch = cyl(coll, "gear_case_bolt", 0.0085, 0.010, (bx, by, 0.407), ST, 'z', 6, 0.0)
-        HW._mark(ch, "gear_case_bolt", "01010-81030", _vol_mass(ch))
+    new = lambda tag, bm, mat="steel", smooth=True: HF._obj(coll, M, tag, bm, mat, RHO, smooth)
+    ob = lambda tag, pn, o, m=None: HW._mark(o, tag, pn, HB._vol(o) * RHO if m is None else m)
+    cut = lambda o, fn: (lambda b: (fn(b), HB._boolean(o, b)))(bmesh.new())
+    add = lambda o, fn: (lambda b: (fn(b), HB._boolean(o, b, "UNION")))(bmesh.new())
+    # прокладка 6215-21-4810: арка по заднему торцу блока
+    bm = bmesh.new(); HF._prism_zy(bm, gasket_poly(), XB, X_F, [_circ(p, 0.0098, 14)[::-1] for p in BOLTS] + [_circ(p, 0.0076, 12)[::-1] for p in B_DOWELS])
+    ob("fwh_gasket", "6215-21-4810", new("fwh_gasket", bm, "rubber", False), None)
+    # картер 6219-21-4210
+    out = outline()
+    bm = bmesh.new(); HF._prism_zy(bm, out, X_F, X_R)
+    h = new("fwh_housing", bm, "steel_light", False)
+    D = lambda t: os.environ.get("GT_DBG") and print("FWH", t, len(h.data.vertices), round(HB._vol(h), 5))
+    D("prism")
+    add(h, lambda b: (HF._box(b, X_F, 0.775, PAD_Y[0], PAD_Y[1], PAD_Z[0] - 0.02, PAD_Z[1]),                 # боковые площадки (на +z ещё и валоповорот)
+                      HF._box(b, X_F, 0.775, PAD_Y[0], PAD_Y[1], -PAD_Z[1], -PAD_Z[0] + 0.02),
+                      HF._tube(b, (X_R - 0.020, 0, 0), X, R_OUT - 0.02, R_OUT + 0.012, 0.020, 96)))              # задний фланец
+    D("add"); cut(h, lambda b: HB._solid_cyl(b, (X_W, 0, 0), X, R_CAV, X_R - X_W + 0.01, 96))                           # полость маховика
+    cut(h, lambda b: HB._solid_cyl(b, (X_F - 0.01, 0, 0), X, R_SEAL, 0.05, 64))                               # расточка под уплотнение
+    D("cav")
+    def wall(b):                                           # прилив уплотнения и радиальные рёбра на стенке (рис. A2210)
+        for a in (20, 50, 200, 235, 270, 305, 340):
+            c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); n = (-s * 0.005, c * 0.005)
+            HF._prism_zy(b, HF._ccw([(0.126 * c + n[0], 0.126 * s + n[1]), (0.314 * c + n[0], 0.314 * s + n[1]), (0.314 * c - n[0], 0.314 * s - n[1]), (0.126 * c - n[0], 0.126 * s - n[1])]),
+                         X_W - 0.0005, X_W + 0.010)
+    add(h, lambda b: HF._tube(b, (X_W - 0.003, 0, 0), X, R_SEAL + 0.0004, 0.128, 0.011, 64))
+    D("seal boss")
+    add(h, wall)
+    D("ribs")
+    WIN = [(100, 0.205, 0.028), (124, 0.200, 0.020), (147, 0.205, 0.028), (169, 0.215, 0.018)]
+    holes = [(Vector((X_W + 0.011, r * math.sin(math.radians(a)), r * math.cos(math.radians(a)))), -X, rr, 0.034) for a, r, rr in WIN]      # литые окна стенки
+    holes += [(Vector((X_W + 0.001, y, z)), -X, 0.0098, 0.024) for z, y in BOLTS]
+    holes += [(Vector((X_F, y, z)), X, 0.0073, 0.011) for z, y in B_DOWELS] + [(Vector((X_F, y, z)), X, 0.0160, 0.012) for z, y in B_PLUGS]
+    holes += [(Vector((X_R, REAR_R * math.sin(2 * math.pi * (k + 0.5) / REAR_N), REAR_R * math.cos(2 * math.pi * (k + 0.5) / REAR_N))), -X, 0.0055, 0.022) for k in range(REAR_N)]
+    holes += [(Vector((X_F, BAR_C[1], BAR_C[0])), X, 0.040, 0.075)]                                                  # окно шестерни валоповорота
+    holes += [(Vector((X_F, y, z)), X, 0.0052, 0.018) for z, y in BAR_B]
+    for s in (1, -1):
+        holes += [(Vector((x, y, s * PAD_Z[1])), Vector((0, 0, -s)), 0.0102, 0.032) for x, y in MNT_B] + [(Vector((x, y, s * PAD_Z[1])), Vector((0, 0, -s)), 0.0071, 0.0145) for x, y in MNT_D]
+    holes += [(Vector((SENS[0], Y_TOP, SENS[1])), Vector((0, -1, 0)), 0.0092, 0.060)]
+    holes += [(Vector((SENS[0] + 0.026, Y_TOP, SENS[1])), Vector((0, -1, 0)), 0.0042, 0.016)]
+    holes += [(Vector((PLUG_TOP[0], Y_TOP, PLUG_TOP[1])), Vector((0, -1, 0)), 0.0100, 0.085)]
+    holes += [(Vector((X_DRAIN, Y_FLAT, 0)), Vector((0, 1, 0)), 0.0150, 0.030)]
+    HF._drill(h, holes)
+    HF._drill(h, [(Vector((SENS[0], Y_TOP, SENS[1])), Vector((0, -1, 0)), 0.0118, 0.0055)])                      # гнездо кольца датчика
+    if os.environ.get("GT_DBG"): print("FWH", len(h.data.vertices), HB._vol(h))
+    ob("fwh_housing", "6219-21-4210", h, HB._vol(h) * RHO_AL)
+    # болты 01010-61865 (M18×65) с шайбами 01643-31845 — изнутри картера в блок
+    for z, y in BOLTS:
+        bm = bmesh.new(); HF._tube(bm, (X_W, y, z), X, 0.0095, 0.0170, 0.004, 20)
+        ob("fwh_washer", "01643-31845", new("fwh_washer", bm))
+        bm = bmesh.new(); HF._bolt(bm, (X_W + 0.004, y, z), X, 0.018, 0.065)
+        ob("fwh_bolt", "01010-61865", new("fwh_bolt", bm))
+    # заднее уплотнение 6219-21-4261
+    bm = bmesh.new(); HF._rev(bm, (X_F + 0.004, 0, 0), X, [(HC.R_FLANGE + 0.0002, 0), (R_SEAL - 0.0002, 0), (R_SEAL - 0.0002, 0.016), (R_SEAL - 0.006, 0.016), (R_SEAL - 0.006, 0.004), (HC.R_FLANGE + 0.005, 0.004), (HC.R_FLANGE + 0.0002, 0.011)], 64)
+    ob("fwh_seal", "6219-21-4261", new("fwh_seal", bm, "rubber"), 0.35)
+    # сливная пробка 07040-13316 + кольцо 07002-23334
+    p = Vector((X_DRAIN, Y_FLAT, 0)); dn = Vector((0, -1, 0))
+    bm = bmesh.new(); HF._rev(bm, p, dn, [(HF.TINY, -0.018), (0.0148, -0.018), (0.0148, 0.003), (0.022, 0.003), (0.022, 0.013), (HF.TINY, 0.013)], 6)
+    ob("fwh_drain_plug", "07040-13316", new("fwh_drain_plug", bm))
+    bm = bmesh.new(); HF._oring(bm, p + dn * 0.0015, dn, 0.0335, 0.0015)
+    ob("fwh_drain_oring", "07002-23334", new("fwh_drain_oring", bm, "rubber"), 0.002)
+    # пробка 6136-51-4140 + шайба 07005-02216 (верх)
+    p = Vector((PLUG_TOP[0], Y_TOP, PLUG_TOP[1])); up = Vector((0, 1, 0))
+    bm = bmesh.new(); HF._tube(bm, p, up, 0.0102, 0.0165, 0.002, 20)
+    ob("fwh_plug_washer", "07005-02216", new("fwh_plug_washer", bm, "bronze"))
+    bm = bmesh.new(); HF._rev(bm, p, up, [(HF.TINY, -0.016), (0.0099, -0.016), (0.0099, 0.002), (0.016, 0.002), (0.016, 0.012), (HF.TINY, 0.012)], 6)
+    ob("fwh_plug", "6136-51-4140", new("fwh_plug", bm))
+    # датчик положения 6261-81-2902: датчик (без номера) + кольцо 6271-81-9220, болт 01010-80820, шайба 01643-30823
+    HW._fig(FIG)
+    p = Vector((SENS[0], Y_TOP, SENS[1])); o_ = Vector((0, 1, 0))
+    bm = bmesh.new(); HF._rev(bm, p, o_, [(HF.TINY, -0.058), (0.0090, -0.058), (0.0090, 0.0), (0.0140, 0.0), (0.0140, 0.028), (0.0105, 0.028), (0.0105, 0.055), (HF.TINY, 0.055)], 20)
+    HF._prism_uv(bm, p + o_ * 0.003, Vector((0, 0, 1)), Vector((1, 0, 0)), o_, [(-0.011, 0.010), (0.011, 0.010), (0.009, 0.036), (-0.009, 0.036)], 0.004, [_circ((0, 0.026), 0.0045, 12)[::-1]])
+    ob("fwh_sensor", "(без номера) Sensor", new("fwh_sensor", bm, "black"), 0.12)
+    bm = bmesh.new(); HF._oring(bm, p - o_ * 0.004, o_, 0.0182, 0.0012)
+    ob("fwh_sensor_oring", "6271-81-9220", new("fwh_sensor_oring", bm, "rubber"), 0.001)
+    q = p + Vector((0.026, 0, 0)) + o_ * 0.007
+    bm = bmesh.new(); HF._tube(bm, q, o_, 0.0043, 0.0080, 0.0016, 16)
+    ob("fwh_sensor_washer", "01643-30823", new("fwh_sensor_washer", bm))
+    bm = bmesh.new(); HF._bolt(bm, q + o_ * 0.0016, o_, 0.008, 0.020)
+    ob("fwh_sensor_bolt", "01010-80820", new("fwh_sensor_bolt", bm))
+    # валоповоротное устройство 6162-23-4500 на передней плоскости площадки
+    C = lambda x, dy=0.0, dz=0.0: Vector((x, BAR_C[1] + dy, BAR_C[0] + dz))
+    fl = [(BAR_C[0] + r * math.cos(math.radians(a)), BAR_C[1] + r * math.sin(math.radians(a))) for a, r in
+          ((0, 0.064), (40, 0.047), (80, 0.0465), (120, 0.064), (160, 0.047), (200, 0.0465), (240, 0.064), (280, 0.047), (320, 0.0465))]
+    bh = [_circ(p_, 0.0055, 12)[::-1] for p_ in BAR_B]
+    bm = bmesh.new(); HF._prism_zy(bm, HF._ccw(fl), XB, X_F, bh + [_circ(BAR_C, 0.040, 32)[::-1]])
+    ob("bar_gasket", "6162-23-4941", new("bar_gasket", bm, "rubber", False), 0.004)
+    bm = bmesh.new(); HF._prism_zy(bm, HF._ccw(fl), XB - 0.012, XB, bh + [_circ(BAR_C, 0.0105, 20)[::-1]])
+    case = new("bar_case", bm, "steel", False)
+    add(case, lambda b: HF._rev(b, C(XB - 0.0118), -X, [(0.0106, 0), (0.024, 0), (0.024, 0.036), (0.020, 0.040), (0.0165, 0.040), (0.0165, 0.012), (0.0106, 0.012)], 32))
+    ob("bar_case", "(без номера) Case", case)
+    bm = bmesh.new(); HF._rev(bm, C(XB - 0.070), X, [(HF.TINY, 0), (0.0125, 0), (0.0125, 0.012), (0.0145, 0.012), (0.0145, 0.016), (0.0100, 0.016), (0.0100, 0.092), (HF.TINY, 0.092)], 6)
+    sh = new("bar_shaft", bm); HF._drill(sh, [(C(XB + 0.0085, 0.0, 0.012), Vector((0, 0, -1)), 0.0016, 0.024)])
+    ob("bar_shaft", "(без номера) Shaft", sh)
+    g = HW._ring_prism(coll, M, "bar_gear", "(без номера) Gear", HW._gear_profile(N_BAR, N_BAR * M_BAR / 2, M_BAR), HW._circle(0.0101, 24),
+                       X_F + 0.0015, X_F + 0.0195, cy=-BAR_C[0], cz=BAR_C[1], mat=M["steel"])
+    HF._drill(g, [(C(XB + 0.0085, 0.0, 0.0345), Vector((0, 0, -1)), 0.0017, 0.069)])
+    ob("bar_gear", "(без номера) Gear", g)
+    bm = bmesh.new(); HF._cyl(bm, C(XB + 0.0085, 0.0, -0.0115), Vector((0, 0, 1)), 0.0015, 0.023, 8)
+    ob("bar_snap_pin", "6162-23-4531", new("bar_snap_pin", bm), 0.002)
+    bm = bmesh.new(); HRB._helix(bm, C(XB - 0.054), X, 0.0132, 0.0012, 0.030 - 0.0003, 5)
+    ob("bar_spring", "565-62-11320", new("bar_spring", bm), 0.02)
+    bm = bmesh.new(); HF._tube(bm, C(XB - 0.0535), -X, 0.0147, 0.0164, 0.0035, 24)
+    ob("bar_dust_seal", "07016-00306", new("bar_dust_seal", bm, "rubber"), 0.003)
+    for z, y in BAR_B:
+        bm = bmesh.new(); HF._tube(bm, (XB - 0.012, y, z), -X, 0.0053, 0.0095, 0.002, 16)
+        ob("bar_washer", "01643-31032", new("bar_washer", bm))
+        bm = bmesh.new(); HF._bolt(bm, (XB - 0.014, y, z), -X, 0.010, 0.030)
+        ob("bar_bolt", "01010-81030", new("bar_bolt", bm))
     return coll

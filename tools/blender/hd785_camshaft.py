@@ -31,6 +31,7 @@ FIG = "A2410-001001"
 RHO = 7850.0
 R_J = HB.CAM_R - 0.004 - 0.0002          # шейка во втулке (втулка: внутр. радиус CAM_R − 4 мм)
 R_CORE, R_BASE, LIFT, LOBE_W = 0.018, 0.021, 0.0085, 0.020
+LOBES = (('ex', -0.016, 55.0, 0.0085), ('in', -0.038, -55.0, 0.0032))      # клапан, смещение от оси цилиндра (в осях головки), фаза, подъём (ОЦЕНКА)
 XF = -HB.X_HALF                          # передний торец блока
 PLATE_T = 0.006
 R_NECK, R_SEAT = 0.0238, 0.020
@@ -43,7 +44,7 @@ KEY_W, KEY_L, KEY_H = 0.007, 0.022, 0.008
 X = Vector((1, 0, 0))
 
 
-def _lobe_poly(cy, cz, ang):
+def _lobe_poly(cy, cz, ang, LIFT=LIFT):
     """Профиль кулачка (z, y) вокруг оси (cy, cz): базовая окружность + вершина под углом ang (от +y к +z)."""
     pts = []
     for k in range(48):
@@ -69,9 +70,9 @@ def _one(coll, M, sgn, rh):
     bm = bmesh.new()
     for i in range(HB.NBANK):
         base = (HCR.PIN_ANG[i] - sgn * HB.ALPHA) / 2
-        for dx, da in ((-0.022, math.radians(55)), (0.022, -math.radians(55))):
-            x = HB.bank_x(i, sgn) + dx
-            HF._prism_zy(bm, HF._ccw(_lobe_poly(cy, cz, base + da)), x - LOBE_W / 2, x + LOBE_W / 2)
+        for kind, dx, da, lift in LOBES:
+            x = HB.bank_x(i, sgn) + sgn * dx
+            HF._prism_zy(bm, HF._ccw(_lobe_poly(cy, cz, base + math.radians(da), lift)), x - LOBE_W / 2, x + LOBE_W / 2)
     HB._boolean(cam, bm, "UNION")
     kx0, kx1 = (X_G0 + X_G1 - KEY_L) / 2, (X_G0 + X_G1 + KEY_L) / 2
     ky0 = cy + R_SEAT - (KEY_H - 0.003)
@@ -98,7 +99,8 @@ def _one(coll, M, sgn, rh):
             ey, ez = s * b + r_ear * math.cos(t), r_ear * math.sin(t)
             if s * math.cos(t) > 0 and abs(ey) > abs(yy):
                 yy, zz = ey, ez
-        out.append((cz + zz, cy + yy))
+        zc = cz + zz; sg = 1 if cz > 0 else -1
+        out.append((sg * min(sg * zc, HB.side_z(cy + yy) - 0.007), cy + yy))   # пластина лежит на торце блока, за стенку не выходит
     hole = lambda y0, r: [(cz + r * math.sin(-2 * math.pi * k / 24), y0 + r * math.cos(2 * math.pi * k / 24)) for k in range(24)]
     bm = bmesh.new(); HF._prism_zy(bm, HF._ccw(out), XF - PLATE_T, XF - 0.0001, holes=[hole(cy, R_NECK + 0.0007), hole(cy + b, 0.0065), hole(cy - b, 0.0065)])
     HB._part(coll, M, "cam_thrust_plate", "6210-41-1131", bm, smooth=False)

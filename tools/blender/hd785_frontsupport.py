@@ -1,94 +1,94 @@
-"""Опоры двигателя — каталог A2250-001001 «Front Support and Bracket» (рисунок 58).
+"""Опоры двигателя SAA12V140E-3 (HD785-7) — каталог A2250-001001 «Front Support and Bracket» (рис. 58).
 
-Состав по каталогу (сверка check_node.py, 28 объектов): опора передняя 6215-21-3710 ×1 (поз. 1), кронштейн 561-01-81211 ×1
-(поз. 2), болты 01010-62085 ×2 (поз. 3), шайбы 01643-32060 ×2 (поз. 4), кронштейны 561-01-61121 ×2 (поз. 5), штифты 04020-01434 ×4
-(поз. 6), болты 01010-62050 ×8 (поз. 7), шайбы 01643-32060 ×8 (поз. 8).
-
-Расположение (рисунок 58): передняя опора (1) с кронштейном (2) крепится к наружной грани корпуса шестерён снизу, двумя
-болтами (3) с шайбами (4). Два задних кронштейна (5) — на торце картера со стороны маховика; в каждом два штифта (6) и
-четыре болта (7) с шайбами (8). Картер маховика (A2210) в модели ещё не построен: задние кронштейны стоят на торце блока
-(x = +0,61), картер будет добавлен отдельным узлом.
-
-Геометрия (ОЦЕНКА по рисунку 58 и соседним узлам): опора 0,020 × 0,090 × 0,220 м; кронштейн 0,030 × 0,030 × 0,360 м;
-задний кронштейн 0,030 × 0,100 × 0,120 м. Опора вынесена вниз, ниже радиуса гасителя (0,12 м). Размеры головок болтов
-(M12 ≈ ø19, M10 ≈ ø16) — ОЦЕНКА: размер по номеру каталога не расшифрован, источника нет. Хвостовики болтов и штифтов
-не моделируются. Штифты входят в отверстия кронштейна (зазор 0,2 мм),
-длина штифта = толщина кронштейна. Массы: объём × 7850 кг/м³; шестигранные головки × 0,83.
+Спереди: опора 6215-21-3710 — кольцо на цапфе передней крышки с двумя стойками и лапами; под лапами балка-кронштейн 561-01-81211,
+2 болта 01010-62085 (M20×85) с шайбами 01643-32060. Кольцо на цапфе удерживает крышка 6219-21-3510 (hd785_geartrain).
+Сзади: 2 кронштейна 561-01-61121 на боковых площадках картера маховика, по 2 штифта 04020-01434 и 4 болта 01010-62050 (M20×50)
+с шайбами 01643-32060.
+Размеры — ОЦЕНКА по рисунку.
 """
 import math
 import os
 import sys
 
+import bmesh
+from mathutils import Vector
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mlib import *  # noqa: F401,F403,E402
+import hd785_frame as HF  # noqa: E402
 import hd785_wheel as HW  # noqa: E402
+import hd785_block as HB  # noqa: E402
+import hd785_geartrain as HG  # noqa: E402
+import hd785_housing as HHS  # noqa: E402
 
 FIG = "A2250-001001"
-STEEL_RHO = 7850.0
-X_CASE_FRONT = -0.779        # наружная грань корпуса шестерён (hd785_front.py: X_CASE_FRONT)
-X_BLOCK_END = 0.610          # торец блока со стороны маховика (BLOCK X ±0,61)
-X_BR0 = 0.630               # задние кронштейны — на наружной стенке картера маховика (hd785_housing.py)
-R_DAMP = 0.120               # радиус гасителя (hd785_damper.py: R_DAMP)
+RHO = 7850.0
+X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
+SX1, SX0 = HG.X_CV1 - 0.0095, HG.X_TR + 0.0005        # опора вдоль оси: задняя и передняя плоскости
+R_IN, R_OUT = HG.R_TR + 0.0002, 0.112
+Y_FT0, Y_FT1 = -0.215, -0.185                         # лапы
+Z_FT = 0.200
+FX0, FX1 = -0.830, -0.732                             # лапы и балка вдоль оси
+PLT, SHELF = 0.022, 0.110                             # задний кронштейн: толщина плиты и вылет полки
 
 
-def _vol_mass(x, y, z):
-    return x * y * z * STEEL_RHO
-
-
-def _cyl_mass(r, h, hexa=False):
-    return math.pi * r * r * h * STEEL_RHO * (0.83 if hexa else 1.0)
-
-
-def _ring_mass(r_out, r_in, h):
-    return math.pi * (r_out * r_out - r_in * r_in) * h * STEEL_RHO
+def _arc(r, a0, a1, n):
+    return [(r * math.cos(math.radians(a0 + (a1 - a0) * k / n)), r * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
 
 
 def build_front_support(coll, M):
-    ST = M["steel"]
     HW._fig(FIG)
-
-    # (1) опора передняя 6215-21-3710: плита у наружной грани корпуса шестерён, нижняя часть ниже гасителя
-    PL = (0.020, 0.090, 0.220)
-    plate = box(coll, "front_support", PL, (X_CASE_FRONT - PL[0] / 2, -0.225, 0.0), ST, bevel=0.002)
-    HW._mark(plate, "front_support", "6215-21-3710", _vol_mass(*PL))
-
-    # (2) кронштейн 561-01-81211: полка впереди опоры под гасителем
-    BR = (0.030, 0.030, 0.360)
-    brk = box(coll, "front_bracket", BR, (X_CASE_FRONT - PL[0] - BR[0] / 2, -0.255, 0.0), ST, bevel=0.002)
-    HW._mark(brk, "front_bracket", "561-01-81211", _vol_mass(*BR))
-
-    # (3) болты 01010-62085 ×2 и (4) шайбы 01643-32060 ×2: головки по передней грани опоры
-    for dz in (-0.07, 0.07):
-        y0 = -0.22
-        xw = X_CASE_FRONT - PL[0] - 0.001
-        w = cyl(coll, "front_washer", 0.0105, 0.002, (xw, y0, dz), ST, 'x', 16, 0.0)
-        cut(w, cyl(coll, "front_washer_hole", 0.0065, 0.01, (xw, y0, dz), ST, 'x', 12, 0.0))
-        HW._mark(w, "front_washer", "01643-32060", _ring_mass(0.0105, 0.0065, 0.002))
-        hd = cyl(coll, "front_bolt", 0.0095, 0.010, (xw - 0.001 - 0.005, y0, dz), ST, 'x', 6, 0.0)
-        HW._mark(hd, "front_bolt", "01010-62085", _cyl_mass(0.0095, 0.010, hexa=True))
-
-    # (5) кронштейны 561-01-61121 ×2: торец блока, x 0,610…0,640; центры z = ±0,10
-    BR5 = (0.030, 0.100, 0.120)
-    for dz in (-0.39, 0.39):
-        PIN_Y = (-0.025, 0.025)
-        kr = box(coll, "rear_bracket", BR5, (X_BR0 + BR5[0] / 2, 0.0, dz), ST, bevel=0.002)
-        for py in PIN_Y:
-            cut(kr, cyl(coll, "rear_bracket_pin_hole", 0.0047, BR5[0] + 0.02, (X_BR0 + BR5[0] / 2, py, dz),
-                        ST, 'x', 12, 0.0))
-        HW._mark(kr, "rear_bracket", "561-01-61121", _vol_mass(*BR5))
-
-        # (6) штифты 04020-01434 ×2 на кронштейн: в отверстиях, длина = толщина кронштейна
-        for py in PIN_Y:
-            pn_ = cyl(coll, "rear_dowel", 0.0045, BR5[0], (X_BR0 + BR5[0] / 2, py, dz), ST, 'x', 12, 0.0)
-            HW._mark(pn_, "rear_dowel", "04020-01434", _cyl_mass(0.0045, BR5[0]))
-
-        # (7) болты 01010-62050 ×4 и (8) шайбы 01643-32060 ×4 на кронштейн: по углам, наружная грань x = 0,640
-        for dy, dzz in ((-0.035, -0.035), (0.035, -0.035), (-0.035, 0.035), (0.035, 0.035)):
-            yy, zz = dy, dz + dzz
-            xw = X_BR0 + BR5[0] + 0.001
-            wsh = cyl(coll, "rear_washer", 0.0105, 0.002, (xw, yy, zz), ST, 'x', 16, 0.0)
-            cut(wsh, cyl(coll, "rear_washer_hole", 0.0055, 0.01, (xw, yy, zz), ST, 'x', 12, 0.0))
-            HW._mark(wsh, "rear_washer", "01643-32060", _ring_mass(0.0105, 0.0055, 0.002))
-            hb = cyl(coll, "rear_bolt", 0.0085, 0.006, (xw + 0.001 + 0.003, yy, zz), ST, 'x', 6, 0.0)
-            HW._mark(hb, "rear_bolt", "01010-62050", _cyl_mass(0.0085, 0.006, hexa=True))
+    new = lambda tag, bm, mat="steel", smooth=False: HF._obj(coll, M, tag, bm, mat, RHO, smooth)
+    ob = lambda tag, pn, o, m=None: HW._mark(o, tag, pn, HB._vol(o) * RHO if m is None else m)
+    cut = lambda o, fn: (lambda b: (fn(b), HB._boolean(o, b)))(bmesh.new())
+    add = lambda o, fn: (lambda b: (fn(b), HB._boolean(o, b, "UNION")))(bmesh.new())
+    circ = lambda c, r, n=32: [(c[0] + r * math.cos(2 * math.pi * k / n), c[1] - r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    # ---- опора 6215-21-3710: контур (z, y) — дуга кольца, стойки к лапам, нижняя связь
+    top = _arc(R_OUT, -22, 202, 40)                    # от правой стойки через верх к левой
+    outl = [(Z_FT + 0.035, Y_FT0), (Z_FT + 0.0353, Y_FT1), (Z_FT - 0.035, Y_FT1 + 0.0003)] + top + [(-Z_FT + 0.035, Y_FT1), (-Z_FT - 0.035, Y_FT1 + 0.0003), (-Z_FT - 0.0353, Y_FT0 + 0.0003)]
+    wins = [[(0.048, -0.178), (0.150, -0.1783), (0.118, -0.108)], [(-0.150, -0.178), (-0.048, -0.1783), (-0.118, -0.108)], [(-0.030, -0.1786), (0.030, -0.1789), (0.0, -0.136)]]
+    bm = bmesh.new(); HF._prism_zy(bm, HF._ccw(outl), SX0, SX1, [circ((0, 0), R_IN, 48)] + [HF._ccw(w)[::-1] for w in wins])
+    sup = new("front_support", bm)
+    add(sup, lambda b: [HF._box(b, FX0, FX1, Y_FT0 + 0.0004, Y_FT1 - 0.0004, min(s * (Z_FT - 0.0346), s * (Z_FT + 0.0349)), max(s * (Z_FT - 0.0346), s * (Z_FT + 0.0349))) for s in (1, -1)])
+    HF._drill(sup, [(Vector(((FX0 + SX0) / 2 - 0.004, Y_FT1, s * Z_FT)), -Y, 0.0105, 0.031) for s in (1, -1)])
+    if os.environ.get("GT_DBG"): print("SUP", len(sup.data.vertices), HB._vol(sup))
+    ob("front_support", "6215-21-3710", sup)
+    xb = (FX0 + SX0) / 2 - 0.004                        # болты лап — перед стойками
+    # ---- балка-кронштейн 561-01-81211 под лапами
+    half = [(0.0, -0.265), (0.400, -0.2653), (0.4003, -0.245), (0.300, -0.2453), (0.270, Y_FT0), (0.150, Y_FT0 - 0.0003), (0.125, -0.235), (0.0, -0.2353)]
+    prof = half + [(-z, y + 0.0002) for z, y in half[::-1][1:-1]]
+    bm = bmesh.new(); HF._prism_zy(bm, HF._ccw(prof), FX0, FX1)
+    beam = new("front_support_bracket", bm)
+    HF._drill(beam, [(Vector((xb, Y_FT0, s * Z_FT)), -Y, 0.0102, 0.052) for s in (1, -1)] + [(Vector(((FX0 + FX1) / 2, -0.245, s * 0.360)), -Y, 0.011, 0.022) for s in (1, -1)])
+    if os.environ.get("GT_DBG"): print("BEAM", len(beam.data.vertices), HB._vol(beam))
+    ob("front_support_bracket", "561-01-81211", beam)
+    for s in (1, -1):
+        bm = bmesh.new(); HF._tube(bm, (xb, Y_FT1, s * Z_FT), Y, 0.0105, 0.0185, 0.004, 20)
+        ob("front_support_washer", "01643-32060", new("front_support_washer", bm, "steel", True))
+        bm = bmesh.new(); HF._bolt(bm, (xb, Y_FT1 + 0.004, s * Z_FT), Y, 0.020, 0.085)
+        ob("front_support_bolt", "01010-62085", new("front_support_bolt", bm, "steel", True))
+    # ---- задние кронштейны 561-01-61121 на площадках картера маховика
+    zp = HHS.PAD_Z[1]
+    x0, x1 = 0.655, 0.770
+    for s in (1, -1):
+        zz = lambda d: s * (zp + d)
+        zb = lambda a, b_: (min(zz(a), zz(b_)), max(zz(a), zz(b_)))
+        bm = bmesh.new(); HF._prism_uv(bm, (0, 0, zz(0.0)), X, Y, Z * s, HF._ccw([(x0, -0.085), (x1, -0.0853), (x1 + 0.0003, 0.085), (x0, 0.0853)]), PLT,
+                                       [circ(p, 0.0108, 20) if s > 0 else circ(p, 0.0108, 20) for p in HHS.MNT_B])
+        br = new("rear_support_bracket", bm)
+        add(br, lambda b: HF._box(b, x0, x1, -0.085, -0.063, *zb(PLT - 0.002, PLT + SHELF)))
+        def shelf(b):
+            for xa, xc in ((x0, x0 + 0.012), (x1 - 0.012, x1)):
+                HF._prism_uv(b, (xa, 0, 0), Z * s, Y, X, HF._ccw([(zp + PLT - 0.002, -0.065), (zp + PLT + SHELF, -0.0653), (zp + PLT - 0.0017, 0.060)]), xc - xa)
+        add(br, shelf)
+        HF._drill(br, [(Vector((x, y, zz(0.0))), Z * s, 0.0071, 0.0205) for x, y in HHS.MNT_D] + [(Vector(((x0 + x1) / 2, -0.063, zz(PLT + 0.065))), -Y, 0.012, 0.024)])
+        if os.environ.get("GT_DBG"): print("RBR", len(br.data.vertices), HB._vol(br))
+        ob("rear_support_bracket", "561-01-61121", br)
+        for x, y in HHS.MNT_D:
+            bm = bmesh.new(); HF._cyl(bm, (x, y, zz(-0.014)), Z * s, 0.0070, 0.034, 16)
+            ob("rear_support_dowel", "04020-01434", new("rear_support_dowel", bm, "steel", True))
+        for x, y in HHS.MNT_B:
+            bm = bmesh.new(); HF._tube(bm, (x, y, zz(PLT)), Z * s, 0.0105, 0.0185, 0.004, 20)
+            ob("rear_support_washer", "01643-32060", new("rear_support_washer", bm, "steel", True))
+            bm = bmesh.new(); HF._bolt(bm, (x, y, zz(PLT + 0.004)), Z * s, 0.020, 0.050)
+            ob("rear_support_bolt", "01010-62050", new("rear_support_bolt", bm, "steel", True))
     return coll

@@ -1,62 +1,65 @@
-"""Маховик двигателя SAA12V140E-3 — каталог A2230-001001 «Flywheel» (рисунок 57).
+"""Маховик SAA12V140E-3 (HD785-7) — каталог A2230-001001 «Flywheel» (рис. 57).
 
-Состав по каталогу (сверка check_node.py, 23 объекта): маховик 6219-31-4100 «Flywheel Assembly» — это заголовок сборки
-без номера детали; детали: диск маховика (поз. 1, без номера), венец 6645-31-1321 ×1 (поз. 2), болты 01050-32060 ×10 (поз. 3),
-шайбы 6127-11-1620 ×10 (поз. 4), штифт 04020-01228 ×1 (поз. 5).
-
-Расположение — по рисунку 57: диск с центральной ступицей и кольцом отверстий у обода; венец насажен на наружный край;
-болты стоят по окружности у обода, шайбы — под головками, штифт — между болтами. Маховик стоит на фланце коленвала
-задней стороны двигателя: фланец за пределами модели (картер маховика A2210 — отдельный узел), его плоскость — x = X_FL.
-
-ОЦЕНКА (по рисунку и масштабу): диаметр диска 0,53 м, толщина 0,04 м, ступица Ø120 мм; число зубьев венца 120 (на рисунке
-не считается по каталогу), модуль 0,005 м; болты M12 на окружности Ø440 мм (10 штук); детали на фланце — по схеме.
-Хвостовики болтов в фланце не моделируются; масса — полных деталей.
+Сборка 6219-31-4100: маховик (поз. 1, без номера), венец 6645-31-1321 (поз. 2), 10 болтов 01050-32060 (M20×60) с шайбами
+6127-11-1620 к фланцу коленвала, штифт 04020-01228 (Ø12×28).
+Форма по рисунку: чашеобразный барабан — венец у двигателя, ступица утоплена, задний обод с резьбовыми отверстиями привода
+гидротрансформатора. Размеры — ОЦЕНКА (в каталоге их нет); число зубьев венца 144, модуль 4 — ОЦЕНКА.
 """
 import math
 import os
 import sys
 
+import bmesh
+from mathutils import Vector
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mlib import *  # noqa: F401,F403,E402
+import hd785_frame as HF  # noqa: E402
 import hd785_wheel as HW  # noqa: E402
+import hd785_block as HB  # noqa: E402
+import hd785_crank as HC  # noqa: E402
 
 FIG = "A2230-001001"
-X_FL = 0.66                       # плоскость фланца коленвала (задняя сторона блока за картером), ОЦЕНКА
-T_DISC = 0.0675                   # толщина диска: подобрана под массу маховика в сборе 130 кг (мануал, стр. 1692)
-R_DISC, R_HUB = 0.265, 0.060      # наружный радиус диска и радиус ступицы (ОЦЕНКА)
-N_RING, M_RING = 120, 0.005       # зубья венца: число и модуль (ОЦЕНКА)
-R_RING_IN = R_DISC                # венец — от наружного радиуса диска до вершин зубьев
-R_BOLT = 0.220                    # окружность болтов, ОЦЕНКА
-N_BOLT = 10
-STEEL_RHO = 7850.0
+RHO = 7850.0
+X = Vector((1, 0, 0))
+XR = HC.X_REAR                           # привалочная плоскость фланца коленвала
+N_RING, M_RING = 144, 0.004
+R_SEAT = 0.268                           # посадка венца
+T_RING0, T_RING1 = -0.010, 0.022         # венец вдоль оси (от XR)
+T_HUB, T_REAR = 0.030, 0.100             # толщина ступицы и задний торец обода
+R_RIM, N_RIM = 0.2475, 12
+PROFILE = [(0.035, 0), (0.200, 0), (0.200, T_RING0), (R_SEAT, T_RING0), (R_SEAT, T_RING1), (0.276, T_RING1), (0.276, 0.040), (0.262, 0.050),
+           (0.262, 0.085), (0.270, 0.085), (0.270, T_REAR), (0.225, T_REAR), (0.225, 0.045), (0.110, 0.032), (0.110, T_HUB), (0.035, T_HUB)]
+R_TIP = N_RING * M_RING / 2 + M_RING
 
 
-def _cylm(r, h, hexa=False):
-    return math.pi * r * r * h * STEEL_RHO * (0.83 if hexa else 1.0)
+def _pcd(k, n=HC.FW_N, r=HC.FW_PCD_R, ph=0.0):
+    a = 2 * math.pi * k / n + ph
+    return r * math.cos(a), r * math.sin(a)
 
 
 def build_flywheel(coll, M):
-    ST = M["steel"]
     HW._fig(FIG)
-    # --- диск маховика (без номера): кольцо с центральной ступицей
-    disc = HW._ring_prism(coll, M, "flywheel_disc", "(без номера) Flywheel", HW._circle(R_DISC, 96), HW._circle(R_HUB, 48),
-                          X_FL, X_FL + T_DISC, cy=0.0, cz=0.0, mat=ST)
-    # --- венец: внешние зубья по профилю шестерни (число и модуль — оценка)
-    rp = N_RING * M_RING / 2
-    outer = HW._gear_profile(N_RING, rp, M_RING, internal=False)
-    ring = HW._ring_prism(coll, M, "flywheel_ring", "6645-31-1321", outer, HW._circle(R_RING_IN, 96),
-                          X_FL, X_FL + T_DISC * 0.6, cy=0.0, cz=0.0, mat=ST)
-    # --- болты (10, M12): головки снаружи от шайб, по окружности у обода
-    for k in range(N_BOLT):
-        a = 2 * math.pi * k / N_BOLT
-        y, z = R_BOLT * math.cos(a), R_BOLT * math.sin(a)
-        # шайба (на торце диска) и головка (за шайбой), обе вдоль оси X против направления фланца
-        w = cyl(coll, "flywheel_washer", 0.0115, 0.002, (X_FL - 0.001, y, z), ST, 'x', 16, 0.0)
-        cut(w, cyl(coll, "flywheel_washer_hole", 0.0065, 0.01, (X_FL - 0.001, y, z), ST, 'x', 12, 0.0))
-        HW._mark(w, "flywheel_washer", "6127-11-1620", math.pi * (0.0115 ** 2 - 0.0065 ** 2) * 0.002 * STEEL_RHO)
-        b = cyl(coll, "flywheel_bolt", 0.0105, 0.0075, (X_FL - 0.00575, y, z), ST, 'x', 6, 0.0)
-        HW._mark(b, "flywheel_bolt", "01050-32060", _cylm(0.006, 0.030, hexa=True))
-    # --- штифт (1) между болтами, в диске
-    pin = cyl(coll, "flywheel_pin", 0.005, 0.012, (X_FL + 0.006, R_BOLT * math.cos(math.pi / N_BOLT), R_BOLT * math.sin(math.pi / N_BOLT)), ST, 'x', 12, 0.0)
-    HW._mark(pin, "flywheel_pin", "04020-01228", _cylm(0.005, 0.012))
+    ob = lambda tag, pn, o, m=None: HW._mark(o, tag, pn, HB._vol(o) * RHO if m is None else m)
+    bm = bmesh.new(); HF._rev(bm, (XR, 0, 0), X, PROFILE, 96)
+    fw = HF._obj(coll, M, "flywheel", bm, "steel", RHO, True)
+    holes = [(Vector((XR + T_HUB, *_pcd(k))), -X, 0.0105, T_HUB + 0.002) for k in range(HC.FW_N)]
+    holes.append((Vector((XR, *_pcd(0, ph=math.pi / HC.FW_N))), X, 0.0061, 0.0145))
+    holes += [(Vector((XR + T_REAR, *_pcd(k, N_RIM, R_RIM))), -X, 0.005, 0.020) for k in range(N_RIM)]
+    HF._drill(fw, holes)
+    ob("flywheel", "(без номера) Flywheel", fw)
+    prof = HW._gear_profile(N_RING, N_RING * M_RING / 2, M_RING)       # венец — призма с корректной тесселяцией торцов (без прорех у зубьев)
+    outer = HF._ccw([(r * math.sin(a), r * math.cos(a)) for r, a in prof])
+    hole = HF._ccw([((R_SEAT + 0.0001) * math.sin(2 * math.pi * k / 96), (R_SEAT + 0.0001) * math.cos(2 * math.pi * k / 96)) for k in range(96)])[::-1]
+    bm = bmesh.new(); HF._prism_zy(bm, outer, XR + T_RING0, XR + T_RING1 - 0.0002, holes=[hole])
+    ring = HF._obj(coll, M, "flywheel_ring", bm, "steel", RHO, False)
+    ob("flywheel_ring", "6645-31-1321", ring)
+    for k in range(HC.FW_N):
+        y, z = _pcd(k)
+        bm = bmesh.new(); HF._tube(bm, (XR + T_HUB, y, z), X, 0.0105, 0.0170, 0.004, 20)
+        ob("flywheel_washer", "6127-11-1620", HF._obj(coll, M, "flywheel_washer", bm, "steel", RHO, True))
+        bm = bmesh.new(); HF._bolt(bm, (XR + T_HUB + 0.004, y, z), X, 0.020, 0.064)
+        ob("flywheel_bolt", "01050-32060", HF._obj(coll, M, "flywheel_bolt", bm, "steel", RHO, True))
+    y, z = _pcd(0, ph=math.pi / HC.FW_N)
+    bm = bmesh.new(); HF._cyl(bm, (XR - 0.014, y, z), X, 0.0060, 0.028, 16)
+    ob("flywheel_dowel", "04020-01228", HF._obj(coll, M, "flywheel_dowel", bm, "steel", RHO, True))
     return coll

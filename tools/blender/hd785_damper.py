@@ -1,79 +1,92 @@
-"""Гаситель колебаний коленвала и шкив привода двигателя SAA12V140E-3 — каталоги A2330-001001 «Vibration Damper» (рисунок 60)
-и A2370-001001 «Crank Pulley» (рисунок 62).
+"""Демпфер крутильных колебаний и шкив коленвала SAA12V140E-3 (HD785-7).
 
-Состав по каталогу (сверка check_node.py): гаситель 6215-31-8200 ×1 (поз. 1), болты 01010-81235 ×12 (поз. 2),
-шайбы 01643-31232 ×12 (поз. 3), штифт 04020-01024 ×1 (поз. 4); шкив 6215-31-1530 ×1 (поз. 1), болты 6162-33-5321 ×6 (поз. 2),
-штифт 04020-01024 ×1 (поз. 3).
-
-Расположение — по рисункам 60 и 62: гаситель насажен на носок коленвала, стоит на наружной грани корпуса шестерён
-(x = X_NOSE = −0,779 м, та же плоскость, что у картера шестерён); болты его ступицы идут от носка, головки — на передней
-грани гасителя по окружности r = 0,06 м. Шкив — на передней грани гасителя, кольцом вокруг ступицы, крепится шестью
-болтами на окружности r = 0,10 м.
-
-ОЦЕНКА (по рисунку и масштабу, диаметр расточки 0,140 м): диаметр гасителя 0,24 м, толщина 0,07 м, ступица Ø80 мм;
-шкив Ø0,28 м, толщина 0,04 м; диаметры и длины крепежа; конкретное расположение штифтов.
-Хвостовики болтов в ступице не моделируются; массы — полных деталей.
+Каталог: A2370-001001 «Crank Pulley» (шкив 6215-31-1530, 6 болтов 6162-33-5321, штифт 04020-01024) и
+A2330-001001 «Vibration Damper» (демпфер 6215-31-8200, 12 болтов 01010-81235 с шайбами 01643-31232, штифт 04020-01024).
+По рисункам: шкив ступицей садится на торец носка коленвала и притянут 6 болтами через дно чашки; демпфер надет на ступицу,
+его внутренний фланец притянут к заднему торцу шкива 12 болтами со стороны двигателя. Размеры — ОЦЕНКА.
 """
 import math
 import os
 import sys
 
+import bmesh
+from mathutils import Vector
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mlib import *  # noqa: F401,F403,E402
+import hd785_frame as HF  # noqa: E402
 import hd785_wheel as HW  # noqa: E402
+import hd785_block as HB  # noqa: E402
+import hd785_crank as HC  # noqa: E402
 
-FIG_DAMPER, FIG_PULLEY = "A2330-001001", "A2370-001001"
-X_NOSE = -0.779                   # наружная грань корпуса шестерён (опора гасителя), ОЦЕНКА
-T_DAMP = 0.070                    # толщина гасителя
-R_DAMP, R_HUB = 0.175, 0.040      # наружный радиус гасителя и радиус ступицы: подобран под «шкив и демпфер в сборе 75 кг» (мануал, стр. 1689)
-R_BOLT_D = 0.060                  # окружность болтов ступицы
-N_BOLT_D = 12
-T_PULL = 0.040                    # толщина шкива
-R_PULL_IN, R_PULL_OUT = 0.075, 0.175  # наружный радиус шкива — из суммы «шкив и демпфер 75 кг» (мануал, стр. 1689)
-R_BOLT_P = 0.100
-N_BOLT_P = 6
-STEEL_RHO = 7850.0
+FIG_P, FIG_D = "A2370-001001", "A2330-001001"
+RHO = 7850.0
+X = Vector((1, 0, 0))
+XN = HC.X_NOSE                                   # торец носка
+X_DR = XN - 0.077                                # задний торец барабана шкива
+X_FLOOR, X_FRONT = XN - 0.105, XN - 0.185        # дно чашки и передний торец
+R_HUB, R_DRUM, R_CUP = 0.050, 0.095, 0.062
+WEB_T = 0.012
+R_D_IN, R_D_REC, R_D_OUT = 0.052, 0.115, 0.190
+D_X0, D_X1 = X_DR - 0.023, X_DR + 0.032          # наружное кольцо демпфера
+PCD_D, N_D = 0.078, 12
+DOWEL_A = math.radians(30)
 
 
-def _cylm(r, h, hexa=False):
-    return math.pi * r * r * h * STEEL_RHO * (0.83 if hexa else 1.0)
+def nose_dowel():
+    """Отверстие под штифт шкива в торце носка: (точка, радиус, глубина)."""
+    return Vector((XN, HC.NOSE_PCD_R * math.cos(DOWEL_A), HC.NOSE_PCD_R * math.sin(DOWEL_A))), 0.0051, 0.0125
+
+
+def _pc(r, k, n, ph=0.0):
+    a = 2 * math.pi * k / n + ph
+    return r * math.cos(a), r * math.sin(a)
 
 
 def build_damper(coll, M):
-    """Гаситель: ступица с диском. Спереди (x меньше) — головки болтов с шайбами, сзади — опора на корпус."""
-    ST = M["steel"]
-    HW._fig(FIG_DAMPER)
-    x1 = X_NOSE                     # задняя грань (к корпусу)
-    x0 = X_NOSE - T_DAMP            # передняя грань
-    HW._ring_prism(coll, M, "damper_body", "6215-31-8200", HW._circle(R_DAMP, 96), HW._circle(R_HUB, 48), x0, x1,
-                   cy=0.0, cz=0.0, mat=ST)
-    for k in range(N_BOLT_D):
-        a = 2 * math.pi * k / N_BOLT_D
-        y, z = R_BOLT_D * math.cos(a), R_BOLT_D * math.sin(a)
-        w = cyl(coll, "damper_washer", 0.0105, 0.002, (x0 - 0.001, y, z), ST, 'x', 16, 0.0)
-        cut(w, cyl(coll, "damper_washer_hole", 0.0055, 0.01, (x0 - 0.001, y, z), ST, 'x', 12, 0.0))
-        HW._mark(w, "damper_washer", "01643-31232", math.pi * (0.0105 ** 2 - 0.0055 ** 2) * 0.002 * STEEL_RHO)
-        b = cyl(coll, "damper_bolt", 0.0085, 0.0075, (x0 - 0.002 - 0.00375, y, z), ST, 'x', 6, 0.0)
-        HW._mark(b, "damper_bolt", "01010-81235", _cylm(0.006, 0.035, hexa=True))
-    a = math.pi / N_BOLT_D
-    pin = cyl(coll, "damper_pin", 0.0045, 0.012, (x0 + 0.006, R_BOLT_D * math.cos(a), R_BOLT_D * math.sin(a)), ST, 'x', 12, 0.0)
-    HW._mark(pin, "damper_pin", "04020-01024", _cylm(0.0045, 0.012))
-    return coll
-
-
-def build_pulley(coll, M):
-    """Шкив: кольцо на передней грани гасителя; крепится шестью болтами на окружности r = 0,10 м."""
-    ST = M["steel"]
-    HW._fig(FIG_PULLEY)
-    x1 = X_NOSE - T_DAMP            # задняя грань шкива — на передней грани гасителя
-    x0 = x1 - T_PULL                # передняя грань шкива (наружу, к −x)
-    HW._ring_prism(coll, M, "pulley_body", "6215-31-1530", HW._circle(R_PULL_OUT, 96), HW._circle(R_PULL_IN, 48), x0, x1,
-                   cy=0.0, cz=0.0, mat=ST)
-    for k in range(N_BOLT_P):
-        a = 2 * math.pi * k / N_BOLT_P + math.pi / N_BOLT_P
-        y, z = R_BOLT_P * math.cos(a), R_BOLT_P * math.sin(a)
-        b = cyl(coll, "pulley_bolt", 0.0085, 0.008, (x0 - 0.004, y, z), ST, 'x', 6, 0.0)
-        HW._mark(b, "pulley_bolt", "6162-33-5321", _cylm(0.005, 0.030, hexa=True))
-    pin = cyl(coll, "pulley_pin", 0.0045, 0.010, (x0 + 0.005, R_PULL_IN + 0.02, 0.0), ST, 'x', 12, 0.0)
-    HW._mark(pin, "pulley_pin", "04020-01024", _cylm(0.0045, 0.010))
+    new = lambda tag, bm, mat="steel": HF._obj(coll, M, tag, bm, mat, RHO, True)
+    ob = lambda tag, pn, o, m=None: HW._mark(o, tag, pn, HB._vol(o) * RHO if m is None else m)
+    # ---- шкив 6215-31-1530
+    HW._fig(FIG_P)
+    L = XN - X_FRONT
+    prof = [(HF.TINY, 0), (R_HUB, 0), (R_HUB, XN - X_DR), (R_DRUM, XN - X_DR), (R_DRUM, XN - X_DR + 0.024)]
+    t = XN - X_DR + 0.024
+    for k in range(8):
+        prof += [(R_DRUM, t + 0.002), (R_DRUM - 0.007, t + 0.0035), (R_DRUM - 0.007, t + 0.0065), (R_DRUM, t + 0.008)]; t += 0.010
+    prof += [(R_DRUM, L), (R_CUP, L), (R_CUP, XN - X_FLOOR), (HF.TINY, XN - X_FLOOR)]
+    bm = bmesh.new(); HF._rev(bm, (XN, 0, 0), -X, prof, 64)
+    pul = new("crank_pulley", bm)
+    holes = [(Vector((X_FLOOR, *_pc(HC.NOSE_PCD_R, k, 6))), X, HC.NOSE_BOLT_R + 0.0005, XN - X_FLOOR + 0.002) for k in range(6)]
+    holes += [(Vector((X_DR, *_pc(PCD_D, k, N_D))), -X, 0.0062, 0.026) for k in range(N_D)]
+    holes += [(Vector((X_DR, *_pc(PCD_D, 0, N_D, math.pi / N_D))), -X, 0.0051, 0.0125)]
+    p, r, d = nose_dowel(); holes += [(p, -X, r, d)]
+    HF._drill(pul, holes)
+    ob("crank_pulley", "6215-31-1530", pul)
+    for k in range(6):
+        y, z = _pc(HC.NOSE_PCD_R, k, 6)
+        bm = bmesh.new(); HF._rev(bm, (X_FLOOR, y, z), -X, [(HF.TINY, 0), (0.0140, 0), (0.0140, 0.003), (HF.TINY, 0.003)], 20)
+        HF._bolt(bm, (X_FLOOR - 0.0025, y, z), -X, 0.014, XN - X_FLOOR + 0.030 - 0.0025)
+        ob("crank_pulley_bolt", "6162-33-5321", new("crank_pulley_bolt", bm))
+    p, r, d = nose_dowel()
+    bm = bmesh.new(); HF._cyl(bm, p - X * 0.012, X, 0.0050, 0.024, 12)
+    ob("crank_pulley_dowel", "04020-01024", new("crank_pulley_dowel", bm))
+    # ---- демпфер 6215-31-8200
+    HW._fig(FIG_D)
+    x0 = X_DR                                   # привалочная плоскость фланца демпфера к шкиву
+    prof = [(R_D_IN, 0), (R_D_REC, 0), (R_D_REC, x0 - D_X0), (R_D_OUT - 0.004, x0 - D_X0), (R_D_OUT, x0 - D_X0 - 0.004), (R_D_OUT, x0 - D_X1 + 0.004),
+            (R_D_OUT - 0.004, x0 - D_X1), (R_D_REC + 0.010, x0 - D_X1), (R_D_REC + 0.010, -WEB_T), (R_D_IN, -WEB_T)]
+    bm = bmesh.new(); HF._rev(bm, (x0, 0, 0), -X, prof, 96)
+    dmp = new("damper", bm)
+    holes = [(Vector((x0 + WEB_T, *_pc(PCD_D, k, N_D))), -X, 0.0065, WEB_T + 0.002) for k in range(N_D)]
+    holes += [(Vector((x0, *_pc(PCD_D, 0, N_D, math.pi / N_D))), X, 0.0051, 0.0118)]
+    HF._drill(dmp, holes)
+    ob("damper", "6215-31-8200", dmp)
+    for k in range(N_D):
+        y, z = _pc(PCD_D, k, N_D)
+        bm = bmesh.new(); HF._tube(bm, (x0 + WEB_T, y, z), X, 0.0063, 0.0120, 0.0025, 16)
+        ob("damper_washer", "01643-31232", new("damper_washer", bm))
+        bm = bmesh.new(); HF._bolt(bm, (x0 + WEB_T + 0.0025, y, z), X, 0.012, 0.035)
+        ob("damper_bolt", "01010-81235", new("damper_bolt", bm))
+    y, z = _pc(PCD_D, 0, N_D, math.pi / N_D)
+    bm = bmesh.new(); HF._cyl(bm, (x0 - 0.012, y, z), X, 0.0050, 0.0235, 12)
+    ob("damper_dowel", "04020-01024", new("damper_dowel", bm))
     return coll
