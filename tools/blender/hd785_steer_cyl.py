@@ -42,12 +42,15 @@ FIGS = {'L': dict(fig='H3410-036001', t28='707-86-68080', t29='707-86-68090', el
         'R': dict(fig='H3410-036003', t28='707-86-68100', t29='707-86-68110', elbow='02782-10628', plate='707-88-03690')}
 
 
-def _canon_matrix(P1, A):
-    """Канонические оси (цилиндр вдоль машинной x из начала координат, y вверх) → машина: x → A, начало → P1."""
+def _canon_matrix(P1, A, U=None):
+    """Канонические оси (цилиндр вдоль машинной x из начала координат, y — ось пальцев) → машина: x → A, y → U ⊥ A,
+    начало → P1. Матрица ортонормальная: сдвиг (shear) Blender в matrix_world не хранит (шток уходил на 6 см вниз)."""
     A = Vector(A).normalized()
-    W = A.cross(Y).normalized()                  # образ машинной z
+    U = Vector(Y if U is None else U)
+    U = (U - A * A.dot(U)).normalized()
+    W = A.cross(U).normalized()                  # образ машинной z
     Bv = lambda v: Vector(B(v.x, v.y, v.z))
-    cx, cy, cz = Bv(A), -Bv(W), Bv(Y)            # столбцы: образы осей Blender X (=x), Y (=−z), Z (=y)
+    cx, cy, cz = Bv(A), -Bv(W), Bv(U)            # столбцы: образы осей Blender X (=x), Y (=−z), Z (=y)
     Mx = Matrix(((cx.x, cy.x, cz.x, 0), (cx.y, cy.y, cz.y, 0), (cx.z, cy.z, cz.z, 0), (0, 0, 0, 1)))
     return Matrix.Translation(Vector(B(*P1))) @ Mx
 
@@ -57,7 +60,7 @@ def build_one(coll, M, side):
     F = FIGS[side]; HW._fig(F['fig'])
     sx = HSF.SIDE[side]['sx']; J = HSF.joints(side)
     P2 = Vector(J['CYL'])
-    P1 = Vector((sx * HST.CYL_PIN[0], P2.y, HST.CYL_PIN[1]))
+    P1 = Vector((sx * HST.CYL_PIN[0], HST.CYL_Y, HST.CYL_PIN[1]))   # палец на раме — в плоскости качания рычага кулака
     L = (P2 - P1).length
     t_p0 = T_BOT + STROKE / 2                    # поршень в середине хода
     t_p1 = t_p0 + PIST_W
@@ -158,7 +161,7 @@ def build_one(coll, M, side):
         o.matrix_world = Rl @ o.matrix_world
     # ---------------- 3: шток 707-58-70A31 (хвостовик Ø50 под поршень и гайку) — проушина добавляется после поворота
     rod = _rev(coll, 'tmp', [(0, t_p0 - 0.03), (0.025, t_p0 - 0.03), (0.025, t_p1), (ROD, t_p1), (ROD, L - 0.20), (0.025, L - 0.17), (0.025, L), (0, L)], O, X, ST, 32)   # шейка Ø50 у проушины: зазор в наклонной вилке
-    T = _canon_matrix(P1, P2 - P1)
+    T = _canon_matrix(P1, P2 - P1, HST.kp_axis(sx))
     for o in [o for o in coll.objects if o not in before]:
         o.matrix_world = T @ o.matrix_world
     # проушина штока — в вилке рычага кулака, ось пальца наклонена вместе со стойкой (система стойки)
@@ -167,7 +170,7 @@ def build_one(coll, M, side):
     e = (sx * HSF.RX + sx * HSF.EYE_CYL[0], yb + 0.04, HSF.FZ + HSF.EYE_CYL[1])
     Co = Vector((e[0], 0.0, e[2]))
     eye_o = HST._rod_eye(coll, M, Co, e[1], snap='04065-01104')       # втулка 7, кольца 8 ×2, 9 ×2
-    oc = _rev(coll, 'tmp_cut', [(0, e[1] - 0.5), (0.06, e[1] - 0.5), (0.06, e[1] + 0.5), (0, e[1] + 0.5)], Co, Y, ST, 32)
+    oc = _rev(coll, 'tmp_cut', [(0, e[1] - 0.5), (0.05, e[1] - 0.5), (0.05, e[1] + 0.5), (0, e[1] + 0.5)], Co, Y, ST, 32)   # R 0,05 — внутри стенки проушины (0,0375…0,06): при 0,06 поверхности совпадали, лишняя «ручка»
     Mx = HSF._strut_matrix(side, False)
     for o in [o for o in coll.objects if o not in before]:
         o.matrix_world = Mx @ o.matrix_world
