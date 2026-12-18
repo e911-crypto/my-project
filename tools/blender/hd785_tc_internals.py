@@ -110,23 +110,51 @@ U_RT1 = -0.0525                  # держатель 9 (кат. 561-13-71141): 
 R_RT0, R_RT1 = 0.0985, 0.150
 R_RB = 0.124
 U_NUT = (-0.072, -0.0615, -0.051)  # гайки подшипника 711-28-42681 ×2 на валу статора
-U_SF0, U_SF1 = -0.050, -0.038    # фланец вала статора (привёрнут к перемычке заднего корпуса сзади, 12 болтов M12×30)
-R_SF1 = 0.092
-R_SFB = 0.074                    # болты фланца вала статора: отверстия r 0,068…0,080 — мимо канавки кольца 198-13-42710 (r 0,083…0,087)
+U_SF0, U_SF1 = -0.018, -0.006  # фланец вала статора — за перемычкой заднего корпуса, головки болтов видны на виде сзади 9JB03517
+R_SF1 = 0.165                    # фланец вала статора: окружность болтов на виде сзади r 0,150 (75 пкс при 496 пкс/м) + головка
+R_SFB = 0.150                    # 12 болтов M12×30 вал статора → перемычка: вид сзади 9JB03517, кольцо болтов y 790 при центре y 865 → 0,151 м
 U_WEB0, U_WEB1 = -0.038, -0.018  # перемычка заднего корпуса 561-13-83111 (рис. 253: центральная ступица и 4 окна)
-R_WEB0 = 0.052
+R_WEB0 = 0.0585                  # расточка перемычки под трубу вала статора (Ø116)
 
 # ------------------------------------------------------------------ входной вал (F3300-008002) — т.6
 U_SHF0 = -0.600                  # передний торец входного вала (внутри муфты)
 U_SHF1, U_SHF2 = -0.394, -0.378  # фланец входного вала (x 620…650)
-U_RET0 = -0.402                  # держатель 561-13-79372 — перед фланцем, 18 болтов M16×55 на r 0,099 (y 700) в ступицу корпуса блокировки
-R_IB = 0.106                     # разрез: y 700 → r 0,099; сдвинуто на 0,106, чтобы отверстие M16 не задевало канавку кольца 07000-75170 (ОЦЕНКА)
+R_IB = 0.106                     # разрез: y 700 → r 0,099; фото CPH12531: кольцо болтов (27) на ≈ 0,6 радиуса шестерни; 0,106 — мимо канавки кольца 07000-75170
 R_IS0, R_IS1, R_IS2 = 0.043, 0.0625, 0.068   # вал: отверстие, шейка уплотнения, шейка подшипника (y 810, —, 760)
-U_BRI0, U_BRI1 = -0.478, -0.457  # подшипник 711-23-11240 в передней стенке корпуса отбора мощности (стенка −0,48…−0,455)
+# ------------------------------------------------------------------ отбор мощности (F3300-008002/008005/008010) — т.8
+# SRU05950 стр. 24 (PDF 1720): ведущая шестерня (28) привёрнута кольцом болтов к турбине и муфте в сборе (26), на ступице —
+# внутренняя обойма (62); наружная обойма (66) — в центральной стенке корпуса отбора мощности (65). Мануал стр. 12: шестерни
+# 108 з. (места насосов 3, 4) и 91 з. (место насоса 5); входной вал 96 з. (стр. 13). Модуль — ОЦЕНКА по межосевым.
+M_PTO = 0.0034                   # модуль: 3,4·(96+108)/2 = 0,3468 (вид спереди 0,353 / 0,346), 3,4·(96+91)/2 = 0,3179 (0,312)
+Z_DRV, Z_PTO, Z_CHG = 96, 108, 91
+U_GT0, U_GT1 = -0.364, -0.333    # венцы всех шестерён (ведущая прижата к переднему торцу корпуса блокировки u −0,333)
+U_GW0 = -0.358                   # ступица/диск ведомых шестерён −0,358…−0,338
+U_CW0, U_CW1 = -0.418, -0.390    # центральная стенка корпуса отбора мощности (разрез A-A x 595…660 → −0,406…−0,373; сдвиг −12 мм под головки M16)
+U_BRI0, U_BRI1 = -0.418, -0.397  # подшипник 711-23-11240 (обоймы 62/66) в центральной стенке
+U_RET0 = -0.372                  # держатель 561-13-79372 −0,372…−0,364 под головками 18 болтов M16×55
+U_CV0, U_CV1, U_CVS = -0.492, -0.480, -0.468   # крышки лепестков: фланец −0,492…−0,480, центрирующий поясок до −0,468
+U_PAD0 = -0.520                  # площадка насоса на крышке −0,520…−0,492 (R 0,075 — вид спереди)
+R_LB108, R_LB91 = 0.1750, 0.1500  # расточки лепестков: кольца 07000-75345 (внутр. Ø345) и 07000-75295 (Ø295) на пояске крышки
+R_CH108, R_CH91 = 0.190, 0.162   # камеры шестерён (вершины 0,187 / 0,1581 + 3 мм)
+R_LOBE108, R_LOBE91 = 0.197, 0.170   # лепестки корпуса (вид спереди: R 0,17 ± 0,03 — у 108 з. увеличено до 0,197, иначе нет стенки)
+R_CVB108, R_CVB91 = 0.184, 0.159     # болты крышек M10×30 (8 на крышку)
+U_PB0, U_PB1 = -0.500, -0.472    # подшипник 711-28-44330 в крышке (Ø75/125: кольцо 04065-01254 — для отверстия Ø125)
+R_PB0, R_PB1 = 0.0375, 0.0625
+
+
+def pto_centres():
+    """Центры ведомых шестерён (v, w): направления — на центры площадок насосов 3, 4, 5 по виду спереди (hd785_tx_housing.PUMPS),
+    расстояние — межосевое по модулю M_PTO."""
+    a3, a4, a5 = math.atan2(-0.232, 0.266), math.atan2(0.222, 0.266), math.atan2(-0.232, -0.208)
+    d108 = M_PTO * (Z_DRV + Z_PTO) / 2
+    d91 = M_PTO * (Z_DRV + Z_CHG) / 2
+    return [("561-13-74312", Z_PTO, a3, d108), ("561-13-74312", Z_PTO, a4, d108), ("561-13-74411", Z_CHG, a5, d91)]
+
+
 R_IFL = 0.125                    # фланец входного вала и держатель 561-13-79372 (ОЦЕНКА: шире ступицы на шайбы M16)
 R_HUBO = 0.125                   # ступица корпуса блокировки: на разрезе r 0,068…0,109; расширена до 0,125 под резьбу M16 (ОЦЕНКА)
 R_TSB = 0.020                    # осевой масляный канал вала турбины (ОЦЕНКА)
-U_PLUG_SS = -0.0455              # пробки вала статора — радиально в ободе фланца
+U_PLUG_SS = -0.012               # пробки вала статора — радиально в ободе фланца
 PLUGS_SS = (("07043-70211", 0.25 * math.pi + 0.0123), ("07043-70211", 1.25 * math.pi + 0.0123),
             ("419-15-12750", 0.75 * math.pi + 0.0123), ("419-15-12750", 1.75 * math.pi + 0.0123))
 U_BALL, R_BALL = -0.1445, 0.0801  # шарики 04260-00635 в радиальных отверстиях обоймы (Ø6,4 × 6,8 от наружной поверхности)
@@ -145,7 +173,7 @@ def _t_trunc(ar):
     return math.acos(max(-1.0, min(1.0, c)))
 
 
-def rev(bm, prof, seg=96, a0=0.0):
+def rev(bm, prof, seg=96, a0=0.0, c=(0.0, 0.0)):
     """Тело вращения вокруг оси u: prof — замкнутый контур [(u, r)], r > 0; a0 — поворот сетки (для булевых операций).
     Контур приводится к обходу против часовой стрелки в плоскости (u, r): иначе нормали смотрят внутрь и булева разность
     (сверловка) молча не срабатывает (так было с фланцем насоса — 36 отверстий не прорезались)."""
@@ -154,11 +182,12 @@ def rev(bm, prof, seg=96, a0=0.0):
     if area < 0:
         prof = prof[::-1]
     n = len(prof)
+    cv, cw = c
     rings = []
     for s in range(seg):
         a = a0 + 2 * math.pi * s / seg
-        c, sn = math.cos(a), math.sin(a)
-        rings.append([bm.verts.new(B(u, r * c, r * sn)) for (u, r) in prof])
+        cs, sn = math.cos(a), math.sin(a)
+        rings.append([bm.verts.new(B(u, cv + r * cs, cw + r * sn)) for (u, r) in prof])
     for s in range(seg):
         P, Q = rings[s], rings[(s + 1) % seg]
         for i in range(n):
@@ -167,11 +196,11 @@ def rev(bm, prof, seg=96, a0=0.0):
     return bm
 
 
-def ring(bm, u0, u1, r0, r1, seg=96, a0=0.0):
-    return rev(bm, [(u0, r0), (u1, r0), (u1, r1), (u0, r1)], seg, a0)
+def ring(bm, u0, u1, r0, r1, seg=96, a0=0.0, c=(0.0, 0.0)):
+    return rev(bm, [(u0, r0), (u1, r0), (u1, r1), (u0, r1)], seg, a0, c)
 
 
-def toothed(bm, u0, u1, r_plain, r_root, r_tip, n, frac=0.45, phase=0.0, k_fl=0.18):
+def toothed(bm, u0, u1, r_plain, r_root, r_tip, n, frac=0.45, phase=0.0, k_fl=0.18, c=(0.0, 0.0)):
     """Зубчатый (шлицевой) венец: призма вдоль u; одна граница — окружность r_plain, другая — n трапециевидных зубьев
     root → tip (наружные зубья, если r_tip > r_plain, внутренние — если r_tip < r_plain). frac — доля шага под зубом."""
     angs, rt = [], []
@@ -185,7 +214,7 @@ def toothed(bm, u0, u1, r_plain, r_root, r_tip, n, frac=0.45, phase=0.0, k_fl=0.
     m = len(angs)
 
     def loop(u, rr_list):
-        return [bm.verts.new(B(u, r * math.cos(a), r * math.sin(a))) for a, r in zip(angs, rr_list)]
+        return [bm.verts.new(B(u, c[0] + r * math.cos(a), c[1] + r * math.sin(a))) for a, r in zip(angs, rr_list)]
     T0, T1 = loop(u0, rt), loop(u1, rt)
     P0, P1 = loop(u0, [r_plain] * m), loop(u1, [r_plain] * m)
     for i in range(m):
@@ -194,6 +223,17 @@ def toothed(bm, u0, u1, r_plain, r_root, r_tip, n, frac=0.45, phase=0.0, k_fl=0.
         bm.faces.new((P0[j], P0[i], P1[i], P1[j]))
         bm.faces.new((T0[j], T0[i], P0[i], P0[j]))
         bm.faces.new((T1[i], T1[j], P1[j], P1[i]))
+    return bm
+
+
+def cyl(bm, u0, u1, r, c=(0.0, 0.0), n=96, a0=0.013):
+    """Сплошной цилиндр с торцами (резак для булевой разности): ось ∥ u через c = (v, w)."""
+    A = [bm.verts.new(B(u0, c[0] + r * math.cos(a0 + 2 * math.pi * k / n), c[1] + r * math.sin(a0 + 2 * math.pi * k / n))) for k in range(n)]
+    Q = [bm.verts.new(B(u1, c[0] + r * math.cos(a0 + 2 * math.pi * k / n), c[1] + r * math.sin(a0 + 2 * math.pi * k / n))) for k in range(n)]
+    bm.faces.new(A[::-1]); bm.faces.new(Q)
+    for k in range(n):
+        m = (k + 1) % n
+        bm.faces.new((A[k], A[m], Q[m], Q[k]))
     return bm
 
 
@@ -450,9 +490,9 @@ def build_internals(coll, M, HH, HF):
 
     # ---------------- вал статора, уплотнение, пробки, подшипник насоса, гайки
     put("shaft", "(без номера) Shaft", FIG_TC, rev(bmesh.new(), [
-        (U_RACE0, R_SS0), (U_SF1, R_SS0), (U_SF1, 0.083), (U_SF1 - 0.003, 0.083), (U_SF1 - 0.003, 0.087), (U_SF1, 0.087),
-        (U_SF1, R_SF1), (U_SF0, R_SF1), (U_SF0, R_SS1), (U_RACE0, R_SS1)], 96), SL, STEEL)
-    put("seal", "198-13-42710", FIG_TC, ring(bmesh.new(), U_SF1 - 0.003, U_SF1, 0.083, 0.087, 64), RB, RUBBER)
+        (U_RACE0, R_SS0), (U_SF1, R_SS0), (U_SF1, R_SF1), (U_SF0, R_SF1), (U_SF0, 0.087), (U_SF0 + 0.003, 0.087),
+        (U_SF0 + 0.003, 0.083), (U_SF0, 0.083), (U_SF0, R_SS1), (U_RACE0, R_SS1)], 96), SL, STEEL)
+    put("seal", "198-13-42710", FIG_TC, ring(bmesh.new(), U_SF0, U_SF0 + 0.003, 0.083, 0.087, 64), RB, RUBBER)   # торец фланца к перемычке
     for (pn, a) in PLUGS_SS:
         # пробки масляных каналов: радиально в ободе фланца вала статора (u −0,0455), резьбовая часть Ø8 × 8 мм в отверстии,
         # головка Ø10 × 3 мм над ободом (ОЦЕНКА размеров: каталог даёт только номер)
@@ -482,11 +522,10 @@ def build_internals(coll, M, HH, HF):
     # корпус блокировки 16: ступица (к фланцу входного вала, канавка под кольцо 07000-75170 на торце), диск с расточкой
     # под подшипник 711-20-11550, втулка под внутренние уплотнения поршня (2 канавки), фланец под 30 болтов
     put("lk_housing", "561-13-77110", FIG_DC, rev(bmesh.new(), [
-        (U_HUB_F, 0.060), (U_HS0, 0.060), (U_HS0, 0.068), (U_PIS0, 0.068), (U_PIS0, 0.095), (-0.2865, 0.095),
+        (U_HS0, 0.068), (U_PIS0, 0.068), (U_PIS0, 0.095), (-0.2865, 0.095),
         (-0.2865, R_PIS0), (-0.2875, R_PIS0), (-0.2875, 0.1015), (-0.2905, 0.1015), (-0.2905, R_PIS0), (-0.2965, R_PIS0),
         (-0.2965, 0.1015), (-0.2995, 0.1015), (-0.2995, R_PIS0), (U_PIS0, R_PIS0),
-        (U_PIS0, R_DRUM1), (U_HF0, R_DRUM1), (U_HF0, R_DRUM0), (U_HS0, R_DRUM0), (U_HS0, R_HUBO),
-        (U_HUB_F, R_HUBO), (U_HUB_F, 0.0905), (U_HUB_F + 0.003, 0.0905), (U_HUB_F + 0.003, 0.0835), (U_HUB_F, 0.0835)],
+        (U_PIS0, R_DRUM1), (U_HF0, R_DRUM1), (U_HF0, R_DRUM0), (U_HS0, R_DRUM0)],
         128), ST, STEEL)
     put("piston", "561-13-77210", FIG_DC, rev(bmesh.new(), [
         (U_PIS0, R_PIS0), (U_PIS1, R_PIS0), (U_PIS1, R_PIS1), (-0.2875, R_PIS1), (-0.2875, R_PIS1 - 0.0035),
@@ -528,7 +567,7 @@ def build_internals(coll, M, HH, HF):
     fast("01010-81040", "01643-31032", 0.010, 0.040, 0.0032, pts_on(36, R_PB, 0.0), U_PF1, +1, FIG_TC)               # насос → корпус привода
     fast("01010-81050", "01643-31032", 0.010, 0.050, 0.0032, pts_on(18, R_RB, 0.0), U_RT1, +1, FIG_TC)               # держатель → насос
     fast("01010-81025", "01643-31032", 0.010, 0.025, 0.0032, pts_on(24, R_BC, 0.0), U_SFL1, +1, FIG_TC)              # статор → обойма
-    fast("01010-81230", "01643-31232", 0.012, 0.030, 0.0032, pts_on(12, R_SFB, 0.0), U_WEB1, +1, FIG_TC)             # вал статора → задний корпус
+    fast("01010-81230", "01643-31232", 0.012, 0.030, 0.0032, pts_on(12, R_SFB, 0.0), U_SF1, +1, FIG_TC)              # вал статора → перемычка заднего корпуса
     fast("01010-81235", "01643-31232", 0.012, 0.035, 0.0032, pts_on(30, R_HB, 0.0), U_HF0, -1, FIG_DC)               # корпус блокировки → корпус привода
     for a in (PHI0 + math.pi / 36, PHI0 + math.pi / 36 + math.pi):   # пробки 07040-11007 ×2 во фланце насоса (между болтами)
         v, w = polar(R_PB, a)
@@ -537,21 +576,69 @@ def build_internals(coll, M, HH, HF):
                                         (0.0001, 0.005)], 6)
         put("plug", "07040-11007", FIG_TC, bm, ST, STEEL)
 
-    # ---------------- входной вал (F3300-008002)
-    put("in_shaft", "561-13-71351", FIG_IN, rev(bmesh.new(), [
-        (U_SHF0, R_IS0), (U_SHF2, R_IS0), (U_SHF2, R_IFL), (U_SHF1, R_IFL), (U_SHF1, R_IS2), (-0.480, R_IS2),
-        (-0.480, R_IS1), (-0.4855, R_IS1), (-0.4855, 0.0595), (-0.4885, 0.0595), (-0.4885, R_IS1),
-        (-0.4905, R_IS1), (-0.4905, 0.0595), (-0.4935, 0.0595), (-0.4935, R_IS1), (U_SHF0, R_IS1)], 96), SL, STEEL)
-    put("retainer", "561-13-79372", FIG_IN, ring(bmesh.new(), U_RET0, U_SHF1, R_IS2, R_IFL, 96), ST, STEEL)
+    # ---------------- входной вал 561-13-71351 = ступица + ведущая шестерня 96 з. (F3300-008002), привёрнут к корпусу блокировки
+    rr, rt = M_PTO * (Z_DRV / 2 - 1.25), M_PTO * (Z_DRV / 2 + 1)
+    ish = put("in_shaft", "561-13-71351", FIG_IN, rev(bmesh.new(), [
+        (U_SHF0, R_IS0), (-0.345, R_IS0), (-0.345, 0.050), (U_GT1, 0.050), (U_GT1, 0.0855), (U_GT1 - 0.003, 0.0855),
+        (U_GT1 - 0.003, 0.0885), (U_GT1, 0.0885), (U_GT1, rr), (U_GT0, rr), (U_GT0, 0.090), (U_BRI1, 0.090),
+        (U_BRI1, R_IS2), (U_BRI0, R_IS2), (U_BRI0, R_IS1),
+        (-0.4855, R_IS1), (-0.4855, 0.0595), (-0.4885, 0.0595), (-0.4885, R_IS1),
+        (-0.4905, R_IS1), (-0.4905, 0.0595), (-0.4935, 0.0595), (-0.4935, R_IS1), (U_SHF0, R_IS1)], 128), SL, STEEL)
+    HH.union_into(ish, [toothed(bmesh.new(), U_GT0, U_GT1, rr - 0.001, rr, rt, Z_DRV, 0.5, 0.0, 0.25)])
+    put("retainer", "561-13-79372", FIG_IN, ring(bmesh.new(), U_RET0, U_GT0, 0.090, R_IFL, 96), ST, STEEL)
     fast("01010-61655", "01643-31645", 0.016, 0.055, 0.0045, pts_on(18, R_IB, 0.0), U_RET0, -1, FIG_IN)
     put("bearing", "711-23-11240", FIG_IN, _roller_bearing(U_BRI0, U_BRI1, R_IS2, 0.100, 18), SL, STEEL)
-    put("oring", "07000-75170", FIG_IN, _oring_bm((U_HUB_F + 0.0015), 0.0870, 0.0015), RB, RUBBER)       # торец ступицы корпуса блокировки (канавка r 0,0885…)
+    put("oring", "07000-75170", FIG_IN, _oring_bm(U_GT1 - 0.0015, 0.0870, 0.0015), RB, RUBBER)   # канал масла к поршню блокировки: торец шестерни ↔ корпус 16
     for (u0, u1) in ((-0.4885, -0.4855), (-0.4935, -0.4905)):
         put("seal", "19M-13-21370", FIG_IN, ring(bmesh.new(), u0, u1, 0.0595, 0.0705, 64), SL, STEEL)
     put("oilseal", "07012-60125", FIG_IN, _lip_seal(-0.505, -0.496, R_IS1, 0.0705), RB, RUBBER)
     put("seal", "562-13-79710", FIG_IN, _lip_seal(-0.512, -0.505, R_IS1, 0.078), RB, RUBBER)
     put("bushing", "561-13-75380", FIG_IN, ring(bmesh.new(), U_SHF0, -0.585, 0.035, R_IS0, 64), BZ, BRONZE)
+    build_pto(put, fast, HH, HF, M)
     return out
+
+
+def pto_phase(z_g, a, d):
+    """Фаза зубьев ведомой шестерни: у линии центров её зуб стоит во впадине ведущей (и наоборот)."""
+    wd, wg = 2 * math.pi / Z_DRV, 2 * math.pi / z_g
+    f = ((a - PHI0) / wd) % 1.0                      # доля шага ведущей в точке зацепления (0,5 — середина зуба)
+    b = a + math.pi                                   # направление на ведущую из центра ведомой
+    return b - PHI0 - wg * ((f + 0.5) % 1.0) - wg * 0.5
+
+
+def build_pto(put, fast, HH, HF, M):
+    """Шестерни отбора мощности 108 з. ×2 (561-13-74312, рис. 254 поз. 10) и 91 з. (561-13-74411, рис. 008010 поз. 2):
+    венец в плоскости ведущей 96 з., диск, ступица через центральную стенку к подшипнику 711-28-44330 в крышке лепестка;
+    крышки 711-28-44351 ×2 / 711-28-44450, пластины 711-28-44340, стопорные кольца 04065-01254, гайки 01530-06214,
+    кольца 07000-75345 ×2 / 07000-75295, болты крышек 01010-81030 ×16 / ×8 с шайбами 01643-31032.
+    Вращение: ведущая (с двигателем) по часовой стрелке при взгляде с двигателя → ведомые — против часовой; передаточные
+    96/108 = 0,889 (насосы 3, 4) и 96/91 = 1,055 (насос 5)."""
+    ST, SL, RB = M["steel"], M["steel_light"], M["rubber"]
+    for k, (pn, z, a, d) in enumerate(pto_centres()):
+        c = polar(d, a)
+        fig = FIG_PTO if z == Z_PTO else "F3300-008010"
+        rr, rt = M_PTO * (z / 2 - 1.25), M_PTO * (z / 2 + 1)
+        g = put("pto_gear", pn, fig, rev(bmesh.new(), [
+            (-0.512, 0.025), (U_GW0 + 0.020, 0.025), (U_GW0 + 0.020, rr - 0.012), (U_GT1, rr - 0.012), (U_GT1, rr),
+            (U_GT0, rr), (U_GT0, rr - 0.012), (U_GW0, rr - 0.012), (U_GW0, 0.045), (U_PB1, 0.045), (U_PB1, R_PB0),
+            (-0.500, R_PB0), (-0.500, 0.030), (-0.512, 0.030)], 128, 0.0, c), SL, STEEL)
+        HH.union_into(g, [toothed(bmesh.new(), U_GT0, U_GT1, rr - 0.001, rr, rt, z, 0.5, pto_phase(z, a, d), 0.25, c)])
+        cpn = "711-28-44351" if z == Z_PTO else "711-28-44450"
+        rlb = R_LB108 if z == Z_PTO else R_LB91
+        rcf = (R_LOBE108 if z == Z_PTO else R_LOBE91) - 0.004
+        put("pto_cover", cpn, fig, rev(bmesh.new(), [
+            (U_PAD0, R_PB1), (U_CVS, R_PB1), (U_CVS, rlb - 0.005), (-0.472, rlb - 0.005), (-0.472, rlb), (U_CV1, rlb),
+            (U_CV1, rcf), (U_CV0, rcf), (U_CV0, 0.075), (U_PAD0, 0.075)], 128, 0.0, c), ST, STEEL)
+        put("oring", "07000-75345" if z == Z_PTO else "07000-75295", fig,
+            rev(bmesh.new(), [(-0.4745 + 0.0025 * math.cos(2 * math.pi * i / 16), rlb - 0.0025 + 0.0025 * math.sin(2 * math.pi * i / 16))
+                              for i in range(16)], 96, 0.0, c), RB, RUBBER)
+        put("bearing", "711-28-44330", fig, _ball_bearing(U_PB0, U_PB1, R_PB0, R_PB1, 0.018, 16, c), SL, STEEL)
+        put("plate", "711-28-44340", fig, ring(bmesh.new(), -0.503, -0.500, 0.030, 0.0585, 64, 0.0, c), ST, STEEL)
+        put("snap", "04065-01254", fig, ring(bmesh.new(), -0.503, -0.500, 0.0595, 0.0655, 64, 0.0, c), ST, STEEL)
+        put("nut", "01530-06214", fig, _slotted_nut(-0.512, -0.503, 0.030, 0.046, c), ST, STEEL)
+        rb = R_CVB108 if z == Z_PTO else R_CVB91
+        pts = [(c[0] + v, c[1] + w) for (v, w) in pts_on(8, rb, math.pi / 8)]
+        fast("01010-81030", "01643-31032", 0.010, 0.030, 0.0032, pts, U_CV0, -1, fig)
 
 
 def _vol(ob):
@@ -566,7 +653,7 @@ def _vol(ob):
     return abs(v) / 6.0
 
 
-def _ball_bearing(u0, u1, r_in, r_out, d_ball, n_ball):
+def _ball_bearing(u0, u1, r_in, r_out, d_ball, n_ball, c=(0.0, 0.0)):
     """Шарикоподшипник: внутреннее и наружное кольца с желобами, шарики (одно тело из нескольких оболочек —
     кольца и шарики не касаются, зазор 0,3 мм; объединение не требуется: оболочки не пересекаются)."""
     bm = bmesh.new()
@@ -584,7 +671,7 @@ def _ball_bearing(u0, u1, r_in, r_out, d_ball, n_ball):
         rr = rm - math.sqrt(max(0.0, g * g - (uu - um) ** 2))
         prof_i.append((uu, min(rr, rin_top)))
     prof_i.append((u0, rin_top))
-    rev(bm, prof_i, 64)
+    rev(bm, prof_i, 64, 0.0, c)
     rout_bot = rm + 0.55 * rb
     dz = math.sqrt(max(0.0, g * g - (rout_bot - rm) ** 2))
     prof_o = [(u0, rout_bot)]
@@ -593,11 +680,10 @@ def _ball_bearing(u0, u1, r_in, r_out, d_ball, n_ball):
         rr = rm + math.sqrt(max(0.0, g * g - (uu - um) ** 2))
         prof_o.append((uu, max(rr, rout_bot)))
     prof_o += [(u1, rout_bot), (u1, r_out), (u0, r_out)]
-    rev(bm, prof_o, 64)
+    rev(bm, prof_o, 64, 0.0, c)
     for j in range(n_ball):
         a = 2 * math.pi * j / n_ball
-        c = B(um, rm * math.cos(a), rm * math.sin(a))
-        _sphere(bm, c, rb, 16, 10)
+        _sphere(bm, B(um, c[0] + rm * math.cos(a), c[1] + rm * math.sin(a)), rb, 16, 10)
     return bm
 
 
@@ -649,7 +735,7 @@ def _roller_bearing(u0, u1, r_in, r_out, n_roll):
     return bm
 
 
-def _slotted_nut(u0, u1, r_in, r_out):
+def _slotted_nut(u0, u1, r_in, r_out, c=(0.0, 0.0)):
     """Круглая шлицевая гайка (стопорная): кольцо с 6 пазами под ключ по наружному краю."""
     bm = bmesh.new()
     n = 6
@@ -671,7 +757,7 @@ def _slotted_nut(u0, u1, r_in, r_out):
     m = len(A2)
 
     def loop(u, rl):
-        return [bm.verts.new(B(u, r * math.cos(a), r * math.sin(a))) for a, r in zip(A2, rl)]
+        return [bm.verts.new(B(u, c[0] + r * math.cos(a), c[1] + r * math.sin(a))) for a, r in zip(A2, rl)]
     T0, T1 = loop(u0, R2), loop(u1, R2)
     P0, P1 = loop(u0, [r_in] * m), loop(u1, [r_in] * m)
     for i in range(m):
@@ -715,6 +801,8 @@ def _holes(pts, u, a, r, depth):
 
 
 def drill_all(coll, HF):
+    def coll_objects(_F):
+        return [o for o in coll.objects if o.type == "MESH"]
     """Отверстия: сквозные — Ø d + 1 мм в прижимаемой детали, резьбовые — Ø d на длину завинчивания (резьба в отверстии
     не моделируется — ОЦЕНКА упрощения). Глубина — по длине болта из номера каталога."""
     F = lambda tag, pn: _find(coll, tag, pn)
@@ -735,16 +823,25 @@ def drill_all(coll, HF):
            + [((U_BALL, R_RACE1 * math.cos(a), R_RACE1 * math.sin(a)), (0.0, -math.cos(a), -math.sin(a)), 0.0032, 0.0068)
               for a in BALL_A])
     _drill(HF, F("shaft", "(без номера) Shaft"),
-           _holes(pts_on(12, R_SFB, 0.0), U_SF1, AXN, 0.006, 0.0075)
+           _holes(pts_on(12, R_SFB, 0.0), U_SF1, AXN, 0.0065, U_SF1 - U_SF0 + 0.001)
            + [((U_PLUG_SS, R_SF1 * math.cos(a), R_SF1 * math.sin(a)), (0.0, -math.cos(a), -math.sin(a)), 0.004, 0.008)
               for (_pn, a) in PLUGS_SS])
-    _drill(HF, F("rear_housing", "561-13-83111"), _holes(pts_on(12, R_SFB, 0.0), U_WEB1, AXN, 0.0065, U_WEB1 - U_WEB0 + 0.001))
+    _drill(HF, F("rear_housing", "561-13-83111"), _holes(pts_on(12, R_SFB, 0.0), U_WEB1, AXN, 0.006, 0.0158))     # резьба M12 в перемычке
     PH = pts_on(30, R_HB, 0.0)
     PIN = PIN_P
     PI = pts_on(18, R_IB, 0.0)
     _drill(HF, F("lk_housing", "561-13-77110"),
            _holes(PH, U_HF0, AX, 0.0065, U_PIS0 - U_HF0 + 0.001) + _holes(PIN, U_PIS0, AXN, 0.006, 0.010)
-           + _holes(PI, U_HUB_F, AX, 0.008, 0.027))
+           + _holes(PI, U_HS0, AX, 0.008, 0.0175))
     _drill(HF, F("piston", "561-13-77210"), _holes(PIN, U_PIS0, AX, 0.006, 0.0125))
-    _drill(HF, F("in_shaft", "561-13-71351"), _holes(PI, U_SHF1, AX, 0.0085, U_SHF2 - U_SHF1 + 0.001))
-    _drill(HF, F("retainer", "561-13-79372"), _holes(PI, U_RET0, AX, 0.0085, U_SHF1 - U_RET0 + 0.001))
+    _drill(HF, F("in_shaft", "561-13-71351"), _holes(PI, U_GT0, AX, 0.0085, U_GT1 - U_GT0 + 0.001))
+    _drill(HF, F("retainer", "561-13-79372"), _holes(PI, U_RET0, AX, 0.0085, U_GT0 - U_RET0 + 0.001))
+    # крышки лепестков: 8 сквозных Ø11 в фланце каждой; резьба M10 в передней стенке корпуса отбора мощности
+    CH = []
+    for (pn, z, a, d) in pto_centres():
+        c = polar(d, a)
+        rb = R_CVB108 if z == Z_PTO else R_CVB91
+        CH += [(c[0] + v, c[1] + w) for (v, w) in pts_on(8, rb, math.pi / 8)]
+    for o in [o for o in coll_objects(F) if o.name.startswith("pto_cover@")]:
+        _drill(HF, o, _holes(CH, U_CV0, AX, 0.0055, U_CV1 - U_CV0 + 0.001))
+    _drill(HF, F("pto_case", "561-13-71010"), _holes(CH, U_CV1, AX, 0.005, 0.016))
