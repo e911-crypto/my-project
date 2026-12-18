@@ -94,34 +94,67 @@ def _bolt_pts(c, a, f, s_face):
     return [c + a * s_face, c + f * PL_U + a * s_face]
 
 
-def housing_adds():
-    """Приливы картера под шарниры: [(bmesh, операция)] — объединить с картером ДО вырезания полостей, затем вырезать пазы
-    верхних вилок (между щёк, от задней стенки в сторону штанги)."""
-    g1, g2, g3, extra = bmesh.new(), bmesh.new(), bmesh.new(), []
-    for sx in (1, -1):
-        # верхняя вилка: литой прилив на банджо — две щеки поперёк пальца, задняя стенка и дно; паз между щёк — g2
+def _fork_sdf(host, kind, sx, step=0.004):
+    """Литая вилка шарнира на картере (рис. 011016A: литые приливы) — поле расстояний: щёки со скруглёнными кромками R 12 мм,
+    паз под проушину штанги с галтелями R 10 мм, переход в банджо / рукав галтелью R ≈ 35 мм (smin с полем картера).
+    Было (замечание заказчика 18.12.2026, IMG_2425/2426/2428): выпуклая призма с острой косынкой и прямоугольный паз — клин и ступенька
+    у бобышки. Тело уходит в картер на 1 мм ниже его поверхности (скрыто), объединяется с картером булевой операцией EXACT.
+    Размеры щёк и косынки — прежние (ОЦЕНКА, см. шапку); форма галтелей — ОЦЕНКА по виду литья на рис. 011016A."""
+    import hd785_sdf as SD
+    import numpy as np
+    if kind == "up":
         d, n = HF.rod_axes(sx)
         c = Vector((sx * UP[0], UP[1], UP[2]))
-        # задняя сторона — наклонная косынка от верха проушины к банджо (рис. 011016A), а не вертикальная стенка
-        pts = [Vector(q) for q in _circ(0.0, 0.0, 0.10, SEG)] + [Vector((-0.34, 0.20 - UP[1])), Vector((0.06, 0.20 - UP[1])),
-                                                                  Vector((-0.34, 0.40 - UP[1]))]
-        hull = [(pts[i].x, pts[i].y) for i in convex_hull_2d(pts)]
-        if sum(hull[i - 1][0] * hull[i][1] - hull[i][0] * hull[i - 1][1] for i in range(len(hull))) < 0:
-            hull = hull[::-1]
-        gu = bmesh.new(); extra.append((gu, 'UNION'))      # отдельным проходом: косынки двух бортов сходятся у середины
-        HF._prism_uv(gu, c - n * UP_S[1], d, Y, n, hull, 2 * UP_S[1])
-        slot = [(-0.125, -0.125), (0.25, -0.125), (0.25, 0.20), (-0.125, 0.20)]
-        HF._prism_uv(g2, c - n * UP_S[0], d, Y, n, slot, 2 * UP_S[0])
-        # нижняя вилка штанги и вилка цилиндра подвески: по две щеки, врезанные в рукав
-        for (cx, cy, cz), (si, so), top, (bz, by) in ((LO, LO_S, LO_TOP, (0.0, -PL_U)), (SP, SP_S, SP_TOP, (-PL_U, 0.0))):
-            for sg in (1, -1):
-                xa, xb = sorted((sx * (cx + sg * si), sx * (cx + sg * so)))
-                boss = _circ(cz + bz, cy + by, 0.032, 16) if sg > 0 else []      # прилив под второй болт планки (наружная щека)
-                _lug_zy(g1, xa, xb, list(top) + boss, (cz, cy), 0.09, [])
-        # ребро от внутренней щеки нижней вилки к банджо (рис. 011016A: щека переходит в корпус банджо) — ОЦЕНКА формы
-        gp = [(LO[0] - LO_S[1] + 0.015, -0.14), (0.42, -0.14), (0.38, -0.30), (LO[0] - LO_S[1] + 0.015, -0.33)]
-        HF._prism_uv(g3, Vector((0.0, 0.0, 0.14 if sx > 0 else 0.17)), X * sx, Y, Z * sx, gp, 0.030)
-    return [(g1, 'UNION')] + extra + [(g3, 'UNION'), (g2, 'DIFFERENCE')]
+        E = np.array([list(d), [0.0, 1.0, 0.0], list(n)]).T
+        lo, hi = (-0.44, -0.45, -0.21), (0.20, 0.20, 0.21)
+        g = SD.Grid(c, E, lo, hi, step)
+        P = g.P
+        prof = SD.hull_circles([(0.0, 0.0, 0.10), (-0.30, -0.31, 0.04), (0.02, -0.31, 0.04), (-0.30, -0.15, 0.04)])
+        blk = SD.extrude(SD.poly2d(P[:, :2], prof), P[:, 2], -UP_S[1], UP_S[1], 0.012)
+        slot = SD.box(P, (0.16, 0.14, 0.0), (0.285, 0.265, UP_S[0]))
+        fork = SD.smax(blk, -slot, 0.010)
+    else:
+        (cx, cy, cz), (si, so), top, (bz, by) = ((LO, LO_S, LO_TOP, (0.0, -PL_U)) if kind == "lo" else (SP, SP_S, SP_TOP, (-PL_U, 0.0)))
+        c = Vector((0.0, 0.0, 0.0))
+        E = np.eye(3)
+        xs = sorted((sx * (cx - so), sx * (cx + so)))
+        zz = [cz - 0.09, cz + 0.09] + [z for z, y in top] + [cz + bz]
+        yy = [cy - 0.09, cy + 0.09] + [y for z, y in top] + [cy + by]
+        m = 0.13                                            # зона влияния (0,075 + галтель) с запасом: сетка не режет тело
+        lo = (xs[0] - m, min(yy) - m, min(zz) - m)
+        hi = (xs[1] + m, max(yy) + m, max(zz) + m)
+        g = SD.Grid(c, E, lo, hi, step)
+        P = g.P
+        fork = None
+        for sg in (1, -1):
+            xa, xb = sorted((sx * (cx + sg * si), sx * (cx + sg * so)))
+            circ = [(cz, cy, 0.09)] + [(z, y, 0.02) for z, y in top]
+            if sg > 0:
+                circ.append((cz + bz, cy + by, 0.032))
+            prof = SD.hull_circles(circ)
+            ch = SD.extrude(SD.poly2d(P[:, [2, 1]], prof), P[:, 0], xa, xb, 0.010)
+            fork = ch if fork is None else np.minimum(fork, ch)
+        if kind == "lo":                                   # ребро от внутренней щеки к банджо (ОЦЕНКА формы), скруглённое
+            gp = [(LO[0] - LO_S[1] + 0.015, -0.14), (0.42, -0.14), (0.38, -0.30), (LO[0] - LO_S[1] + 0.015, -0.33)]
+            gp = [(sx * x, y) for x, y in gp]               # (x, y); толщина ребра по z 0,14…0,17 (как прежде у обоих бортов)
+            rib = SD.extrude(SD.poly2d(P[:, [0, 1]], gp), P[:, 2], 0.14, 0.17, 0.008)
+            fork = SD.smin(fork, rib, 0.015)
+    H = np.ones(len(P))
+    near = fork < 0.12                                      # поле картера нужно только в зоне влияния
+    H[near] = SD.mesh_sdf(host, g.world(P[near]), band=0.10)
+    F = SD.smin(fork, H + 0.002, 0.035)
+    F = np.maximum(F, fork - 0.075)                         # только окрестность вилки; дальше — тело картера
+    return g.mesh(F)
+
+
+def housing_adds(host):
+    """Литые вилки шарниров (верхние штанги, нижние штанги, цилиндры подвески) — [(bmesh, 'UNION')] для объединения с картером
+    ДО вырезания полостей. host — тело картера (банджо + рукава + крышка) для галтелей перехода."""
+    out = []
+    for sx in (1, -1):
+        for kind in ("up", "lo", "sp"):
+            out.append((_fork_sdf(host, kind, sx), 'UNION'))
+    return out
 
 
 def housing_cutters():
@@ -190,23 +223,14 @@ def build_support(coll, M):
         d = (Fp - A).normalized()
         n = a.cross(d)
         Lr = (Fp - A).length
-        bm = bmesh.new()
-        _tube(bm, A - a * 0.05, a, 0.060, 0.100, 0.10, SEG)
-        o = emit(F22, "rod", "561-52-81310", bm)
-        prof = [(0.085, 0.062), (0.20, 0.042), (Lr / 2, 0.038), (Lr - 0.20, 0.042), (Lr - 0.085, 0.062)]
-        poly = [(t, h) for t, h in prof] + [(t, -h) for t, h in prof[::-1]]
-        sh = bmesh.new()
-        HDF._prism(sh, A - a * 0.030, d, n, a, poly, 0.060)
-        HRB._bool(o, sh, "UNION")
-        eye = bmesh.new()
-        _tube(eye, Fp - a * 0.05, a, 0.060, 0.100, 0.10, SEG)
-        HRB._bool(o, eye, "UNION")
+        # поковка двутаврового сечения (поле расстояний): проушины Ø200 × 100 со скруглёнными кромками, полки 60 мм, стенка 24 мм,
+        # галтели стержень — проушина R 30 мм, карманы с галтелями R 6 мм (было: призма + два кольца + прямоугольные карманы, острые
+        # кромки — замечание заказчика 18.12.2026). Размеры — прежние (ОЦЕНКА).
+        import hd785_sdf as SD
+        prof = [(0.06, 0.075), (0.20, 0.042), (Lr / 2, 0.038), (Lr - 0.20, 0.042), (Lr - 0.06, 0.075)]
         pk = [(0.17, 0.027), (0.24, 0.026), (Lr / 2, 0.024), (Lr - 0.24, 0.026), (Lr - 0.17, 0.027)]
-        pocket = [(t, h) for t, h in pk] + [(t, -h) for t, h in pk[::-1]]
-        for sg in (1, -1):                                   # карманы двутавра: стенка 24 мм, полки 14–35 мм
-            cb = bmesh.new()
-            HDF._prism(cb, A + a * (sg * 0.012 if sg > 0 else -0.032), d, n, a, pocket, 0.020)
-            HRB._bool(o, cb, "DIFFERENCE")
+        bm = SD.forged_rod(A, Fp, a, 0.100, 0.05, 0.060, prof, 0.030, (pk, 0.012))
+        o = emit(F22, "rod", "561-52-81310", bm)
         for c in (A, Fp):
             bm = bmesh.new(); _tube(bm, c - a * 0.0425, a, R_PIN, 0.060, 0.085, SEG); emit(F22, "bushing", "561-50-82311", bm)
             for sg in (1, -1):

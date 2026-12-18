@@ -693,7 +693,7 @@ def _housing(coll, M):
     _boolean(ob, _tmp_obj("tmp_tube", tube), 'UNION')
     _boolean(ob, _tmp_obj("tmp_cover", cover), 'UNION')
     import hd785_axle_support as HAS      # приливы под шарниры штанг и цилиндров подвески (рис. 011016A) — до вырезания полостей
-    for k, (add, op) in enumerate(HAS.housing_adds()):
+    for k, (add, op) in enumerate(HAS.housing_adds(ob)):
         _boolean(ob, _tmp_obj("tmp_lug%d" % k, add), op)
     _boolean(ob, _tmp_obj("tmp_void", void), 'DIFFERENCE')
     _boolean(ob, _tmp_obj("tmp_opening", opening), 'DIFFERENCE')

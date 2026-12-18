@@ -25,9 +25,7 @@ import hd785_steer_front as HST
 for fn in ("build_mount_plates", "build_steer"):
     try: getattr(HST, fn)(C, M); print("OK", fn, flush=True)
     except Exception as e: print("FAIL", fn, e, flush=True)
-import hd785_steer_cyl as HSC
-try: HSC.build_steer_cyl(C, M); print("OK steer cyl", flush=True)
-except Exception as e: print("FAIL steer cyl", e, flush=True)
+# гидроцилиндры поворота строит hd785_steer_front.build_steer (вызов HSC.build_steer_cyl) — второй вызов давал дубли
 import hd785_hoist as HH
 HH.build_frame_bracket(C, M, (1.2, 0.985, -0.32)); print("OK hoist frame bracket", flush=True)
 from hd785_wheel import build_wheel

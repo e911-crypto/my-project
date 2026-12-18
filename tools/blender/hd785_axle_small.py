@@ -116,6 +116,38 @@ def _bend(pts, rho, n=6):
     return out
 
 
+def _hermite(p0, t0, p1, t1, n):
+    """Кубическая кривая Эрмита p0 → p1 с касательными t0, t1 (длины касательных задают «полноту» изгиба)."""
+    out = []
+    for k in range(n + 1):
+        u = k / n
+        h00, h10, h01, h11 = 2 * u ** 3 - 3 * u ** 2 + 1, u ** 3 - 2 * u ** 2 + u, -2 * u ** 3 + 3 * u ** 2, u ** 3 - u ** 2
+        out.append(p0 * h00 + t0 * h10 + p1 * h01 + t1 * h11)
+    return out
+
+
+def _lube_route(p0, xv, e1):
+    """Трасса трубки 4 / 5 (Ø6) от соединителя к угольнику нижнего пальца — плавно по рукаву, без изломов (замечание заказчика
+    18.12.2026, IMG_2427: было — горизонталь над рукавом на высоте соединителя и излом 90° в 14 см над поверхностью).
+    Вперёд из соединителя, плавный спуск на рукав, дуга по рукаву (ось трубки — на 6,5 мм над поверхностью Ø530) от 45° до 90°
+    с переходом по x к вертикали клипсы, затем S-изгиб вниз к угольнику (вход сверху). Трасса — ОЦЕНКА (на рис. 011021B схема)."""
+    rt = R_SLV + 0.0065
+    x0 = p0.x
+    xm = x0 + (xv - x0) * 0.3
+    q45 = Vector((xm, rt * math.cos(math.pi / 4), rt * math.sin(math.pi / 4)))
+    t45 = Vector((0.0, -math.sin(math.pi / 4), math.cos(math.pi / 4)))
+    pts = _hermite(p0, Z * 0.22, q45, t45 * 0.22 + X * (xv - x0) * 0.25, 16)
+    n = 24
+    for k in range(1, n + 1):
+        u = k / n
+        ph = math.pi / 4 + u * math.pi / 4
+        sm = u * u * (3 - 2 * u)
+        pts.append(Vector((xm + (xv - xm) * sm, rt * math.cos(ph), rt * math.sin(ph))))
+    p90 = pts[-1]
+    pts += _hermite(p90, -Y * 0.30, e1, -Y * 0.30, 16)[1:]
+    return pts
+
+
 def _fix(bm):
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     return bm
@@ -223,8 +255,7 @@ def build_small(coll, M):
         # 4 / 5 трубка Ø6 × 1 от соединителя к угольнику нижнего пальца, с накидными гайками; вниз — по переду рукава
         xv = sx * TV_X
         e1 = lo_end[sx]
-        pts = _bend([cc + Z * 0.038, cc + Z * 0.075, Vector((xv, LB_Y, TV_Z)), Vector((xv, e1.y + 0.17, TV_Z)),
-                     Vector((xv, e1.y + 0.09, e1.z)), e1], 0.020)
+        pts = _lube_route(cc + Z * 0.038, xv, e1)
         bm = bmesh.new(); HRB._sweep(bm, pts, 0.003, 10)
         HF._rev(bm, cc + Z * 0.038, Z, [(0.0032, 0.0), (0.006, 0.0), (0.006, 0.012), (0.0032, 0.012)], 6)
         HF._rev(bm, e1, Y, [(0.0032, 0.0), (0.006, 0.0), (0.006, 0.012), (0.0032, 0.012)], 6)

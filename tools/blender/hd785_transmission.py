@@ -387,7 +387,7 @@ def build_tc_v2(coll, M):
     ST, RB = M["steel"], M["rubber"]
     HH.build_tc_body(coll, M)
     for (v, w) in HH.EYES_TC:                                       # рым-болты 04530-13045 ×2 корпуса отбора мощности (рис. 254 поз. 8)
-        HH.eyebolt(coll, M, "F3300-008005", HH.U_PTO1 - 0.06, HH.U_PTO1 - 0.02, v, w)
+        HH.eyebolt(coll, M, "F3300-008005", HH.EYE_TC_U[0], HH.EYE_TC_U[1], v, w, *HH.EYE_TC_R, shank=HH.eye_tc_depth(v, w) - 0.004)
     TCI.build_internals(coll, M, HH, HF)
     # соединительная муфта 561-13-79862 (поз. 1 разреза): фланец R 0,115 к крестовине переднего вала, ступица на шлицах
     # входного вала (шейка R 0,0625) до u −0,53
@@ -431,15 +431,19 @@ def drill_tc(coll):
     HH.diff_into(rh, [groove])
     TCI._drill(HF, rh, TCI._holes(P1, HH.U_RH1, TCI.AXN, 0.0085, HH.U_RH1 - HH.U_NECK0 + 0.001)
                + TCI._holes(P2, HH.U_FL0, TCI.AX, 0.0085, -HH.U_FL0 + 0.001))
-    TCI._drill(HF, TCI._find(coll, "pto_case", "561-13-71010"), TCI._holes(P1, HH.U_NECK0, TCI.AXN, 0.008, 0.0205))
+    TCI._drill(HF, TCI._find(coll, "pto_case", "561-13-71010"), TCI._holes(P1, HH.U_NECK0, TCI.AXN, 0.008, 0.0205)
+               + [((0.5 * sum(HH.EYE_TC_U), v - HH.EYE_TC_R[1] + 0.004, w), (0.0, -1.0, 0.0), 0.015, HH.eye_tc_depth(v, w))
+                  for (v, w) in HH.EYES_TC])                                                # резьба M30 рым-болтов в приливах
+    TCI._drill(HF, TCI._find(coll, "pto_case", "561-13-71010"),
+               TCI._holes(HH.TR_BOLTS, HH.U_TR + HH.TR_T / 2, TCI.AX, 0.008, 0.030))       # резьба M16 болтов траверсы в бобышках
     PJ = [(0.28 * _dir(t)[0], 0.28 * _dir(t)[1]) for (_pn, t) in PINS_J]
     TCI._drill(HF, rh, TCI._holes(PJ, 0.0, TCI.AXN, 0.0042, 0.0155))                         # штифты стыка (Ø8 → 8,4)
     cs = TCI._find(coll, "case_shell", "(без номера) Case")
     TCI._drill(HF, cs, TCI._holes(P2, 0.0, TCI.AX, 0.008, 0.0155) + TCI._holes(PJ, 0.0, TCI.AX, 0.0042, 0.0155)
-               + [((0.5 * (HH.U_REAR0 + HH.U_REAR1), v - 0.049 + 0.004, w), (0.0, -1.0, 0.0), 0.0122, 0.034)
+               + [((0.5 * (HH.U_REAR0 + HH.U_REAR1), v - HH.EYE_R[1] + 0.004, w), (0.0, -1.0, 0.0), 0.015, 0.049)
                   for (v, w) in HH.EYES_CASE])                                              # резьба рым-болтов 04530-13045
     cp = TCI._find(coll, "coupling", "561-13-79862")
-    TCI._drill(HF, cp, [((U_IN + 0.030, y, z), TCI.AXN, 0.005, 0.031) for (y, z) in [(0.0, 0.098), (0.0, -0.098)]])
+    TCI._drill(HF, cp, [((U_IN + 0.030, y, z), TCI.AXN, 0.00502, 0.031) for (y, z) in [(0.0, 0.098), (0.0, -0.098)]])
 
 
 def drill_mounts(coll):
@@ -452,6 +456,8 @@ def drill_mounts(coll):
     for pn, s in (("561-16-82180", 1), ("561-16-82150", -1)):
         TCI._drill(HF, TCI._find(coll, "mount_pin", pn), [((0.802, 0.08, s * 0.30), TCI.AX, 0.0092, 0.019)])
     TCI._drill(HF, TCI._find(coll, "trunnion", "561-16-82111"), [((HH.U_TR - 0.0905, 0.0, HH.W_TR), TCI.AX, 0.0062, 0.009)])
+    TCI._drill(HF, TCI._find(coll, "trunnion", "561-16-82111"),
+               TCI._holes(HH.TR_BOLTS, HH.U_TR - HH.TR_T / 2 - 0.001, TCI.AX, 0.0085, HH.TR_T + 0.002))   # Ø17 под M16
 
 
 def build_transmission(coll, M):

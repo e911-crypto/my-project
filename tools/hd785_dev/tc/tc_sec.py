@@ -63,7 +63,7 @@ for o in keep:
     for p in o.data.polygons: p.use_smooth = False
 scn = bpy.context.scene
 eng = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items]
-scn.render.engine = 'BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in eng else ('BLENDER_EEVEE' if 'BLENDER_EEVEE' in eng else 'CYCLES')
+scn.render.engine = os.environ.get('ENGINE') or ('BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in eng else ('BLENDER_EEVEE' if 'BLENDER_EEVEE' in eng else 'CYCLES'))   # ENGINE=CYCLES — без GPU/EGL
 if scn.render.engine == 'CYCLES': scn.cycles.samples = 24
 w = bpy.data.worlds.new("w"); scn.world = w; w.use_nodes = True
 w.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 0.30

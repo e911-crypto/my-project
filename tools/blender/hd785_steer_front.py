@@ -206,9 +206,35 @@ def build_steer(coll, M):
     cps = []
     for (cx, cz, rr) in ((0.0, Z_D, 0.07), (X_TIE_IN, zE, 0.055), (-X_TIE_IN, zE, 0.055)):
         cps += [(cx + rr * math.cos(math.radians(t)), cz + rr * math.sin(math.radians(t))) for t in range(0, 360, 10)]
-    lev = plan(coll, 'rychag', _hull(cps), y0, y1, ST, bevel=0.0)
-    hub_b = cyl(coll, 'tmp', 0.07, (y1 - y0) + 0.03, (0.0, (y0 - 0.03 + y1) / 2, Z_D), ST, 'y', 40, 0.0)   # ступица ниже плиты на 30 мм, верх — вровень (поддон двигателя над рычагом)
-    lev = _union([lev, hub_b])
+    # Форма — по рис. J3630-009001 поз. 1 (каталог, id 514): высокая ступица на пальце D, от неё ОДНО конусное плечо (сужается к
+    # ступице), в плече — продолговатое окно вдоль оси и прилив; на конце плечо раздваивается на две проушины под тяги 6 и 10
+    # (пальцы 5). Было (замечания заказчика 18.12.2026, IMG_2431 и разметка «рычаги должны быть конусными»): плоский треугольник,
+    # потом треугольная рама с окном — форма придумана, не по рисунку. Литьё — поле расстояний, кромки R 10 мм, галтели R 15…30 мм.
+    # ОЦЕНКА (размеров на рисунке нет): ширина плеча 0,10 у ступицы → 0,17 у развилки, окно 0,044 × (длина плеча − 0,15),
+    # ступица выше плиты на 20 мм и ниже на 30 мм, проушины — по толщине плиты y0…y1.
+    import numpy as np
+    import hd785_sdf as SD
+    from mlib import _mesh_obj, _finish
+    E = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]]).T     # Godot (x, y, z) → Blender (x, −z, y)
+    g = SD.Grid((0, 0, 0), E, (-X_TIE_IN - 0.08, y0 - 0.05, zE - 0.08), (X_TIE_IN + 0.08, y1 + 0.04, Z_D + 0.09), 0.003)
+    P = g.P
+    Q = P[:, [0, 2]]
+    zF = zE + 0.12                                         # развилка плеча
+    beam2 = SD.poly2d(Q, [(-0.05, Z_D), (0.05, Z_D), (0.085, zF), (-0.085, zF)])
+    eyes2 = np.minimum.reduce([np.hypot(Q[:, 0] - sx * X_TIE_IN, Q[:, 1] - zE) - 0.055 for sx in (1, -1)])
+    arms2 = np.minimum.reduce([SD.capsule(np.c_[Q, np.zeros(len(Q))], (0.0, zF, 0.0), (sx * X_TIE_IN, zE, 0.0), 0.045) for sx in (1, -1)])
+    plan2 = SD.smin(SD.smin(beam2, arms2, 0.03), eyes2, 0.02)
+    plate = SD.extrude(plan2, P[:, 1], y0 + 0.008, y1 - 0.008, 0.010)
+    bosses = np.minimum.reduce([SD.cyl(P, (sx * X_TIE_IN, 0.0, zE), 1, 0.055, y0, y1, 0.008) for sx in (1, -1)])
+    hub = SD.cyl(P, (0.0, 0.0, Z_D), 1, 0.07, y0 - 0.03, y1 + 0.02, 0.010)
+    F = SD.smin(SD.smin(plate, bosses, 0.012), hub, 0.025)
+    slot = SD.capsule(np.c_[Q, np.zeros(len(Q))], (0.0, Z_D - 0.12, 0.0), (0.0, zF + 0.03, 0.0), 0.022)
+    F = SD.smax(F, -SD.extrude(slot, P[:, 1], y0 - 0.05, y1 + 0.05, 0.0), 0.006)
+    nip = SD.cyl(P, (0.045, 0.0, Z_D - 0.09), 1, 0.014, y1 - 0.01, y1 + 0.012, 0.003)   # прилив под пресс-маслёнку (на рисунке — у ступицы)
+    F = SD.smin(F, nip, 0.006)
+    bm = g.mesh(F)
+    lev = _mesh_obj('rychag', bm)
+    _finish(lev, coll, ST, 0.0, smooth_angle=60.0)
     D = Vector((0.0, 0.0, Z_D))
     _hole(coll, ST, lev, D, Y, 0.04, 1.0, 1.4)
     for sx in (1, -1):
