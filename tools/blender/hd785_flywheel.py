@@ -25,10 +25,14 @@ XR = HC.X_REAR                           # привалочная плоскос
 N_RING, M_RING = 144, 0.004
 R_SEAT = 0.268                           # посадка венца
 T_RING0, T_RING1 = -0.010, 0.022         # венец вдоль оси (от XR)
-T_HUB, T_REAR = 0.030, 0.100             # толщина ступицы и задний торец обода
-R_RIM, N_RIM = 0.2475, 12
-PROFILE = [(0.035, 0), (0.200, 0), (0.200, T_RING0), (R_SEAT, T_RING0), (R_SEAT, T_RING1), (0.276, T_RING1), (0.276, 0.040), (0.262, 0.050),
-           (0.262, 0.085), (0.270, 0.085), (0.270, T_REAR), (0.225, T_REAR), (0.225, 0.045), (0.110, 0.032), (0.110, T_HUB), (0.035, T_HUB)]
+# 18.12.2026: задний обод укорочен с 0,100 до 0,047 — по разрезу 9JY03180 (SRU05908, PDF 91; docs/measure/damper_B0000-015002.md)
+# задняя плоскость маховика на 0,063 м внутри картера маховика: к ней крепится фланец 8 демпфера B0000-015002 (hd785_output_damper.py).
+# Было: обод до 0,100 под крепление гидротрансформатора к маховику (старая схема, ГТР стоит отдельно — 9JY03181). Отверстия обода:
+# 24 резьбовых (12 болтов 30 М12 + 12 болтов 10 М14 фланца демпфера), было 12 (ОЦЕНКА).
+T_HUB, T_REAR = 0.030, 0.047             # толщина ступицы и задний торец обода
+R_RIM, N_RIM = 0.2475, 24
+PROFILE = [(0.035, 0), (0.200, 0), (0.200, T_RING0), (R_SEAT, T_RING0), (R_SEAT, T_RING1), (0.276, T_RING1), (0.276, T_REAR),
+           (0.225, T_REAR), (0.225, 0.040), (0.110, 0.032), (0.110, T_HUB), (0.035, T_HUB)]
 R_TIP = N_RING * M_RING / 2 + M_RING
 
 
@@ -44,7 +48,7 @@ def build_flywheel(coll, M):
     fw = HF._obj(coll, M, "flywheel", bm, "steel", RHO, True)
     holes = [(Vector((XR + T_HUB, *_pcd(k))), -X, 0.0105, T_HUB + 0.002) for k in range(HC.FW_N)]
     holes.append((Vector((XR, *_pcd(0, ph=math.pi / HC.FW_N))), X, 0.0061, 0.0145))
-    holes += [(Vector((XR + T_REAR, *_pcd(k, N_RIM, R_RIM))), -X, 0.005, 0.020) for k in range(N_RIM)]
+    holes += [(Vector((XR + T_REAR, *_pcd(k, N_RIM, R_RIM))), -X, 0.0058, 0.020) for k in range(N_RIM)]
     HF._drill(fw, holes)
     ob("flywheel", "(без номера) Flywheel", fw)
     prof = HW._gear_profile(N_RING, N_RING * M_RING / 2, M_RING)       # венец — призма с корректной тесселяцией торцов (без прорех у зубьев)

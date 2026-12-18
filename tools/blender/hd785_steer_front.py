@@ -39,7 +39,8 @@ def rail_bot(z):
 
 
 Z_D = 2.65                         # ось центрального рычага (палец D) — ОЦЕНКА по виду сверху: на оси машины, позади оси колёс
-X_TIE_IN = 0.10                    # пальцы тяг на центральном рычаге, x = ±0,10 — ОЦЕНКА
+X_TIE_IN = 0.19                    # пальцы тяг на центральном рычаге, x = ±0,19 — по схеме мануала 9JY03190 (±0,20, точность ±15 %), ОЦЕНКА
+Z_EYE_DZ = 0.10                    # проушины тяг на рычаге позади проушины кулака (схема 9JY03190: тяга наклонена на ≈ 4°)
 TOWER_T = 0.08                     # толщина стойки опоры A — ОЦЕНКА
 CYL_PIN = (0.74, 3.194)            # пальцы гидроцилиндров поворота на раме (x, z): под лонжероном, впереди оси — ОЦЕНКА
                                    # (цилиндр идёт от вилки рычага вперёд-внутрь под 42°, чтобы шток не задевал наконечник тяги; длина по пальцам 1,18 м:
@@ -47,6 +48,19 @@ CYL_PIN = (0.74, 3.194)            # пальцы гидроцилиндров �
 NO_PN = 'НЕТ ДАННЫХ (%s ОЦЕНКА)'
 YA0, YA1 = HSF.Y_TOP - 0.065, HSF.Y_TOP + 0.14   # щёки опоры A по высоте (вокруг пальца A)
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
+
+
+def _prism_xy(coll, pts_xy, z0, z1, mat):
+    """Призма: контур (x, y) в плоскости машины, выдавленный по z от z0 до z1 (Godot)."""
+    bm = bmesh.new()
+    L0 = [bm.verts.new(B(x, y, z0)) for x, y in pts_xy]
+    L1 = [bm.verts.new(B(x, y, z1)) for x, y in pts_xy]
+    bm.faces.new(L0); bm.faces.new(L1[::-1]); n = len(pts_xy)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((L0[j], L0[i], L1[i], L1[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return _finish(_mesh_obj('tmp', bm), coll, mat, 0.0, 2, smooth_angle=30.0)
 
 
 def _lock(coll, M, base, A):
@@ -68,7 +82,12 @@ def build_mount_plates(coll, M):
         A = Vector(J['A'])
         xa, xb = sorted((sx * (RAIL_XO + TOWER_T), sx * (HSF.X_TOP + 0.10)))
         for sg in (1, -1):
-            lug = box(coll, "tmp", (xb - xa, YA1 - YA0, 0.04), ((xa + xb) / 2, (YA1 + YA0) / 2, FZ + sg * 0.10), ST, bevel=0.0)
+            # ухо по рис. J3630-009002 (вид A): от стойки к пальцу, конец — дуга вокруг оси пальца (R 0,105), у стойки выше (0,14 вверх / 0,13 вниз)
+            xs = sx * (RAIL_XO + TOWER_T)
+            arc = [(A.x + sx * 0.105 * math.sin(math.radians(t)), A.y + 0.105 * math.cos(math.radians(t))) for t in range(0, 181, 10)]
+            prof = [(xs, A.y + 0.14), (A.x, A.y + 0.105)] + arc[1:-1] + [(A.x, A.y - 0.105), (xs, A.y - 0.13)]
+            zc = FZ + sg * 0.10
+            lug = _prism_xy(coll, prof, zc - 0.02, zc + 0.02, ST)
             _hole(coll, ST, lug, A, Z, 0.04, -0.3, 0.3, 40)
             _mk(lug, "mount_lug", NO_PN % 'щека опоры A')
             t0, t1 = sorted((sg * 0.06, sg * 0.08))
@@ -168,14 +187,32 @@ def build_steer(coll, M):
     HW._fig('J3630-009001')
     JL = HSF.joints('L')
     yT, zT = JL['TIE'][1], JL['TIE'][2]
+    zE = zT - Z_EYE_DZ                                         # проушины тяг на рычаге: 0,10 м позади проушины кулака (тяга чуть наклонена назад, как на схеме 9JY03190)
     # --- центральный рычаг 561-40-81210: ступица на пальце D, два пальца тяг позади; плита y (yT − 0,12)…(yT − 0,04)
     y0, y1 = yT - 0.12, yT - 0.04
-    lev = plan(coll, 'rychag', [(-0.16, zT - 0.06), (0.16, zT - 0.06), (0.16, zT + 0.06), (0.08, Z_D + 0.07),
-                               (-0.08, Z_D + 0.07), (-0.16, zT + 0.06)], y0, y1, ST, bevel=0.0)
+    # рис. J3630-009001: литой рычаг — ступица (ниже плиты на 30 мм) на пальце D и две проушины тяг; контур — оболочка
+    # вокруг трёх втулок (R ступицы 0,07, проушин 0,055); окно облегчения и рёбра рисунка — НЕТ ДАННЫХ размеров (ОЦЕНКА формы)
+    def _hull(pts):
+        pts = sorted(set(pts))
+        def cr(o, a, b): return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+        lo, up = [], []
+        for q in pts:
+            while len(lo) >= 2 and cr(lo[-2], lo[-1], q) <= 0: lo.pop()
+            lo.append(q)
+        for q in reversed(pts):
+            while len(up) >= 2 and cr(up[-2], up[-1], q) <= 0: up.pop()
+            up.append(q)
+        return lo[:-1] + up[:-1]
+    cps = []
+    for (cx, cz, rr) in ((0.0, Z_D, 0.07), (X_TIE_IN, zE, 0.055), (-X_TIE_IN, zE, 0.055)):
+        cps += [(cx + rr * math.cos(math.radians(t)), cz + rr * math.sin(math.radians(t))) for t in range(0, 360, 10)]
+    lev = plan(coll, 'rychag', _hull(cps), y0, y1, ST, bevel=0.0)
+    hub_b = cyl(coll, 'tmp', 0.07, (y1 - y0) + 0.03, (0.0, (y0 - 0.03 + y1) / 2, Z_D), ST, 'y', 40, 0.0)   # ступица ниже плиты на 30 мм, верх — вровень (поддон двигателя над рычагом)
+    lev = _union([lev, hub_b])
     D = Vector((0.0, 0.0, Z_D))
     _hole(coll, ST, lev, D, Y, 0.04, 1.0, 1.4)
     for sx in (1, -1):
-        _hole(coll, ST, lev, Vector((sx * X_TIE_IN, 0.0, zT)), Y, 0.035, 1.0, 1.4)
+        _hole(coll, ST, lev, Vector((sx * X_TIE_IN, 0.0, zE)), Y, 0.035, 1.0, 1.4)
     _mk(lev, 'rychag', '561-40-81210')
     _ring(coll, ST, 'bushing', '561-40-41130', D, Y, 0.04, 0.030, y0 + 0.006, y0 + 0.04, seg=32)
     _ring(coll, ST, 'bushing', '561-40-41130', D, Y, 0.04, 0.030, y0 + 0.04, y1 - 0.006, seg=32)
@@ -183,7 +220,7 @@ def build_steer(coll, M):
     _ring(coll, RB, 'dustseal', '07145-00060', D, Y, 0.04, 0.030, y1 - 0.006, y1, rho=RUBBER, seg=32)
     for side in ('R', 'L'):
         sx = HSF.SIDE[side]['sx']; J = HSF.joints(side)
-        Ci = Vector((sx * X_TIE_IN, 0.0, zT))
+        Ci = Vector((sx * X_TIE_IN, 0.0, zE))
         # палец 561-40-61531 в рычаге: втулки 561-40-61330 ×2, пыльники 561-40-61631 ×2 (под и над наконечником тяги)
         _mk(_rev(coll, 'pin', [(0, y0), (0.025, y0), (0.025, yT + 0.04), (0.04, yT + 0.04), (0.04, yT + 0.05), (0, yT + 0.05)],
                  Ci, Y, ST, 32), 'pin', '561-40-61531')
@@ -194,7 +231,7 @@ def build_steer(coll, M):
         # тяга в сборе 561-84-83550: внутренний наконечник — на рычаге, наружный — в вилке рычага кулака (система стойки)
         eye_i = _rod_eye(coll, M, Ci, yT)
         # стопорный болт пальца — снизу на рычаге, рядом с торцом пальца
-        _lock(coll, M, (Ci.x, y0, zT + 0.0495), (0, -1, 0))
+        _lock(coll, M, (Ci.x, y0, zE + 0.0495), (0, -1, 0))
         before = set(coll.objects)
         ex, ys, ez = J['TIE_S']
         Co = Vector((ex, 0.0, ez))
@@ -202,7 +239,7 @@ def build_steer(coll, M):
         Mx = HSF._strut_matrix(side, False)
         for o in [o for o in coll.objects if o not in before]:
             o.matrix_world = Mx @ o.matrix_world
-        rod = tube(coll, 'tyaga', [(Ci.x, yT, zT), J['TIE']], 0.0275, ST, 16)
+        rod = tube(coll, 'tyaga', [(Ci.x, yT, zE), J['TIE']], 0.0275, ST, 16)
         _hole(coll, ST, rod, Ci, Y, 0.06, 0.5, 2.0)
         oc = _rev(coll, 'tmp_cut', [(0, ys - 0.5), (0.06, ys - 0.5), (0.06, ys + 0.5), (0, ys + 0.5)], Co, Y, ST, 32)
         oc.matrix_world = Mx @ oc.matrix_world

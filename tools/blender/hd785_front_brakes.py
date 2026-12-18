@@ -68,54 +68,66 @@ END_HOLES = ([(END_BOLT_R, 2 * math.pi * k / END_BOLT_N, 0.0125) for k in range(
              + [(END_DOWEL_R, a, 0.0047) for a in (math.pi / 8, math.pi + math.pi / 8)])
 RAD_R = 0.445                                         # наружный радиус корпуса тормоза (RADIAL_R)
 RAD_U = (-0.245, -0.225, -0.205, -0.185, -0.175, -0.165)   # осевые места штуцеров на наружной поверхности
-HUB_PROF = [(0.14, 0.094), (0.455, 0.094), (0.455, 0.062), (0.20, 0.062), (0.20, -0.10), (0.14, -0.10), (0.14, 0.094)]
-
-
-HUB_FLANGE_HOLE_R, HUB_FLANGE_HOLE_N, HUB_STUD_PCD = 0.0155, 20, 0.44   # отверстия под шпильки колеса 561-27-71861 (М30: диаметр шпильки 0,028 по каталогу колеса, момент гайки 1519–1852 Н·м по мануалу); ПКД 440 мм — ОЦЕНКА
-HUB_BOLT_HOLE_R, HUB_BOLT_HOLE_N, HUB_BOLT_PCD, HUB_BOLT_DEPTH = 0.0085, 6, 0.15, 0.035   # глухие под болты М16 (01010-61635)
-HUB_U_OUT, HUB_U_IN = 0.094, 0.062       # наружная и внутренняя грани фланца (от центра ступицы)
+# Ступица 561-27-71212 — по разрезу мануала SRU05909-00 стр. 2 (9JY03184, 400 dpi: 0,906 пикс./мм по ободу Ø1448) и рисунку F4400-029001:
+# литая «тарелка»: фланец под шпильки (радиус 0,55 — замер 497 пикс. от оси = 0,547 м) лежит СНАРУЖИ фланца обода (обод — с внутренней
+# стороны, гайки — на наружной грани ступицы), центр выдвинут наружу на ≈ 0,105 м (там крышка 14), тонкая оболочка 30 мм, открытая внутрь.
+# Профиль (r, u): u — от центра ступицы, наружу +; ОЦЕНКА ± 10 мм (контур снят с разреза вручную, толщины оболочки не размечены).
+U_FL_IN, U_FL_OUT = 0.0943, 0.1303        # фланец под шпильки: внутренняя грань прилегает к фланцу обода (u 0,062…0,094), наружная — под гайки
+U_FACE = 0.238                           # наружный торец центра ступицы (под крышку 14): 0,238 − 0,130 = 0,108 м вынос (разрез: 95 пикс.)
+HUB_POLY = [(0.55, U_FL_IN), (0.55, U_FL_OUT), (0.40, U_FL_OUT), (0.36, 0.135), (0.31, 0.160), (0.29, 0.200), (0.275, U_FACE),
+            (0.14, U_FACE),                                                   # наружная поверхность: фланец → S-переход → сидение крышки (r до 0,275)
+            (0.14, -0.10), (0.20, -0.10), (0.20, 0.208), (0.26, 0.208),       # расточка под подшипники, торец и наружная стенка втулки
+            (0.28, 0.175), (0.31, 0.130), (0.36, 0.105), (0.40, U_FL_IN)]     # внутренняя поверхность оболочки (на 30 мм внутрь)
+# край фланца — волнистый (фото IMG_2238, docs/measure/front_hub_561-27-71212.md): площадки R 0,55 шириной ±11° вокруг каждой пары гаек, впадины R 0,47
+SC_R_PAD, SC_R_VAL, SC_HALF, SC_FADE = 0.55, 0.47, math.radians(10.0), math.radians(20.0)
+def scallop_r(a):
+    d = abs(((a / math.radians(36.0)) + 0.5) % 1.0 - 0.5) * math.radians(36.0)      # угловое расстояние до ближайшей пары (пары — 36°·k)
+    t = min(1.0, max(0.0, (SC_FADE - d) / (SC_FADE - SC_HALF)))
+    t = t * t * (3 - 2 * t)
+    return SC_R_VAL + (SC_R_PAD - SC_R_VAL) * t
+HUB_PROF = HUB_POLY
+HUB_FLANGE_HOLE_R = 0.0155                # отверстия под шпильки колеса 561-27-71861 (М27, в модели Ø25,6 из-за многоугольника отверстий; отверстие Ø31: гайка 1519–1850 Н·м по мануалу)
+HUB_FLANGE_HOLE_N = 20                    # 10 пар, места — hd785_wheel._stud_pts() (R 0,505, шаг пары 0,07 — по фото [Ф] и каталогу колеса [К])
+HUB_BOLT_HOLE_R, HUB_BOLT_HOLE_N, HUB_BOLT_PCD, HUB_BOLT_DEPTH = 0.0085, 6, 0.21, 0.035   # глухие под болты М16 (01010-61635) крышки 14
+HUB_U_OUT, HUB_U_IN = U_FACE, U_FL_IN     # (для совместимости имён)
+D_FACE = U_FACE - 0.094                   # сдвиг крышки, пробки, колец и болтов крышки с прежнего торца (u 0,094) на новый
 
 
 def hub_holed(coll, s, st):
-    """Ступица 561-27-71212 как сетка с готовыми отверстиями: сквозные под шпильки в фланце и глухие под болты
-    в стенке. Без булевых операций: окружности отверстий триангулируются вместе с контуром граней (tessellate)."""
+    """Ступица 561-27-71212: литая тарелка (профиль HUB_POLY) как сетка с готовыми отверстиями: 20 сквозных под шпильки во фланце
+    (места — как у гаек обода, hd785_wheel._stud_pts) и 6 глухих под болты крышки в наружном торце центра. Без булевых операций:
+    окружности отверстий триангулируются вместе с контуром плоских граней."""
     from mathutils.geometry import tessellate_polygon
+    import hd785_wheel as HWL
     bm = bmesh.new()
-    SEG = 64
-    prof = [(r, s * u) for r, u in HUB_PROF[:-1]]           # A B C D E F (замыкание по F→A)
+    SEG = 180
     def ring(r, x):
         return [bm.verts.new(Vector((x, -r * math.sin(2 * math.pi * k / SEG), r * math.cos(2 * math.pi * k / SEG))))
                 for k in range(SEG)]
+    prof = [(r, s * u) for r, u in HUB_POLY]
     R = [ring(r, x) for r, x in prof]
+    n = len(R)
+    for i in (0, 1):                                                # волнистый край фланца: площадки у пар гаек, впадины между ними
+        for k in range(SEG):
+            a = 2 * math.pi * k / SEG
+            v = R[i][k].co; r0 = math.hypot(v.y, v.z); f = scallop_r(a) / r0
+            R[i][k].co = Vector((v.x, v.y * f, v.z * f))
     def quads(A, Bv):
         for k in range(SEG):
             k1 = (k + 1) % SEG
             bm.faces.new((A[k], A[k1], Bv[k1], Bv[k]))
-    for i in (1, 3, 4):                                     # боковые стенки: B-C, D-E, E-F
-        quads(R[i], R[i + 1] if i + 1 < len(R) else R[0])
-    quads(R[5], R[0])                                       # F-A: внутренняя стенка ступицы (r 0,14)
-
-    def hole_pts(cx, cz, rh, n, x):
-        # центры в координатах Годо (y, z); вершины на плоскости x
-        out = []
-        for k in range(n):
-            t = 2 * math.pi * k / n
-            out.append((x, cx + rh * math.cos(t), cz + rh * math.sin(t)))
-        return out
-    def to_bl(p):
-        x, y, z = p
-        return Vector((x, -z, y))
-    flange_centres = [(HUB_STUD_PCD / 2 * math.cos(2 * math.pi * k / HUB_FLANGE_HOLE_N),
-                       HUB_STUD_PCD / 2 * math.sin(2 * math.pi * k / HUB_FLANGE_HOLE_N)) for k in range(HUB_FLANGE_HOLE_N)]
-    bolt_centres = [(HUB_BOLT_PCD * math.cos(2 * math.pi * k / HUB_BOLT_HOLE_N),
-                     HUB_BOLT_PCD * math.sin(2 * math.pi * k / HUB_BOLT_HOLE_N)) for k in range(HUB_BOLT_HOLE_N)]
-    NH = 12
-    x_top, x_bot, x_blind = s * HUB_U_OUT, s * HUB_U_IN, s * (HUB_U_OUT - HUB_BOLT_DEPTH)
-    f_top = [[bm.verts.new(to_bl(p)) for p in hole_pts(cy, cz, HUB_FLANGE_HOLE_R, NH, x_top)] for cy, cz in flange_centres]
-    f_bot = [[bm.verts.new(to_bl(p)) for p in hole_pts(cy, cz, HUB_FLANGE_HOLE_R, NH, x_bot)] for cy, cz in flange_centres]
-    b_top = [[bm.verts.new(to_bl(p)) for p in hole_pts(cy, cz, HUB_BOLT_HOLE_R, NH, x_top)] for cy, cz in bolt_centres]
-    b_bot = [[bm.verts.new(to_bl(p)) for p in hole_pts(cy, cz, HUB_BOLT_HOLE_R, NH, x_blind)] for cy, cz in bolt_centres]
-    for h in range(HUB_FLANGE_HOLE_N):
+    def hole_pts(cy, cz, rh, nh, x):
+        return [Vector((x, -(cz + rh * math.sin(2 * math.pi * k / nh)), cy + rh * math.cos(2 * math.pi * k / nh))) for k in range(nh)]
+    NH = 14
+    stud_c = HWL._stud_pts()                                        # [(y, z)] — 20 мест в осях колеса = осях ступицы
+    bolt_c = [(HUB_BOLT_PCD * math.cos(2 * math.pi * k / HUB_BOLT_HOLE_N), HUB_BOLT_PCD * math.sin(2 * math.pi * k / HUB_BOLT_HOLE_N))
+              for k in range(HUB_BOLT_HOLE_N)]
+    x_in, x_out, x_face, x_blind = s * U_FL_IN, s * U_FL_OUT, s * U_FACE, s * (U_FACE - HUB_BOLT_DEPTH)
+    f_top = [[bm.verts.new(v) for v in hole_pts(cy, cz, hr, NH, x_out)] for (cy, cz), hr in zip(stud_c, [HUB_FLANGE_HOLE_R] * len(stud_c))]
+    f_bot = [[bm.verts.new(v) for v in hole_pts(cy, cz, hr, NH, x_in)] for (cy, cz), hr in zip(stud_c, [HUB_FLANGE_HOLE_R] * len(stud_c))]
+    b_top = [[bm.verts.new(v) for v in hole_pts(cy, cz, HUB_BOLT_HOLE_R, NH, x_face)] for cy, cz in bolt_c]
+    b_bot = [[bm.verts.new(v) for v in hole_pts(cy, cz, HUB_BOLT_HOLE_R, NH, x_blind)] for cy, cz in bolt_c]
+    for h in range(len(stud_c)):
         for k in range(NH):
             k1 = (k + 1) % NH
             bm.faces.new((f_top[h][k], f_top[h][k1], f_bot[h][k1], f_bot[h][k]))
@@ -123,25 +135,31 @@ def hub_holed(coll, s, st):
         for k in range(NH):
             k1 = (k + 1) % NH
             bm.faces.new((b_top[h][k], b_top[h][k1], b_bot[h][k1], b_bot[h][k]))
-        cen = bm.verts.new(to_bl((x_blind, bolt_centres[h][0], bolt_centres[h][1])))
+        cen = bm.verts.new(Vector((x_blind, -bolt_c[h][1], bolt_c[h][0])))
         for k in range(NH):
             bm.faces.new((b_bot[h][k], b_bot[h][(k + 1) % NH], cen))
 
     def tri_face(loops):
-        """Грань в плоскости x = const: контур + внутренние окружности (отверстия) — триангуляция с дырами."""
-        polys = [[Vector((v.co.z, -v.co.y)) for v in loop] for loop in loops]   # 2D: (y, z) Годо
+        polys = [[Vector((v.co.z, -v.co.y)) for v in loop] for loop in loops]
         tris = tessellate_polygon(polys)
         flat = [v for loop in loops for v in loop]
-        offs = [0]
-        for loop in loops[:-1]:
-            offs.append(offs[-1] + len(loop))
         for t in tris:
-            a, b, c = (flat[i] for i in t)
-            if a is b or b is c or a is c:
+            a_, b_, c_ = (flat[i] for i in t)
+            if a_ is b_ or b_ is c_ or a_ is c_:
                 continue
-            bm.faces.new((a, b, c))
-    tri_face([R[1], R[0]] + f_top + b_top)
-    tri_face([R[2], R[3]] + f_bot)
+            bm.faces.new((a_, b_, c_))
+    # рёбра профиля: плоские кольца с отверстиями — триангуляцией, остальные — полосами
+    idx = {"fl_out": 1, "face": 6, "fl_in": n - 1}
+    for i in range(n):
+        j = (i + 1) % n
+        if i == idx["fl_out"]:
+            tri_face([R[i], R[j]] + f_top)                          # наружная грань фланца (под гайки), r 0,55 → 0,40
+        elif i == idx["face"]:
+            tri_face([R[i], R[j]] + b_top)                          # наружный торец центра (под крышку), r 0,20 → 0,14
+        elif i == idx["fl_in"]:
+            tri_face([R[i], R[j]] + f_bot)                          # внутренняя грань фланца (к ободу), r 0,40 → 0,55
+        else:
+            quads(R[i], R[j])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     obj = mlib._mesh_obj("ступица", bm)
     return mlib._finish(obj, coll, st, 0, smooth_angle=40.0)
@@ -364,8 +382,9 @@ def radial_items(n_angles=24):
 
 def build_hub(coll, s, M, fig):
     st, rb = M["steel"], M["rubber"]
-    put(hub_holed(coll, s, st),
-        "ступица", "561-27-71212", fig)                                                     # поз. 1
+    yl = M["yellow"]                                                                        # ступица и крышка окрашены в жёлтый (фото IMG_2238, заказчик 18.12.2026)
+    hub_o = put(hub_holed(coll, s, yl),
+                "ступица", "561-27-71212", fig)                                                     # поз. 1
     put(ring(coll, s, 0.10, 0.14, -0.112, -0.102, st), "обойма", "561-27-71130", fig)       # поз. 2
     put(ring(coll, s, 0.10, 0.14, -0.100, -0.060, st), "подшипник", "561-27-61940", fig)    # поз. 3
     # 18.12.2026: порядок по рисунку F4400-029001 — на цапфе корпуса подвески изнутри наружу: обойма 2, подшипник 3,
@@ -392,30 +411,54 @@ def build_hub(coll, s, M, fig):
         put(cones(coll, [{"r": 0.0045, "L": 0.032, "seg": 12,
                           "c": (s * 0.054, END_DOWEL_R * math.cos(a), END_DOWEL_R * math.sin(a)), "d": (s, 0, 0)}], st),
             "штифт", "04020-01842", fig)
-    # поз. 14: крышка на торце ступицы (u 0,094…0,102); 6 сквозных отверстий под болты M16 на R 0,15 (те же углы, что и болты)
-    cov = ring_through_holes(coll, s, 0.0123, 0.165, 0.0963, 0.102, st,
-                             [(0.15, 2 * math.pi * k / 6, 0.0085) for k in range(6)])
-    cut(cov, cones(coll, [{"r": 0.0162, "L": 0.006, "seg": 32, "c": (s * 0.102, 0.0, 0.0), "d": (s, 0, 0)}], st))   # выточка под кольцо 19
+    # поз. 14: крышка 561-27-71220 — по фото IMG_2238 и рисунку 321 (docs/measure/front_hub_561-27-71212.md): фланец R 0,232 толщиной 12 мм
+    # с 6 ушками R 0,0235 вокруг болтов (R 0,21, углы 0°, 60°, …) и отверстием под пробку поз. 18 (угол 90°, R 0,205); купол ⌀≈0,35 м, стенка 8 мм
+    UB = U_FACE + 0.0058                                              # низ фланца крышки: над торцом ступицы на высоту сжатого кольца 17
+    cp = [(0.232, UB), (0.232, UB + 0.012), (0.175, UB + 0.012), (0.172, UB + 0.020), (0.163, UB + 0.031), (0.148, UB + 0.039),
+          (0.125, UB + 0.043), (0.06, UB + 0.045), (0.0, UB + 0.0455),
+          (0.0, UB + 0.0375), (0.06, UB + 0.037), (0.12, UB + 0.035), (0.14, UB + 0.031), (0.155, UB + 0.024), (0.163, UB + 0.016),
+          (0.167, UB), (0.232, UB)]
+    cov = clean(revolve(coll, "tmp", [(r, s * u) for r, u in cp], (0.0, 0.0, 0.0), yl, seg=96, smooth=40.0))
+    for k in range(6):                                                # ушки вокруг болтов
+        a = 2 * math.pi * k / 6
+        ear = cyl(coll, "tmp", 0.0235, 0.012, (s * (UB + 0.006), 0.21 * math.cos(a), 0.21 * math.sin(a)), yl, 'x', 34, 0.0)
+        cov = union(cov, ear)
+    for k in range(6):                                                # отверстия под болты M16 (Ø17) и под пробку (Ø24)
+        a = 2 * math.pi * k / 6
+        cut(cov, cyl(coll, "tmp", 0.0085, 0.05, (s * (UB + 0.006), 0.21 * math.cos(a), 0.21 * math.sin(a)), st, 'x', 26, 0.0))
+    cut(cov, cyl(coll, "tmp", 0.012, 0.05, (s * (UB + 0.006), 0.205 * math.cos(math.pi / 2), 0.205 * math.sin(math.pi / 2)), st, 'x', 24, 0.0))
     put(clean(cov), "крышка", "561-27-71220", fig)
-    put(torus(coll, (s * 0.0941, 0.0, 0.0), (s, 0, 0), 0.128, 0.0022, rb), "кольцо уплотнительное",
-        "07000-55375", fig, RUBBER)                                                            # поз. 17
-    put(cones(coll, [{"r": 0.0202, "L": 0.010, "seg": 6, "c": (s * 0.107, 0.0, 0.0), "d": (s, 0, 0)},
-                     {"r": 0.012, "L": 0.0055, "seg": 16, "c": (s * 0.09925, 0.0, 0.0), "d": (s, 0, 0)}], st),
-        "пробка", "07044-12412", fig)                                                          # поз. 18 — M24 в резьбе крышки
-    put(torus(coll, (s * 0.1005, 0.0, 0.0), (s, 0, 0), 0.0142, 0.0013, rb), "кольцо уплотнительное",
-        "07002-52434", fig, RUBBER)                                                            # поз. 19 — в выточке под головкой
+    put(torus(coll, (s * (U_FACE + 0.00287), 0.0, 0.0), (s, 0, 0), 0.1901, 0.00285, rb), "кольцо уплотнительное",
+        "07000-55375", fig, RUBBER)                                                            # поз. 17: Ø внутр. ≈ 375 (ОЦЕНКА по серии)
+    ap = math.pi / 2                                                  # поз. 18: пробка во фланце крышки (угол 90°), поз. 19 — кольцо под головкой
+    put(cones(coll, [{"r": 0.0202, "L": 0.010, "seg": 6, "c": (s * (UB + 0.012 + 0.0027 + 0.005), 0.205 * math.cos(ap), 0.205 * math.sin(ap)), "d": (s, 0, 0)},
+                     {"r": 0.0105, "L": 0.0147, "seg": 16, "c": (s * (UB + 0.00735), 0.205 * math.cos(ap), 0.205 * math.sin(ap)), "d": (s, 0, 0)}], st),
+        "пробка", "07044-12412", fig)
+    put(torus(coll, (s * (UB + 0.012 + 0.0014), 0.205 * math.cos(ap), 0.205 * math.sin(ap)), (s, 0, 0), 0.0142, 0.0013, rb),
+        "кольцо уплотнительное", "07002-52434", fig, RUBBER)
+    # 6 заглушек-бобышек с отверстием Ø13 на лицевой стороне ступицы (фото IMG_2238: R ≈ 0,35, углы 0°, 60°, …). В каталоге номера нет
+    # (ОЦЕНКА формы). Основание — по наружной поверхности ступицы: бобышка режется кольцевым телом того же профиля (180 сегментов, как у
+    # ступицы), поэтому лежит на ней без врезания.
+    seat = revolve(coll, "tmp", [(r, s * u) for r, u in [(0.28, 0.0), (0.40, 0.0), (0.40, U_FL_OUT), (0.36, 0.135), (0.31, 0.160), (0.29, 0.200), (0.28, 0.200), (0.28, 0.0)]],
+                   (0.0, 0.0, 0.0), st, seg=180, smooth=40.0)
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        bs = cones(coll, [{"r": 0.017, "L": 0.020, "seg": 28, "c": (s * 0.1395, 0.35 * math.cos(a), 0.35 * math.sin(a)), "d": (s, 0, 0)}], st)
+        sd = seat.copy(); sd.data = seat.data.copy(); coll.objects.link(sd)
+        cut(bs, sd)
+        cut(bs, cyl(coll, "tmp", 0.0065, 0.012, (s * 0.1495, 0.35 * math.cos(a), 0.35 * math.sin(a)), st, 'x', 18, 0.0))
+        put(clean(bs), "заглушка (НЕТ номера, по фото)", "(без номера)", fig)
+    bpy.data.objects.remove(seat, do_unlink=True)
     # поз. 12, 13: колпак и кольцо — на рисунке между ступицей и тормозом; поставлены на внутренний торец втулки ступицы
     # (ОЦЕНКА места, НЕТ ДАННЫХ о посадке)
     put(ring(coll, s, 0.141, 0.199, -0.110, -0.100, st), "колпак", "561-27-71160", fig)       # поз. 12
     put(torus(coll, (s * -0.1125, 0.0, 0.0), (s, 0, 0), 0.170, 0.0025, rb), "кольцо уплотнительное",
         "07000-52090", fig, RUBBER)                                                            # поз. 13
     # поз. 15 и 16: болт M16 с шайбой, 6 мест на наружной грани крышки 561-27-71220 (u 0,102); шанк через крышку и фланец
-    run_group(coll, s, M, fig, slots_plane([(0.15, 2 * math.pi * k / 6) for k in range(6)], 0.102, +1), 6,
+    run_group(coll, s, M, fig, slots_plane([(0.21, 2 * math.pi * k / 6) for k in range(6)], UB + 0.012, +1), 6,
               [("01010-61635", "болт", "bolt", dict(dia=0.016, L=0.035, wash=True), STEEL, st),
                ("01643-31645", "шайба", "washer", dict(dia=0.016), STEEL, st)])
-    # поз. 11: шпильки колеса M16, 20 мест, R 0,42; головка с внутренней стороны фланца
-    run_group(coll, s, M, fig, slots_plane([(0.42, 2 * math.pi * k / 20) for k in range(20)], 0.062, -1), 20,
-              [("561-27-71861", "шпилька", "bolt", dict(dia=0.016, L=0.092, wash=False), STEEL, st)])
+    # поз. 11 (шпильки колеса 561-27-71861 ×20) — build_studs: 20 мест R 0,506 под гайки обода, сквозь фланец ступицы и фланец обода
 
 
 # ---------------------------------------------------------------- тормоз: рисунки F4400-029002…004 (R) / 029015…017 (L)
@@ -905,19 +948,16 @@ def annular_prism(coll, name, base, d, r_out, r_in, L, n_out, mat, n_in=24):
 
 
 def build_studs(coll, s, M, fig):
-    """Шпильки колеса 561-27-71861 (20 шт., М30, ОЦЕНКА: выступ 0,050 м над торцом фланца), гайки 569-22-72870
-    (шестигранные, 20 шт.), шайбы 569-22-72840 (20 шт.). Все — на фланце ступицы в отверстиях ПКД."""
+    """Шпильки колеса 561-27-71861 ×20 (М27): головка — с внутренней стороны фланца обода (u 0,045…0,062), шпилька проходит
+    фланец обода (u 0,062…0,094), фланец ступицы (0,094…0,130), шайбу и гайку обода (0,130…0,174, их строит hd785_wheel) и
+    выступает на 12 мм (до u 0,186). Места — hd785_wheel._stud_pts() (те же 20, что у гаек и отверстий обода и ступицы).
+    Шайбы и гайки 569-22-72840 / 569-22-72870 — деталь колеса S0110-008003, в узле ступицы их нет (раньше стояли дубли на R 0,22)."""
+    import hd785_wheel as HWL
     st = M["steel"]
-    R = HUB_STUD_PCD / 2
-    for k in range(HUB_FLANGE_HOLE_N):
-        a = 2 * math.pi * k / HUB_FLANGE_HOLE_N
-        y, z = R * math.cos(a), R * math.sin(a)
-        put(cyl(coll, "tmp", 0.014, 0.082, (s * 0.103, y, z), st, axis="x", seg=16, bevel=0.0),
-            "шпилька", "561-27-71861", fig)                                   # u 0,062…0,144
-        put(annular_prism(coll, "tmp", (s * 0.094, y, z), (s, 0, 0), 0.0335, 0.0155, 0.008, 36, st),
-            "шайба", "569-22-72840", fig)                                     # u 0,094…0,102 (на фланце)
-        put(annular_prism(coll, "tmp", (s * 0.102, y, z), (s, 0, 0), 0.029, 0.0145, 0.036, 6, st),
-            "гайка", "569-22-72870", fig)                                     # u 0,102…0,138 (на шайбе)
+    for y, z in HWL._stud_pts():
+        put(cones(coll, [{"r": 0.0128, "L": 0.141, "seg": 16, "c": (s * 0.1155, y, z), "d": (s, 0, 0)},
+                         {"r": 0.0230, "L": 0.017, "seg": 6, "c": (s * 0.0535, y, z), "d": (s, 0, 0)}], st),
+            "шпилька", "561-27-71861", fig)
 
 
 def build_all(M):

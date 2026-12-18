@@ -79,9 +79,10 @@ static func create(s: Dictionary) -> HaulTruck:
 	for sx in [-1.0, 1.0]:
 		t.cyls.append(HydCyl.new(vis, Vector3(sx * 1.2, 0.985, -0.32), t.body_pivot, Vector3(sx * 1.035, -0.129, 2.575), 0.15, 2, true, [0.122, 0.100, 0.065, 0.155]))
 	# двигатель: ось X модели (коленвал) → назад машины (−Z), Z модели → вправо (+X), Y → вверх; начало — ось коленвала
-	# под кабиной, между осями (по фото заказчика, левый борт): y = 1,7 м, z = 0,95 м
+	# спереди, вентилятором к радиатору (кинематическая схема SRU05908-00 стр. 2; радиатор z 4,2…4,8): y = 1,7 м, z = 3,11 м
+	# (было 0,95 — место гидротрансформатора и КПП; = tools/blender/hd785_mounts.ENG_O)
 	var eng := Node3D.new(); eng.name = "Engine"
-	eng.transform = Transform3D(Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0)), Vector3(0, 1.7, 0.95))
+	eng.transform = Transform3D(Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0)), Vector3(0, 1.7, 3.11))
 	vis.add_child(eng)
 	for nm in ENGINE_PARTS:
 		var ep: String = GLB + String(nm) + ".glb"

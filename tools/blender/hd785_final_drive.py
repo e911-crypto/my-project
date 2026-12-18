@@ -354,10 +354,10 @@ def build_side(coll, M, sx):
     ap = PL_ANG[0] + math.pi / 3                                                                                      # пробка — на перемычке
     cuts.append((P(X_CD1 + 0.002, 0.34 * math.sin(ap), 0.34 * math.cos(ap)), -X, 0.0105, 0.030, 6))
     _cut(car, cuts); _cut(car, cuts2); _cut(car, cuts3)
-    # 18 болты М24×65 ×39 (824–1030 Нм) и 19 шайбы; на 40-м месте (угол 0) — болта нет (кронштейн вентиля рядом)
+    # 18 болты М24×65 ×39 (824–1030 Нм) и 19 шайбы — окрашены вместе со ступицей (фото IMG_2239: головки жёлтые); на 40-м месте (угол 0) — болта нет (кронштейн вентиля рядом)
     for a, y, z in _ring_pts(40, R_CB)[1:]:
-        bm = bmesh.new(); _washer(bm, P(X_CD1, y, z), X, 0.024, 0.004); emit(F4, "washer", "581-22-14680", bm)
-        bm = bmesh.new(); _bolt(bm, P(X_CD1 + 0.004, y, z), X, 0.024, 0.069); emit(F4, "bolt", "01010-62465", bm)
+        bm = bmesh.new(); _washer(bm, P(X_CD1, y, z), X, 0.024, 0.004); emit(F4, "washer", "581-22-14680", bm, "yellow")
+        bm = bmesh.new(); _bolt(bm, P(X_CD1 + 0.004, y, z), X, 0.024, 0.069); emit(F4, "bolt", "01010-62465", bm, "yellow")
     # 21 O-ring стыка водило–ступица (в канавке торца — канавка не моделируется, кольцо в зазоре фаски)
     bm = bmesh.new(); _oring(bm, P(X_CD0 - 0.0021), X, 0.7816, 0.0021); emit(F4, "o-ring", "562-22-19920", bm, "rubber", RUBBER)
     # 16 пробка М24 и 17 O-ring на торце водила
@@ -413,8 +413,8 @@ def build_side(coll, M, sx):
     cc.append((P(X_CD1 - 0.002, 0.16 * math.sin(aq), 0.16 * math.cos(aq)), X, 0.0165, 0.016, 20))
     _cut(cov, cc)
     for a, y, z in _ring_pts(14, 0.285, math.pi / 14):
-        bm = bmesh.new(); _washer(bm, P(X_CV1, y, z), X, 0.012, 0.0025); emit(F5, "washer", "01643-31232", bm)
-        bm = bmesh.new(); _bolt(bm, P(X_CV1 + 0.0025, y, z), X, 0.012, 0.035); emit(F5, "bolt", "01010-61235", bm)
+        bm = bmesh.new(); _washer(bm, P(X_CV1, y, z), X, 0.012, 0.0025); emit(F5, "washer", "01643-31232", bm, "yellow")
+        bm = bmesh.new(); _bolt(bm, P(X_CV1 + 0.0025, y, z), X, 0.012, 0.035); emit(F5, "bolt", "01010-61235", bm, "yellow")
     bm = bmesh.new(); _oring(bm, P(X_CD1 + 0.0015), X, 0.5332, 0.00148); emit(F5, "o-ring", "41E-14-11110", bm, "rubber", RUBBER)
     # 10 упорная кнопка против торца вала (зазор 3 мм), хвостовик в отверстии крышки; O-ring 20 (рис. 011004) на хвостовике — ОЦЕНКА
     bm = bmesh.new()

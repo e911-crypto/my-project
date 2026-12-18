@@ -88,7 +88,15 @@ def center_housing(p, q, t):
     body = np.maximum(body, -np.maximum(r - 31.0, t + 42.0))                                         # гнездо упорного подшипника и вставки
     for sg, rr_ in ((1, 6.0), (-1, 11.0)):                                                           # каналы подвода (Ø12) и слива (Ø22)
         body = np.maximum(body, -np.maximum(np.hypot(p, t + 25.0) - rr_, slab(sg * q, 12.0, 52.0)))
+        pb = PORT_B[sg]
+        for pp_ in (-pb, pb):                                                                        # резьба М10 под болты фланцев A1530-003003 (поз. 24, 32)
+            body = np.maximum(body, -np.maximum(np.hypot(p - pp_, t + 25.0) - 4.25, slab(sg * q, 49.0 - 16.0, 52.0)))
     return body
+
+
+PORT_B = {1: 18.0, -1: 21.0}   # болты фланцев подвода / слива от оси канала поперёк оси ротора — ОЦЕНКА (бобышка 52 × 30;
+#                                у слива шире: головки болтов 32 не должны заходить на трубку слива Ø22)
+PORT_Q, PORT_T = 49.0, -25.0   # торцы бобышек подвода (+q) и слива (−q), середина по оси ротора
 
 
 def back_plate(p, q, t):
@@ -164,15 +172,30 @@ def _shroud_r(t):
                      (T_BACK - 5.0, 63.0)])
 
 
-def compressor_housing(p, q, t):
+def _cbody(p, q, t):
+    """Наружное тело корпуса компрессора без площадок (для поиска поверхности под площадки)."""
     r, th = _pol(p, q)
     body = _scroll(p, q, t)
     core = np.maximum(r - _prof(t, [(T_PIPE, R_PIPE), (TV - 62.0, R_PIPE), (TV - 50.0, 78.0), (TV, 85.0)]), slab(t, T_PIPE, TV))
     body = smin(body, core, 8.0)
-    body = smin(body, _ann(r, t, 60.0, 85.0, TV - SCR_OFF - 8.0, TV), 3.0)                      # фланец под хомут Ø170
-    pad = np.maximum(np.maximum(np.abs(p - NP_P) - 24.0, np.abs(t - _np_t()) - 12.0), slab(q, 60.0, NP_Q))
-    body = np.minimum(body, pad)                                                      # прилив под табличку
-    body = np.maximum(body, np.maximum(TV - 0.0 - t if False else t - TV, T_PIPE - t))
+    return smin(body, _ann(r, t, 60.0, 85.0, TV - SCR_OFF - 8.0, TV), 3.0)                      # фланец под хомут Ø170
+
+
+# Площадки на переднем торце улитки — фото 09 корпуса 6505-61-2160 (вид по оси со стороны входа, 0,2125 мм/пкс, центр входа
+# по окружности Хафа (926, 945) пкс; p — вправо, q — вверх на фото). Обе плоские, плоскость ⟂ оси ротора, выступают над литьём:
+#   • под табличку поз. 22: светлая обработанная полоска (800…1000) × (1250…1312) пкс → 42,5 × 13,2 мм, центр (−5,5; −71,4) мм,
+#     два отверстия под винты поз. 23 на (815, 1282) и (980, 1282) пкс → шаг 35 мм; выступ ≈ 2 мм (фото 03, 05) — ОЦЕНКА;
+#   • литая площадка с номером «61-2160»: углы (555, 1105), (610, 1068), (778, 1235), (725, 1292) пкс → 52 × 14 мм,
+#     центр (−55,0; −48,9) мм, длинная ось под −46° к p; выступ ≈ 5 мм (фото 03) — ОЦЕНКА.
+# Было (ошибка): прилив 48 × 24 мм на боку улитки, выступ по радиусу до 116 мм — «плавник», места на фото нет.
+# По указанию заказчика (18.12.2026) площадки, табличка поз. 22 и винты поз. 23 пока не строятся: передний торец улитки в
+# модели — скруглённая впадина (перепад 18 мм под площадкой), а на фото он плоский; сначала исправить торец, потом площадки.
+
+
+def compressor_housing(p, q, t):
+    r, th = _pol(p, q)
+    body = _cbody(p, q, t)
+    body = np.maximum(body, np.maximum(t - TV, T_PIPE - t))
     body = np.maximum(body, np.where(p > OUT_L, 1.0, -1e3))                            # торец патрубка
     cav = _scroll(p, q, t, 4.5)
     cav = np.minimum(cav, np.maximum(r - _shroud_r(t), slab(t, T_PIPE - 2.0, T_BACK - 4.0)))      # вход и обвод колеса
@@ -180,31 +203,6 @@ def compressor_housing(p, q, t):
     cav = np.minimum(cav, _ann(r, t, 68.0, 80.0, TV - SCR_OFF - 12.0, TV + 2.0))                    # и кольцевой проход в улитку
     cav = np.minimum(cav, _ann(r, t, 0.0, 64.5, T_BACK - 6.5, TV + 2.0))
     return np.maximum(body, -cav)
-
-
-NP_P, NP_Q = -62.0, 116.0      # прилив под табличку на улитке (фото 09: площадка слева от входа) — место ОЦЕНКА
-
-
-def _np_t():
-    return TV - SCR_OFF - 42.0
-
-
-def nameplate(p, q, t):
-    """Поз. 22 — табличка 44 × 20 × 1 мм на приливе корпуса компрессора."""
-    d = np.maximum(np.maximum(np.abs(p - NP_P) - 22.0, np.abs(t - _np_t()) - 10.0), slab(q, NP_Q, NP_Q + 1.0))
-    for dp in (-18.0, 18.0):
-        d = np.maximum(d, 1.6 - np.hypot(p - NP_P - dp, t - _np_t()))
-    return d
-
-
-def screws23(p, q, t):
-    """Поз. 23 — винты таблички ×2: головка над табличкой, стержень в прилив."""
-    d = np.full(np.broadcast(p, q, t).shape, 1e3, np.float32)
-    for dp in (-18.0, 18.0):
-        rr = np.hypot(p - NP_P - dp, t - _np_t())
-        d = np.minimum(d, np.maximum(rr - 2.6, slab(q, NP_Q + 1.0, NP_Q + 2.6)))
-        d = np.minimum(d, np.maximum(rr - 1.25, slab(q, NP_Q - 5.0, NP_Q + 1.0)))
-    return d
 
 
 # ---------------- хомут V-band (поз. 21) ----------------
@@ -248,8 +246,6 @@ PARTS = [
     ("oring", "поз. 13", _ring(30.05, 30.95, -52.0, -50.5), "rubber", (-32, 32, -32, 32, -53, -50)),
     ("pin_dowel", "поз. 15", lambda p, q, t: np.maximum(np.hypot(p - 20.0, q) - 2.0, slab(t, -47.5, -38.0)), "steel", (17, 23, -3, 3, -48, -37)),
     ("housing_blower", "6505-61-2160 (20)", _clock(compressor_housing), "aluminium_cast", (-135, 140, -136, 140, T_PIPE - 1, TV + 1)),
-    ("plate_name", "6505-99-9011 (22)", _clock(nameplate), "aluminium", (38, 86, -118, -115, TV - 66, TV - 40)),
-    ("screws", "04418-02550 (23) ×2", _clock(screws23), "zinc", (40, 84, -120, -110, TV - 58, TV - 46)),
     ("vband", "6505-11-0450 (21)", vband, "stainless", (-100, 100, -100, 116, -80, -48)),
 ]
 
@@ -281,8 +277,14 @@ MAT = {"cast_iron": ("steel", 7200.0), "cast_iron2": ("steel", 7200.0), "steel":
        "zinc": ("zinc", 7850.0), "inconel": ("steel", 8200.0), "aluminium": ("chrome", 2700.0), "aluminium_cast": ("steel_light", 2700.0),
        "bronze": ("zinc", 8800.0), "stainless": ("chrome", 7900.0), "rubber": ("rubber", 1150.0)}
 GASKET_T = 0.0015
+# Положение по фото заказчика IMG_2401 (двигатель спереди, со стороны демпфера): оба турбокомпрессора наверху развала,
+# компрессором вперёд (входы с красными заглушками смотрят на демпфер), турбина сзади; выходной патрубок компрессора — наружу
+# от развала со своей стороны, с подъёмом. На фото оба патрубка уходят от верхне-наружной части улитки вверх-наружу (≈30–45°);
+# у одинаковых корпусов один патрубок касается улитки сверху, другой — сбоку: подъём R.H. 30°, L.H. 60° — ОЦЕНКА по фото.
+OUT_ELEV = {1: 30.0, -1: 60.0}
 FIG = {1: "A1530-003001", -1: "A1530-003002"}
 ASSY = {1: "6505-67-5030", -1: "6505-67-5040"}
+TURBO_OIL = {}            # sgn → {"inlet"/"drain": {c, n, ew, ea}} — торцы бобышек масла в осях двигателя (для hd785_turbo_oil)
 
 
 def build_turbos(coll, M, h_big=1.25, h_small=0.6):
@@ -299,18 +301,41 @@ def build_turbos(coll, M, h_big=1.25, h_small=0.6):
     cache = {}
     for sgn, (O, XF_, nu, hv, Mx) in sorted(HE.TURBO_PADS.items()):
         HW._fig(FIG[sgn])
-        # ось турбины: у правого ряда — в сторону +hv (наружу от развала), у левого — в сторону −hv: при +hv корпус левой турбины
-        # входил в крышки головок левого ряда (74 см³). ОЦЕНКА до сверки с фото верха двигателя.
-        Pv, Qv = -nu, (-hv if sgn > 0 else hv)
+        # ориентация: фланец входа вниз на площадку (Pv = −nu); знак Qv выбирается так, чтобы компрессор (−t) смотрел вперёд по
+        # двигателю (мир −X, к демпферу) — фото IMG_2401
+        R3 = Mx.to_3x3()
+        def loc(dw):                                        # направление в мире → машинные оси ряда
+            b = R3.inverted() @ Vector(dw)
+            return Vector((b[0], b[2], -b[1]))
+        Pv = -nu
+        Qv = hv.copy()
+        if (R3 @ HF._bl(Qv.cross(Pv)))[0] < 0:              # Tv в мире по +X → компрессор назад: развернуть на 180° вокруг нормали
+            Qv = -Qv
         Tv = Qv.cross(Pv)
+        # ОТРАЖЕНИЕ (ОЦЕНКА): при одинаковых корпусах 5030/5040 и компрессоре вперёд обе оси уходят на +y (R.H. — за середину
+        # развала, L.H. — над крышками), а на фото IMG_2401 турбины стоят симметрично. Причина — ряды модели двигателя отражены
+        # относительно правила Komatsu (R.H. — справа, если смотреть с маховика): у модели R.H. слева. До переделки блока
+        # турбокомпрессор ставится отражённым (q → −q), чтобы вид совпал с фото.
+        Qv = -Qv
         O2 = O + nu * GASKET_T
+        # поворот корпуса компрессора на хомуте: выходной патрубок (−p у _clock) — наружу от развала с подъёмом OUT_ELEV
+        side = 1.0 if (Mx @ HF._bl(O))[1] > 0 else -1.0
+        e = math.radians(OUT_ELEV[sgn])
+        D = loc((0.0, side * math.cos(e), math.sin(e)))
+        th = math.atan2(-D.dot(Qv), -D.dot(Pv))
+        rot_c, rot_s = math.cos(th), math.sin(th)          # поворот (−1, 0) на th → (−cos th, −sin th) ∥ (D·Pv, D·Qv)
+        # корпус подшипников поз. 14 повёрнут на пластинах 18 так, чтобы подвод масла (+q) смотрел вверх, слив (−q) — вниз
+        # (слив самотёком; фланцы и трубки A1530-003003 — сверху и снизу корпуса, рис. 10)
+        U = loc((0.0, 0.0, 1.0))
+        ph = math.atan2(-U.dot(Pv), U.dot(Qv))
+        ch_c, ch_s = math.cos(ph), math.sin(ph)            # поворот (0, 1) на ph → (−sin ph, cos ph) ∥ (U·Pv, U·Qv)
 
         def W(v):                                           # (p, q, t) мм → местные координаты ряда, м
             return O2 + (Pv * (v[0] - C.PF) + Qv * (v[1] - C.QF) + Tv * (v[2] - C.TF)) * 0.001
 
         def emit(tag, pn, vt, fc, mat, rho, smooth=True):
             me = bpy.data.meshes.new(tag)
-            me.from_pydata([tuple(HF._bl(W(v))) for v in vt], [], [tuple(int(i) for i in f) for f in fc])
+            me.from_pydata([tuple(HF._bl(W(v))) for v in vt], [], [tuple(int(i) for i in f[::-1]) for f in fc])   # отражение → обратный обход
             me.materials.append(M[mat])
             for poly in me.polygons:
                 poly.use_smooth = smooth
@@ -324,13 +349,24 @@ def build_turbos(coll, M, h_big=1.25, h_small=0.6):
                 big = lab.startswith("housing_")
                 cache[lab] = mesh(lab, h_big if big else h_small)
             vt, fc = cache[lab]
-            if sgn < 0 and lab in ("housing_blower", "plate_name", "screws"):
-                # L.H. 6505-67-5040: корпус компрессора развёрнут на хомуте на 180° относительно R.H. (патрубок в другую сторону):
-                # в положении R.H. он входил в корпус турбины соседнего турбокомпрессора (13 см³). ОЦЕНКА.
-                vt = vt * np.array([-1.0, -1.0, 1.0], np.float32)
+            if lab in ("housing_blower", "plate_name", "screws"):      # корпус компрессора повёрнут на хомуте вокруг оси ротора
+                vt = np.stack([vt[:, 0] * rot_c - vt[:, 1] * rot_s, vt[:, 0] * rot_s + vt[:, 1] * rot_c, vt[:, 2]], 1).astype(np.float32)
+            if lab == "housing_center":
+                vt = np.stack([vt[:, 0] * ch_c - vt[:, 1] * ch_s, vt[:, 0] * ch_s + vt[:, 1] * ch_c, vt[:, 2]], 1).astype(np.float32)
             mm, rho = MAT[mat]
             num = pn.split(" ")[0] if pn[0].isdigit() else "%s-p%s" % (ASSY[sgn], pn.split(" ")[1].rstrip("."))
             emit("turbo_" + lab, num, vt, fc, mm, rho)
+        def MW(v):                                          # (p, q, t) мм → машинные координаты двигателя (мир), м
+            b = Mx @ HF._bl(W(v))
+            return Vector((b[0], b[2], -b[1]))
+        def RC(p_, q_, t_):                                 # точка корпуса подшипников с учётом его поворота
+            return MW((p_ * ch_c - q_ * ch_s, p_ * ch_s + q_ * ch_c, t_))
+        ports = {}
+        for nm, sg in (("inlet", 1.0), ("drain", -1.0)):
+            c0 = RC(0.0, sg * PORT_Q, PORT_T)
+            ports[nm] = dict(c=c0, n=(RC(0.0, sg * (PORT_Q + 10.0), PORT_T) - c0).normalized(),
+                             ew=(RC(10.0, sg * PORT_Q, PORT_T) - c0).normalized(), ea=(RC(0.0, sg * PORT_Q, PORT_T + 10.0) - c0).normalized())
+        TURBO_OIL[sgn] = ports
         # прокладка, гайки, болты (bmesh, местные координаты ряда)
         HW._fig("A1530-003003")
         pad_c = O + nu * 0.00003

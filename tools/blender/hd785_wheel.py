@@ -661,7 +661,9 @@ def build_wheel(coll, kind, M, R, TW, wear=0.0, pos=None):
     xt, xb = (XT, XB) if kind != "rear" else (-XB, -XT)          # плоскости фланца обода: под гайки и к ступице (в осях колеса)
     _tire(coll, M, R, TW, wear=wear, serial=serial_for(pos) if pos is not None else None)
     _rim_assy(coll, M, sx, xt, xb, kind != "front")
-    _nuts(coll, M, xt, None, "F4400-029014" if kind == "front" else "F3500-011004", painted=kind != "front")
+    # у переднего колеса гайки — на наружной грани фланца ступицы (u 0,130 = фланец обода 0,062…0,094 + фланец ступицы 0,094…0,130,
+    # разрез мануала 9JY03184: фланец обода — с внутренней стороны, ступица — снаружи); у задних — на фланце обода
+    _nuts(coll, M, xt + (0.0366 if kind == "front" else 0.0), None, "F4400-029014" if kind == "front" else "F3500-011004", painted=kind != "front")
     gap = 2 * math.pi * 5.5 / NPAIR                               # просвет между выступами: вентиль переднего/внутреннего колеса, удлинитель
     gap2 = 2 * math.pi * 6.5 / NPAIR                              # соседний просвет: вентиль наружного колеса
     ca, sa = math.cos(gap), math.sin(gap)
@@ -670,7 +672,7 @@ def build_wheel(coll, kind, M, R, TW, wear=0.0, pos=None):
         # вентиль: седло на ободе, трубка сквозь просвет фланцев наружу (на фото виден в просвете на 7
         # ступица, подшипники, крышка и левый тормоз переднего колеса — в hd785_front_brakes.py (build_all),
         # в колесе их нет, иначе двойной учёт
-        _valve(coll, M, gap, -0.05, xt + 0.03, 0.50, "561-30-81611", "561-30-81440", "S0110-008001")
+        _valve(coll, M, gap, -0.05, xt + 0.0366 + 0.03, 0.50, "561-30-81611", "561-30-81440", "S0110-008001")
     elif kind == "rear":
         xa, xbb = XCAR
         # вентиль наружного колеса: седло на ободе, трубка к водилу [М]

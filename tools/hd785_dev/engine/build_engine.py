@@ -4,8 +4,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import bpy
 from mlib import *
 reset(); M = std_mats()
-import hd785_block as HB, hd785_crank as HC, hd785_piston as HP, hd785_camshaft as HCAM, hd785_head as HH, hd785_valvetrain as HV, hd785_geartrain as HG, hd785_flywheel as HFW, hd785_housing as HHS, hd785_pan as HPN, hd785_damper as HD, hd785_frontsupport as HFS, hd785_intake as HI, hd785_exhaust as HE, hd785_turbo as HT
-c = collection("blk"); HB.build_block(c, M); HC.build_crank(c, M); HP.build_piston(c, M); HCAM.build_camshaft(c, M); HH.build_heads(c, M, HV.lifts()); HV.build_valvetrain(c, M); HG.build_geartrain(c, M); HFW.build_flywheel(c, M); HHS.build_housing(c, M); HPN.build_pan(c, M); HD.build_damper(c, M); HFS.build_front_support(c, M); HI.build_intake(c, M); HE.build_exhaust(c, M); HT.build_turbos(c, M)
+import hd785_block as HB, hd785_crank as HC, hd785_piston as HP, hd785_camshaft as HCAM, hd785_head as HH, hd785_valvetrain as HV, hd785_geartrain as HG, hd785_flywheel as HFW, hd785_housing as HHS, hd785_pan as HPN, hd785_damper as HD, hd785_frontsupport as HFS, hd785_intake as HI, hd785_exhaust as HE, hd785_turbo as HT, hd785_turbo_oil as HTO, hd785_output_damper as HOD
+c = collection("blk"); HB.build_block(c, M); HC.build_crank(c, M); HP.build_piston(c, M); HCAM.build_camshaft(c, M); HH.build_heads(c, M, HV.lifts()); HV.build_valvetrain(c, M); HG.build_geartrain(c, M); HFW.build_flywheel(c, M); HHS.build_housing(c, M); HPN.build_pan(c, M); HD.build_damper(c, M); HOD.build_damper(c, M); HFS.build_front_support(c, M); HI.build_intake(c, M); HE.build_exhaust(c, M); HT.build_turbos(c, M); HTO.build_turbo_oil(c, M, HT.TURBO_OIL)
 cnt = collections.Counter(o.name.split('@')[1] for o in c.objects if '@' in o.name)
 print("PARTS", len(c.objects), dict(cnt))
 print("MASS", {o.name.split('@')[0]: round(o["mass"], 1) for o in c.objects if o.name.startswith(("cylinder_block", "liner@", "main_cap", "crank", "main_shell", "thrust", "piston", "rod", "ring", "snap", "cam", "head", "valve", "cross"))})

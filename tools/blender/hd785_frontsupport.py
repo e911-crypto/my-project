@@ -29,6 +29,9 @@ Y_FT0, Y_FT1 = -0.215, -0.185                         # лапы
 Z_FT = 0.200
 FX0, FX1 = -0.830, -0.732                             # лапы и балка вдоль оси
 PLT, SHELF = 0.022, 0.110                             # задний кронштейн: толщина плиты и вылет полки
+BEAM_END, FRONT_HOLES = 0.462, (0.310, 0.410)        # балка 561-01-81211: конец и отверстия под 2 подушки на сторону (ОЦЕНКА)
+SH_X0, SH_X1, REAR_HOLES = 0.630, 0.795, (0.668, 0.757)   # полка заднего кронштейна вдоль оси и отверстия под 2 подушки 287-01-18340 (ОЦЕНКА)
+REAR_HOLE_OUT = PLT + 0.065                           # отверстия полки от плиты кронштейна наружу
 
 
 def _arc(r, a0, a1, n):
@@ -54,11 +57,13 @@ def build_front_support(coll, M):
     ob("front_support", "6215-21-3710", sup)
     xb = (FX0 + SX0) / 2 - 0.004                        # болты лап — перед стойками
     # ---- балка-кронштейн 561-01-81211 под лапами
-    half = [(0.0, -0.265), (0.400, -0.2653), (0.4003, -0.245), (0.300, -0.2453), (0.270, Y_FT0), (0.150, Y_FT0 - 0.0003), (0.125, -0.235), (0.0, -0.2353)]
+    # концы балки — площадки под две подушки 569-01-81130 на каждую сторону (B0100-001001: 4 подушки, 4 болта, пластина с 2 отверстиями);
+    # было: площадка 0,30…0,40 с одним отверстием 0,36 (ОЦЕНКА) — две подушки Ø90 на неё не помещались
+    half = [(0.0, -0.265), (BEAM_END, -0.2653), (BEAM_END + 0.0003, -0.245), (0.262, -0.2453), (0.245, Y_FT0), (0.150, Y_FT0 - 0.0003), (0.125, -0.235), (0.0, -0.2353)]
     prof = half + [(-z, y + 0.0002) for z, y in half[::-1][1:-1]]
     bm = bmesh.new(); HF._prism_zy(bm, HF._ccw(prof), FX0, FX1)
     beam = new("front_support_bracket", bm)
-    HF._drill(beam, [(Vector((xb, Y_FT0, s * Z_FT)), -Y, 0.0102, 0.052) for s in (1, -1)] + [(Vector(((FX0 + FX1) / 2, -0.245, s * 0.360)), -Y, 0.011, 0.022) for s in (1, -1)])
+    HF._drill(beam, [(Vector((xb, Y_FT0, s * Z_FT)), -Y, 0.0102, 0.052) for s in (1, -1)] + [(Vector(((FX0 + FX1) / 2, -0.245, s * zh)), -Y, 0.0100, 0.022) for s in (1, -1) for zh in FRONT_HOLES])
     if os.environ.get("GT_DBG"): print("BEAM", len(beam.data.vertices), HB._vol(beam))
     ob("front_support_bracket", "561-01-81211", beam)
     for s in (1, -1):
@@ -75,12 +80,12 @@ def build_front_support(coll, M):
         bm = bmesh.new(); HF._prism_uv(bm, (0, 0, zz(0.0)), X, Y, Z * s, HF._ccw([(x0, -0.085), (x1, -0.0853), (x1 + 0.0003, 0.085), (x0, 0.0853)]), PLT,
                                        [circ(p, 0.0108, 20) if s > 0 else circ(p, 0.0108, 20) for p in HHS.MNT_B])
         br = new("rear_support_bracket", bm)
-        add(br, lambda b: HF._box(b, x0, x1, -0.085, -0.063, *zb(PLT - 0.002, PLT + SHELF)))
+        add(br, lambda b: HF._box(b, SH_X0, SH_X1, -0.085, -0.063, *zb(PLT - 0.002, PLT + SHELF)))
         def shelf(b):
-            for xa, xc in ((x0, x0 + 0.012), (x1 - 0.012, x1)):
+            for xa, xc in ((SH_X0, SH_X0 + 0.012), (SH_X1 - 0.012, SH_X1)):   # рёбра — по краям полки: при x0/x1 пластины задевали болты подушек (BVH: 120 пар)
                 HF._prism_uv(b, (xa, 0, 0), Z * s, Y, X, HF._ccw([(zp + PLT - 0.002, -0.065), (zp + PLT + SHELF, -0.0653), (zp + PLT - 0.0017, 0.060)]), xc - xa)
         add(br, shelf)
-        HF._drill(br, [(Vector((x, y, zz(0.0))), Z * s, 0.0071, 0.0205) for x, y in HHS.MNT_D] + [(Vector(((x0 + x1) / 2, -0.063, zz(PLT + 0.065))), -Y, 0.012, 0.024)])
+        HF._drill(br, [(Vector((x, y, zz(0.0))), Z * s, 0.0071, 0.0205) for x, y in HHS.MNT_D] + [(Vector((xh, -0.063, zz(REAR_HOLE_OUT))), -Y, 0.0100, 0.024) for xh in REAR_HOLES])
         if os.environ.get("GT_DBG"): print("RBR", len(br.data.vertices), HB._vol(br))
         ob("rear_support_bracket", "561-01-61121", br)
         for x, y in HHS.MNT_D:
