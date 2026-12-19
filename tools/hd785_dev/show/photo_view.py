@@ -56,6 +56,8 @@ for o in bpy.data.objects:
     if cn=="chassis" and t in ("cover","carrier","hub","retainer") and xmax>2.0: m=mat(YEL)
     if cn=="chassis" and t=="cylinder_no1": m=mat(YEL)
     if cn=="chassis" and t in ("cylinder_no2","piston_rod"): m=mat(CHR,0.2,0.9)
+    # баки (IMG_1584 правый борт, IMG_1621 левый борт): корпуса, кронштейны, лестница — чёрная эмаль, как рама
+    if cn=="chassis" and re.match(r"(fueltank|hydtank)", t) and re.search(r"black", om): m=mat(FRM)
     o.data.materials.clear(); o.data.materials.append(m); cnt[cn]=cnt.get(cn,0)+1
     P+= Pq
 print("COUNT",cnt, sum(cnt.values()))
@@ -75,7 +77,8 @@ sl=bpy.data.objects.new('sunlamp',bpy.data.lights.new('sunlamp','SUN')); sl.data
 sl.rotation_euler=Vector((-0.55,-0.65,0.62)).normalized().to_track_quat('Z','Y').to_euler()      # солнце спереди-слева сверху, как на фото IMG_1585
 cam=bpy.data.objects.new("cam",bpy.data.cameras.new("cam")); scn.collection.objects.link(cam); scn.camera=cam; cam.data.lens=52; cam.data.clip_end=500
 scn.render.resolution_x, scn.render.resolution_y = int(os.environ.get("RX","1600")), int(os.environ.get("RY","1067"))
-V={"front_left":((-9.5,-12.5,4.2),(0,-0.6,1.5)),"rear_right":((9.5,12.0,4.6),(0,-0.9,1.4)),"side_left":((-17,-0.8,2.4),(0,-0.8,1.6)),"rear":((0.6,15.5,2.6),(0,0,1.4)),"front_right":((9.5,-12.5,4.2),(0,-0.6,1.5)),"top":((-3.0,-4.0,19.0),(0,-0.8,1.0))}
+V={"front_left":((-9.5,-12.5,4.2),(0,-0.6,1.5)),"rear_right":((9.5,12.0,4.6),(0,-0.9,1.4)),"side_left":((-17,-0.8,2.4),(0,-0.8,1.6)),"rear":((0.6,15.5,2.6),(0,0,1.4)),"front_right":((9.5,-12.5,4.2),(0,-0.6,1.5)),"top":((-3.0,-4.0,19.0),(0,-0.8,1.0)),
+   "side_right":((17,-0.8,2.4),(0,-0.8,1.6)),"tank_fuel":((-7.0,-3.6,2.7),(-1.4,-0.5,1.45)),"tank_hyd":((6.3,-3.6,3.0),(1.2,-0.1,1.55))}   # крупные планы баков (борт: x < 0 — правый)
 for k in os.environ.get("VIEWS","front_left").split(','):
     pos,tg=V[k]; cam.location=pos; d=(Vector(tg)-Vector(pos)).normalized(); cam.rotation_euler=d.to_track_quat('-Z','Y').to_euler()
     back=Vector((-d.x,-d.y,0)).normalized(); side=Vector((-back.y,back.x,0))                       # солнце со стороны камеры, сбоку и сверху: кадр не против света
