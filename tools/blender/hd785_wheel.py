@@ -61,10 +61,10 @@ XB = 0.062                                 # плоскость прилеган
 XCAR = (0.15, 0.19)                        # [М] водило бортового редуктора утоплено в обод: торец на 0,19 м от середины колеса
 TREAD = 84 / 32 * IN                       # [Ш] глубина протектора VRLS E-4: 84/32" = 66,7 мм (то же — r_base в shaders/tire.gdshader)
 TREAD_LIMIT = 0.017                        # ОЦЕНКА [Т]: ремонтный предел 17 мм (25 % новой глубины); нет данных в источниках
-TREAD_VOID = 0.5                           # ОЦЕНКА: доля канавок в беговой части (для массы стёртой резины)
+TREAD_VOID = 0.18                          # ОЦЕНКА по фото [Ф]: доля канавок в беговой части VRLS (для массы стёртой резины); было 0,5
 SERIAL_POS = {"F-L": 1, "F-R": 2, "RI-L": 3, "RI-R": 4, "RO-L": 5, "RO-R": 6}   # [С] позиции шин: передняя, задняя внутренняя, наружная
 SERIAL_YZ = (0.0, 0.995)                   # [С] центр серийного номера (y, z) на радиусе 0,995 м: на боку, вне надписей марки (зенит — BRAND, надир — MARK)
-NLUG = 36                                  # [Ш]
+NLUG = 34                                  # [Ф1], [Ф2]: шаг 10…12° → 30…37, принято 34 (ОЦЕНКА ±3); было 36 [Ш]
 NPAIR = 10                                 # [К]
 R_STUD, D_PAIR = 0.505, 0.07               # [Ф]
 STEEL, RUBBER = 7850.0, 1150.0
@@ -98,21 +98,95 @@ def _ring(n, r, a0=0.0):
 
 BRAND, MARK = "YOSHLIK", "ROCK E4   27.00R49"       # своя марка шины (просьба заказчика 14.12.2026: не копировать марку с фото)
 
-def _arc_text(coll, M, txt, size, step, a_c, sd, x, r=0.995):
+FONT_PATHS = ("/usr/share/fonts/opentype/inter/InterDisplay-Bold.otf", "/usr/share/fonts/opentype/inter/Inter-Bold.otf",
+              "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf")   # жирный рубленый шрифт, как у марки на боковине [Ф] (OFL / GPL)
+FONT_ITALIC = ("/usr/share/fonts/opentype/inter/InterDisplay-ExtraBoldItalic.otf", "/usr/share/fonts/opentype/inter/Inter-ExtraBoldItalic.otf",
+               "/usr/share/fonts/truetype/freefont/FreeSansBoldOblique.ttf")   # марка YOSHLIK — жирный курсив (заказчик 18.12.2026)
+_FONT = {}
+def _font(italic=False):
+    if italic not in _FONT:
+        import os
+        p = next((f for f in (FONT_ITALIC if italic else FONT_PATHS) if os.path.exists(f)), None)
+        _FONT[italic] = bpy.data.fonts.load(p, check_existing=True) if p else None
+    return _FONT[italic]
+
+
+def _arc_text(coll, M, txt, size, step, a_c, sd, x, r=0.995, outline=False, italic=False, shear=0.0, solid=None):
     """Выпуклая надпись по дуге боковины: буквы верхом к протектору, читаются снаружи слева направо (как на оригинале).
-    r — радиус центра надписи (по умолчанию 0,995 м: надписи марки)."""
+    r — радиус центра надписи (по умолчанию 0,995 м: надписи марки). outline — контурные буквы, как марка на фото IMG_2238:
+    по контуру знака валик R 4 мм, наполовину утопленный в боковину (выступ ≈ 3 мм), внутри знака — поверхность боковины."""
     from mathutils import Matrix
     out = []
-    wd = [{"I": 0.5, ".": 0.45, "1": 0.65, " ": 0.6, "M": 1.2, "W": 1.25}.get(ch, 1.0) for ch in txt]      # ширина знака в долях шага
+    wd = [{"I": 0.45, ".": 0.45, "1": 0.65, " ": 0.6, "M": 1.2, "W": 1.25}.get(ch, 1.0) for ch in txt]      # ширина знака в долях шага
     pos = [sum(wd[:i]) + wd[i] / 2 for i in range(len(txt))]; mid = sum(wd) / 2
     for i, ch in enumerate(txt):
         if ch == " ": continue
         a = a_c - sd * (pos[i] - mid) * step                # с наружной стороны (+X) вправо для зрителя — к −Z
-        cu = bpy.data.curves.new("t", 'FONT'); cu.body = ch; cu.size = size; cu.extrude = 0.003; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'
-        cu.resolution_u = 2                                  # буквы мелкие — грубая дуга контура, чтобы не утяжелять шину
+        cu = bpy.data.curves.new("t", 'FONT'); cu.body = ch; cu.size = size; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'
+        if _font(italic): cu.font = _font(italic)
+        cu.shear = shear                                   # дополнительный наклон букв (курсив марки)
+        if solid:                                           # объёмные буквы (заказчик 18.12.2026: «в виде 3d — красивые буквы»):
+            ex, bv = solid                                  # сплошной знак, выдавлен на ±ex, кромки скруглены фаской-радиусом bv
+            cu.extrude = ex; cu.bevel_depth = bv; cu.bevel_resolution = 3; cu.resolution_u = 5; cu.fill_mode = 'BOTH'
+            cu.offset = -bv * 0.5                           # контур чуть внутрь — толщина штриха не раздувается скруглением
+        elif outline:
+            cu.extrude = 0.0; cu.fill_mode = 'NONE'; cu.bevel_depth = 0.004; cu.bevel_resolution = 2; cu.resolution_u = 4
+        else:
+            cu.extrude = 0.003; cu.resolution_u = 2           # мелкие буквы — грубая дуга контура, чтобы не утяжелять шину
         o = bpy.data.objects.new("t", cu); coll.objects.link(o)
         o.matrix_world = (Matrix.Rotation(a, 4, 'X') @ Matrix.Translation(B(sd * x, r, 0)) @ mlib._rot_matrix((0, sd * math.pi / 2, 0))
-                          @ Matrix.Rotation(math.pi / 2, 4, 'X'))
+                          @ Matrix.Rotation(math.pi / 2, 4, 'X') @ Matrix.Diagonal((1.25 if outline else 1.0, 1.0, 1.0, 1.0)))   # марка — широкие буквы [Ф]
+        bpy.context.view_layer.objects.active = o; o.select_set(True)
+        bpy.ops.object.convert(target='MESH'); o = bpy.context.view_layer.objects.active
+        o.data.materials.append(M["rubber"]); o.select_set(False)
+        out.append(o)
+    return out
+
+def _brand_frame(coll, M, a_c, sd, x, r, half_len, half_h, slant, rc=0.022, bead=0.0035):
+    """Оформление марки (заказчик 18.12.2026: «красиво оформи YOSHLIK»): рамка-лента по дуге боковины вокруг надписи —
+    наклонный параллелограмм (наклон как у курсива), концы — стрелкой, углы скруглены R rc; контур — выпуклый валик R bead,
+    наполовину утоплен в боковину (как контур букв). Плюс по две «скоростные» черты за каждым концом рамки.
+    s — вдоль дуги (по ходу чтения), v — по радиусу от r; half_len, half_h — полудлина и полувысота, м; slant — сдвиг верха по s на 1 м высоты."""
+    from mathutils import Vector
+    def P(s_, v_):
+        a = a_c - sd * s_ / r
+        return Vector((sd * x, -(r + v_) * math.sin(a), (r + v_) * math.cos(a)))
+    def rounded(poly):
+        out = []
+        n = len(poly)
+        for i in range(n):
+            a, b, c = Vector(poly[i - 1]), Vector(poly[i]), Vector(poly[(i + 1) % n])
+            u1, u2 = (a - b).normalized(), (c - b).normalized()
+            ang = math.acos(max(-1.0, min(1.0, u1.dot(u2))))
+            t = min(rc / math.tan(ang / 2), 0.45 * (a - b).length, 0.45 * (c - b).length)
+            p1, p2 = b + u1 * t, b + u2 * t
+            for k in range(7):                             # квадратичная Безье — гладкое скругление угла
+                w = k / 6
+                out.append(tuple(p1 * (1 - w) ** 2 + b * 2 * w * (1 - w) + p2 * w * w))
+        return out
+    sl = lambda v_: slant * v_
+    L, H, tip = half_len, half_h, 0.06
+    outline = [(-L + sl(-H), -H), (L + sl(-H), -H), (L + tip, 0.0), (L + sl(H), H), (-L + sl(H), H), (-L - tip, 0.0)]
+    lines = [rounded(outline) + [rounded(outline)[0]]]
+    for e in (-1, 1):                                       # скоростные черты за концами рамки
+        for k, (v_, ln) in enumerate(((0.035, 0.10), (-0.035, 0.07))):
+            s0 = e * (L + tip + 0.035 + 0.02 * k)
+            lines.append([(s0 + sl(v_), v_), (s0 + e * ln + sl(v_), v_)])
+    def dense(pts, h=0.02):                                 # точки через 2 см: длинные стороны — по дуге боковины, а не хордой
+        o2 = [pts[0]]
+        for (s0, v0), (s1, v1) in zip(pts[:-1], pts[1:]):
+            n = max(1, int(math.hypot(s1 - s0, v1 - v0) / h))
+            o2 += [(s0 + (s1 - s0) * k / n, v0 + (v1 - v0) * k / n) for k in range(1, n + 1)]
+        return o2
+    lines = [dense(l) for l in lines]
+    out = []
+    for pts in lines:
+        cu = bpy.data.curves.new("frame", 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = bead; cu.bevel_resolution = 2
+        cu.use_fill_caps = True
+        sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1)
+        for i, (s_, v_) in enumerate(pts):
+            q = P(s_, v_); sp.points[i].co = (q.x, q.y, q.z, 1.0)
+        o = bpy.data.objects.new("frame", cu); coll.objects.link(o)
         bpy.context.view_layer.objects.active = o; o.select_set(True)
         bpy.ops.object.convert(target='MESH'); o = bpy.context.view_layer.objects.active
         o.data.materials.append(M["rubber"]); o.select_set(False)
@@ -144,6 +218,92 @@ def serial_text(coll, M, serial, xc, yc, zc, sx):
     r = math.hypot(yc, zc)
     return _arc_text(coll, M, serial, 0.05, 0.037 / r, math.atan2(zc, yc), sx, abs(xc), r=r)
 
+# Рисунок протектора VRLS — docs/measure/tyre_tread_VRLS.md: контуры канавок сняты по маске фото [Б] (брошюра Bridgestone OTR
+# brochure_pattern_001.pdf, стр. 13, VRLS; порог яркости 75, по столбцам — верх/низ тёмного участка; 3 левые и 3 правые канавки),
+# сверены с [Ф1] IMG_1618 и [Ф2] IMG_2238. u — доля полуширины от середины шины, t и ширина — доли шага по окружности.
+# Канавка «Z» (стороны центрально-симметричны, сдвиг ½ шага): площадка на конце (дно ½ d), загиб, косой участок ≈ 25°,
+# у плеча почти поперечный участок с раструбом. Было до 18.12.2026: узкие прямые канавки 22°, затем «ёлочка» — «не похоже».
+G_KEY = ((0.128, 0.000, 0.22), (0.25, 0.030, 0.25), (0.376, 0.070, 0.25), (0.59, -0.070, 0.28), (0.79, -0.210, 0.31),
+         (1.00, -0.245, 0.34))                  # (u, ось t, ширина по верху) [Б]: центр x 456 пкс, полуширина 266 пкс, шаг 176 пкс
+G_FULL = 0.226                                  # от u 0,226 — полная глубина; u 0,128…0,226 — площадка (дно G_TIPF · d) [Б]
+G_TIPF = 0.45
+G_WB = 0.85                                     # ширина дна от ширины по верху: стенки почти отвесные, как на [Б], [Ф2] (было 0,62 — пологие стенки «светились»)
+G_END = 0.165                                   # конец канавки на боковине — от беговой поверхности [Ф2]
+G_STEP = (0.095, 0.008)                         # ступенька на боковой грани плечевого блока: от беговой / ширина [Ф2]
+
+
+def _gk(u, j):
+    """Интерполяция G_KEY по u (столбец j: 1 — ось, 2 — ширина), сглаженная (smoothstep между узлами)."""
+    if u <= G_KEY[0][0]: return G_KEY[0][j]
+    for a, b in zip(G_KEY[:-1], G_KEY[1:]):
+        if u <= b[0]:
+            k = (u - a[0]) / (b[0] - a[0]); k = k * k * (3 - 2 * k)
+            return a[j] + (b[j] - a[j]) * k
+    return G_KEY[-1][j]
+
+
+def _tread_band(coll, M, R, TW, rt, d, wear):
+    """Беговая часть шины одним телом (тело вращения) с вырезанными канавками — вместо отдельных грунтозацепов."""
+    hw = TW / 2
+    Rt = rt + d                                                  # беговая поверхность при износе
+    st, sw = G_STEP
+    half = [(rt - 0.03, hw - 0.08), (rt - 0.20, hw - 0.03), (rt - 0.17, hw), (Rt - st - 0.004, hw), (Rt - st, hw - sw),
+            (Rt - 0.05, hw - sw), (Rt - 0.025, hw - sw - 0.014), (Rt - 0.012, hw - 0.05), (Rt - 0.006, 0.20)]
+    prof = [(r, -x) for r, x in half] + [(Rt, 0.0)] + [(r, x) for r, x in reversed(half)]
+    prof.append(prof[0])                                         # замкнутый контур — тело для булева выреза
+    band = revolve(coll, "wheel_tread", prof, (0, 0, 0), M["rubber"], seg=360, smooth=40)
+    bms = [bmesh.new(), bmesh.new()]                             # канавки и сколы — разными вырезами (сколы смежны с канавками)
+    bm = bms[0]
+    def P(x, t, r, a0):
+        a = a0 + t / R
+        return bm.verts.new(Vector((x, -r * math.sin(a), r * math.cos(a))))
+    def groove(a0, sd, st_):
+        """Канавка по станциям st_ = [(x, ось t, ширина по верху, ширина дна, радиус дна)]: сечение — стенки и U-дно."""
+        rings = []
+        for x, c, wt, wb, rb in st_:
+            rr = min(wb / 2, 0.5 * (Rt - rb), wt / 2 - 0.002); rc = rb + rr      # при износе дно мельче радиуса U — радиус уменьшается
+            arc = [(c - rr * math.cos(math.pi * j / 8), rc - rr * math.sin(math.pi * j / 8)) for j in range(9)]
+            # стенка — от края дна до кромки (c ± wt/2, Rt), над беговой — вертикально (вырез выходит наружу на 0,05 м)
+            pts = [(c - wt / 2, Rt + 0.05), (c - wt / 2, Rt)] + arc + [(c + wt / 2, Rt), (c + wt / 2, Rt + 0.05)]
+            rings.append([P(sd * x, t, r, a0) for t, r in pts])
+        n = len(rings[0])
+        bm.faces.new(rings[0][::-1] if sd > 0 else rings[0]); bm.faces.new(rings[-1] if sd > 0 else rings[-1][::-1])
+        for A, Bq in zip(rings[:-1], rings[1:]):
+            for j in range(n):
+                bm.faces.new((A[j], A[(j + 1) % n], Bq[(j + 1) % n], Bq[j]))
+    pitch = 2 * math.pi * R / NLUG
+    ui = G_KEY[0][0]
+    def depth(u):
+        if u >= 1.0 - 0.005 / hw: return Rt - d
+        f = G_TIPF + (1 - G_TIPF) * min(max((u - G_FULL + 0.03) / 0.03, 0.0), 1.0)   # площадка → полная глубина
+        return Rt - d * f
+    us = sorted(set([round(ui + k * 0.02, 4) for k in range(int((1.0 - ui) / 0.02) + 1)] + [G_FULL - 0.03, G_FULL, 1.0 - 0.012 / hw, 1.0 - 0.004 / hw]))
+    us = [u for u in us if ui <= u <= 1.0 - 0.004 / hw]
+    c0, w0 = _gk(ui, 1) * pitch, _gk(ui, 2) * pitch
+    stations = [(ui * hw - 0.010 + 0.0045 * k, c0, w0 * f, G_WB * w0 * f, depth(ui)) for k, f in ((0, 0.70), (1, 0.90), (2, 0.98))]   # конец почти прямоугольный, углы скруглены [Б]
+    stations += [(u * hw, _gk(u, 1) * pitch, _gk(u, 2) * pitch, G_WB * _gk(u, 2) * pitch, depth(u)) for u in us]
+    ce, we = _gk(1.0, 1) * pitch, _gk(1.0, 2) * pitch
+    stations += [(hw + 0.03, ce, we, G_WB * we, Rt - G_END), (hw + 0.06, ce, we, G_WB * we, Rt - G_END)]
+    for i in range(NLUG):
+        for sd in (-1, 1):
+            a0 = 2 * math.pi * (i + (0.5 if sd > 0 else 0.0)) / NLUG
+            groove(a0, sd, [(x, -sd * c, wt, wb, rb) for x, c, wt, wb, rb in stations])   # знак: «Z» как на [Б] и [Ф1] (с +sd выходило зеркально — «S»)
+    bm = bms[1]
+    hp = 0.5 * (2 * math.pi * R / NLUG)
+    for i in range(NLUG):
+        for sd in (-1, 1):
+            ch = _chip(i, sd, wear)
+            if ch > 0:                                          # выкрашивание: середина плечевого блока сколота на долю высоты
+                a0 = 2 * math.pi * (i + (0.5 if sd > 0 else 0.0)) / NLUG
+                groove(a0, sd, [(x, -sd * _gk(x / hw, 1) * pitch + hp, 0.10, min(0.08, ch * d), Rt - ch * d) for x in (hw - 0.16, hw - 0.05, hw + 0.06)])   # дно ≤ глубины скола
+    for b in bms:
+        if not b.verts: b.free(); continue
+        bmesh.ops.recalc_face_normals(b, faces=b.faces[:])
+        cutter = mlib._mesh_obj("tmp_groove", b); mlib._link(cutter, coll)
+        cut(band, cutter)
+    return band
+
+
 def _tire(coll, M, R, TW, wear=0.0, serial=None):
     """Шина. wear — износ протектора 0…1 (0 — новая, по умолчанию: геометрия та же, что до введения износа);
     serial — серийный номер (строка из serial_for) или None. Стёртый протектор: грунтозацепы ниже и тоньше,
@@ -159,24 +319,22 @@ def _tire(coll, M, R, TW, wear=0.0, serial=None):
         t = -0.8 * math.pi + 1.6 * math.pi * i / 40
         c, s = math.cos(t), math.sin(t)
         p = 0.32 if c > 0 else 0.55          # плечи протектора — почти прямые, боковина к борту — скруглённая
-        pts.append((rc + hh * sg(c, p), hw * sg(s, p)))
+        r_, x_ = rc + hh * sg(c, p), hw * sg(s, p)
+        if r_ > rt - 0.22:                   # у плеча боковина утоплена под грунтозацепы: канавки видны вырезами по силуэту [Ф1], [Б]
+            k = min((r_ - (rt - 0.22)) / 0.05, 1.0)
+            x_ = math.copysign(min(abs(x_), hw - 0.045 * k), x_)      # плечевые блоки выступают над боковиной на 45 мм [Б], [Ф1]
+        pts.append((r_, x_))
     pts.append((ri, XF - 0.012))
     objs = [revolve(coll, "wheel_tire", pts, (0, 0, 0), M["rubber"], seg=72, smooth=50)]
-    # протектор E4: косые грунтозацепы от плеча за середину беговой дорожки, стороны — в шахматном порядке;
-    # на плече грунтозацеп заходит на боковину; наружная ширина по плечам — 749 мм [Ш]
-    for i in range(NLUG):
-        for sd in (-1, 1):
-            a = 2 * math.pi * (i + (0.5 if sd > 0 else 0.0)) / NLUG
-            ca, sa = math.cos(a), math.sin(a)
-            dl = d * (1 - _chip(i, sd, wear))                     # высота этого грунтозацепа (0,02 — заход в тело шины)
-            rl = rt + (dl - 0.02) / 2                              # радиус центра блока: основание на rt − 0,02, верх на rt + dl
-            objs.append(box(coll, "wheel_lug", (TW * 0.5, dl + 0.02, 0.135 * (1 - 0.25 * wear)), (sd * TW * 0.215, ca * rl, sa * rl), M["rubber"],
-                            rot=(a, 0, 0), local_ry=sd * 0.35 * (1 - 0.6 * wear), bevel=0.014 + 0.02 * wear, seg=1))
-            rs = rt + d - 0.115                                    # плечевой блок: верх на 0,015 ниже беговой поверхности
-            objs.append(box(coll, "wheel_lug", (0.07, 0.2, 0.135), (sd * (hw - 0.035), ca * rs, sa * rs), M["rubber"], rot=(a, 0, 0), bevel=0.014, seg=1))
+    # протектор VRLS E4 — рисунок «Z» (точечная симметрия, стороны со сдвигом ½ шага) по маске фото брошюры [Б]
+    # (стр. 13, центр 456 пкс, полуширина 266 пкс, шаг 176 пкс) и фото объекта [Ф1] IMG_1618 / [Ф2] IMG_2238; 34 шага
+    # на окружность, ширина канавки 0,22…0,34 шага с U-дном, площадка у острия, ступень на плече. Таблица и наложение —
+    # docs/measure/tyre_tread_VRLS.md. Было: 36 брусков с провалами 42 %, затем прямые канавки 22°, «шеврон», «S».
+    objs.append(_tread_band(coll, M, R, TW, rt, d, wear))
     # надписи на боковинах (плоский пояс боковины r 0,955–1,035 м): марка — сверху, обозначение и размер — снизу, с обеих сторон
     for sd in (-1, 1):
-        objs += _arc_text(coll, M, BRAND, 0.095, 0.072, 0.0, sd, hw - 0.001)
+        objs += _arc_text(coll, M, BRAND, 0.145, 0.118, 0.0, sd, hw - 0.002, italic=True, shear=0.12, solid=(0.0045, 0.0025))   # сплошные объёмные буквы, курсив + наклон 0,12: выступ над боковиной ≈ 5 мм, кромки R 2,5
+        objs += _brand_frame(coll, M, -sd * 0.022 / 0.995, sd, hw - 0.001, 0.995, 0.118 * 0.995 * 7 * 0.5 + 0.05, 0.060, 0.22)   # рамка-лента вокруг марки: r 0,93…1,06 — на плоском поясе боковины
         objs += _arc_text(coll, M, MARK, 0.07, 0.052, math.pi, sd, hw - 0.001)
     if serial:                                                     # серийный номер — на обеих боковинах, в объект этой шины
         for sd in (-1, 1):
@@ -189,7 +347,9 @@ def _flange_mesh(coll, M, xt, xb):
     N = 240
     def rin(a):
         c = math.cos(NPAIR * a)
-        return 0.49 - 0.035 * math.copysign(abs(c) ** 0.6, c)                   # [Ф] у пары 0,455, между парами 0,525
+        # [Ф] IMG_2238 / IMG_2468: во впадинах тарелки ступицы (R 0,478) виден фланец обода, просвета нет — кромка обода у пары 0,455,
+        # между парами 0,462 (была 0,525: серповидный просвет насквозь во всех 10 впадинах); у вентиля — отдельное окно (VALVE_SLOT)
+        return 0.4585 - 0.0035 * math.copysign(abs(c) ** 0.6, c)
     bm = bmesh.new(); ring = []; area = 0.0
     for i in range(N):
         a = 2 * math.pi * i / N
@@ -203,6 +363,37 @@ def _flange_mesh(coll, M, xt, xb):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return mlib._finish(mlib._mesh_obj("wheel_rim_flange", bm), coll, M["yellow"], 0, smooth_angle=40), area * abs(xt - xb)
 
+VALVE_A, VALVE_A2 = 2 * math.pi * 5.5 / NPAIR, 2 * math.pi * 6.5 / NPAIR   # впадины между парами: вентиль переднего/внутреннего; наружного
+VALVE_SLOT = (0.505, 0.020, 0.060)          # [Ф] IMG_2468: окно во фланце обода — центр R 0,505, полуширина 20 мм, полудлина 60 мм (≈ 120 × 40) — ОЦЕНКА по фото
+
+
+def _valve_slot(o, a, xt, xb):
+    """Продолговатое окно (скруглённые концы) во фланце обода под вентиль: вырез вдоль оси колеса. Возвращает объём выреза, м³."""
+    rc, w, h = VALVE_SLOT
+    pts = []
+    for k in range(13):                                              # дуга R+ и правый торец, дуга R− и левый торец
+        t = math.pi / 2 - math.pi * k / 12
+        pts.append((h - w + w * math.cos(t), w * math.sin(t)))
+    for k in range(13):
+        t = -math.pi / 2 - math.pi * k / 12
+        pts.append((-(h - w) + w * math.cos(t), w * math.sin(t)))
+    bm = bmesh.new(); L = []
+    for x in (min(xt, xb) - 0.02, max(xt, xb) + 0.02):
+        ring = []
+        for tt, rr in pts:
+            aa, r = a + tt / rc, rc + rr
+            ring.append(bm.verts.new(Vector((x, -r * math.sin(aa), r * math.cos(aa)))))
+        L.append(ring)
+    bm.faces.new(L[0]); bm.faces.new(L[1][::-1]); n = len(pts)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((L[0][i], L[0][j], L[1][j], L[1][i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    c = mlib._mesh_obj("tmp_slot", bm); mlib._link(c, o.users_collection[0])
+    cut(o, c)
+    return (math.pi * w * w + 4 * w * (h - w)) * abs(xt - xb)
+
+
 def _rim_assy(coll, M, sx, xt, xb, rear):
     """Обод в сборе [К S0110-008001/2]. Замочная сторона — +X при sx = 1; xt, xb — плоскости фланца в осях колеса.
     Сечения колец — оценка; детали не пересекаются: бортовые кольца надеты на посадочные поверхности с зазором 2 мм,
@@ -215,6 +406,8 @@ def _rim_assy(coll, M, sx, xt, xb, rear):
     o = _solid(coll, "wheel_rim", "x", rim, Y, sx)
     f, vf = _flange_mesh(coll, M, xt, xb)
     _bore(f, [(xt, xb, y, z) for y, z in _stud_pts()], 0.0150)          # 20 отверстий Ø30 под шпильки
+    vf -= _valve_slot(f, VALVE_A, xt, xb)    # окно под вентиль: у переднего — вентиль 561-30-81611, у заднего (один обод на обе позиции) —
+                                             # удлинитель 561-30-81121 сквозь фланец наружного колеса; вентиль наружного (VALVE_A2) фланец не пересекает
     m = o["mass"] + vf * STEEL
     _mark(join(coll, "wheel_rim", [o, f]), "wheel_rim", "561-30-91114" if rear else "561-30-91113", m)
     side = [(RF - 0.024, XF - 0.01), (RF, XF), (RF + 0.002, XF + 0.025), (RF - 0.011, XF + 0.043), (RF - 0.036, XF + 0.048), (RF - 0.071, XF + 0.043),
@@ -664,8 +857,8 @@ def build_wheel(coll, kind, M, R, TW, wear=0.0, pos=None):
     # у переднего колеса гайки — на наружной грани фланца ступицы (u 0,130 = фланец обода 0,062…0,094 + фланец ступицы 0,094…0,130,
     # разрез мануала 9JY03184: фланец обода — с внутренней стороны, ступица — снаружи); у задних — на фланце обода
     _nuts(coll, M, xt + (0.0366 if kind == "front" else 0.0), None, "F4400-029014" if kind == "front" else "F3500-011004", painted=kind != "front")
-    gap = 2 * math.pi * 5.5 / NPAIR                               # просвет между выступами: вентиль переднего/внутреннего колеса, удлинитель
-    gap2 = 2 * math.pi * 6.5 / NPAIR                              # соседний просвет: вентиль наружного колеса
+    gap = VALVE_A                                                 # окно между выступами: вентиль переднего/внутреннего колеса, удлинитель
+    gap2 = VALVE_A2                                               # соседнее окно: вентиль наружного колеса
     ca, sa = math.cos(gap), math.sin(gap)
     def P(r, x, t=0.0): return (x, ca * r - sa * t, sa * r + ca * t)
     if kind == "front":

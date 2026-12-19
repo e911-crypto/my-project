@@ -34,7 +34,9 @@ B14 = [(0.242, -0.045), (0.306, -0.045), (0.306, -0.095), (0.242, -0.095)]   # 4
 B15 = (0.274, -0.036)                   # короткий болт 01010-81225
 X_C12 = X_CV1 - 0.006                   # привалочная плоскость крышки 12 (прилив крышки)
 PTR = [(0.160, -0.022), (0.176, -0.008)]  # болты указателя (z, y)
-XA0, XA1 = -0.716, -0.688               # передний ряд: шестерня коленвала + большие промежуточные
+XA0, XA1 = -0.737, -0.709               # передний ряд: шестерня коленвала + большие промежуточные; в плоскости шестерни 5
+                                        # маслонасоса (−0,737…−0,716) перед его корпусом: корпус насоса (w ≤ 89) ближе 77 мм к оси
+                                        # коленвала, ряд не может стоять над ним (hd785_oilpump [Т41]); было −0,716…−0,688 — ОЦЕНКА
 XB0, XB1 = -0.683, -0.6548              # задний ряд: малые шестерни + шестерни распредвалов
 N_BIG, N_SM, N_I5 = 72, 36, 24
 WALL = 0.016
@@ -158,7 +160,7 @@ def build_geartrain(coll, M):
         g1 = gear("idler_gear", pn_big, N_BIG, c, ph_big, XA0, XB0 - 0.0002, R_HUB + 0.0003)
         if os.environ.get("GT_DBG"): print("G1a", len(g1.data.vertices))
         _cut(g1, lambda b: HF._tube(b, P(XA0 - 0.002), X, 0.0760, 0.1265, 0.011, 56))
-        _cut(g1, lambda b: HF._tube(b, P(XA1 + 0.00003), X, 0.0764, 0.170, 0.008, 56))   # венец только в переднем ряду
+        _cut(g1, lambda b: HF._tube(b, P(XA1 + 0.00003), X, 0.0764, 0.170, XB0 - XA1 + 0.001, 56))   # венец только в переднем ряду, за ним — ступица R 0,076
         _cut(g1, lambda b: HF._tube(b, P(XB0 - 0.0095), X, 0.0800, 0.1268, 0.006, 56))
         if os.environ.get("GT_DBG"): print("G1b", len(g1.data.vertices))
         HF._drill(g1, [(P(XA0 - 0.002, dy, dz), X, 0.0055, 0.040) for dy, dz in PCD] + [(P(XB0 - 0.010, 0.0585, 0.0), X, 0.0051, 0.012)]
@@ -209,11 +211,15 @@ def build_geartrain(coll, M):
         hs = list(cam_holes)
         for s in (1, -1):
             hs.append(circ(idler_c(s), 0.0203 + r_extra, 24))
+        if r_extra: hs.append(circ(idler5_c(), 0.020, 24))          # болты 01010-81280 оси 6215-31-6420 проходят прокладку в блок
         if r_extra: hs += [circ((y, z), 0.018, 20) for z, y in BLOCK_PLUGS] + [circ((y, z), 0.0066, 12) for z, y in BLOCK_DOWELS]
         return hs
     bm = bmesh.new(); HF._prism_zy(bm, pout, XB - 0.001, XB, plate_holes(0.02))
     gk = _new(coll, M, "gearcase_gasket", bm, "rubber", False)
+    import hd785_oilpump as HOP, hd785_pan as HPN          # маслонасос 6219-51-1000 (рис. 66) проходит сквозь заднюю стенку и днище
+    HB._boolean(gk, HOP.env_bm("outer", 3.0))
     ob("gearcase_gasket", "6215-21-3821", gk, HB._vol(gk) * 1200)
+    pan_taps = [(x, z) for x, z in HPN.B9 if x < XB - 0.001]          # болты поддона 01010-81035 в днища картера и крышки (M10)
     bm = bmesh.new(); HF._prism_zy(bm, out, X_JT, X_GK)
     case = _new(coll, M, "gearcase", bm, "steel_light", False)
     _cut(case, lambda b: HF._prism_zy(b, HF._ccw(inn), X_JT - 0.01, X_PL))                              # полость шестерён
@@ -235,6 +241,7 @@ def build_geartrain(coll, M):
     holes += [(Vector((X_GK, y, z)), -X, 0.0063, 0.012) for z, y in BLOCK_DOWELS]            # штифты 6127-21-1160 блока
     holes += [(Vector((X_GK, y, z)), -X, 0.0160, 0.012) for z, y in BLOCK_PLUGS]             # окна над пробками 6215-81-9510 в торце блока
     holes += [(Vector((X_JT, y, z)), X, 0.0070, 0.0172) for z, y in DOWELS]
+    holes += [(Vector((x, YB, z)), Vector((0, 1, 0)), 0.0052, 0.0185) for x, z in pan_taps if x >= X_JT]   # резьба M10 как в блоке (r 5,2), сквозь днище 16 мм
     for s in (1, -1):
         iy, iz = idler_c(s)
         holes += [(Vector((X_PL, iy + d, iz)), X, 0.0065, 0.02) for d in (-0.013, 0.013)]
@@ -253,6 +260,7 @@ def build_geartrain(coll, M):
     _add(case, lambda b: [HB._solid_cyl(b, (X_JT, y, z), X, 0.012, X_PL - X_JT + 0.001, 20) for z, y in B14])            # стойки под болты 01010-81285
     if os.environ.get("GT_DBG"): print("CASE_C", len(case.data.vertices), HB._vol(case))
     HF._drill(case, holes)
+    HB._boolean(case, HOP.env_bm("outer", 3.0))                       # проём под насос: задняя стенка и днище (открыт в поддон)
     if os.environ.get("GT_DBG"): print("CASE2", len(case.data.vertices), HB._vol(case))
     ob("gearcase", "6219-21-3110", case, HB._vol(case) * RHO_AL)
     cup = lambda b, p, a, r: HF._rev(b, Vector(p) - Vector(a) * 0.0102, a, [(HF.TINY, 0), (r, 0), (r, 0.010), (r - 0.002, 0.010), (r - 0.002, 0.002), (HF.TINY, 0.002)], 20)
@@ -275,6 +283,7 @@ def build_geartrain(coll, M):
     bm = bmesh.new(); HF._prism_zy(bm, out, X_JT - 0.001, X_JT, [inn])
     gk = _new(coll, M, "frontcover_gasket", bm, "rubber", False)
     _cut(gk, lambda b: [HB._solid_cyl(b, (X_JT - 0.002, y, z), X, 0.0068 if (z, y) not in DOWELS else 0.0072, 0.004, 14) for z, y in LONG_BOLTS + DOWELS])
+    HB._boolean(gk, HOP.env_bm("outer", 3.0))
     ob("frontcover_gasket", "6215-21-3811", gk, HB._vol(gk) * 1200)
     XJ = X_JT - 0.001
     bm = bmesh.new(); HF._prism_zy(bm, out, X_CV1, X_CV0)
@@ -287,6 +296,8 @@ def build_geartrain(coll, M):
             HF._box(b, X_CV1 - 0.012, X_CV1 + 0.0005, 0.330, 0.425, min(s * 0.205, s * 0.295), max(s * 0.205, s * 0.295))
             HF._box(b, X_CV1 - 0.006, X_CV1 + 0.0005, -0.130, -0.020, min(s * 0.215, s * 0.320), max(s * 0.215, s * 0.320))
     _add(cov, bosses)
+    pa = HOP.L2W(HOP.mm(0, 0, 0)); PA = (pa.z, -pa.y)                 # ось насоса (y, z)
+    _add(cov, lambda b: _cylx(b, -(-HOP.XC + (HOP.W_G5[2] + 3.0 + 6.0) / 1000.0), X_CV1 + 0.0005, PA, 0.033, 48))   # прилив под ступицу шестерни 5 (ОЦЕНКА)
     def ribs(b):                                         # литые рамки-рёбра и бобышки болтов на лицевой стенке (рис. A2040)
         fr = lambda z0, z1, y0, y1, t=0.007: HF._prism_zy(b, HF._ccw([(z0, y0), (z1, y0), (z1, y1), (z0, y1)]), X_CV1 - 0.005, X_CV1 + 0.0005,
                                                            [[(z0 + t, y0 + t), (z0 + t, y1 - t), (z1 - t, y1 - t), (z1 - t, y0 + t)]])
@@ -294,23 +305,32 @@ def build_geartrain(coll, M):
         for z, y in LONG_BOLTS:
             HB._solid_cyl(b, (X_CV1 - 0.004, y, z), X, 0.0125, 0.0045, 20)
     _add(cov, ribs)
+    for s in (1, -1):                                   # приливы под пластины осей 6215-31-6470 и головки болтов шестерни (ряд A у стенки, ОЦЕНКА)
+        _add(cov, lambda b, s=s: _cylx(b, X_CV1 - 0.018, X_CV1 + 0.0005, idler_c(s), 0.078, 64))
     _add(cov, lambda b: [HB._solid_cyl(b, (X_CV0 - 0.001, y, z), X, 0.012, XJ - X_CV0 + 0.001, 20) for z, y in B14])      # стойки длинных болтов крышки 12
     def cuts(b):
-        _cylx(b, X_TR - 0.01, X_CV0 + 0.01, (0, 0), 0.0655, 64)
+        _cylx(b, X_TR - 0.01, X_CV0 + 0.01, (0, 0), 0.0655, 60)          # 60 граней: вершины не совпадают с трубой цапфы (64) — было 6 открытых рёбер
+        for k in range(6):                               # резьба M12 болтов 01011-81230/81245 цапфы (в общем вырезе: сверловкой после
+            a = math.radians(30 + 60 * k)                # выреза огибающей насоса в одном отверстии оставались 2 «крышки», nm 18)
+            _cylx(b, X_TR - 0.002, X_TR + 0.024, (TR_PCD * math.cos(a), TR_PCD * math.sin(a)), 0.0061, 16)
         _cylx(b, X_CV1 - 0.02, X_CV0 + 0.01, C12, 0.020, 32)                                 # окно под крышкой 6215-21-1850
         for s in (1, -1):
             HF._prism_zy(b, HF._ccw([(s * 0.214, 0.416), (s * 0.286, 0.4163), (s * 0.2502, 0.342)]), X_CV1 - 0.02, X_CV1 - 0.004)
     _cut(cov, cuts)
+    for s in (1, -1):
+        _cut(cov, lambda b, s=s: _cylx(b, X_CV1 - 0.015, X_CV0 + 0.002, idler_c(s), 0.072, 64))
+    HB._boolean(cov, HOP.env_bm("outer", 3.0))                        # проём под насос и шестерню 5 в днище, карман ступицы в приливе
     holes = [(Vector((X_CV1 - 0.006, y, z)), X, 0.0066, 0.08) for z, y in LONG_BOLTS]
     holes += [(Vector((XJ - 0.013, y, z)), X, 0.0066, 0.02) for z, y in SHORT_BOLTS]
     holes += [(Vector((X_C12, y, z)), X, 0.0066, XJ - X_C12 + 0.002) for z, y in B14] + [(Vector((X_C12, B15[1], B15[0])), X, 0.0061, 0.016)]
-    holes += [(Vector((X_TR, TR_PCD * math.cos(math.radians(30 + 60 * k)), TR_PCD * math.sin(math.radians(30 + 60 * k)))), X, 0.0061, 0.024) for k in range(6)]
     holes += [(Vector((X_CV1, y, z)), X, 0.0031, 0.010) for z, y in PTR]
     holes += [(Vector((XJ + 0.001, y, z)), -X, 0.0070, 0.0172) for z, y in DOWELS]
+    holes += [(Vector((x, YB, z)), Vector((0, 1, 0)), 0.0052, 0.0185) for x, z in pan_taps if x < X_JT]
     PLUG_F = [(s, y) for s in (1, -1) for y in (-0.050, 0.100, 0.250)]
     holes += [(Vector(((X_CV0 + XJ) / 2, y, s * ZW)), Vector((0, 0, -s)), 0.0091, 0.0105) for s, y in PLUG_F]
     holes += [(Vector(((X_CV0 + XJ) / 2, Y_MID, 0.030)), Vector((0, -1, 0)), 0.0091, 0.0105)]
     HF._drill(cov, holes)
+    bm = bmesh.new(); bm.from_mesh(cov.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6); bm.to_mesh(cov.data); bm.free()   # двойные вершины на кромке расточки цапфы (6 открытых рёбер)
     ob("frontcover", "6219-21-3210", cov, HB._vol(cov) * RHO_AL)
     for s, y in PLUG_F:
         bm = bmesh.new(); cup(bm, ((X_CV0 + XJ) / 2, y, s * ZW), (0, 0, s), 0.0090)

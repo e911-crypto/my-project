@@ -332,12 +332,19 @@ def _casting(coll, M):
     holes += [(p, Vector((-1, 0, 0)), r, L) for p, r, L in HHS.block_holes()]
     import hd785_pan as HPN
     holes += [(p, Vector((0, 1, 0)), r, L) for p, r, L in HPN.block_holes()]
+    import hd785_oilpump as HOP                       # маслонасос 6219-51-1000: резьба M12 под болты 13, 14 в торце (рис. 66)
+    holes += HOP.lug_tap_holes() + HOP.valve_tap_holes()      # и M10 под болты 21, 22 клапана 6219-51-2700 в низу блока
     holes += [(Vector((MAIN_X[3], 0.0, sz * 0.118)), Vector((0, 1, 0)), 0.004, 0.0105) for sz in (1, -1)]
     for sgn in (1, -1):
         holes += [(_nozzle_pt(sgn, i) + Vector((0.009, 0, 0)), Vector((0, 1, 0)), 0.0052, 0.012) for i in range(NBANK)]
     bm = bmesh.new()
     for p, a, r, L in holes:
         _solid_cyl(bm, p - a * 0.002, a, r, L + 0.002, 16)
+    _boolean(blk, bm)
+    _boolean(blk, HOP.env_bm("block"))               # выточка под крышку 8, карманы головок болтов 12, расточка прилива Ø66,5
+    bm = bmesh.new()
+    for p, a, r, L in HOP.block_channels():          # литой канал: выход насоса → вход клапана (ОЦЕНКА)
+        _solid_cyl(bm, p, a, r, L, 24)
     _boolean(blk, bm)
     # 6) камеры толкателей: по одной на цилиндр, открыты наружу (крышки рис. A2060) и на распредвал; площадки осей; колодцы штанг
     bm = bmesh.new()

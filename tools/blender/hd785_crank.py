@@ -47,7 +47,9 @@ WEB_T = 0.020
 R_CW, R_WEB_PIN = 0.130, 0.068          # противовес и скругление щеки у шатунной шейки
 SHELL_W = 0.038
 X_WALL_F = -HB.X_HALF                   # передний торец блока
-X_GEAR0, X_GEAR1 = -0.716, -0.655       # шестерня на носке (в картере передних шестерён), ОЦЕНКА
+X_GEAR0, X_GEAR1 = -0.737, -0.7125      # шестерня на носке, ОЦЕНКА: в плоскости шестерни 5 маслонасоса и ряда A промежуточных,
+                                        # перед корпусом насоса (hd785_oilpump [Т41]); было −0,716…−0,655
+X_NOSE_ST = -0.655                      # уступ носка R 0,050 → 0,058 (прежнее место, за корпусом насоса)
 X_NOSE = -0.775                         # передний торец носка
 R_NOSE_IN, R_NOSE = 0.058, 0.050
 X_FL0 = HB.X_HALF + HB.TH_T + 0.0003    # задний фланец: упорный торец
@@ -122,8 +124,8 @@ def build_crank(coll, M):
             xb1 = MAIN_X[6] - HB.BULK_T / 2 - HB.TH_T - 0.0003         # перед задней опорой — упорное полукольцо
         HF._prism_zy(bm, poly, xa0, xa1); HF._prism_zy(bm, poly, xb0, xb1)
     HB._boolean(crank, bm, "UNION"); bm = bmesh.new()                # щёки и концы вала — отдельными проходами
-    HF._rev(bm, (X_NOSE, 0, 0), X, [(HF.TINY, 0.0), (R_NOSE - 0.002, 0.0), (R_NOSE, 0.002), (R_NOSE, X_GEAR1 - X_NOSE),
-                                     (R_NOSE_IN, X_GEAR1 - X_NOSE), (R_NOSE_IN, X_WALL_F - 0.004 - X_NOSE + e), (HF.TINY, X_WALL_F - 0.004 - X_NOSE + e)], 64)
+    HF._rev(bm, (X_NOSE, 0, 0), X, [(HF.TINY, 0.0), (R_NOSE - 0.002, 0.0), (R_NOSE, 0.002), (R_NOSE, X_NOSE_ST - X_NOSE),
+                                     (R_NOSE_IN, X_NOSE_ST - X_NOSE), (R_NOSE_IN, X_WALL_F - 0.004 - X_NOSE + e), (HF.TINY, X_WALL_F - 0.004 - X_NOSE + e)], 64)
     HF._rev(bm, (X_FL0 - e, 0, 0), X, [(HF.TINY, 0.0), (R_MAIN, 0.0), (R_MAIN, e), (R_FLANGE, e), (R_FLANGE, X_REAR - X_FL0 + e - 0.002),
                                         (R_FLANGE - 0.002, X_REAR - X_FL0 + e), (HF.TINY, X_REAR - X_FL0 + e)], 64)
     HB._boolean(crank, bm, "UNION")

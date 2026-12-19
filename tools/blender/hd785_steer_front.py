@@ -110,6 +110,7 @@ def _tilt_about(objs, Pc, sx):
 
 def build_mount_plates(coll, M):
     """Опоры на раме и пальцы — рисунок J3630-009002 (точки A, B, C, D)."""
+    import hd785_sdf as SD
     ST, RB = M["steel"], M["rubber"]
     HW._fig('J3630-009002')
     yT = HSF.joints('L')['TIE'][1]
@@ -142,24 +143,58 @@ def build_mount_plates(coll, M):
             W = Vector((AJ.z, 0.0, -AJ.x))                      # вдоль щеки (поперёк оси пальца), в плане
             Hh = rail_bot(Cj.z) - Cj.y                          # до нижней полки лонжерона на этой станции
             # верх щеки — по наклонной нижней полке лонжерона на каждом конце (у опоры C щека стоит наискось: раньше один конец врезался на 7 мм)
-            arc = [(0.075 * math.cos(math.radians(a)), 0.075 * math.sin(math.radians(a))) for a in range(200, 341, 10)]
+            # IMG_2467 (18.12.2026): щека была ±0,11 — заподлицо со стенками лонжерона (0,22 м), стык встык без шва.
+            # Стало по рис. 515 (вид B): ухо R 0,075 вокруг пальца, прямые бока, у лонжерона вогнутые галтели R 0,025 до ±0,10 —
+            # на 10 мм внутрь от каждой стенки; кромки — фаска 4 мм; по периметру стыка угловой шов катетом 8 мм (ОЦЕНКА)
+            RL, RF = 0.075, 0.025
             top = lambda u, off: rail_bot(Cj.z + u * W.z + off * AJ.z) - Cj.y - (0.0002 if abs(AJ.x) > 1e-6 else 0.0)
+            # у опоры C щека стоит наискось (45°): по длине она шире лонжерона — концы верха выходили за стенки на 22…28 мм
+            # (снаружи — в воздухе, изнутри — в косынку рамы). Верх щеки — только в пределах стенки ± 0,095 от оси лонжерона.
+            xc = Cj.x / abs(Cj.x) * 0.5 * (RAIL_XO + RAIL_XI)
+            def uclip(off, lim=0.095):
+                if abs(W.x) < 1e-6: return -(RL + RF), RL + RF
+                b0 = Cj.x + off * AJ.x
+                ua, ub = sorted(((xc - lim - b0) / W.x, (xc + lim - b0) / W.x))
+                return max(-(RL + RF), ua), min(RL + RF, ub)
+            def side(ue, off, sgn):
+                # бок щеки от уха к лонжерону: без обрезки — прямой бок и вогнутая галтель; с обрезкой — прямой скос к краю стенки
+                yt = top(ue, off)
+                if abs(ue) >= RL + RF - 1e-9:
+                    fr = [(sgn * (RL + RF - RF * math.cos(math.radians(a))), yt - RF + RF * math.sin(math.radians(a))) for a in range(0, 91, 10)]
+                else:
+                    # скос от уха к краю стенки; бок не выходит за стенку лонжерона (−2 мм): внутри — нижняя полка передней поперечины рамы
+                    ua, ub = uclip(off, 0.103)
+                    fr = [(min(ub, max(ua, sgn * RL + (ue - sgn * RL) * k / 9)), yt * (0.1 + 0.9 * k / 9) - (0.004 if k == 9 else 0.0)) for k in range(10)]
+                return fr + [(ue, yt)]
+            def cheek_prof(off):
+                arc = [(RL * math.cos(math.radians(a)), RL * math.sin(math.radians(a))) for a in range(180, 361, 10)]
+                ul, ur = uclip(off)
+                return arc[:-1] + [(RL, 0.0)] + side(ur, off, 1) + side(ul, off, -1)[::-1]
             for sg in (1, -1):
-                # щека по рис. J3630-009002 (вид B, C): ухо со скруглённым низом вокруг пальца, расширяется к лонжерону
+                # щека по рис. J3630-009002 (вид B, C): ухо со скруглённым низом вокруг пальца, галтели к лонжерону
                 bm = bmesh.new(); L2 = []
                 for off in (sg * 0.081 - 0.015, sg * 0.081 + 0.015):
-                    prof = arc + [(0.11, top(0.11, off)), (-0.11, top(-0.11, off))]
+                    prof = cheek_prof(off)
                     L2.append([bm.verts.new(B(*(Cj + W * u + Y * v + AJ * off))) for u, v in prof])
                 bm.faces.new(L2[0]); bm.faces.new(L2[1][::-1]); n = len(prof)
                 for i in range(n):
                     j = (i + 1) % n
                     bm.faces.new((L2[0][j], L2[0][i], L2[1][i], L2[1][j]))
                 bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-                lug = _finish(_mesh_obj('tmp', bm), coll, ST, 0.0, 2, smooth_angle=30.0)
+                lug = _finish(_mesh_obj('tmp', bm), coll, ST, 0.004, 2, smooth_angle=30.0)
                 _hole(coll, ST, lug, Cj, AJ, 0.040, -0.3, 0.3)          # под втулку рамы 561-40-61160 (J3100-118001, поз. 6)
                 if sg == hd:                                    # резьбовое гнездо стопорного болта M14 в щеке со стороны флажка
                     _hole(coll, ST, lug, Cj + Y * 0.0565, AJ, 0.007, -0.3, 0.3, 12)
                 _mk(lug, "mount_lug", NO_PN % ('щека опоры ' + key))
+                # угловой шов щеки к нижней полке лонжерона: вдоль обеих граней и поперёк торцов (центр валика — на ребре стыка)
+                bmw = bmesh.new()
+                o0, o1 = sg * 0.081 - 0.015, sg * 0.081 + 0.015
+                for off in (o0, o1):
+                    ul, ur = uclip(off)
+                    SD.bead(bmw, [Vector(B(*(Cj + W * (ul + (ur - ul) * k / 16) + Y * top(ul + (ur - ul) * k / 16, off) + AJ * off))) for k in range(17)], 0.008)
+                for e in (0, 1):
+                    SD.bead(bmw, [Vector(B(*(Cj + W * uclip(off)[e] + Y * top(uclip(off)[e], off) + AJ * off))) for off in (o0, o1)], 0.008)
+                _mk(_finish(_mesh_obj('weld', bmw), coll, ST, 0.0, smooth_angle=60.0), 'weld', NO_PN % ('сварной шов щеки опоры ' + key))
                 t0, t1 = sorted((sg * 0.041, sg * 0.066))
                 _ring(coll, ST, 'spacer', '566-52-41950', Cj, AJ, 0.042, 0.030, t0, t1, seg=32)
             # палец с приварным флажком (рис., поз. 1, 2): флажок — пластина с отверстием под стопорный болт 7 с шайбой 6
