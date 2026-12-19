@@ -269,3 +269,93 @@ def washer(bm, base, a, d, t, rev_fn, n=48):
     ri, ro = (d + 0.002) / 2, d
     c = 0.2 * t
     rev_fn(bm, base, a, [(ri, 0), (ro - c, 0), (ro, c), (ro, t - c), (ro - c, t), (ri, t)], n)
+
+
+def _end_cap(M, ring, centre_pt, key, flip):
+    c = M.v((key, 'c'), centre_pt)
+    n = len(ring)
+    for i in range(n):
+        k = (i + 1) % n
+        if flip:
+            M.f(ring[k], ring[i], c)
+        else:
+            M.f(ring[i], ring[k], c)
+
+
+def stud(bm, p0, a, d, L, n=None, conv=None, socket=0.0):
+    """Шпилька / резьбовой стержень / винт: от p0 вдоль a длиной L, резьба по всей длине, фаски 45° на концах.
+    socket > 0 — шестигранное углубление под ключ глубиной socket на дальнем торце (пробка, установочный винт)."""
+    a, u, v = _frame(a)
+    p0 = Vector(p0)
+    P = pitch(d)
+    n = n or (16 if d < 0.011 else 20 if d < 0.021 else 24)
+    r_maj = d / 2
+    r_min = r_maj - 0.6134 * P
+    ch = min(0.6134 * P, 0.2 * L)
+    M = _Mesh(bm, conv)
+    e0, e1 = _thread_surface(M, p0, a, u, v, ch, L - ch, r_maj, r_min, P, n, 'st', external=True)
+    th = [2 * math.pi * i / n for i in range(n)]
+    rt = r_min - ch * 0.15
+    t0 = [M.v(('s0', i), p0 + (u * math.cos(t) + v * math.sin(t)) * rt) for i, t in enumerate(th)]
+    t1 = [M.v(('s1', i), p0 + a * L + (u * math.cos(t) + v * math.sin(t)) * rt) for i, t in enumerate(th)]
+    for i in range(n):
+        k = (i + 1) % n
+        M.f(t0[i], t0[k], e0[k], e0[i])
+        M.f(e1[i], e1[k], t1[k], t1[i])
+    _end_cap(M, t0, p0, 'c0', True)
+    if socket <= 0.0:
+        _end_cap(M, t1, p0 + a * L, 'c1', False)
+    else:
+        rs = 0.55 * r_maj / math.cos(math.pi / 6)            # шестигранник под ключ S ≈ 0,55 d
+        h0 = [M.v(('h0', i), p0 + a * L + (u * math.cos(math.pi * i / 3) + v * math.sin(math.pi * i / 3)) * rs) for i in range(6)]
+        h1 = [M.v(('h1', i), p0 + a * (L - socket) + (u * math.cos(math.pi * i / 3) + v * math.sin(math.pi * i / 3)) * rs) for i in range(6)]
+        _bridge(M, t1, h0, False)
+        for i in range(6):
+            k = (i + 1) % 6
+            M.f(h0[i], h0[k], h1[k], h1[i])
+        _end_cap(M, h1, p0 + a * (L - socket), 'hb', False)
+
+
+def ring_washer(bm, p0, a, ri, ro, t, n=48, conv=None):
+    """Шайба по фактическим радиусам: фаски 0,2 t по наружной и внутренней кромкам."""
+    a, u, v = _frame(a)
+    p0 = Vector(p0)
+    c = min(0.2 * t, 0.25 * (ro - ri))
+    prof = [(ri + c, 0.0), (ro - c, 0.0), (ro, c), (ro, t - c), (ro - c, t), (ri + c, t), (ri, t - c), (ri, c)]
+    M = _Mesh(bm, conv)
+    rings = [[M.v(('w', j, i), p0 + a * s + (u * math.cos(2 * math.pi * i / n) + v * math.sin(2 * math.pi * i / n)) * r)
+              for i in range(n)] for j, (r, s) in enumerate(prof)]
+    m = len(prof)
+    for j in range(m):
+        A, Bq = rings[j], rings[(j + 1) % m]
+        for i in range(n):
+            k = (i + 1) % n
+            M.f(A[i], A[k], Bq[k], Bq[i])
+
+
+def pin(bm, p0, a, r, L, n=32, conv=None):
+    """Штифт: цилиндр с фасками 0,1 Ø на концах."""
+    a, u, v = _frame(a)
+    p0 = Vector(p0)
+    c = min(0.2 * r, 0.15 * L)
+    M = _Mesh(bm, conv)
+    prof = [(r - c, 0.0), (r, c), (r, L - c), (r - c, L)]
+    rings = [[M.v(('p', j, i), p0 + a * s + (u * math.cos(2 * math.pi * i / n) + v * math.sin(2 * math.pi * i / n)) * rr)
+              for i in range(n)] for j, (rr, s) in enumerate(prof)]
+    for j in range(len(prof) - 1):
+        for i in range(n):
+            k = (i + 1) % n
+            M.f(rings[j][i], rings[j][k], rings[j + 1][k], rings[j + 1][i])
+    _end_cap(M, rings[0], p0, 'p0', True)
+    _end_cap(M, rings[-1], p0 + a * L, 'p1', False)
+
+
+def hex_plug(bm, p0, a, r, L, n=None, conv=None):
+    """Пробка с шестигранной головкой в габарите цилиндра r × L: резьба 0,6 L (Ø 1,5 r), головка 0,4 L (по углам 2 r)."""
+    a, u, v = _frame(a)
+    p0 = Vector(p0)
+    d = 1.5 * r
+    lt = 0.6 * L
+    stud(bm, p0, a, d, lt + 0.0005, n, conv)
+    dh = 2 * r * math.cos(math.pi / 6) / 1.5                 # hex_body: S = 1,5 d → по углам 2 r
+    hex_body(bm, p0 + a * lt, a, dh, L - lt, chamfer_top=True, chamfer_bot=False, conv=conv)

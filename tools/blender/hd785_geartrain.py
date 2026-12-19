@@ -103,13 +103,38 @@ def _add(o, fn):
     bm = bmesh.new(); fn(bm); HB._boolean(o, bm, "UNION")
 
 
+def HF_hull(circles, n=24):
+    import hd785_sdf as SD
+    return [tuple(p) for p in SD.hull_circles(circles, n)]
+
+
 def _cylx(b, x0, x1, c, r, seg=24):
     HB._solid_cyl(b, (min(x0, x1), c[0], c[1]), X, r, abs(x1 - x0), seg)
 
 
+# --- приливы под водяной насос 6219-61-1150 (справа, −z) и крышку 6219-21-1810 (слева, +z): рис. A2041 поз. 13, 16, A5010 рис. 103
+Z_WP, N_WP = 0.360, 25                  # ось насоса по ширине (корпус насоса обходит рёбра блока |z| 0,279); шестерня 6215-61-1160 (z 25, m 4 — ОЦЕНКА по фото)
+R_LI, R_LO, R_LB = 0.058, 0.080, 0.069  # полость (вершины зубьев R 54 + 4), наружный радиус прилива, окружность болтов крышки
+R_WB, R_WC, D_WC = 0.0503, 0.0560, 0.0046   # расточка под поясок Ø100, цековка под кольцо 07000-72100
+EAR_R, EAR_A = 0.094, (20.0, -40.0)     # ушки болтов 22 (01011-81210, M12 × 110) на задней стенке, угол от «наружу» к «вверх»
+LOBE_A = (-70.0, -10.0, 50.0)           # болты крышки по приливу
+
+
+def wpump_c(s=-1):
+    """Ось водяного насоса (y, z): зацепление шестерни 4 с большой промежуточной стороны s; s = +1 — зеркальное окно под крышку 13."""
+    iy, iz = idler_c(s); d = (N_BIG + N_WP) * M_G / 2; dz = Z_WP - abs(iz)
+    return (iy - math.sqrt(d * d - dz * dz), s * Z_WP)
+
+
+def lobe_pt(s, ang, r):
+    y0, z0 = wpump_c(s); a = math.radians(ang)
+    return (z0 + s * r * math.cos(a), y0 + r * math.sin(a))          # (z, y)
+
+
 CASE_BOLTS = [(s * z, y) for s in (1, -1) for z, y in ((0.245, -0.120), (0.245, 0.000), (0.255, 0.060), (0.275, 0.345), (0.060, 0.250), (0.110, 0.345))] + [(0.0, 0.200)]
-LONG_BOLTS = [(s * z, y) for s in (1, -1) for z, y in ((0.337, -0.120), (0.337, 0.020), (0.337, 0.160), (0.337, 0.290), (0.290, 0.437), (0.195, 0.437))] + [(0.0, Y_MID - 0.008)]
-SHORT_BOLTS = [(s * z, y) for s in (1, -1) for z, y in ((0.353, 0.095), (0.353, 0.210))] + [(0.240, 0.453), (-0.240, 0.453), (0.075, Y_MID + 0.008)]
+LONG_BOLTS = [p for s in (1, -1) for p in [(s * 0.337, -0.120)] + [lobe_pt(s, a, R_LB) for a in LOBE_A]
+              + [(s * z, y) for z, y in ((0.337, 0.160), (0.337, 0.290), (0.290, 0.437), (0.195, 0.437))]] + [(0.0, Y_MID - 0.008)]
+SHORT_BOLTS = [(s * z, y) for s in (1, -1) for z, y in ((0.353, -0.050), (0.353, 0.210))] + [(0.240, 0.453), (-0.240, 0.453), (0.075, Y_MID + 0.008)]
 DOWELS = [(0.337, -0.088), (-0.337, -0.088)]
 
 
@@ -218,11 +243,21 @@ def build_geartrain(coll, M):
     gk = _new(coll, M, "gearcase_gasket", bm, "rubber", False)
     import hd785_oilpump as HOP, hd785_pan as HPN          # маслонасос 6219-51-1000 (рис. 66) проходит сквозь заднюю стенку и днище
     HB._boolean(gk, HOP.env_bm("outer", 3.0))
+    for s in (1, -1):                                    # у насоса и крышки 13 прокладки нет: их фланцы лежат на стенке картера
+        _cut(gk, lambda b, s=s: _cylx(b, XB - 0.002, XB + 0.001, wpump_c(s), R_LO + 0.009, 48))
     ob("gearcase_gasket", "6215-21-3821", gk, HB._vol(gk) * 1200)
     pan_taps = [(x, z) for x, z in HPN.B9 if x < XB - 0.001]          # болты поддона 01010-81035 в днища картера и крышки (M10)
     bm = bmesh.new(); HF._prism_zy(bm, out, X_JT, X_GK)
     case = _new(coll, M, "gearcase", bm, "steel_light", False)
+    WPC = {s: wpump_c(s) for s in (1, -1)}
+    for s in (1, -1):                                                                                   # приливы насоса / крышки 13
+        _add(case, lambda b, s=s: _cylx(b, X_JT, X_GK, WPC[s], R_LO, 72))
+    _add(case, lambda b: [HB._solid_cyl(b, (X_GK - 0.015, y, z), X, 0.013, 0.015, 24) for z, y in [lobe_pt(-1, a, EAR_R) for a in EAR_A]])   # ушки болтов 22
     _cut(case, lambda b: HF._prism_zy(b, HF._ccw(inn), X_JT - 0.01, X_PL))                              # полость шестерён
+    for s in (1, -1):
+        _cut(case, lambda b, s=s: _cylx(b, X_JT - 0.01, X_PL, WPC[s], R_LI, 60))
+        _cut(case, lambda b, s=s: _cylx(b, X_PL - 0.003, X_GK + 0.003, WPC[s], R_WB, 56))
+        _cut(case, lambda b, s=s: _cylx(b, X_GK - D_WC, X_GK + 0.003, WPC[s], R_WC, 52))
     for h in plate_holes():                                                                             # окна стенки: распредвалы, валы (по одному — надёжнее)
         _cut(case, lambda b: HF._prism_zy(b, HF._ccw(h), X_PL - 0.003, X_GK + 0.003))
     _cut(case, lambda b: HF._prism_zy(b, HF._ccw([(z, y if y > YB + 0.01 else YB - 0.02) for z, y in CUT]), X_JT - 0.012, X_GK + 0.004))   # вырез под носок
@@ -247,8 +282,14 @@ def build_geartrain(coll, M):
         holes += [(Vector((X_PL, iy + d, iz)), X, 0.0065, 0.02) for d in (-0.013, 0.013)]
     iy, iz = idler5_c()
     holes += [(Vector((X_PL, iy + d, iz)), X, 0.0065, 0.02) for d in (-0.011, 0.011)]
-    PLUG_E = [(s, y) for s in (1, -1) for y in (-0.050, 0.060, 0.125, 0.250, 0.320)]
-    holes += [(Vector(((X_JT + X_PL) / 2, y, s * ZW)), Vector((0, 0, -s)), 0.0091, 0.0105) for s, y in PLUG_E]
+    xm = (X_JT + X_PL) / 2
+    def lobe_plug(s, x, ang=20.0):                       # заглушка в стенке прилива, по радиусу от оси насоса
+        z, y = lobe_pt(s, ang, R_LO); n = Vector((0, math.sin(math.radians(ang)), s * math.cos(math.radians(ang))))
+        return (Vector((x, y, z)), n)
+    PLUG_E = [(Vector((xm, y, s * ZW)), Vector((0, 0, s))) for s in (1, -1) for y in (0.185, 0.250, 0.320)] + [lobe_plug(s, xm, a) for s in (1, -1) for a in (20.0, 80.0)]   # 10 по каталогу
+    holes += [(p, -n, 0.0091, 0.0105) for p, n in PLUG_E]
+    holes += [(Vector((X_GK - 0.016, y, z)), X, 0.0066, 0.019) for z, y in [lobe_pt(-1, a, EAR_R) for a in EAR_A]]       # болты 22 насоса
+    holes += [(Vector((X_GK, y, z)), -X, 0.0052, 0.026) for z, y in [lobe_pt(1, a, R_LB) for a in (100.0, -80.0)]]       # M12 крышки 13
     PLUG_T = [(-0.2165, YT), (-0.040, Y_MID), (0.040, Y_MID), (0.2165, YT)]
     holes += [(Vector(((X_JT + X_PL) / 2, yt, z)), Vector((0, -1, 0)), 0.0089, 0.011) for z, yt in PLUG_T]
     def crib(b):                                         # бобышки вокруг отверстий распредвалов и рёбра стенки (рис. A2041)
@@ -264,8 +305,8 @@ def build_geartrain(coll, M):
     if os.environ.get("GT_DBG"): print("CASE2", len(case.data.vertices), HB._vol(case))
     ob("gearcase", "6219-21-3110", case, HB._vol(case) * RHO_AL)
     cup = lambda b, p, a, r: HF._rev(b, Vector(p) - Vector(a) * 0.0102, a, [(HF.TINY, 0), (r, 0), (r, 0.010), (r - 0.002, 0.010), (r - 0.002, 0.002), (HF.TINY, 0.002)], 20)
-    for s, y in PLUG_E:
-        bm = bmesh.new(); cup(bm, ((X_JT + X_PL) / 2, y, s * ZW), (0, 0, s), 0.0090)
+    for p, n in PLUG_E:
+        bm = bmesh.new(); cup(bm, p, n, 0.0090)
         ob("gearcase_plug_exp", "07046-11816", _new(coll, M, "gearcase_plug_exp", bm))
     for z, yt in PLUG_T:
         p = Vector(((X_JT + X_PL) / 2, yt, z))
@@ -282,6 +323,11 @@ def build_geartrain(coll, M):
     lug_poly = lambda: None
     bm = bmesh.new(); HF._prism_zy(bm, out, X_JT - 0.001, X_JT, [inn])
     gk = _new(coll, M, "frontcover_gasket", bm, "rubber", False)
+    for s in (1, -1):
+        _add(gk, lambda b, s=s: _cylx(b, X_JT - 0.001, X_JT, WPC[s], R_LO, 72))
+    _cut(gk, lambda b: HF._prism_zy(b, HF._ccw(inn), X_JT - 0.002, X_JT + 0.001))
+    for s in (1, -1):
+        _cut(gk, lambda b, s=s: _cylx(b, X_JT - 0.002, X_JT + 0.001, WPC[s], R_LI, 60))
     _cut(gk, lambda b: [HB._solid_cyl(b, (X_JT - 0.002, y, z), X, 0.0068 if (z, y) not in DOWELS else 0.0072, 0.004, 14) for z, y in LONG_BOLTS + DOWELS])
     HB._boolean(gk, HOP.env_bm("outer", 3.0))
     ob("frontcover_gasket", "6215-21-3811", gk, HB._vol(gk) * 1200)
@@ -290,6 +336,9 @@ def build_geartrain(coll, M):
     cov = _new(coll, M, "frontcover", bm, "steel_light", False)
     _add(cov, lambda b: HF._prism_zy(b, out, X_CV0 - 0.0005, XJ, [inn]))
     _add(cov, lambda b: lugs(b, XJ - 0.012, XJ))
+    for s in (1, -1):
+        _add(cov, lambda b, s=s: _cylx(b, X_CV1, XJ, WPC[s], R_LO, 72))
+    _cut(cov, lambda b: HF._prism_zy(b, HF._ccw(inn), X_CV0, XJ + 0.002))                  # прилив не перекрывает общую полость (венец промежуточной)
     def bosses(b):                                       # прилив сальника, верхние угловые приливы приводов, рёбра (рис. A2040)
         HF._tube(b, (X_TR, 0, 0), X, 0.060, R_TR, X_CV1 - X_TR + 0.0005, 64)        # цапфа передней опоры (рис. A2250)
         for s in (1, -1):
@@ -319,6 +368,8 @@ def build_geartrain(coll, M):
     _cut(cov, cuts)
     for s in (1, -1):
         _cut(cov, lambda b, s=s: _cylx(b, X_CV1 - 0.015, X_CV0 + 0.002, idler_c(s), 0.072, 64))
+    for s in (1, -1):
+        _cut(cov, lambda b, s=s: _cylx(b, X_CV0, XJ + 0.002, WPC[s], R_LI, 60))
     HB._boolean(cov, HOP.env_bm("outer", 3.0))                        # проём под насос и шестерню 5 в днище, карман ступицы в приливе
     holes = [(Vector((X_CV1 - 0.006, y, z)), X, 0.0066, 0.08) for z, y in LONG_BOLTS]
     holes += [(Vector((XJ - 0.013, y, z)), X, 0.0066, 0.02) for z, y in SHORT_BOLTS]
@@ -326,19 +377,20 @@ def build_geartrain(coll, M):
     holes += [(Vector((X_CV1, y, z)), X, 0.0031, 0.010) for z, y in PTR]
     holes += [(Vector((XJ + 0.001, y, z)), -X, 0.0070, 0.0172) for z, y in DOWELS]
     holes += [(Vector((x, YB, z)), Vector((0, 1, 0)), 0.0052, 0.0185) for x, z in pan_taps if x < X_JT]
-    PLUG_F = [(s, y) for s in (1, -1) for y in (-0.050, 0.100, 0.250)]
-    holes += [(Vector(((X_CV0 + XJ) / 2, y, s * ZW)), Vector((0, 0, -s)), 0.0091, 0.0105) for s, y in PLUG_F]
+    xf = (X_CV0 + XJ) / 2
+    PLUG_F = [(Vector((xf, y, s * ZW)), Vector((0, 0, s))) for s in (1, -1) for y in (0.185, 0.250)] + [lobe_plug(s, xf) for s in (1, -1)]
+    holes += [(p, -n, 0.0091, 0.0105) for p, n in PLUG_F]
     holes += [(Vector(((X_CV0 + XJ) / 2, Y_MID, 0.030)), Vector((0, -1, 0)), 0.0091, 0.0105)]
     HF._drill(cov, holes)
     bm = bmesh.new(); bm.from_mesh(cov.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6); bm.to_mesh(cov.data); bm.free()   # двойные вершины на кромке расточки цапфы (6 открытых рёбер)
     ob("frontcover", "6219-21-3210", cov, HB._vol(cov) * RHO_AL)
-    for s, y in PLUG_F:
-        bm = bmesh.new(); cup(bm, ((X_CV0 + XJ) / 2, y, s * ZW), (0, 0, s), 0.0090)
+    for p, n in PLUG_F:
+        bm = bmesh.new(); cup(bm, p, n, 0.0090)
         ob("frontcover_plug_exp", "07046-11816", _new(coll, M, "frontcover_plug_exp", bm))
     bm = bmesh.new(); cup(bm, ((X_CV0 + XJ) / 2, Y_MID, 0.030), (0, 1, 0), 0.0090)
     ob("frontcover_plug_exp", "07046-11816", _new(coll, M, "frontcover_plug_exp", bm))
     for k, (z, y) in enumerate(LONG_BOLTS):
-        L, pn = (0.090, "01010-81290") if k in (0, 6, 12) else (0.075, "01010-81275")
+        L, pn = (0.090, "01010-81290") if k in (0, 8, 16) else (0.075, "01010-81275")
         bm = bmesh.new(); HF._bolt(bm, (X_CV1 - 0.004, y, z), -X, 0.012, L + 0.004)
         ob("frontcover_bolt", pn, _new(coll, M, "frontcover_bolt", bm))
     for k, (z, y) in enumerate(SHORT_BOLTS):
@@ -361,6 +413,18 @@ def build_geartrain(coll, M):
         ob("trunnion_washer", "01643-31232", _new(coll, M, "trunnion_washer", bm))
         bm = bmesh.new(); HF._bolt(bm, (X_TR - 0.0085, y, z), -X, 0.012, 0.025)
         ob("trunnion_bolt", "01010-81225", _new(coll, M, "trunnion_bolt", bm))
+    # крышка 6219-21-1810 окна слева (+z, зеркально насосу) с кольцом 07000-72100, болты 01010-81230 / 81235, шайбы 01643-31232
+    cy, cz = WPC[1]; ce = [lobe_pt(1, a, R_LB) for a in (100.0, -80.0)]
+    bm = bmesh.new(); HF._prism_zy(bm, HF._ccw(HF_hull([(cz, cy, 0.064)] + [(z, y, 0.015) for z, y in ce])), X_GK, X_GK + 0.009, [circ((y, z), 0.0068, 14) for z, y in ce])
+    HF._rev(bm, (X_GK + 0.0001, cy, cz), -X, [(HF.TINY, 0), (R_WB - 0.0004, 0), (R_WB - 0.0004, 0.007), (HF.TINY, 0.007)], 48)
+    ob("gearcase_cover13", "6219-21-1810", _new(coll, M, "gearcase_cover13", bm, "steel", False))
+    bm = bmesh.new(); HF._oring(bm, (X_GK - 0.0023, cy, cz), X, 2 * R_WB + 0.0002, 0.00225)
+    ob("gearcase_cover13_oring", "07000-72100", _new(coll, M, "gearcase_cover13_oring", bm, "rubber"), 0.004)
+    for (z, y), L, pn in zip(ce, (0.030, 0.035), ("01010-81230", "01010-81235")):
+        bm = bmesh.new(); HF._tube(bm, (X_GK + 0.009, y, z), X, 0.0065, 0.0120, 0.0025, 24)
+        ob("gearcase_cover13_washer", "01643-31232", _new(coll, M, "gearcase_cover13_washer", bm))
+        bm = bmesh.new(); HF._bolt(bm, (X_GK + 0.0115, y, z), X, 0.012, 0.030)
+        ob("gearcase_cover13_bolt", pn, _new(coll, M, "gearcase_cover13_bolt", bm))
     # крышка 6215-21-1850 (пятиугольная) + 4 болта 01010-81285 + болт 01010-81225
     p12 = HF._ccw([(0.228, -0.110), (0.320, -0.1103), (0.3203, -0.030), (0.290, -0.022), (0.258, -0.0223), (0.2283, -0.030)])
     bm = bmesh.new(); HF._prism_zy(bm, p12, X_C12 - 0.006, X_C12, [circ((y, z), 0.0068, 14) for z, y in B14 + [B15]])
