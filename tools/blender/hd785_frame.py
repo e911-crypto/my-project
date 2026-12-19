@@ -561,7 +561,7 @@ def _rear_brackets(bm, sx):
     import hd785_sdf as SD
     import numpy as np
     E = np.array([list(d), [0.0, 1.0, 0.0], list(n)]).T
-    nv0 = len(bm.verts)
+    bm_main, bm = bm, bmesh.new()                         # щёки и швы — в отдельной сетке (машинные оси), затем перевод в оси Blender
     for s0, bolt in ((0.065, True), (-0.095, False)):
         g = SD.Grid(c, E, (-0.13, -0.13, s0 - 0.01), (0.13, yt - y + 0.02, s0 + 0.04), 0.0025)
         P = g.P
@@ -574,8 +574,9 @@ def _rear_brackets(bm, sx):
         for w in (s0 - 0.0005, s0 + 0.0305):              # угловые швы вдоль верха щеки, с обеих сторон
             ends = [c + d * u + n * w for u in (-0.080, 0.080)]
             SD.bead(bm, [Vector((q.x, RAIL_BOT(q.z), q.z)) for q in ends], 0.010)   # центр валика — на ребре стыка (низ полки)
-    for v in list(bm.verts)[nv0:]:                        # поле расстояний и швы построены в машинных осях → в оси Blender (было: щёки и швы
-        v.co = _bl(v.co)                                  # лежали под машиной, найдено на общем виде 19.12.2026)
+    for v in bm.verts:                                    # было: щёки и швы лежали под машиной (найдено на общем виде 19.12.2026)
+        v.co = _bl(v.co)
+    _me = bpy.data.meshes.new("tmp_cheek"); bm.to_mesh(_me); bm.free(); bm = bm_main; bm.from_mesh(_me); bpy.data.meshes.remove(_me)
     # 3) щёки верхнего пальца цилиндра задней подвески: от задней поперечины / низа лонжерона вниз-назад к оси пальца
     x, y, z = SUSP_T
     # рис. 440: внутренняя щека висит на поперечной трубе (верх щеки — в стенке трубы, r 0,14…0,19 вокруг z −2,01, y 2,37)

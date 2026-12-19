@@ -28,6 +28,7 @@ for fn in ("build_mount_plates", "build_steer"):
 # гидроцилиндры поворота строит hd785_steer_front.build_steer (вызов HSC.build_steer_cyl) — второй вызов давал дубли
 import hd785_hoist as HH
 HH.build_frame_bracket(C, M, (1.2, 0.985, -0.32)); print("OK hoist frame bracket", flush=True)
+HH.build_hoist(C, M); print("OK hoist cylinders", flush=True)      # оба цилиндра подъёма кузова (без кузова верхний конец свободен)
 from hd785_wheel import build_wheel
 TW = 0.749; RX = (1.75 - 0.446, 1.75 + 0.446)
 Wf = collection("wheel_front"); build_wheel(Wf, "front", M, R, TW)

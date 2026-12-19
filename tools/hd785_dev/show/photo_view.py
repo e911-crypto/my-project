@@ -1,0 +1,83 @@
+import bpy, sys, math, re, os
+from mathutils import Vector
+src,out=sys.argv[-2:]
+bpy.ops.wm.open_mainfile(filepath=src)
+scn=bpy.context.scene
+scn.render.engine='CYCLES'; scn.cycles.device='CPU'; scn.cycles.samples=int(os.environ.get("SPP","40")); scn.cycles.use_denoising=True
+scn.cycles.max_bounces=4; scn.cycles.use_adaptive_sampling=True; scn.cycles.adaptive_threshold=0.05
+w=bpy.data.worlds.new("w"); scn.world=w; w.use_nodes=True
+nt=w.node_tree; bg=nt.nodes["Background"]; sky=nt.nodes.new("ShaderNodeTexSky")
+try: sky.sky_type='NISHITA'
+except Exception:
+    try: sky.sky_type='HOSEK_WILKIE'
+    except Exception as e: print("sky",e)
+for a,v in (("sun_elevation",math.radians(32)),("sun_rotation",math.radians(215)),("sun_intensity",0.0),("air_density",1.2),("dust_density",1.5)):
+    try: setattr(sky,a,v)
+    except Exception as e: print("skyattr",a,e)
+nt.links.new(sky.outputs[0],bg.inputs[0]); bg.inputs[1].default_value=float(os.environ.get('SKY','1.0'))
+print('SKYTYPE',sky.sky_type)
+try: scn.view_settings.view_transform='Filmic'
+except Exception:
+    try: scn.view_settings.view_transform='AgX'
+    except Exception as e: print(e)
+# реалистичные цвета по фото: docs/reference/hd785_1.jpg (жёлтый Komatsu, чёрные шины, жёлтые диски),
+# docs/reference/engine_photos/saa12v140e3_side_pump.jpg (двигатель тёмно-серый), komatsu.com R6219-71-1111 (ТНВД тёмно-серый)
+# замеры с фото заказчика IMG_1584 / 1585 / 1591 / 1612 (sRGB → линейные): диск (0,78 0,59 0,16), рама и низ (0,10 0,10 0,09), шина (0,17 0,18 0,21)
+YEL=(0.57,0.31,0.022); FRM=(0.016,0.016,0.015); EGR=(0.05,0.053,0.05); TGR=(0.06,0.062,0.06); BLK=(0.02,0.02,0.021); ZN=(0.55,0.55,0.52); STL=(0.42,0.43,0.44)
+CHR=(0.80,0.81,0.82); BRZ=(0.60,0.42,0.18); DGR=(0.10,0.10,0.11); ALU=(0.62,0.63,0.63); RUST=(0.30,0.20,0.14)
+PAINT={"chassis":FRM,"blk":EGR,"power_tx":TGR,"power_shafts":FRM,"wheels":YEL,"front_brakes_R":FRM,"front_brakes_L":FRM}
+MC={}
+def mat(c, rough=0.55, metal=0.0):
+    k=(c,rough,metal)
+    if k not in MC:
+        m=bpy.data.materials.new("g%d"%len(MC)); m.use_nodes=True; p=m.node_tree.nodes['Principled BSDF']
+        p.inputs['Base Color'].default_value=(*c,1); p.inputs['Roughness'].default_value=rough; p.inputs['Metallic'].default_value=metal; MC[k]=m
+    return MC[k]
+P=[]; cnt={}
+for o in bpy.data.objects:
+    if o.type!='MESH' or o.hide_render: continue
+    cn=o.users_collection[0].name if o.users_collection else ""
+    om=(o.data.materials[0].name.lower() if o.data.materials and o.data.materials[0] else "")
+    t=o.name.split('@')[0].lower()
+    m=mat(PAINT.get(cn,FRM))
+    if re.search(r"rubber|hose|tyre|tire|black|plastic", om) or re.search(r"tyre|tire|oring|seal|gasket|boot|hose|belt|sensor|harness|wire", t): m=mat(BLK,0.8)
+    elif re.search(r"zinc", om) or re.search(r"bolt|nut|washer|stud|screw|plug|clip|clamp|pin$|cotter", t): m=mat(ZN,0.45,0.6)
+    elif re.search(r"bronze|brass|copper", om): m=mat(BRZ,0.45,0.6)
+    elif re.search(r"chrome", om) or re.search(r"piston_rod|rod_chrome|cyl_rod|plunger|shaft$", t): m=mat(CHR,0.2,0.9)
+    elif cn=="blk" and re.search(r"exhaust|turbo_turbine|turbine_housing|manifold_ex", t): m=mat(RUST,0.8)
+    elif cn=="blk" and re.search(r"tube|pipe|rail|injector|fuel_supply_tube|injection", t): m=mat(STL,0.4,0.7)
+    elif cn in("blk","power_tx") and re.search(r"gear|crank|camshaft|bearing|valve|spring|piston|liner|rod|rotor|tappet|roller|race|clutch|plate|disc|planet|carrier|sun|ring_gear|turbine|stator|impeller", t): m=mat(STL,0.35,0.8)
+    elif cn=="blk" and re.search(r"fuel_pump_housing|feed_housing|feed_cover|pump_cover|frontcover|gearcase|head_cover|intake", t): m=mat(EGR)
+    elif cn in ("front_brakes_R","front_brakes_L") and re.search(r"hub|cover|cap", t): m=mat(YEL)
+    elif cn=="chassis" and re.search(r"bush|bearing|ball|spherical|race", t): m=mat(STL,0.35,0.8)
+    Pq=[o.matrix_world@Vector(q) for q in o.bound_box]; xmax=max(abs(q.x) for q in Pq)
+    # по фото заказчика IMG_1584 / 1585 / 2514: ступицы и их крышки жёлтые; цилиндры подъёма кузова — жёлтая гильза, хромированные ступени и шток
+    if cn.startswith("front_brakes") and t in ("ступица","крышка","колпак"): m=mat(YEL)
+    if cn=="chassis" and t in ("cover","carrier","hub","retainer") and xmax>2.0: m=mat(YEL)
+    if cn=="chassis" and t=="cylinder_no1": m=mat(YEL)
+    if cn=="chassis" and t in ("cylinder_no2","piston_rod"): m=mat(CHR,0.2,0.9)
+    o.data.materials.clear(); o.data.materials.append(m); cnt[cn]=cnt.get(cn,0)+1
+    P+= Pq
+print("COUNT",cnt, sum(cnt.values()))
+lo=Vector([min(p[i] for p in P) for i in range(3)]); hi=Vector([max(p[i] for p in P) for i in range(3)]); c=(lo+hi)/2; R=(hi-lo).length/2
+print("BBOX",lo,hi)
+# площадка: щебень (как на фото заказчика)
+import bmesh
+gm=bpy.data.meshes.new("ground"); bm=bmesh.new(); bmesh.ops.create_grid(bm,x_segments=1,y_segments=1,size=120); bm.to_mesh(gm); bm.free()
+g=bpy.data.objects.new("ground",gm); scn.collection.objects.link(g); g.location=(0,0,lo.z-0.002)
+m=bpy.data.materials.new("gravel"); m.use_nodes=True; nt=m.node_tree; p=nt.nodes['Principled BSDF']; p.inputs['Roughness'].default_value=0.95
+nz=nt.nodes.new("ShaderNodeTexNoise"); nz.inputs['Scale'].default_value=60.0; nz.inputs['Detail'].default_value=8.0
+cr=nt.nodes.new("ShaderNodeValToRGB"); cr.color_ramp.elements[0].color=(0.10,0.085,0.07,1); cr.color_ramp.elements[1].color=(0.30,0.27,0.23,1)
+nt.links.new(nz.outputs[0],cr.inputs[0]); nt.links.new(cr.outputs[0],p.inputs['Base Color'])
+bp=nt.nodes.new("ShaderNodeBump"); bp.inputs['Strength'].default_value=0.6; nt.links.new(nz.outputs[0],bp.inputs['Height']); nt.links.new(bp.outputs[0],p.inputs['Normal'])
+gm.materials.append(m)
+sl=bpy.data.objects.new('sunlamp',bpy.data.lights.new('sunlamp','SUN')); sl.data.energy=float(os.environ.get('SUN','4.5')); sl.data.angle=math.radians(1.5); scn.collection.objects.link(sl)
+sl.rotation_euler=Vector((-0.55,-0.65,0.62)).normalized().to_track_quat('Z','Y').to_euler()      # солнце спереди-слева сверху, как на фото IMG_1585
+cam=bpy.data.objects.new("cam",bpy.data.cameras.new("cam")); scn.collection.objects.link(cam); scn.camera=cam; cam.data.lens=52; cam.data.clip_end=500
+scn.render.resolution_x, scn.render.resolution_y = int(os.environ.get("RX","1600")), int(os.environ.get("RY","1067"))
+V={"front_left":((-9.5,-12.5,4.2),(0,-0.6,1.5)),"rear_right":((9.5,12.0,4.6),(0,-0.9,1.4)),"side_left":((-17,-0.8,2.4),(0,-0.8,1.6)),"rear":((0.6,15.5,2.6),(0,0,1.4)),"front_right":((9.5,-12.5,4.2),(0,-0.6,1.5)),"top":((-3.0,-4.0,19.0),(0,-0.8,1.0))}
+for k in os.environ.get("VIEWS","front_left").split(','):
+    pos,tg=V[k]; cam.location=pos; d=(Vector(tg)-Vector(pos)).normalized(); cam.rotation_euler=d.to_track_quat('-Z','Y').to_euler()
+    back=Vector((-d.x,-d.y,0)).normalized(); side=Vector((-back.y,back.x,0))                       # солнце со стороны камеры, сбоку и сверху: кадр не против света
+    sl.rotation_euler=(back*0.55+side*0.55+Vector((0,0,0.62))).normalized().to_track_quat('Z','Y').to_euler()
+    scn.render.filepath=out+"/photo_%s.png"%k; bpy.ops.render.render(write_still=True); print("DONE",k,flush=True)
