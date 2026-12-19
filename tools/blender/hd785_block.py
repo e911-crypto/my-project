@@ -337,6 +337,8 @@ def _casting(coll, M):
     import hd785_fuel_hp as HFU
     holes += HFU.block_holes()                                # резьба болтов кронштейна топливной рейки (A4010-001009)
     holes += HWP.block_holes()                                # гнездо трубы 32, окно и резьба фланца трубы 14, болты кронштейнов (рис. 103, 107)
+    import hd785_thermostat as HTH
+    holes += HTH.block_holes()                                # резьба болтов 10 корпуса термостатов и окна воды на заднем торце (рис. 101)
     holes += HOP.lug_tap_holes() + HOP.valve_tap_holes()      # и M10 под болты 21, 22 клапана 6219-51-2700 в низу блока
     holes += [(Vector((MAIN_X[3], 0.0, sz * 0.118)), Vector((0, 1, 0)), 0.004, 0.0105) for sz in (1, -1)]
     for sgn in (1, -1):

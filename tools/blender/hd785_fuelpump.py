@@ -27,8 +27,10 @@ import hd785_fastener as FST  # noqa: E402
 import hd785_wheel as HW  # noqa: E402
 import hd785_frame as HF  # noqa: E402
 import hd785_geartrain as HG  # noqa: E402
+import hd785_fuelpump_in as HPI  # noqa: E402
 
 FIG_D = "A4080-001001"
+FIG_S = "A4050-002004"
 FIG_P = {"fh": "A4010-001006", "fl": "A4010-001003"}
 RHO_ST, RHO_CI, RHO_AL, RHO_RB = 7850.0, 7200.0, 2700.0, 1200.0
 R_PILOT = 50.1                         # поясок Ø100 в расточке картера Ø100,6
@@ -94,7 +96,6 @@ def flange_bc(key):
     return [(R * math.cos(math.radians(45 + 90 * k)), R * math.sin(math.radians(45 + 90 * k))) for k in range(4)]
 
 
-PUMP_BOLTS = [(62.0 * math.cos(math.radians(30 + 60 * k)), 62.0 * math.sin(math.radians(30 + 60 * k))) for k in range(6)]
 
 
 def housing_field(Q, key):
@@ -104,42 +105,21 @@ def housing_field(Q, key):
     for b, c in flange_bc(key):
         d = SD.smin(d, _cy(Q, 0, (0, b, c), 13.0, 0.0, T_FL, 2.0), 4.0)
     d = SD.smin(d, _cy(Q, 0, (0, 0, 0), rt, 0.0, L, 2.0), 8.0)
-    d = SD.smin(d, _cy(Q, 0, (0, 0, 0), 76.0, L - 12.0, L, 2.0), 8.0)                      # задний фланец под насос
+    d = SD.smin(d, _cy(Q, 0, (0, 0, 0), 76.0, L - 12.0, L, 2.0), 8.0)
+    d = SD.smin(d, _cy(Q, 0, (0, 0, 0), 49.0, L - 26.0, L, 2.0), 8.0)                       # пояс под крышку подшипника насоса                      # задний фланец под насос
     d = SD.smin(d, _cy(Q, 2, (L * sp["k_oil"], 0.0, 0), 11.0, 0.0, rt + 12.0, 2.0), 5.0)          # бобышка подвода масла (болт 21 / 39)
     d = np.maximum(d, np.maximum(-a, a - L))                                               # плоскости стыков: картер и насос
-    d = np.maximum(d, -np.maximum(np.maximum(T_FL - a, (rt + 9.0) - r), a - (L - 20.0)))   # опорная плоскость под головки болтов фланца
+    d = np.maximum(d, -np.maximum(np.maximum(T_FL - a, (rt + 9.0) - r), a - (L - 30.0)))   # опорная плоскость под головки болтов фланца
     if key == "fh":                                                                        # срез угла у трубок высокого давления правого ряда
         d = np.maximum(d, -np.maximum(SD.box(Q, (150.0, -70.0, 86.0), (130.0, 50.0, 50.0), 6.0), 20.0 - a))
     d = np.minimum(d, _cy(Q, 0, (0, 0, 0), min(rt, R_PILOT), sp["nose"], 2.0, 1.0))        # носок в полости картера
     d = np.minimum(d, _cy(Q, 0, (0, 0, 0), R_PILOT, -10.0, 2.0))                           # поясок в расточке картера
-    cav = np.minimum(_cy(Q, 0, (0, 0, 0), 25.2, sp["nose"] - 5.0, L - 60.0), _cy(Q, 0, (0, 0, 0), 32.0, L - 61.0, L + 5.0))   # расточка под втулки и муфту
+    cav = np.minimum(_cy(Q, 0, (0, 0, 0), 25.2, sp["nose"] - 5.0, L - 74.0), _cy(Q, 0, (0, 0, 0), 32.0, L - 75.0, L + 5.0))
+    cav = np.minimum(cav, _cy(Q, 0, (0, 0, 0), 41.0, L - 17.5, L + 5.0))                      # под крышку подшипника насоса Ø78   # расточка под втулки и муфту
     cav = np.minimum(cav, _cy(Q, 2, (L * sp["k_oil"], 0.0, 0), 4.0, 0.0, rt + 20.0))
     hs = [_cy(Q, 0, (0, b, c), sp["bolt"][1] / 2 + 0.6, -2.0, T_FL + 5.0) for b, c in flange_bc(key)]
-    hs += [_cy(Q, 0, (0, b, c), 4.25, L - 13.0, L + 5.0) for b, c in PUMP_BOLTS]
+    hs += [_cy(Q, 0, (0, b, c), 4.25, L - 13.0, L + 5.0) for b, c in HPI.pump_bolts_bc(sp["rot"])]
     return SD.smax(d, -np.min([cav] + hs, 0), 0.8)
-
-
-def pump_field(Q, key):
-    """Корпус насоса высокого давления (Denso, два плунжера): фланец, кулачковый корпус, блок головок с двумя плунжерными
-    головками, подкачивающий насос сзади, два клапана управления сбоку. Оси насоса повёрнуты вокруг a на угол rot наружу."""
-    sp = SPEC[key]; L0 = sp["L"]; ph = math.radians(sp["rot"])
-    Qr = Q.copy()
-    Qr[:, 1] = Q[:, 1] * math.cos(ph) - Q[:, 2] * math.sin(ph)                               # в осях насоса: c' — к головкам
-    Qr[:, 2] = Q[:, 1] * math.sin(ph) + Q[:, 2] * math.cos(ph)
-    a0 = L0 + 0.0
-    d = _cy(Q, 0, (0, 0, 0), 76.0, a0, a0 + 14.0, 2.0)
-    d = SD.smin(d, _cy(Q, 0, (0, 0, 0), 50.0, a0, a0 + L_PUMP, 6.0), 8.0)
-    d = SD.smin(d, SD.box(Qr, (a0 + 105.0, 0.0, 62.0), (62.0, 44.0, 30.0), 8.0), 10.0)      # блок головок
-    for da in (72.0, 138.0):
-        d = SD.smin(d, _cy(Qr, 2, (a0 + da, 0.0, 0), 27.0, 85.0, 150.0, 4.0), 6.0)           # плунжерные головки
-        d = SD.smin(d, _cy(Qr, 2, (a0 + da, 0.0, 0), 14.0, 148.0, 172.0, 2.0), 3.0)          # штуцеры нагнетания
-        d = SD.smin(d, _cy(Qr, 1, (a0 + da, 0, 70.0), 13.0, 40.0, 92.0, 3.0), 4.0)           # клапаны управления подачей
-    d = SD.smin(d, _cy(Q, 0, (0, 0, 0), 38.0, a0 + L_PUMP - 4.0, a0 + L_PUMP + 42.0, 4.0), 8.0)   # подкачивающий насос
-    if key == "fh":                                                                           # срез угла у трубок высокого давления (|z| < 0,392, y > 0,322)
-        d = np.maximum(d, -SD.box(Q, (a0 + 150.0, -70.0, 86.0), (200.0, 50.0, 50.0), 6.0))
-    d = np.maximum(d, a0 - Q[:, 0])
-    hs = [_cy(Q, 0, (0, b, c), 5.6, a0 - 2.0, a0 + 16.0) for b, c in PUMP_BOLTS] + [_cy(Q, 0, (0, 0, 0), 9.0, a0 - 2.0, a0 + 12.0)]
-    return SD.smax(d, -np.min(hs, 0), 0.6)
 
 
 def build_fuel_pumps(coll, M):
@@ -151,10 +131,10 @@ def build_fuel_pumps(coll, M):
         # ---- вал, втулки, шестерня, гайка с шайбой, упорная пластина, муфта
         g0, g1 = sp["gear_a"]
         bm = bmesh.new()
-        _rev(bm, F.P(0), X, [(0, g0 - 12.0), (9.0, g0 - 12.0), (10.0, g0 - 11.0), (10.0, g0), (17.5, g0), (17.5, g1), (17.5, g1 + 0.1), (22.0, g1 + 2.0), (22.0, L - 58.0),
-                             (16.8, L - 57.0), (16.8, L - 38.0), (0, L - 38.0)], 40)
+        _rev(bm, F.P(0), X, [(0, g0 - 12.0), (9.0, g0 - 12.0), (10.0, g0 - 11.0), (10.0, g0), (17.5, g0), (17.5, g1), (17.5, g1 + 0.1), (22.0, g1 + 2.0), (22.0, L - 73.5),
+                             (16.8, L - 72.5), (16.8, L - 54.0), (0, L - 54.0)], 40)
         _obj(coll, M, "fuel_drive_shaft", sp["shaft"], bm, "steel_light", RHO_ST)
-        for a0 in (sp["nose"] + 6.0, L - 95.0):
+        for a0 in (sp["nose"] + 6.0, L - 104.0):
             bm = bmesh.new(); _ring(bm, F.P(0), X, 22.05, 25.1, a0, a0 + 30.0, 0.5)
             _obj(coll, M, "fuel_drive_bushing", "6210-21-1790", bm, "bronze", 8800.0)
         if sp["mesh"] == "cam":
@@ -168,7 +148,7 @@ def build_fuel_pumps(coll, M):
         _obj(coll, M, "fuel_drive_washer", "205-25-71270", bm, "zinc", RHO_ST)
         bm = bmesh.new(); FST.nut(bm, F.P(g0 - 3.0), -X, 0.020, 0.008)
         _obj(coll, M, "fuel_drive_nut", "6265-71-9580", bm, "zinc", RHO_ST)
-        bm = bmesh.new(); _ring(bm, F.P(0), X, 17.0, 30.0, L - 56.0, L - 2.0, 0.6)            # муфта: втулка со шлицами между валом привода и валом насоса
+        bm = bmesh.new(); _ring(bm, F.P(0), X, 17.0, 30.0, L - 72.0, L - 18.0, 0.6)            # муфта: втулка со шлицами между валом привода и валом насоса
         _obj(coll, M, "fuel_drive_coupling", "6266-71-3130" if key == "fh" else "6266-71-3230", bm, "steel", RHO_ST)
         bm = bmesh.new(); _torus(bm, F.P(-2.3), X, 52.5, 2.2)
         _obj(coll, M, "fuel_drive_oring", sp["oring"], bm, "rubber", RHO_RB)
@@ -188,20 +168,76 @@ def build_fuel_pumps(coll, M):
         _obj(coll, M, "fuel_drive_oil_bolt", "6219-71-3170", bm, "zinc", RHO_ST)
         # ---- насос: корпус, муфта на валу насоса, гайка, 6 болтов с шайбами
         HW._fig(FIG_P[key])
-        G = SD.Grid(F.O, F.E, np.array([L - 3.0, -100.0, -100.0]) / 1000.0, np.array([L + L_PUMP + 46.0, 185.0, 185.0]) / 1000.0, 0.002)
-        _obj(coll, M, "fuel_supply_pump", sp["pump"], G.mesh(pump_field(G.P * 1000.0, key) / 1000.0), "steel_light", RHO_AL)
-        bm = bmesh.new(); _ring(bm, F.P(0), X, 8.0, 16.8, L - 26.0, L - 9.0, 0.5)
-        _rev(bm, F.P(0), X, [(0, L - 9.0), (8.0, L - 9.0), (8.0, L + 4.0), (0, L + 4.0)], 24)
+        HPI.build(coll, M, key, F, L, sp["rot"])                                 # насос в сборе с внутренними деталями
+        HW._fig(FIG_P[key])
+        bm = bmesh.new(); _rev(bm, F.P(0), X, [(6.65, L - 40.0), (16.8, L - 40.0), (16.8, L - 19.0), (8.5, L - 19.0)], 40, True)   # муфта на конусе вала насоса
         _obj(coll, M, "fuel_pump_coupling", "6219-71-3140", bm, "steel", RHO_ST)
-        bm = bmesh.new(); FST.nut(bm, F.P(L - 32.0), X, 0.012, 0.006)
+        bm = bmesh.new(); FST.nut(bm, F.P(L - 41.0), -X, 0.012, 0.008)
         _obj(coll, M, "fuel_pump_nut", "6219-71-3150", bm, "zinc", RHO_ST)
-        for b, c in PUMP_BOLTS:
-            base = F.P(L + 14.0, b, c)
+        for b, c in HPI.pump_bolts_bc(sp["rot"]):
+            base = F.P(L + 12.0, b, c)
             bm = bmesh.new(); FST.ring_washer(bm, base, X, 0.0055, 0.010, 0.002)
             _obj(coll, M, "fuel_pump_washer", "01643-31032", bm, "zinc", RHO_ST)
             bm = bmesh.new(); FST.bolt(bm, base + X * 0.002, X, 0.010, 0.035 if key == "fh" else 0.030)
             _obj(coll, M, "fuel_pump_bolt", "01010-81035" if key == "fh" else "(в сборе насоса L.H.)", bm, "zinc", RHO_ST)
+    if os.environ.get("FUEL_SUPPLY_TUBES", "1") == "1":
+        build_supply_tubes(coll, M)
     return coll
+
+
+def delivery_tips(key):
+    """Концы штуцеров нагнетательных клапанов насоса (Blender) и направление их оси."""
+    sp = SPEC[key]; P = HPI.PF(Frame(key), sp["L"], sp["rot"])
+    d = [HPI.delivery(P, k) for k in range(2)]
+    return [x[2] for x in d], d[0][1]
+
+
+def build_supply_tubes(coll, M):
+    """Трубки высокого давления насос → рейка (рис. A4050-002004 поз. 1, 2): по две на сторону. Трасса — ОЦЕНКА по замерам модели:
+    справа — над насосом назад снаружи короба коллектора и вниз к переднему блоку рейки; слева — назад под дорожками трубок
+    форсунок и к рейке. Хомуты и кронштейны поз. 3–37 не построены."""
+    import hd785_fuel_hp as HFU
+    import hd785_turbo_oil as HTO
+    HW._fig(FIG_S)
+    XB = -HG.HB.X_HALF
+    bl = lambda x, y, z: HF._bl(Vector((x, y, z)))
+    for key, pn in (("fh", "6219-71-5121"), ("fl", "6219-71-5141")):
+        s = SPEC[key]["s"]; tips, ax = delivery_tips(key); ins = HFU.rail_inlets(s)
+        for k in range(2):
+            t = tips[k]; top = ins[k]
+            y_t, z_t = t.z + ax.z * 0.022, -(t.y + ax.y * 0.022)                                # машинные y, z точки над штуцером
+            off = 0.011 * k
+            if key == "fh":
+                xr = XB + 0.560 - 0.018 * k
+                pts = [t, t + ax * 0.022, bl(xr, y_t - off * 0.3, z_t - off), bl(top.x, 0.275 + off, s * 0.42), bl(top.x, 0.275 + off, top.z), bl(top.x, top.y + 0.001, top.z)]
+            else:
+                zr = z_t + 0.004 + off
+                pts = [t, t + ax * 0.022, bl(t.x + 0.030, y_t, zr), bl(top.x - 0.030, y_t - 0.004, zr), bl(top.x, y_t - 0.004, top.z), bl(top.x, top.y + 0.001, top.z)]
+            bm = bmesh.new()
+            _pipe(bm, HTO._round(pts, 0.022, 6), 0.004, 0.002)
+            FST.hex_body(bm, t - ax * 0.010, ax, 0.0127, 0.016, bore=0.0072)                     # накидные гайки на штуцере насоса и рейки
+            FST.hex_body(bm, top - Vector((0, 0.012, 0)), Vector((0, 1, 0)), 0.0127, 0.018, bore=0.0072, conv=HF._bl)
+            _obj(coll, M, "fuel_supply_tube", pn, bm, "steel", RHO_ST)
+    return coll
+
+
+def _pipe(bm, pts, ro, ri, seg=14):
+    P = [Vector(p) for p in pts]; n = len(P)
+    tg = [(P[min(i + 1, n - 1)] - P[max(i - 1, 0)]).normalized() for i in range(n)]
+    u = Vector((1, 0, 0)) if abs(tg[0].x) < 0.9 else Vector((0, 1, 0))
+    Ro, Ri = [], []
+    for i in range(n):
+        u = (u - tg[i] * u.dot(tg[i])).normalized(); v = tg[i].cross(u)
+        cs = [(math.cos(2 * math.pi * j / seg), math.sin(2 * math.pi * j / seg)) for j in range(seg)]
+        Ro.append([bm.verts.new(P[i] + (u * c + v * s_) * ro) for c, s_ in cs]); Ri.append([bm.verts.new(P[i] + (u * c + v * s_) * ri) for c, s_ in cs])
+    for i in range(n - 1):
+        for j in range(seg):
+            k = (j + 1) % seg
+            bm.faces.new((Ro[i][j], Ro[i][k], Ro[i + 1][k], Ro[i + 1][j])); bm.faces.new((Ri[i][j], Ri[i + 1][j], Ri[i + 1][k], Ri[i][k]))
+    for j in range(seg):
+        k = (j + 1) % seg
+        bm.faces.new((Ro[0][j], Ri[0][j], Ri[0][k], Ro[0][k])); bm.faces.new((Ro[-1][j], Ro[-1][k], Ri[-1][k], Ri[-1][j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
 
 
 def _torus(bm, c, a, R, r, seg=56, n=14):

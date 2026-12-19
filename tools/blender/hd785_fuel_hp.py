@@ -73,6 +73,12 @@ def limiter_tops(s):
     return [Vector((x_c(s) + (k - 2.5) * PITCH, Y_RAIL + R_RAIL + 0.0462, s * Z_RAIL)) for k in range(6)]
 
 
+def rail_inlets(s):
+    """Концы входных штуцеров рейки (от насоса высокого давления): 2 точки на переднем концевом блоке, ось штуцера — вверх."""
+    x0 = x_c(s) - L_RAIL / 2
+    return [Vector((x0 + dx, Y_RAIL + 0.021 + 0.0302, s * Z_RAIL)) for dx in (0.010, 0.030)]
+
+
 def build_rails(coll, M):
     for s in SIDES:
         HW._fig(FIG_M)
@@ -111,6 +117,11 @@ def build_rails(coll, M):
             FST.hex_body(bm, p, Vector((0, 1, 0)), 0.0127, 0.016, conv=HF._bl)                   # шестигранник S 19
             FST.stud(bm, p + Vector((0, 0.016, 0)), Vector((0, 1, 0)), 0.014, 0.022, conv=HF._bl)  # штуцер M14 × 1,5 под гайку трубки
             _obj(coll, M, "fuel_flow_limiter", "ND095400-0310", bm, "zinc")
+        for p in rail_inlets(s):                                                                # входные штуцеры M14 на переднем концевом блоке
+            bm = bmesh.new()
+            FST.hex_body(bm, Vector((p.x, Y_RAIL + 0.0212, p.z)), Vector((0, 1, 0)), 0.0127, 0.010, conv=HF._bl)
+            FST.stud(bm, Vector((p.x, Y_RAIL + 0.0312, p.z)), Vector((0, 1, 0)), 0.014, 0.020, conv=HF._bl)
+            _obj(coll, M, "fuel_rail_inlet", "(штуцер рейки, в сборе)", bm, "zinc")
         e0, e1 = c - Vector((h + 0.0002, 0, 0)), c + Vector((h + 0.0002, 0, 0))
         bm = bmesh.new()                                                                        # датчик давления — в передний торец
         FST.hex_body(bm, e0, Vector((-1, 0, 0)), 0.018, 0.012, conv=HF._bl)

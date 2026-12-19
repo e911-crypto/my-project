@@ -156,7 +156,7 @@ def lobe_xy(lb, ang, r=None):
 
 
 LOBE_ANG = {"wp": LOBE_A, "fl": (-70.0, -10.0, 50.0), "fh": (-60.0, 0.0, 60.0), "c13": (-60.0, 0.0, 60.0)}
-PLUG_ANG = {"wp": (20.0, 80.0), "fl": (20.0, 80.0), "fh": (-30.0, 30.0, 85.0), "c13": (-30.0, 30.0, 85.0)}
+PLUG_ANG = {"wp": (22.0, 78.0), "fl": (22.0, 78.0), "fh": (-32.0, 28.0, 83.0), "c13": (-32.0, 28.0, 83.0)}   # не кратно 5°: ось сверления не через вершину прилива
 FLANGE_R = 0.066                        # окружность болтов фланцев корпусов приводов (ОЦЕНКА)
 
 
@@ -376,7 +376,7 @@ def build_geartrain(coll, M):
     _add(cov, lambda b: HF._prism_zy(b, out, X_CV0 - 0.0005, XJ, [inn]))
     _add(cov, lambda b: lugs(b, XJ - 0.012, XJ))
     for lb in LB:
-        _add(cov, lambda b, lb=lb: _cylx(b, X_CV1, XJ, lb[0], lb[2], 72))
+        _add(cov, lambda b, lb=lb: _cylx(b, X_CV1 + 0.00003, XJ - 0.00002, lb[0], lb[2] + (0.00004 if lb[3] < 0 else 0.0), 72))
     _cut(cov, lambda b: HF._prism_zy(b, HF._ccw(inn), X_CV0, XJ + 0.002))                  # прилив не перекрывает общую полость (венец промежуточной)
     def bosses(b):                                       # прилив сальника, верхние угловые приливы приводов, рёбра (рис. A2040)
         HF._tube(b, (X_TR, 0, 0), X, 0.060, R_TR, X_CV1 - X_TR + 0.0005, 64)        # цапфа передней опоры (рис. A2250)
@@ -408,7 +408,7 @@ def build_geartrain(coll, M):
     for s in (1, -1):
         _cut(cov, lambda b, s=s: _cylx(b, X_CV1 - 0.015, X_CV0 + 0.002, idler_c(s), 0.072, 64))
     for lb in LB:
-        _cut(cov, lambda b, lb=lb: _cylx(b, X_CV0, XJ + 0.002, lb[0], lb[1], 60))
+        _cut(cov, lambda b, lb=lb: _cylx(b, X_CV0 - 0.00004, XJ + 0.002, lb[0], lb[1] + (0.00003 if lb[3] < 0 else 0.0), 60))
     _add(cov, lambda b: _cylx(b, X_CV1 - 0.0095, X_CV1 + 0.0005, fpl_c(), 0.032, 48))                  # колпак над гайкой шестерни привода насоса L.H.
     _cut(cov, lambda b: _cylx(b, X_CV1 - 0.0055, X_CV0 + 0.001, fpl_c(), 0.024, 40))
     HB._boolean(cov, HOP.env_bm("outer", 3.0))                        # проём под насос и шестерню 5 в днище, карман ступицы в приливе
@@ -419,7 +419,7 @@ def build_geartrain(coll, M):
     holes += [(Vector((XJ + 0.001, y, z)), -X, 0.0070, 0.0172) for z, y in DOWELS]
     holes += [(Vector((x, YB, z)), Vector((0, 1, 0)), 0.0052, 0.0185) for x, z in pan_taps if x < X_JT]
     xf = (X_CV0 + XJ) / 2
-    PLUG_F = [lobe_plug(lb, xf, a) for lb in LB for a in ((20.0,) if lb[4] in ("wp", "fl") else (-30.0, 30.0))]
+    PLUG_F = [lobe_plug(lb, xf, a) for lb in LB for a in ((22.0,) if lb[4] in ("wp", "fl") else (-32.0, 28.0))]
     holes += [(p, -n, 0.0091, 0.0105) for p, n in PLUG_F]
     holes += [(Vector(((X_CV0 + XJ) / 2, Y_MID, 0.030)), Vector((0, -1, 0)), 0.0091, 0.0105)]
     HF._drill(cov, holes)

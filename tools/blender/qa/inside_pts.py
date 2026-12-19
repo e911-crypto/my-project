@@ -1,0 +1,53 @@
+"""Проверка пересечений точками (без булевых операций, мало памяти): вершины деталей PREFIX проверяются на попадание внутрь
+соседних деталей (луч, чётность пересечений, 3 направления — большинство) и наоборот. Вывод: пары с числом вершин внутри и наибольшей
+глубиной (мм). Запуск: BLEND=… PREFIX=thermo_,wp_tube14 [SKIP=regex] [DEPTH=0.3] python3 inside_pts.py
+Глубина ≤ высоты профиля резьбы (≈ 0,6 шага) у пары «болт × резьбовое отверстие» — посадка."""
+import bpy, os, re, random
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+bpy.ops.wm.open_mainfile(filepath=os.environ["BLEND"])
+pref = tuple(os.environ["PREFIX"].split(",")); skip = os.environ.get("SKIP"); dmin = float(os.environ.get("DEPTH", "0.3")) / 1000.0
+objs = [o for o in bpy.data.objects if o.type == 'MESH' and not (skip and re.search(skip, o.name))]
+dg = bpy.context.evaluated_depsgraph_get()
+def box(o):
+    P = [o.matrix_world @ Vector(c) for c in o.bound_box]
+    return Vector([min(p[i] for p in P) for i in range(3)]), Vector([max(p[i] for p in P) for i in range(3)])
+BB = {o.name: box(o) for o in objs}; T = {}
+def tree(o):
+    if o.name not in T:
+        T[o.name] = BVHTree.FromObject(o, dg)
+    return T[o.name]
+DIRS = [Vector((1, 0.013, 0.007)).normalized(), Vector((0.011, 1, 0.017)).normalized(), Vector((0.009, 0.015, 1)).normalized()]
+def inside(t, p):
+    v = 0
+    for d in DIRS:
+        n = 0; q = p.copy()
+        for _ in range(200):
+            h = t.ray_cast(q, d)
+            if h[0] is None: break
+            n += 1; q = h[0] + d * 1e-6
+        v += n % 2
+    return v >= 2
+def pts(o, n=3000):
+    V = [o.matrix_world @ v.co for v in o.data.vertices]
+    random.seed(1); return V if len(V) <= n else random.sample(V, n)
+res = []
+tg = [o for o in objs if o.name.startswith(pref)]
+for a in tg:
+    la, ha = BB[a.name]
+    for b in objs:
+        if b is a or (b.name.startswith(pref) and b.name < a.name): continue
+        lb, hb = BB[b.name]
+        if any(la[i] > hb[i] or lb[i] > ha[i] for i in range(3)): continue
+        worst = 0.0; cnt = 0
+        for src, dst in ((a, b), (b, a)):
+            t = tree(dst); lo, hi = BB[dst.name]
+            for p in pts(src):
+                if any(p[i] < lo[i] or p[i] > hi[i] for i in range(3)): continue
+                if inside(t, p):
+                    d = t.find_nearest(p)[3]
+                    if d > dmin: cnt += 1; worst = max(worst, d)
+        if cnt: res.append((worst, cnt, a.name, b.name))
+for w, c, a, b in sorted(res, reverse=True):
+    print("IN %6.2f мм  %5d верш.  %s  x  %s" % (w * 1000, c, a[:58], b[:58]))
+print("PAIRS", len(res))
