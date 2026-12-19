@@ -17,7 +17,9 @@ def tree(o):
     if o.name not in T:
         T[o.name] = BVHTree.FromObject(o, dg)
     return T[o.name]
-DIRS = [Vector((1, 0.013, 0.007)).normalized(), Vector((0.011, 1, 0.017)).normalized(), Vector((0.009, 0.015, 1)).normalized()]
+# 5 направлений общего положения: лучи вдоль осей скользят по граням сеток из поля расстояний и дают ложные «внутри» (19.12.2026:
+# фланец термостата «в корпусе на 5,2 мм» при значении поля +3 мм). Точка внутри — если так показали не меньше 4 лучей из 5.
+DIRS = [Vector(d).normalized() for d in ((0.731, 0.412, 0.544), (-0.377, 0.823, 0.425), (0.291, -0.518, 0.804), (-0.642, -0.335, -0.690), (0.517, 0.683, -0.516))]
 def inside(t, p):
     v = 0
     for d in DIRS:
@@ -25,9 +27,9 @@ def inside(t, p):
         for _ in range(200):
             h = t.ray_cast(q, d)
             if h[0] is None: break
-            n += 1; q = h[0] + d * 1e-6
+            n += 1; q = h[0] + d * 1e-5
         v += n % 2
-    return v >= 2
+    return v >= 4
 def pts(o, n=int(os.environ.get('NPTS', '1500'))):
     V = [o.matrix_world @ v.co for v in o.data.vertices]
     random.seed(1); return V if len(V) <= n else random.sample(V, n)

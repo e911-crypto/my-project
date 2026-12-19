@@ -561,6 +561,7 @@ def _rear_brackets(bm, sx):
     import hd785_sdf as SD
     import numpy as np
     E = np.array([list(d), [0.0, 1.0, 0.0], list(n)]).T
+    nv0 = len(bm.verts)
     for s0, bolt in ((0.065, True), (-0.095, False)):
         g = SD.Grid(c, E, (-0.13, -0.13, s0 - 0.01), (0.13, yt - y + 0.02, s0 + 0.04), 0.0025)
         P = g.P
@@ -573,6 +574,8 @@ def _rear_brackets(bm, sx):
         for w in (s0 - 0.0005, s0 + 0.0305):              # угловые швы вдоль верха щеки, с обеих сторон
             ends = [c + d * u + n * w for u in (-0.080, 0.080)]
             SD.bead(bm, [Vector((q.x, RAIL_BOT(q.z), q.z)) for q in ends], 0.010)   # центр валика — на ребре стыка (низ полки)
+    for v in list(bm.verts)[nv0:]:                        # поле расстояний и швы построены в машинных осях → в оси Blender (было: щёки и швы
+        v.co = _bl(v.co)                                  # лежали под машиной, найдено на общем виде 19.12.2026)
     # 3) щёки верхнего пальца цилиндра задней подвески: от задней поперечины / низа лонжерона вниз-назад к оси пальца
     x, y, z = SUSP_T
     # рис. 440: внутренняя щека висит на поперечной трубе (верх щеки — в стенке трубы, r 0,14…0,19 вокруг z −2,01, y 2,37)
@@ -939,6 +942,8 @@ def build_frame(coll, M):
         prof = [(0.06, 0.075), (0.19, 0.047), (Lr / 2, 0.042), (Lr - 0.19, 0.047), (Lr - 0.06, 0.075)]
         pk = [(0.20, 0.030), (Lr / 2, 0.026), (Lr - 0.20, 0.030)]
         bm = SD.forged_rod(A_, F_, n, 0.105, 0.05, 0.060, prof, 0.035, (pk, 0.015))
+        for v in bm.verts:                                # поковка построена в машинных осях → в оси Blender
+            v.co = _bl(v.co)
         obj(F3, "561-52-81120", bm)
         for c, frame_end in ((F_, True), (A_, False)):
             bm = bmesh.new(); _tube(bm, c - n * 0.0425, n, R_PIN, 0.060, 0.085, 40); obj(F3, "561-50-82311", bm)
@@ -965,7 +970,8 @@ def build_frame(coll, M):
           "(по объёму × 7850: %.0f кг); всего %.0f кг (мануал %.0f)"
           % (len(ROWS), len(leaf), leaf_mass, weld["mass"], _volume_of(weld) * STEEL, FRAME_MASS, FRAME_MASS))
 
-    bad = [(k, need[k], got[k]) for k in need if need[k] != got[k]]
+    moved = {"561-40-41120", "561-40-61330"}                     # втулки поз. 5 и 7 строит hd785_steer_front (поперечина рулевой трапеции, рис. 515)
+    bad = [(k, need[k], got[k]) for k in need if need[k] != got[k] and k[1] not in moved]
     if bad:
         raise AssertionError("количество не совпадает с каталогом: %s" % bad)
     return leaf + [weld]

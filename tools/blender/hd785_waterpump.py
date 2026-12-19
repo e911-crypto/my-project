@@ -65,8 +65,8 @@ _ZY = lambda z, y: (-(abs(ZC) - z) * 1000.0, (y - YC) * 1000.0)       # (|z|, y)
 def _pad14():
     import hd785_thermostat as HTH
     c, bolts = HTH.pad_machine()
-    b, cc = _ZY(abs(c.z), c.y)
-    return (c.x - HG.X_GK) * 1000.0, b, cc, [((x - HG.X_GK) * 1000.0, _ZY(0.0, y)[1]) for x, y in bolts]
+    zb = lambda z: -z * 1000.0 - abs(ZC) * 1000.0                                             # машинный z → b (правый ряд — наружу)
+    return (c.x - HG.X_GK) * 1000.0, zb(c.z), (c.y - YC) * 1000.0, [(zb(z), (y - YC) * 1000.0) for z, y in bolts]
 
 
 A_UP = 1215.0                                    # подъём трубы 14 за впускным коллектором (его конец a ≈ 1116)
@@ -489,20 +489,33 @@ def build_tubes(coll, M):
     _obj(coll, M, "wp_tube5", "6219-61-7120", bm, "black", RHO_ST)
     for a, b in B7:
         _bolt(coll, M, "wp_bolt7", "01010-81030", (a, b, cf - 10.0), (0, 0, -1), 10.0, 30.0)
-    # ---- труба 18 и труба 14 с фланцем на блоке, муфты 19
-    bm = bmesh.new(); _pipe(bm, [(623.0, LANE_B, LANE_C), (852.0, LANE_B, LANE_C)], R_T, R_TI, 32)
+    # ---- труба 18, труба 14 с фланцем на корпусе термостатов, муфты 19
+    AF, BF, CF, B16 = _pad14()                                                                 # центр площадки на задней грани корпуса термостатов и болты 16 (b, c)
+    A_X, B_X = AF + 75.0, 110.0                                                                # поперечный участок за корпусом термостатов; правый угол
+    # труба 18 (рис. 107: S-образная): по коридору назад, подъём у заднего угла блока, назад и поворот поперёк
+    bm = bmesh.new(); _pipe(bm, _path([(623.0, LANE_B, LANE_C), (A_UP - 60.0, LANE_B, LANE_C), (A_UP, B_X, CF - 200.0), (A_UP, B_X, CF), (A_X, B_X, CF), (A_X, 62.0, CF)], 62.0), R_T, R_TI, 32)
     _obj(coll, M, "wp_tube18", "6219-61-7410", bm, "black", RHO_ST)
-    AF, BF, CF, B16 = _pad14()                                                                 # центр площадки (a, b, c) и болты 16 (a, c)
+    # труба 14: поперёк двигателя за корпусом термостатов, колено и фланец на его задней грани
     bm = bmesh.new()
-    _pipe(bm, _path([(868.0, LANE_B, LANE_C), (A_UP, LANE_B, LANE_C), (A_UP, LANE_B, CF), (AF, LANE_B, CF), (AF, BF + 13.0, CF)], 62.0), R_T, R_TI, 32)
-    sq = [(-50.0, -50.0), (50.0, -50.0), (50.0, 50.0), (-50.0, 50.0)]; b16 = [(a - AF, c - CF) for a, c in B16]
-    _plate(bm, (AF, BF + 1.0, CF), (1, 0, 0), (0, 0, 1), sq, [_circ((0, 0), R_TI, 32)] + [_circ(q, 6.6, 12) for q in b16], -12.0)
+    _pipe(bm, _path([(A_X, 46.0, CF), (A_X, BF, CF), (AF + 13.0, BF, CF)], 62.0), R_T, R_TI, 32)
+    sq = [(-50.0, -50.0), (50.0, -50.0), (50.0, 50.0), (-50.0, 50.0)]; b16 = [(b - BF, c - CF) for b, c in B16]
+    _plate(bm, (AF + 1.0, BF, CF), (0, 1, 0), (0, 0, 1), sq, [_circ((0, 0), R_TI, 32)] + [_circ(q, 6.6, 12) for q in b16], 12.0)
     _obj(coll, M, "wp_tube14", "6219-61-7420", bm, "black", RHO_ST)
-    bm = bmesh.new(); _plate(bm, (AF, BF, CF), (1, 0, 0), (0, 0, 1), sq, [_circ((0, 0), 20.0, 32)] + [_circ(q, 6.6, 12) for q in b16], -1.0)
+    bm = bmesh.new(); _plate(bm, (AF, BF, CF), (0, 1, 0), (0, 0, 1), sq, [_circ((0, 0), 20.0, 32)] + [_circ(q, 6.6, 12) for q in b16], 1.0)
     _obj(coll, M, "wp_gasket15", "6215-61-7490", bm, "rubber", RHO_RB)
-    for a, c in B16:
-        _bolt(coll, M, "wp_bolt16", "01010-81250", (a, BF + 13.0, c), (0, 1, 0), 12.0, 50.0, ("01643-31232", 2.5))
-    for a0 in (615.0, 860.0):                                                                  # муфта: резиновая манжета, обойма из двух половин, 2 стяжных болта
+    for b, c in B16:
+        _bolt(coll, M, "wp_bolt16", "01010-81250", (AF + 13.0, b, c), (1, 0, 0), 12.0, 50.0, ("01643-31232", 2.5))
+    bm = bmesh.new(); _ring(bm, (A_X, 24.0, CF), (0, 1, 0), R_T + 0.1, R_T + 5.0, 0.0, 60.0, 1.0)      # муфта 19 на поперечном участке (14 — 18)
+    _obj(coll, M, "wp_coupling_gasket", "07332-52000", bm, "hose", RHO_RB)
+    bm = bmesh.new(); _ring(bm, (A_X, 28.0, CF), (0, 1, 0), R_T + 5.05, R_T + 7.0, 0.0, 52.0, 0.5)
+    for s_ in (1, -1):
+        _plate(bm, (A_X + R_T + 6.0, 28.0, CF + s_ * 2.0), (0, 1, 0), (1, 0, 0), [(0, 0), (52.0, 0), (52.0, 14.0), (0, 14.0)], [_circ((26.0 + da, 7.0), 3.3, 10) for da in (-14.0, 14.0)], -s_ * 3.0)
+    _obj(coll, M, "wp_coupling_clamp", "07332-62000", bm, "zinc", RHO_ST)
+    for db in (-14.0, 14.0):
+        bm = bmesh.new(); FST.bolt(bm, mm(A_X + R_T + 13.0, 54.0 + db, CF + 5.0), (0, 0, 1), 0.006, 0.016, conv=L2W)
+        FST.nut(bm, mm(A_X + R_T + 13.0, 54.0 + db, CF - 5.0 - 4.8), (0, 0, 1), 0.006, conv=L2W)
+        _obj(coll, M, "wp_coupling_bolt", "07332-62000", bm, "zinc", RHO_ST)
+    for a0 in (615.0,):                                                                  # муфта: резиновая манжета, обойма из двух половин, 2 стяжных болта
         bm = bmesh.new(); _ring(bm, (a0 - 30.0, LANE_B, LANE_C), (1, 0, 0), R_T + 0.1, R_T + 5.0, 0.0, 60.0, 1.0)
         _obj(coll, M, "wp_coupling_gasket", "07332-52000", bm, "hose", RHO_RB)
         bm = bmesh.new(); _ring(bm, (a0 - 26.0, LANE_B, LANE_C), (1, 0, 0), R_T + 5.05, R_T + 7.0, 0.0, 52.0, 0.5)
