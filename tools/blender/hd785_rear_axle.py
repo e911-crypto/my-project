@@ -647,6 +647,72 @@ def _boolean(target, cutter, op):
     bpy.data.meshes.remove(cme)
 
 
+def _repair(bm):
+    """Ремонт швов после булевых операций: вырожденные рёбра, сшивание вершин вдоль незамкнутых рёбер с допуском 0,2 → 2 мм,
+    закрытие щелей. Меняет сетку только у незамкнутых рёбер; возвращает их остаток."""
+    for tol in (2e-4, 5e-4, 1e-3, 2e-3):
+        nm = [e for e in bm.edges if not e.is_manifold]
+        if not nm:
+            return 0
+        bmesh.ops.dissolve_degenerate(bm, edges=list(bm.edges), dist=5e-5)
+        vs = list({v for e in bm.edges if not e.is_manifold for v in e.verts})
+        if vs:
+            bmesh.ops.remove_doubles(bm, verts=vs, dist=tol)
+        wire = [e for e in bm.edges if not e.link_faces]
+        if wire:
+            bmesh.ops.delete(bm, geom=wire, context='EDGES')
+        open_e = [e for e in bm.edges if e.is_boundary]
+        if open_e:
+            bmesh.ops.holes_fill(bm, edges=open_e, sides=12)
+    _drop_membranes(bm)
+    return sum(1 for e in bm.edges if not e.is_manifold)
+
+
+def _drop_membranes(bm):
+    """Внутренние перепонки после булева объединения (рёбра с тремя гранями): поверхность делится на области по таким рёбрам;
+    область, у которой металл с обеих сторон (лучи от центров граней в обе стороны по нормали — нечётное число пересечений), удаляется."""
+    from mathutils.bvhtree import BVHTree
+    if not any(len(e.link_faces) > 2 for e in bm.edges):
+        return 0
+    bm.faces.ensure_lookup_table(); bm.normal_update()
+    tree = BVHTree.FromBMesh(bm)
+    comp = {}; groups = []
+    for f in bm.faces:
+        if f.index in comp:
+            continue
+        st = [f]; comp[f.index] = len(groups); g = [f]
+        while st:
+            q = st.pop()
+            for e in q.edges:
+                if len(e.link_faces) == 2:
+                    for o in e.link_faces:
+                        if o.index not in comp:
+                            comp[o.index] = len(groups); st.append(o); g.append(o)
+        groups.append(g)
+
+    def inside(p, d):
+        n = 0; q = p.copy()
+        for _ in range(400):
+            h = tree.ray_cast(q, d)
+            if h[0] is None:
+                break
+            n += 1; q = h[0] + d * 1e-6
+        return n % 2 == 1
+    kill = []
+    for g in groups:
+        if len(g) > len(bm.faces) // 2:
+            continue
+        votes = 0; smp = g[::max(1, len(g) // 9)][:9]
+        for f in smp:
+            c = f.calc_center_median(); nn = f.normal
+            votes += inside(c + nn * 3e-4, nn) and inside(c - nn * 3e-4, -nn)
+        if votes * 2 > len(smp):
+            kill += g
+    if kill:
+        bmesh.ops.delete(bm, geom=kill, context='FACES')
+    return len(kill)
+
+
 def _housing(coll, M):
     """Картер моста F3500-011016A «Housing» (561-22-73116) — банджо с трубами полуосей (кожухами).
     Форма по фото заказчика 3_rear (сзади: тёмное банджо между внутренними колёсами, круглая крышка сзади по центру,
@@ -657,28 +723,74 @@ def _housing(coll, M):
       кожухи полуосей — рукава Ø530 (рис. 011016A; было Ø0,80 — цилиндр подвески и штанги не помещались), шейка Ø530 и фланец Ø680 (|x| 0,944–1,038) под тормоз и цапфу;
       канал Ø0,43 м вдоль оси моста (|x| ≤ 0,78) и сквозной канал полуоси Ø0,40.
     Все размеры — ОЦЕНКА (по фото габариты измерены грубо, в источниках картера нет); масса — по объёму."""
-    banjo = bmesh.new()
-    # перед банджо — плоский привалочный торец z = 0,240 под фланец картера дифференциала (F3500-011001, Ø890)
-    # банджо круглое Ø1,00 м (рис. 011016A: фланец под дифференциал лишь немного больше расточки; было — эллипс 1,26 × 1,00)
-    # задняя часть скруглена (сфероид): рядом, на x 0,43…0,77, стоят цилиндры подвески с кожухами Ø340
-    _solid(banjo, [(0.0, 0.0, -0.46), (0.40, 0.40, -0.46), (0.43, 0.43, -0.36), (0.47, 0.47, -0.28), (0.50, 0.50, -0.16),
-                   (0.50, 0.50, 0.17), (0.48, 0.48, 0.24), (0.0, 0.0, 0.24)], 40, 'z')
+    if os.environ.get("HD785_HOUSING_FROM"):              # готовая сетка картера из файла (после неудачной проверки замкнутости): ремонт без пересборки
+        with bpy.data.libraries.load(os.environ["HD785_HOUSING_FROM"], link=False) as (s_, d_):
+            d_.meshes = list(s_.meshes)
+        bm = bmesh.new(); bm.from_mesh(d_.meshes[0]); v0 = bm.calc_volume(); left = _repair(bm)
+        print("КАРТЕР из файла: незамкнутых рёбер после ремонта %d, объём %.4f -> %.4f" % (left, v0, bm.calc_volume()))
+        assert left == 0
+        return _emit(coll, M, "housing@561-22-73116@F3500-011016A", bm, "steel", STEEL)
+    # Средняя часть картера — по чертежу мануала 9JY03185 (SRU05909-00, вид сверху и вид сзади, 2,68 мм/пкс при 300 dpi;
+    # docs/measure/rear_axle_housing.md): на виде сзади верх плоский (|x| ≤ 0,18), скосы к рукавам (|x| 0,61, y +0,287 / −0,265),
+    # низ −0,475; на виде сверху спереди привалочный торец z +0,24, сзади выпуклая стенка до z −0,47 при |x| ≤ 0,23.
+    # Было: тело вращения Ø1,00 м вокруг оси z (заказчик 19.12.2026: «форма корпуса не нравится»).
+    import hd785_sdf as SD
+    import numpy as np
+    g = SD.Grid(Vector((0.0, 0.0, 0.0)), np.eye(3), (-0.98, -0.30, -0.56), (0.98, 0.60, 0.56), 0.009)   # оси сетки тела: (x, −z, y) — проверено замером габарита 19.12.2026
+    Pg = g.P; zg = -Pg[:, 1]; XZ = np.stack([Pg[:, 0], zg], axis=1)
+    sym = lambda L: L + [(-x, y, r) for x, y, r in L]
+    RV = SD.hull_circles(sym([(0.14, 0.435, 0.04), (0.555, 0.247, 0.04), (0.585, 0.0, 0.04), (0.555, -0.225, 0.04), (0.31, -0.37, 0.04), (0.10, -0.435, 0.04)]))
+    TV = SD.hull_circles(sym([(0.40, 0.23, 0.04), (0.585, 0.150, 0.04), (0.585, -0.150, 0.04), (0.40, -0.22, 0.04)]))   # задняя плоскость тела z −0,26: дальше — сфера купола
+    body = SD.smax(SD.poly2d(Pg[:, [0, 2]], RV), SD.poly2d(XZ, TV), 0.06)
+    # задняя стенка — сферический купол (фото заказчика IMG_1620: Ø ≈ 0,95 м между цилиндрами подвески; вид сверху 9JY03185: вершина z −0,47…−0,53).
+    # Сфера R 0,543 с центром z +0,013: основание Ø0,95 на z −0,25, вершина z −0,53. Было: плоская ромбовидная крышка (заказчик 19.12.2026).
+    # Зад картера по фото заказчика IMG_1593 (прямо сзади; масштаб — гильза цилиндра подвески Ø303 мм = 46,7 пкс): круглая чаша ≈ Ø1,0 м
+    # почти от цилиндра до цилиндра, по центру выпуклая круглая крышка ≈ Ø0,65 м со ступенькой, в нижней половине — рёбра веером.
+    # Сфера R 0,54 с центром z +0,04 (основание Ø0,91 на z −0,25, вершина −0,50); крышка — сфера R 0,565 в круге r 0,33 (ступень 25 мм);
+    # 9 рёбер 20 × 20 мм на углах 200…340°. Глубина чаши по z — вид сверху 9JY03185 (−0,47…−0,50). Было: шар Ø0,435, сфера R 0,50, ромб.
+    # Зад картера (заказчик 19.12.2026: «в 2 раза уменьши диаметр шара», контур IMG_2526, «шар должен оставаться, просто плавнее переход»,
+    # «огромный относительно фото»): маленький шар Ø0,435 в центре (вершина z −0,5275), от него к рукавам — пологий скос-конус
+    # (радиус 0,24 на z −0,47 → 0,50 на z −0,326), гладкий; большой сферы нет.
+    xg, yg = Pg[:, 0], Pg[:, 2]; rho = np.sqrt(xg ** 2 + yg ** 2)
+    # ЗАДНЯЯ СТЕНКА (заказчик 19.12.2026: «найди чертежи и сделай 1 в 1»; docs/measure/rear_axle_housing.md, строки К13–К17):
+    # по фото голого корпуса 561-22-73114 (Lenmark, rax/web_01 строго сзади, web_06, web_08 вдоль оси) и разрезу мануала 9JY03186
+    # стенка отлита ЗАОДНО с корпусом — пологая «подушка», вытянутая вдоль моста и плавно уходящая в рукава; крышки, фланца,
+    # кольца болтов и рёбер НЕТ. Вершина z −0,425 (разрез: 0,42 м от оси моста); стрелка 0,02 м на |x| 0,23 и 0,09 м на |x| 0,43
+    # → радиус вдоль моста ≈ 1,1 м; по вертикали ≈ 0,68 м (основание по высоте корпуса). Эллипсоид a 0,865 / b 0,68 / c 0,68.
+    # Было: шар Ø0,435 с конусом, сфера R 0,54 с крышкой и 9 рёбрами (вершина z −0,527: на 0,10 м дальше — «огромный», «ужас»).
+    import hd785_axle_small as HSM
+    DA, DB, DC, DZ = HSM.DOME
+    fe = (np.sqrt((xg / DA) ** 2 + (yg / DB) ** 2 + ((zg - (DZ + DC)) / DC) ** 2) - 1.0) * DC
+    dome = np.maximum(np.maximum(fe, zg + 0.20), SD.poly2d(Pg[:, [0, 2]], RV) + 0.02)        # только за задней плоскостью и в контуре корпуса
+    import hd785_differential as HDF      # бобышка под упорный винт 561-22-73510 (слева на уровне оси: web_01, IMG_1593) — цилиндр по оси винта
+    pb = np.stack([xg - HDF.SCR_T.x, yg - HDF.SCR_T.y, zg - HDF.SCR_T.z], axis=1); db = np.array(HDF.SCR_D)
+    tb = pb @ db; rb_ = np.sqrt(np.maximum((pb ** 2).sum(1) - tb ** 2, 0.0)); b0, b1, br = HDF.SCR_BOSS
+    boss = np.maximum(rb_ - br, np.abs(tb - (b0 + b1) / 2) - (b1 - b0) / 2)
+    PG3 = np.stack([xg, yg, zg], axis=1)
+    for pc, nc, rc in HSM.dome_bosses():      # литые бобышки болтов и пробок (фото web_02); торцы обрабатываются цековками (HSM.housing_cutters)
+        q_ = PG3 - np.array(pc); t_ = q_ @ np.array(nc); r_ = np.sqrt(np.maximum((q_ ** 2).sum(1) - t_ ** 2, 0.0))
+        boss = np.minimum(boss, np.maximum(np.maximum(r_ - rc, t_), -t_ - 0.06))
+    pad = np.maximum(np.maximum(np.abs(xg) - 0.050, np.abs(yg) - 0.0325), np.maximum((DZ - 0.005) - zg, zg - (DZ + 0.03)))   # площадка таблички
+    boss = np.minimum(boss, pad)
+    # рукава у корпуса — в том же поле (стык с корпусом без булевой операции: 19.12.2026 дважды незамкнутая точка на касании):
+    # Ø460 у центра, конус |x| 0,44…0,56, Ø524 до |x| 0,75; дальше — точёная труба Ø530 с фланцем (булево, стык внутри неё)
+    ax = np.abs(Pg[:, 0]); rr = np.sqrt(Pg[:, 2] ** 2 + zg ** 2)
+    sleeve = np.maximum(rr - (0.23 + 0.035 * np.clip((ax - 0.44) / 0.12, 0.0, 1.0) - 0.003 * (ax > 0.90)), ax - 0.935)   # Ø530 до |x| 0,90, дальше Ø524 внутри шейки
+    banjo = g.mesh(SD.smin(SD.smin(SD.smin(body, sleeve, 0.03), dome, 0.06), boss, 0.012))      # подушка сливается с корпусом и рукавами галтелью
     void = bmesh.new()                    # полость банджо: стенка 0,07 м (литьё), сообщается с каналом
-    _solid(void, [(0.0, 0.0, -0.49), (0.31, 0.31, -0.49), (0.33, 0.33, -0.45), (0.33, 0.33, -0.40), (0.36, 0.36, -0.36),
-                  (0.41, 0.41, -0.28), (0.43, 0.43, -0.18), (0.43, 0.43, 0.15), (0.42, 0.42, 0.195),
+    # задняя стенка полости — сфера R 0,64 с центром z +0,255 (стенка ≥ 40 мм под глухие резьбы М20 — ОЦЕНКА; до ведомой шестерни 25 мм)
+    _solid(void, [(0.0, 0.0, -0.385), (0.16, 0.16, -0.365), (0.24, 0.24, -0.337), (0.30, 0.30, -0.310), (0.345, 0.345, -0.284), (0.40, 0.40, -0.245),
+                  (0.43, 0.43, -0.18), (0.43, 0.43, 0.15), (0.42, 0.42, 0.195),
                   (0.0, 0.0, 0.195)], 40, 'z')
     import hd785_differential as HDF
     opening = bmesh.new()                 # расточка Ø770,8 под буртик картера дифференциала (передняя стенка 45 мм)
     _solid(opening, [(0.0, 0.0, 0.15), (HDF.R_OPEN + 0.0004, HDF.R_OPEN + 0.0004, 0.15),
                      (HDF.R_OPEN + 0.0004, HDF.R_OPEN + 0.0004, 0.25), (0.0, 0.0, 0.25)], 96, 'z')
-    cover = bmesh.new()
-    _solid(cover, [(0.0, 0.0, -0.40), (0.40, 0.40, -0.40), (0.40, 0.40, -0.50), (0.37, 0.37, -0.52),
-                   (0.0, 0.0, -0.52)], 40, 'z')
     tube = bmesh.new()
     # концы кожухов: шейка Ø530 и фланец Ø680 толщиной 94 мм под 32 шпильки тормоза (гайки — за фланцем, на шейке)
-    _solid(tube, [(0.0, 0.0, -1.038), (0.34, 0.34, -1.038), (0.34, 0.34, -0.944), (0.265, 0.265, -0.944),
-                  (0.265, 0.265, -0.56), (0.23, 0.23, -0.44), (0.23, 0.23, 0.44), (0.265, 0.265, 0.56), (0.265, 0.265, 0.944), (0.34, 0.34, 0.944),
-                  (0.34, 0.34, 1.038), (0.0, 0.0, 1.038)], 96, 'x')
+    for sg in (-1, 1):                      # наружные части рукавов: труба Ø530 от |x| 0,70, шейка и фланец Ø680 × 94 мм
+        ch = [(0.0, 0.0, sg * 0.915), (0.265, 0.265, sg * 0.915), (0.265, 0.265, sg * 0.944), (0.34, 0.34, sg * 0.944), (0.34, 0.34, sg * 1.038), (0.0, 0.0, sg * 1.038)]
+        _solid(tube, ch if sg > 0 else ch[::-1], 96, 'x')
     cavity = bmesh.new()
     # канал кожухов: Ø720 в трубах, конус к банджо (в банджо — своя полость); средняя часть трубы сужена до Ø460,
     # чтобы не выступать перед привалочным торцом картера дифференциала
@@ -690,11 +802,32 @@ def _housing(coll, M):
     _solid(bore, [(0.0, 0.0, -1.05), (rb, rb, -1.05), (rb, rb, -xb), (0.20, 0.20, -xb), (0.20, 0.20, xb), (rb, rb, xb), (rb, rb, 1.05),
                   (0.0, 0.0, 1.05)], 96, 'x')
     ob = _tmp_obj("tmp_housing", banjo)
+    face = bmesh.new()                    # привалочный торец — точная плоскость z = 0,24 (тело из поля расстояний даёт волну ± 0,1 мм:
+    bmesh.ops.create_cube(face, size=1.0)  # 19.12.2026 резцы резьб M24 ложились на неё вкось, сетка не замыкалась); оси тела (x, −z, y)
+    for v in face.verts:
+        v.co = Vector((v.co.x * 0.92, -0.24 - (v.co.y + 0.5) * 0.20, v.co.z * 1.3))
+    bmesh.ops.recalc_face_normals(face, faces=face.faces[:])
+    _boolean(ob, _tmp_obj("tmp_face", face), 'DIFFERENCE')
+    if os.environ.get("HD785_AXLE_FAST") == "2":          # проба «только тело»: без рукавов-труб, вилок и вырезов (секунды)
+        bm = bmesh.new(); bm.from_mesh(ob.data); me = ob.data; bpy.data.objects.remove(ob, do_unlink=True); bpy.data.meshes.remove(me)
+        return _emit(coll, M, "housing@561-22-73116@F3500-011016A", bm, "steel", STEEL)
     _boolean(ob, _tmp_obj("tmp_tube", tube), 'UNION')
-    _boolean(ob, _tmp_obj("tmp_cover", cover), 'UNION')
+    # две защитные полки над и под контргайкой упорного винта (фото web_02, web_04: слева на уровне оси) — плиты 18 мм в плоскости xz;
+    # размеры по фото ≈ 0,15 × 0,05…0,09 м (ОЦЕНКА ± 15 мм): внутренняя кромка в толще стенки, наружная — на 45 мм за стенкой
+    for sy in (1, -1):
+        sh = bmesh.new(); pl = [(0.21, -0.375), (0.36, -0.33), (0.335, -0.42), (0.24, -0.45)]
+        va = [sh.verts.new(Vector(B(x_, sy * 0.038, z_))) for x_, z_ in pl]; vb = [sh.verts.new(Vector(B(x_, sy * 0.056, z_))) for x_, z_ in pl]
+        sh.faces.new(va); sh.faces.new(vb[::-1])
+        for k_ in range(4):
+            sh.faces.new((va[k_], vb[k_], vb[(k_ + 1) % 4], va[(k_ + 1) % 4]))
+        _boolean(ob, _tmp_obj("tmp_shelf", sh), 'UNION')
     import hd785_axle_support as HAS      # приливы под шарниры штанг и цилиндров подвески (рис. 011016A) — до вырезания полостей
     for k, (add, op) in enumerate(HAS.housing_adds(ob)):
         _boolean(ob, _tmp_obj("tmp_lug%d" % k, add), op)
+    FAST = bool(os.environ.get("HD785_AXLE_FAST"))      # проба формы: без полостей и отверстий (≈ 1 мин вместо 5); в сцену такой картер не ставить
+    if FAST:
+        bm = bmesh.new(); bm.from_mesh(ob.data); me = ob.data; bpy.data.objects.remove(ob, do_unlink=True); bpy.data.meshes.remove(me)
+        return _emit(coll, M, "housing@561-22-73116@F3500-011016A", bm, "steel", STEEL)
     _boolean(ob, _tmp_obj("tmp_void", void), 'DIFFERENCE')
     _boolean(ob, _tmp_obj("tmp_opening", opening), 'DIFFERENCE')
     _boolean(ob, _tmp_obj("tmp_cavity", cavity), 'DIFFERENCE')
@@ -725,10 +858,13 @@ def _housing(coll, M):
     bpy.data.objects.remove(ob, do_unlink=True)
     # булева операция иногда теряет одну грань канала полуоси: сливаем вершины и закрываем отверстие той же плоской гранью
     bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-6)
-    open_e = [e for e in bm.edges if e.is_boundary]
-    if open_e:
-        bmesh.ops.holes_fill(bm, edges=open_e, sides=8)
+    v_before = bm.calc_volume()
+    _repair(bm)
+    dv = bm.calc_volume() - v_before      # удаление перепонок убирает дважды посчитанный металл: объём может только немного уменьшиться
+    assert -0.01 < dv < 2e-4, "ремонт сетки изменил объём картера на %.4f м3" % dv
     bad = [e for e in bm.edges if not e.is_manifold]
+    if bad and os.environ.get("HD785_DUMP"):          # сетка с дефектом — в файл: ремонт подбирается без пересборки
+        dm = bpy.data.meshes.new("housing_fail"); bm.to_mesh(dm); bpy.data.libraries.write(os.environ["HD785_DUMP"], {dm})
     assert not bad, "картер моста: сетка не замкнута: %s" % sorted({tuple(round(q, 2) for q in e.verts[0].co) for e in bad})[:12]
     bpy.data.meshes.remove(me)
     return _emit(coll, M, "housing@561-22-73116@F3500-011016A", bm, "steel", STEEL)

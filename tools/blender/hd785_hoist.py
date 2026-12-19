@@ -696,7 +696,7 @@ def build_frame_bracket(coll, M, hc_frame=BOT):
         _zf0, _zf1 = -0.160, -0.125
         _bm = bmesh.new()
         _x0, _x1 = sorted((sx * (HFR.XO), sx * 1.115))
-        HFR._prism_zy(_bm, [(_zf0, _yp - 0.12), (_zf1, _yp - 0.12), (_zf1, HFR.RAIL_BOT(_zf1) + 0.25), (_zf0, HFR.RAIL_BOT(_zf0) + 0.25)], _x0, _x1)
+        HFR._prism_zy(_bm, [(_zf0, _yp - 0.12), (_zf1, _yp - 0.12), (_zf1, HFR.RAIL_BOT(_zf1) + 0.09), (_zf0, HFR.RAIL_BOT(_zf0) + 0.09)], _x0, _x1)
         # верх щеки R 0,092 вокруг пальца (стенка 22 мм вокруг расточки Ø140): над пальцем головки болтов M20 пояса втянутого цилиндра
         # (y +0,098 от оси); было R 0,10 и передний верх +0,10 — болты в щеке 73 мм³
         _pts = [Vector((_zf1 - 0.035, _yp - 0.10)), Vector((_zf1 - 0.035, _yp + 0.075))]

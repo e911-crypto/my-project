@@ -34,7 +34,9 @@ def mat(c, rough=0.55, metal=0.0):
         p.inputs['Base Color'].default_value=(*c,1); p.inputs['Roughness'].default_value=rough; p.inputs['Metallic'].default_value=metal; MC[k]=m
     return MC[k]
 P=[]; cnt={}
+HIDE=os.environ.get('HIDE')        # показ внутренностей: имена деталей (regex), снятых с кадра; в подписи кадра называть, что снято
 for o in bpy.data.objects:
+    if HIDE and o.type=='MESH' and re.search(HIDE,o.name): o.hide_render=True
     if o.type!='MESH' or o.hide_render: continue
     cn=o.users_collection[0].name if o.users_collection else ""
     om=(o.data.materials[0].name.lower() if o.data.materials and o.data.materials[0] else "")
@@ -78,7 +80,9 @@ sl.rotation_euler=Vector((-0.55,-0.65,0.62)).normalized().to_track_quat('Z','Y')
 cam=bpy.data.objects.new("cam",bpy.data.cameras.new("cam")); scn.collection.objects.link(cam); scn.camera=cam; cam.data.lens=52; cam.data.clip_end=500
 scn.render.resolution_x, scn.render.resolution_y = int(os.environ.get("RX","1600")), int(os.environ.get("RY","1067"))
 V={"front_left":((-9.5,-12.5,4.2),(0,-0.6,1.5)),"rear_right":((9.5,12.0,4.6),(0,-0.9,1.4)),"side_left":((-17,-0.8,2.4),(0,-0.8,1.6)),"rear":((0.6,15.5,2.6),(0,0,1.4)),"front_right":((9.5,-12.5,4.2),(0,-0.6,1.5)),"top":((-3.0,-4.0,19.0),(0,-0.8,1.0)),
-   "side_right":((17,-0.8,2.4),(0,-0.8,1.6)),"tank_fuel":((-7.0,-3.6,2.7),(-1.4,-0.5,1.45)),"tank_hyd":((6.3,-3.6,3.0),(1.2,-0.1,1.55))}   # крупные планы баков (борт: x < 0 — правый)
+   "side_right":((17,-0.8,2.4),(0,-0.8,1.6)),"tank_fuel":((-7.0,-3.6,2.7),(-1.4,-0.5,1.45)),"tank_hyd":((6.3,-3.6,3.0),(1.2,-0.1,1.55)),
+   "axle_rear":((0.0,8.6,1.5),(0.0,2.1,1.35)),"axle_rear_q":((-2.3,6.6,2.3),(0.35,2.2,1.25)),"axle_top":((0.0,3.4,7.5),(0.0,2.1,1.3)),
+   "susp_fork":((2.05,5.3,2.25),(0.78,2.62,2.20)),"susp_fork_rear":((0.50,6.4,1.85),(0.74,2.6,2.02))}   # крупные планы баков (борт: x < 0 — правый)
 for k in os.environ.get("VIEWS","front_left").split(','):
     pos,tg=V[k]; cam.location=pos; d=(Vector(tg)-Vector(pos)).normalized(); cam.rotation_euler=d.to_track_quat('-Z','Y').to_euler()
     back=Vector((-d.x,-d.y,0)).normalized(); side=Vector((-back.y,back.x,0))                       # солнце со стороны камеры, сбоку и сверху: кадр не против света
