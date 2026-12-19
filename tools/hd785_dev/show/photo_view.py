@@ -91,6 +91,18 @@ V.update({"std_front":((0,-40,2.55),(0,0,2.55),9.6),"std_rear":((0,40,2.55),(0,0
           "std_left":((40,0.24,2.55),(0,0.24,2.55),12.2),"std_right":((-40,0.24,2.55),(0,0.24,2.55),12.2),
           "std_q_front":((13.5,-15.5,6.2),(0,0.2,2.1)),"std_q_rear":((-13.5,16.5,6.6),(0,0.3,2.1)),
           "std_top":((0,0.24,40),(0,0.24,0),12.2),"std_bottom":((0,0.24,-40),(0,0.24,0),12.2)})
+# STD_FIT=1 — кадры подгоняются по габариту сцены (поднятый кузов: высота до 10 м); центр и масштаб — по рамке lo…hi с полями 6 %
+if os.environ.get("STD_FIT"):
+    _asp = scn.render.resolution_x / scn.render.resolution_y; _c = (lo + hi) / 2; _e = hi - lo; _m = 1.12
+    V.update({"std_front": ((_c.x, -60, _c.z), (_c.x, 0, _c.z), max(_e.x, _e.z * _asp) * _m),
+              "std_rear": ((_c.x, 60, _c.z), (_c.x, 0, _c.z), max(_e.x, _e.z * _asp) * _m),
+              "std_left": ((60, _c.y, _c.z), (0, _c.y, _c.z), max(_e.y, _e.z * _asp) * _m),
+              "std_right": ((-60, _c.y, _c.z), (0, _c.y, _c.z), max(_e.y, _e.z * _asp) * _m),
+              "std_top": ((_c.x, _c.y, 60), (_c.x, _c.y, 0), max(_e.y, _e.x * _asp) * _m),
+              "std_bottom": ((_c.x, _c.y, -60), (_c.x, _c.y, 0), max(_e.y, _e.x * _asp) * _m)})
+    _k = max(_e.y, _e.z * 1.3) / 10.3
+    for _q in ("std_q_front", "std_q_rear"):
+        _p, _t = Vector(V[_q][0]), Vector(V[_q][1]); _t2 = Vector((_t.x, _c.y, _c.z * 0.85)); V[_q] = (tuple(_t2 + (_p - _t) * _k), tuple(_t2))
 views=os.environ.get("VIEWS","front_left").split(',')
 if views==["std"]: views=list(STD)
 for k in views:
