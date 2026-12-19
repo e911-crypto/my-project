@@ -43,7 +43,7 @@ BAR_B = [(BAR_C[0] + 0.052 * math.cos(math.radians(a)), BAR_C[1] + 0.052 * math.
 N_BAR, M_BAR = 17, 0.004
 B_DOWELS = [(0.240, -0.060), (-0.240, -0.060)]      # штифты 04020-01434 и пробки 6215-81-9510 заднего торца блока
 B_PLUGS = [(0.170, 0.030), (-0.170, 0.030), (0.0, 0.300)]
-SENS = (0.696, 0.050)                    # датчик: x, z (на верхней плоскости, радиально к венцу)
+SENS = (-0.295, 0.020)                   # датчик положения: z, y — по оси двигателя спереди, у правой опорной площадки (рис. A2210 поз. 10–12; место по z, y — ОЦЕНКА ±20 мм)
 PLUG_TOP = (0.720, -0.120)               # x, z
 X_DRAIN = 0.740
 
@@ -112,12 +112,12 @@ def build_housing(coll, M):
     holes += [(Vector((X_F, y, z)), X, 0.0052, 0.018) for z, y in BAR_B]
     for s in (1, -1):
         holes += [(Vector((x, y, s * PAD_Z[1])), Vector((0, 0, -s)), 0.0102, 0.032) for x, y in MNT_B] + [(Vector((x, y, s * PAD_Z[1])), Vector((0, 0, -s)), 0.0071, 0.0145) for x, y in MNT_D]
-    holes += [(Vector((SENS[0], Y_TOP, SENS[1])), Vector((0, -1, 0)), 0.0092, 0.060)]
-    holes += [(Vector((SENS[0] + 0.026, Y_TOP, SENS[1])), Vector((0, -1, 0)), 0.0042, 0.016)]
+    holes += [(Vector((X_F, SENS[1], SENS[0])), X, 0.0092, 0.030)]
+    holes += [(Vector((X_F, SENS[1] + 0.026, SENS[0])), X, 0.0042, 0.016)]
     holes += [(Vector((PLUG_TOP[0], Y_TOP, PLUG_TOP[1])), Vector((0, -1, 0)), 0.0100, 0.085)]
     holes += [(Vector((X_DRAIN, Y_FLAT, 0)), Vector((0, 1, 0)), 0.0150, 0.030)]
     HF._drill(h, holes)
-    HF._drill(h, [(Vector((SENS[0], Y_TOP, SENS[1])), Vector((0, -1, 0)), 0.0118, 0.0055)])                      # гнездо кольца датчика
+    HF._drill(h, [(Vector((X_F, SENS[1], SENS[0])), X, 0.0118, 0.0055)])                      # гнездо кольца датчика
     if os.environ.get("GT_DBG"): print("FWH", len(h.data.vertices), HB._vol(h))
     ob("fwh_housing", "6219-21-4210", h, HB._vol(h) * RHO_AL)
     # болты 01010-61865 (M18×65) с шайбами 01643-31845 — изнутри картера в блок
@@ -143,13 +143,13 @@ def build_housing(coll, M):
     ob("fwh_plug", "6136-51-4140", new("fwh_plug", bm))
     # датчик положения 6261-81-2902: датчик (без номера) + кольцо 6271-81-9220, болт 01010-80820, шайба 01643-30823
     HW._fig(FIG)
-    p = Vector((SENS[0], Y_TOP, SENS[1])); o_ = Vector((0, 1, 0))
-    bm = bmesh.new(); HF._rev(bm, p, o_, [(HF.TINY, -0.058), (0.0090, -0.058), (0.0090, 0.0), (0.0140, 0.0), (0.0140, 0.028), (0.0105, 0.028), (0.0105, 0.055), (HF.TINY, 0.055)], 20)
-    HF._prism_uv(bm, p + o_ * 0.003, Vector((0, 0, 1)), Vector((1, 0, 0)), o_, [(-0.011, 0.010), (0.011, 0.010), (0.009, 0.036), (-0.009, 0.036)], 0.004, [_circ((0, 0.026), 0.0045, 12)[::-1]])
+    p = Vector((X_F, SENS[1], SENS[0])); o_ = -X
+    bm = bmesh.new(); HF._rev(bm, p, o_, [(HF.TINY, -0.034), (0.0090, -0.034), (0.0090, 0.0), (0.0140, 0.0), (0.0140, 0.028), (0.0105, 0.028), (0.0105, 0.055), (HF.TINY, 0.055)], 20)
+    HF._prism_uv(bm, p + o_ * 0.003, Vector((0, 0, 1)), Vector((0, 1, 0)), o_, [(-0.011, 0.010), (0.011, 0.010), (0.009, 0.036), (-0.009, 0.036)], 0.004, [_circ((0, 0.026), 0.0045, 12)[::-1]])
     ob("fwh_sensor", "(без номера) Sensor", new("fwh_sensor", bm, "black"), 0.12)
     bm = bmesh.new(); HF._oring(bm, p - o_ * 0.004, o_, 0.0182, 0.0012)
     ob("fwh_sensor_oring", "6271-81-9220", new("fwh_sensor_oring", bm, "rubber"), 0.001)
-    q = p + Vector((0.026, 0, 0)) + o_ * 0.007
+    q = p + Vector((0, 0.026, 0)) + o_ * 0.007
     bm = bmesh.new(); HF._tube(bm, q, o_, 0.0043, 0.0080, 0.0016, 16)
     ob("fwh_sensor_washer", "01643-30823", new("fwh_sensor_washer", bm))
     bm = bmesh.new(); HF._bolt(bm, q + o_ * 0.0016, o_, 0.008, 0.020)

@@ -28,7 +28,7 @@ def inside(t, p):
             n += 1; q = h[0] + d * 1e-6
         v += n % 2
     return v >= 2
-def pts(o, n=3000):
+def pts(o, n=int(os.environ.get('NPTS', '1500'))):
     V = [o.matrix_world @ v.co for v in o.data.vertices]
     random.seed(1); return V if len(V) <= n else random.sample(V, n)
 res = []
@@ -47,7 +47,8 @@ for a in tg:
                 if inside(t, p):
                     d = t.find_nearest(p)[3]
                     if d > dmin: cnt += 1; worst = max(worst, d)
-        if cnt: res.append((worst, cnt, a.name, b.name))
+        if cnt:
+            res.append((worst, cnt, a.name, b.name)); print("in %6.2f мм  %5d верш.  %s  x  %s" % (worst * 1000, cnt, a.name[:58], b.name[:58]), flush=True)
 for w, c, a, b in sorted(res, reverse=True):
     print("IN %6.2f мм  %5d верш.  %s  x  %s" % (w * 1000, c, a[:58], b[:58]))
 print("PAIRS", len(res))
