@@ -25,7 +25,7 @@ except Exception:
 # замеры с фото заказчика IMG_1584 / 1585 / 1591 / 1612 (sRGB → линейные): диск (0,78 0,59 0,16), рама и низ (0,10 0,10 0,09), шина (0,17 0,18 0,21)
 YEL=(0.57,0.31,0.022); FRM=(0.016,0.016,0.015); EGR=(0.05,0.053,0.05); TGR=(0.06,0.062,0.06); BLK=(0.02,0.02,0.021); ZN=(0.55,0.55,0.52); STL=(0.42,0.43,0.44)
 CHR=(0.80,0.81,0.82); BRZ=(0.60,0.42,0.18); DGR=(0.10,0.10,0.11); ALU=(0.62,0.63,0.63); RUST=(0.30,0.20,0.14)
-PAINT={"chassis":FRM,"blk":EGR,"power_tx":TGR,"power_shafts":FRM,"wheels":YEL,"front_brakes_R":FRM,"front_brakes_L":FRM}
+PAINT={"chassis":FRM,"blk":EGR,"power_tx":TGR,"power_shafts":FRM,"wheels":YEL,"front_brakes_R":FRM,"front_brakes_L":FRM,"body":YEL}   # кузов жёлтый — фото заказчика 1_front…4_right
 MC={}
 def mat(c, rough=0.55, metal=0.0):
     k=(c,rough,metal)
@@ -83,8 +83,24 @@ V={"front_left":((-9.5,-12.5,4.2),(0,-0.6,1.5)),"rear_right":((9.5,12.0,4.6),(0,
    "side_right":((17,-0.8,2.4),(0,-0.8,1.6)),"tank_fuel":((-7.0,-3.6,2.7),(-1.4,-0.5,1.45)),"tank_hyd":((6.3,-3.6,3.0),(1.2,-0.1,1.55)),
    "axle_rear":((0.0,8.6,1.5),(0.0,2.1,1.35)),"axle_rear_q":((-2.3,6.6,2.3),(0.35,2.2,1.25)),"axle_top":((0.0,3.4,7.5),(0.0,2.1,1.3)),
    "susp_fork":((2.05,5.3,2.25),(0.78,2.62,2.20)),"susp_fork_rear":((0.50,6.4,1.85),(0.74,2.6,2.02))}   # крупные планы баков (борт: x < 0 — правый)
-for k in os.environ.get("VIEWS","front_left").split(','):
-    pos,tg=V[k]; cam.location=pos; d=(Vector(tg)-Vector(pos)).normalized(); cam.rotation_euler=d.to_track_quat('-Z','Y').to_euler()
+# Восемь кадров для показа (указание заказчика 19.12.2026, CLAUDE.md «Кадры для показа»): самосвал целиком в каждом кадре, каждый —
+# отдельным файлом. Строгие виды — ортогональная камера (третий элемент — ширина кадра в метрах); 3/4 — перспектива.
+# Габарит машины: длина 10,29, ширина 6,885 (по зеркалам), высота 5,05 м; середина по длине z ≈ −0,24 (Blender Y +0,24).
+STD=("std_front","std_rear","std_left","std_right","std_q_front","std_q_rear","std_top","std_bottom")
+V.update({"std_front":((0,-40,2.55),(0,0,2.55),9.6),"std_rear":((0,40,2.55),(0,0,2.55),9.6),
+          "std_left":((40,0.24,2.55),(0,0.24,2.55),12.2),"std_right":((-40,0.24,2.55),(0,0.24,2.55),12.2),
+          "std_q_front":((13.5,-15.5,6.2),(0,0.2,2.1)),"std_q_rear":((-13.5,16.5,6.6),(0,0.3,2.1)),
+          "std_top":((0,0.24,40),(0,0.24,0),12.2),"std_bottom":((0,0.24,-40),(0,0.24,0),12.2)})
+views=os.environ.get("VIEWS","front_left").split(',')
+if views==["std"]: views=list(STD)
+for k in views:
+    pos,tg=V[k][:2]; cam.location=pos; d=(Vector(tg)-Vector(pos)).normalized()
+    cam.rotation_euler=d.to_track_quat('-Z','Y').to_euler()
+    if abs(d.z)>0.99: cam.rotation_euler=(0.0,0.0,-math.pi/2) if d.z<0 else (math.pi,0.0,-math.pi/2)   # сверху / снизу: длина машины — по горизонтали кадра, перед справа
+    if len(V[k])>2: cam.data.type='ORTHO'; cam.data.ortho_scale=V[k][2]
+    else: cam.data.type='PERSP'
+    g.hide_render=(k=="std_bottom")                                                           # снизу грунт не показывается
     back=Vector((-d.x,-d.y,0)).normalized(); side=Vector((-back.y,back.x,0))                       # солнце со стороны камеры, сбоку и сверху: кадр не против света
-    sl.rotation_euler=(back*0.55+side*0.55+Vector((0,0,0.62))).normalized().to_track_quat('Z','Y').to_euler()
+    if abs(d.z)>0.99: back=Vector((0.0,-0.5,-d.z)).normalized(); side=Vector((0.6,0,0))        # сверху / снизу: свет со стороны камеры, чуть сбоку
+    sl.rotation_euler=((back*0.55+side*0.55+Vector((0,0,0.62))) if abs(d.z)<=0.99 else (back+side*0.5)).normalized().to_track_quat('Z','Y').to_euler()
     scn.render.filepath=out+"/photo_%s.png"%k; bpy.ops.render.render(write_still=True); print("DONE",k,flush=True)

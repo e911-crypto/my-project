@@ -317,6 +317,8 @@ def weld_seams(parts, coll, material, name='weld', r=0.007, seg=8, skip_pair=Non
         return None, {'pairs': 0, 'lines': 0, 'length': 0.0}
     bm = bmesh.new()
     for an, bn, pts, closed, L in polylines:
+        if len(pts) < 2: continue
+        if closed and len(pts) < 3: closed = False            # замкнутая цепочка из двух точек — это отрезок (иначе грани трубки дублируются)
         _tube(bm, pts, closed, r, seg)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     obj = mlib._mesh_obj(name, bm)
