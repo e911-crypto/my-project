@@ -669,5 +669,1365 @@
   "remote": "/my-project/docs/reference/hd785_customer/IMG_1621.jpg",
   "sha256": "0304234c53b5b7b49a943e19ff5c977d29c13653bc1f459a1ceea9ce574a4a0a",
   "size": 576414
+ },
+ "docs/reference/hd785_customer/IMG_2528.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2528.jpg",
+  "sha256": "5083c2b0fa70f631452b8ad6e8cd998bbc14f2f015379cc5ba5596f608de1351",
+  "size": 19571
+ },
+ "docs/reference/hd785_customer/IMG_2529.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2529.jpg",
+  "sha256": "440f8c10314874ebe3b849b81129c83724d04b991243d9ab65626f887195c99d",
+  "size": 12034
+ },
+ "docs/reference/hd785_customer/IMG_2530.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2530.jpg",
+  "sha256": "23ffb7aa0383eef37d3c3c1a3ee179b3a603a18a97ebb0eab8debb4020cea16b",
+  "size": 42255
+ },
+ "docs/reference/hd785_customer/IMG_2531.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2531.jpg",
+  "sha256": "feb5244e48560b4a1c1a28bc442c2f8288d43c0072e21d350780b08733f4bab0",
+  "size": 24700
+ },
+ "docs/reference/hd785_customer/IMG_2532.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2532.jpg",
+  "sha256": "521a80ea62fe1cc4c90157a5c5e539f9f1c61136215b96067ced9560f5b733f8",
+  "size": 42433
+ },
+ "docs/reference/hd785_customer/IMG_2533.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2533.jpg",
+  "sha256": "4ba89f0938ecac0e7c2d30cf53b9355fb1c5c478e4ea2b9ed68c7a7da407217a",
+  "size": 17991
+ },
+ "docs/reference/hd785_customer/IMG_2534.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2534.jpg",
+  "sha256": "2ad1a6b19b0c980603e418154d22c35d31659d2b54be748c9a21b84931fdd725",
+  "size": 16179
+ },
+ "docs/reference/hd785_customer/IMG_2535.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2535.jpg",
+  "sha256": "0a1648b2c79195fb701ad99a72eb8d7744a3f050848381c649d4d9aaa5afef24",
+  "size": 182512
+ },
+ "docs/reference/hd785_customer/IMG_2536.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2536.jpg",
+  "sha256": "883ffd49b2f1d04d58ecaa92d9fd906708eed56eaba84b5b2b7778056319b1aa",
+  "size": 397851
+ },
+ "docs/reference/hd785_customer/IMG_2537.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2537.jpg",
+  "sha256": "f8f798476dc9a6236b236ecc0e3789978af8f3d29905ba80cc57aa68d21e61d9",
+  "size": 247805
+ },
+ "docs/reference/hd785_customer/IMG_2538.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2538.jpg",
+  "sha256": "180e630b54173179f849413a643f95c95ac7cf636da3e03e9af758e543e1c3d0",
+  "size": 138593
+ },
+ "docs/reference/hd785_customer/IMG_2539.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2539.jpg",
+  "sha256": "08ec96a6f032f78abe473f46075eda018eb55beefc8e2c668d6902792de2296a",
+  "size": 139203
+ },
+ "docs/reference/hd785_customer/IMG_2540.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2540.jpg",
+  "sha256": "1eeeeb7f7f955288091511fc1bf7d02e3279dd52308fcc88a7771498a9029d77",
+  "size": 137228
+ },
+ "docs/reference/hd785_customer/IMG_2541.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2541.jpg",
+  "sha256": "896702ef7dfa11a0c0e52c2581dc775a8ee8807c7e024b20579fcde5b755d748",
+  "size": 209358
+ },
+ "docs/reference/hd785_customer/IMG_2542.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2542.jpg",
+  "sha256": "ec46f0d527fed3a8ef8c1d9d9a654824583b23f5ad296af158d10dbe77dbe33f",
+  "size": 209113
+ },
+ "docs/reference/hd785_customer/IMG_2543.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2543.jpg",
+  "sha256": "e72c718014d139279b8bb4c5dde856a071bb5874cb37c17491b71676425ba7d1",
+  "size": 53087
+ },
+ "docs/reference/hd785_customer/IMG_2544.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2544.jpg",
+  "sha256": "309d99f4464ef1b7a9ace040b1acdca877b80f11419278b5deaffdf61e0ce71a",
+  "size": 64288
+ },
+ "docs/reference/hd785_customer/IMG_2545.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2545.jpg",
+  "sha256": "43d64a7f47b82131c1c29b5009025671fb0970ce65fc44c7701edf7805a80c86",
+  "size": 37031
+ },
+ "docs/reference/hd785_customer/IMG_2546.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2546.jpg",
+  "sha256": "e5e1d5ee5fdf7859f9f60f1dc1c7c9d26c123ffd08fbd87a8cff44d2b89ee24c",
+  "size": 34623
+ },
+ "docs/reference/hd785_customer/IMG_2547.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2547.jpg",
+  "sha256": "cc7e800b5172f24592faca432b6bdc5cca2064fe54ed0ee5b1fa156130f0f825",
+  "size": 59029
+ },
+ "docs/reference/hd785_customer/IMG_2548.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2548.jpg",
+  "sha256": "5f077a1105c5c2d65f200263bf209ebacb7e58d9dad9c8ae545e3edbb22623ba",
+  "size": 15828
+ },
+ "docs/reference/hd785_customer/IMG_2549.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2549.jpg",
+  "sha256": "9931e286ae53eec126a63d01aa5c31af97cf0656f685a00a4e6551555d2e1778",
+  "size": 9612
+ },
+ "docs/reference/hd785_customer/IMG_2550.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2550.jpg",
+  "sha256": "0ee802e5ae3599caac52adec1c5ae11e03937369941b06a653634cdfe2286852",
+  "size": 107879
+ },
+ "docs/reference/hd785_customer/IMG_2552.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2552.jpg",
+  "sha256": "5ed5cacfad3110f104d9df33931cb4527fca227bb9d6117af952307cb20cf1f0",
+  "size": 174310
+ },
+ "docs/reference/hd785_customer/IMG_2553.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2553.jpg",
+  "sha256": "d269d84d31ec5ef13458ac4b97078c482e6721781276038849b7f36c0dcd243c",
+  "size": 174555
+ },
+ "docs/reference/hd785_customer/IMG_2554.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2554.jpg",
+  "sha256": "aedde65e931a8f00e143aa327a91c9ef12706fdd43ef1a84a7d2e85482afa106",
+  "size": 193236
+ },
+ "docs/reference/hd785_customer/IMG_2555.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2555.jpg",
+  "sha256": "7853531376cb52b78318321523a33552ffc5b68121253f9bda6aaa2d26fa4040",
+  "size": 191872
+ },
+ "docs/reference/hd785_customer/IMG_2556.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2556.jpg",
+  "sha256": "543392db43fe3c052a0122fc95c4dd28e1a3c05e2a38ef811404c666fa82b84e",
+  "size": 171237
+ },
+ "docs/reference/hd785_customer/IMG_2557.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2557.jpg",
+  "sha256": "f8cc2462c554a4dcb19656f8bc45fe6075bd3451f7da1686bcddbf46ed82baac",
+  "size": 143897
+ },
+ "docs/reference/hd785_customer/IMG_2558.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2558.jpg",
+  "sha256": "11ce44c5ea672ef00830649e1be40aa139c097640c8b4ea83350a9d418d7e33f",
+  "size": 174455
+ },
+ "docs/reference/hd785_customer/IMG_2559.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2559.jpg",
+  "sha256": "3f94f9c159992050573eb7ce2e7cbc2037d1ae271f2cd9355ceee6ba5de0f526",
+  "size": 190692
+ },
+ "docs/reference/hd785_customer/IMG_2560.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2560.jpg",
+  "sha256": "3589fc7d64791555986ccabd7d2d894366a6610b1b8205f226a486e8f6a9be9a",
+  "size": 147151
+ },
+ "docs/reference/hd785_customer/IMG_2561.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2561.jpg",
+  "sha256": "2567106df6fb327f4f09d2c11edac2ea71220cf622f4f16f9acc97d62f7486ce",
+  "size": 96485
+ },
+ "docs/reference/hd785_customer/IMG_2562.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2562.jpg",
+  "sha256": "d32b0382653b13d4233f4f09b0b3068a75f1d08f600e0f2f0d72bb8e528fed5e",
+  "size": 165549
+ },
+ "docs/reference/hd785_customer/IMG_2563.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2563.jpg",
+  "sha256": "61a3c91f9b374f4bca88a16b582e8fe9fb22f075883c18c65fdf51a3404b785b",
+  "size": 177276
+ },
+ "docs/reference/hd785_customer/IMG_2564.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2564.jpg",
+  "sha256": "679d79fba9c5266699172529ba6b21d9886c19dba71e911e916004bed291782f",
+  "size": 138465
+ },
+ "docs/reference/hd785_customer/IMG_2565.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2565.jpg",
+  "sha256": "95eb8771cbd2a887868bc95ea36ea290a438fcef3a5a8e8b945ad1becd80c95c",
+  "size": 140496
+ },
+ "docs/reference/hd785_customer/IMG_2566.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2566.jpg",
+  "sha256": "afafcb20236bc4cf0b754897a6604eb1e34edf0abdd78fae5441097000e2e77a",
+  "size": 90485
+ },
+ "docs/reference/hd785_customer/IMG_2567.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2567.jpg",
+  "sha256": "8d30f900a119537ceb42aefee11c049873583811e74c39cf421bc0044d1ef465",
+  "size": 181510
+ },
+ "docs/reference/hd785_customer/IMG_2568_fig695_mark.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2568_fig695_mark.jpg",
+  "sha256": "c65a64854be064fd7c62bb5a185800020a2b19fba89f43c59ccd2e7827d51b9d",
+  "size": 397457
+ },
+ "docs/reference/hd785_customer/IMG_2569.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2569.jpg",
+  "sha256": "09cf7c5988395936ff2030964f27024822bffd190a5c9492751bb12a85c0ecaf",
+  "size": 119657
+ },
+ "docs/reference/hd785_customer/IMG_2570.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2570.jpg",
+  "sha256": "f122986a0bc602b1dbb817c1144b6e3d043c63e9c5a70de6f15a93d68ddef11d",
+  "size": 146247
+ },
+ "docs/reference/hd785_customer/IMG_2571_guard_rear.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2571_guard_rear.jpg",
+  "sha256": "0a52118ae409d92acd34e4e8bc7a848ebcad59fa77f16b6efc0aa4e199b35fe5",
+  "size": 68896
+ },
+ "docs/reference/hd785_customer/IMG_2572_guard_ok.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2572_guard_ok.jpg",
+  "sha256": "645598a38f6534cb6e28524d243b1869ef7700cecfb6bd0fefe80a206997dad5",
+  "size": 57658
+ },
+ "docs/reference/hd785_customer/IMG_2572_guard_rear2.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2572_guard_rear2.jpg",
+  "sha256": "30f486fd47b97a28904e4228d5ae0aa468c1d087f0d6059fce4a892d1e69cf94",
+  "size": 63910
+ },
+ "docs/reference/hd785_customer/IMG_2573_guard_flat_no.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2573_guard_flat_no.jpg",
+  "sha256": "44fceee5afe78d298958b96d029b883bd136f26d99e2fd6d4e09e809fbba106f",
+  "size": 62192
+ },
+ "docs/reference/hd785_customer/IMG_2574_guard_fill.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2574_guard_fill.jpg",
+  "sha256": "ce6725e61a824a5f841c20652117a7c7d50c8e6a5fa2d252dd67bd75513827c2",
+  "size": 19852
+ },
+ "docs/reference/hd785_customer/IMG_2575_brochure_guard.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2575_brochure_guard.jpg",
+  "sha256": "b2b1b12b218404d1dba6d0a108d09e9519e959ea334f9a68bccbb3ffe54728cd",
+  "size": 265465
+ },
+ "docs/reference/hd785_customer/IMG_2575_wing_gap.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_2575_wing_gap.jpg",
+  "sha256": "e021b639b57e1082b0bd2633cd67dfa3ea8e6088c93957f797e77f69151beea5",
+  "size": 117877
+ },
+ "docs/reference/hd785_dimensions_komatsu.png": {
+  "remote": "/my-project/docs/reference/hd785_dimensions_komatsu.png",
+  "sha256": "d6c9db5c0f8bcfd27d11db7beb462b1aeb2e18b3fe83b68bbc009b20804614fd",
+  "size": 364919
+ },
+ "docs/reference/hd785_manual/HD785-7_field_assembly_GEN00119-01.pdf": {
+  "remote": "/my-project/docs/reference/hd785_manual/HD785-7_field_assembly_GEN00119-01.pdf",
+  "sha256": "ad408f19b4e16978e672271982c6eb936c4baa276cfa794bfe98d7d4facbadb3",
+  "size": 31550222
+ },
+ "docs/reference/hd785_manual/HD785-7_shop_manual.pdf": {
+  "remote": "/my-project/docs/reference/hd785_manual/HD785-7_shop_manual.pdf",
+  "sha256": "e1ab45cf9f819fb58a7b591c6fb747f0ef1d83ab3c41503c17f7981aba933e4f",
+  "size": 56298607
+ },
+ "docs/reference/hd785_manual/README.md": {
+  "remote": "/my-project/docs/reference/hd785_manual/README.md",
+  "sha256": "bf6dedff48df30329e804ad2a445edf62da58068a8384670806e8ec62df1614d",
+  "size": 3314
+ },
+ "docs/reference/hd785_manual_views/rear_axle_9JY03185_rear.png": {
+  "remote": "/my-project/docs/reference/hd785_manual_views/rear_axle_9JY03185_rear.png",
+  "sha256": "9ae2668162a8d1d055596c6fe0bd2cace9b6e39c7a840b1c9b1e2a513fcbf57d",
+  "size": 142032
+ },
+ "docs/reference/hd785_manual_views/rear_axle_9JY03185_top.png": {
+  "remote": "/my-project/docs/reference/hd785_manual_views/rear_axle_9JY03185_top.png",
+  "sha256": "1afe4145b1993c88f4453ecc5a25ae1b1b53fbc85b7a7e12cf098427f340fe20",
+  "size": 48485
+ },
+ "docs/reference/hd785_site/1_front_IMG_1618.jpg": {
+  "remote": "/my-project/docs/reference/hd785_site/1_front_IMG_1618.jpg",
+  "sha256": "db2ba86ba638a6fe4d276a2420a2288b6cb555f6387c97feff28b2e73455f54c",
+  "size": 519506
+ },
+ "docs/reference/hd785_site/2_left_IMG_1621.jpg": {
+  "remote": "/my-project/docs/reference/hd785_site/2_left_IMG_1621.jpg",
+  "sha256": "0304234c53b5b7b49a943e19ff5c977d29c13653bc1f459a1ceea9ce574a4a0a",
+  "size": 576414
+ },
+ "docs/reference/hd785_site/3_rear_IMG_1620.jpg": {
+  "remote": "/my-project/docs/reference/hd785_site/3_rear_IMG_1620.jpg",
+  "sha256": "8e90a9a1c9465754e6ae85191174abc847fbf69ca136c40d180025d204c1157a",
+  "size": 708500
+ },
+ "docs/reference/hd785_site/4_right_IMG_1619.jpg": {
+  "remote": "/my-project/docs/reference/hd785_site/4_right_IMG_1619.jpg",
+  "sha256": "4e31ed06246f0032364eb728d2f6364afb475d6c4bc30ba3043e64531f7d41ac",
+  "size": 705465
+ },
+ "docs/reference/hd785_site/5_wheel_front_closeup_IMG_2238.jpg": {
+  "remote": "/my-project/docs/reference/hd785_site/5_wheel_front_closeup_IMG_2238.jpg",
+  "sha256": "31a85259c8f1082469a31dbd0dad39b85389c441d88e5307979b004e8b9cdd45",
+  "size": 408582
+ },
+ "docs/reference/hd785_site/6_rear_wheel_bracket_marked_IMG_2239.jpg": {
+  "remote": "/my-project/docs/reference/hd785_site/6_rear_wheel_bracket_marked_IMG_2239.jpg",
+  "sha256": "874a33e3b8abcf0dd796ecc2f241dc4d65de1f7f00dee6a8ed512e2286da6fe3",
+  "size": 397253
+ },
+ "docs/reference/hd785_site/7_hoist_cylinder_left_IMG_2338.jpg": {
+  "remote": "/my-project/docs/reference/hd785_site/7_hoist_cylinder_left_IMG_2338.jpg",
+  "sha256": "ad6e830b55ac7ed485a5f00c16f2b95dfb5623d86a8dbe5618b264bea3377bed",
+  "size": 446425
+ },
+ "docs/reference/hd785_site/8_body_under_cover_IMG_2332.jpg": {
+  "remote": "/my-project/docs/reference/hd785_site/8_body_under_cover_IMG_2332.jpg",
+  "sha256": "55637948216f5cf5ed5ef3b7186a60f28273c045cca45c4bc368864bda62501c",
+  "size": 250383
+ },
+ "docs/reference/hd785_site/9_body_underside_ref.jpg": {
+  "remote": "/my-project/docs/reference/hd785_site/9_body_underside_ref.jpg",
+  "sha256": "872fb57b8ad1e08b48d0be229504491786f832d70f6d3e437f79e88667071684",
+  "size": 99403
+ },
+ "docs/reference/hd785_specifications_komatsu.png": {
+  "remote": "/my-project/docs/reference/hd785_specifications_komatsu.png",
+  "sha256": "746b6065ee99a0beb42cb65b7335c1ddf7453ab187d975bed8fbe128005f3739",
+  "size": 277719
+ },
+ "docs/reference/hd785_web/rear_axle_561-22-73114/index.md": {
+  "remote": "/my-project/docs/reference/hd785_web/rear_axle_561-22-73114/index.md",
+  "sha256": "1395ea0630e31256984dae24eb474972b20b62bf3f794b2e6e30a04a0c22f010",
+  "size": 6698
+ },
+ "docs/reference/hd785_web/rear_axle_561-22-73114/web_01.jpg": {
+  "remote": "/my-project/docs/reference/hd785_web/rear_axle_561-22-73114/web_01.jpg",
+  "sha256": "836a1b408c2a2071da2d0b2e123a7be0bd841502712e7a9b3407335c09f063a6",
+  "size": 418748
+ },
+ "docs/reference/hd785_web/rear_axle_561-22-73114/web_04.jpg": {
+  "remote": "/my-project/docs/reference/hd785_web/rear_axle_561-22-73114/web_04.jpg",
+  "sha256": "3b5394b5620512758a97118b13625d464494c658654feafca35172c3fc02e438",
+  "size": 419905
+ },
+ "docs/reference/hd785_web/rear_axle_561-22-73114/web_06.jpg": {
+  "remote": "/my-project/docs/reference/hd785_web/rear_axle_561-22-73114/web_06.jpg",
+  "sha256": "8ec9627eea7d1e0fd4caae5be3de1b0e63d33ebcb51e9d49cefc54df17453e49",
+  "size": 436593
+ },
+ "docs/reference/hd785_web/rear_axle_561-22-73114/web_08.jpg": {
+  "remote": "/my-project/docs/reference/hd785_web/rear_axle_561-22-73114/web_08.jpg",
+  "sha256": "bed7f6ce67de93e15287e041628051402014826b30ebd8471717db4891b053bf",
+  "size": 468557
+ },
+ "docs/reference/pc1250_1.jpg": {
+  "remote": "/my-project/docs/reference/pc1250_1.jpg",
+  "sha256": "f497207622c3b78f37821f10281b3707369701b05ccc76d8fa5dedc72289706b",
+  "size": 49547
+ },
+ "docs/reference/pc1250_2.jpg": {
+  "remote": "/my-project/docs/reference/pc1250_2.jpg",
+  "sha256": "1a396a83dba8c63ed5a6375dd296381c5b99535bd52e98e4e165649803cbb070",
+  "size": 96523
+ },
+ "docs/reference/pc1250_3.jpg": {
+  "remote": "/my-project/docs/reference/pc1250_3.jpg",
+  "sha256": "80e07a31b646cdfe3d87b6eac165ced020c97beda64b4dd64343bd567319930b",
+  "size": 365256
+ },
+ "docs/reference/pc1250_4.jpg": {
+  "remote": "/my-project/docs/reference/pc1250_4.jpg",
+  "sha256": "77d0735cf3a9d7f180a1def39e01fe8c594d1426a2ad1bf4043f38d7d43b2735",
+  "size": 53022
+ },
+ "docs/reference/pc1250_5.jpg": {
+  "remote": "/my-project/docs/reference/pc1250_5.jpg",
+  "sha256": "1421920177912c6def5a40790765a3a76baaa96c09ef757c627df9b3030cfe0d",
+  "size": 82275
+ },
+ "docs/reference/pumps_F3300/705-52-42220.jpg": {
+  "remote": "/my-project/docs/reference/pumps_F3300/705-52-42220.jpg",
+  "sha256": "ce4876284f8f6012c15b4c30f9a9def40ff33cf2cd2434574092230d30a443f8",
+  "size": 77806
+ },
+ "docs/reference/pumps_F3300/for-komatsu-dump-truck-hd785-7-hydraulic-pump-705-52-42220.jpg": {
+  "remote": "/my-project/docs/reference/pumps_F3300/for-komatsu-dump-truck-hd785-7-hydraulic-pump-705-52-42220.jpg",
+  "sha256": "cf272f0af2e0f1d04203b0134a1838bb8a601eca43f01b949a51a92ff1fc577b",
+  "size": 62833
+ },
+ "docs/reference/pumps_F3300/gear-pump-705-95-07100-for-komatsu-hd605-7r-hd605-7e0-hd465-7r-hd465-7e0-dump-truck_1_.jpeg": {
+  "remote": "/my-project/docs/reference/pumps_F3300/gear-pump-705-95-07100-for-komatsu-hd605-7r-hd605-7e0-hd465-7r-hd465-7e0-dump-truck_1_.jpeg",
+  "sha256": "4030bf9fe110c3c5c057b7ef83778f791e3e7ad0bfbcf2887875dc09748891ce",
+  "size": 144183
+ },
+ "docs/reference/pumps_F3300/gear-pump-705-95-07100-for-komatsu-hd605-7r-hd605-7e0-hd465-7r-hd465-7e0-dump-truck_2_.jpeg": {
+  "remote": "/my-project/docs/reference/pumps_F3300/gear-pump-705-95-07100-for-komatsu-hd605-7r-hd605-7e0-hd465-7r-hd465-7e0-dump-truck_2_.jpeg",
+  "sha256": "44dac112b8c32f0eecd5a597c967cb8475dbad29ab706c64985c87bc62f15936",
+  "size": 125676
+ },
+ "docs/reference/pumps_F3300/gear-pump-705-95-07100-for-komatsu-hd605-7r-hd605-7e0-hd465-7r-hd465-7e0-dump-truck_3_.jpeg": {
+  "remote": "/my-project/docs/reference/pumps_F3300/gear-pump-705-95-07100-for-komatsu-hd605-7r-hd605-7e0-hd465-7r-hd465-7e0-dump-truck_3_.jpeg",
+  "sha256": "3951346871d3a4ca5c028a8a280f2997f951cfc99127be89749810fead626ce4",
+  "size": 118799
+ },
+ "docs/reference/pumps_F3300/gear-pump-705-95-07100-for-komatsu-hd605-7r-hd605-7e0-hd465-7r-hd465-7e0-dump-truck_4_.jpeg": {
+  "remote": "/my-project/docs/reference/pumps_F3300/gear-pump-705-95-07100-for-komatsu-hd605-7r-hd605-7e0-hd465-7r-hd465-7e0-dump-truck_4_.jpeg",
+  "sha256": "8236c336f27120816ad47b4d4d52f0d331fed4a6dfe2da0c6fe2f39348d380da",
+  "size": 220107
+ },
+ "docs/reference/pumps_F3300/gear-pump-705-95-07100-for-komatsu-hd605-7r-hd605-7e0-hd465-7r-hd465-7e0-dump-truck_5_.jpeg": {
+  "remote": "/my-project/docs/reference/pumps_F3300/gear-pump-705-95-07100-for-komatsu-hd605-7r-hd605-7e0-hd465-7r-hd465-7e0-dump-truck_5_.jpeg",
+  "sha256": "3d191898c5657a7ca99538c69e4f13de7fc76060351fdd2a42172c2f74011aaf",
+  "size": 148631
+ },
+ "docs/reference/pumps_F3300/gear-pump-705-95-07100-for-komatsu-hd605-7r-hd605-7e0-hd465-7r-hd465-7e0-dump-truck_6_.jpeg": {
+  "remote": "/my-project/docs/reference/pumps_F3300/gear-pump-705-95-07100-for-komatsu-hd605-7r-hd605-7e0-hd465-7r-hd465-7e0-dump-truck_6_.jpeg",
+  "sha256": "19dee5242a321227bfe9497a021636705730bb5cbbe841ec0ad3821633d406ad",
+  "size": 167639
+ },
+ "docs/reference/pumps_F3300/komatsu-dump-truck-hd785-7-hydraulic-pump-7055644090_1_.jpg": {
+  "remote": "/my-project/docs/reference/pumps_F3300/komatsu-dump-truck-hd785-7-hydraulic-pump-7055644090_1_.jpg",
+  "sha256": "f99d02ba77758b3a7744f7a2d51c7489544ac123e60d1cd7c61b2eef5827d5c5",
+  "size": 43228
+ },
+ "docs/reference/pumps_F3300/komatsu-dump-truck-hd785-7-hydraulic-pump-7055644090_2_.jpg": {
+  "remote": "/my-project/docs/reference/pumps_F3300/komatsu-dump-truck-hd785-7-hydraulic-pump-7055644090_2_.jpg",
+  "sha256": "be15fb971414c30ff3c7edbe311437c5149eeba738bf34ac6011ea3f6626b61d",
+  "size": 37270
+ },
+ "docs/reference/pumps_F3300/komatsu-dump-truck-hd785-7-hydraulic-pump-7055644090_3_.jpg": {
+  "remote": "/my-project/docs/reference/pumps_F3300/komatsu-dump-truck-hd785-7-hydraulic-pump-7055644090_3_.jpg",
+  "sha256": "371a8f0930a6b1caf84b68f420e4f6ce70a6dd639f3cbce0425581f53dd28705",
+  "size": 56578
+ },
+ "docs/reference/pumps_F3300/komatsu-dump-truck-hd785-7-hydraulic-pump-7055644090_4_.jpg": {
+  "remote": "/my-project/docs/reference/pumps_F3300/komatsu-dump-truck-hd785-7-hydraulic-pump-7055644090_4_.jpg",
+  "sha256": "b99bf2a6a08bc0cd27cff3031c697e920927c252c8da444cc3103620ae59cbdc",
+  "size": 76836
+ },
+ "docs/reference/pumps_F3300/komatsu-dump-truck-hd785-7-hydraulic-pump-7055644090_5_.jpg": {
+  "remote": "/my-project/docs/reference/pumps_F3300/komatsu-dump-truck-hd785-7-hydraulic-pump-7055644090_5_.jpg",
+  "sha256": "6c655a5596245f63cfa17d0b2d16187b67e17959eb8cd85b4dd7b55a0d9fa5fd",
+  "size": 41456
+ },
+ "docs/reference/pumps_F3300/sheet.jpg": {
+  "remote": "/my-project/docs/reference/pumps_F3300/sheet.jpg",
+  "sha256": "d66b314532c8d650140f28cb7ad95127c6edb2a49995946d0d378eb6033d9fe6",
+  "size": 112492
+ },
+ "docs/reference/sd32_1.png": {
+  "remote": "/my-project/docs/reference/sd32_1.png",
+  "sha256": "aa0ab095f2c62250c0b850de5162faa90757914624240a131bbcea2a79fcdfc7",
+  "size": 219484
+ },
+ "docs/reference/sd32_2.jpg": {
+  "remote": "/my-project/docs/reference/sd32_2.jpg",
+  "sha256": "ba5abb05501bd48d57a1b763678e2883d498e4de49cb31cfa6b659fc13d356eb",
+  "size": 75256
+ },
+ "docs/reference/sd32_3.jpg": {
+  "remote": "/my-project/docs/reference/sd32_3.jpg",
+  "sha256": "ab7b4388f718f2dc2392dc0dae25252e71733d1b0abc9513e2ee95f0683586d7",
+  "size": 99071
+ },
+ "docs/reference/sd32_4.jpg": {
+  "remote": "/my-project/docs/reference/sd32_4.jpg",
+  "sha256": "7ebe7505103090613347a8468d832a51aed81f201ea559f05a6eef3c20523572",
+  "size": 64985
+ },
+ "docs/reference/uaz_farmer_1.webp": {
+  "remote": "/my-project/docs/reference/uaz_farmer_1.webp",
+  "sha256": "ff406441846c6db2605046d2030e26cafe0084530532e1d2b92b6a99c161ceb4",
+  "size": 154092
+ },
+ "docs/reference/uaz_farmer_2.jpg": {
+  "remote": "/my-project/docs/reference/uaz_farmer_2.jpg",
+  "sha256": "8ae2abc44b1dc5f1e4c49c1cc04fc088de809c9067a030a221685b2315c16378",
+  "size": 19791
+ },
+ "docs/reference/uaz_farmer_3.jpg": {
+  "remote": "/my-project/docs/reference/uaz_farmer_3.jpg",
+  "sha256": "a75c66326b1a1efc8d4d6881390157e453afdf087c130eb6c624866b3afa28cb",
+  "size": 29337
+ },
+ "docs/reference/uaz_farmer_4.jpg": {
+  "remote": "/my-project/docs/reference/uaz_farmer_4.jpg",
+  "sha256": "019eacd9a2f72c224e73503d291b1333d30986f2a23d12156666a8fefee3bd3f",
+  "size": 86282
+ },
+ "docs/reference/ural_prm_1.jpg": {
+  "remote": "/my-project/docs/reference/ural_prm_1.jpg",
+  "sha256": "11293d0c42d0e5ce821ac5e175a52a8400c9daa408634b3d102af465272d38db",
+  "size": 43247
+ },
+ "docs/reference/ural_prm_2.jpg": {
+  "remote": "/my-project/docs/reference/ural_prm_2.jpg",
+  "sha256": "6c1e928cbc1510298161ed5fb6ac734b7c63adb9c05b9efbb62ba63563d4589b",
+  "size": 55200
+ },
+ "docs/reference/ural_prm_3.jpg": {
+  "remote": "/my-project/docs/reference/ural_prm_3.jpg",
+  "sha256": "acd2056225faab7d35b39a5eed7da1df296e816659a4698df7f2d957dcac951d",
+  "size": 207053
+ },
+ "docs/reference/ural_prm_4.jpg": {
+  "remote": "/my-project/docs/reference/ural_prm_4.jpg",
+  "sha256": "cad50c2d06ba6732015a6a985cf799682dfe07e136033622fa6b9d389c0a33c0",
+  "size": 75987
+ },
+ "docs/reference/zl50gn_1.jpg": {
+  "remote": "/my-project/docs/reference/zl50gn_1.jpg",
+  "sha256": "0d45e9ff17ec2c44f494f122c7a83e4e06a658f6dd6471e8b7b9d6429331c663",
+  "size": 23836
+ },
+ "docs/reference/zl50gn_2.jpg": {
+  "remote": "/my-project/docs/reference/zl50gn_2.jpg",
+  "sha256": "5e06f5b45caca132e2f103342cd8634838989c093c636650e46e39c4f736d503",
+  "size": 40575
+ },
+ "docs/reference/zl50gn_3.jpg": {
+  "remote": "/my-project/docs/reference/zl50gn_3.jpg",
+  "sha256": "010f6bd63dcb0395a4d787a2cecb1e81b0b9d0d55833a40d13db908d4a9c0b83",
+  "size": 58430
+ },
+ "docs/reference/zl50gn_4.jpg": {
+  "remote": "/my-project/docs/reference/zl50gn_4.jpg",
+  "sha256": "b03eeca1151ca5601e99825d2755a01942e8fe96be5aadda9aa172175f64b52d",
+  "size": 50718
+ },
+ "docs/renders/drive_shafts_v2.png": {
+  "remote": "/my-project/docs/renders/drive_shafts_v2.png",
+  "sha256": "519f1246f51189f61d3ae5a26ed56575fa68b2f407c31d7791612e36e6ef2da0",
+  "size": 2126010
+ },
+ "docs/renders/hd785_chassis_2026-12-19/front_left.png": {
+  "remote": "/my-project/docs/renders/hd785_chassis_2026-12-19/front_left.png",
+  "sha256": "3f5a6f4fa6d1e988b0488f26ac82c131b56fa42ceab3d5c8b5d433fd0fa053ba",
+  "size": 1905039
+ },
+ "docs/renders/hd785_chassis_2026-12-19/rear.png": {
+  "remote": "/my-project/docs/renders/hd785_chassis_2026-12-19/rear.png",
+  "sha256": "71ee0050f147b1e01d1821d8678d81aa0609ddb6accb685f69228796c34c6907",
+  "size": 1819437
+ },
+ "docs/renders/hd785_chassis_2026-12-19/rear_axle_photo_vs_model.png": {
+  "remote": "/my-project/docs/renders/hd785_chassis_2026-12-19/rear_axle_photo_vs_model.png",
+  "sha256": "9a9ec004acc90f5b6b74202450532fff4bf6bb49d56b20567130c724e586d434",
+  "size": 1622524
+ },
+ "docs/renders/hd785_chassis_2026-12-19/rear_axle_rear.png": {
+  "remote": "/my-project/docs/renders/hd785_chassis_2026-12-19/rear_axle_rear.png",
+  "sha256": "cd7e24664032a1d5e3de0459c3de81f8f26261219e82be26622d645c97eb163b",
+  "size": 1275633
+ },
+ "docs/renders/hd785_chassis_2026-12-19/rear_right.png": {
+  "remote": "/my-project/docs/renders/hd785_chassis_2026-12-19/rear_right.png",
+  "sha256": "7dc2b8c484cf41ab7ad3532238803158cd94613ed4d1d842706ac795c1fc816e",
+  "size": 1929276
+ },
+ "docs/renders/hd785_chassis_2026-12-19/rear_susp_fork_rear.png": {
+  "remote": "/my-project/docs/renders/hd785_chassis_2026-12-19/rear_susp_fork_rear.png",
+  "sha256": "5c1ab48cb08c54b88f0d31e5db9b3d3b8405b1fce74f069775724b55473a6728",
+  "size": 1242945
+ },
+ "docs/renders/hd785_chassis_2026-12-19/rear_susp_fork_side.png": {
+  "remote": "/my-project/docs/renders/hd785_chassis_2026-12-19/rear_susp_fork_side.png",
+  "sha256": "eda1ff9dd5f3b2486a85ff2f2c981ac0e6b8b4528bc9082d06ed7267077107cb",
+  "size": 1276274
+ },
+ "docs/renders/hd785_chassis_2026-12-19/side_left.png": {
+  "remote": "/my-project/docs/renders/hd785_chassis_2026-12-19/side_left.png",
+  "sha256": "bbfdf359387fb9ad8069b4e39137150f58d294540aa3d7e6e09ab632c3997554",
+  "size": 1896128
+ },
+ "docs/renders/hd785_chassis_2026-12-19/tanks_fuel_inside.png": {
+  "remote": "/my-project/docs/renders/hd785_chassis_2026-12-19/tanks_fuel_inside.png",
+  "sha256": "b288ca72ea7aef546331a06cfa44c945414915c6f6ca26dbd2132774a9f518ca",
+  "size": 1361755
+ },
+ "docs/renders/hd785_chassis_2026-12-19/tanks_hyd_inside.png": {
+  "remote": "/my-project/docs/renders/hd785_chassis_2026-12-19/tanks_hyd_inside.png",
+  "sha256": "857c1cfe5dfe4f805aa4bcf78c3e5f3f735d7ec9a87fc66c7c702b8b69834e9b",
+  "size": 1369316
+ },
+ "docs/renders/hd785_chassis_2026-12-19/tanks_rear_left_quarter.png": {
+  "remote": "/my-project/docs/renders/hd785_chassis_2026-12-19/tanks_rear_left_quarter.png",
+  "sha256": "d9c73442155de27526ffcf1531181f85e4a8389c76457cf3837fa46631afdae7",
+  "size": 1273516
+ },
+ "docs/renders/hd785_chassis_2026-12-19/tanks_tank_fuel.png": {
+  "remote": "/my-project/docs/renders/hd785_chassis_2026-12-19/tanks_tank_fuel.png",
+  "sha256": "d73f27af683cc817d91e096713b38cb182be1e53d263b5d296e24a6836f8589b",
+  "size": 1321005
+ },
+ "docs/renders/hd785_chassis_2026-12-19/tanks_tank_hyd.png": {
+  "remote": "/my-project/docs/renders/hd785_chassis_2026-12-19/tanks_tank_hyd.png",
+  "sha256": "8ca91d5cbce414e6370c6582c7b08451d561532ccf45e6f2f2ccd43e670cadce",
+  "size": 1345316
+ },
+ "docs/renders/hd785_deck_2026-12-20/01_front.png": {
+  "remote": "/my-project/docs/renders/hd785_deck_2026-12-20/01_front.png",
+  "sha256": "e84c02e21177dfa742a264c4c21a7ea5f8f578d57bb27c7ee9b5ebe8dd3e0ff4",
+  "size": 1240239
+ },
+ "docs/renders/hd785_deck_2026-12-20/02_rear.png": {
+  "remote": "/my-project/docs/renders/hd785_deck_2026-12-20/02_rear.png",
+  "sha256": "2e880cdbc3d80908aefd0501faa718fc01e43959eadfcfaf75fc584f0e05aae7",
+  "size": 1205783
+ },
+ "docs/renders/hd785_deck_2026-12-20/03_left.png": {
+  "remote": "/my-project/docs/renders/hd785_deck_2026-12-20/03_left.png",
+  "sha256": "9c705e97565fbd99848de03e4ecfec87e495a963963936a10538d0282654870e",
+  "size": 1265353
+ },
+ "docs/renders/hd785_deck_2026-12-20/04_right.png": {
+  "remote": "/my-project/docs/renders/hd785_deck_2026-12-20/04_right.png",
+  "sha256": "39e751cb7831692e80a7171a718a7ea40722c3f22392440f80cf3aa5c882090b",
+  "size": 1279682
+ },
+ "docs/renders/hd785_deck_2026-12-20/05_q_front.png": {
+  "remote": "/my-project/docs/renders/hd785_deck_2026-12-20/05_q_front.png",
+  "sha256": "85b8e90b47d2c08c18b2673069bb3a68c407a0074b1306c347ce1623bda98d32",
+  "size": 1272925
+ },
+ "docs/renders/hd785_deck_2026-12-20/06_q_rear.png": {
+  "remote": "/my-project/docs/renders/hd785_deck_2026-12-20/06_q_rear.png",
+  "sha256": "c818dc2d3e56f7b94b479b7febb7345300a9ac1b87555ba3e229b6283a55a692",
+  "size": 1253253
+ },
+ "docs/renders/hd785_deck_2026-12-20/07_top.png": {
+  "remote": "/my-project/docs/renders/hd785_deck_2026-12-20/07_top.png",
+  "sha256": "11f2675b2758b6713dbdc96352b9f08b5d6040687716a0a2772cd9cc671e06cc",
+  "size": 1096028
+ },
+ "docs/renders/hd785_deck_2026-12-20/08_bottom.png": {
+  "remote": "/my-project/docs/renders/hd785_deck_2026-12-20/08_bottom.png",
+  "sha256": "0042762378ea1f7cff46c39d8a7afab588d04a75334072c9721e4d7ae901d147",
+  "size": 1401066
+ },
+ "docs/renders/hd785_fandrive_2026-12-20/chertezh_ventilyatora_600-645-7450.png": {
+  "remote": "/my-project/docs/renders/hd785_fandrive_2026-12-20/chertezh_ventilyatora_600-645-7450.png",
+  "sha256": "6c989b915b7916e6c8c522a1b2930991871ca4ce1dc1488801397308dc96809d",
+  "size": 991693
+ },
+ "docs/renders/hd785_fandrive_2026-12-20/nalozhenie_plana_lopastey.png": {
+  "remote": "/my-project/docs/renders/hd785_fandrive_2026-12-20/nalozhenie_plana_lopastey.png",
+  "sha256": "4e6cad002eb634ea26dc2a07cb17ffa0565041736148683861f6999c33b2a702",
+  "size": 1912970
+ },
+ "docs/renders/hd785_fandrive_2026-12-20/privod_ventilyatora_speredi_sleva.png": {
+  "remote": "/my-project/docs/renders/hd785_fandrive_2026-12-20/privod_ventilyatora_speredi_sleva.png",
+  "sha256": "cabe6aab92ef9fbe2d41f13c47ddeab17c8bc90000b76118f607ee8cc7c46865",
+  "size": 1933228
+ },
+ "docs/renders/hd785_fandrive_2026-12-20/privod_ventilyatora_speredi_sprava.png": {
+  "remote": "/my-project/docs/renders/hd785_fandrive_2026-12-20/privod_ventilyatora_speredi_sprava.png",
+  "sha256": "826c5d9852103e1d1d4c09f263e25db72e77615a63f7f039b02b2b5ed8f32e42",
+  "size": 1878465
+ },
+ "docs/renders/hd785_fandrive_2026-12-20/sravnenie_s_foto_sboku.png": {
+  "remote": "/my-project/docs/renders/hd785_fandrive_2026-12-20/sravnenie_s_foto_sboku.png",
+  "sha256": "25053b7bdad9a2b7c11c98db888ee4b21939d5e761769de7ca5f8dcc4e744bd2",
+  "size": 1210749
+ },
+ "docs/renders/hd785_fandrive_2026-12-20/sravnenie_s_foto_sboku_posle.png": {
+  "remote": "/my-project/docs/renders/hd785_fandrive_2026-12-20/sravnenie_s_foto_sboku_posle.png",
+  "sha256": "6e68b8e2e4bd2130d7fb4dd10b651599e57977bf4a570bb72e9f72b5d67eb24c",
+  "size": 1184151
+ },
+ "docs/renders/hd785_fandrive_2026-12-20/ventilyator_krupno.png": {
+  "remote": "/my-project/docs/renders/hd785_fandrive_2026-12-20/ventilyator_krupno.png",
+  "sha256": "c6ce7c8699a8a55709b2837496a4e8d6b1118fabc958872a8fbc2340c153eb7c",
+  "size": 1948363
+ },
+ "docs/renders/hd785_fuelblock_2026-12-20/toplivnyj_blok_levyj.png": {
+  "remote": "/my-project/docs/renders/hd785_fuelblock_2026-12-20/toplivnyj_blok_levyj.png",
+  "sha256": "6c11414dfaa95ba5aa3d46eb919d82c7dc537d37cc4c35abb6d8b6dec44b5668",
+  "size": 1887510
+ },
+ "docs/renders/hd785_fuelblock_2026-12-20/toplivnyj_blok_pravyj.png": {
+  "remote": "/my-project/docs/renders/hd785_fuelblock_2026-12-20/toplivnyj_blok_pravyj.png",
+  "sha256": "cf3b6e279228076a01ed5e02883b69694542d4f49328b2b3c5e9643005eb94fd",
+  "size": 1852365
+ },
+ "docs/renders/hd785_fueltubes_2026-12-20/trubki_TNVD_levyj_bort.png": {
+  "remote": "/my-project/docs/renders/hd785_fueltubes_2026-12-20/trubki_TNVD_levyj_bort.png",
+  "sha256": "78eca181b6bbb786319dabdaecf64dbf1ce282812af7e05bb784ee9a19028e8e",
+  "size": 1956193
+ },
+ "docs/renders/hd785_fueltubes_2026-12-20/trubki_TNVD_pravyj_bort.png": {
+  "remote": "/my-project/docs/renders/hd785_fueltubes_2026-12-20/trubki_TNVD_pravyj_bort.png",
+  "sha256": "e4749a5ca0a185ed93a1b6f3e31405e66066d9e0b76fc8e3de1fdd1f74d814cd",
+  "size": 2114307
+ },
+ "docs/renders/hd785_greasepump_2026-12-20/01_front.png": {
+  "remote": "/my-project/docs/renders/hd785_greasepump_2026-12-20/01_front.png",
+  "sha256": "69306f1a8f99e8f56c1f168cd188568a95ea7dc6beb3fec7fecf1af519735f14",
+  "size": 1213470
+ },
+ "docs/renders/hd785_greasepump_2026-12-20/02_rear.png": {
+  "remote": "/my-project/docs/renders/hd785_greasepump_2026-12-20/02_rear.png",
+  "sha256": "3cd9b93f5cf01f46f4f859e9934eb33071fb0f65a1f8a209cd067cbde1645a23",
+  "size": 1223661
+ },
+ "docs/renders/hd785_greasepump_2026-12-20/03_left.png": {
+  "remote": "/my-project/docs/renders/hd785_greasepump_2026-12-20/03_left.png",
+  "sha256": "55baf7d2119902f1933b3a732908cdfaefcc102e4d90779a42ccdafd40eeea97",
+  "size": 1268450
+ },
+ "docs/renders/hd785_greasepump_2026-12-20/04_right.png": {
+  "remote": "/my-project/docs/renders/hd785_greasepump_2026-12-20/04_right.png",
+  "sha256": "ee8b95d55fd0cfe807d97ee7a62983d02e2ef15933d82ffeb7847a6d27bb9e81",
+  "size": 1280872
+ },
+ "docs/renders/hd785_greasepump_2026-12-20/05_q_front.png": {
+  "remote": "/my-project/docs/renders/hd785_greasepump_2026-12-20/05_q_front.png",
+  "sha256": "055e72e2589512bdcc141f872ae9b7ef659d27ca51b33d1d6ada1698b0cf48f4",
+  "size": 1278691
+ },
+ "docs/renders/hd785_greasepump_2026-12-20/06_q_rear.png": {
+  "remote": "/my-project/docs/renders/hd785_greasepump_2026-12-20/06_q_rear.png",
+  "sha256": "846eceb78d5cb7fd28649ddc20cc21029cbede7cd345a468d61a1c32a3ab2de3",
+  "size": 1259922
+ },
+ "docs/renders/hd785_greasepump_2026-12-20/07_top.png": {
+  "remote": "/my-project/docs/renders/hd785_greasepump_2026-12-20/07_top.png",
+  "sha256": "4d0da96b95b3519875c49e0a847797b8aa4440a6c0675e37784937e9b4b54f91",
+  "size": 1103273
+ },
+ "docs/renders/hd785_greasepump_2026-12-20/08_bottom.png": {
+  "remote": "/my-project/docs/renders/hd785_greasepump_2026-12-20/08_bottom.png",
+  "sha256": "debd7f2defd3c986ab549807fee36373ea3563a3d4ae154395770031205ba8be",
+  "size": 1409762
+ },
+ "docs/renders/hd785_hyd_filters396_2026-12-20/filtry_vd_side.jpg": {
+  "remote": "/my-project/docs/renders/hd785_hyd_filters396_2026-12-20/filtry_vd_side.jpg",
+  "sha256": "7bd3d2025551f59639cc1c99fa51a810884bd6bf6e4df0a59d6ebe7e5cdadab4",
+  "size": 123835
+ },
+ "docs/renders/hd785_hyd_filters396_2026-12-20/filtry_vd_top.jpg": {
+  "remote": "/my-project/docs/renders/hd785_hyd_filters396_2026-12-20/filtry_vd_top.jpg",
+  "sha256": "2c97ea4cbd9c2c3891aa50c9acec6850747d59433c4961e4b5f414f074c0dd16",
+  "size": 154508
+ },
+ "docs/renders/hd785_hyd_filters396_2026-12-20/vid_sleva_kuzov_opushchen.jpg": {
+  "remote": "/my-project/docs/renders/hd785_hyd_filters396_2026-12-20/vid_sleva_kuzov_opushchen.jpg",
+  "sha256": "d5d7cf829bdb2997a71ef633f742c1e775407d88990f3f91ee875a669ae68f5e",
+  "size": 128021
+ },
+ "docs/renders/hd785_oilcooler_2026-12-20/chertezh_levyj_L.png": {
+  "remote": "/my-project/docs/renders/hd785_oilcooler_2026-12-20/chertezh_levyj_L.png",
+  "sha256": "a693836494125d2f25ca03ab772518cafaba239fdaeac0405605ecf7634893d5",
+  "size": 1032143
+ },
+ "docs/renders/hd785_oilcooler_2026-12-20/chertezh_pravyj_R.png": {
+  "remote": "/my-project/docs/renders/hd785_oilcooler_2026-12-20/chertezh_pravyj_R.png",
+  "sha256": "5774e75fb39df161699ee00b8f9d89e5afc03a67b38c9f58758e2ed9d96dca7f",
+  "size": 1519286
+ },
+ "docs/renders/hd785_oilcooler_2026-12-20/dvs_sleva_szadi.png": {
+  "remote": "/my-project/docs/renders/hd785_oilcooler_2026-12-20/dvs_sleva_szadi.png",
+  "sha256": "02108b31a325bf265f57690eaeb755abc25d98f48bc6f493d611c825b665493c",
+  "size": 1931547
+ },
+ "docs/renders/hd785_oilcooler_2026-12-20/dvs_sprava_speredi.png": {
+  "remote": "/my-project/docs/renders/hd785_oilcooler_2026-12-20/dvs_sprava_speredi.png",
+  "sha256": "7a65b7e1353c5f34cea2e2f5ea42e926b52e6db641c97704d79d3b9d00e8ac88",
+  "size": 1925830
+ },
+ "docs/renders/hd785_oilfilter_2026-12-20/dvs_sleva_szadi.png": {
+  "remote": "/my-project/docs/renders/hd785_oilfilter_2026-12-20/dvs_sleva_szadi.png",
+  "sha256": "97a668f775e85918a12f845ad94614b03a388056d77b38387cae590f65000315",
+  "size": 1932144
+ },
+ "docs/renders/hd785_oilfilter_2026-12-20/dvs_sprava_speredi.png": {
+  "remote": "/my-project/docs/renders/hd785_oilfilter_2026-12-20/dvs_sprava_speredi.png",
+  "sha256": "733cc86e8f1e9aa7b63703a6fe862fe69568c0f317722dba2a0873dd760fd8e8",
+  "size": 1921390
+ },
+ "docs/renders/hd785_oilfilter_2026-12-20/filtr_masla_krupno.png": {
+  "remote": "/my-project/docs/renders/hd785_oilfilter_2026-12-20/filtr_masla_krupno.png",
+  "sha256": "9b3d558e2a84488adf0f66813d5c94bc1762ff105114456c5706ddd67dd8daf1",
+  "size": 1789830
+ },
+ "docs/renders/hd785_oilfilter_fix_2026-12-20/flancy_trub_15_16_soedinitel8.png": {
+  "remote": "/my-project/docs/renders/hd785_oilfilter_fix_2026-12-20/flancy_trub_15_16_soedinitel8.png",
+  "sha256": "649acf1fd0a7701f5f6fb5a99b862cbaf9b8176d325e41e28c01f6bc37c3f2db",
+  "size": 1889105
+ },
+ "docs/renders/hd785_oilfilter_fix_2026-12-20/rezba_M95_hvostovik_perehodnika10.png": {
+  "remote": "/my-project/docs/renders/hd785_oilfilter_fix_2026-12-20/rezba_M95_hvostovik_perehodnika10.png",
+  "sha256": "d832b36bcc3f266b68e4dc59599a4f6e5809e9dcfba0551cf9cbebe95c5372b6",
+  "size": 1627306
+ },
+ "docs/renders/hd785_oilfilter_mount_2026-12-20/filtr_masla_3-4_speredi_sprava.png": {
+  "remote": "/my-project/docs/renders/hd785_oilfilter_mount_2026-12-20/filtr_masla_3-4_speredi_sprava.png",
+  "sha256": "3225833986d9f0bb59a2b15a484f5ec26379b8e4fbf47685efbdc5c6e677bc23",
+  "size": 1998574
+ },
+ "docs/renders/hd785_oilfilter_mount_2026-12-20/filtr_masla_vid_speredi_plita_na_kollektore.png": {
+  "remote": "/my-project/docs/renders/hd785_oilfilter_mount_2026-12-20/filtr_masla_vid_speredi_plita_na_kollektore.png",
+  "sha256": "a341c9554aac6c713ca1846e0fee61721f442722a312e588ba6c14c68e8c38bf",
+  "size": 1960495
+ },
+ "docs/renders/hd785_oilfilter_mount_2026-12-20/golovka_filtra_sboku_bez_karmanov.png": {
+  "remote": "/my-project/docs/renders/hd785_oilfilter_mount_2026-12-20/golovka_filtra_sboku_bez_karmanov.png",
+  "sha256": "6766952a9eafe8e993c4af6a46a23ce99785f23ca88d7762587ec9b2e71bc832",
+  "size": 1860283
+ },
+ "docs/renders/hd785_oilfilter_mount_2026-12-20/kryshka6_golovki_bez_shheli.png": {
+  "remote": "/my-project/docs/renders/hd785_oilfilter_mount_2026-12-20/kryshka6_golovki_bez_shheli.png",
+  "sha256": "e1e9f1016440e4497c640a11c5980095a8206db60c133d583baac1b71104e3cc",
+  "size": 1878887
+ },
+ "docs/renders/hd785_oilfilter_mount_2026-12-20/kryshka6_po_ris67_3-4.png": {
+  "remote": "/my-project/docs/renders/hd785_oilfilter_mount_2026-12-20/kryshka6_po_ris67_3-4.png",
+  "sha256": "126c5c964c7f494ccc6668fdd5ddec56ce985dcc327b2d101338a57467fd2e66",
+  "size": 1934172
+ },
+ "docs/renders/hd785_pto_pumps_2026-12-20/nasosy_top_left.jpg": {
+  "remote": "/my-project/docs/renders/hd785_pto_pumps_2026-12-20/nasosy_top_left.jpg",
+  "sha256": "ec3f99e79b4928f26ad9cf38f4965176325050fed382d8d03bf5ff511e375338",
+  "size": 174344
+ },
+ "docs/renders/hd785_pto_pumps_2026-12-20/nasosy_top_right.jpg": {
+  "remote": "/my-project/docs/renders/hd785_pto_pumps_2026-12-20/nasosy_top_right.jpg",
+  "sha256": "2dd98c9d1e472035143510caa902ecbe8772ecc17ba8758aeac67d9d871cc7b2",
+  "size": 184103
+ },
+ "docs/renders/hd785_pto_pumps_2026-12-20/nasosy_under_tc.jpg": {
+  "remote": "/my-project/docs/renders/hd785_pto_pumps_2026-12-20/nasosy_under_tc.jpg",
+  "sha256": "40b40cfdaa48c03e6a0b4e3982e7c6d9161943dc215d887e04f99697d30c40f7",
+  "size": 156759
+ },
+ "docs/renders/hd785_raised_2026-12-19/01_front.png": {
+  "remote": "/my-project/docs/renders/hd785_raised_2026-12-19/01_front.png",
+  "sha256": "314da7f6d354f826606316be9caeba8756061d7fd0cc71444fb8fe618563f410",
+  "size": 1206358
+ },
+ "docs/renders/hd785_raised_2026-12-19/02_rear.png": {
+  "remote": "/my-project/docs/renders/hd785_raised_2026-12-19/02_rear.png",
+  "sha256": "65bed5d0520b80475bdedc1ef3575d28d6abb82e6b348b1584ce5c62767c3ba5",
+  "size": 1076953
+ },
+ "docs/renders/hd785_raised_2026-12-19/03_left.png": {
+  "remote": "/my-project/docs/renders/hd785_raised_2026-12-19/03_left.png",
+  "sha256": "274291b978595ba70057fd1ff013b480224ec364e81409cd5f1d7ce293080136",
+  "size": 1176701
+ },
+ "docs/renders/hd785_raised_2026-12-19/04_right.png": {
+  "remote": "/my-project/docs/renders/hd785_raised_2026-12-19/04_right.png",
+  "sha256": "43eff00ba22a7263758ee58858568a38d4f0a502fdcabeb402afa12b38927e2e",
+  "size": 1191058
+ },
+ "docs/renders/hd785_raised_2026-12-19/05_q_front.png": {
+  "remote": "/my-project/docs/renders/hd785_raised_2026-12-19/05_q_front.png",
+  "sha256": "2ba3f8ece4bb3ac4c44ea9f2de5e2c4ff99a769a0cc70eee3eb0c8cdb7e5329b",
+  "size": 1301914
+ },
+ "docs/renders/hd785_raised_2026-12-19/06_q_rear.png": {
+  "remote": "/my-project/docs/renders/hd785_raised_2026-12-19/06_q_rear.png",
+  "sha256": "cebfd71d8f2c10eb15537d6cd9e568746b7428a16c85cbf01ad65bc59810884d",
+  "size": 1231020
+ },
+ "docs/renders/hd785_raised_2026-12-19/07_top.png": {
+  "remote": "/my-project/docs/renders/hd785_raised_2026-12-19/07_top.png",
+  "sha256": "5c396acab3b27063264d4c1ca1a1d4dff2f8c9e4657c9c0549d75ef3ff9ce939",
+  "size": 1240434
+ },
+ "docs/renders/hd785_raised_2026-12-19/08_bottom.png": {
+  "remote": "/my-project/docs/renders/hd785_raised_2026-12-19/08_bottom.png",
+  "sha256": "bdc34e0f1d7204601e03d05205441309d5d02d5a5cde8b67c3edc1df0d87a229",
+  "size": 1323151
+ },
+ "docs/renders/hd785_std_2026-12-19/01_front.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-19/01_front.png",
+  "sha256": "229070f2d11d861507af14646a24ce50c62f1f3c5f5399850339c9d13b7cfb10",
+  "size": 1191208
+ },
+ "docs/renders/hd785_std_2026-12-19/02_rear.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-19/02_rear.png",
+  "sha256": "cc0250aa8c409c0432aafd58e387ef0528cff57536092b4b6a12379d6f2868a1",
+  "size": 1181526
+ },
+ "docs/renders/hd785_std_2026-12-19/03_left.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-19/03_left.png",
+  "sha256": "da6fc0671ed30c45b453df15b6a12c69f5ad63de8af8a56dc3404e8b3b99a039",
+  "size": 1231272
+ },
+ "docs/renders/hd785_std_2026-12-19/04_right.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-19/04_right.png",
+  "sha256": "d5e6eedac4861a15fb710ee1d34db3198bfebff2da2e609355bd60304a9df5d7",
+  "size": 1241745
+ },
+ "docs/renders/hd785_std_2026-12-19/05_q_front.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-19/05_q_front.png",
+  "sha256": "7325285e8feac2a59a6ce3b0c527c129f8556053ed701445b87d3b0c8afe69f3",
+  "size": 1244151
+ },
+ "docs/renders/hd785_std_2026-12-19/06_q_rear.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-19/06_q_rear.png",
+  "sha256": "13640a05838453a5d81727b87b61fa8eb7e523960e17c5e68d7cf29214d15c6a",
+  "size": 1236524
+ },
+ "docs/renders/hd785_std_2026-12-19/07_top.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-19/07_top.png",
+  "sha256": "25ace86ce61823be2749211aef0f9beb7e26a351234e9926945aa1d27a7fe077",
+  "size": 1082776
+ },
+ "docs/renders/hd785_std_2026-12-19/08_bottom.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-19/08_bottom.png",
+  "sha256": "de2a9cd4e203cd764a9f672df79f7f3bb138fbf38ba9057f7cba61afd13f9f97",
+  "size": 1375328
+ },
+ "docs/renders/hd785_std_2026-12-20/01_front.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-20/01_front.png",
+  "sha256": "e4c28dc959ffb13c05122d06f114890cecf70d063ba9d1ef05dae7b865449034",
+  "size": 1192118
+ },
+ "docs/renders/hd785_std_2026-12-20/02_rear.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-20/02_rear.png",
+  "sha256": "df621be83e203f5311aceb9a0121b5cb993be211350b2eb406554a3c65a258f3",
+  "size": 1183572
+ },
+ "docs/renders/hd785_std_2026-12-20/03_left.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-20/03_left.png",
+  "sha256": "f0d00dd4d67ec0c85967d653cb71899943c7f9ed5670a9d419a1e3b4f55b17a2",
+  "size": 1234573
+ },
+ "docs/renders/hd785_std_2026-12-20/04_right.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-20/04_right.png",
+  "sha256": "0411b788aeebff7800701cb55924b5ab9d9531d54d5cce407f72b4bf8613a878",
+  "size": 1244393
+ },
+ "docs/renders/hd785_std_2026-12-20/05_q_front.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-20/05_q_front.png",
+  "sha256": "8c7693f4fb7564a30d7a721803a8c878670425b90f10cf5114aa9c9968e81886",
+  "size": 1252590
+ },
+ "docs/renders/hd785_std_2026-12-20/06_q_rear.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-20/06_q_rear.png",
+  "sha256": "a5755b49b2de4b22ce96f43f559aa2dae7b5de09a2e1f4a4d6fa89086307afb8",
+  "size": 1239553
+ },
+ "docs/renders/hd785_std_2026-12-20/07_top.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-20/07_top.png",
+  "sha256": "a1e0b743b67cb38694e4f96120f29b5991ed9abcecb116bf6c059e5fa68e270a",
+  "size": 1091117
+ },
+ "docs/renders/hd785_std_2026-12-20/08_bottom.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-20/08_bottom.png",
+  "sha256": "d58e8f6549a7d81ce06371ce875cdda6e53ca2fc8b66dfaf8681a871a9ec2c9d",
+  "size": 1379686
+ },
+ "docs/renders/steer_frame_mount.png": {
+  "remote": "/my-project/docs/renders/steer_frame_mount.png",
+  "sha256": "4cdaf127bcfdfda03b6af278be435ce47181636da4296c1e9157295a1b8b7817",
+  "size": 2243941
+ },
+ "docs/screens/godot/01_karier.png": {
+  "remote": "/my-project/docs/screens/godot/01_karier.png",
+  "sha256": "aca1bce3c648e99ee95735efa200489f7d5b70cd3dc15d63618b792139924204",
+  "size": 2298196
+ },
+ "docs/screens/godot/02_hd785.png": {
+  "remote": "/my-project/docs/screens/godot/02_hd785.png",
+  "sha256": "cef4ee1d608dab7e9ce1bea2de28844da9a85a4ddf6529d5d7e07527fd492c2f",
+  "size": 1691818
+ },
+ "docs/screens/godot/03_pc1250.png": {
+  "remote": "/my-project/docs/screens/godot/03_pc1250.png",
+  "sha256": "fd711d751f32de5dc16f1efcea045a2798eb830adc73f84bec51482b52a5991b",
+  "size": 2012686
+ },
+ "docs/screens/hd785_v2.png": {
+  "remote": "/my-project/docs/screens/hd785_v2.png",
+  "sha256": "31f896c00798511f33ac1699b506d17782e9006a68af3f3f0c33e064ace20b42",
+  "size": 667815
+ },
+ "docs/screens/karier_v2.png": {
+  "remote": "/my-project/docs/screens/karier_v2.png",
+  "sha256": "e5d7572c6243f091ba2787732a321b9b6d92862e34cbe59abff858616f5795f9",
+  "size": 1113347
+ },
+ "docs/screens/karier_v2_sverhu.png": {
+  "remote": "/my-project/docs/screens/karier_v2_sverhu.png",
+  "sha256": "2c8ffa32e2ca7172854049de2caab444185d16704c4df08c505d1327465a0476",
+  "size": 930366
+ },
+ "docs/screens/pc1250_v2.png": {
+  "remote": "/my-project/docs/screens/pc1250_v2.png",
+  "sha256": "e9486a7a2adf7c767eefc3f9db437812d46fddb03553c2440eaddc1f0c3cd2ff",
+  "size": 901826
+ },
+ "docs/training/examples.md": {
+  "remote": "/my-project/docs/training/examples.md",
+  "sha256": "771d6f80801084d626f195d2b59288ac56ca4ce52b133848eb433d363ec2a0c3",
+  "size": 1969
+ },
+ "docs/training/scenarios.md": {
+  "remote": "/my-project/docs/training/scenarios.md",
+  "sha256": "27316e403301ae109d45ab5f01c52637646dd6fefaa7c10d9ec1a3e2db5842b4",
+  "size": 2221
+ },
+ "game/assets/anim/idle_a.json": {
+  "remote": "/my-project/game/assets/anim/idle_a.json",
+  "sha256": "fcbd877781bd49ff04d25071deba76b816efbd5d974fddc9e3057dd2943cde06",
+  "size": 299482
+ },
+ "game/assets/anim/walk_f.json": {
+  "remote": "/my-project/game/assets/anim/walk_f.json",
+  "sha256": "5d7d0dc29e52d7302640eef68be084fa1a34b33ced933998bf17a4c2f06792a8",
+  "size": 45727
+ },
+ "game/assets/anim/walk_m.json": {
+  "remote": "/my-project/game/assets/anim/walk_m.json",
+  "sha256": "0934443eb8a68233b6bf703444bd25a4c2be6804a8f624139a14fba06567099c",
+  "size": 47191
+ },
+ "game/assets/art/LICENSE.txt": {
+  "remote": "/my-project/game/assets/art/LICENSE.txt",
+  "sha256": "0466d7504c423f1d6f00454a314b8accb1ffb53a8e3f75bd555df141a22ad7ed",
+  "size": 153
+ },
+ "game/assets/art/painting_00.jpg": {
+  "remote": "/my-project/game/assets/art/painting_00.jpg",
+  "sha256": "a6ecb9b7f02670e17ca24908bd6667174084182de63bc5b1e00ff2596c747b4e",
+  "size": 98260
+ },
+ "game/assets/art/painting_00.jpg.import": {
+  "remote": "/my-project/game/assets/art/painting_00.jpg.import",
+  "sha256": "05520430a3cfc9ecdbed1600453fbb77f7b6700621dc1aa7f1119c6c63b1f41a",
+  "size": 776
+ },
+ "game/assets/art/painting_01.jpg": {
+  "remote": "/my-project/game/assets/art/painting_01.jpg",
+  "sha256": "57bd72bc9fc432dbfb9f15bc1d687590530f44d1c63029fd3a90d61fa41234ac",
+  "size": 254948
+ },
+ "game/assets/art/painting_01.jpg.import": {
+  "remote": "/my-project/game/assets/art/painting_01.jpg.import",
+  "sha256": "a90f0dcacab683b9c10e981b0e7fc330e25cb2dd54094b4384a1b07be912009e",
+  "size": 778
+ },
+ "game/assets/art/painting_02.jpg": {
+  "remote": "/my-project/game/assets/art/painting_02.jpg",
+  "sha256": "9d526a39d3ba3562bc50d440f08e6797a85fa094f4f1aef40b012aaaee618a2d",
+  "size": 198085
+ },
+ "game/assets/art/painting_02.jpg.import": {
+  "remote": "/my-project/game/assets/art/painting_02.jpg.import",
+  "sha256": "34931e94027b659ae44f48b541e27f25c1880a48f0337a835756f118615cec9c",
+  "size": 778
+ },
+ "game/assets/art/painting_03.jpg": {
+  "remote": "/my-project/game/assets/art/painting_03.jpg",
+  "sha256": "365bcd8f8de7cf6afbb3c88795b59284c1fc72fffb79c267bf90ad1a92fc4f05",
+  "size": 275662
+ },
+ "game/assets/art/painting_03.jpg.import": {
+  "remote": "/my-project/game/assets/art/painting_03.jpg.import",
+  "sha256": "616bfab489fc4daf61946401c8cf5e39abcc14438380a7a00a00d107b514f40d",
+  "size": 778
+ },
+ "game/assets/art/painting_04.jpg": {
+  "remote": "/my-project/game/assets/art/painting_04.jpg",
+  "sha256": "4471e4e01eac637343e344b68aa946268793adffaa3a8c216cd5029d57835a86",
+  "size": 203415
+ },
+ "game/assets/art/painting_04.jpg.import": {
+  "remote": "/my-project/game/assets/art/painting_04.jpg.import",
+  "sha256": "f1949f86bcbf239837839d055cc5033ebb4e1e4525413b23c2b3aeb1a411e070",
+  "size": 777
+ },
+ "game/assets/art/painting_05.jpg": {
+  "remote": "/my-project/game/assets/art/painting_05.jpg",
+  "sha256": "ce0c05dbbdf5b154f8120a488267ab00235bc4ce0b831b5e2a697e8a22d0157c",
+  "size": 275876
+ },
+ "game/assets/art/painting_05.jpg.import": {
+  "remote": "/my-project/game/assets/art/painting_05.jpg.import",
+  "sha256": "be69ad68adcd2d8c271d672de339cc0efcf7943aeecf5662e68bb70ecfb1e55a",
+  "size": 778
+ },
+ "game/assets/art/painting_06.jpg": {
+  "remote": "/my-project/game/assets/art/painting_06.jpg",
+  "sha256": "d140bf7853a6bc8aaa0076decbb6643d01e06c1b464fd4c940610f916fcb2f35",
+  "size": 160975
+ },
+ "game/assets/art/painting_06.jpg.import": {
+  "remote": "/my-project/game/assets/art/painting_06.jpg.import",
+  "sha256": "7b7585c1a3c730058138248c41dbf8dba951ee2036835a07d17d590360dd857e",
+  "size": 778
+ },
+ "game/assets/art/painting_07.jpg": {
+  "remote": "/my-project/game/assets/art/painting_07.jpg",
+  "sha256": "a6a80db0fb39e07a7dc095c5019d5bb28f265f752cca70c29da644c72de830d8",
+  "size": 178271
+ },
+ "game/assets/art/painting_07.jpg.import": {
+  "remote": "/my-project/game/assets/art/painting_07.jpg.import",
+  "sha256": "0371124ac7b788f8e82dee70c9b678935a2769e9a2bfddb86239530190a956cb",
+  "size": 777
+ },
+ "game/assets/art/painting_08.jpg": {
+  "remote": "/my-project/game/assets/art/painting_08.jpg",
+  "sha256": "52d981a511c16bbe1ae826d0254b5a0a137ac34d31df57f9349e2f77fc8d736c",
+  "size": 107838
+ },
+ "game/assets/art/painting_08.jpg.import": {
+  "remote": "/my-project/game/assets/art/painting_08.jpg.import",
+  "sha256": "25e64325d026a5ef482df0aa1a84460326886e5b3027ba9caad5e3b9612b7124",
+  "size": 778
+ },
+ "game/assets/art/painting_09.jpg": {
+  "remote": "/my-project/game/assets/art/painting_09.jpg",
+  "sha256": "2c62a44903119d1e556fdfabee8b78ab6b2f6433d8c41e85c674d8ad4d8082c0",
+  "size": 162254
+ },
+ "game/assets/art/painting_09.jpg.import": {
+  "remote": "/my-project/game/assets/art/painting_09.jpg.import",
+  "sha256": "b31369ad585095531faf196142e22324228a72572e3f29835bc15d219b12d1bd",
+  "size": 777
+ },
+ "game/assets/art/painting_10.jpg": {
+  "remote": "/my-project/game/assets/art/painting_10.jpg",
+  "sha256": "6009ce305e67b4ef57cfa7bd814482f88299fe995086035db8e55111343596fc",
+  "size": 200487
+ },
+ "game/assets/art/painting_10.jpg.import": {
+  "remote": "/my-project/game/assets/art/painting_10.jpg.import",
+  "sha256": "a7e41c1bb85c9c383747dd7f3a21fbe746856efda4fa99e5f3ff376ee44c35bf",
+  "size": 777
+ },
+ "game/assets/art/painting_11.jpg": {
+  "remote": "/my-project/game/assets/art/painting_11.jpg",
+  "sha256": "c9241a981e3798fd2947a9fc6808f08fa71eaf1d290b5888dea6063a13f73570",
+  "size": 242937
+ },
+ "game/assets/art/painting_11.jpg.import": {
+  "remote": "/my-project/game/assets/art/painting_11.jpg.import",
+  "sha256": "7d614b1b8437938b858ddb6630766b68b860f6807bf62515d4ba97698f4ba082",
+  "size": 778
+ },
+ "game/assets/art/sources.json": {
+  "remote": "/my-project/game/assets/art/sources.json",
+  "sha256": "40b040ba91ff07a1084c8a54ad85e493ea3618af588d934da8bee8e4420e83fe",
+  "size": 1285
+ },
+ "game/assets/bodies/LICENSE.txt": {
+  "remote": "/my-project/game/assets/bodies/LICENSE.txt",
+  "sha256": "6dacb576b6fb164e9e6e3329ff8145b0624c96730202de92ed12572935204f9e",
+  "size": 968
+ },
+ "game/assets/bodies/female_casual1.glb": {
+  "remote": "/my-project/game/assets/bodies/female_casual1.glb",
+  "sha256": "c5476e43267e762f1c8ed9aeccb9abb3434ce47b95048e85c160ff76fc012292",
+  "size": 24751364
+ },
+ "game/assets/bodies/female_casual1.glb.import": {
+  "remote": "/my-project/game/assets/bodies/female_casual1.glb.import",
+  "sha256": "71dffdcfef58e9b8ac939c414dc70458f9de9500342857f566aa5f08dbbd7408",
+  "size": 937
+ },
+ "game/assets/bodies/female_casual1_casual_female_casualsuit01_diffuse.jpg": {
+  "remote": "/my-project/game/assets/bodies/female_casual1_casual_female_casualsuit01_diffuse.jpg",
+  "sha256": "4d43eb3dd7026dffa56ca705e172a9b95a8f223bbb75188e0c367bcbbe21ae03",
+  "size": 545457
+ },
+ "game/assets/bodies/female_casual1_casual_female_casualsuit01_diffuse.jpg.import": {
+  "remote": "/my-project/game/assets/bodies/female_casual1_casual_female_casualsuit01_diffuse.jpg.import",
+  "sha256": "6e3c7811a337267954f1f66aa97c0a460c92ecb6b4e2d471ed175a13fe656c47",
+  "size": 961
+ },
+ "game/assets/bodies/female_casual1_casual_shoes06_diffuse.jpg": {
+  "remote": "/my-project/game/assets/bodies/female_casual1_casual_shoes06_diffuse.jpg",
+  "sha256": "e384cb55d535fcbca56ed0d120b13e9452affb3518009c22031d593d201a312d",
+  "size": 217648
+ },
+ "game/assets/bodies/female_casual1_casual_shoes06_diffuse.jpg.import": {
+  "remote": "/my-project/game/assets/bodies/female_casual1_casual_shoes06_diffuse.jpg.import",
+  "sha256": "d061c07e72587a781ddbef346f503423b18c997a73418479c68501e3759a0966",
+  "size": 924
+ },
+ "game/assets/bodies/female_casual1_female_casualsuit01_normal.jpg": {
+  "remote": "/my-project/game/assets/bodies/female_casual1_female_casualsuit01_normal.jpg",
+  "sha256": "bcbb552ec29b82d39c6b665db645b1ec704f5765c746f1ad3669eb08a1e844c8",
+  "size": 629311
+ },
+ "game/assets/bodies/female_casual1_female_casualsuit01_normal.jpg.import": {
+  "remote": "/my-project/game/assets/bodies/female_casual1_female_casualsuit01_normal.jpg.import",
+  "sha256": "293a7b630eee16524485bb37ff6dedf93c6971d0aec3d2ad14922b548acea4f1",
+  "size": 937
+ },
+ "game/assets/bodies/female_casual1_lod.glb": {
+  "remote": "/my-project/game/assets/bodies/female_casual1_lod.glb",
+  "sha256": "ae33dcce0bc84c53a12233f8debe2930f56978e50058dd7d20b144afecb24d51",
+  "size": 2795552
+ },
+ "game/assets/bodies/female_casual1_lod.glb.import": {
+  "remote": "/my-project/game/assets/bodies/female_casual1_lod.glb.import",
+  "sha256": "96f4c4870d4c818907aa888e382a1c358d0f12431226ea31f6eacbf828f2c590",
+  "size": 949
+ },
+ "game/assets/bodies/female_casual1_lod_casual_female_casualsuit01_diffuse.jpg": {
+  "remote": "/my-project/game/assets/bodies/female_casual1_lod_casual_female_casualsuit01_diffuse.jpg",
+  "sha256": "4d43eb3dd7026dffa56ca705e172a9b95a8f223bbb75188e0c367bcbbe21ae03",
+  "size": 545457
+ },
+ "game/assets/bodies/female_casual1_lod_casual_female_casualsuit01_diffuse.jpg.import": {
+  "remote": "/my-project/game/assets/bodies/female_casual1_lod_casual_female_casualsuit01_diffuse.jpg.import",
+  "sha256": "decbdafef05a53804ad8f995e21d098fd5f6edae1e1ec6c1364d6f812b81c4dd",
+  "size": 973
+ },
+ "game/assets/bodies/female_casual1_lod_casual_shoes06_diffuse.jpg": {
+  "remote": "/my-project/game/assets/bodies/female_casual1_lod_casual_shoes06_diffuse.jpg",
+  "sha256": "e384cb55d535fcbca56ed0d120b13e9452affb3518009c22031d593d201a312d",
+  "size": 217648
+ },
+ "game/assets/bodies/female_casual1_lod_casual_shoes06_diffuse.jpg.import": {
+  "remote": "/my-project/game/assets/bodies/female_casual1_lod_casual_shoes06_diffuse.jpg.import",
+  "sha256": "d9f74ea7bdf636bab6f5faa71f082d911531322edf2e7c4c070c5eabfb682b5d",
+  "size": 936
+ },
+ "game/assets/bodies/female_casual1_lod_female_casualsuit01_normal.jpg": {
+  "remote": "/my-project/game/assets/bodies/female_casual1_lod_female_casualsuit01_normal.jpg",
+  "sha256": "bcbb552ec29b82d39c6b665db645b1ec704f5765c746f1ad3669eb08a1e844c8",
+  "size": 629311
+ },
+ "game/assets/bodies/female_casual1_lod_female_casualsuit01_normal.jpg.import": {
+  "remote": "/my-project/game/assets/bodies/female_casual1_lod_female_casualsuit01_normal.jpg.import",
+  "sha256": "062d3811895d06342cf102bde589aa26e7bce4e14004ab250b82cf1d46498add",
+  "size": 948
+ },
+ "game/assets/bodies/female_itr.glb": {
+  "remote": "/my-project/game/assets/bodies/female_itr.glb",
+  "sha256": "59ba9aaeec58841a242d9fd0423a93d183d254e2c102de1494bdd3f1175a1970",
+  "size": 22795604
+ },
+ "game/assets/bodies/female_itr.glb.import": {
+  "remote": "/my-project/game/assets/bodies/female_itr.glb.import",
+  "sha256": "1b14c528e612ed2069f81de395e74ba47e48f0447a6613d6818cc825a4b0dfc2",
+  "size": 925
+ },
+ "game/assets/bodies/female_itr_lod.glb": {
+  "remote": "/my-project/game/assets/bodies/female_itr_lod.glb",
+  "sha256": "60404dd4229c70a1ee283b5d9f258de3c64ad0bc2691bbde66fa52f1e55800a6",
+  "size": 5326304
+ },
+ "game/assets/bodies/female_itr_lod.glb.import": {
+  "remote": "/my-project/game/assets/bodies/female_itr_lod.glb.import",
+  "sha256": "0ae420cf06b4fe2adcac3af775722345763003dcaafe5471f400d4b1767cbb1c",
+  "size": 936
+ },
+ "game/assets/bodies/female_work.glb": {
+  "remote": "/my-project/game/assets/bodies/female_work.glb",
+  "sha256": "10ef959db616248e21e92fd42333431cb746205475390ac9bfad83adee16cebe",
+  "size": 21706008
+ },
+ "game/assets/bodies/female_work.glb.import": {
+  "remote": "/my-project/game/assets/bodies/female_work.glb.import",
+  "sha256": "65f578f3638110abcbe32f57d3e16775f8905e7114e8ade7e3d0d3c868edab21",
+  "size": 928
+ },
+ "game/assets/bodies/female_work_lod.glb": {
+  "remote": "/my-project/game/assets/bodies/female_work_lod.glb",
+  "sha256": "9ce4da3e86452631995de5fd0382bf8b49c9342dd7f8c0869647ba5a1001826f",
+  "size": 5020144
+ },
+ "game/assets/bodies/female_work_lod.glb.import": {
+  "remote": "/my-project/game/assets/bodies/female_work_lod.glb.import",
+  "sha256": "8b1d44e7433c0e919fa23a9f4688b26ac5107ea3d6fafeafbc88b61899503a7f",
+  "size": 940
+ },
+ "game/assets/bodies/male_casual1.glb": {
+  "remote": "/my-project/game/assets/bodies/male_casual1.glb",
+  "sha256": "2726c4a791593865d6ee0145fca5ef53c8030afa379047540260bfa86f1ed084",
+  "size": 7357224
+ },
+ "game/assets/bodies/male_casual1.glb.import": {
+  "remote": "/my-project/game/assets/bodies/male_casual1.glb.import",
+  "sha256": "820cd0b48cd6659bd830fc47179c73d078c66c0a143feab9436b5f52935feaa1",
+  "size": 931
+ },
+ "game/assets/bodies/male_casual1_casual_male_casualsuit03_diffuse.jpg": {
+  "remote": "/my-project/game/assets/bodies/male_casual1_casual_male_casualsuit03_diffuse.jpg",
+  "sha256": "674dc5b863231d86b9d2abf90e8f57754558217561bb3061e2ae1cd265c67c50",
+  "size": 694217
+ },
+ "game/assets/bodies/male_casual1_casual_male_casualsuit03_diffuse.jpg.import": {
+  "remote": "/my-project/game/assets/bodies/male_casual1_casual_male_casualsuit03_diffuse.jpg.import",
+  "sha256": "744b0828c33b6eff376b7a715d57849bd512ddcfd0d7f91614ea1081ab10ee45",
+  "size": 949
+ },
+ "game/assets/bodies/male_casual1_casual_shoes02_diffuse.jpg": {
+  "remote": "/my-project/game/assets/bodies/male_casual1_casual_shoes02_diffuse.jpg",
+  "sha256": "ed21fa8dc1fea0db098f1888dc42b8f90847577a771b09466ca22ab2ed67904a",
+  "size": 177786
+ },
+ "game/assets/bodies/male_casual1_casual_shoes02_diffuse.jpg.import": {
+  "remote": "/my-project/game/assets/bodies/male_casual1_casual_shoes02_diffuse.jpg.import",
+  "sha256": "05be555e09e60d7ecde554d66af109493f11fffc1aaa5de89295fc15bd8c8b1a",
+  "size": 919
+ },
+ "game/assets/bodies/male_casual1_lod.glb": {
+  "remote": "/my-project/game/assets/bodies/male_casual1_lod.glb",
+  "sha256": "705aa110d493ad2160a11187944c8dd357432eb7324a84be3f0c7823de4c5118",
+  "size": 3038668
+ },
+ "game/assets/bodies/male_casual1_lod.glb.import": {
+  "remote": "/my-project/game/assets/bodies/male_casual1_lod.glb.import",
+  "sha256": "67cda650fc785163edfc7c40bcbac840b16aae8af7dd94deaea172166b3adf5d",
+  "size": 943
+ },
+ "game/assets/bodies/male_casual1_lod_casual_male_casualsuit03_diffuse.jpg": {
+  "remote": "/my-project/game/assets/bodies/male_casual1_lod_casual_male_casualsuit03_diffuse.jpg",
+  "sha256": "674dc5b863231d86b9d2abf90e8f57754558217561bb3061e2ae1cd265c67c50",
+  "size": 694217
+ },
+ "game/assets/bodies/male_casual1_lod_casual_male_casualsuit03_diffuse.jpg.import": {
+  "remote": "/my-project/game/assets/bodies/male_casual1_lod_casual_male_casualsuit03_diffuse.jpg.import",
+  "sha256": "67da6646b8fee0b4fd189f4aba7c8d35982f07111a3933ccd9ca613ead0b46af",
+  "size": 961
+ },
+ "game/assets/bodies/male_casual1_lod_casual_shoes02_diffuse.jpg": {
+  "remote": "/my-project/game/assets/bodies/male_casual1_lod_casual_shoes02_diffuse.jpg",
+  "sha256": "ed21fa8dc1fea0db098f1888dc42b8f90847577a771b09466ca22ab2ed67904a",
+  "size": 177786
+ },
+ "game/assets/bodies/male_casual1_lod_casual_shoes02_diffuse.jpg.import": {
+  "remote": "/my-project/game/assets/bodies/male_casual1_lod_casual_shoes02_diffuse.jpg.import",
+  "sha256": "ca66f0969a20fccd6e308e2c77c8935919de7e9c04049ea5bdfb62a78fca8391",
+  "size": 931
+ },
+ "game/assets/bodies/male_casual1_lod_male_casualsuit03_normal.jpg": {
+  "remote": "/my-project/game/assets/bodies/male_casual1_lod_male_casualsuit03_normal.jpg",
+  "sha256": "70a0c4193f1945e9a93575523c924fb061e37ad3d99a3f54c9e2ca4387bd673b",
+  "size": 928663
+ },
+ "game/assets/bodies/male_casual1_lod_male_casualsuit03_normal.jpg.import": {
+  "remote": "/my-project/game/assets/bodies/male_casual1_lod_male_casualsuit03_normal.jpg.import",
+  "sha256": "8efddb89667fba65ca8d75e743cf6d86f37c0d64056be1d0601a528da387c080",
+  "size": 937
+ },
+ "game/assets/bodies/male_casual1_male_casualsuit03_normal.jpg": {
+  "remote": "/my-project/game/assets/bodies/male_casual1_male_casualsuit03_normal.jpg",
+  "sha256": "70a0c4193f1945e9a93575523c924fb061e37ad3d99a3f54c9e2ca4387bd673b",
+  "size": 928663
+ },
+ "game/assets/bodies/male_casual2.glb.import": {
+  "remote": "/my-project/game/assets/bodies/male_casual2.glb.import",
+  "sha256": "9060b8314a14c691cfd8256b17bf9a25ca5fb29db190c761bd662747752440f8",
+  "size": 931
+ },
+ "game/assets/bodies/male_casual2_casual_male_casualsuit06_diffuse.jpg": {
+  "remote": "/my-project/game/assets/bodies/male_casual2_casual_male_casualsuit06_diffuse.jpg",
+  "sha256": "ef61689ba21646fd5c983acd050a5eba4df8ad3aa3b840fca7532afce33849d6",
+  "size": 418722
+ },
+ "game/assets/bodies/male_casual2_casual_male_casualsuit06_diffuse.jpg.import": {
+  "remote": "/my-project/game/assets/bodies/male_casual2_casual_male_casualsuit06_diffuse.jpg.import",
+  "sha256": "3ef7f64c5f05aa047b59dea5b5ee2aaf0c32848c06265b299b052ce8b4cde74c",
+  "size": 949
  }
 }

@@ -19,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 
@@ -120,8 +121,50 @@ def remote_size(rel):
 SKIP = (".git", os.path.join("game", ".godot"))          # служебная папка git и кэш Godot (пересоздаётся) — не выгружаются
 
 
+_LOCK = threading.Lock()
+_MADE = set()                                             # папки, уже созданные в Облаке за этот запуск
+PAR = int(os.environ.get("PAR", "6"))                     # параллельных выгрузок (мелкие файлы упираются в число запросов, не в канал)
+
+
+def _mkdirs_once(rel_dir):
+    with _LOCK:                                           # папку создаёт один поток, остальные ждут её
+        if rel_dir in _MADE:
+            return
+        (ya_mkdirs if CLOUD == "yandex" else mkdirs)(rel_dir)
+        d = rel_dir
+        while True:
+            _MADE.add(d)
+            if not d:
+                break
+            d = os.path.dirname(d)
+
+
+def _push_one(f, rel, size, h):
+    err, out, rs, ok = "", "", -1, False
+    for wait in (0, 10, 30, 60, 120, 300):                # временные отказы сервиса (503 и т. п.) — повтор с паузой
+        if wait:
+            print("  повтор через %d с: %s %s" % (wait, rel, err.strip()[:120]), flush=True)
+            time.sleep(wait)
+        _mkdirs_once(os.path.dirname(rel))
+        if CLOUD == "yandex":                             # REST API: размер и sha256 сверяются по ответу Диска
+            ok, err = ya_put(f, rel)
+            rs, rh = ya_meta(rel)
+            ok = ok and rs == size and rh == h
+            out = "API"
+        else:
+            rc, out, err = curl("-T", f, "-o", "/dev/null", "-w", "%{http_code}", url(rel))
+            rs = remote_size(rel)
+            ok = rc == 0 and out in ("200", "201", "204") and rs == size
+        if ok:
+            break
+    print("%s %s  %.1f МБ  код %s  в Облаке %d байт" % ("OK " if ok else "ОШИБКА", rel, size / 1e6, out, rs), flush=True)
+    return ok, err
+
+
 def push(paths, ext_prefix=None):
-    """ext_prefix: файлы вне репозитория (полные модели из рабочей папки) кладутся в Облако под <ext_prefix>/<имя>."""
+    """ext_prefix: файлы вне репозитория (полные модели из рабочей папки) кладутся в Облако под <ext_prefix>/<имя>.
+    Файл, записанный в манифест с той же sha256, пропускается без запроса к Облаку (наличие в Облаке сверяет verify)."""
+    from concurrent.futures import ThreadPoolExecutor
     m = load()
     files = []
     for p in paths:
@@ -132,36 +175,31 @@ def push(paths, ext_prefix=None):
                 files += [os.path.join(d, f) for f in fs]
         else:
             files.append(p)
+    todo = []
     for f in sorted(files):
         rel = os.path.relpath(f, ROOT) if ext_prefix is None else ext_prefix + "/" + os.path.basename(f)
         size, h = os.path.getsize(f), sha256(f)
-        if m.get(rel, {}).get("sha256") == h and (ya_meta(rel)[0] if CLOUD == "yandex" else remote_size(rel)) == size:
-            print("уже в Облаке:", rel)
+        if m.get(rel, {}).get("sha256") == h:
             continue
-        for attempt, wait in enumerate((0, 10, 30, 60, 120, 300)):   # временные отказы сервиса (503 и т. п.) — повтор с паузой
-            if wait:
-                print("  повтор через %d с: %s" % (wait, err.strip()[:120]), flush=True)
-                time.sleep(wait)
-            if CLOUD == "yandex":                             # REST API: размер и sha256 сверяются по ответу Диска
-                ya_mkdirs(os.path.dirname(rel))
-                ok, err = ya_put(f, rel)
-                rs, rh = ya_meta(rel)
-                ok = ok and rs == size and rh == h
-                out = "API"
-            else:
-                mkdirs(os.path.dirname(rel))
-                rc, out, err = curl("-T", f, "-o", "/dev/null", "-w", "%{http_code}", url(rel))
-                rs = remote_size(rel)
-                ok = rc == 0 and out in ("200", "201", "204") and rs == size
+        todo.append((f, rel, size, h))
+    print("к выгрузке: %d файлов, %.2f ГБ (уже в манифесте: %d)" % (len(todo), sum(t[2] for t in todo) / 1e9, len(files) - len(todo)), flush=True)
+    failed = []
+
+    def job(t):
+        f, rel, size, h = t
+        ok, err = _push_one(f, rel, size, h)
+        with _LOCK:
             if ok:
-                break
-        print("%s %s  %.1f МБ  код %s  в Облаке %d байт" % ("OK " if ok else "ОШИБКА", rel, size / 1e6, out, rs), flush=True)
-        if not ok:
-            sys.exit("выгрузка не сверилась: %s" % err.strip()[:200])
-        m[rel] = {"size": size, "sha256": h, "remote": BASE + "/" + rel.replace(os.sep, "/")}
-        if ext_prefix is not None:
-            m[rel]["local"] = f
-        save(m)
+                m[rel] = {"size": size, "sha256": h, "remote": BASE + "/" + rel.replace(os.sep, "/")}
+                if ext_prefix is not None:
+                    m[rel]["local"] = f
+                save(m)
+            else:
+                failed.append((rel, err.strip()[:200]))
+    with ThreadPoolExecutor(max_workers=max(1, PAR)) as ex:
+        list(ex.map(job, todo))
+    if failed:
+        sys.exit("не выгружено %d файлов, первый: %s" % (len(failed), failed[0]))
 
 
 def pull(mask=""):
