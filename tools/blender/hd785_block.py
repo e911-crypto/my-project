@@ -249,13 +249,18 @@ def _nozzle_pt(sgn, i):
     return Vector((bank_x(i, sgn), 0.20, 0.0))        # на своде картера, в полосе между расточками рядов
 
 
+# пробки 6215-81-9510 на стенках (по 6): x −0,285 / −0,095 / 0,095 были под крышками маслоохладителей (рис. 70) — перенесены назад
+# на 0,35 / 0,415 / 0,545 (20.12.2026, чертёж установки qa/install_drawing.py), y 0,045 — ОЦЕНКА места
+PLUG_WALL_X = (-0.475, 0.285, 0.350, 0.415, 0.475, 0.545)
+
+
 def _small():
     """(tag, номер, точка на поверхности, ось наружу, вид, радиус): вид plug — резьбовая пробка с шестигранником,
     cup — чашечная заглушка, pin — штифт (наполовину в отверстии), flush — коническая пробка заподлицо."""
     X = Vector((1, 0, 0)); out = []
     for sgn in (1, -1):                               # поз. 15 + 16: пробки масляной магистрали на стенках (по 6) и торцах (по 3)
-        for j in range(6):
-            out.append(("plug", "6215-81-9510", Vector(((MAIN_X[j] + MAIN_X[j + 1]) / 2, 0.045, sgn * Z_WALL)), Vector((0, 0, sgn)), "plug", 0.0088))
+        for x in PLUG_WALL_X:
+            out.append(("plug", "6215-81-9510", Vector((x, 0.045, sgn * Z_WALL)), Vector((0, 0, sgn)), "plug", 0.0088))
     for sx in (-1, 1):
         for z in (-0.17, 0.0, 0.17):
             out.append(("plug", "6215-81-9510", Vector((sx * X_HALF, 0.30 if z == 0.0 else 0.03, z)), X * sx, "plug", 0.0088))
@@ -280,8 +285,9 @@ def _small():
         out.append(("plug", "07046-44016", Vector((-X_HALF, 0.215, s * 0.20)), -X, "flush", 0.010))
         out.append(("pin_dowel", "04020-01434", Vector((X_HALF, -0.06, s * 0.24)), X, "pin", 0.007))
         out.append(("pin_dowel", "6127-21-1160", Vector((-X_HALF, -0.06, s * 0.24)), -X, "pin", 0.006))
-        out.append(("plug", "07046-42516", Vector((s * 0.30, 0.12, Z_WALL)), Vector((0, 0, 1)), "flush", 0.008))     # поз. 18: правая стенка
-    out.append(("plug", "07046-42010", Vector((0.06, 0.12, Z_WALL)), Vector((0, 0, 1)), "flush", 0.007))              # поз. 17
+        out.append(("plug", "07046-42516", Vector((0.30 if s > 0 else -0.42, 0.12, Z_WALL)), Vector((0, 0, 1)), "flush", 0.008))   # поз. 18 (x −0,30 → −0,42:
+    out.append(("plug", "07046-42010", Vector((-0.455, 0.12, Z_WALL)), Vector((0, 0, 1)), "flush", 0.007))    # поз. 17 (x 0,06 → −0,455)  место под крышкой
+                                                                                                                # маслоохладителя, ОЦЕНКА)
     for k in range(3):                                # поз. 20 + 21: пробки с O-ring на правой стенке сзади (рис., вид Z)
         out.append(("plug", "6215-81-9520", Vector((0.43 + 0.05 * k, -0.04, Z_WALL)), Vector((0, 0, 1)), "plug", 0.0105))
     out.append(("plug", "6215-81-9540", Vector((0.475, 0.115, Z_WALL)), Vector((0, 0, 1)), "plug", 0.012))            # поз. 22 + 23
@@ -353,6 +359,8 @@ def _casting(coll, M):
     holes += HWP.block_holes()                                # гнездо трубы 32, окно и резьба фланца трубы 14, болты кронштейнов (рис. 103, 107)
     import hd785_thermostat as HTH
     holes += HTH.block_holes()                                # резьба болтов 10 корпуса термостатов и окна воды на заднем торце (рис. 101)
+    import hd785_oilcooler as HOC
+    holes += HOC.block_holes()                                # резьба болтов 7, 8, 9 крышек маслоохладителей, окна воды, сверления масла (рис. 70)
     holes += HOP.lug_tap_holes() + HOP.valve_tap_holes()      # и M10 под болты 21, 22 клапана 6219-51-2700 в низу блока
     holes += [(Vector((MAIN_X[3], 0.0, sz * 0.118)), Vector((0, 1, 0)), 0.004, 0.0105) for sz in (1, -1)]
     for sgn in (1, -1):
@@ -362,6 +370,11 @@ def _casting(coll, M):
         _solid_cyl(bm, p - a * 0.002, a, r, L + 0.002, 16)
     _boolean(blk, bm)
     _boolean(blk, HOP.env_bm("block"))               # выточка под крышку 8, карманы головок болтов 12, расточка прилива Ø66,5
+    import hd785_oilcooler as HOC                     # обработанные площадки под крышки маслоохладителей (рис. 18, 70): рёбра на них срезаны
+    bm = bmesh.new()
+    for x0, x1, y0, y1, s in HOC.block_pads():
+        HF._box(bm, x0, x1, y0, y1, *sorted((s * 0.2649, s * 0.330)))
+    _boolean(blk, bm)
     bm = bmesh.new()
     for p, a, r, L in HOP.block_channels():          # литой канал: выход насоса → вход клапана (ОЦЕНКА)
         _solid_cyl(bm, p, a, r, L, 24)

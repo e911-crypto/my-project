@@ -103,9 +103,9 @@ def env_f(Q):
     for su, sv in OC.STUDS:
         d = np.minimum(d, OC.HPI._cy(Q, 2, (su, sv, 0), 8.7, 103.0, 113.0)); d = np.minimum(d, OC.HPI._cy(Q, 2, (su, sv, 0), 5.0, 113.0, 115.5))
     if SIDE > 0:
-        d = np.minimum(d, SD.extrude(SD.poly2d(Q[:, :2], OC._hull_pad()), Q[:, 2], OC.W_PAD, OC.W_PAD + 10.0, 2.0))
-        for bu, bv in OC.PAD_B:
-            d = np.minimum(d, OC.HPI._cy(Q, 2, (bu, bv, 0), 8.7, OC.W_PAD + 10.0, OC.W_PAD + 17.0))
+        d = np.minimum(d, OC.plate10_f(Q))
+        for (bu, bv), (wh, pn, L, tag) in zip(OC.PAD_B, OC.PLATE10_BOLTS):
+            d = np.minimum(d, OC.HPI._cy(Q, 2, (bu, bv, 0), 8.7, wh, wh + 7.0))
     else:
         d = np.minimum(d, OC.HPI._cy(Q, 1, (OC.PLUG14[0], 0, OC.PLUG14[1]), 11.0, OC.H_HEAD, OC.H_HEAD + 11.0))
     return d
@@ -139,6 +139,11 @@ for name, P, tri, mv, rer in NB:
     L = L[inz]
     if name.startswith("cylinder_block"):
         L = L[L[:, 2] > 0.5]                          # плоскость стенки (w ≤ 0,5) — привалочная, это не пересечение
+        M_ = loc2mach(L) / 1000.0 if len(L) else L     # рёбра на обработанной площадке будут срезаны (OC.block_pads) — их не считаем
+        for x0, x1, y0, y1, s_ in OC.block_pads():
+            if s_ == SIDE and len(L):
+                keep = ~((M_[:, 0] > x0) & (M_[:, 0] < x1) & (M_[:, 1] > y0) & (M_[:, 1] < y1) & (np.abs(M_[:, 2]) < 0.330))
+                L, M_ = L[keep], M_[keep]
         if not len(L):
             continue
     d = env_f(L)
@@ -150,7 +155,7 @@ print("ближайшие:", [(round(r[0], 1), r[1]) for r in rows[:25]], flush=
 
 # ---------------- поле крышки на сетке для видов ----------------
 st = 2.0
-gu = np.arange(-40.0, 650.0, st); gv = np.arange(-40.0, 300.0, st); gw = np.arange(-2.0, 125.0, st)
+gu = np.arange(-40.0, 650.0, st); gv = np.arange(-40.0, 300.0, st); gw = np.arange(-2.0, 160.0, st)
 UU, VV, WW = np.meshgrid(gu, gv, gw, indexing="ij")
 FLD = env_f(np.stack([UU.ravel(), VV.ravel(), WW.ravel()], 1)).reshape(UU.shape)
 x_of = lambda u: OC.ORIGIN_X[SIDE] * 1000 - SIDE * u
@@ -313,7 +318,7 @@ for d, tag, pn, L, moved, exp in rows:
     col = "#666" if exp else ("#c00000" if d < 0 else ("#d97706" if d < 3 else "#1e7b34"))
     lines.append((f"{d:7.1f}  {tag[:26]:26s} {pn[:16]:16s} x{m[0]:5.0f} y{m[1]:4.0f} z{m[2]:5.0f}{note}", col))
     cnt += 1
-    if cnt >= 58:
+    if cnt >= 50:
         break
 yy = 0.995
 for ln in lines:

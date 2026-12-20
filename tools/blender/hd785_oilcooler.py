@@ -37,7 +37,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hd785_sdf as SD  # noqa: E402
 import hd785_fastener as FST  # noqa: E402
 import hd785_wheel as HW  # noqa: E402
-import hd785_block as HB  # noqa: E402
 import hd785_fuelpump_in as HPI  # noqa: E402
 
 FIG = "A3310-001001"
@@ -45,7 +44,8 @@ RHO_ST, RHO_CI, RHO_RB = 7850.0, 7200.0, 1200.0
 Z_FACE = 0.265                                    # [О1] плоская стенка картера |z| (hd785_block.Z_WALL)
 Y0 = -0.045                                       # [О2] низ корыта крышки: над кронштейнами перепускной трубы (верх −0,051)
 ORIGIN_X = {-1: -0.380, 1: 0.235}                 # [О3] торец головки: правая — у колена насоса, левая — за ТНВД L.H. (ОЦЕНКА)
-L_C, H_C, H_HEAD, U_HEAD = 590.0, 195.0, 260.0, 120.0   # [О4] крышка 0,59 × 0,195 м (рис. 70: ≈ 3 шага цилиндров), головка до v 260
+L_C, H_C, H_HEAD, U_HEAD = 590.0, 195.0, 210.0, 120.0   # [О4] крышка 0,59 × 0,195 м (рис. 70: ≈ 3 шага цилиндров); головка до v 210 = y 0,165:
+                                                  # выше y 0,168 стенка блока уходит наружу и стоят крышки толкателей 6215-21-6420 (чертёж 20.12)
 W_FL, W_OUT, W_PAD = 15.0, 98.0, 101.0            # [О5] фланец 1…15, наружная грань корыта 98, площадка головки 101 (= плоскость колена z −0,366)
 CAV = ((18.0, 572.0), (18.0, 165.0), (-1.0, 93.0))  # [О6] полость: стенка 6 мм с боков, 5 мм снаружи, сверху 30 мм (резьба болтов площадки
                                                   # v 171…180 не выходит в воду); открыта к блоку
@@ -57,7 +57,7 @@ PORTS = [(60.0, 97.5), (530.0, 97.5)]             # [О9] порты элеме�
 STUDS = [(u + s * 30.0, 135.5) for u, _ in PORTS for s in (-1, 1)]   # шпильки M10 элемента над портом (гайки 5): канал масла идёт от порта вниз
 N_PAIR, T_PAIR, P_PAIR = 11, 4.0, 7.0             # [О10] пары пластин: толщина 4, шаг 7 (зазор под воду 3), сталь 0,8
 W_PAIR0 = 16.0
-BOLT7 = ([(u, 205.0) for u in (140.0, 215.0, 290.0, 365.0, 440.0, 515.0, 580.0)] + [(u, -10.0) for u in (150.0, 380.0, 560.0)]   # [О13] 12 болтов;
+BOLT7 = ([(u, 200.0) for u in (140.0, 215.0, 290.0, 365.0, 440.0, 515.0, 580.0)] + [(u, -10.0) for u in (150.0, 380.0, 560.0)]   # [О13] 12 болтов;
          + [(-11.0, 25.0), (-11.0, 85.0)])       # низ — мимо кронштейнов перепускной трубы 11, 20 (u 240…332, 430…522 справа)
 BOLT8 = [(60.0, -10.0)]                           # длинный болт под головкой (ушко w 1…50; спереди — корпус водяного насоса x ≤ −0,396)
 BOLT9 = [(601.0, 40.0), (601.0, 155.0)]           # задняя опора (ушки w 1…60)
@@ -65,6 +65,10 @@ LUG_W = {7: 15.0, 8: 50.0, 9: 60.0}
 OIL_V = 9.0                                       # [О11] сверление масла через низ фланца в блок (u портов, v 9)
 WIN = [((62.5, 60.0), 22.0), ((540.0, 97.5), 22.0)]   # [О12] окна воды в стенке блока (u, v), R — внутри рамки прокладки
 PLUG14 = (90.0, 30.0)                             # пробка 14 на верху головки правой крышки (u, w)
+W_OVH, T_PADTHR = 72.0, 29.0                      # [О15] навес площадки колена от w 72 (крышка толкателей 6215-21-6420 у верха головки — до w 70,
+                                                  # чертёж 20.12), резьба болтов площадки 29 мм (болты 42 колена M10 × 40: 12 + 28)
+PAD_MARGIN = 3.0                                  # [О16] обработанная площадка блока под крышку: след фланца и ушек + 3 мм, на 0,1 мм ниже стенки
+                                                  # (рис. 18: на месте маслоохладителя рёбер перегородок нет)
 
 
 class Frame:
@@ -92,13 +96,31 @@ def _hull_pad():
     return SD.hull_circles([(PAD_C[0], PAD_C[1], PAD_R)] + [(a, b, 13.0) for a, b in PAD_B], 32)
 
 
+W10 = (W_PAD + 10.0, W_PAD + 85.0 - T_PADTHR)      # [О14] крышка 10: ушко 10 мм под болт 13 (M10 × 30 = 10 + 20 в резьбе) и тело 56 мм под
+                                                  # болты 12 (M10 × 85 = 56 + 29 в резьбе площадки) — толщина по длине болтов, ОЦЕНКА формы
+PLATE10_BOLTS = [(W10[0], "01010-81030", 0.030, "bolt13"), (W10[1], "01010-81085", 0.085, "bolt12"), (W10[1], "01010-81085", 0.085, "bolt12")]
+
+
+def plate10_f(Q):
+    """Крышка 10 6215-61-2171: заглушка площадки воды левой крышки, канавка кольца 11."""
+    w = Q[:, 2]
+    d = SD.extrude(SD.poly2d(Q[:, :2], _hull_pad()), w, W_PAD, W10[0], 2.0)
+    body = SD.hull_circles([(PAD_C[0], PAD_C[1], 30.0)] + [(a, b, 13.0) for a, b in PAD_B[1:]], 32)
+    d = SD.smin(d, SD.extrude(SD.poly2d(Q[:, :2], body), w, W_PAD + 5.0, W10[1], 3.0), 4.0)
+    groove = np.maximum(HPI._cy(Q, 2, (PAD_C[0], PAD_C[1], 0), 22.9, W_PAD - 1.0, W_PAD + 2.4), -HPI._cy(Q, 2, (PAD_C[0], PAD_C[1], 0), 20.1, W_PAD - 2.0, W_PAD + 3.0))
+    d = np.maximum(d, -groove)
+    for bu, bv in PAD_B:
+        d = np.maximum(d, -HPI._cy(Q, 2, (bu, bv, 0), 5.6, W_PAD - 1.0, W10[1] + 2.0))
+    return np.maximum(d, W_PAD - w)
+
+
 def cover_f(Q):
     """Крышка 6215-61-2113: фланец, корыто, головка, площадка воды, приливы масла, бобышки гаек, ушки болтов."""
     u, v, w = Q[:, 0], Q[:, 1], Q[:, 2]
     fl = SD.box(Q, (L_C / 2, H_C / 2, (1 + W_FL) / 2), (L_C / 2, H_C / 2, (W_FL - 1) / 2), 3.0)
     pan = SD.box(Q, (L_C / 2, H_C / 2, (1 + W_OUT) / 2), (L_C / 2 - 8, H_C / 2 - 8, (W_OUT - 1) / 2), 12.0)
     head = SD.box(Q, (U_HEAD / 2, H_HEAD / 2, (1 + W_OUT) / 2), (U_HEAD / 2, H_HEAD / 2, (W_OUT - 1) / 2), 10.0)
-    pad = SD.extrude(SD.poly2d(Q[:, :2], _hull_pad()), w, 1.0, W_PAD, 2.0)          # колонна площадки на всю глубину (резьба болтов 12 — 75 мм)
+    pad = SD.extrude(SD.poly2d(Q[:, :2], _hull_pad()), w, W_OVH, W_PAD, 2.0)        # площадка — навес снаружи над крышками толкателей (до w 56)
     d = SD.smin(SD.smin(fl, pan, 6.0), head, 10.0)
     d = SD.smin(d, pad, 8.0)
     # рёбра жёсткости на наружной грани (рис. 70: рамка с продольным и поперечным ребром)
@@ -119,7 +141,7 @@ def cover_f(Q):
     cav = SD.box(Q, ((CAV[0][0] + CAV[0][1]) / 2, (CAV[1][0] + CAV[1][1]) / 2, (CAV[2][0] + CAV[2][1]) / 2),
                  ((CAV[0][1] - CAV[0][0]) / 2, (CAV[1][1] - CAV[1][0]) / 2, (CAV[2][1] - CAV[2][0]) / 2), 6.0)
     inlet = SD.box(Q, (PAD_C[0], 178.0, 55.0), (19.0, 28.0, 25.0), 6.0)              # камера подвода: от порта вниз в полость (v 150…206)
-    port = HPI._cy(Q, 2, (PAD_C[0], PAD_C[1], 0), PORT_R, 50.0, W_PAD + 2.0)
+    port = HPI._cy(Q, 2, (PAD_C[0], PAD_C[1], 0), PORT_R, W_OVH + 4.0, W_PAD + 2.0)
     cuts = [cav, inlet, port]
     for pu, pv in PORTS:                                                            # порт элемента → прилив → вниз → сквозь фланец в блок
         cuts += [HPI._cy(Q, 2, (pu, pv, 0), 12.5, 90.0, 106.0), HPI._cy(Q, 1, (pu, 0, 103.0), 6.0, OIL_V, pv),   # канал R 6 на w 103: стенка 4 мм до полости
@@ -129,10 +151,12 @@ def cover_f(Q):
     for k, pts in ((7, BOLT7), (8, BOLT8), (9, BOLT9)):
         for bu, bv in pts:
             cuts.append(HPI._cy(Q, 2, (bu, bv, 0), 5.6, -1.0, LUG_W[k] + 2.0))
-    for bu, bv in PAD_B:                                                            # резьба M10 болтов площадки (глубина 76 — болты 12 M10 × 85)
-        cuts.append(HPI._cy(Q, 2, (bu, bv, 0), 4.25, W_PAD - 76.0, W_PAD + 2.0))
+    for bu, bv in PAD_B:                                                            # резьба M10 болтов площадки, глубина 36 (дно навеса w 62)
+        cuts.append(HPI._cy(Q, 2, (bu, bv, 0), 4.25, W_PAD - T_PADTHR, W_PAD + 2.0))
     cuts.append(HPI._cy(Q, 1, (PLUG14[0], 0, PLUG14[1]), 6.0, H_HEAD - 14.0, H_HEAD + 2.0))
     d = np.maximum(d, -np.min(cuts, 0))
+    near_pad = SD.poly2d(Q[:, :2], _hull_pad()) < 15.0
+    d = np.where(near_pad, np.maximum(d, w - W_PAD), d)                            # площадка ровно по плоскости фланца колена (галтели не выпирают)
     return np.maximum(d, 1.0 - w)                                                   # ровная привалочная плоскость w = 1
 
 
@@ -202,7 +226,7 @@ def gasket_outline(step=1.0):
     Q = np.stack([UU.ravel(), VV.ravel(), np.full(UU.size, 1.5)], 1)
     fl = SD.box(Q, (L_C / 2, H_C / 2, 8.0), (L_C / 2, H_C / 2, 7.0), 3.0)
     head = SD.box(Q, (U_HEAD / 2, H_HEAD / 2, 49.5), (U_HEAD / 2, H_HEAD / 2, 48.5), 10.0)
-    d = SD.smin(SD.smin(fl, head, 10.0), SD.extrude(SD.poly2d(Q[:, :2], _hull_pad()), Q[:, 2], 1.0, W_PAD, 2.0), 8.0)
+    d = SD.smin(fl, head, 10.0)
     for k, pts in ((7, BOLT7), (8, BOLT8), (9, BOLT9)):
         for bu, bv in pts:
             d = SD.smin(d, HPI._cy(Q, 2, (bu, bv, 0), 12.0, 1.0, LUG_W[k], 1.5), 5.0)
@@ -242,19 +266,10 @@ def build(coll, M):
                 bm = bmesh.new(); FST.bolt(bm, F.p(bu, bv, LUG_W[k]), F.W, 0.010, L); ob("bolt%d" % k, pn, bm, "zinc")
         if s > 0:
             # ---- крышка 10 с кольцом 11 и болтами 12 × 2, 13 на площадке воды левой крышки
-            def plate_f(Q):
-                w = Q[:, 2]
-                d = SD.extrude(SD.poly2d(Q[:, :2], _hull_pad()), w, W_PAD, W_PAD + 10.0, 2.0)
-                groove = np.maximum(HPI._cy(Q, 2, (PAD_C[0], PAD_C[1], 0), 22.9, W_PAD - 1.0, W_PAD + 2.4), -HPI._cy(Q, 2, (PAD_C[0], PAD_C[1], 0), 20.1, W_PAD - 2.0, W_PAD + 3.0))
-                d = np.maximum(d, -groove)                                  # канавка кольца 11
-                for bu, bv in PAD_B:
-                    d = np.maximum(d, -HPI._cy(Q, 2, (bu, bv, 0), 5.6, W_PAD - 1.0, W_PAD + 12.0))
-                return d
-            ob("cover10", "6215-61-2171", F.mesh((PAD_C[0] - 72, PAD_C[1] - 72, W_PAD - 1.0), (PAD_C[0] + 72, PAD_C[1] + 72, W_PAD + 11.0), 0.6, plate_f), "steel", RHO_ST)
+            ob("cover10", "6215-61-2171", F.mesh((PAD_C[0] - 72, PAD_C[1] - 72, W_PAD - 1.0), (PAD_C[0] + 72, PAD_C[1] + 72, W10[1] + 1.0), 0.8, plate10_f), "steel", RHO_ST)
             bm = bmesh.new(); HPI._torus(bm, F.p(PAD_C[0], PAD_C[1], W_PAD + 1.2), F.W, 21.5, 1.2, 48, 10); ob("oring11", "07000-73040", bm, "rubber", RHO_RB)
-            for j, (bu, bv) in enumerate(PAD_B):
-                pn, L = ("01010-81030", 0.030) if j == 0 else ("01010-81085", 0.085)
-                bm = bmesh.new(); FST.bolt(bm, F.p(bu, bv, W_PAD + 10.0), F.W, 0.010, L); ob("bolt13" if j == 0 else "bolt12", pn, bm, "zinc")
+            for (bu, bv), (wh, pn, L, tag) in zip(PAD_B, PLATE10_BOLTS):
+                bm = bmesh.new(); FST.bolt(bm, F.p(bu, bv, wh), F.W, 0.010, L); ob(tag, pn, bm, "zinc")
         else:
             # ---- пробка 14 с кольцом 15 на верху головки правой крышки (выпуск воздуха из камеры подвода)
             bm = bmesh.new(); HPI._torus(bm, F.p(PLUG14[0], H_HEAD + 1.0, PLUG14[1]), F.V, 8.2, 1.0, 36, 8); ob("oring15", "07002-21423", bm, "rubber", RHO_RB)
@@ -272,6 +287,18 @@ def block_holes():
             out += [(F.machine(bu, bv), inw, 0.00425, 0.020) for bu, bv in pts]
         out += [(F.machine(cu, cv), inw, r / 1000.0, 0.012) for (cu, cv), r in WIN]
         out += [(F.machine(pu, OIL_V), inw, 0.006, 0.015) for pu, _ in PORTS]
+    return out
+
+
+def block_pads():
+    """Обработанные площадки блока под крышки: (x0, x1, y0, y1, сторона) в машинных координатах (м) — прямоугольник следа
+    прокладки-рамки с ушками + PAD_MARGIN. В блоке срезается всё, что выше плоскости |z| 0,2649 (рёбра перегородок)."""
+    out = []
+    for s in (-1, 1):
+        F = Frame(s)
+        P = np.array([[*F.machine(a, b)] for a, b in gasket_outline(2.0)])
+        out.append((P[:, 0].min() - PAD_MARGIN / 1000, P[:, 0].max() + PAD_MARGIN / 1000, P[:, 1].min() - PAD_MARGIN / 1000,
+                    min(P[:, 1].max() + PAD_MARGIN / 1000, 0.168), s))
     return out
 
 
