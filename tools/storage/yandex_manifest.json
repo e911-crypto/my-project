@@ -1,0 +1,42 @@
+{
+ ".claude/hooks/render_checklist.sh": {
+  "remote": "/my-project/.claude/hooks/render_checklist.sh",
+  "sha256": "9c1a3eb361097f645b3b5780b04a80d93429decafcdd93ca4bd54e48b2f691c2",
+  "size": 1198
+ },
+ ".claude/settings.json": {
+  "remote": "/my-project/.claude/settings.json",
+  "sha256": "63598e2455127538ec41b15aa52c0d3c453423b7ff1cf4bed1a8eab19f0fb7c6",
+  "size": 312
+ },
+ ".gitattributes": {
+  "remote": "/my-project/.gitattributes",
+  "sha256": "07a76784e895aeb6a6ae04ddcb4b422ba4c412ce67d49f2412d377b053d9e4c5",
+  "size": 192
+ },
+ ".gitignore": {
+  "remote": "/my-project/.gitignore",
+  "sha256": "8e463cf090a17dc17a12a09e0a6362a9ab0554b5b9f522449d8ea1c01e14bb9c",
+  "size": 1105
+ },
+ "CLAUDE.md": {
+  "remote": "/my-project/CLAUDE.md",
+  "sha256": "4a92aa95864f9cc7c253986d536e4db73fa569295a88d7973448e208d69daecd",
+  "size": 172746
+ },
+ "README.md": {
+  "remote": "/my-project/README.md",
+  "sha256": "8a2a7375700a4614c9aa6b16dab871854f1b7d075a287437d4a7943ca808fef9",
+  "size": 4285
+ },
+ "art/niyara/README_head.md": {
+  "remote": "/my-project/art/niyara/README_head.md",
+  "sha256": "3bd8a9c45f269a5d77bc88d6bf2e4a907c2d9f1d215995105995fe97a8ad8ab4",
+  "size": 1688
+ },
+ "assets_src/hd785_scene/part_20_front_brakes_L.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_20_front_brakes_L.blend",
+  "sha256": "c70856128a1063b48588becf7c7e074db481d0d53fec04ec8d9d852193c64495",
+  "size": 1439677
+ }
+}

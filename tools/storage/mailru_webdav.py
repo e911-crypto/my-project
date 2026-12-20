@@ -1,0 +1,207 @@
+"""Хранилище проекта в облаках по WebDAV: Облако Mail.ru (CLOUD=mailru, по умолчанию) и Яндекс Диск (CLOUD=yandex)
+вместо хранения больших файлов в GitHub / Git LFS (указание заказчика 20.12.2026).
+
+Доступ: пароли приложений (Mail.ru — «Полный доступ к Облаку, WebDAV»; Яндекс — «Файлы») сохранены в настройках облачной
+среды (Network secrets → webdav.cloud.mail.ru / webdav.yandex.ru, логин и пароль). Прокси подставляет его в запросы; здесь — заглушка dummy:dummy.
+Пароль в коде, в переменных окружения и в чате не хранить.
+
+  python3 tools/storage/mailru_webdav.py check                      — доступ к Облаку (PROPFIND корня)
+  python3 tools/storage/mailru_webdav.py push <файлы или папки>     — выгрузить, сверить размер, записать в манифест
+  python3 tools/storage/mailru_webdav.py pull [маска]               — скачать по манифесту, сверить sha256
+  python3 tools/storage/mailru_webdav.py verify                     — сверить размеры в Облаке с манифестом
+  python3 tools/storage/mailru_webdav.py push-ext <папка> <файлы>   — файлы вне репозитория (полные модели) в <папка>/
+
+Манифест: tools/storage/mailru_manifest.json — путь в репозитории → {size, sha256, remote}. Он хранится в git;
+сами файлы после успешной выгрузки и сверки убираются из git (git rm --cached + .gitignore) — отдельным шагом.
+"""
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import urllib.parse
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+HOSTS = {"mailru": "https://webdav.cloud.mail.ru",      # Облако Mail.ru — основное хранилище
+         "yandex": "https://webdav.yandex.ru"}           # Яндекс Диск — вторая копия / запасное место (20.12.2026)
+CLOUD = os.environ.get("CLOUD", "mailru")
+HOST = HOSTS[CLOUD]
+BASE = "/my-project"                               # папка проекта в облаке
+MANIFEST = os.path.join(ROOT, "tools", "storage", "%s_manifest.json" % CLOUD)
+AUTH = ["-u", "dummy:dummy"]                       # прокси заменяет на сохранённый пароль приложения
+
+
+YA_API = "https://cloud-api.yandex.net/v1/disk"
+YA_AUTH = ["-H", "Authorization: OAuth dummy"]          # прокси подставляет сохранённый OAuth-токен для cloud-api.yandex.net
+
+
+def ya_get(sub, path, params=""):
+    q = "path=" + urllib.parse.quote("disk:" + BASE + "/" + path.replace(os.sep, "/")) + params
+    r = subprocess.run(["curl", "-sS", "--max-time", "120"] + YA_AUTH + ["-w", "\n%{http_code}", "%s/resources%s?%s" % (YA_API, sub, q)],
+                       capture_output=True, text=True)
+    body, _, code = r.stdout.rpartition("\n")
+    try:
+        return int(code), json.loads(body) if body.strip() else {}
+    except ValueError:
+        return int(code or 0), {"raw": body[:300]}
+
+
+def ya_mkdirs(rel_dir):
+    parts = [p for p in rel_dir.replace(os.sep, "/").split("/") if p]
+    for i in range(0, len(parts) + 1):
+        sub = "/".join(parts[:i])
+        q = "path=" + urllib.parse.quote("disk:" + BASE + ("/" + sub if sub else ""))
+        subprocess.run(["curl", "-sS", "-o", "/dev/null", "--max-time", "60", "-X", "PUT"] + YA_AUTH + ["%s/resources?%s" % (YA_API, q)])
+
+
+def ya_put(f, rel):
+    code, j = ya_get("/upload", rel, "&overwrite=true")
+    if code != 200 or "href" not in j:
+        return False, "ссылка на загрузку: %s %s" % (code, j)
+    r = subprocess.run(["curl", "-sS", "--retry", "3", "--max-time", "3600", "-T", f, "-o", "/dev/null", "-w", "%{http_code}", j["href"]],
+                       capture_output=True, text=True)
+    return r.stdout in ("201", "202"), "загрузка: %s %s" % (r.stdout, r.stderr.strip()[:200])
+
+
+def ya_meta(rel):
+    code, j = ya_get("", rel, "&fields=size,sha256")
+    return (j.get("size", -1), j.get("sha256")) if code == 200 else (-1, None)
+
+
+def curl(*args, out=None):
+    cmd = ["curl", "-sS", "--retry", "3", "--max-time", "3600"] + AUTH + list(args)
+    if out:
+        cmd += ["-o", out]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    return r.returncode, r.stdout, r.stderr
+
+
+def url(rel):
+    return HOST + urllib.parse.quote(BASE + "/" + rel.replace(os.sep, "/"))
+
+
+def status(method, rel, extra=()):
+    rc, out, err = curl("-X", method, "-o", "/dev/null", "-w", "%{http_code}", *extra, url(rel))
+    return int(out or 0) if rc == 0 else -1
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def load():
+    return json.load(open(MANIFEST)) if os.path.exists(MANIFEST) else {}
+
+
+def save(m):
+    json.dump(m, open(MANIFEST, "w"), ensure_ascii=False, indent=1, sort_keys=True)
+
+
+def mkdirs(rel_dir):
+    parts = [p for p in rel_dir.replace(os.sep, "/").split("/") if p]
+    status("MKCOL", "")
+    for i in range(1, len(parts) + 1):
+        status("MKCOL", "/".join(parts[:i]))
+
+
+def remote_size(rel):
+    rc, out, err = curl("-I", url(rel))
+    for line in out.splitlines():
+        if line.lower().startswith("content-length:"):
+            return int(line.split(":")[1])
+    return -1
+
+
+SKIP = (".git", os.path.join("game", ".godot"))          # служебная папка git и кэш Godot (пересоздаётся) — не выгружаются
+
+
+def push(paths, ext_prefix=None):
+    """ext_prefix: файлы вне репозитория (полные модели из рабочей папки) кладутся в Облако под <ext_prefix>/<имя>."""
+    m = load()
+    files = []
+    for p in paths:
+        p = os.path.abspath(p)
+        if os.path.isdir(p):
+            for d, dirs, fs in os.walk(p):
+                dirs[:] = [x for x in dirs if os.path.relpath(os.path.join(d, x), ROOT) not in SKIP]
+                files += [os.path.join(d, f) for f in fs]
+        else:
+            files.append(p)
+    for f in sorted(files):
+        rel = os.path.relpath(f, ROOT) if ext_prefix is None else ext_prefix + "/" + os.path.basename(f)
+        size, h = os.path.getsize(f), sha256(f)
+        if m.get(rel, {}).get("sha256") == h and (ya_meta(rel)[0] if CLOUD == "yandex" else remote_size(rel)) == size:
+            print("уже в Облаке:", rel)
+            continue
+        if CLOUD == "yandex":                                 # REST API: размер и sha256 сверяются по ответу Диска
+            ya_mkdirs(os.path.dirname(rel))
+            ok, err = ya_put(f, rel)
+            rs, rh = ya_meta(rel)
+            ok = ok and rs == size and rh == h
+            out = "API"
+        else:
+            mkdirs(os.path.dirname(rel))
+            rc, out, err = curl("-T", f, "-o", "/dev/null", "-w", "%{http_code}", url(rel))
+            rs = remote_size(rel)
+            ok = rc == 0 and out in ("200", "201", "204") and rs == size
+        print("%s %s  %.1f МБ  код %s  в Облаке %d байт" % ("OK " if ok else "ОШИБКА", rel, size / 1e6, out, rs), flush=True)
+        if not ok:
+            sys.exit("выгрузка не сверилась: %s" % err.strip()[:200])
+        m[rel] = {"size": size, "sha256": h, "remote": BASE + "/" + rel.replace(os.sep, "/")}
+        if ext_prefix is not None:
+            m[rel]["local"] = f
+        save(m)
+
+
+def pull(mask=""):
+    m = load()
+    for rel, e in sorted(m.items()):
+        if mask and mask not in rel:
+            continue
+        dst = e.get("local") or os.path.join(ROOT, rel)
+        if os.path.exists(dst) and sha256(dst) == e["sha256"]:
+            continue
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        if CLOUD == "yandex":
+            code, j = ya_get("/download", rel)
+            r = subprocess.run(["curl", "-sS", "-L", "--retry", "3", "--max-time", "3600", "-o", dst + ".part", j.get("href", "")],
+                               capture_output=True, text=True)
+            rc = r.returncode if code == 200 else 1
+        else:
+            rc, out, err = curl(url(rel), out=dst + ".part")
+        if rc != 0 or sha256(dst + ".part") != e["sha256"]:
+            sys.exit("скачивание не сверилось: %s" % rel)
+        os.replace(dst + ".part", dst)
+        print("OK", rel)
+
+
+def verify():
+    bad = 0
+    for rel, e in sorted(load().items()):
+        rs = ya_meta(rel)[0] if CLOUD == "yandex" else remote_size(rel)
+        if rs != e["size"]:
+            bad += 1
+            print("НЕ СОВПАДАЕТ", rel, rs, e["size"])
+    print("файлов в манифесте %d, расхождений %d" % (len(load()), bad))
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "check"
+    if cmd == "check" and CLOUD == "yandex":
+        code, j = subprocess.run(["curl", "-sS", "-w", "\n%{http_code}"] + YA_AUTH + [YA_API], capture_output=True, text=True).stdout.rpartition("\n")[2], None
+        print("Яндекс Диск API:", code, "(200 — доступ есть; 401 — токен не подставлен или неверен)")
+    elif cmd == "check":
+        code = status("PROPFIND", "", ("-H", "Depth: 0"))
+        print("PROPFIND корня:", code, "(207 — доступ есть; 401/403 — пароль не подставлен или неверен)")
+    elif cmd == "push":
+        push(sys.argv[2:])
+    elif cmd == "push-ext":                                   # push-ext <папка в Облаке> <файлы>
+        push(sys.argv[3:], ext_prefix=sys.argv[2])
+    elif cmd == "pull":
+        pull(sys.argv[2] if len(sys.argv) > 2 else "")
+    elif cmd == "verify":
+        verify()
