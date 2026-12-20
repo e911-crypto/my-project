@@ -116,6 +116,10 @@ if os.environ.get("STD_FIT"):
     _k = max(_e.y, _e.z * 1.3) / 10.3
     for _q in ("std_q_front", "std_q_rear"):
         _p, _t = Vector(V[_q][0]), Vector(V[_q][1]); _t2 = Vector((_t.x, _c.y, _c.z * 0.85)); V[_q] = (tuple(_t2 + (_p - _t) * _k), tuple(_t2))
+# свои ракурсы (крупные планы по просьбе заказчика): CAMS="имя=px,py,pz,tx,ty,tz[,фокус];…" — камера и точка взгляда в осях сцены
+for _cs in filter(None, os.environ.get("CAMS", "").split(";")):
+    _n, _v = _cs.split("="); _f = [float(q) for q in _v.split(",")]
+    V[_n] = ((_f[0], _f[1], _f[2]), (_f[3], _f[4], _f[5])); LENS = getattr(sys.modules[__name__], "LENS", {}); LENS[_n] = _f[6] if len(_f) > 6 else 52
 views=os.environ.get("VIEWS","front_left").split(',')
 if views==["std"]: views=list(STD)
 for k in views:
@@ -123,7 +127,7 @@ for k in views:
     cam.rotation_euler=d.to_track_quat('-Z','Y').to_euler()
     if abs(d.z)>0.99: cam.rotation_euler=(0.0,0.0,-math.pi/2) if d.z<0 else (math.pi,0.0,-math.pi/2)   # сверху / снизу: длина машины — по горизонтали кадра, перед справа
     if len(V[k])>2: cam.data.type='ORTHO'; cam.data.ortho_scale=V[k][2]
-    else: cam.data.type='PERSP'
+    else: cam.data.type='PERSP'; cam.data.lens=globals().get('LENS', {}).get(k, 52)
     g.hide_render=(k=="std_bottom")                                                           # снизу грунт не показывается
     back=Vector((-d.x,-d.y,0)).normalized(); side=Vector((-back.y,back.x,0))                       # солнце со стороны камеры, сбоку и сверху: кадр не против света
     if abs(d.z)>0.99: back=Vector((0.0,-0.5,-d.z)).normalized(); side=Vector((0.6,0,0))        # сверху / снизу: свет со стороны камеры, чуть сбоку

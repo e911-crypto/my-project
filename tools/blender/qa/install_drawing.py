@@ -55,6 +55,8 @@ PLUG_MAP = {-0.285: 0.350, -0.095: 0.415, 0.095: 0.545}                    # п�
 P07046 = {(-0.300, 0.12): (-0.420, 0.12), (0.060, 0.12): (-0.455, 0.12)}   # пробки 07046 левой стенки
 RAIL_GRP = {-1: "@A4010-001008", 1: "@A4010-001007"}
 REROUTE = ("@A4050-002001", "@A4050-002004")                               # трубки высокого давления и подвода: пересобираются за рейкой
+BUILT = os.environ.get("BUILT") == "1"     # лист по готовой сборке: узел уже в ней (его детали пропускаем), переносы сделаны, трубки — обычные соседи
+SELF = ("ocR_", "ocL_")
 
 
 def move_of(o, cen_m):
@@ -80,6 +82,8 @@ NB = []                                     # (имя, вершины Blender (N
 for o in bpy.data.objects:
     if o.type != "MESH" or not o.data.vertices:
         continue
+    if BUILT and o.name.startswith(SELF):
+        continue
     bb = np.array([list(o.matrix_world @ __import__("mathutils").Vector(c)) for c in o.bound_box])
     L = to_local(bb)
     if (L.max(0) < ZONE[:, 0]).any() or (L.min(0) > ZONE[:, 1]).any():
@@ -90,8 +94,8 @@ for o in bpy.data.objects:
     me.calc_loop_triangles(); nt = len(me.loop_triangles)
     tri = np.empty(nt * 3, dtype=np.int64); me.loop_triangles.foreach_get("vertices", tri); tri = tri.reshape(-1, 3)
     cen = mach(P.mean(0, keepdims=True))[0]
-    mv = move_of(o, cen)
-    NB.append((o.name, P, tri, mv, any(r in o.name for r in REROUTE)))
+    mv = None if BUILT else move_of(o, cen)
+    NB.append((o.name, P, tri, mv, (not BUILT) and any(r in o.name for r in REROUTE)))
 print("соседей в окрестности:", len(NB), flush=True)
 
 # ---------------- поле узла: крышка + крепёж и крышка 10 (мм) ----------------
