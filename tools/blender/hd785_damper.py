@@ -42,16 +42,36 @@ def _pc(r, k, n, ph=0.0):
     return r * math.cos(a), r * math.sin(a)
 
 
+# ручьи ремней вентилятора 6215-61-3690 (5 шт., профиль A — ОЦЕНКА по ширине барабана): шаг 15, угол 38°, ширина по верху 13,2, глубина 12;
+# расчётный Ø шкива 182 (Shop Manual 12V140E-3: Crankshaft pulley 182). 20.12.2026 было 8 мелких канавок 7 мм — не под клиновые ремни.
+BELT_X = (-0.886, -0.901, -0.916, -0.931, -0.946)
+V_TOP, V_BOT, V_DEPTH = 0.0066, 0.0025, 0.012
+
+
+def v_grooves(R_top, xs, t_of_x):
+    """Точки профиля (r, t) ручьёв по оси: на каждой x — V-ручей глубиной V_DEPTH (по возрастанию t)."""
+    out = []
+    for x in sorted(xs, key=t_of_x):
+        tc = t_of_x(x)
+        out += [(R_top, tc - V_TOP), (R_top - V_DEPTH, tc - V_BOT), (R_top - V_DEPTH, tc + V_BOT), (R_top, tc + V_TOP)]
+    return out
+
+
 def build_damper(coll, M):
+    new = lambda tag, bm, mat="steel": HF._obj(coll, M, tag, bm, mat, RHO, True)
+    ob = lambda tag, pn, o, m=None: HW._mark(o, tag, pn, HB._vol(o) * RHO if m is None else m)
+    build_pulley(coll, M)
+    _build_damper(coll, M, new, ob)
+
+
+def build_pulley(coll, M):
     new = lambda tag, bm, mat="steel": HF._obj(coll, M, tag, bm, mat, RHO, True)
     ob = lambda tag, pn, o, m=None: HW._mark(o, tag, pn, HB._vol(o) * RHO if m is None else m)
     # ---- шкив 6215-31-1530
     HW._fig(FIG_P)
     L = XN - X_FRONT
     prof = [(HF.TINY, 0), (R_HUB, 0), (R_HUB, XN - X_DR), (R_DRUM, XN - X_DR), (R_DRUM, XN - X_DR + 0.024)]
-    t = XN - X_DR + 0.024
-    for k in range(8):
-        prof += [(R_DRUM, t + 0.002), (R_DRUM - 0.007, t + 0.0035), (R_DRUM - 0.007, t + 0.0065), (R_DRUM, t + 0.008)]; t += 0.010
+    prof += v_grooves(R_DRUM, BELT_X, lambda x: XN - x)
     prof += [(R_DRUM, L), (R_CUP, L), (R_CUP, XN - X_FLOOR), (HF.TINY, XN - X_FLOOR)]
     bm = bmesh.new(); HF._rev(bm, (XN, 0, 0), -X, prof, 64)
     pul = new("crank_pulley", bm)
@@ -69,6 +89,9 @@ def build_damper(coll, M):
     p, r, d = nose_dowel()
     bm = bmesh.new(); HF._cyl(bm, p - X * 0.012, X, 0.0050, 0.024, 12)
     ob("crank_pulley_dowel", "04020-01024", new("crank_pulley_dowel", bm))
+
+
+def _build_damper(coll, M, new, ob):
     # ---- демпфер 6215-31-8200
     HW._fig(FIG_D)
     x0 = X_DR                                   # привалочная плоскость фланца демпфера к шкиву

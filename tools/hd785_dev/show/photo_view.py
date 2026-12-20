@@ -80,6 +80,13 @@ for o in bpy.data.objects:
     # трубки ТНВД ↔ топливные блоки A4110 (20.12.2026): рукав шланга 29 — чёрная резина (общее правило «hose»), его ухо, ниппель, муфты
     # и гайка, шайбы-уплотнения 07005-01412, соединитель 2 и проставка 24 — оцинкованная сталь, как болты-штуцеры
     if t in ("fb_hose29_ferrule","fb_hose29_nut","fb_hose29_nipple","fb_hose29_eye","fb_seal_washer","fb_joint2","fb_spacer24"): m=mat(ZN,0.45,0.6)
+    # привод вентилятора A5060 / A5030 (20.12.2026): вентилятор 600-645-7450 по фото docs/reference/fan_600-645-7450/ — перо белый
+    # полиамид со стекловолокном (IMG_2596, IMG_2593), спайдер и заклёпки — чёрная эмаль, рамка вставки и накладка — серая сталь;
+    # ремни — чёрная резина (общее правило), шкивы и корпус — краска двигателя
+    if t=="fan_blade": m=mat((0.80,0.78,0.71),0.5)
+    if t in ("fan_spider","fan_rivet"): m=mat(BLK,0.4,0.5)
+    if t in ("fan_insert","fan_strap"): m=mat(STL,0.35,0.9)
+    if t.startswith(("fan_bearing3","fan_tp_bearing4","fan_tp_needle16","fan_tp_race17")): m=mat(STL,0.25,0.9)
     if t.endswith("_label") and o.data.materials and o.data.materials[0]: m=o.data.materials[0]
     o.data.materials.clear(); o.data.materials.append(m); cnt[cn]=cnt.get(cn,0)+1
     P+= Pq

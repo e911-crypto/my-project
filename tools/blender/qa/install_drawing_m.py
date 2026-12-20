@@ -120,65 +120,126 @@ print("ближайшие:", [(round(r[0], 1), r[1], r[4]) for r in rows[:30]], 
 for r in rows[:14]:
     print("  %7.1f %-28s x%6.0f y%5.0f z%6.0f%s" % (r[0], r[1][:28], r[3][0], r[3][1], r[3][2], " [стык]" if r[5] else ""), flush=True)
 
-st = 5.0
+# ============================ лист в стиле чертежа (20.12.2026, указание заказчика: «как в AutoCAD, профессионально, чёрно-белый,
+# с цветовыми выделениями для понимания»): видимые контуры соседей — тонкие чёрные линии (z-буфер по точкам), узел — толстая синяя
+# линия с лёгкой заливкой, разрез — штриховка, точки сближения — выноски с номерами (красные — пересечение, оранжевые — < 3 мм),
+# рамка и основная надпись по ЕСКД (ГОСТ 2.104), таблица зазоров.
+from skimage.measure import find_contours  # noqa: E402
+import datetime  # noqa: E402
+st = max(3.0, float(max(ZONE[:, 1] - ZONE[:, 0])) / 300.0)
 gx = np.arange(ZONE[0, 0], ZONE[0, 1], st); gy = np.arange(ZONE[1, 0], ZONE[1, 1], st); gz = np.arange(ZONE[2, 0], ZONE[2, 1], st)
 GX, GY, GZ = np.meshgrid(gx, gy, gz, indexing="ij")
-FLD = env(np.stack([GX.ravel(), GY.ravel(), GZ.ravel()], 1)).reshape(GX.shape)
-
-fig = plt.figure(figsize=(26, 17), dpi=100)
-gs = fig.add_gridspec(2, 3, width_ratios=[1.0, 1.0, 0.62], left=0.03, right=0.99, top=0.93, bottom=0.04, wspace=0.12, hspace=0.16)
-axA, axB, axC, axD = fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[1, 0]), fig.add_subplot(gs[0, 1]), fig.add_subplot(gs[1, 1])
-axT = fig.add_subplot(gs[:, 2]); axT.axis("off")
-fig.suptitle(SPEC["title"] + ": монтажный лист до установки. Мм, машинные оси двигателя (x вдоль коленвала, перёд = −x; y вверх; z вбок)",
-             fontsize=14, weight="bold")
+FLD = np.concatenate([env(np.stack([GX[k:k + 8].ravel(), GY[k:k + 8].ravel(), GZ[k:k + 8].ravel()], 1)) for k in range(0, len(gx), 8)]).reshape(GX.shape)
+SIDE = int(os.environ.get("SIDE", "-1"))
+INK, THIN, MID, THICK = "black", 0.35, 0.6, 1.6
+NODE_C, NODE_F, RED, ORG = "#1f4fa8", (0.20, 0.45, 0.85, 0.13), "#d00000", "#e07000"
+plt.rcParams.update({"font.family": "DejaVu Sans", "font.style": "italic", "mathtext.default": "it", "axes.edgecolor": INK, "axes.linewidth": 0.6, "xtick.color": INK, "ytick.color": INK,
+                     "xtick.labelsize": 9, "ytick.labelsize": 9})
 
 
-def nb_draw(ax, ia, ib, keep):
-    polys, cols = [], []
-    for name, P, tri, coll in NB:
-        inz = np.all((P >= ZONE[:, 0]) & (P <= ZONE[:, 1]), 1)
-        t = tri[inz[tri].all(1)]
-        if not len(t):
+def visible_edges(ia, ib, idp, s_near, pix):
+    """Видимые контуры соседей в виде (ia, ib) при взгляде вдоль idp (ближе — больше s_near·координата): z-буфер по точкам деталей."""
+    lo, hi = ZONE[[ia, ib], 0], ZONE[[ia, ib], 1]
+    nx, ny = int((hi[0] - lo[0]) / pix) + 1, int((hi[1] - lo[1]) / pix) + 1
+    depth = np.full((nx, ny), -1e18); lab = np.full((nx, ny), -1, np.int32)
+    for k, (name, P, tri, coll) in enumerate(NB):
+        Q = sample(P, tri, pix * 0.7)
+        Q = Q[np.all((Q >= ZONE[:, 0]) & (Q <= ZONE[:, 1]), 1)]
+        if not len(Q):
             continue
-        t = t[keep(P[t].mean(1))]
-        if not len(t):
+        u = ((Q[:, ia] - lo[0]) / pix).astype(int); v = ((Q[:, ib] - lo[1]) / pix).astype(int); dd = s_near * Q[:, idp]
+        o = np.lexsort((dd, v, u)); u, v, dd = u[o], v[o], dd[o]
+        last = np.r_[(u[1:] != u[:-1]) | (v[1:] != v[:-1]), True]
+        u, v, dd = u[last], v[last], dd[last]
+        better = dd > depth[u, v]
+        depth[u[better], v[better]] = dd[better]; lab[u[better], v[better]] = k
+    for _ in range(2):                                                         # мода 3×3: убирает «рябь» деталей на одной глубине
+        pad = np.pad(lab, 1, constant_values=-1)
+        nb9 = np.stack([pad[1 + di:1 + di + nx, 1 + dj:1 + dj + ny] for di in (-1, 0, 1) for dj in (-1, 0, 1)], 0)
+        srt = np.sort(nb9, 0); run = np.ones_like(srt)
+        for r_ in range(1, 9):
+            run[r_] = np.where(srt[r_] == srt[r_ - 1], run[r_ - 1] + 1, 1)
+        best = np.argmax(run, 0); mode = np.take_along_axis(srt, best[None], 0)[0]; cnt = np.take_along_axis(run, best[None], 0)[0]
+        lab = np.where(cnt >= 5, mode, lab)
+    segs = []
+    for k in np.unique(lab[lab >= 0]):
+        ii, jj = np.nonzero(lab == k)
+        i0, i1, j0, j1 = max(ii.min() - 2, 0), min(ii.max() + 3, nx), max(jj.min() - 2, 0), min(jj.max() + 3, ny)
+        m = (lab[i0:i1, j0:j1] == k).astype(float)
+        if m.sum() < 3:
             continue
-        if len(t) > 50000:
-            t = t[np.random.default_rng(2).choice(len(t), 50000, replace=False)]
-        c = (0.80, 0.78, 0.70, 0.55) if name.startswith("cylinder_block") else ((0.45, 0.45, 0.50, 0.35) if coll == "blk" else (0.15, 0.15, 0.15, 0.45))
-        polys.append(P[t][:, :, [ia, ib]]); cols += [c] * len(t)
-    if polys:
-        ax.add_collection(PolyCollection(np.concatenate(polys), facecolors=cols, edgecolors="none", zorder=1))
+        for c in find_contours(m, 0.5):
+            area = 0.5 * abs(np.dot(c[:, 0], np.roll(c[:, 1], 1)) - np.dot(c[:, 1], np.roll(c[:, 0], 1)))
+            if len(c) < 12 or area < 40.0:                                     # пятна и «рябь» — не контур (ГОСТ: чертёж без шума)
+                continue
+            segs.append(np.c_[lo[0] + (c[:, 0] + i0) * pix, lo[1] + (c[:, 1] + j0) * pix])
+    return segs
 
 
-def sil(ax, arr, X, Y):
-    ax.contourf(X, Y, arr, levels=[-1e9, 0.0], colors=[(0.55, 0.75, 0.95, 0.6)], zorder=3)
-    ax.contour(X, Y, arr, levels=[0.0], colors=["#0b3d91"], linewidths=1.3, zorder=4)
+def node(ax, arr, X, Y, hatch=None):
+    ax.contourf(X, Y, arr, levels=[-1e9, 0.0], colors=[NODE_F], zorder=3)
+    if hatch:
+        ax.contourf(X, Y, arr, levels=[-1e9, 0.0], colors="none", hatches=[hatch], zorder=3)
+        plt.rcParams["hatch.color"] = NODE_C
+    ax.contour(X, Y, arr, levels=[0.0], colors=[NODE_C], linewidths=THICK, zorder=4)
 
 
+rows.sort(key=lambda r: r[0])
+CALL = [r for r in rows if r[0] < 30.0][:12]                   # выноски: ближайшие соседи (до 30 мм)
+
+
+def balloons(ax, ia, ib):
+    for n, (d, tag, pn, q, coll, exp) in enumerate(CALL, 1):
+        col = RED if d < 0 and not exp else (ORG if d < 3 and not exp else INK)
+        x, y = q[ia], q[ib]
+        ax.plot([x], [y], marker="o", ms=3, color=col, zorder=6)
+        ax.annotate(str(n), (x, y), xytext=(18, 15), textcoords="offset points", fontsize=10, color=col, zorder=7, ha="center", va="center",
+                    bbox=dict(boxstyle="circle,pad=0.25", fc="white", ec=col, lw=0.7), arrowprops=dict(arrowstyle="-", color=col, lw=0.6))
+
+
+def frame_view(ax, xl, yl, title, flip=False):
+    ax.set_xlim(xl); ax.set_ylim(yl); ax.set_aspect("equal")
+    if flip:
+        ax.invert_xaxis()
+    ax.set_title(title, fontsize=13, loc="left", pad=6, style="italic")
+    ax.tick_params(length=2, width=0.4, pad=1)
+    for sp in ax.spines.values():
+        sp.set_linewidth(0.4)
+
+
+W_MM, H_MM = 594.0, 420.0                                      # формат А2 альбомный
+fig = plt.figure(figsize=(W_MM / 25.4, H_MM / 25.4), dpi=150)
+mm = lambda x, y: (x / W_MM, y / H_MM)
 fr = SPEC.get("front_right", True)
-ax = axA; ax.set_title("1. Вид сбоку снаружи (по оси z)" + ("  — перёд справа" if fr else "  — перёд слева"), fontsize=12)
-nb_draw(ax, 0, 1, lambda c: np.ones(len(c), bool))
-sil(ax, FLD.min(2), *np.meshgrid(gx, gy, indexing="ij"))
-ax.set_xlim(ZONE[0]); ax.set_ylim(ZONE[1]); ax.set_aspect("equal"); ax.grid(True, lw=0.3, alpha=0.4)
-if fr:
-    ax.invert_xaxis()
-ax.axhline(0, color="k", lw=0.5, ls="-.")
-ax = axB; ax.set_title("2. Вид сверху (по оси y)", fontsize=12)
-nb_draw(ax, 0, 2, lambda c: np.ones(len(c), bool))
-sil(ax, FLD.min(1), *np.meshgrid(gx, gz, indexing="ij"))
-ax.set_xlim(ZONE[0]); ax.set_ylim(ZONE[2]); ax.set_aspect("equal"); ax.grid(True, lw=0.3, alpha=0.4)
-if fr:
-    ax.invert_xaxis()
-ax = axC; ax.set_title("3. Вид спереди (по оси x)", fontsize=12)
-nb_draw(ax, 2, 1, lambda c: np.ones(len(c), bool))
-sil(ax, FLD.min(0).T, *np.meshgrid(gz, gy, indexing="ij"))
-ax.set_xlim(ZONE[2]); ax.set_ylim(ZONE[1]); ax.set_aspect("equal"); ax.grid(True, lw=0.3, alpha=0.4); ax.axhline(0, color="k", lw=0.5, ls="-.")
+PIX = max(ZONE[:, 1] - ZONE[:, 0]) / 900.0
+ex, ey, ez = ZONE[:, 1] - ZONE[:, 0]
+CW, CH = 195.0, 178.0                                          # ячейка вида на листе, мм
+s_fit = min(CW / ex, CH / ey, CH / ez, CW / ez)
+DEN = next(d for d in (1, 1.5, 2, 2.5, 4, 5, 10, 15, 20, 25, 50) if 1.0 / d <= s_fit)   # стандартный масштаб (ГОСТ 2.302)
+SC = 1.0 / DEN
+wA, hA, hB, wC = ex * SC, ey * SC, ez * SC, ez * SC
+xL, xR, yT, yB = 28.0, 28.0 + CW + 14.0, 22.0 + CH + 18.0, 22.0
+axA = fig.add_axes([*mm(xL, yT), *mm(wA, hA)]); axB = fig.add_axes([*mm(xL, yB + CH - hB), *mm(wA, hB)])
+axC = fig.add_axes([*mm(xR, yT), *mm(wC, hA)]); axD = fig.add_axes([*mm(xR, yB + CH - hA), *mm(wC, hA)])
+axT = fig.add_axes([*mm(448, 66), *mm(141, 349)]); axT.axis("off"); axT.set_xlim(0, 1); axT.set_ylim(0, 1)
+for ax_, (ia, ib, idp, sn), arr, grid, ttl, flip in [
+        (axA, (0, 1, 2, SIDE), FLD.min(2), np.meshgrid(gx, gy, indexing="ij"), "1. Вид сбоку снаружи (вдоль z)" + ("; перёд справа" if fr else ""), fr),
+        (axB, (0, 2, 1, 1), FLD.min(1), np.meshgrid(gx, gz, indexing="ij"), "2. Вид сверху (вдоль y)", fr),
+        (axC, (2, 1, 0, -1), FLD.min(0).T, np.meshgrid(gz, gy, indexing="ij"), "3. Вид спереди (вдоль x)", False)]:
+    segs = visible_edges(ia, ib, idp, sn, PIX)
+    ax_.add_collection(LineCollection(segs, colors=INK, linewidths=THIN, zorder=2))
+    node(ax_, arr, *grid)
+    balloons(ax_, ia, ib)
+    frame_view(ax_, ZONE[ia], ZONE[ib], ttl, flip)
+    if ib == 1:
+        ax_.axhline(0, color=INK, lw=0.4, ls=(0, (12, 3, 2, 3)), zorder=1)          # ось коленвала — штрихпунктир
 xs = SPEC["x_sec"]
-ax = axD; ax.set_title(f"4. Разрез А–А по x {xs:.0f}", fontsize=12)
+axB.axvline(xs, color=INK, lw=0.5, ls=(0, (12, 3, 2, 3)))
+for yv in ZONE[2]:
+    axB.annotate("А", (xs, yv), xytext=(-12 if fr else 12, 0), textcoords="offset points", fontsize=10, weight="bold", ha="center", va="center")
 segs, scol = [], []
 for name, P, tri, coll in NB:
-    dx = P[:, 0] - xs; s = np.sign(dx[tri]); t = tri[~((s > 0).all(1) | (s < 0).all(1))]
+    dx = P[:, 0] - xs; sg = np.sign(dx[tri]); t = tri[~((sg > 0).all(1) | (sg < 0).all(1))]
     if not len(t):
         continue
     pts = []
@@ -190,30 +251,57 @@ for name, P, tri, coll in NB:
         qs = [p[i] for ok, p in pts if ok[i]]
         if len(qs) == 2:
             segs.append([(qs[0][2], qs[0][1]), (qs[1][2], qs[1][1])])
-            scol.append((0.35, 0.25, 0.1, 0.9) if name.startswith("cylinder_block") else ((0.3, 0.3, 0.35, 0.7) if coll == "blk" else (0.0, 0.0, 0.0, 0.8)))
-ax.add_collection(LineCollection(segs, colors=scol, linewidths=0.8, zorder=2))
+axD.add_collection(LineCollection(segs, colors=INK, linewidths=MID, zorder=2))
 ix = int(np.argmin(np.abs(gx - xs)))
-GYY, GZZ = np.meshgrid(gy, gz, indexing="ij"); sil(ax, FLD[ix], GZZ, GYY)
-ax.set_xlim(ZONE[2]); ax.set_ylim(ZONE[1]); ax.set_aspect("equal"); ax.grid(True, lw=0.3, alpha=0.4)
-
-lines = ["ЗАЗОРЫ ДО СОСЕДЕЙ (поле узла, мм)", "отрицательное — пересечение; < 3 — тесно", ""] + \
-        [("переносится вместе с узлом (не считается): " + k + f" — {n} дет.", "#b06000") for k, n in MOVED.items()] + \
-        [(f"{g:7.1f}  СВОИ: {n}  x{q[0]:5.0f} y{q[1]:4.0f} z{q[2]:5.0f}", "#c00000" if g < 0 else ("#d97706" if g < 3 else "#1e7b34"))
-         for g, n, q in SELF] + [""]
+GYY, GZZ = np.meshgrid(gy, gz, indexing="ij"); node(axD, FLD[ix], GZZ, GYY, hatch="////")
+frame_view(axD, ZONE[2], ZONE[1], f"4. Разрез А–А (x {xs:.0f})")
+axD.axhline(0, color=INK, lw=0.4, ls=(0, (12, 3, 2, 3)))
+# ---- таблица зазоров
+axT.text(0.0, 1.0, "ЗАЗОРЫ ДО СОСЕДЕЙ, мм", fontsize=13, weight="bold", va="top", transform=axT.transAxes)
+axT.text(0.0, 0.982, "< 0 — пересечение (красный); < 3 — тесно (оранжевый); [стык] — плоскость прилегания, резьба", fontsize=8.0, va="top", transform=axT.transAxes)
+yy = 0.952
+hdr = f"{'№':>2} {'зазор':>6}  {'деталь':20s} {'номер':13s} {'x':>5} {'y':>5} {'z':>5}"
+axT.text(0.0, yy, hdr, fontsize=8.2, family="DejaVu Sans Mono", style="italic", transform=axT.transAxes, weight="bold", va="top"); yy -= 0.006
+axT.add_line(plt.Line2D([0, 1], [yy, yy], color=INK, lw=0.6, transform=axT.transAxes, clip_on=False)); yy -= 0.006
+for g, n_, q in SELF:
+    col = RED if g < 0 else (ORG if g < 3 else INK)
+    axT.text(0.0, yy, f"   {g:7.1f}  СВОИ: {n_}", fontsize=8.2, family="DejaVu Sans Mono", style="italic", transform=axT.transAxes, color=col, va="top"); yy -= 0.0168
+for k_, n_ in MOVED.items():
+    axT.text(0.0, yy, f"   переносится с узлом: {k_[:60]} — {n_} дет.", fontsize=8.0, family="DejaVu Sans Mono", style="italic", transform=axT.transAxes, color=INK, va="top"); yy -= 0.0168
 cnt = 0
 for d, tag, pn, q, coll, exp in rows:
-    if d > 60 or cnt >= 50:
+    if d > 60 or cnt >= 48:
         break
-    col = "#666" if exp else ("#c00000" if d < 0 else ("#d97706" if d < 3 else "#1e7b34"))
-    lines.append((f"{d:7.1f}  {tag[:24]:24s} {pn[:15]:15s} {coll[:6]:6s} x{q[0]:5.0f} y{q[1]:4.0f} z{q[2]:5.0f}" + (f" [{exp}]" if exp else ""), col))
-    cnt += 1
-yy = 0.995
-for ln in lines:
-    txt, col = (ln, "k") if isinstance(ln, str) else ln
-    axT.text(0.0, yy, txt, fontsize=8.4 if not isinstance(ln, str) else 10, family="monospace", color=col, va="top", transform=axT.transAxes,
-             weight="bold" if isinstance(ln, str) and ln else "normal")
-    yy -= 0.0165
-axT.text(0.0, 0.02, "Синий — узел (поле формы); серый — двигатель; бежевый — блок; чёрный — шасси (рама, баки, палуба).", fontsize=8.5,
-         transform=axT.transAxes, va="bottom")
-fig.savefig(OUT, dpi=100, facecolor="white")
+    nb = next((i for i, r in enumerate(CALL, 1) if r[1] == tag and r[0] == d), None)
+    col = INK if exp else (RED if d < 0 else (ORG if d < 3 else INK))
+    axT.text(0.0, yy, f"{(str(nb) if nb else ''):>2} {d:6.1f}  {tag[:20]:20s} {pn[:13]:13s} {q[0]:5.0f} {q[1]:5.0f} {q[2]:5.0f}" + (" [стык]" if exp else ""),
+             fontsize=8.2, family="DejaVu Sans Mono", style="italic", transform=axT.transAxes, color=col, va="top", weight="bold" if (d < 3 and not exp) else "normal")
+    yy -= 0.0168; cnt += 1
+axT.text(0.0, 0.0, "Обозначения: синяя толстая линия — устанавливаемый узел (поле формы модуля);\nтонкие чёрные — видимые контуры "
+         "деталей двигателя и шасси; штрихпунктир — ось коленвала и плоскость разреза; № — выноска к строке таблицы.", fontsize=7.6, va="bottom", transform=axT.transAxes)
+# ---- рамка и основная надпись (ЕСКД: поле подшивки 20 мм, остальные 5 мм; штамп 185 × 55)
+fa = fig.add_axes([0, 0, 1, 1]); fa.set_xlim(0, W_MM); fa.set_ylim(0, H_MM); fa.axis("off"); fa.patch.set_alpha(0)
+fa.plot([20, W_MM - 5, W_MM - 5, 20, 20], [5, 5, H_MM - 5, H_MM - 5, 5], color=INK, lw=1.4)
+X0, Y0_ = W_MM - 5 - 185, 5
+fa.plot([X0, X0, W_MM - 5], [Y0_, Y0_ + 55, Y0_ + 55], color=INK, lw=1.4)
+for yl in (Y0_ + 15, Y0_ + 30, Y0_ + 40):
+    fa.plot([X0 + 70, W_MM - 5], [yl, yl], color=INK, lw=0.6)
+for xl in (X0 + 70, X0 + 135, X0 + 155):
+    fa.plot([xl, xl], [Y0_, Y0_ + 55], color=INK, lw=0.6)
+for k_ in range(1, 5):
+    fa.plot([X0, X0 + 70], [Y0_ + 11 * k_, Y0_ + 11 * k_], color=INK, lw=0.35)
+fa.plot([X0 + 17, X0 + 17], [Y0_, Y0_ + 55], color=INK, lw=0.35); fa.plot([X0 + 45, X0 + 45], [Y0_, Y0_ + 55], color=INK, lw=0.35)
+ttl = SPEC["title"]
+import textwrap  # noqa: E402
+for k_, ln in enumerate(textwrap.wrap(ttl, 36)[:3]):            # графа 1 — наименование (65 × 25)
+    fa.text(X0 + 72, Y0_ + 38 - 6.5 * k_, ln, fontsize=8.0, weight="bold", va="top")
+fa.text(X0 + 72, Y0_ + 13, "Монтажный лист до установки узла", fontsize=8.0, va="top")
+fa.text(X0 + 72, Y0_ + 53, "Обозначение: " + os.environ["MOD"] + ".МЛ", fontsize=12, weight="bold", va="top")   # графа 2
+fa.text(X0 + 137, Y0_ + 38, "Масштаб", fontsize=8, va="top"); fa.text(X0 + 137, Y0_ + 32, f"1:{DEN:g}", fontsize=12, weight="bold", va="top")
+fa.text(X0 + 157, Y0_ + 38, "Лист 1", fontsize=8, va="top"); fa.text(X0 + 157, Y0_ + 32, "Листов 1", fontsize=8, va="top")
+fa.text(X0 + 137, Y0_ + 13, "Мм. Оси двигателя: x — вдоль коленвала,\nперёд −x; y — вверх; z — вбок, правый ряд −z", fontsize=6.5, va="top")
+for k_, (a_, b_) in enumerate([("Разраб.", "Claude"), ("Пров.", ""), ("Т.контр.", ""), ("Н.контр.", ""), ("Утв.", "")]):
+    fa.text(X0 + 1, Y0_ + 55 - 11 * k_ - 3, a_, fontsize=8, va="top"); fa.text(X0 + 19, Y0_ + 55 - 11 * k_ - 3, b_, fontsize=8, va="top")
+fa.text(X0 + 47, Y0_ + 52, datetime.date.today().strftime("%d.%m.%Y"), fontsize=8, va="top")
+fig.savefig(OUT, dpi=150, facecolor="white")
 print("SAVED", OUT, "строк", cnt)
