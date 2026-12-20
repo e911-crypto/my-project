@@ -102,6 +102,8 @@ def pipe(bm, pts, r, bend=0.10, seg=20):
         a, b, c = P[i - 1], P[i], P[i + 1]
         d1, d2 = b - a, c - b
         l1, l2 = d1.length, d2.length
+        if l1 < 1e-9 or l2 < 1e-9:
+            continue
         d1.normalize(); d2.normalize()
         ang = d1.angle(d2)
         if ang < 1e-3 or bend <= 0.0:
@@ -319,6 +321,12 @@ def platform(bm, poly, ribs, top_holes, seats, skirt_holes, lip_holes):
         rev(bm, Vector((x, DECK_B + 0.012, z)), (0, 1, 0), [(0.025, 0.0), (0.030, 0.0), (0.030, H - 0.012), (0.025, H - 0.012)], 32)
 
 
+def gp_nuts():
+    """Точки приварных гаек М10 под болты насоса автосмазки (hd785_greasepump.platform_nuts): (8A140, 8A151)."""
+    import hd785_greasepump as GP
+    return GP.platform_nuts()
+
+
 def toe_feet():
     return [p for v in TOE_B.values() for p in v]
 
@@ -328,6 +336,8 @@ def platform_outer(coll, M):
     top += [_circ(G3_FOOT[0] + dx, G3_FOOT[1], 0.0065, 12)[::-1] for dx in (-0.04, 0.04)]
     top += [_circ(BR_FOOT[0] + dx, BR_FOOT[1] + dz, 0.0065, 12)[::-1] for dx in (-0.035, 0.035) for dz in (-0.035, 0.035)]
     top += [_circ(GROM_O[0], GROM_O[1], 0.018, 24)[::-1]]
+    gp_o = gp_nuts()[1]                                                  # кронштейн 12 жгута насоса автосмазки (L3100-086011)
+    top += [_circ(x, z, 0.0055, 12)[::-1] for x, z in gp_o]
     sk = [(-2.72, 3.06, zp + dz, 0.009) for zp in POSTS for dz in (-0.05, 0.05)]
     sk += [(xp + dx, 3.06, 4.62, 0.009) for xp in G1_X for dx in (-0.05, 0.05)]
     sk += [(-1.70, JOINT_Y, z, 0.0065) for z in JOINT_Z]
@@ -351,6 +361,8 @@ def platform_outer(coll, M):
     for dx in (-0.035, 0.035):
         for dz in (-0.035, 0.035):
             wnut(bm, (BR_FOOT[0] + dx, DECK_T - TS, BR_FOOT[1] + dz), (0, -1, 0), 0.012, 0.010)
+    for x, z in gp_o:
+        wnut(bm, (x, DECK_T - TS, z), (0, -1, 0), 0.010, 0.008)
     return F._obj(coll, M, "platform@561-85-8A151@%s" % G05, bm, "yellow", STEEL, True)
 
 
@@ -361,11 +373,15 @@ def ac_bolts():
 def platform_inner(coll, M):
     top = [_circ(x, z, 0.0065, 12)[::-1] for x, z in ac_bolts()]
     top += [stadium(OVAL[0], OVAL[1], OVAL[2], OVAL[3])[::-1], _circ(GROM_I[0], GROM_I[1], 0.0125, 20)[::-1]]
+    gp_i = gp_nuts()[0]                                                  # бак насоса автосмазки и проставки хомутов (L3100-086011)
+    top += [_circ(x, z, 0.0055, 12)[::-1] for x, z in gp_i]
     sk = [(-1.70, JOINT_Y, z, 0.0065) for z in JOINT_Z]
     bm = bmesh.new()
     platform(bm, PI, RIB_I, top, M20_I, sk, [])
     for x, z in ac_bolts():
         wnut(bm, (x, DECK_T - TS, z), (0, -1, 0), 0.012, 0.010)
+    for x, z in gp_i:
+        wnut(bm, (x, DECK_T - TS, z), (0, -1, 0), 0.010, 0.008)
     for z in JOINT_Z:
         wnut(bm, (-1.694, JOINT_Y, z), (1, 0, 0), 0.012, 0.010)
     return F._obj(coll, M, "platform@561-98-8A140@%s" % G01, bm, "yellow", STEEL, True)

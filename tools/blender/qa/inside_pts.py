@@ -1,6 +1,6 @@
 """Проверка пересечений точками (без булевых операций, мало памяти): вершины деталей PREFIX проверяются на попадание внутрь
 соседних деталей (луч, чётность пересечений, 3 направления — большинство) и наоборот. Вывод: пары с числом вершин внутри и наибольшей
-глубиной (мм). Запуск: BLEND=… PREFIX=thermo_,wp_tube14 [SKIP=regex] [DEPTH=0.3] [COLL=коллекция] python3 inside_pts.py
+глубиной (мм). Запуск: BLEND=… PREFIX=thermo_,wp_tube14 [SKIP=regex] [DEPTH=0.3] [COLL=коллекция] [VS=коллекции] python3 inside_pts.py
 COLL — проверять только детали этой коллекции (новый узел в собранной сцене: PREFIX="" и COLL=front_support).
 Глубина ≤ высоты профиля резьбы (≈ 0,6 шага) у пары «болт × резьбовое отверстие» — посадка."""
 import bpy, os, re, random
@@ -36,12 +36,14 @@ def pts(o, n=int(os.environ.get('NPTS', '1500'))):
     random.seed(1); return V if len(V) <= n else random.sample(V, n)
 res = []
 coll = os.environ.get("COLL")
+vs = os.environ.get("VS")          # VS=chassis,blk — сверять детали COLL только с деталями этих коллекций (узел, уже проверенный на стенде)
 isg = lambda o: o.name.startswith(pref) and (not coll or any(c.name == coll for c in o.users_collection))
 tg = [o for o in objs if isg(o)]
 for a in tg:
     la, ha = BB[a.name]
     for b in objs:
         if b is a or (isg(b) and b.name < a.name): continue
+        if vs and not any(c.name in vs.split(",") for c in b.users_collection): continue
         lb, hb = BB[b.name]
         if any(la[i] > hb[i] or lb[i] > ha[i] for i in range(3)): continue
         worst = 0.0; cnt = 0
