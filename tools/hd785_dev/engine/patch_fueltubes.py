@@ -24,14 +24,31 @@ M = mlib.std_mats()
 import hd785_fuelpump as HFP  # noqa: E402
 import hd785_fuelblock as HFB  # noqa: E402
 
-PREF = ("fuel_drive", "fuel_pump", "fuel_supply", "fb_")
+PREF = ("fuel_drive", "fuel_pump", "fuel_supply", "fb_") if os.environ.get("PUMPS", "1") == "1" else ("fb_",)   # PUMPS=0 — только fb_
 c = bpy.data.collections["blk"]
 count = lambda: {p: sum(1 for o in c.objects if o.name.startswith(p)) for p in PREF}
 before = count()
 for o in [o for o in c.objects if o.name.startswith(PREF)]:
     bpy.data.objects.remove(o, do_unlink=True)
-HFP.build_fuel_pumps(c, M)
+if os.environ.get("PUMPS", "1") == "1":
+    HFP.build_fuel_pumps(c, M)
 HFB.build(c, M)
+# новые отверстия в блоке цилиндров (болт 20 кронштейна 19 в приливе картера): сверлятся один раз, объём сверяется
+import hd785_block as HB  # noqa: E402
+import bmesh  # noqa: E402
+blk = next(o for o in c.objects if o.name.startswith("cylinder_block"))
+holes = HFB.cyl_block_holes_new()
+done = int(blk.get("fb_holes_n", 1 if blk.get("fb_holes_v2") else 0))      # уже просверлено (по порядку списка)
+if done < len(holes):
+    v0, m0 = HB._vol(blk), blk["mass"]
+    bm = bmesh.new()
+    for p, a, r, L in holes[done:]:
+        HB._solid_cyl(bm, p - a * 0.002, a, r, L + 0.002, 16)
+    HB._boolean(blk, bm)
+    v1 = HB._vol(blk); blk["mass"] = m0 * v1 / v0; blk["fb_holes_n"] = len(holes)
+    print("BLOCK drill dm3 %.4f -> %.4f (%.2f см³)" % (v0 * 1e3, v1 * 1e3, (v0 - v1) * 1e6))
+    if v1 < 0.5 * v0:
+        raise SystemExit("блок потерял объём — не сохраняю")
 after = count()
 print("BEFORE", before)
 print("AFTER ", after)

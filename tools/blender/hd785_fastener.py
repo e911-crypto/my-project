@@ -128,7 +128,7 @@ def hex_body(bm, base, a, d, h, chamfer_top=True, chamfer_bot=True, n=48, bore=N
         _prism_rings(M, base, a, u, v, rings, n, 'hex', inner=[(s, bore) for s in (0.0, h)])
 
 
-def _thread_surface(M, base, a, u, v, s0, s1, r_out, r_in, P, n, tag, external=True):
+def _thread_surface(M, base, a, u, v, s0, s1, r_out, r_in, P, n, tag, external=True, ph=0.0):
     """Винтовая поверхность резьбы на участке s0…s1: точки профиля (впадина/вершина) по 2 на виток на каждом из n углов.
     external: вершины на r_out, впадины на r_in (болт); иначе — наоборот, нормали внутрь (гайка).
     Возвращает (кольцо у s0, кольцо у s1) — списки вершин по n углам (обрезанные на концах)."""
@@ -139,7 +139,7 @@ def _thread_surface(M, base, a, u, v, s0, s1, r_out, r_in, P, n, tag, external=T
         row = []
         for i in range(n):
             t = 2 * math.pi * i / n
-            s = s0 + (j / 2.0) * P + (i / n) * P
+            s = s0 + ph + (j / 2.0) * P + (i / n) * P
             crest = (j % 2 == 1)
             r = (r_out if crest else r_in) if external else (r_in if crest else r_out)
             if s <= s0:
@@ -280,6 +280,33 @@ def _end_cap(M, ring, centre_pt, key, flip):
             M.f(ring[k], ring[i], c)
         else:
             M.f(ring[i], ring[k], c)
+
+
+def threaded_sleeve(bm, base, a, L, d, P, r_other, external=True, ph=0.0, n=64, conv=None, gap=0.0001):
+    """Резьбовая втулка от base вдоль a длиной L: external — наружная резьба номинала d с шагом P и гладким отверстием r_other
+    (хвостовик под навинчиваемый патрон); иначе — внутренняя резьба d с гладкой наружной поверхностью r_other (ступица крышки).
+    ph — сдвиг фазы витка вдоль оси (м): ответные резьбы сопрягаются, когда вершина наружной приходится на впадину внутренней;
+    gap — радиальный зазор между ними."""
+    a, u, v = _frame(a)
+    base = Vector(base)
+    M = _Mesh(bm, conv)
+    h = 0.6134 * P
+    r_maj = d / 2
+    r_out, r_in = (r_maj - gap / 2, r_maj - h) if external else (r_maj + gap / 2, r_maj - h + gap * 1.3)
+    e0, e1 = _thread_surface(M, base, a, u, v, 0.0, L, r_out, r_in, P, n, 'sl%d' % int(external), external=external, ph=ph)
+    th = [2 * math.pi * i / n for i in range(n)]
+    s0 = [M.v(('so0', i), base + (u * math.cos(t) + v * math.sin(t)) * r_other) for i, t in enumerate(th)]
+    s1 = [M.v(('so1', i), base + a * L + (u * math.cos(t) + v * math.sin(t)) * r_other) for i, t in enumerate(th)]
+    for i in range(n):
+        k = (i + 1) % n
+        if external:                       # торцы — кольца между резьбой и отверстием; отверстие — нормали к оси
+            M.f(e0[i], s0[i], s0[k], e0[k])
+            M.f(s0[i], s1[i], s1[k], s0[k])
+            M.f(e1[i], e1[k], s1[k], s1[i])
+        else:                              # торцы — кольца между гладкой наружной поверхностью и резьбой
+            M.f(s0[i], e0[i], e0[k], s0[k])
+            M.f(s0[i], s0[k], s1[k], s1[i])
+            M.f(s1[i], s1[k], e1[k], e1[i])
 
 
 def stud(bm, p0, a, d, L, n=None, conv=None, socket=0.0):
