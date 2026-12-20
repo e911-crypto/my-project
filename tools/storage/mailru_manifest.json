@@ -4138,5 +4138,360 @@
   "remote": "/my-project/game/assets/models/sdm25/sdm25_ring.glb",
   "sha256": "df97656a7f800d0b6ced6eeb8cb3af82067fd0571a1a4fd0635183a82896d3ff",
   "size": 266772
+ },
+ "game/assets/models/sdm25/sdm25_ring.glb.import": {
+  "remote": "/my-project/game/assets/models/sdm25/sdm25_ring.glb.import",
+  "sha256": "41e44e07200ccf803d26a99688357279662928b7e2c46216e973a6c0e68c5ec3",
+  "size": 931
+ },
+ "game/assets/models/sdm25/sdm25_ring.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/sdm25/sdm25_ring.glb.parts.json",
+  "sha256": "6206c8131e7c4cf3f56a46bbc68236b0be86da475a441a35ccbaf1c76ecf2551",
+  "size": 180017
+ },
+ "game/assets/models/sdm25/sdm25_ripper.glb": {
+  "remote": "/my-project/game/assets/models/sdm25/sdm25_ripper.glb",
+  "sha256": "9b39739df8ea4e867514d30517dc1af91992f5a76c55f6b120b9b149d68893cc",
+  "size": 96536
+ },
+ "game/assets/models/sdm25/sdm25_ripper.glb.import": {
+  "remote": "/my-project/game/assets/models/sdm25/sdm25_ripper.glb.import",
+  "sha256": "d5735c23731c911b49e66e5c12ae44d5e379b8cdb0f84f1e82627a66314bf38e",
+  "size": 936
+ },
+ "game/assets/models/sdm25/sdm25_ripper.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/sdm25/sdm25_ripper.glb.parts.json",
+  "sha256": "67af0150aa79d674903d700a14650b74d7104ecca975b27b3985beeb18bdfd44",
+  "size": 60717
+ },
+ "game/assets/models/sdm25/sdm25_wheel.glb": {
+  "remote": "/my-project/game/assets/models/sdm25/sdm25_wheel.glb",
+  "sha256": "85b2e12f18acc6b0cdc4bf5f9b781e74d7cba81a8ebdea4f58d3e24c8d6ab7db",
+  "size": 649868
+ },
+ "game/assets/models/sdm25/sdm25_wheel.glb.import": {
+  "remote": "/my-project/game/assets/models/sdm25/sdm25_wheel.glb.import",
+  "sha256": "08fd370cb396dddde805d44d760f402b8065b58ba52752644614a93dd846b134",
+  "size": 933
+ },
+ "game/assets/models/sdm25/sdm25_wheel.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/sdm25/sdm25_wheel.glb.parts.json",
+  "sha256": "1be1c267b0826a74494ee7c6c9f8aa5cd1657c6141814592e5d1157114f593b5",
+  "size": 327632
+ },
+ "game/assets/models/uaz/uaz_body.glb": {
+  "remote": "/my-project/game/assets/models/uaz/uaz_body.glb",
+  "sha256": "e24e075ba07070016e48d5ef277fc1e8d99592f076c99c8ac95c890945ed4fcf",
+  "size": 1449300
+ },
+ "game/assets/models/uaz/uaz_body.glb.import": {
+  "remote": "/my-project/game/assets/models/uaz/uaz_body.glb.import",
+  "sha256": "6aec68a2b422d568ed927b265cd8346105c48bd6560748d99868a91cb1a5a0fc",
+  "size": 923
+ },
+ "game/assets/models/uaz/uaz_body.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/uaz/uaz_body.glb.parts.json",
+  "sha256": "e19b4bc30ff9d9f14232fd7bf006f4456bcff34e532c8164ed0a0094d2969ca3",
+  "size": 497515
+ },
+ "game/assets/models/uaz/uaz_wheel.glb": {
+  "remote": "/my-project/game/assets/models/uaz/uaz_wheel.glb",
+  "sha256": "2716f55f2e8ccda5c4b43a680399646a6409880b5e957506bb56d52dc63118d5",
+  "size": 552168
+ },
+ "game/assets/models/uaz/uaz_wheel.glb.import": {
+  "remote": "/my-project/game/assets/models/uaz/uaz_wheel.glb.import",
+  "sha256": "c20f68774ceb3467efe0ee2ecc297473526f3ffc37487069aa7fe931c0868348",
+  "size": 926
+ },
+ "game/assets/models/uaz/uaz_wheel.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/uaz/uaz_wheel.glb.parts.json",
+  "sha256": "293055cfec6f62070e6346a6a3a6ca6a817c1daf8a3c9999a1d3c3c1b10ca5b5",
+  "size": 201990
+ },
+ "game/assets/models/ural/ural_body.glb": {
+  "remote": "/my-project/game/assets/models/ural/ural_body.glb",
+  "sha256": "1e49c6c1c88fbe1fd3702721eae70a9eb8cb411d3cf5b8bab2ec9731102ab19d",
+  "size": 1106404
+ },
+ "game/assets/models/ural/ural_body.glb.import": {
+  "remote": "/my-project/game/assets/models/ural/ural_body.glb.import",
+  "sha256": "efa3175424e6d0f8ee06ba503ea982ae75ac320c060f21cfcb0ad2e4258754b3",
+  "size": 927
+ },
+ "game/assets/models/ural/ural_body.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/ural/ural_body.glb.parts.json",
+  "sha256": "d0631592fde45347d7b37bb844e116fe1d728df016f419278eabbcc4b9964ada",
+  "size": 377405
+ },
+ "game/assets/models/ural/ural_crane_boom.glb": {
+  "remote": "/my-project/game/assets/models/ural/ural_crane_boom.glb",
+  "sha256": "4e0e46c9ffbbcd2d48f7ff37eceff62efaeef68bf1aae1a52bc4f91d5f01fd6a",
+  "size": 63692
+ },
+ "game/assets/models/ural/ural_crane_boom.glb.import": {
+  "remote": "/my-project/game/assets/models/ural/ural_crane_boom.glb.import",
+  "sha256": "e5bf78507462acf575f940bd68e31e93dc92673ed28c46d1e022b6e8b031303e",
+  "size": 945
+ },
+ "game/assets/models/ural/ural_crane_boom.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/ural/ural_crane_boom.glb.parts.json",
+  "sha256": "f413b29670709c72ca3bd3ff423dc14c43de3ded6df8b54601c0fc534219d1d5",
+  "size": 21921
+ },
+ "game/assets/models/ural/ural_crane_column.glb": {
+  "remote": "/my-project/game/assets/models/ural/ural_crane_column.glb",
+  "sha256": "4501568ccd4ca273e98d3fdf06c8102c322c0e63f66ec7eedafb12977439376a",
+  "size": 39260
+ },
+ "game/assets/models/ural/ural_crane_column.glb.import": {
+  "remote": "/my-project/game/assets/models/ural/ural_crane_column.glb.import",
+  "sha256": "0dc88891f798e30d2c32d2c9380a67a87a05ecc8bf85cca43fc05d9725d8d380",
+  "size": 951
+ },
+ "game/assets/models/ural/ural_crane_column.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/ural/ural_crane_column.glb.parts.json",
+  "sha256": "603db12ad9a5bf796cc7ee713f3aa58a9c0881654feee542ef67e83b73fbe223",
+  "size": 14805
+ },
+ "game/assets/models/ural/ural_wheel.glb": {
+  "remote": "/my-project/game/assets/models/ural/ural_wheel.glb",
+  "sha256": "319bd14ec0485f52fe8f6f5261bb1fc2bbeac1ee61fd2318126923ca23380544",
+  "size": 530612
+ },
+ "game/assets/models/ural/ural_wheel.glb.import": {
+  "remote": "/my-project/game/assets/models/ural/ural_wheel.glb.import",
+  "sha256": "7b31cfcd6eee65eb47596e810cd3477ab5cb4ee7aacc64265401c9a399068e0f",
+  "size": 929
+ },
+ "game/assets/models/ural/ural_wheel.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/ural/ural_wheel.glb.parts.json",
+  "sha256": "b639141879736c7a5682360c94e812a9ad6747ec5cb6aeb6f90241293bc96374",
+  "size": 188578
+ },
+ "game/assets/models/zl50/zl50_boom.glb": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_boom.glb",
+  "sha256": "97ced60541a52005b5937012493bd665dba8c7770211a6cd8d1349e3e0e24596",
+  "size": 307304
+ },
+ "game/assets/models/zl50/zl50_boom.glb.import": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_boom.glb.import",
+  "sha256": "88cec83c803dedfa251c233ba95ce36a80fe8fb1e980e73a0103fed723ee4aad",
+  "size": 926
+ },
+ "game/assets/models/zl50/zl50_boom.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_boom.glb.parts.json",
+  "sha256": "22bc266a793574d8ce5bd15f87da4ab91dc613df1e459ac9aa2bda16f5a58528",
+  "size": 112173
+ },
+ "game/assets/models/zl50/zl50_bucket.glb": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_bucket.glb",
+  "sha256": "52e6f40377019de28d1bdf11d1a0c315f7f544d0c724c8a9014e0328eda4304b",
+  "size": 201056
+ },
+ "game/assets/models/zl50/zl50_bucket.glb.import": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_bucket.glb.import",
+  "sha256": "80b1ad96414899568ee5b4bbf32a7921fdef77b2ef497222499f3f1626b2d4cf",
+  "size": 933
+ },
+ "game/assets/models/zl50/zl50_bucket.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_bucket.glb.parts.json",
+  "sha256": "ccded528ceb65ac53b9f7c90e30e7317a31267c6ef237a733463aa93e53097ee",
+  "size": 128291
+ },
+ "game/assets/models/zl50/zl50_front.glb": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_front.glb",
+  "sha256": "10f17fd596bffaa99b62f314b4ff72d108b44a35e69b536799d4edd146f55191",
+  "size": 321548
+ },
+ "game/assets/models/zl50/zl50_front.glb.import": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_front.glb.import",
+  "sha256": "49b707d33164176786cea4eb06fe2268e4f045f1cc945d8662b8d1930a93c013",
+  "size": 930
+ },
+ "game/assets/models/zl50/zl50_front.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_front.glb.parts.json",
+  "sha256": "dea39ce5c12349441d7a4ebe8ed84dc2ee761fec0e913e1e1a20d242b35aec82",
+  "size": 191063
+ },
+ "game/assets/models/zl50/zl50_link.glb": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_link.glb",
+  "sha256": "a39de1b4e3921a90d4f7260429a5675766078a4d7056d647ccbc8be55aac3160",
+  "size": 8660
+ },
+ "game/assets/models/zl50/zl50_link.glb.import": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_link.glb.import",
+  "sha256": "4fce05796c7f81b0eaf47dbe51031f07c9c99d93853cdc9858384d5a723027cd",
+  "size": 927
+ },
+ "game/assets/models/zl50/zl50_link.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_link.glb.parts.json",
+  "sha256": "a0c2adc94b13f577e2a83ac40970b4496322979711ab30ec11237fd740e07444",
+  "size": 4542
+ },
+ "game/assets/models/zl50/zl50_rear.glb": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_rear.glb",
+  "sha256": "4b65e963363a9e2151de6fd4feb928932b2525ff4c8c55525a5118b99e75e3e4",
+  "size": 1114748
+ },
+ "game/assets/models/zl50/zl50_rear.glb.import": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_rear.glb.import",
+  "sha256": "2dc5a943b1b0ef96700f7e8015d94232f0be1df497a560743d3910d3565a991b",
+  "size": 927
+ },
+ "game/assets/models/zl50/zl50_rear.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_rear.glb.parts.json",
+  "sha256": "1b1a39e78b8c6fbeec6a6207e83cee04f6ac335889a2f740d2b23cf5404790d8",
+  "size": 483955
+ },
+ "game/assets/models/zl50/zl50_rocker.glb": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_rocker.glb",
+  "sha256": "24614febfbe53dba6662465616c17203af91ae662bc335e98154c4810b1c83fe",
+  "size": 68392
+ },
+ "game/assets/models/zl50/zl50_rocker.glb.import": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_rocker.glb.import",
+  "sha256": "c94bbae1bc1cc5655bec65c166d743a12ae36067cd4797e27d9fa42bc34aef03",
+  "size": 932
+ },
+ "game/assets/models/zl50/zl50_rocker.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_rocker.glb.parts.json",
+  "sha256": "18a3ae8facaf23791c450f0c2a2ebd9ffbd750970c29633dac661b25fe0c20a2",
+  "size": 40910
+ },
+ "game/assets/models/zl50/zl50_wheel.glb": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_wheel.glb",
+  "sha256": "41872e1598d0e1dcf9292f3a6eb667810688e7ba4707fee9dd8c63c91cb1bd65",
+  "size": 637684
+ },
+ "game/assets/models/zl50/zl50_wheel.glb.import": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_wheel.glb.import",
+  "sha256": "f32e4cf8ec7ebef9567b7e93402d148541e7d75d564c8efdeb8db05e6f09a0b8",
+  "size": 930
+ },
+ "game/assets/models/zl50/zl50_wheel.glb.parts.json": {
+  "remote": "/my-project/game/assets/models/zl50/zl50_wheel.glb.parts.json",
+  "sha256": "f1b10bc1a84b4841215c898a82c1a1e539f60bc2e0c4496ee21e8acdf4bcb225",
+  "size": 317962
+ },
+ "game/assets/textures/LICENSE.txt": {
+  "remote": "/my-project/game/assets/textures/LICENSE.txt",
+  "sha256": "12904fe31752e64f01a6208bc5ba7380cd2c4e29641fe770393bd4eaa785e9ee",
+  "size": 1336
+ },
+ "game/assets/textures/anti_skid_tiles/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/anti_skid_tiles/diff.jpg",
+  "sha256": "943ebd59ed15115640db045203d2e618cc8764615cf60fe211f196f4d3a8f0a6",
+  "size": 2540461
+ },
+ "game/assets/textures/anti_skid_tiles/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/anti_skid_tiles/diff.jpg.import",
+  "sha256": "a109b5b22b854d906dabc96b71f63dee6357b62c573dbf7bf94dfb418c33c8df",
+  "size": 826
+ },
+ "game/assets/textures/anti_skid_tiles/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/anti_skid_tiles/nor.jpg",
+  "sha256": "b721935f53249bf84c9b6d1bade82d9ca4a79abfb53b97e4d80a1156ed86f5f2",
+  "size": 2511144
+ },
+ "game/assets/textures/anti_skid_tiles/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/anti_skid_tiles/nor.jpg.import",
+  "sha256": "aeb71c415fe86931bdf639af5ba847cc75eca044a26fd5dd76d0c137968d4d79",
+  "size": 823
+ },
+ "game/assets/textures/anti_skid_tiles/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/anti_skid_tiles/rough.jpg",
+  "sha256": "4cbbdcfa2250d470673833466b6e5b0b8a44348aca285cf7ec8e78280d87f1e7",
+  "size": 715432
+ },
+ "game/assets/textures/anti_skid_tiles/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/anti_skid_tiles/rough.jpg.import",
+  "sha256": "5cc25ca0208a8b43cc4e5bec09b8ccdec729e89c7dff22bfcf9e6d2f8a6a409c",
+  "size": 828
+ },
+ "game/assets/textures/asphalt_snow/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/asphalt_snow/arm.jpg",
+  "sha256": "22b3cf34d5205aa9727132fe2473b41358d7ef998f07fa4cde5a9f0ac1385969",
+  "size": 734955
+ },
+ "game/assets/textures/asphalt_snow/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/asphalt_snow/arm.jpg.import",
+  "sha256": "c57ed7a487d9b3cc1c69bec2e1f413f9c844052afb020d38e06a81a8e5eef41e",
+  "size": 819
+ },
+ "game/assets/textures/asphalt_snow/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/asphalt_snow/diff.jpg",
+  "sha256": "07ca86302150f68f3cf72735fb3d0eb5657d180cc53cfaf48aae9c36305def84",
+  "size": 1310523
+ },
+ "game/assets/textures/asphalt_snow/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/asphalt_snow/diff.jpg.import",
+  "sha256": "b0ed37fa24a863ebd582b6a70f6ab97529be31c9c85a1bace4c09799a8c5cc20",
+  "size": 823
+ },
+ "game/assets/textures/asphalt_snow/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/asphalt_snow/nor.jpg",
+  "sha256": "0ad8a2f05611f68e78e9a3bc5f117b6998ee796867fef1b077f23bfb2069ebfa",
+  "size": 1324225
+ },
+ "game/assets/textures/asphalt_snow/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/asphalt_snow/nor.jpg.import",
+  "sha256": "ebe2655c4eb0aabad7dd29898603086472ef55ea3582a11bbdcb98af168d8493",
+  "size": 820
+ },
+ "game/assets/textures/blue_metal_plate/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/blue_metal_plate/arm.jpg",
+  "sha256": "9321b539fe9cf0136ea04c3405b95ae82383f31c258b9c0e37ff8a1e577b637f",
+  "size": 419910
+ },
+ "game/assets/textures/blue_metal_plate/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/blue_metal_plate/arm.jpg.import",
+  "sha256": "2dfda2fa2d92698c1d03a9878b335127f3ee2a0616cdc4ebcb7074eae61b3e45",
+  "size": 824
+ },
+ "game/assets/textures/blue_metal_plate/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/blue_metal_plate/diff.jpg",
+  "sha256": "a0162bffce47d4a35613a12af22571b28c18412dc5805cbb69eac343554ef750",
+  "size": 395923
+ },
+ "game/assets/textures/blue_metal_plate/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/blue_metal_plate/diff.jpg.import",
+  "sha256": "a5beaeb48b1839a4bb6f3e20933e21728aad1f2334604bece3272f795fed2ea9",
+  "size": 827
+ },
+ "game/assets/textures/blue_metal_plate/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/blue_metal_plate/nor.jpg",
+  "sha256": "970f0273c9e2e3b4fc8338bfd58a28c413b70ac4d1734d9dc8a136724bde56e6",
+  "size": 238025
+ },
+ "game/assets/textures/blue_metal_plate/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/blue_metal_plate/nor.jpg.import",
+  "sha256": "ddf0afbb515f427436dbbc2e149b9761f957eb9c9347f543eaa7f2a83414451c",
+  "size": 824
+ },
+ "game/assets/textures/box_profile_metal_sheet/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/box_profile_metal_sheet/arm.jpg",
+  "sha256": "ce9c722a34df21ce469a9ffa08d9d357340866885647ba5dff48d054fa724313",
+  "size": 2879869
+ },
+ "game/assets/textures/box_profile_metal_sheet/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/box_profile_metal_sheet/arm.jpg.import",
+  "sha256": "fe95928c173c62ab4caca8b5bb5e67f62df8673bd2ab171287df3035bc2cd776",
+  "size": 830
+ },
+ "game/assets/textures/box_profile_metal_sheet/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/box_profile_metal_sheet/diff.jpg",
+  "sha256": "ac6136f370a9ec7370e2bac2e5467cabd92857693033e1a49fa67a5cafa1303b",
+  "size": 1473974
+ },
+ "game/assets/textures/box_profile_metal_sheet/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/box_profile_metal_sheet/diff.jpg.import",
+  "sha256": "03acd7a03da047b2c586722f789b90d92eea07312f26933c580d2c76001940c0",
+  "size": 834
+ },
+ "game/assets/textures/box_profile_metal_sheet/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/box_profile_metal_sheet/nor.jpg",
+  "sha256": "8f4f34e06aae460b0f0de2b1dd6f76ac2e1e251e5cc929907ff258bd04793e1e",
+  "size": 2481787
  }
 }

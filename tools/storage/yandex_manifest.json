@@ -34,9 +34,134 @@
   "sha256": "3bd8a9c45f269a5d77bc88d6bf2e4a907c2d9f1d215995105995fe97a8ad8ab4",
   "size": 1688
  },
+ "art/niyara/mh_H.npz": {
+  "remote": "/my-project/art/niyara/mh_H.npz",
+  "sha256": "919f0594b6188e840345ff5205ba2716e215b1fcdf2ba400295bbbdd5d7d69a2",
+  "size": 759166
+ },
+ "art/niyara/mh_lm_bind2.npz": {
+  "remote": "/my-project/art/niyara/mh_lm_bind2.npz",
+  "sha256": "382de28f3c2cd56724182ec778a5fa90690cf5020d9981f8ea8fdd9ff9aae57d",
+  "size": 666054
+ },
+ "art/niyara/niyara_head_q57.blend": {
+  "remote": "/my-project/art/niyara/niyara_head_q57.blend",
+  "sha256": "4878a9211cb65a351c1c0e85e7e4a8d5f8128b2e5724532527989c6c0fe4fc8e",
+  "size": 146537401
+ },
+ "art/niyara/poses_mh2.json": {
+  "remote": "/my-project/art/niyara/poses_mh2.json",
+  "sha256": "4cb0b576fa3ab318ab8d8ce3f5e9179d0b20a693ba6451516d3e626e9d634f84",
+  "size": 14617
+ },
+ "art/niyara/scripts/_earpts.py": {
+  "remote": "/my-project/art/niyara/scripts/_earpts.py",
+  "sha256": "8de970657c85b7b24d64b8dccd8225e614e8f967c5d76c88149643ed828fc7bd",
+  "size": 1636
+ },
+ "art/niyara/scripts/_mhgrey.sh": {
+  "remote": "/my-project/art/niyara/scripts/_mhgrey.sh",
+  "sha256": "cd3691c8663a801b47cd6371bef9720a2a825d99159fae631171a31021464182",
+  "size": 964
+ },
+ "art/niyara/scripts/_mhround.sh": {
+  "remote": "/my-project/art/niyara/scripts/_mhround.sh",
+  "sha256": "b75fbd63ac00a5a323f85190302a3ca52db7f208e442681495f8f13cd050cd82",
+  "size": 491
+ },
+ "art/niyara/scripts/mh_lib.py": {
+  "remote": "/my-project/art/niyara/scripts/mh_lib.py",
+  "sha256": "4276c7943558783c7c505b7592c0e698435632c143dd0def6e01d93643d6a95d",
+  "size": 1170
+ },
+ "art/niyara/scripts/mh_lm_bind.py": {
+  "remote": "/my-project/art/niyara/scripts/mh_lm_bind.py",
+  "sha256": "5746968d45a2b5d5a9cc49446ef9afc0bab172a1dc33a31d58a08b6b73cc7060",
+  "size": 4173
+ },
+ "art/niyara/scripts/mh_lm_rebind.py": {
+  "remote": "/my-project/art/niyara/scripts/mh_lm_rebind.py",
+  "sha256": "511761597d4cff7653c7a819efe91eb5f6a3cfcca8ff37b459086d1de459c33f",
+  "size": 3699
+ },
+ "art/niyara/scripts/mh_morph.py": {
+  "remote": "/my-project/art/niyara/scripts/mh_morph.py",
+  "sha256": "9a44a773e5ada651ff35370160f7974bab76b7d3dac3dee755a1082f90d855a7",
+  "size": 15569
+ },
+ "art/niyara/scripts/mh_photo_fit2.py": {
+  "remote": "/my-project/art/niyara/scripts/mh_photo_fit2.py",
+  "sha256": "e48f3eb14d5f5abfae219ca24f8203b2fdfaf236b1f4491a4d0c67b1ef96433d",
+  "size": 30172
+ },
+ "art/niyara/scripts/mh_pose.py": {
+  "remote": "/my-project/art/niyara/scripts/mh_pose.py",
+  "sha256": "2cf5ad976ac98b564df9fde2101d70ba395d42881083bc14f0c6f2baa3d18971",
+  "size": 8147
+ },
+ "art/niyara/scripts/mv_apply.py": {
+  "remote": "/my-project/art/niyara/scripts/mv_apply.py",
+  "sha256": "cdfd349df6878a1e67f235054c49f2986d7cc1b543fcbb7e67c91541b430b4f5",
+  "size": 1825
+ },
+ "art/niyara/scripts/mv_bake.py": {
+  "remote": "/my-project/art/niyara/scripts/mv_bake.py",
+  "sha256": "0772d1e3c76077644e76173fa4570f2c05169475d659814261152f5fe441c6ee",
+  "size": 8377
+ },
+ "art/niyara/scripts/mv_prep.py": {
+  "remote": "/my-project/art/niyara/scripts/mv_prep.py",
+  "sha256": "549571462d6090138441e95159024b634e67fa0fbff617f0b97fb248d9ce60b2",
+  "size": 5882
+ },
+ "art/niyara/scripts/photo_warp.py": {
+  "remote": "/my-project/art/niyara/scripts/photo_warp.py",
+  "sha256": "99ec5c4af26986eae4d45eca5302466c360cfeb250c807f67a6a8f3ec415dba5",
+  "size": 4139
+ },
+ "art/niyara/scripts/seg_front.py": {
+  "remote": "/my-project/art/niyara/scripts/seg_front.py",
+  "sha256": "53e88f2a7ae515d8f6625457e908e555623a66c23fec7298a2eb367e8388eaa4",
+  "size": 1912
+ },
+ "art/niyara/scripts/sil12.py": {
+  "remote": "/my-project/art/niyara/scripts/sil12.py",
+  "sha256": "2008240c69a03650cfcc739f7c002b6a4fcc12b18251e44f5cf937c504e516c7",
+  "size": 36257
+ },
+ "assets/logo.jpg": {
+  "remote": "/my-project/assets/logo.jpg",
+  "sha256": "26edf274a434d09d0c546f776b0b0b41f624b504a622a48efc8e89ce35276f7d",
+  "size": 37082
+ },
+ "assets/logo_small.png": {
+  "remote": "/my-project/assets/logo_small.png",
+  "sha256": "6a82cfdc68168a5676ca174b0d87ab086826132eeeb2fa3ce05c9dc567e8a797",
+  "size": 4967
+ },
+ "assets/logo_yoshlik.jpg": {
+  "remote": "/my-project/assets/logo_yoshlik.jpg",
+  "sha256": "3448962ca43f0fe0758fac730fa7d363017f982821b7db9c15db81475024a1eb",
+  "size": 99323
+ },
+ "assets_src/hd785_scene/part_18_chassis.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_18_chassis.blend",
+  "sha256": "a90aafebc096c20878a829a9e90ea94e4e14e33f8adc1948aa1e8dda134e84ab",
+  "size": 76858098
+ },
+ "assets_src/hd785_scene/part_19_chassis.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_19_chassis.blend",
+  "sha256": "48195264ead3da352299eb700402b720f6c85728f1b542d22f7eb9c9fec3d2ee",
+  "size": 36423935
+ },
  "assets_src/hd785_scene/part_20_front_brakes_L.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_20_front_brakes_L.blend",
   "sha256": "c70856128a1063b48588becf7c7e074db481d0d53fec04ec8d9d852193c64495",
   "size": 1439677
+ },
+ "assets_src/hd785_scene/part_21_front_brakes_R.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_21_front_brakes_R.blend",
+  "sha256": "99f42103460ddb2d68cc062303a6927214de713b4ecea0f5053d3f43c4ad621b",
+  "size": 1488701
  }
 }
