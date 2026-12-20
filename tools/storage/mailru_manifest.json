@@ -4493,5 +4493,3860 @@
   "remote": "/my-project/game/assets/textures/box_profile_metal_sheet/nor.jpg",
   "sha256": "8f4f34e06aae460b0f0de2b1dd6f76ac2e1e251e5cc929907ff258bd04793e1e",
   "size": 2481787
+ },
+ "game/assets/textures/box_profile_metal_sheet/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/box_profile_metal_sheet/nor.jpg.import",
+  "sha256": "9e7a58dd8b435d04b3e35b2743a6fac55cfa00a6f10ff14a2bee0d7e0db92ad9",
+  "size": 831
+ },
+ "game/assets/textures/brown_leather/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/brown_leather/diff.jpg",
+  "sha256": "b0de2403a31efa31e501b0028c0bd8e504d5bd6318f4a5ce90c550c3067f96d8",
+  "size": 2137518
+ },
+ "game/assets/textures/brown_leather/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/brown_leather/diff.jpg.import",
+  "sha256": "043dbc2d2ce12e61f1fdd32b5b6b94d4fde6cbc3887a04e55bcc5368175c27f9",
+  "size": 824
+ },
+ "game/assets/textures/brown_leather/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/brown_leather/nor.jpg",
+  "sha256": "3386277290af50b4d464dc9a9f195bbf8dd6f137b9ae0274552397d2f0135c98",
+  "size": 3030702
+ },
+ "game/assets/textures/brown_leather/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/brown_leather/nor.jpg.import",
+  "sha256": "d1de6a0ed3e35059b95c64771a82e99495e1d0968ad324f8c58b7cbd7a9ce1f2",
+  "size": 821
+ },
+ "game/assets/textures/brown_leather/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/brown_leather/rough.jpg",
+  "sha256": "f9739ef2da2e3d17b9ec253f5042f61b10dc10f3ae28f6cf6491650d3d1b0ca3",
+  "size": 686142
+ },
+ "game/assets/textures/brown_leather/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/brown_leather/rough.jpg.import",
+  "sha256": "1c1f2eb297f42e6ac224b5e8e4f15abad5e6275a418a41563c424107fac0bc2a",
+  "size": 826
+ },
+ "game/assets/textures/cliff_side/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/cliff_side/arm.jpg",
+  "sha256": "4c7eda3983f14892717baea852690840e6b4f6e7f30fb95f4f2c7c25b1856230",
+  "size": 2130381
+ },
+ "game/assets/textures/cliff_side/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/cliff_side/arm.jpg.import",
+  "sha256": "afcf9410511b799b8a4fccdf64184a1311f33aab95d10326604627a76a81400c",
+  "size": 817
+ },
+ "game/assets/textures/cliff_side/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/cliff_side/diff.jpg",
+  "sha256": "bc6f92d72eb6383ecc3a1094ed9f5b37efb36ccf83cf29699bb5990e6775afee",
+  "size": 3387348
+ },
+ "game/assets/textures/cliff_side/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/cliff_side/diff.jpg.import",
+  "sha256": "0daf7d6fce59a646d03e4eb9a89b3418bafc2942586be73633643e940c9e4631",
+  "size": 821
+ },
+ "game/assets/textures/cliff_side/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/cliff_side/nor.jpg",
+  "sha256": "eec5c0bb3daa1ad72f0f9c1d19caf78e84dfedcf3283b35b5a5dcf163718025f",
+  "size": 3585856
+ },
+ "game/assets/textures/cliff_side/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/cliff_side/nor.jpg.import",
+  "sha256": "e8e879861e7651139c66d3f341e92bf5fa88c6b339afb2ea7b69b3a71aff399f",
+  "size": 817
+ },
+ "game/assets/textures/coated_pine/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/coated_pine/diff.jpg",
+  "sha256": "377fa07523a1d2a52fb4a3b099eba0e81a6167038210cdd9791c07a0f1d39497",
+  "size": 2993766
+ },
+ "game/assets/textures/coated_pine/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/coated_pine/diff.jpg.import",
+  "sha256": "cef337d86c62d694a2af5c539e474ec39545ba433220412e318ab084df5597c4",
+  "size": 822
+ },
+ "game/assets/textures/coated_pine/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/coated_pine/nor.jpg",
+  "sha256": "ff84c4c858c54074eba887aaf2213a1f57c0e34ec3548693792dbd0b7a3f3f6b",
+  "size": 2446492
+ },
+ "game/assets/textures/coated_pine/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/coated_pine/nor.jpg.import",
+  "sha256": "7dfcff2135191b1b82d8b60a84840adb4509c437f23e3ee8b3f4452ea7fd150f",
+  "size": 819
+ },
+ "game/assets/textures/coated_pine/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/coated_pine/rough.jpg",
+  "sha256": "6ecebef8ffde1833ee9656d3bf7cf863694ad99ac041cacf2fc5432b2f5383e1",
+  "size": 491513
+ },
+ "game/assets/textures/coated_pine/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/coated_pine/rough.jpg.import",
+  "sha256": "5ddf1d8e0780de0fd59889d426d2a5106e2f2ca0d7b6f01c2d6954e40dedadeb",
+  "size": 825
+ },
+ "game/assets/textures/concrete_floor_worn_001/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/concrete_floor_worn_001/arm.jpg",
+  "sha256": "b21e63637d04b969894bd40a45df185d77671ed74b8955cd6e403c34ed465043",
+  "size": 152919
+ },
+ "game/assets/textures/concrete_floor_worn_001/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/concrete_floor_worn_001/arm.jpg.import",
+  "sha256": "3c0c156c1ab70cf6883bd00b1817288aab2b136329be665982be392363b7e326",
+  "size": 831
+ },
+ "game/assets/textures/concrete_floor_worn_001/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/concrete_floor_worn_001/diff.jpg",
+  "sha256": "6e40c0fc908f4d66431836f5abe203f3a4eb064e88824378a91a46a26e2f464c",
+  "size": 118806
+ },
+ "game/assets/textures/concrete_floor_worn_001/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/concrete_floor_worn_001/diff.jpg.import",
+  "sha256": "c08a2e60e8f670954056be16a539234bc663e789dc14f9be041b49fe8e30c2f0",
+  "size": 834
+ },
+ "game/assets/textures/concrete_floor_worn_001/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/concrete_floor_worn_001/nor.jpg",
+  "sha256": "523bd94a1be5dd2f11c2ae2b7d7c77445cf5bd9e41604db515a7c8364dcba067",
+  "size": 110906
+ },
+ "game/assets/textures/concrete_floor_worn_001/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/concrete_floor_worn_001/nor.jpg.import",
+  "sha256": "657792b3f05f5d5feeca9f95dc2976b378696dd2949904fe22ad350b6da8c821",
+  "size": 831
+ },
+ "game/assets/textures/concrete_wall_003/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/concrete_wall_003/arm.jpg",
+  "sha256": "55987cae8c5d6eb0bb09bf4cf65d45267a747294eb63b291757501e1664af51f",
+  "size": 204702
+ },
+ "game/assets/textures/concrete_wall_003/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/concrete_wall_003/arm.jpg.import",
+  "sha256": "15fec6597bf3f3425058fe0e73c0c5e593882a9f6dde013519dd53ab083dee46",
+  "size": 825
+ },
+ "game/assets/textures/concrete_wall_003/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/concrete_wall_003/diff.jpg",
+  "sha256": "7d1d4b9f5ed1aa3e6385ef3232e26e123a3dac5f364e44f9f34784e39bf8d6bb",
+  "size": 264756
+ },
+ "game/assets/textures/concrete_wall_003/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/concrete_wall_003/diff.jpg.import",
+  "sha256": "73754e968140c84719c1b487b56cf537b27ae9946a4020aa33da9e659ccdad67",
+  "size": 828
+ },
+ "game/assets/textures/concrete_wall_003/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/concrete_wall_003/nor.jpg",
+  "sha256": "9ab358a9d51aa2a361103cf6587ee0b598fa57ad8f38b40cccc8015b867938ac",
+  "size": 228062
+ },
+ "game/assets/textures/concrete_wall_003/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/concrete_wall_003/nor.jpg.import",
+  "sha256": "e06770375d421744acb91dfe9db5fa242b950dd685fee85b3b2508c733797cdb",
+  "size": 825
+ },
+ "game/assets/textures/corrugated_iron_02/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/corrugated_iron_02/diff.jpg",
+  "sha256": "1bd2b9900e066d7e6cbacc5093aa4204db71c1bbe13b42a3d8ad23d04fa8075a",
+  "size": 2325335
+ },
+ "game/assets/textures/corrugated_iron_02/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/corrugated_iron_02/diff.jpg.import",
+  "sha256": "a84d44f127915dc477ed5bd96c43e5c79ae3a1a49291d5868aefd607b0dd8679",
+  "size": 829
+ },
+ "game/assets/textures/corrugated_iron_02/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/corrugated_iron_02/nor.jpg",
+  "sha256": "a7972360f64fb44beee57750b0ad6bee1f3b64268cd9f649b5e92e1de4de0632",
+  "size": 2178443
+ },
+ "game/assets/textures/corrugated_iron_02/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/corrugated_iron_02/nor.jpg.import",
+  "sha256": "7e15ec00fadb3ca72eaefa2e3557d75a4140b6a51fb68f5ef9bba76f43a006ef",
+  "size": 826
+ },
+ "game/assets/textures/corrugated_iron_02/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/corrugated_iron_02/rough.jpg",
+  "sha256": "56ec8d8b04bac56b5d85ee2f35256b7b00d8c7a0ef13e6791cdabc5c05ed2f4b",
+  "size": 793854
+ },
+ "game/assets/textures/corrugated_iron_02/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/corrugated_iron_02/rough.jpg.import",
+  "sha256": "ab7a2fe4fa361c4ffac44f2c71310ea43e2162124d9600b595808314af954b86",
+  "size": 831
+ },
+ "game/assets/textures/denim_fabric/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/denim_fabric/arm.jpg",
+  "sha256": "23b5b0d54a673e3714974ff4afdaa995b8217cbece768fc9d9c20cdc594644ef",
+  "size": 1258863
+ },
+ "game/assets/textures/denim_fabric/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/denim_fabric/arm.jpg.import",
+  "sha256": "362f45b430431f1f985ed9af9599a79daf30a86fe0c0d5001ca7f69a29a0d078",
+  "size": 819
+ },
+ "game/assets/textures/denim_fabric/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/denim_fabric/diff.jpg",
+  "sha256": "164fdc3adbae7eab65171b05fb43aac5e3945615cb905b37b48049b2630c56d2",
+  "size": 3980719
+ },
+ "game/assets/textures/denim_fabric/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/denim_fabric/diff.jpg.import",
+  "sha256": "fd60fd8a3678082a63321460967ed142cdb05c857d9f6570cf9e3c6a52acad42",
+  "size": 822
+ },
+ "game/assets/textures/denim_fabric/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/denim_fabric/nor.jpg",
+  "sha256": "832028890fa552e6ee758d8c63f09fccf5de01d83032affac404ddd3fa214d20",
+  "size": 2110796
+ },
+ "game/assets/textures/denim_fabric/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/denim_fabric/nor.jpg.import",
+  "sha256": "5e2fda61c5b27b4b6b8e8ddd2c0249c7b7803ec8c26086e25f24b4850839d1ae",
+  "size": 820
+ },
+ "game/assets/textures/denim_twill/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/denim_twill/arm.jpg",
+  "sha256": "67ea635af1b58185d418480d06f9e5cd2b73b11efeba2f6eb90287ec2d0bedbb",
+  "size": 4663093
+ },
+ "game/assets/textures/denim_twill/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/denim_twill/arm.jpg.import",
+  "sha256": "f6b0df55d3c42a8ff6e7a72318fe5a4602881de5836c23472b24bf0fb1b4fc6d",
+  "size": 819
+ },
+ "game/assets/textures/denim_twill/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/denim_twill/diff.jpg",
+  "sha256": "f7456ece0e77f29ac3594e6965ee61f69998f17311bd5f0e0774092c573ef520",
+  "size": 4357564
+ },
+ "game/assets/textures/denim_twill/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/denim_twill/diff.jpg.import",
+  "sha256": "145e9f1a524fec0ec0e90a6fb2f7457baeea6ffed8d1ddf08c16ed5ff9be7ce6",
+  "size": 822
+ },
+ "game/assets/textures/denim_twill/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/denim_twill/nor.jpg",
+  "sha256": "7776b94f745e38b4d9c030f2d166b1f6bc6bc475a95bba1396c7b46f425e8278",
+  "size": 4224438
+ },
+ "game/assets/textures/denim_twill/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/denim_twill/nor.jpg.import",
+  "sha256": "ec1ad9f14a79515908c9c628a33208c2624e7556a9a6a7180fb8d82fdd4ef7e9",
+  "size": 819
+ },
+ "game/assets/textures/dirt/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/dirt/arm.jpg",
+  "sha256": "54bd300ba53a3bcc4772e4b5bdab7670bf52e23cc698b628c2b38315c5a9bae8",
+  "size": 653784
+ },
+ "game/assets/textures/dirt/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/dirt/arm.jpg.import",
+  "sha256": "d740b9d3fd52ac182378f6107514917a1530e83119657b3bec3ba8cf094d564e",
+  "size": 812
+ },
+ "game/assets/textures/dirt/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/dirt/diff.jpg",
+  "sha256": "6ce6ca7e28ed046f7f93fa60dcb29f8cf42cd5a539adc5676675acccfa34efd3",
+  "size": 730425
+ },
+ "game/assets/textures/dirt/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/dirt/diff.jpg.import",
+  "sha256": "12f1862b66fa91f87ebc133777077401c038543698119850577503fff96e793c",
+  "size": 815
+ },
+ "game/assets/textures/dirt/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/dirt/nor.jpg",
+  "sha256": "5a5f97d920fdcdf352b350b95558bf48bb306be1fe61a47418aadc60b7deb0ce",
+  "size": 1202783
+ },
+ "game/assets/textures/dirt/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/dirt/nor.jpg.import",
+  "sha256": "02a5564afa7232b65c96d62a9a42200e0223c4a85dcd5d512107dad1a3d588d9",
+  "size": 812
+ },
+ "game/assets/textures/fabric_pattern_05/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/fabric_pattern_05/diff.jpg",
+  "sha256": "090e3b8a097153c66539616ff7e4eaabcbbd39104b7ad98d6e0ed436843aa23f",
+  "size": 3000828
+ },
+ "game/assets/textures/fabric_pattern_05/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/fabric_pattern_05/diff.jpg.import",
+  "sha256": "59baa384270b4d56e523374ccfa9544f1af0d044422ce9aa0db4e933c771ed8e",
+  "size": 828
+ },
+ "game/assets/textures/fabric_pattern_05/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/fabric_pattern_05/nor.jpg",
+  "sha256": "3be0b006000145d8c879a381ac5937f6ab51bf7e4720f2ba7c11d3184aec7e15",
+  "size": 2908819
+ },
+ "game/assets/textures/fabric_pattern_05/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/fabric_pattern_05/nor.jpg.import",
+  "sha256": "9c35adfa1d6f40a0c925a0f4a85458ad20d7b7bfb6ae3a406dbe100d29e2518a",
+  "size": 825
+ },
+ "game/assets/textures/fabric_pattern_05/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/fabric_pattern_05/rough.jpg",
+  "sha256": "e48d14e87a5493bc4ef9bea61e85b4397ec41f93d1c3fd1ac17494475781610e",
+  "size": 438194
+ },
+ "game/assets/textures/fabric_pattern_05/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/fabric_pattern_05/rough.jpg.import",
+  "sha256": "8b43882b47155da741dd2ef70a9a59518b59485642148ede038286ef73b6f3aa",
+  "size": 831
+ },
+ "game/assets/textures/floor_tiles_06/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/floor_tiles_06/diff.jpg",
+  "sha256": "fe326c219d096e8f5d31c9be6da5a617f34c58b3042d0733f7d4450a38906b37",
+  "size": 1394898
+ },
+ "game/assets/textures/floor_tiles_06/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/floor_tiles_06/diff.jpg.import",
+  "sha256": "214034fea75769d4e60a4ecb34136c5857b3bb1fa1711a28a0a386c35e3038d9",
+  "size": 825
+ },
+ "game/assets/textures/floor_tiles_06/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/floor_tiles_06/nor.jpg",
+  "sha256": "930ee26e4018f0d44d8f011b364b141c7ccf02bd3e47b85e591cbbaeb9f47046",
+  "size": 1010594
+ },
+ "game/assets/textures/floor_tiles_06/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/floor_tiles_06/nor.jpg.import",
+  "sha256": "9263a17103bd133e4b876a417a31ed4c9b9a8839100c97f7543aa8de3d814c09",
+  "size": 822
+ },
+ "game/assets/textures/floor_tiles_06/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/floor_tiles_06/rough.jpg",
+  "sha256": "9c1996177892f220bcfdbc44675d0cd404482cfa80b1c577c7bcc100637ef8b6",
+  "size": 114013
+ },
+ "game/assets/textures/floor_tiles_06/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/floor_tiles_06/rough.jpg.import",
+  "sha256": "1ac263af49622a978da6148fd3627b7c27c56f7af4bb9a2718b3bf3fb8e69ac8",
+  "size": 828
+ },
+ "game/assets/textures/granite_tile/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/granite_tile/diff.jpg",
+  "sha256": "758f9b1cdce11bc6f6a805cdea18fb789639befe40608020ab6087c5c1cba1e5",
+  "size": 2938829
+ },
+ "game/assets/textures/granite_tile/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/granite_tile/diff.jpg.import",
+  "sha256": "8917eb3fcf4af622b53452d7a6d301e5ce577eaa7813fa1550c68990f9cfb7f3",
+  "size": 822
+ },
+ "game/assets/textures/granite_tile/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/granite_tile/nor.jpg",
+  "sha256": "53a80f10b8a8b38ac6551e4a838d1ef77602e74858dfb2364f96be5450c3bc11",
+  "size": 2486724
+ },
+ "game/assets/textures/granite_tile/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/granite_tile/nor.jpg.import",
+  "sha256": "edf6e3642971aac11612335f6002e7b6ceffcb9f7bebc0057401f283a4e72fdd",
+  "size": 819
+ },
+ "game/assets/textures/granite_tile/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/granite_tile/rough.jpg",
+  "sha256": "0bb28aebdb75b850714f936bfb180ffcbb6607342f925ad27f0bfcb5a31ca8de",
+  "size": 674755
+ },
+ "game/assets/textures/granite_tile/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/granite_tile/rough.jpg.import",
+  "sha256": "aac9277bf79f28d4921e160b4363982997a2126ce64045ea423f9720c7f3af68",
+  "size": 826
+ },
+ "game/assets/textures/gravel_floor_02/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/gravel_floor_02/arm.jpg",
+  "sha256": "8c02781ee25054fc83303e45a4bc8e1b1fdf024a4a980dc93e071f27fc3bbe22",
+  "size": 4204438
+ },
+ "game/assets/textures/gravel_floor_02/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/gravel_floor_02/arm.jpg.import",
+  "sha256": "b453ba58ff6e1d7e8d096f1fabe318ff566c41da15a4f8d376cf44a7d3f38125",
+  "size": 823
+ },
+ "game/assets/textures/gravel_floor_02/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/gravel_floor_02/diff.jpg",
+  "sha256": "27c8953655dd2f289106106bb2c2c4845f77152bf1621b3d7091bd43b5083ffc",
+  "size": 4698557
+ },
+ "game/assets/textures/gravel_floor_02/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/gravel_floor_02/diff.jpg.import",
+  "sha256": "c60c0a760571f74c7dc7c145b81992ef3f7c0f2e6c76a43d465951fe4155eefb",
+  "size": 826
+ },
+ "game/assets/textures/gravel_floor_02/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/gravel_floor_02/nor.jpg",
+  "sha256": "90f2f22016142f5ad725f8fc5540d8c9ad347db233b7540e2ab33f25ba9298e4",
+  "size": 5894173
+ },
+ "game/assets/textures/gravel_floor_02/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/gravel_floor_02/nor.jpg.import",
+  "sha256": "189aa24447e5ad88bcc9d3b3318df49b0a5a6dcb756ca6f0c9f49edd1e04af96",
+  "size": 823
+ },
+ "game/assets/textures/gravel_road/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/gravel_road/arm.jpg",
+  "sha256": "0ee75272a5fe1aec2f7f894fa1757bd69fb3a7baa88172383bf35af85b763fb7",
+  "size": 1184014
+ },
+ "game/assets/textures/gravel_road/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/gravel_road/arm.jpg.import",
+  "sha256": "aa09e95951e31b65a3e11e9983e8100e6c8eddef8b019110be8eb98d2181aa6e",
+  "size": 819
+ },
+ "game/assets/textures/gravel_road/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/gravel_road/diff.jpg",
+  "sha256": "6313bb65816f2890a247cb9a5bae003ddef98cf55099d5abaf543a88e0ab3180",
+  "size": 2871851
+ },
+ "game/assets/textures/gravel_road/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/gravel_road/diff.jpg.import",
+  "sha256": "0e3d1067aecc7147ff18b06fb82c0d69c94cebfbcba9e496b4551ee7e62a2081",
+  "size": 822
+ },
+ "game/assets/textures/gravel_road/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/gravel_road/nor.jpg",
+  "sha256": "4fc9dfc7ebfe58e531225dc55b9c89d89c1abb51670e62da086f2a8fa4fb71db",
+  "size": 3613956
+ },
+ "game/assets/textures/gravel_road/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/gravel_road/nor.jpg.import",
+  "sha256": "fb706377f2fe1ba2715318f0f906568e059045c1631b027eb06e3e67b876ce5a",
+  "size": 818
+ },
+ "game/assets/textures/grey_plaster/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/grey_plaster/arm.jpg",
+  "sha256": "89b687004c658b1a00fe95480115ef4d934d053821c17a04895d0aeb8ef9299f",
+  "size": 349854
+ },
+ "game/assets/textures/grey_plaster/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/grey_plaster/arm.jpg.import",
+  "sha256": "07dfffc3625a7496917c7c644e015493903ae9f5fd6cb9ad13f5f10a8025fdb5",
+  "size": 820
+ },
+ "game/assets/textures/grey_plaster/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/grey_plaster/diff.jpg",
+  "sha256": "dcf34c5f3801cc43189f0edae3c430b602c827956e9d6ce4b89a85e53e952da9",
+  "size": 704079
+ },
+ "game/assets/textures/grey_plaster/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/grey_plaster/diff.jpg.import",
+  "sha256": "0e5c63d7c37ebbc7a6dbca2aa5f0ee12e75511586cdd6587639834230da860a0",
+  "size": 823
+ },
+ "game/assets/textures/grey_plaster/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/grey_plaster/nor.jpg",
+  "sha256": "85fe18209cb354b582003892898ee0cd6fe6b853644e01983718fc011140c0c2",
+  "size": 355288
+ },
+ "game/assets/textures/grey_plaster/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/grey_plaster/nor.jpg.import",
+  "sha256": "85679ff7381cf7697396aaf7f76dd49ac1a78f9c2b17cae20ce52d086c8be37b",
+  "size": 819
+ },
+ "game/assets/textures/hangar_concrete_floor/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/hangar_concrete_floor/diff.jpg",
+  "sha256": "8662d6f8f1c40277a507fa259cd79392346e598de68add790b4102170092e34d",
+  "size": 2559056
+ },
+ "game/assets/textures/hangar_concrete_floor/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/hangar_concrete_floor/diff.jpg.import",
+  "sha256": "35f322a61a6d99fba80799b8536b487895fe2513e96f1181681036ee9d356c46",
+  "size": 832
+ },
+ "game/assets/textures/hangar_concrete_floor/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/hangar_concrete_floor/nor.jpg",
+  "sha256": "7fef61132d948d0e6476824289a21f8aa76a7930e2647ece0a0279d6972550f3",
+  "size": 3100672
+ },
+ "game/assets/textures/hangar_concrete_floor/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/hangar_concrete_floor/nor.jpg.import",
+  "sha256": "669216313bfb110d23caad7e1bf4d8fc4c09bc7199681a948747f1a15a7dd72a",
+  "size": 829
+ },
+ "game/assets/textures/hangar_concrete_floor/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/hangar_concrete_floor/rough.jpg",
+  "sha256": "84c37e42dd93de6c3743c7bca3558a7264cc6b8be3d0ae74babe0cdf98d5f877",
+  "size": 518102
+ },
+ "game/assets/textures/hangar_concrete_floor/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/hangar_concrete_floor/rough.jpg.import",
+  "sha256": "f7279969461e9a315c6bd092b2ed7e341329a650c7b33095c67b013535ec8974",
+  "size": 835
+ },
+ "game/assets/textures/hinoki_planks/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/hinoki_planks/diff.jpg",
+  "sha256": "e21f0bd9a5fb1ecaf1d363a8a6e0fb36f4dfb2c43dda7be3a6c2a4cb5ccda587",
+  "size": 2117798
+ },
+ "game/assets/textures/hinoki_planks/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/hinoki_planks/diff.jpg.import",
+  "sha256": "70fc9b23400fc03c1008e2abf27de8c444480ab6072d55de49975fc7ecf9a3ed",
+  "size": 824
+ },
+ "game/assets/textures/hinoki_planks/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/hinoki_planks/nor.jpg",
+  "sha256": "d068ba2c76222280bd54b12dd9bfae7e768ed1c353c184b04826ea844e553762",
+  "size": 2213410
+ },
+ "game/assets/textures/hinoki_planks/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/hinoki_planks/nor.jpg.import",
+  "sha256": "0a9e04599918b46181f081948d6b864b6a91bf5637d3cdbb952f7bd708ce46dd",
+  "size": 821
+ },
+ "game/assets/textures/hinoki_planks/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/hinoki_planks/rough.jpg",
+  "sha256": "20d2dc9fdbd2b76b267d68617836efb4af74397716f7ad9b5dff3752bdb097f5",
+  "size": 155781
+ },
+ "game/assets/textures/hinoki_planks/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/hinoki_planks/rough.jpg.import",
+  "sha256": "901fbca4d09c7c7aa91b9194a44a8a9ae2e81d558d490a82ab31a451d80063de",
+  "size": 827
+ },
+ "game/assets/textures/interior_tiles/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/interior_tiles/diff.jpg",
+  "sha256": "57d3ce95255500e7b0fa677b99b258427a1b1676bd452e90f710eb4ac41f531f",
+  "size": 2879908
+ },
+ "game/assets/textures/interior_tiles/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/interior_tiles/diff.jpg.import",
+  "sha256": "ade92d9c39a5b58ccd58de7b227f0e81c9bf98bd32254b8a801186bd3c4d7d99",
+  "size": 825
+ },
+ "game/assets/textures/interior_tiles/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/interior_tiles/nor.jpg",
+  "sha256": "67dc47321ca45fc71123eb3c285f7859ca47147d2a93655ee53d44f6a284bffe",
+  "size": 1924372
+ },
+ "game/assets/textures/interior_tiles/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/interior_tiles/nor.jpg.import",
+  "sha256": "571fd263f00101a3be0ebfa4ee66c0b2111136ea09a3bd71771cb964fade29f9",
+  "size": 822
+ },
+ "game/assets/textures/interior_tiles/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/interior_tiles/rough.jpg",
+  "sha256": "478b5cad03a064b9b25369223f8334d26c1bdc2cba08e3398c16234a4b2a1aaf",
+  "size": 521038
+ },
+ "game/assets/textures/interior_tiles/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/interior_tiles/rough.jpg.import",
+  "sha256": "842a306096c07e033c58102b3bd63957a502a3828c3dd3b1c087b9f5e3cb5a3e",
+  "size": 828
+ },
+ "game/assets/textures/laminate_floor_02/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/laminate_floor_02/diff.jpg",
+  "sha256": "2a1e6519309b369f749f06aaf241ac67ea762c686b6a848c1a79331b18a30521",
+  "size": 3225117
+ },
+ "game/assets/textures/laminate_floor_02/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/laminate_floor_02/diff.jpg.import",
+  "sha256": "873cc8e3b5973f324e866d6a6a9916c95ea44c8118273bef8fd055af8bfb5e97",
+  "size": 828
+ },
+ "game/assets/textures/laminate_floor_02/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/laminate_floor_02/nor.jpg",
+  "sha256": "49aa58c34c6770d209e63f9bdb4d16326f5dab24474cfeb18433e63fc54456de",
+  "size": 2420220
+ },
+ "game/assets/textures/laminate_floor_02/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/laminate_floor_02/nor.jpg.import",
+  "sha256": "2d03dc4d5ebca7c44ea6e8ffc0c9079deca1d4b3e8b7a8ccb5c3e00191781b18",
+  "size": 825
+ },
+ "game/assets/textures/laminate_floor_02/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/laminate_floor_02/rough.jpg",
+  "sha256": "1d48d21a8497d83d4148e4378bf6891e052c98b58cdce1f79003bcc24a3aff8f",
+  "size": 560815
+ },
+ "game/assets/textures/laminate_floor_02/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/laminate_floor_02/rough.jpg.import",
+  "sha256": "2b1427f83afabeff4d5adf1e61d81685f8d74da040217e4ca2562a19bb9e0038",
+  "size": 831
+ },
+ "game/assets/textures/lashes.png": {
+  "remote": "/my-project/game/assets/textures/lashes.png",
+  "sha256": "9600b7f6872b473d5a772095d294574f51bd9c3eaf74c8b83ee0d7495e420d8f",
+  "size": 61493
+ },
+ "game/assets/textures/lashes.png.import": {
+  "remote": "/my-project/game/assets/textures/lashes.png.import",
+  "sha256": "c8c99def233a7a21d86339a0c9898843a723e1360db120f8f06dffef43eb8570",
+  "size": 767
+ },
+ "game/assets/textures/linoleum_brown/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/linoleum_brown/diff.jpg",
+  "sha256": "8ef8462f319087f59ca05754ca30cf2e3d93d53121156976bb10c402bd8dda3b",
+  "size": 2805910
+ },
+ "game/assets/textures/linoleum_brown/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/linoleum_brown/diff.jpg.import",
+  "sha256": "80f0e5751cdc77b761b3fad23a81420096b2f42ea7bbc254c773711a4ae46fec",
+  "size": 825
+ },
+ "game/assets/textures/linoleum_brown/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/linoleum_brown/nor.jpg",
+  "sha256": "8a5c6b16511013eaecd8e9307d884a92ba795938bd72a5a87bde685e8d982857",
+  "size": 2489623
+ },
+ "game/assets/textures/linoleum_brown/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/linoleum_brown/nor.jpg.import",
+  "sha256": "9bad03d8f4d5f14881f5621f8cb874a6b2b56e6ad785d48c36ce4e4ea4de0ee5",
+  "size": 822
+ },
+ "game/assets/textures/linoleum_brown/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/linoleum_brown/rough.jpg",
+  "sha256": "4f673be3b5887d0454af5583f8536b1ae35ba06e329688c27a25d92e0d553115",
+  "size": 617859
+ },
+ "game/assets/textures/linoleum_brown/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/linoleum_brown/rough.jpg.import",
+  "sha256": "8922bb1e63c6de4a3595824c6cd0c33e558ca4f6195e0bee0fe2037e6bf106d0",
+  "size": 828
+ },
+ "game/assets/textures/long_white_tiles/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/long_white_tiles/diff.jpg",
+  "sha256": "476ccb9f93aa78dbf3be31a4de66a7b2a180c199c6ee18381498e3159d40655a",
+  "size": 2439827
+ },
+ "game/assets/textures/long_white_tiles/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/long_white_tiles/diff.jpg.import",
+  "sha256": "e5364273808323e6564ecdd7da746a6128845d06c1e1ce407bad263657257b00",
+  "size": 826
+ },
+ "game/assets/textures/long_white_tiles/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/long_white_tiles/nor.jpg",
+  "sha256": "df34d8a821182acff16a8c76e6149ab2d90fa23687893c2230273de2f8413d39",
+  "size": 2541844
+ },
+ "game/assets/textures/long_white_tiles/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/long_white_tiles/nor.jpg.import",
+  "sha256": "8b4ea08df5aa3ed7922bc7675ede7743f59f69ae923fcbb7daa2f212dd41633f",
+  "size": 823
+ },
+ "game/assets/textures/long_white_tiles/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/long_white_tiles/rough.jpg",
+  "sha256": "2ff3b8a463a80570dca0afbd2e4167db195f1c8d0d919010fa231097a00fdfd3",
+  "size": 491268
+ },
+ "game/assets/textures/long_white_tiles/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/long_white_tiles/rough.jpg.import",
+  "sha256": "a24c643878bb9e0e4b51ea0c95958d0e39bf469d28ca573a380bc1edc4442e55",
+  "size": 830
+ },
+ "game/assets/textures/metal_plate/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/metal_plate/diff.jpg",
+  "sha256": "864c9a653acd1f5034c9bbe7f955b18cc9687a81bbdfa805e7a2319939676910",
+  "size": 2670774
+ },
+ "game/assets/textures/metal_plate/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/metal_plate/diff.jpg.import",
+  "sha256": "302476b6a6ab27e524efe356d6d845b014c55d7313afe67aaaccc354bbd532e4",
+  "size": 822
+ },
+ "game/assets/textures/metal_plate/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/metal_plate/nor.jpg",
+  "sha256": "146f8c00874a584bcc4a184643e72f160da2a7568d469198e02b26c9ff93cf43",
+  "size": 2516654
+ },
+ "game/assets/textures/metal_plate/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/metal_plate/nor.jpg.import",
+  "sha256": "b1e48d89d1c0546d61ee50dfea5ea0e987700aa49e1eee839a4f71b1ba1e238f",
+  "size": 819
+ },
+ "game/assets/textures/metal_plate/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/metal_plate/rough.jpg",
+  "sha256": "756308485ce742a52831453c296452f48cf0adead7d85adfffd34c08dce23ec1",
+  "size": 775206
+ },
+ "game/assets/textures/metal_plate/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/metal_plate/rough.jpg.import",
+  "sha256": "61fcf7a5a0afbb77e3c59989927012bb43dfae78c2820e9d0315be2333dd058e",
+  "size": 825
+ },
+ "game/assets/textures/old_linoleum_flooring_01/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/old_linoleum_flooring_01/diff.jpg",
+  "sha256": "ef60d08efe91b2c79fa215affd73e2ba7e81ae175a61651e6bd9f2f3ff3607f5",
+  "size": 2702594
+ },
+ "game/assets/textures/old_linoleum_flooring_01/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/old_linoleum_flooring_01/diff.jpg.import",
+  "sha256": "f92cde20b0052397713766c7527eb0aa8e2c0495ec0e8d67cc833542551788f3",
+  "size": 834
+ },
+ "game/assets/textures/old_linoleum_flooring_01/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/old_linoleum_flooring_01/nor.jpg",
+  "sha256": "9d3d36b6d6961b3b98dc33590cacccf54be4ca0a9910e2801f84782457183097",
+  "size": 1768391
+ },
+ "game/assets/textures/old_linoleum_flooring_01/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/old_linoleum_flooring_01/nor.jpg.import",
+  "sha256": "3b1ad741ae07334e3a129f9fd22be59e39d228e23f0c2b02930bf18b05572b73",
+  "size": 832
+ },
+ "game/assets/textures/old_linoleum_flooring_01/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/old_linoleum_flooring_01/rough.jpg",
+  "sha256": "f09f4cd96334298c6fadde4f9f4d0b545a84181e3654259ad6036396c51de5a8",
+  "size": 461548
+ },
+ "game/assets/textures/old_linoleum_flooring_01/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/old_linoleum_flooring_01/rough.jpg.import",
+  "sha256": "b8f70403d6688979f385c7797fdf8ebcba37126c7074fbe6b6e750dc27a89d74",
+  "size": 838
+ },
+ "game/assets/textures/painted_concrete/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/painted_concrete/diff.jpg",
+  "sha256": "558ae59b4b9d159f24686e4ee0a768ea89cbc02f08ede82b91445d57850748b8",
+  "size": 4055196
+ },
+ "game/assets/textures/painted_concrete/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/painted_concrete/diff.jpg.import",
+  "sha256": "3e8905d36619948574aa0b7e18ad8b3d982a72edfa4821f4e6bd0ff1f4897bed",
+  "size": 826
+ },
+ "game/assets/textures/painted_concrete/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/painted_concrete/nor.jpg",
+  "sha256": "8da7fbbb29311fc53b052167c9fcfa73027c0a06808120a200295d866587a813",
+  "size": 2786551
+ },
+ "game/assets/textures/painted_concrete/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/painted_concrete/nor.jpg.import",
+  "sha256": "cd4d9ee8b0b3d2cef7e58b3cffd41de290500f509ae5d07306ed6082dd288ef1",
+  "size": 824
+ },
+ "game/assets/textures/painted_concrete/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/painted_concrete/rough.jpg",
+  "sha256": "6b05b85c31f8ab4fe8ddab10968c2b99b1a699ec2e53695a9436347bf982d676",
+  "size": 420750
+ },
+ "game/assets/textures/painted_concrete/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/painted_concrete/rough.jpg.import",
+  "sha256": "38d465cc50ed7048e0a09163f16996b225655bf531e4f574698274ac4eff5f2a",
+  "size": 829
+ },
+ "game/assets/textures/painted_plaster_wall/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/painted_plaster_wall/diff.jpg",
+  "sha256": "6fd812ed8dd5be1873c29aeef38ce9bf1fb30a22c6d4b3a12db725e98c26a1be",
+  "size": 3132937
+ },
+ "game/assets/textures/painted_plaster_wall/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/painted_plaster_wall/diff.jpg.import",
+  "sha256": "4d19b1a05240ca460fc816490224ea12f1b0e5b384fdc660461b2ff8d6bd1362",
+  "size": 831
+ },
+ "game/assets/textures/painted_plaster_wall/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/painted_plaster_wall/nor.jpg",
+  "sha256": "2d601a46ed5ce2af866741c53cafa3cba472620c272e633b6484d4de16a80eb1",
+  "size": 4048392
+ },
+ "game/assets/textures/painted_plaster_wall/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/painted_plaster_wall/nor.jpg.import",
+  "sha256": "a720a0ffc3e7f3af9d36bc31a5d7be6e9f5bdc871aa108e138f0080074d01ec9",
+  "size": 828
+ },
+ "game/assets/textures/painted_plaster_wall/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/painted_plaster_wall/rough.jpg",
+  "sha256": "e0564c297b22ab1cf4ef02a82157b84ce3b92eb4fd49d9c64b7256a8b300af82",
+  "size": 354762
+ },
+ "game/assets/textures/painted_plaster_wall/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/painted_plaster_wall/rough.jpg.import",
+  "sha256": "4509b10f488e1e5b89e12bb8c64b5ab48bab2e177cbe4e4b92340001034e8ecf",
+  "size": 834
+ },
+ "game/assets/textures/pebbled_leather/README.txt": {
+  "remote": "/my-project/game/assets/textures/pebbled_leather/README.txt",
+  "sha256": "95104cee4154dcadb4481cf603f3370862f84d537c3fb8f75fcaf079efee2bce",
+  "size": 369
+ },
+ "game/assets/textures/pebbled_leather/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/pebbled_leather/arm.jpg",
+  "sha256": "789ebd85520fc826a697550933a20b8a13676e72faf0612b5717d2d02cd8e3b2",
+  "size": 208749
+ },
+ "game/assets/textures/pebbled_leather/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/pebbled_leather/arm.jpg.import",
+  "sha256": "2ac64ce3ed3853cb7601b5ebf658787747fe655cdee1bfd629ae01f536272ba5",
+  "size": 823
+ },
+ "game/assets/textures/pebbled_leather/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/pebbled_leather/nor.jpg",
+  "sha256": "efb75bd19eda19ec1ff512e9da6eaf314296bcc7196947f7a07f4c9be41ee580",
+  "size": 522171
+ },
+ "game/assets/textures/pebbled_leather/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/pebbled_leather/nor.jpg.import",
+  "sha256": "ba70ad60a4ece32e4e2136805ade8913259b967fac5a05244f5cf5acd76e5f6c",
+  "size": 821
+ },
+ "game/assets/textures/plaster_grey_04/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/plaster_grey_04/diff.jpg",
+  "sha256": "f8fd4a4263dc257060f34021bd537d968cc04b38b332f29ddd516f1fdd5ec201",
+  "size": 1987693
+ },
+ "game/assets/textures/plaster_grey_04/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/plaster_grey_04/diff.jpg.import",
+  "sha256": "94ab770d76ee6f5a1feb82cea32ba32b864936430f28a95ffc49087c35942a51",
+  "size": 825
+ },
+ "game/assets/textures/plaster_grey_04/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/plaster_grey_04/nor.jpg",
+  "sha256": "25a501bd78e1b55d62bebe2f9fd5ff77ed796a66e092b2efbd5339e4bee15f0a",
+  "size": 3886433
+ },
+ "game/assets/textures/plaster_grey_04/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/plaster_grey_04/nor.jpg.import",
+  "sha256": "42dac63aca6c532099e9a408afd2c27aad13e31bf0da259c343ac33b16eb776e",
+  "size": 823
+ },
+ "game/assets/textures/plaster_grey_04/rough.jpg": {
+  "remote": "/my-project/game/assets/textures/plaster_grey_04/rough.jpg",
+  "sha256": "0d8cc6216ac3dc9dc4339cb17a08d249f7341961f432ae1451c35cdff222869b",
+  "size": 370366
+ },
+ "game/assets/textures/plaster_grey_04/rough.jpg.import": {
+  "remote": "/my-project/game/assets/textures/plaster_grey_04/rough.jpg.import",
+  "sha256": "91f0c47f072e160a9734fbffbf0691b90ae783d4ef58edf7276f3a51073a0caa",
+  "size": 827
+ },
+ "game/assets/textures/plywood/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/plywood/arm.jpg",
+  "sha256": "62b7b6290005dc2d2fc8c207a7ae0abb06961f27c2525955638cea711d6d9d72",
+  "size": 901468
+ },
+ "game/assets/textures/plywood/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/plywood/arm.jpg.import",
+  "sha256": "5c1d49bf15763cab3d0def1caad6cb868f6d11efd7ad4d3d31e2b516e95fc952",
+  "size": 815
+ },
+ "game/assets/textures/plywood/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/plywood/diff.jpg",
+  "sha256": "800905650fc6cab2fe7c77c41851f8ea89669f1287ad5ce67c48f435654c0af8",
+  "size": 882059
+ },
+ "game/assets/textures/plywood/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/plywood/diff.jpg.import",
+  "sha256": "b3b0113b9fbde684fe9dd6f3f16103bb07c6e7a4e5270b56d688faa6122f1bc3",
+  "size": 817
+ },
+ "game/assets/textures/plywood/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/plywood/nor.jpg",
+  "sha256": "a0d8459eb2586435790225440319586775c9b7dff8441062e077501fd0811e53",
+  "size": 648222
+ },
+ "game/assets/textures/plywood/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/plywood/nor.jpg.import",
+  "sha256": "e933cd50ecc7a311df752411e904bd14e47de113bf13cf1b9a3a98224da878c0",
+  "size": 815
+ },
+ "game/assets/textures/rock_face_03/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/rock_face_03/arm.jpg",
+  "sha256": "1921303981d12bccf72dd29d8a8daf823f1d9bb60400b447c64757203c1e2dad",
+  "size": 3215097
+ },
+ "game/assets/textures/rock_face_03/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/rock_face_03/arm.jpg.import",
+  "sha256": "c4ff5d175b359e7b13f6fd2b63c160e658b52ecfbdf9a27cbf561482dda4e14e",
+  "size": 819
+ },
+ "game/assets/textures/rock_face_03/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/rock_face_03/diff.jpg",
+  "sha256": "644ee79df7ffbf5f6afc330b64dd3f33794bab8820915fe61ffe0c88ecfd7ece",
+  "size": 3814362
+ },
+ "game/assets/textures/rock_face_03/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/rock_face_03/diff.jpg.import",
+  "sha256": "0799831c1dcef2e31aecb0c6c1d190533bb637c6e67d9e50e620849ff306bd82",
+  "size": 822
+ },
+ "game/assets/textures/rock_face_03/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/rock_face_03/nor.jpg",
+  "sha256": "a498cef4ba6191f6959b6d03fb835263c77271948264a289af24497ab7111dec",
+  "size": 4473242
+ },
+ "game/assets/textures/rock_face_03/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/rock_face_03/nor.jpg.import",
+  "sha256": "a62458c6450283501d58f66f4b61e3fdbbbfd6ede13745a365f5fe18184f309b",
+  "size": 819
+ },
+ "game/assets/textures/rocks_ground_02/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/rocks_ground_02/arm.jpg",
+  "sha256": "dc327dd84c9526d8accb821bedc5d38cf573ae208737639037359d0f29246ea1",
+  "size": 1098966
+ },
+ "game/assets/textures/rocks_ground_02/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/rocks_ground_02/arm.jpg.import",
+  "sha256": "affa4738c149a7b86f487ae392008eb6e0672f921972adca5ee3e85d05d23e30",
+  "size": 823
+ },
+ "game/assets/textures/rocks_ground_02/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/rocks_ground_02/diff.jpg",
+  "sha256": "a2a4fc4e10a307ca6e345e0df50d6115ba1058174de915bfcfdd5ff3f49dc2fa",
+  "size": 3224700
+ },
+ "game/assets/textures/rocks_ground_02/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/rocks_ground_02/diff.jpg.import",
+  "sha256": "224d8709a93a956b3547ee9ad08909ac6555ee95658a282e5fde6d9c9c86f419",
+  "size": 826
+ },
+ "game/assets/textures/rocks_ground_02/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/rocks_ground_02/nor.jpg",
+  "sha256": "bde35636a0c548e57006917287e067d11abf3bfac2d70373162deb171ca9a4ef",
+  "size": 5387529
+ },
+ "game/assets/textures/rocks_ground_02/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/rocks_ground_02/nor.jpg.import",
+  "sha256": "49e27f8e74a243f75f4a605745aef0a687f8515fbf272aa5b1f52446b9ec4974",
+  "size": 823
+ },
+ "game/assets/textures/roof_09/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/roof_09/arm.jpg",
+  "sha256": "837caae1811ad8d7633ffdfe24d78090169210b38098be3e63716870cf8c562f",
+  "size": 278085
+ },
+ "game/assets/textures/roof_09/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/roof_09/arm.jpg.import",
+  "sha256": "30066e9cef5c95a7cf07c3c0d5a5a490e89c7d951b428d0474b158021d82a44a",
+  "size": 814
+ },
+ "game/assets/textures/roof_09/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/roof_09/diff.jpg",
+  "sha256": "6baaf5dca30d14566791ad6603e3b3dbd69b76990fd8d1314efc35dd2655e818",
+  "size": 553309
+ },
+ "game/assets/textures/roof_09/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/roof_09/diff.jpg.import",
+  "sha256": "445d15b55e389ee73d1d2a39c8627742f184778d2a5ab729bf007944e50488da",
+  "size": 818
+ },
+ "game/assets/textures/roof_09/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/roof_09/nor.jpg",
+  "sha256": "60fc61343316bbe73399cdddfb3da8b47d41c2d147e2b3384f244f8be9ed1668",
+  "size": 325412
+ },
+ "game/assets/textures/roof_09/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/roof_09/nor.jpg.import",
+  "sha256": "66efb11ae0b34e4b26ae5219513d52dfc1c23c78802c2108bc24d62d574087fb",
+  "size": 815
+ },
+ "game/assets/textures/rubber_tiles/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/rubber_tiles/arm.jpg",
+  "sha256": "b4fdb4b7c569a114ccc353c1c2a01f2266412aa244d10a61026df94547d33439",
+  "size": 639130
+ },
+ "game/assets/textures/rubber_tiles/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/rubber_tiles/arm.jpg.import",
+  "sha256": "392fe0f2de9b84cbf46f28c7a5cd58a40fd16919440d671436facd5d6d6b51bb",
+  "size": 819
+ },
+ "game/assets/textures/rubber_tiles/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/rubber_tiles/diff.jpg",
+  "sha256": "07c66caf17f14b1eae8a60bfd11a3b00a88af0101d51aab370609a2f13bb8c04",
+  "size": 351085
+ },
+ "game/assets/textures/rubber_tiles/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/rubber_tiles/diff.jpg.import",
+  "sha256": "7aefed27c574729ff63489c7b733788d19d09750bdf5cd473871709c98b83932",
+  "size": 822
+ },
+ "game/assets/textures/rubber_tiles/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/rubber_tiles/nor.jpg",
+  "sha256": "9d030b6b52c039af437e5bd58590bf0b8abfbead85c02567211a341d292e5aa5",
+  "size": 477716
+ },
+ "game/assets/textures/rubber_tiles/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/rubber_tiles/nor.jpg.import",
+  "sha256": "42817e77db6f6a890e2bba7ffd7385a4e75190b915b8e8329829a5b0120bec64",
+  "size": 820
+ },
+ "game/assets/textures/rusty_metal_02/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/rusty_metal_02/arm.jpg",
+  "sha256": "2982943ffe3273a65bf788b77fc0c7a4fd8227824386d065d13a8c8c0e07db10",
+  "size": 153031
+ },
+ "game/assets/textures/rusty_metal_02/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/rusty_metal_02/arm.jpg.import",
+  "sha256": "2fbfe2bbbfb4501041199d841a0b9f9c9a9286701fabd1ae462fec14d096f14a",
+  "size": 822
+ },
+ "game/assets/textures/rusty_metal_02/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/rusty_metal_02/diff.jpg",
+  "sha256": "adaf094391518b6afe787a123942110aa88ef521c844f970b124420f5ed5d3d9",
+  "size": 564932
+ },
+ "game/assets/textures/rusty_metal_02/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/rusty_metal_02/diff.jpg.import",
+  "sha256": "a2db51b0e5e2d571e300b20bc76511879e3adf7722e85d30b1043fd026f5d91c",
+  "size": 825
+ },
+ "game/assets/textures/rusty_metal_02/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/rusty_metal_02/nor.jpg",
+  "sha256": "995197a62cac6fbb000e6e6591a3330a3b77ef069c4ac58f505b586b9bdbd97b",
+  "size": 403156
+ },
+ "game/assets/textures/rusty_metal_02/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/rusty_metal_02/nor.jpg.import",
+  "sha256": "f293a15adcf3bae734a312121ba0f667d5b695c31fa893e6aaed4bfe49b02e9f",
+  "size": 821
+ },
+ "game/assets/textures/rusty_painted_metal/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/rusty_painted_metal/arm.jpg",
+  "sha256": "cd3ef3750348bd8afa552ac41120310f740cd4bfd3c303d81e68e3100bdf7fdd",
+  "size": 372615
+ },
+ "game/assets/textures/rusty_painted_metal/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/rusty_painted_metal/arm.jpg.import",
+  "sha256": "b0afc2e9147c529db7318c4b4219dd6260b7e37809e8f48b99b79186d2571254",
+  "size": 827
+ },
+ "game/assets/textures/rusty_painted_metal/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/rusty_painted_metal/diff.jpg",
+  "sha256": "b086937b45c3628116a838363364a29bd3c5d2542cff906ec1d92d681ee80e15",
+  "size": 471866
+ },
+ "game/assets/textures/rusty_painted_metal/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/rusty_painted_metal/diff.jpg.import",
+  "sha256": "434d4866fc52a9160f492f8bf3a354d9308143727334dd49018526480666aad3",
+  "size": 830
+ },
+ "game/assets/textures/rusty_painted_metal/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/rusty_painted_metal/nor.jpg",
+  "sha256": "f3372e2f60517df2d0e02c1472eb24071d95182d771c30b7ecd8e1b5142768bb",
+  "size": 484158
+ },
+ "game/assets/textures/rusty_painted_metal/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/rusty_painted_metal/nor.jpg.import",
+  "sha256": "f55d17e61bedc0517664fcf1e312334985aa11b01b019cc049987edf2e55925a",
+  "size": 827
+ },
+ "game/assets/textures/sandy_gravel/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/sandy_gravel/arm.jpg",
+  "sha256": "ae13c0de981ab78abc39e3bec6147a06448e0865f4162cd57d54ada411df0de7",
+  "size": 765219
+ },
+ "game/assets/textures/sandy_gravel/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/sandy_gravel/arm.jpg.import",
+  "sha256": "6162d5958c5d7dcaea65b914e237371f097614c29e57714ad5f7142fbebe3c30",
+  "size": 820
+ },
+ "game/assets/textures/sandy_gravel/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/sandy_gravel/diff.jpg",
+  "sha256": "38829e669dc246e86b7ce94c4141485709988450b13f82cfc4bc6067dd69ed48",
+  "size": 795227
+ },
+ "game/assets/textures/sandy_gravel/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/sandy_gravel/diff.jpg.import",
+  "sha256": "3600835fa536cc09976d04eb062186f01b6d920212007b52ac1a1c7428d93b6c",
+  "size": 823
+ },
+ "game/assets/textures/sandy_gravel/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/sandy_gravel/nor.jpg",
+  "sha256": "f2a4c48f31cd5ad5e2b0488e89c94d284c5a2acd4367bec49a5f48f832b7e3da",
+  "size": 1159620
+ },
+ "game/assets/textures/sandy_gravel/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/sandy_gravel/nor.jpg.import",
+  "sha256": "9bd62b2db4a3ba14ffdf01a0cd46dd04e9c424c2bea19e1c6ce7cfd1a33b8994",
+  "size": 820
+ },
+ "game/assets/textures/skin/LICENSE.txt": {
+  "remote": "/my-project/game/assets/textures/skin/LICENSE.txt",
+  "sha256": "591a7e9a795d633e58a27f3b625eed1b98b2cd5631beebf2676274886ee5a510",
+  "size": 481
+ },
+ "game/assets/textures/skin/female_diff.jpg": {
+  "remote": "/my-project/game/assets/textures/skin/female_diff.jpg",
+  "sha256": "19c3bd0524676c25726de183a4d44bf90f85981e992aa187e1ac7aefcc0e28ea",
+  "size": 423631
+ },
+ "game/assets/textures/skin/female_diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/skin/female_diff.jpg.import",
+  "sha256": "0f379bba079215d6ddd1e3f1ee28dffd0a0ce3434c32009cce485f12cd83eb1e",
+  "size": 788
+ },
+ "game/assets/textures/skin/male_diff.jpg": {
+  "remote": "/my-project/game/assets/textures/skin/male_diff.jpg",
+  "sha256": "dd2d5fa9691d083011acae6dff40878224b17375ae97fd896f5013dfc9fd0e66",
+  "size": 452962
+ },
+ "game/assets/textures/skin/male_diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/skin/male_diff.jpg.import",
+  "sha256": "3f1dc5c2c974510e807a0253fd4f31c131baa258f2091355979b2778d31f6242",
+  "size": 782
+ },
+ "game/assets/textures/skin_pores_n.png": {
+  "remote": "/my-project/game/assets/textures/skin_pores_n.png",
+  "sha256": "565f00ed61150c26d7fe92541bcb706085c22afa0e637ab18b836d493a76ea48",
+  "size": 412803
+ },
+ "game/assets/textures/skin_pores_n.png.import": {
+  "remote": "/my-project/game/assets/textures/skin_pores_n.png.import",
+  "sha256": "bab8a966652e3cb852f7ead4cd64b2fe2fa0147fb7d804c815ae4fe47d1984aa",
+  "size": 786
+ },
+ "game/assets/textures/snow_02/arm.jpg": {
+  "remote": "/my-project/game/assets/textures/snow_02/arm.jpg",
+  "sha256": "b17b8e2f1be87aa72e024993b4353a897af041fb76e6a9b31887fb0c09eac2d2",
+  "size": 390341
+ },
+ "game/assets/textures/snow_02/arm.jpg.import": {
+  "remote": "/my-project/game/assets/textures/snow_02/arm.jpg.import",
+  "sha256": "92639773660d82b66692045c8dd029d17fa45898557cd27b03d64c97be9713a4",
+  "size": 815
+ },
+ "game/assets/textures/snow_02/diff.jpg": {
+  "remote": "/my-project/game/assets/textures/snow_02/diff.jpg",
+  "sha256": "d185c2853c7e674161789db4eed1c5708d85e4f6e3dcb5698209568adf02aa98",
+  "size": 1314409
+ },
+ "game/assets/textures/snow_02/diff.jpg.import": {
+  "remote": "/my-project/game/assets/textures/snow_02/diff.jpg.import",
+  "sha256": "a302dc5d08b87340136504905521355cb7a10af0ed90314374d84387ae1c03e9",
+  "size": 818
+ },
+ "game/assets/textures/snow_02/nor.jpg": {
+  "remote": "/my-project/game/assets/textures/snow_02/nor.jpg",
+  "sha256": "288539ee33387e91035be4dc8d10da574bf6a95c8374d33b6b1dc465c6949e8f",
+  "size": 4761595
+ },
+ "game/assets/textures/snow_02/nor.jpg.import": {
+  "remote": "/my-project/game/assets/textures/snow_02/nor.jpg.import",
+  "sha256": "5b622e2f1c0c42f656090ab12330c0013aa3ccce51be833df2f2774a0bf03ac8",
+  "size": 815
+ },
+ "game/data/catalog_hd785.json": {
+  "remote": "/my-project/game/data/catalog_hd785.json",
+  "sha256": "31fa60b2a37b9baaefacc24bea400d5a6a9ce72c55f75c2c0f124143d04fce13",
+  "size": 1168317
+ },
+ "game/data/faults_aux.json": {
+  "remote": "/my-project/game/data/faults_aux.json",
+  "sha256": "e88f1086aa22aa31ac6eae39474ad936eab31ff2a3a1c02e60fe3be6ccd307d8",
+  "size": 562395
+ },
+ "game/data/schedule_2026_12.json": {
+  "remote": "/my-project/game/data/schedule_2026_12.json",
+  "sha256": "3f42b3d3469d9e279c6104b11e0e3b8eb5c209258a1fd098d22420dc9b926953",
+  "size": 35233
+ },
+ "game/data/to_norms.json": {
+  "remote": "/my-project/game/data/to_norms.json",
+  "sha256": "0e2066dda78a7855771a68daa80d1b2ed2affcb2981a4fceb39d7fede9c3c3bd",
+  "size": 20364
+ },
+ "game/export_presets.cfg": {
+  "remote": "/my-project/game/export_presets.cfg",
+  "sha256": "722431c3d58093ab532494e1aec006eb467124207e4698f95944b5a3a5a6b97a",
+  "size": 2147
+ },
+ "game/main.tscn": {
+  "remote": "/my-project/game/main.tscn",
+  "sha256": "64fe18a0958e1fef9ff9ec8f3c85e59e993ca24463f9a3f23c77669fc1762313",
+  "size": 159
+ },
+ "game/project.godot": {
+  "remote": "/my-project/game/project.godot",
+  "sha256": "3a85f96ee1637591a528e2c2215f6f2dab4f3b31317fe44ea93ac9c28b1406b1",
+  "size": 1409
+ },
+ "game/scripts/audio/audio_ctrl.gd": {
+  "remote": "/my-project/game/scripts/audio/audio_ctrl.gd",
+  "sha256": "b87a511a8d72046d2fa7d17a4445ded1460ab1cd145c2e29b32f168a65ee6678",
+  "size": 10914
+ },
+ "game/scripts/audio/audio_ctrl.gd.uid": {
+  "remote": "/my-project/game/scripts/audio/audio_ctrl.gd.uid",
+  "sha256": "cf6bbecdfcf45c25da38f1e685cb61b6bba9b533cc798ac804889170ace07928",
+  "size": 20
+ },
+ "game/scripts/camera_rig.gd": {
+  "remote": "/my-project/game/scripts/camera_rig.gd",
+  "sha256": "e682d339dca58552aef90f6237eb7ebbffdf1d6f00b9ffa943fd5afb79ba75a6",
+  "size": 3180
+ },
+ "game/scripts/camera_rig.gd.uid": {
+  "remote": "/my-project/game/scripts/camera_rig.gd.uid",
+  "sha256": "3e611e42c0939044061a738f2257a693544007d80e7367db5c4bcaeeeddb728f",
+  "size": 20
+ },
+ "game/scripts/core/documents.gd": {
+  "remote": "/my-project/game/scripts/core/documents.gd",
+  "sha256": "619585dcbea81064fa11c9e5287df919a0d4773bc12b347deae1554e2581c746",
+  "size": 19874
+ },
+ "game/scripts/core/documents.gd.uid": {
+  "remote": "/my-project/game/scripts/core/documents.gd.uid",
+  "sha256": "b1b568a9fdc7ebb0c7d3658975014066b8b6a2a5687cb01f64b4f682cf979b33",
+  "size": 20
+ },
+ "game/scripts/core/game_state.gd": {
+  "remote": "/my-project/game/scripts/core/game_state.gd",
+  "sha256": "75c5500210a2936cbe27b3a7562481a24f89000fb0ad56cfc9017081fede6c6f",
+  "size": 11584
+ },
+ "game/scripts/core/game_state.gd.uid": {
+  "remote": "/my-project/game/scripts/core/game_state.gd.uid",
+  "sha256": "ce234671305308b21ce1d0a7b0b0053c74c35d73294f1c9f32e8d64e066c32f5",
+  "size": 20
+ },
+ "game/scripts/core/inventory.gd": {
+  "remote": "/my-project/game/scripts/core/inventory.gd",
+  "sha256": "1e582d3c3e60f48bf4b3bdd6cf5a88bb9fe5b782b8172083862dca0d297fe455",
+  "size": 5338
+ },
+ "game/scripts/core/inventory.gd.uid": {
+  "remote": "/my-project/game/scripts/core/inventory.gd.uid",
+  "sha256": "c0129be04820897a2b8ad125e129496e309de367707979d001681aeac4a45399",
+  "size": 20
+ },
+ "game/scripts/core/pbr.gd": {
+  "remote": "/my-project/game/scripts/core/pbr.gd",
+  "sha256": "880d024723005c5c9e010405ef3e7c4de8a8dab538941824494814b47f705d11",
+  "size": 2050
+ },
+ "game/scripts/core/pbr.gd.uid": {
+  "remote": "/my-project/game/scripts/core/pbr.gd.uid",
+  "sha256": "537d435ddf7fe6d13ca9da53a6717277011d87952856ba2a6319beb4f488866a",
+  "size": 19
+ },
+ "game/scripts/core/photo_service.gd": {
+  "remote": "/my-project/game/scripts/core/photo_service.gd",
+  "sha256": "e8bec08e2fb9e5396c7a25fd63d43e3eee5a211156be346c05557b1d7ace2126",
+  "size": 10394
+ },
+ "game/scripts/core/photo_service.gd.uid": {
+  "remote": "/my-project/game/scripts/core/photo_service.gd.uid",
+  "sha256": "a39bbf8450c27e19f61eb3d0646be4a1f9648d2527c19dd365c007cce19cedb3",
+  "size": 20
+ },
+ "game/scripts/core/signatures.gd": {
+  "remote": "/my-project/game/scripts/core/signatures.gd",
+  "sha256": "84c7f940168fb5d04d4ba9b36594cdd82b0134f91d50e106c72ac6581ad96059",
+  "size": 5737
+ },
+ "game/scripts/core/signatures.gd.uid": {
+  "remote": "/my-project/game/scripts/core/signatures.gd.uid",
+  "sha256": "3ff3164a56c2db0c831ac1a68107e6fbb0c90be3a84b74b53fff80221ad4b7c4",
+  "size": 20
+ },
+ "game/scripts/core/staff.gd": {
+  "remote": "/my-project/game/scripts/core/staff.gd",
+  "sha256": "4cb281d3ef61ed24c8be8f74e543836d0e38c8a1d3fff1313c113292b95b6467",
+  "size": 27155
+ },
+ "game/scripts/core/staff.gd.uid": {
+  "remote": "/my-project/game/scripts/core/staff.gd.uid",
+  "sha256": "ae67ae6918756941d4bc7b0e9611fcd60d218fc0f14bbc0825e98e33fe5d13df",
+  "size": 20
+ },
+ "game/scripts/core/stamp_view.gd": {
+  "remote": "/my-project/game/scripts/core/stamp_view.gd",
+  "sha256": "33746f332f4856d40ee0e5fd58f5286796d2418ac2975ec5e84ce7242d5c7bc9",
+  "size": 2830
+ },
+ "game/scripts/core/stamp_view.gd.uid": {
+  "remote": "/my-project/game/scripts/core/stamp_view.gd.uid",
+  "sha256": "95f0d644da4d36fe920ea4b7da31c543d0e005d31ae77f0698d8208ce349035e",
+  "size": 20
+ },
+ "game/scripts/data/fleet.gd": {
+  "remote": "/my-project/game/scripts/data/fleet.gd",
+  "sha256": "ac1c566c5668078f00200e728a3797360ba3f8109d69670230e18d561cffa3d9",
+  "size": 5548
+ },
+ "game/scripts/data/fleet.gd.uid": {
+  "remote": "/my-project/game/scripts/data/fleet.gd.uid",
+  "sha256": "f85b19e3def821ec6a3c86de737d388b799ebabecad53e10985eede4eb6c9aec",
+  "size": 19
+ },
+ "game/scripts/main.gd": {
+  "remote": "/my-project/game/scripts/main.gd",
+  "sha256": "0f7837706d1dbca024155dad088902dcb39c2cce8ed9df577d65b9eb902e59a0",
+  "size": 62169
+ },
+ "game/scripts/main.gd.uid": {
+  "remote": "/my-project/game/scripts/main.gd.uid",
+  "sha256": "8abf5bf082661bdb14664e64327f13c2f1f4f1933e3ab1771616444509cda03a",
+  "size": 19
+ },
+ "game/scripts/models/glb_model.gd": {
+  "remote": "/my-project/game/scripts/models/glb_model.gd",
+  "sha256": "7ac3f8e9f19a14a30d15fc873b92c3aef8e2aec0f4b90b3392ff3b6dfc959b96",
+  "size": 10663
+ },
+ "game/scripts/models/glb_model.gd.uid": {
+  "remote": "/my-project/game/scripts/models/glb_model.gd.uid",
+  "sha256": "717ab3e33603b1968b096ccf9ad66a9bc3879d83fc966f939f7fd91efd80900a",
+  "size": 20
+ },
+ "game/scripts/models/hd785.gd": {
+  "remote": "/my-project/game/scripts/models/hd785.gd",
+  "sha256": "fd8fd42fc11845a20ba025704f7f986791c45e7d885ca335355907b7d09ce253",
+  "size": 12600
+ },
+ "game/scripts/models/hd785.gd.uid": {
+  "remote": "/my-project/game/scripts/models/hd785.gd.uid",
+  "sha256": "5ae5e03c871214dfaeb268ef49c5642a9325175fc26fc4b8d5cabfccaaac5104",
+  "size": 20
+ },
+ "game/scripts/models/hyd_cyl.gd": {
+  "remote": "/my-project/game/scripts/models/hyd_cyl.gd",
+  "sha256": "6a56251e25404419488fd301a7516915bd81196bb6ab0f1b4aad2b61ffedbc1e",
+  "size": 4150
+ },
+ "game/scripts/models/hyd_cyl.gd.uid": {
+  "remote": "/my-project/game/scripts/models/hyd_cyl.gd.uid",
+  "sha256": "563b038e2e70d4b1a7f6522207f34c618e39abd7461de1e9ec64e7f351c9099e",
+  "size": 20
+ },
+ "game/scripts/models/kit.gd": {
+  "remote": "/my-project/game/scripts/models/kit.gd",
+  "sha256": "50a2859a1d65e31a50f1be9360a5aa59ac081155ee138d4b4a1b18a9615b769c",
+  "size": 14166
+ },
+ "game/scripts/models/kit.gd.uid": {
+  "remote": "/my-project/game/scripts/models/kit.gd.uid",
+  "sha256": "80538c37b7cc40a6ccbc09ae6c793aa377088f24c769f1f09a6154f75bec07bc",
+  "size": 19
+ },
+ "game/scripts/models/pc1250.gd": {
+  "remote": "/my-project/game/scripts/models/pc1250.gd",
+  "sha256": "818ca67dac815dac2a10d1f307f928b7107109042f8533496bd843ef85f67522",
+  "size": 8505
+ },
+ "game/scripts/models/pc1250.gd.uid": {
+  "remote": "/my-project/game/scripts/models/pc1250.gd.uid",
+  "sha256": "657c11670cdbca6faca983a453431495fd774296d60466272c8e800cce46c9f9",
+  "size": 20
+ },
+ "game/scripts/player_fp.gd": {
+  "remote": "/my-project/game/scripts/player_fp.gd",
+  "sha256": "fac50dd0a13810e45f0329e3af5831d5a4d64a12515f29f29a8ff3343d595cfc",
+  "size": 5026
+ },
+ "game/scripts/player_fp.gd.uid": {
+  "remote": "/my-project/game/scripts/player_fp.gd.uid",
+  "sha256": "cfe17daf10e0887c5263596ecc354f49b59aabecd90e05ca9ee884575fb0da5f",
+  "size": 19
+ },
+ "game/scripts/sim/accountant.gd": {
+  "remote": "/my-project/game/scripts/sim/accountant.gd",
+  "sha256": "e7acc6b5f5334de3e6c6a2172e1583a9f5a8e0c276df3ca73fe6278d686a804d",
+  "size": 4625
+ },
+ "game/scripts/sim/accountant.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/accountant.gd.uid",
+  "sha256": "27802e6cfa8b37197d196685310c0b5f8ba939d002da4f3802aeb0d61b4b5de9",
+  "size": 20
+ },
+ "game/scripts/sim/add_welder.gd": {
+  "remote": "/my-project/game/scripts/sim/add_welder.gd",
+  "sha256": "30a9927cfd54db427eb8897b72278f43b48d7f5dacfe8517714229ed5eb308dc",
+  "size": 5790
+ },
+ "game/scripts/sim/add_welder.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/add_welder.gd.uid",
+  "sha256": "f9f8686f7ea0c3b64e8ed3bfba710c625b21c09f4964b19ca0d5762be2f774b8",
+  "size": 20
+ },
+ "game/scripts/sim/aux_vehicle.gd": {
+  "remote": "/my-project/game/scripts/sim/aux_vehicle.gd",
+  "sha256": "b57041c2fb91dcd4508585d9e13858f02d9d06fd8050fdf04077a1b7b456e428",
+  "size": 43506
+ },
+ "game/scripts/sim/aux_vehicle.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/aux_vehicle.gd.uid",
+  "sha256": "09fe1ab2518b7f8315c0d50318a720d0c79c8f52c403e4c585b5423ca1b0400f",
+  "size": 20
+ },
+ "game/scripts/sim/blasting.gd": {
+  "remote": "/my-project/game/scripts/sim/blasting.gd",
+  "sha256": "4f10ebb45f681eec49f4e3df3e7f149d1ababcfd4d5201fc302f7782d4bb7428",
+  "size": 27203
+ },
+ "game/scripts/sim/blasting.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/blasting.gd.uid",
+  "sha256": "f8882bc17b6021ea798d1277569c0d8b079c09aa69c1b983a2e980788ed3172a",
+  "size": 20
+ },
+ "game/scripts/sim/cable_rope.gd": {
+  "remote": "/my-project/game/scripts/sim/cable_rope.gd",
+  "sha256": "d816d6ed827d8095416ea935ee8162e8e6bca37cfba93d3ce50de1013ba67668",
+  "size": 7545
+ },
+ "game/scripts/sim/cable_rope.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/cable_rope.gd.uid",
+  "sha256": "9e05b45465c237120c4a4dc184ccc8d941a5d885eea269bf904fbd221d3d83e1",
+  "size": 20
+ },
+ "game/scripts/sim/canteen_life.gd": {
+  "remote": "/my-project/game/scripts/sim/canteen_life.gd",
+  "sha256": "25c1aeb73db961a4ccb76a9a2c3dfdca547d244e5aa50159862f691ccf761356",
+  "size": 14066
+ },
+ "game/scripts/sim/canteen_life.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/canteen_life.gd.uid",
+  "sha256": "acafd6d9a1dbc038d891efbc526d4ac556a50ac2a12bc9f36283cea38d601f7f",
+  "size": 19
+ },
+ "game/scripts/sim/components.gd": {
+  "remote": "/my-project/game/scripts/sim/components.gd",
+  "sha256": "4b457acf9623d24336cabe8b83eca8c01252424cdd64b3e436d0b94797f330ca",
+  "size": 17743
+ },
+ "game/scripts/sim/components.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/components.gd.uid",
+  "sha256": "082f25655a6d5b759b237edcff79994d74138915f6b2a315fcf7e68c2523f090",
+  "size": 20
+ },
+ "game/scripts/sim/condition_monitor.gd": {
+  "remote": "/my-project/game/scripts/sim/condition_monitor.gd",
+  "sha256": "b1f83b40c172e29a1fdb2f0c145c71900e7f723b2c4de865847e7d041f7d1152",
+  "size": 14649
+ },
+ "game/scripts/sim/condition_monitor.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/condition_monitor.gd.uid",
+  "sha256": "6fb96f437ea4a3b91f86385b40a1f43fca6f33da6bc45d4002e2883ff6371f66",
+  "size": 20
+ },
+ "game/scripts/sim/daily_goals.gd": {
+  "remote": "/my-project/game/scripts/sim/daily_goals.gd",
+  "sha256": "2a462aa4fa2317663dc6ac2a1860e304ca72b37719abf57e4063f9ec2b719283",
+  "size": 7923
+ },
+ "game/scripts/sim/daily_goals.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/daily_goals.gd.uid",
+  "sha256": "c2f0448d10c3e42cae81e2690abf44486a84d1a2b27c46c498b4033470b4cc2a",
+  "size": 20
+ },
+ "game/scripts/sim/development.gd": {
+  "remote": "/my-project/game/scripts/sim/development.gd",
+  "sha256": "2f55d6cd05fbeebb968b4a0a8955c2dca361c7d690d3c48af97e01d24dfdd559",
+  "size": 13014
+ },
+ "game/scripts/sim/development.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/development.gd.uid",
+  "sha256": "82d646cdbedcfa8bb9aab54dd67c5265786f8c178fe6ab4fdea61efaafd5e57c",
+  "size": 20
+ },
+ "game/scripts/sim/dispatcher.gd": {
+  "remote": "/my-project/game/scripts/sim/dispatcher.gd",
+  "sha256": "470fee15bfdef1cb1e70836f65504e257aa7ee73dbc820bc4ad2b577520847c5",
+  "size": 1663
+ },
+ "game/scripts/sim/dispatcher.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/dispatcher.gd.uid",
+  "sha256": "41f9f4723111d20173f269b3dbebae81f4a287d322a05be2224d3d7030ce31de",
+  "size": 19
+ },
+ "game/scripts/sim/drill_rig.gd": {
+  "remote": "/my-project/game/scripts/sim/drill_rig.gd",
+  "sha256": "de2157cf6cf29984d4572063a6f4220307b26544a87564bc472bbe1ef089f32e",
+  "size": 8244
+ },
+ "game/scripts/sim/drill_rig.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/drill_rig.gd.uid",
+  "sha256": "0874edaa7ceb604378917f100ec08eefffd0180fca30895c90bd2d301c81887c",
+  "size": 20
+ },
+ "game/scripts/sim/engine_model.gd": {
+  "remote": "/my-project/game/scripts/sim/engine_model.gd",
+  "sha256": "d51f148f60cb81ac8e71c006ec21b3e36a2c0a11774b68125927e61ed092c90f",
+  "size": 38093
+ },
+ "game/scripts/sim/excavator.gd": {
+  "remote": "/my-project/game/scripts/sim/excavator.gd",
+  "sha256": "357dd2f869bd836ba969d669a20ac82b5204987de240746913f96c795f668728",
+  "size": 7828
+ },
+ "game/scripts/sim/excavator.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/excavator.gd.uid",
+  "sha256": "c9e4482a1e0f07eaa322d421070d42e41fb9a1406634feebd4081e4d35888347",
+  "size": 19
+ },
+ "game/scripts/sim/faults.gd": {
+  "remote": "/my-project/game/scripts/sim/faults.gd",
+  "sha256": "15db9d48d2e880cd175ec4947e47059a1279c35220406a613a7fb302667e8437",
+  "size": 32157
+ },
+ "game/scripts/sim/faults.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/faults.gd.uid",
+  "sha256": "a36b2bcabea12c4adada8f7c487b9be108393addb4b3524d1fbeea07abc3255c",
+  "size": 20
+ },
+ "game/scripts/sim/field_service.gd": {
+  "remote": "/my-project/game/scripts/sim/field_service.gd",
+  "sha256": "125597acd52501aa29c9570a65ac5585da1c59301f31fc4d065ebed671ba703a",
+  "size": 15039
+ },
+ "game/scripts/sim/field_service.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/field_service.gd.uid",
+  "sha256": "e9f11e61ace3ce81eea97fd9e2e3d6be46db00e9c0ad6d25308c2594712a8987",
+  "size": 20
+ },
+ "game/scripts/sim/fuel_station.gd": {
+  "remote": "/my-project/game/scripts/sim/fuel_station.gd",
+  "sha256": "83f7eae92fe9700ffbc5b99be834d97ed0f796f6b9e83ac7169f5fd7e039c9ac",
+  "size": 523
+ },
+ "game/scripts/sim/fuel_station.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/fuel_station.gd.uid",
+  "sha256": "b3de3a446a72328122adcad946981c99c178a0405a9a95a46cacedf21b9074f9",
+  "size": 20
+ },
+ "game/scripts/sim/haul_truck.gd": {
+  "remote": "/my-project/game/scripts/sim/haul_truck.gd",
+  "sha256": "f06b3fa35f499a4e516bfaa35dc4e7a68e0de9a0a848052e32b7398b277ee000",
+  "size": 60664
+ },
+ "game/scripts/sim/haul_truck.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/haul_truck.gd.uid",
+  "sha256": "c02d2141e92dd715d3c60a396d2db044373f13541713703227ac80470b1d193a",
+  "size": 19
+ },
+ "game/scripts/sim/inspection.gd": {
+  "remote": "/my-project/game/scripts/sim/inspection.gd",
+  "sha256": "824d7716a585e345c27ef6ce6814659df78bf9adaaeb4072488e8d0eb28499f2",
+  "size": 7031
+ },
+ "game/scripts/sim/inspection.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/inspection.gd.uid",
+  "sha256": "fc8c89cf1ba82e18a7a61b504c3f70419111f756c49ba7dd5108f6f73bd9b527",
+  "size": 20
+ },
+ "game/scripts/sim/maintenance.gd": {
+  "remote": "/my-project/game/scripts/sim/maintenance.gd",
+  "sha256": "d104d9d6f2f330719808035237466f24948f3f539b5e743e8d2d40d17181dbea",
+  "size": 35178
+ },
+ "game/scripts/sim/maintenance.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/maintenance.gd.uid",
+  "sha256": "4831f046fbea8d64195c503376307f16013db31813c57b937451982f3c9ba814",
+  "size": 19
+ },
+ "game/scripts/sim/mining.gd": {
+  "remote": "/my-project/game/scripts/sim/mining.gd",
+  "sha256": "005d27e362dd54f31274eb5f0753d1c6de708628a74bbb6f1bd6a5f0c379c96f",
+  "size": 13665
+ },
+ "game/scripts/sim/mining.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/mining.gd.uid",
+  "sha256": "984868d736a76c317c3f915690ccad329870607181039db1a81e6f418a0a49e6",
+  "size": 19
+ },
+ "game/scripts/sim/npc_life.gd": {
+  "remote": "/my-project/game/scripts/sim/npc_life.gd",
+  "sha256": "386c0c067b631cfa627240613a4e09e79e9e4687e06680e051308b0e988d8d3e",
+  "size": 8403
+ },
+ "game/scripts/sim/npc_life.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/npc_life.gd.uid",
+  "sha256": "f7b86ec67d72f2a2095785520eb1f78f041875b80fd7f4db3b41b443a63a40eb",
+  "size": 20
+ },
+ "game/scripts/sim/payroll.gd": {
+  "remote": "/my-project/game/scripts/sim/payroll.gd",
+  "sha256": "83c41a6dc7f3c1a5c1457fd9d980c20c1edceb429805646cfe746d497c38f38e",
+  "size": 11550
+ },
+ "game/scripts/sim/payroll.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/payroll.gd.uid",
+  "sha256": "6f466a727a90df03ae08f51f777a7403e65fa2b3b0984d99954a7660955bfc4e",
+  "size": 20
+ },
+ "game/scripts/sim/pmu.gd": {
+  "remote": "/my-project/game/scripts/sim/pmu.gd",
+  "sha256": "50cd7f9c86dd3658be53617043ba736c4b3f273dab6193d902c1ca3e543e9db3",
+  "size": 7259
+ },
+ "game/scripts/sim/pmu.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/pmu.gd.uid",
+  "sha256": "4c731e88bb3a58761b13cb93205cf2434cf531d685ffdaa1ef0056c3f2b12f2c",
+  "size": 20
+ },
+ "game/scripts/sim/psp.gd": {
+  "remote": "/my-project/game/scripts/sim/psp.gd",
+  "sha256": "e233adab27c38d7187da927e9ce0f8a624ee0e04080166dcca807ec821d1f271",
+  "size": 7077
+ },
+ "game/scripts/sim/psp.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/psp.gd.uid",
+  "sha256": "5a287127ef214085283bd9d66ebc9e872848fc42f9b6886709407a18495ec9c5",
+  "size": 20
+ },
+ "game/scripts/sim/safety_audit.gd": {
+  "remote": "/my-project/game/scripts/sim/safety_audit.gd",
+  "sha256": "cf6d684594d215d90747bd8c1d9e225c5418f4d451a5e3e74b689ab4746112e3",
+  "size": 19425
+ },
+ "game/scripts/sim/safety_audit.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/safety_audit.gd.uid",
+  "sha256": "c94d4e3d65f118faf67fb2b321d2a36090bc5413ff3274b4f2a020970a032680",
+  "size": 20
+ },
+ "game/scripts/sim/shift_docs.gd": {
+  "remote": "/my-project/game/scripts/sim/shift_docs.gd",
+  "sha256": "552240d135bf237c3f12cc88660b9bb226b18023accf5aa01554e7481201acdd",
+  "size": 15952
+ },
+ "game/scripts/sim/shift_docs.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/shift_docs.gd.uid",
+  "sha256": "97b4fe2838f3d22b9058e92b29ec85fb00bf7461ca7916e498b5fa5bc38a3f97",
+  "size": 20
+ },
+ "game/scripts/sim/shift_service.gd": {
+  "remote": "/my-project/game/scripts/sim/shift_service.gd",
+  "sha256": "1503c649aef240377c1d6a56c60fab829ba3690323877133bb3580a88c8c1d74",
+  "size": 24939
+ },
+ "game/scripts/sim/shift_service.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/shift_service.gd.uid",
+  "sha256": "b4ce3f35e22cba4be62e2da58343db1c8a8dff1ee78c2e5d78e914c2a85c5b82",
+  "size": 20
+ },
+ "game/scripts/sim/shower_service.gd": {
+  "remote": "/my-project/game/scripts/sim/shower_service.gd",
+  "sha256": "7b79d1ba13fd5761e01519b24ddb73823a68666b2584b362b78351d05daa75cf",
+  "size": 8451
+ },
+ "game/scripts/sim/shower_service.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/shower_service.gd.uid",
+  "sha256": "39ce5049030b6418ddba636c437c136894418703dac6bb4d0158b4f6d59a6335",
+  "size": 19
+ },
+ "game/scripts/sim/slot_set.gd": {
+  "remote": "/my-project/game/scripts/sim/slot_set.gd",
+  "sha256": "122e765c7e5cca652d9b2febf47fc94e7a74bd7b51047c3a6ff1538d9f840cb6",
+  "size": 488
+ },
+ "game/scripts/sim/slot_set.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/slot_set.gd.uid",
+  "sha256": "ec23a1cb7d0caaad0894e17c42f09824e19fb0272d3776927e462ddfbc75456f",
+  "size": 19
+ },
+ "game/scripts/sim/tow_trailer.gd": {
+  "remote": "/my-project/game/scripts/sim/tow_trailer.gd",
+  "sha256": "072711153dc47da104c3fe9b59e69c44265f8deaf90c14cac8011c0013e86f9c",
+  "size": 3439
+ },
+ "game/scripts/sim/tow_trailer.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/tow_trailer.gd.uid",
+  "sha256": "f78979dc49ff1919cf2b0330af51513aa9b318811db89030016a62be813793bc",
+  "size": 20
+ },
+ "game/scripts/sim/transport_service.gd": {
+  "remote": "/my-project/game/scripts/sim/transport_service.gd",
+  "sha256": "2f377612b16f245f030988fc2827493899f283ef413a18a20bc6790dbb1c4faa",
+  "size": 5533
+ },
+ "game/scripts/sim/transport_service.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/transport_service.gd.uid",
+  "sha256": "e2ad315d0db6bd6182b2d1ec7be37911c8862f0c1bdab8b5a20ae62f78e8d445",
+  "size": 20
+ },
+ "game/scripts/sim/vhms_service.gd": {
+  "remote": "/my-project/game/scripts/sim/vhms_service.gd",
+  "sha256": "5627dc61e36d67204af52b01489dafb5c4076ef7182fd29b0b6453bc104307ac",
+  "size": 22726
+ },
+ "game/scripts/sim/vhms_service.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/vhms_service.gd.uid",
+  "sha256": "f876301ceacbd633bf5aa0b296fd7d64e4584c8e923059aee154638aecafd43f",
+  "size": 19
+ },
+ "game/scripts/sim/wear.gd": {
+  "remote": "/my-project/game/scripts/sim/wear.gd",
+  "sha256": "19a09ddbb24a01bf2bad1ae7c7c40f1d7d0b47ca06b41f9ea3ccdd01b7955dbc",
+  "size": 16635
+ },
+ "game/scripts/sim/wear.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/wear.gd.uid",
+  "sha256": "d9bfb5dbcafd2bc7ef9ed13ab539fd1ee149b782d1226add59e9fb020ee42a52",
+  "size": 20
+ },
+ "game/scripts/sim/wheeled_vehicle.gd": {
+  "remote": "/my-project/game/scripts/sim/wheeled_vehicle.gd",
+  "sha256": "419bd91c8b899ab1508de91fa7e5a0c414c4e1fe74707d0819379b0c1f371e43",
+  "size": 24426
+ },
+ "game/scripts/sim/wheeled_vehicle.gd.uid": {
+  "remote": "/my-project/game/scripts/sim/wheeled_vehicle.gd.uid",
+  "sha256": "f479828e37b9c65a03209ef2818e5f0fbaccca3a238e437a390525bd45b713dc",
+  "size": 20
+ },
+ "game/scripts/ui/guide.gd": {
+  "remote": "/my-project/game/scripts/ui/guide.gd",
+  "sha256": "86a68856c87a48ca3ed2c31b71c22c6e6bd199d7b1735394332a3938a9b746f2",
+  "size": 6801
+ },
+ "game/scripts/ui/guide.gd.uid": {
+  "remote": "/my-project/game/scripts/ui/guide.gd.uid",
+  "sha256": "605e38883c7c92d1fda27891cc2d116e4843d0bdf5ee12518fa0b4e807f4d44b",
+  "size": 20
+ },
+ "game/scripts/ui/hud.gd": {
+  "remote": "/my-project/game/scripts/ui/hud.gd",
+  "sha256": "412551c7b52fe3b5ce274bf2edc4e538cc50c7e0ccefdf54337fe21f31186a93",
+  "size": 27645
+ },
+ "game/scripts/ui/hud.gd.uid": {
+  "remote": "/my-project/game/scripts/ui/hud.gd.uid",
+  "sha256": "04a76ce2412a00ef64935f7efa3b0a6cfde99436e1a75f600f7b046fa5bd571c",
+  "size": 20
+ },
+ "game/scripts/world/auto_door.gd": {
+  "remote": "/my-project/game/scripts/world/auto_door.gd",
+  "sha256": "4ef8e3772aeda5d8b80f0e3f9a31421cb68b069703ded98ce4ecf7b8349e6769",
+  "size": 3080
+ },
+ "game/scripts/world/auto_door.gd.uid": {
+  "remote": "/my-project/game/scripts/world/auto_door.gd.uid",
+  "sha256": "63c9044372aac5472a4b2857cd6ff0d5668bb3aba8d1ce7ae458a9b21569316b",
+  "size": 19
+ },
+ "game/scripts/world/camp_decor.gd": {
+  "remote": "/my-project/game/scripts/world/camp_decor.gd",
+  "sha256": "bfc7347b9f6c76c82758303bcfb80708e4d32e02db5344aba5c264eb795ce089",
+  "size": 16104
+ },
+ "game/scripts/world/camp_decor.gd.uid": {
+  "remote": "/my-project/game/scripts/world/camp_decor.gd.uid",
+  "sha256": "9e1e962e83f6d6ab892c06571262844653f1d653058a9cd1f8394f59e560fcd4",
+  "size": 19
+ },
+ "game/scripts/world/dispatch_room.gd": {
+  "remote": "/my-project/game/scripts/world/dispatch_room.gd",
+  "sha256": "bfb78c3b5b55bf6176a41238573d7aa5dd6fc975df838eeb51b568fbdb296daa",
+  "size": 12291
+ },
+ "game/scripts/world/dispatch_room.gd.uid": {
+  "remote": "/my-project/game/scripts/world/dispatch_room.gd.uid",
+  "sha256": "597d9b10b31e96d6014036431a5b3b08de6dfa247bbbf10dee30ec21c386cdf0",
+  "size": 20
+ },
+ "game/scripts/world/effects.gd": {
+  "remote": "/my-project/game/scripts/world/effects.gd",
+  "sha256": "6be56c089ceefce3fe71db99d477469c1c7200ea4633cf99ab5fab2026205e78",
+  "size": 8986
+ },
+ "game/scripts/world/effects.gd.uid": {
+  "remote": "/my-project/game/scripts/world/effects.gd.uid",
+  "sha256": "f859f217ddec3b6178f0085bf0f3d2f3e936304b1f17b6112a14225e4bc5eb9b",
+  "size": 20
+ },
+ "game/scripts/world/environment_ctrl.gd": {
+  "remote": "/my-project/game/scripts/world/environment_ctrl.gd",
+  "sha256": "e90ec5e1a83a7080e3e123937d4db18c4b3457beaa8b5bb29cd8d572e48049a1",
+  "size": 14213
+ },
+ "game/scripts/world/environment_ctrl.gd.uid": {
+  "remote": "/my-project/game/scripts/world/environment_ctrl.gd.uid",
+  "sha256": "4e0757c6d082bc50645f49e133ceb1dcf0a3477a9867f655b1f73ce5b2cfe246",
+  "size": 19
+ },
+ "game/scripts/world/figure_model.gd": {
+  "remote": "/my-project/game/scripts/world/figure_model.gd",
+  "sha256": "9df114afb3b053f05025b28b3690d17a82d3bc6841fb61153123112aeae96017",
+  "size": 3412
+ },
+ "game/scripts/world/figure_model.gd.uid": {
+  "remote": "/my-project/game/scripts/world/figure_model.gd.uid",
+  "sha256": "294320067cc9c05c58735711a72d96ace43b301700b1c419d31b74c368fcc3b6",
+  "size": 20
+ },
+ "game/scripts/world/figure_rig.gd": {
+  "remote": "/my-project/game/scripts/world/figure_rig.gd",
+  "sha256": "45000ea54ac18e975da83576fd4fb677009a5700b8a8b60d0c5a5ec58e840529",
+  "size": 43676
+ },
+ "game/scripts/world/figure_rig.gd.uid": {
+  "remote": "/my-project/game/scripts/world/figure_rig.gd.uid",
+  "sha256": "b8c250382d77926f15b04b227bba18c8146c3a70984a1977f93cf2807af71639",
+  "size": 20
+ },
+ "game/scripts/world/hair_sim.gd": {
+  "remote": "/my-project/game/scripts/world/hair_sim.gd",
+  "sha256": "ab6fa4a1a94e2e0c62c8430c9791ae62d760f258fc35c6efdeb061886d29f1bc",
+  "size": 8079
+ },
+ "game/scripts/world/hair_sim.gd.uid": {
+  "remote": "/my-project/game/scripts/world/hair_sim.gd.uid",
+  "sha256": "c80a9e416c329fe5286dfea6148d231f99f1d638c87bb1db7a431de1e6341484",
+  "size": 20
+ },
+ "game/scripts/world/hamster.gd": {
+  "remote": "/my-project/game/scripts/world/hamster.gd",
+  "sha256": "186f54d6f90039960cc413a1db0753090081a4accd2687309187e4c5324a6eef",
+  "size": 44771
+ },
+ "game/scripts/world/hamster.gd.uid": {
+  "remote": "/my-project/game/scripts/world/hamster.gd.uid",
+  "sha256": "a6c4add83c2c0e9fc724d6a58a8494db6ffab70ec070c70d3cd41be7c28731d8",
+  "size": 20
+ },
+ "game/scripts/world/hand_props.gd": {
+  "remote": "/my-project/game/scripts/world/hand_props.gd",
+  "sha256": "a33f027620cca0e19a5c559c6d5a7ac0025a5b319e93126d60e4d812aab30ce6",
+  "size": 10660
+ },
+ "game/scripts/world/hand_props.gd.uid": {
+  "remote": "/my-project/game/scripts/world/hand_props.gd.uid",
+  "sha256": "d0294fb8fcc6134b202c55560caf031997c62783983e6fd9185dcad048ce0316",
+  "size": 19
+ },
+ "game/scripts/world/infrastructure.gd": {
+  "remote": "/my-project/game/scripts/world/infrastructure.gd",
+  "sha256": "3a9dc0fdc2372966a6df7433238ce02bc240b40fdeeba20a5c4fe454b67fc559",
+  "size": 45914
+ },
+ "game/scripts/world/infrastructure.gd.uid": {
+  "remote": "/my-project/game/scripts/world/infrastructure.gd.uid",
+  "sha256": "64c80a22a7a0bf080b0bc84ec452cf3c9757b380df04f615977dc6d96946b5c1",
+  "size": 20
+ },
+ "game/scripts/world/interior_lights.gd": {
+  "remote": "/my-project/game/scripts/world/interior_lights.gd",
+  "sha256": "d4b77a3832f990e92ec6366979dcf9d10358bb03658cf928327b4e1828a4d54f",
+  "size": 517
+ },
+ "game/scripts/world/interior_lights.gd.uid": {
+  "remote": "/my-project/game/scripts/world/interior_lights.gd.uid",
+  "sha256": "476cfe6f1bc663b3d64d4eb13690928b41c0a6a18aa8b59c46103927fd5d89c3",
+  "size": 20
+ },
+ "game/scripts/world/layout.gd": {
+  "remote": "/my-project/game/scripts/world/layout.gd",
+  "sha256": "f937c54833130a5066e2978156c6abd3ffd628e3fcbe6423e9a71bfd1b24ead6",
+  "size": 14581
+ },
+ "game/scripts/world/layout.gd.uid": {
+  "remote": "/my-project/game/scripts/world/layout.gd.uid",
+  "sha256": "724cf16ac900eac115ffdfe60286c7a48702ab673da29f725479c3ab34d5bf09",
+  "size": 20
+ },
+ "game/scripts/world/niyara_figure.gd": {
+  "remote": "/my-project/game/scripts/world/niyara_figure.gd",
+  "sha256": "a1890f82a3cb0f0caa6e95d2d59d421f58830857f76dd907ba132382826c4a14",
+  "size": 3070
+ },
+ "game/scripts/world/niyara_figure.gd.uid": {
+  "remote": "/my-project/game/scripts/world/niyara_figure.gd.uid",
+  "sha256": "088178e939aeede5c5f21c6ac1eff32d5e9fb0238371f8abbe35a659c360aa18",
+  "size": 20
+ },
+ "game/scripts/world/outdoor_toilet.gd": {
+  "remote": "/my-project/game/scripts/world/outdoor_toilet.gd",
+  "sha256": "5e3e1c983b4f811e50591dc327eed459de47622974eb04d4270812d6143a24d4",
+  "size": 12045
+ },
+ "game/scripts/world/outdoor_toilet.gd.uid": {
+  "remote": "/my-project/game/scripts/world/outdoor_toilet.gd.uid",
+  "sha256": "77818da7ce1528a5b1c69d16b4b52b87b3c9688b426f9344a501b587c7089f71",
+  "size": 20
+ },
+ "game/scripts/world/roads.gd": {
+  "remote": "/my-project/game/scripts/world/roads.gd",
+  "sha256": "db6dbd2d1f5cab7165e12891b2cbedb3535c0f53a85f97fff6df45bc57ca57a0",
+  "size": 30497
+ },
+ "game/scripts/world/roads.gd.uid": {
+  "remote": "/my-project/game/scripts/world/roads.gd.uid",
+  "sha256": "60e9ab362292d4c7c313320337f18339ddfefd97aac5eae26475512dffb03522",
+  "size": 20
+ },
+ "game/scripts/world/site_detail.gd": {
+  "remote": "/my-project/game/scripts/world/site_detail.gd",
+  "sha256": "d11ebcc7fb8331a8b8d6e8c6b52e1d9eb47fdd91ed912e6c4d2050c7357b52c5",
+  "size": 52619
+ },
+ "game/scripts/world/site_detail.gd.uid": {
+  "remote": "/my-project/game/scripts/world/site_detail.gd.uid",
+  "sha256": "21a95c12c0b24e3d23886ed1bae6234d1c04f69c6b7504df6f733a4cd035ca8a",
+  "size": 20
+ },
+ "game/scripts/world/site_props.gd": {
+  "remote": "/my-project/game/scripts/world/site_props.gd",
+  "sha256": "f1e006ec186ed13266f5e2dd1ea040685f298a0be21073bb47a264a1d531bdbc",
+  "size": 16882
+ },
+ "game/scripts/world/site_props.gd.uid": {
+  "remote": "/my-project/game/scripts/world/site_props.gd.uid",
+  "sha256": "fc1451606d3e7cd760efd6230730f5489f012ca6f58a5d84cf4fb337de71b7ef",
+  "size": 20
+ },
+ "game/scripts/world/terrain.gd": {
+  "remote": "/my-project/game/scripts/world/terrain.gd",
+  "sha256": "a1cabe0c9d48201bce5c0b45c1e3852e8e85a6e8e57f6e1e1180dc9152adfd88",
+  "size": 34675
+ },
+ "game/scripts/world/terrain.gd.uid": {
+  "remote": "/my-project/game/scripts/world/terrain.gd.uid",
+  "sha256": "db559fb5403f8f5c0f07a505284fa4c12c3bd32e1315cdf1ba1043140c124490",
+  "size": 20
+ },
+ "game/scripts/world/terrain_textures.gd": {
+  "remote": "/my-project/game/scripts/world/terrain_textures.gd",
+  "sha256": "b6d08a422e8b69c74432bd4bf564386f4b886aa1ac66751d3dcc4aa03aeb153d",
+  "size": 1425
+ },
+ "game/scripts/world/terrain_textures.gd.uid": {
+  "remote": "/my-project/game/scripts/world/terrain_textures.gd.uid",
+  "sha256": "5f5bc7908b5dd7867fec8e1e920b83cb3d64db96d9d2b633060e4e2e7e2d1949",
+  "size": 19
+ },
+ "game/scripts/world/tex_lib.gd": {
+  "remote": "/my-project/game/scripts/world/tex_lib.gd",
+  "sha256": "79a4c6944d150bedfe3e794fe0e49995739dcc8f1e3b951037f752cf77f6e497",
+  "size": 8879
+ },
+ "game/scripts/world/tex_lib.gd.uid": {
+  "remote": "/my-project/game/scripts/world/tex_lib.gd.uid",
+  "sha256": "3c893030be2f3db45ef6e3c5b6fb1c08ff78c583814c95267f500be4b3eb444f",
+  "size": 20
+ },
+ "game/scripts/world/warehouse.gd": {
+  "remote": "/my-project/game/scripts/world/warehouse.gd",
+  "sha256": "8d65dae5990fd39bdcf74f165ae8e452c1cbc8f26f0379df31917ec571e498bf",
+  "size": 275749
+ },
+ "game/scripts/world/warehouse.gd.uid": {
+  "remote": "/my-project/game/scripts/world/warehouse.gd.uid",
+  "sha256": "854822b96daf8a08f45214a5445053aae13fe4666ee461d6dd9b78d5d6554299",
+  "size": 20
+ },
+ "game/scripts/world/worker_parking.gd": {
+  "remote": "/my-project/game/scripts/world/worker_parking.gd",
+  "sha256": "fc991da1af32a9edc25f7f23d02bcf4790d80ccad115021ea92636e66ef0abee",
+  "size": 4044
+ },
+ "game/scripts/world/worker_parking.gd.uid": {
+  "remote": "/my-project/game/scripts/world/worker_parking.gd.uid",
+  "sha256": "89ac0867b0c902b5b9e84b56febf072997a4f25bb76703ed53bada8f0f687669",
+  "size": 19
+ },
+ "game/shaders/cloth.gdshader": {
+  "remote": "/my-project/game/shaders/cloth.gdshader",
+  "sha256": "3c43564d8f808b4f3a89bca1115c116d71b89e2dc04654f4d2f795c2e1e54b39",
+  "size": 10201
+ },
+ "game/shaders/cloth.gdshader.uid": {
+  "remote": "/my-project/game/shaders/cloth.gdshader.uid",
+  "sha256": "013660c5ec5a583c78b399824a7c6eae43b7ed7d9e8895fa6d1f15ab258729f7",
+  "size": 19
+ },
+ "game/shaders/cloth_item.gdshader": {
+  "remote": "/my-project/game/shaders/cloth_item.gdshader",
+  "sha256": "95747fa76362e384cc0f0807b9d9844ed8a5ebc44b8bddff03992f55817b1cbc",
+  "size": 7076
+ },
+ "game/shaders/cloth_item.gdshader.uid": {
+  "remote": "/my-project/game/shaders/cloth_item.gdshader.uid",
+  "sha256": "ba3fb4173a5f1c84667da08165918ff865d8e024214a586415251c9aaf535e77",
+  "size": 20
+ },
+ "game/shaders/eye.gdshader": {
+  "remote": "/my-project/game/shaders/eye.gdshader",
+  "sha256": "995f94f452792b491ba677250b0bc88dab309649344f686e1a813c8ced978349",
+  "size": 1251
+ },
+ "game/shaders/eye.gdshader.uid": {
+  "remote": "/my-project/game/shaders/eye.gdshader.uid",
+  "sha256": "32fc9185fb41f295be9dfd0f9fd68e0abc117fcabb606c77485ca9c53ec88f7e",
+  "size": 20
+ },
+ "game/shaders/eye_real.gdshader": {
+  "remote": "/my-project/game/shaders/eye_real.gdshader",
+  "sha256": "ae9be62b9ba3fee882483d0f5845d897b7f093245d96ed250778354bcb6c6998",
+  "size": 3415
+ },
+ "game/shaders/eye_real.gdshader.uid": {
+  "remote": "/my-project/game/shaders/eye_real.gdshader.uid",
+  "sha256": "7120de922f71ec0c2b8e46c5234886627c89a220a10da71c9f103a2411d1e11c",
+  "size": 20
+ },
+ "game/shaders/face_skin.gdshader": {
+  "remote": "/my-project/game/shaders/face_skin.gdshader",
+  "sha256": "749b41779882dca1e4e1f85a0c8b7adbfb767a912a41f1a1c7891123a9ee49ba",
+  "size": 726
+ },
+ "game/shaders/face_skin.gdshader.uid": {
+  "remote": "/my-project/game/shaders/face_skin.gdshader.uid",
+  "sha256": "2c509988ad513a6ab598db6fa2d0e91bd40b5023955ff5a9de5d4006ff04cd3a",
+  "size": 20
+ },
+ "game/shaders/face_skin.gdshaderinc": {
+  "remote": "/my-project/game/shaders/face_skin.gdshaderinc",
+  "sha256": "9418223f8777061b7cc2d1bb9d9bf67d2ff538ef4349901fb978172da56fbe18",
+  "size": 4377
+ },
+ "game/shaders/face_skin.gdshaderinc.uid": {
+  "remote": "/my-project/game/shaders/face_skin.gdshaderinc.uid",
+  "sha256": "7d26738f24b8505d39fe7c7ee9d1e5f7eb25289030a8e49d3e46eb5ba7ce46a7",
+  "size": 20
+ },
+ "game/shaders/face_skin_ns.gdshader": {
+  "remote": "/my-project/game/shaders/face_skin_ns.gdshader",
+  "sha256": "774f0c532370209c46d4d4fd98f509aaff9c1f8c6e2024f98e6f57e873695059",
+  "size": 897
+ },
+ "game/shaders/face_skin_ns.gdshader.uid": {
+  "remote": "/my-project/game/shaders/face_skin_ns.gdshader.uid",
+  "sha256": "a6ec5beb0e4c1256a93526b37b410faeca92b3f066ad9d5ebede59af2472a9f4",
+  "size": 19
+ },
+ "game/shaders/flag.gdshader": {
+  "remote": "/my-project/game/shaders/flag.gdshader",
+  "sha256": "d62a98ed4efca3aac3e9b697f31a9f164800390ab47210f053382ef72b00822c",
+  "size": 2461
+ },
+ "game/shaders/flag.gdshader.uid": {
+  "remote": "/my-project/game/shaders/flag.gdshader.uid",
+  "sha256": "2b030e50ecc70be78cba4d350d8f6fd00ce27d26f77a0c5b361ee9d29c299753",
+  "size": 20
+ },
+ "game/shaders/ground_water.gdshaderinc": {
+  "remote": "/my-project/game/shaders/ground_water.gdshaderinc",
+  "sha256": "e13902d4cf9d42c62866a8f10128d84fc2ef1dba6dec10dedc28aa7e5238f3df",
+  "size": 5697
+ },
+ "game/shaders/ground_water.gdshaderinc.uid": {
+  "remote": "/my-project/game/shaders/ground_water.gdshaderinc.uid",
+  "sha256": "d837825810d147d66a9c57231b94fa4f7a017d25de5bcf88d7335804e23fec52",
+  "size": 20
+ },
+ "game/shaders/hair.gdshader": {
+  "remote": "/my-project/game/shaders/hair.gdshader",
+  "sha256": "4f23100c1a6e906d472e5774eb6946df7968ec3320aab70d9f4b5073d0a899c8",
+  "size": 449
+ },
+ "game/shaders/hair.gdshader.uid": {
+  "remote": "/my-project/game/shaders/hair.gdshader.uid",
+  "sha256": "acf8cb386871261ddfb40499d34a01dd6c6546f130cde18294b44f6f672404dc",
+  "size": 20
+ },
+ "game/shaders/hair_common.gdshaderinc": {
+  "remote": "/my-project/game/shaders/hair_common.gdshaderinc",
+  "sha256": "b6f6cbd5bd547db18c0f5c5c932a39cbb52addd8718ffae43b4b3bb65412b4a1",
+  "size": 13638
+ },
+ "game/shaders/hair_common.gdshaderinc.uid": {
+  "remote": "/my-project/game/shaders/hair_common.gdshaderinc.uid",
+  "sha256": "3d807f9a66808d53e5b53eadfb4e46c848d388b0da554812e5f2056abf52286f",
+  "size": 19
+ },
+ "game/shaders/hair_fringe.gdshader": {
+  "remote": "/my-project/game/shaders/hair_fringe.gdshader",
+  "sha256": "f6c9deae539d8a3a12203dce2b25016cca15ca485516bd7de6b2840f6e689cb3",
+  "size": 498
+ },
+ "game/shaders/hair_fringe.gdshader.uid": {
+  "remote": "/my-project/game/shaders/hair_fringe.gdshader.uid",
+  "sha256": "c197d06454a9e225a3b4db35d153c3b16a3e1096c74d2b40dec3a61e780bfde7",
+  "size": 20
+ },
+ "game/shaders/hair_scalp.gdshader": {
+  "remote": "/my-project/game/shaders/hair_scalp.gdshader",
+  "sha256": "7784e2a302c61b827b70b175dbaf2669d506f9c8579661050d2f4bf080f4e405",
+  "size": 2787
+ },
+ "game/shaders/hair_scalp.gdshader.uid": {
+  "remote": "/my-project/game/shaders/hair_scalp.gdshader.uid",
+  "sha256": "4175aeb96f169f60ced8aca8e895f6e2f8b22ee0a57fa7ee837354042987866d",
+  "size": 20
+ },
+ "game/shaders/road.gdshader": {
+  "remote": "/my-project/game/shaders/road.gdshader",
+  "sha256": "f872aead189e814815e46f0797ebeed36a2362cfca4482eaf6311992fc9b90be",
+  "size": 5289
+ },
+ "game/shaders/road.gdshader.uid": {
+  "remote": "/my-project/game/shaders/road.gdshader.uid",
+  "sha256": "64851c2db6294a881576e0ba7c642524d6340b0bce7cfacdfc255f9518bef054",
+  "size": 20
+ },
+ "game/shaders/sky.gdshader": {
+  "remote": "/my-project/game/shaders/sky.gdshader",
+  "sha256": "40d35cc3aa15f07a74442f0fa9cf636806bb5effdac7fc56458b38cdea262b99",
+  "size": 4570
+ },
+ "game/shaders/sky.gdshader.uid": {
+  "remote": "/my-project/game/shaders/sky.gdshader.uid",
+  "sha256": "a30731bea3c6062a0a7ef5df540a3f4fb9c0e41643995d4b8007fdb7ae7a5145",
+  "size": 18
+ },
+ "game/shaders/strand_hair.gdshader": {
+  "remote": "/my-project/game/shaders/strand_hair.gdshader",
+  "sha256": "4423b73269c0d4764d032e993eff8076a74e02785d718d42b9daee71e235ab71",
+  "size": 3706
+ },
+ "game/shaders/strand_hair.gdshader.uid": {
+  "remote": "/my-project/game/shaders/strand_hair.gdshader.uid",
+  "sha256": "7b748c7991e18d4208504f7c1f973ca8204b9fdea200f63003840d9f800711af",
+  "size": 20
+ },
+ "game/shaders/terrain.gdshader": {
+  "remote": "/my-project/game/shaders/terrain.gdshader",
+  "sha256": "45ca2b85446b8ef45d118b4b6ad6bfc274141186d5d663b9f9d9a238f32018bc",
+  "size": 14044
+ },
+ "game/shaders/terrain.gdshader.uid": {
+  "remote": "/my-project/game/shaders/terrain.gdshader.uid",
+  "sha256": "5bd0b25cba8658c5ca1d8ad1f72dcd15be4b7379b43deae88765fa1dac22d016",
+  "size": 20
+ },
+ "game/shaders/tire.gdshader": {
+  "remote": "/my-project/game/shaders/tire.gdshader",
+  "sha256": "79b644323a27e8f18223eed5df52d730ffdca40aac3c69fa524c9527ba12cbb1",
+  "size": 3903
+ },
+ "game/shaders/tire.gdshader.uid": {
+  "remote": "/my-project/game/shaders/tire.gdshader.uid",
+  "sha256": "e4a267f1fbfa20e496b046eae33f3e4f6b0577e8d0a8d5029efc4d35b12557bf",
+  "size": 20
+ },
+ "game/shaders/vehicle_dirt.gdshader": {
+  "remote": "/my-project/game/shaders/vehicle_dirt.gdshader",
+  "sha256": "2bb70b83c3e8bb542a88f3bfb22187cea2b84a7c22fff63e1759dcb2f58fc855",
+  "size": 3684
+ },
+ "game/shaders/vehicle_dirt.gdshader.uid": {
+  "remote": "/my-project/game/shaders/vehicle_dirt.gdshader.uid",
+  "sha256": "53a04f550d5a12a0a7d4fd839712c8fdb5b8d679f1c672cc91fa23cb58fb6de9",
+  "size": 20
+ },
+ "game/tests/engine_model_run.gd": {
+  "remote": "/my-project/game/tests/engine_model_run.gd",
+  "sha256": "412e0f1a561c4a9d2cd1373f9cfff1e66479f6680be8298dea6f72d60081513a",
+  "size": 1873
+ },
+ "game/tests/figure_anim.gd": {
+  "remote": "/my-project/game/tests/figure_anim.gd",
+  "sha256": "bf2fbf6ab5b83ba0e81a2fa25ed3274f4dd3733015b283fda558f32b5c4b903d",
+  "size": 15798
+ },
+ "game/tests/figure_anim.gd.uid": {
+  "remote": "/my-project/game/tests/figure_anim.gd.uid",
+  "sha256": "452c0f4ab62db2c50af353bd1e37713dfa56c4e7c42e8382935762cf5c7eee3b",
+  "size": 19
+ },
+ "game/tests/figure_anim.tscn": {
+  "remote": "/my-project/game/tests/figure_anim.tscn",
+  "sha256": "e0ff331958f99b078f877e0a0167ce92c97a6bc215ee0b507b0a28b9d570b21c",
+  "size": 170
+ },
+ "game/tests/figure_view.gd": {
+  "remote": "/my-project/game/tests/figure_view.gd",
+  "sha256": "a491b5725a4a9b97a02c5d976083be11b0a10e1293c96ea37bdff51b71aee610",
+  "size": 3696
+ },
+ "game/tests/figure_view.gd.uid": {
+  "remote": "/my-project/game/tests/figure_view.gd.uid",
+  "sha256": "29cfd071fe94eb48d7d820a7b68a1e0cab7eecb60e3a3af49efaec963b3bb2cf",
+  "size": 20
+ },
+ "game/tests/figure_view.tscn": {
+  "remote": "/my-project/game/tests/figure_view.tscn",
+  "sha256": "c76fa4992af199922bc8785fbdebfb8cec7078ffe8100ef270f259fb05d9a620",
+  "size": 170
+ },
+ "game/tests/hd785_view.gd": {
+  "remote": "/my-project/game/tests/hd785_view.gd",
+  "sha256": "ac36841336c94d6d97862924b0de6eb3f3bbdf88dd04ab8ae5580f92caa8398e",
+  "size": 7188
+ },
+ "game/tests/hd785_view.gd.uid": {
+  "remote": "/my-project/game/tests/hd785_view.gd.uid",
+  "sha256": "7068c2553874b796fd0b5d389780f70e56f1d63d800195bcba59c1651696f66e",
+  "size": 19
+ },
+ "game/tests/hd785_view.tscn": {
+  "remote": "/my-project/game/tests/hd785_view.tscn",
+  "sha256": "55fbadc772684af3c0dd94c5721dd4d00a46dc507f983ba1392a721b0d88a100",
+  "size": 168
+ },
+ "game/tests/model_check.gd": {
+  "remote": "/my-project/game/tests/model_check.gd",
+  "sha256": "d58775e08ff8e6c04b5b367166100b8399112e02fa0067873f56381c90ff6415",
+  "size": 20837
+ },
+ "game/tests/model_check.gd.uid": {
+  "remote": "/my-project/game/tests/model_check.gd.uid",
+  "sha256": "390ec85e35195924fd3ee4322bf28bd820938f7d26d7939d95ddd60552006c44",
+  "size": 19
+ },
+ "game/tests/model_check.tscn": {
+  "remote": "/my-project/game/tests/model_check.tscn",
+  "sha256": "3263fecb28deaf1068333461c2b59660795c8d6319cb936000ab748bf700272d",
+  "size": 170
+ },
+ "game/tests/niyara_view.gd": {
+  "remote": "/my-project/game/tests/niyara_view.gd",
+  "sha256": "37c2c3e717202edc0edc8d7e6647edd4d601b402464ac2a7938d0003493ce8f3",
+  "size": 2340
+ },
+ "game/tests/niyara_view.gd.uid": {
+  "remote": "/my-project/game/tests/niyara_view.gd.uid",
+  "sha256": "2f9cfdf163eb5a4ddd988d353c0d61e6cbc04d2f62d90f275a8458a18720fede",
+  "size": 20
+ },
+ "game/tests/niyara_view.tscn": {
+  "remote": "/my-project/game/tests/niyara_view.tscn",
+  "sha256": "6e56af31d215616fb32a127179c25f0bd140ceb2b9fe2f5487e4a7569d59e28f",
+  "size": 170
+ },
+ "shots/blast_20.png": {
+  "remote": "/my-project/shots/blast_20.png",
+  "sha256": "50a05cf8d74a8043a8dc81cea392f5f3e26da8807fe344255ef8a4feaf3e01fc",
+  "size": 1193531
+ },
+ "shots/blast_60.png": {
+  "remote": "/my-project/shots/blast_60.png",
+  "sha256": "e542e99f98265b216cc177cee437a9ebfe0303bd5ba025b2ee02e9d9cf08c8b4",
+  "size": 1206706
+ },
+ "shots/blast_80.png": {
+  "remote": "/my-project/shots/blast_80.png",
+  "sha256": "73375536619507a79e5fbf8a1a339fe6852e07de94ae862ad7d8b0a290cc8f56",
+  "size": 1204480
+ },
+ "shots/blast_early/blast_17.png": {
+  "remote": "/my-project/shots/blast_early/blast_17.png",
+  "sha256": "d76e1f5d59e354d246693fb5431e4e7fdbd0bdc28bd5c75bb1c8530da5b788ab",
+  "size": 1193366
+ },
+ "shots/blast_early/blast_35.png": {
+  "remote": "/my-project/shots/blast_early/blast_35.png",
+  "sha256": "f154554e16126037fe4e5efde6b904ad018bf06ab7c8f3ddafdcc7a8268183e3",
+  "size": 1205868
+ },
+ "shots/blast_early/blast_8.png": {
+  "remote": "/my-project/shots/blast_early/blast_8.png",
+  "sha256": "38b5bc35d60e9d844bf20edf0edba761befeda00b0b65d2311c55e352ec154eb",
+  "size": 1171501
+ },
+ "shots/bld_camp.png": {
+  "remote": "/my-project/shots/bld_camp.png",
+  "sha256": "6c57b6614857bfc62f898e68879a27528414de0c1b9e78c49e5c33939a96d2dc",
+  "size": 1150437
+ },
+ "shots/bld_camp2.png": {
+  "remote": "/my-project/shots/bld_camp2.png",
+  "sha256": "48ac205718013c4ca8f823d5cf7cb7f045acabd926691e9d8e3631677b297818",
+  "size": 547564
+ },
+ "shots/bld_plaza.png": {
+  "remote": "/my-project/shots/bld_plaza.png",
+  "sha256": "8d8f3a63da4442fdd7659ae357b3e1456af48e25b6bc47216f49e6ede400a552",
+  "size": 990047
+ },
+ "shots/cab_hd785.png": {
+  "remote": "/my-project/shots/cab_hd785.png",
+  "sha256": "41ae41aeffe63816f6e6a857b62da5d83bb028729046a57e2a9c5bc947f07780",
+  "size": 738461
+ },
+ "shots/cab_paz_driver.png": {
+  "remote": "/my-project/shots/cab_paz_driver.png",
+  "sha256": "316b544e9219bb234d89fb37c99bfd29105d1dbe27c7673cbfe378be27ae6b70",
+  "size": 1884712
+ },
+ "shots/cab_pc1250.png": {
+  "remote": "/my-project/shots/cab_pc1250.png",
+  "sha256": "f8dcbaeaeec53aaaf013bfe0e7d01390b28e4cc5bcb4235933db337ad6bc65b1",
+  "size": 2102958
+ },
+ "shots/camp2_park.png": {
+  "remote": "/my-project/shots/camp2_park.png",
+  "sha256": "33456f30bb049f2a5bb1081a73a6081dfdd9cd8a72642b4aac27d0beae3c59c2",
+  "size": 1310654
+ },
+ "shots/camp2_side.png": {
+  "remote": "/my-project/shots/camp2_side.png",
+  "sha256": "98570b8b83ea2160530c56d42396576a06a1781caff931f37ab3dd7382836a1a",
+  "size": 850504
+ },
+ "shots/camp2_top.png": {
+  "remote": "/my-project/shots/camp2_top.png",
+  "sha256": "081cda9e2475d80e488ad96ff6b779dd09ef99518952a0b2bcd66351e4472cf8",
+  "size": 1147633
+ },
+ "shots/camp_tip.png": {
+  "remote": "/my-project/shots/camp_tip.png",
+  "sha256": "7f3f7676a4ade6378add1a2799344b5a3cfe2ccbbc4c9f5d709dd71ae8b60a92",
+  "size": 998502
+ },
+ "shots/camp_top.png": {
+  "remote": "/my-project/shots/camp_top.png",
+  "sha256": "66762779a9dd1ba700762697c9a91449b213cb15c2750a508f51f1c26076aed5",
+  "size": 1173546
+ },
+ "shots/camp_yard.png": {
+  "remote": "/my-project/shots/camp_yard.png",
+  "sha256": "0cb2b9a6d393ae765ee43cfe54f47a06451914103320d49da5a494237734e56e",
+  "size": 1003350
+ },
+ "shots/docs/bus_waybill_ПЛА-00001.png": {
+  "remote": "/my-project/shots/docs/bus_waybill_ПЛА-00001.png",
+  "sha256": "8a56c5835e1af3114600226d6277b271adda8bd852733b40432f22c31d635743",
+  "size": 524143
+ },
+ "shots/docs/defect_list_ДВ-00001.png": {
+  "remote": "/my-project/shots/docs/defect_list_ДВ-00001.png",
+  "sha256": "7a26cce5e42d8a8c7fa21789c5887d6c3c37e08817f0d20f7653e2f4c7cddbf0",
+  "size": 444279
+ },
+ "shots/docs/emergency_request_ЗЗА-00001.png": {
+  "remote": "/my-project/shots/docs/emergency_request_ЗЗА-00001.png",
+  "sha256": "93e23b7f6512738ab5a7a4d7734401e1dcaa6a37add8c01ce58901a8bbb31f99",
+  "size": 462384
+ },
+ "shots/docs/eo_sheet_ЛЕО-00001_стр1.png": {
+  "remote": "/my-project/shots/docs/eo_sheet_ЛЕО-00001_стр1.png",
+  "sha256": "d3a6e011f30e796e5d79ad0316713286a00aeaa5079a98f4b860e8a5d4213676",
+  "size": 515799
+ },
+ "shots/docs/eo_sheet_ЛЕО-00001_стр2.png": {
+  "remote": "/my-project/shots/docs/eo_sheet_ЛЕО-00001_стр2.png",
+  "sha256": "2e82360465e2a2d4791934453fd4d2396b15013f3400b64c8d44ab1d076cf01b",
+  "size": 515684
+ },
+ "shots/docs/failure_act_АВС-00001_стр1.png": {
+  "remote": "/my-project/shots/docs/failure_act_АВС-00001_стр1.png",
+  "sha256": "d30fa2dbf340ca36ce58cbf76279eacdf654057b432db42ef5f49f2a9684a376",
+  "size": 954306
+ },
+ "shots/docs/failure_act_АВС-00001_стр2.png": {
+  "remote": "/my-project/shots/docs/failure_act_АВС-00001_стр2.png",
+  "sha256": "1fe160c09efe690e99b865d02e969668f24a3826c39d3c32657595362f581f06",
+  "size": 954249
+ },
+ "shots/docs/hot_work_permit_НДО-00001.png": {
+  "remote": "/my-project/shots/docs/hot_work_permit_НДО-00001.png",
+  "sha256": "d6bb705db7f72244c463decb2ea9c3d54c3f6daaab6e24783f7d4953894b7165",
+  "size": 460623
+ },
+ "shots/docs/internal_move_ВП-00001_стр1.png": {
+  "remote": "/my-project/shots/docs/internal_move_ВП-00001_стр1.png",
+  "sha256": "f0636b8cc380fe6a5fa4b75b9b064d3dfff46db6e1fa97f96caec69074f2bafd",
+  "size": 613906
+ },
+ "shots/docs/internal_move_ВП-00001_стр2.png": {
+  "remote": "/my-project/shots/docs/internal_move_ВП-00001_стр2.png",
+  "sha256": "10599957af00211cf5275710c5481c2ad6854874286d45b9f771b06e66853203",
+  "size": 613831
+ },
+ "shots/docs/issue_note_РН-00001.png": {
+  "remote": "/my-project/shots/docs/issue_note_РН-00001.png",
+  "sha256": "a3edaa3d3bc2a9be3d8b1ee3eb3407d615402dc5349d6a8ae6223696aa1332af",
+  "size": 475948
+ },
+ "shots/docs/material_requisition_ТР-00001.png": {
+  "remote": "/my-project/shots/docs/material_requisition_ТР-00001.png",
+  "sha256": "9d4b8e76baab37e72bab46c2f8bb5591129ed0ff01070d0f987477c46424ba0a",
+  "size": 537586
+ },
+ "shots/docs/meter_fault_act_АНС-00001.png": {
+  "remote": "/my-project/shots/docs/meter_fault_act_АНС-00001.png",
+  "sha256": "8db51acef5bd95d9b0b501900cb9070184bdedcba4ab98afbd6811ff62dd50d5",
+  "size": 414041
+ },
+ "shots/docs/psp_log_ЖПСП-00001.png": {
+  "remote": "/my-project/shots/docs/psp_log_ЖПСП-00001.png",
+  "sha256": "8aebccbc6a406a0461da6ad33f1b0a9cab1ef326f8bb804af992948115e58482",
+  "size": 395588
+ },
+ "shots/docs/purchase_approval_СГЛ-00001.png": {
+  "remote": "/my-project/shots/docs/purchase_approval_СГЛ-00001.png",
+  "sha256": "f8db9eef7a33a083580b1339582c4f4c4fc3134cc98eaa001e57b8567344efac",
+  "size": 415505
+ },
+ "shots/docs/receipt_note_ПН-00001.png": {
+  "remote": "/my-project/shots/docs/receipt_note_ПН-00001.png",
+  "sha256": "0baee8132c15d1a6693c7192ebb9618d2b35ea4a615523393fb95b3ba83da397",
+  "size": 541918
+ },
+ "shots/docs/release_log_ЖВЛ-00001.png": {
+  "remote": "/my-project/shots/docs/release_log_ЖВЛ-00001.png",
+  "sha256": "3530ededf5f37d0b902562b7a37cef638cc9753541889fceb402ba603ad052fb",
+  "size": 515522
+ },
+ "shots/docs/rmu_assign_РПР-00001.png": {
+  "remote": "/my-project/shots/docs/rmu_assign_РПР-00001.png",
+  "sha256": "43570a30cc17435d54e761109d1bab55be8a9f690d485604cf936f56f2d1ce34",
+  "size": 480552
+ },
+ "shots/docs/supplier_order_ЗП-00001.png": {
+  "remote": "/my-project/shots/docs/supplier_order_ЗП-00001.png",
+  "sha256": "e3167aa05a32a7e2cc2836088db7f58dea4630e312772cebf86c1f488aeb30f5",
+  "size": 411394
+ },
+ "shots/docs/to_service_request_ЗС-00001_стр1.png": {
+  "remote": "/my-project/shots/docs/to_service_request_ЗС-00001_стр1.png",
+  "sha256": "0ce09a44ed29a0615326bd49391422b2a7db5ea8413ccd7943d492fa66623651",
+  "size": 570220
+ },
+ "shots/docs/to_service_request_ЗС-00001_стр2.png": {
+  "remote": "/my-project/shots/docs/to_service_request_ЗС-00001_стр2.png",
+  "sha256": "2efee850e1ce0f4d54c51c8aa3621f76dde9a2c74b1f7a2ecb1b320abff87a99",
+  "size": 552843
+ },
+ "shots/docs2/eo_sheet_ЛЕО-00001.png": {
+  "remote": "/my-project/shots/docs2/eo_sheet_ЛЕО-00001.png",
+  "sha256": "555cb571fc416a469801899218406f98ebe321bdb0bc1276c521a41a18189497",
+  "size": 564169
+ },
+ "shots/docs2/field_to_act_АПТО-00001.png": {
+  "remote": "/my-project/shots/docs2/field_to_act_АПТО-00001.png",
+  "sha256": "238e18b91f2a31fb5b54b79e08c6b239344ee32de4034c9082e01eaf1f424414",
+  "size": 489711
+ },
+ "shots/docs2/filters_journal_ЖФ-00001.png": {
+  "remote": "/my-project/shots/docs2/filters_journal_ЖФ-00001.png",
+  "sha256": "51f367d9ee85aa87f68906a0514b05ccc495ef926f00d819d379fa5aed8cd90f",
+  "size": 490146
+ },
+ "shots/docs2/hot_work_permit_НДО-00001.png": {
+  "remote": "/my-project/shots/docs2/hot_work_permit_НДО-00001.png",
+  "sha256": "4715f67ac2528ad0761ce015a0088308e17d3ec896d67794db6896da4338e6ea",
+  "size": 510879
+ },
+ "shots/docs2/internal_move_ВП-00001.png": {
+  "remote": "/my-project/shots/docs2/internal_move_ВП-00001.png",
+  "sha256": "df7e599e15057ff7af315509d3ecfc4d832b85a68c72de66f86c0f16479e8b14",
+  "size": 620126
+ },
+ "shots/docs2/issue_note_РН-00001.png": {
+  "remote": "/my-project/shots/docs2/issue_note_РН-00001.png",
+  "sha256": "b0050201c541a8fdc0f7023a78028c3d9e45646fe40f2e96cda80cb1d8d3d4ac",
+  "size": 505379
+ },
+ "shots/docs2/material_requisition_ТР-00001.png": {
+  "remote": "/my-project/shots/docs2/material_requisition_ТР-00001.png",
+  "sha256": "9b6eed803834204bf921ced689decb2bee816830c9c258ab7c5889e4ae4de055",
+  "size": 557199
+ },
+ "shots/docs2/monitoring_card_КМТС-00001_стр1.png": {
+  "remote": "/my-project/shots/docs2/monitoring_card_КМТС-00001_стр1.png",
+  "sha256": "5c9e22be397241979e2a2ad56c835bc5762e3c848cc55cef70e77eac7bcdf7ff",
+  "size": 630155
+ },
+ "shots/docs2/monitoring_card_КМТС-00001_стр2.png": {
+  "remote": "/my-project/shots/docs2/monitoring_card_КМТС-00001_стр2.png",
+  "sha256": "22015a36626e8fcf6db4b3b725c3088f8390090a7efe6272e3046b7241d06447",
+  "size": 620634
+ },
+ "shots/docs2/psp_log_ЖПСП-00001.png": {
+  "remote": "/my-project/shots/docs2/psp_log_ЖПСП-00001.png",
+  "sha256": "08496e5ae5b5a077f60ee7b975f0b4482f0766cc75d06a80b9a54f6f697f7eaa",
+  "size": 502428
+ },
+ "shots/docs2/receipt_note_ПН-00001.png": {
+  "remote": "/my-project/shots/docs2/receipt_note_ПН-00001.png",
+  "sha256": "ca59f87dfb1840bc5ee0eeb25503be091ec2dd668564a27097c995346230f3ff",
+  "size": 597174
+ },
+ "shots/docs2/release_log_ЖВЛ-00001.png": {
+  "remote": "/my-project/shots/docs2/release_log_ЖВЛ-00001.png",
+  "sha256": "9b32eb2b01d8d2190a340851ccecd8bc465b60a09c86d1d82692d870ee48b81a",
+  "size": 565430
+ },
+ "shots/docs2/return_note_ВЗ-00001.png": {
+  "remote": "/my-project/shots/docs2/return_note_ВЗ-00001.png",
+  "sha256": "958ceabe65ff76b2a18bb16e1a98f5124060c62b6d8bc4f0b235c082169f2eb8",
+  "size": 499656
+ },
+ "shots/docs2/to_act_АТО-00001.png": {
+  "remote": "/my-project/shots/docs2/to_act_АТО-00001.png",
+  "sha256": "a5d6a3971400d7ae85bc7abab6e9c7ef23518b7d6bff3111f64154a984c607e2",
+  "size": 584568
+ },
+ "shots/docs2/to_card_КТО-00001_стр1.png": {
+  "remote": "/my-project/shots/docs2/to_card_КТО-00001_стр1.png",
+  "sha256": "af2fdd7acb49174ceacdb3da9771f15fc8a1d4b26ef82c8f0790f8b454d093f3",
+  "size": 633298
+ },
+ "shots/docs2/to_card_КТО-00001_стр2.png": {
+  "remote": "/my-project/shots/docs2/to_card_КТО-00001_стр2.png",
+  "sha256": "c9a3a14b011a5a93af1d9762bad026980a3f654c10f2a3950b6b9294f5219a85",
+  "size": 638882
+ },
+ "shots/docs2/to_service_request_ЗС-00001_стр1.png": {
+  "remote": "/my-project/shots/docs2/to_service_request_ЗС-00001_стр1.png",
+  "sha256": "4c846ead6a54b3f44ce12502a46b1486394284c377f2c98229cce2280e91d735",
+  "size": 607989
+ },
+ "shots/docs2/to_service_request_ЗС-00001_стр2.png": {
+  "remote": "/my-project/shots/docs2/to_service_request_ЗС-00001_стр2.png",
+  "sha256": "6feeceec2a1bf4d1fd6f651b4871fd79ff2d6c00aaf36a37709e6412ac10d6bc",
+  "size": 607460
+ },
+ "shots/docs2/used_oil_journal_ЖОМ-00001.png": {
+  "remote": "/my-project/shots/docs2/used_oil_journal_ЖОМ-00001.png",
+  "sha256": "ea58cb829b6203d3b789c62235709d220ab9d3279284cd9224fc5804cbf1e69b",
+  "size": 457795
+ },
+ "shots/docs2/vhms_report_VHMS-00001_стр1.png": {
+  "remote": "/my-project/shots/docs2/vhms_report_VHMS-00001_стр1.png",
+  "sha256": "147cb85670c4064e09e1308e6695df16dad57bfa7c0c6f8dbc6c8c371f4040ad",
+  "size": 583074
+ },
+ "shots/docs2/vhms_report_VHMS-00001_стр2.png": {
+  "remote": "/my-project/shots/docs2/vhms_report_VHMS-00001_стр2.png",
+  "sha256": "e09cc3ec73de36f8a49fc61b49fd8c13cb0e5ba002fb34033b51fd49975aefea",
+  "size": 579825
+ },
+ "shots/docs2/waste_journal_ЖВО-00001.png": {
+  "remote": "/my-project/shots/docs2/waste_journal_ЖВО-00001.png",
+  "sha256": "09bbef0fbbd4da52ec1fc98b171daa703eba837ff688ee62e4b5cecd2f4d518d",
+  "size": 504054
+ },
+ "shots/docs2/waste_sheet_ВО-00001.png": {
+  "remote": "/my-project/shots/docs2/waste_sheet_ВО-00001.png",
+  "sha256": "88c5611ef0fcef82227996328645cbaf643e3f0c8b0ab4fa8292393d4281ed42",
+  "size": 483607
+ },
+ "shots/docs2/weld_act_АСР-00001.png": {
+  "remote": "/my-project/shots/docs2/weld_act_АСР-00001.png",
+  "sha256": "0b9be17974ab153088a2574b64f4a075bd37f7b36c88dcc306600fede0bdcdfd",
+  "size": 497242
+ },
+ "shots/docs2/write_off_act_АС-00001.png": {
+  "remote": "/my-project/shots/docs2/write_off_act_АС-00001.png",
+  "sha256": "edf83b0c24463e981aed336ba624aa0ff0f2d1f1fbee8b495cd80adc9a748905",
+  "size": 576719
+ },
+ "shots/guide.png": {
+  "remote": "/my-project/shots/guide.png",
+  "sha256": "71d259673e74f1227bbc5d0e519fe72dba93598ae33cda65ea35d5ef10c81558",
+  "size": 2574277
+ },
+ "shots/ham_eat.png": {
+  "remote": "/my-project/shots/ham_eat.png",
+  "sha256": "e36a16f2dfacb5582a9e34e2bfad8bcab4e09ade05b8fcfe24dc00c4de87474b",
+  "size": 410641
+ },
+ "shots/ham_fight.png": {
+  "remote": "/my-project/shots/ham_fight.png",
+  "sha256": "0a2dee47766d06d16e053b3ceea17b2f88b1b87efcf34e15ea0bb79d57a014e2",
+  "size": 418442
+ },
+ "shots/ham_mantis.png": {
+  "remote": "/my-project/shots/ham_mantis.png",
+  "sha256": "54924d006048e19958b029088e39957110d67fc0db28ce7362944c498e770d78",
+  "size": 458897
+ },
+ "shots/ham_moth.png": {
+  "remote": "/my-project/shots/ham_moth.png",
+  "sha256": "d9903b3373ecc7238ee771564f8d61019ef0ceadbb5a2996766de6391c9e4aa4",
+  "size": 420079
+ },
+ "shots/ham_scene.png": {
+  "remote": "/my-project/shots/ham_scene.png",
+  "sha256": "63f964839df48437294ebc82888b5e091605e1cd9baea5118a1ec709643405ac",
+  "size": 454384
+ },
+ "shots/ham_stride.png": {
+  "remote": "/my-project/shots/ham_stride.png",
+  "sha256": "656b590a10560a320216b8d4c07f1b3ed6de39bf707c77bae180a90eb152b031",
+  "size": 434936
+ },
+ "shots/pit_loop.png": {
+  "remote": "/my-project/shots/pit_loop.png",
+  "sha256": "2cd5ae4825e768e0a4c7fbba5cdf2ea3b784a3a9bd2f24df0414a6f5db2e8e77",
+  "size": 995770
+ },
+ "shots/tab_dev.png": {
+  "remote": "/my-project/shots/tab_dev.png",
+  "sha256": "9e63e6ba7e70ecc243988c14bf47e7aeb5672f593be506cb13eaba4123a6862f",
+  "size": 2410091
+ },
+ "shots/world/azs.png": {
+  "remote": "/my-project/shots/world/azs.png",
+  "sha256": "d270f21481263f6a3ce15741b0bd6dec7d3105978199fbbdf76a5099b77fdc40",
+  "size": 1639973
+ },
+ "shots/world/berm.png": {
+  "remote": "/my-project/shots/world/berm.png",
+  "sha256": "bf25ce245dda3d4ea17023f82f70a2b07915b55b92027a457368e6754d8bb16d",
+  "size": 2292618
+ },
+ "shots/world/birch.png": {
+  "remote": "/my-project/shots/world/birch.png",
+  "sha256": "0d21bf128bc3683dc6f49a49446dda569998e23920a1621ab37eda000d54686a",
+  "size": 1998606
+ },
+ "shots/world/birch2.png": {
+  "remote": "/my-project/shots/world/birch2.png",
+  "sha256": "7a430868fc102493f6c0cbcfdc5b121dd08c9f2b210061b6251b796a00147efb",
+  "size": 1796877
+ },
+ "shots/world/birch3.png": {
+  "remote": "/my-project/shots/world/birch3.png",
+  "sha256": "fdfbafb35e0ba37433a7402362c1b1a8aa51556b6d0ad64d8b2ba99d980c4474",
+  "size": 484887
+ },
+ "shots/world/erk_in.png": {
+  "remote": "/my-project/shots/world/erk_in.png",
+  "sha256": "3e2109e1957e87c0b5f1e3c26f38d30c5472e5da868a7cb8cb933296884fff2a",
+  "size": 845030
+ },
+ "shots/world/erk_out.png": {
+  "remote": "/my-project/shots/world/erk_out.png",
+  "sha256": "5238ba8678c93b97e3330737ac2b5c246ec3a570b7e83dbd81ed5ddb6fbe5d8c",
+  "size": 946485
+ },
+ "shots/world/erk_printer.png": {
+  "remote": "/my-project/shots/world/erk_printer.png",
+  "sha256": "281f73c6561baec3da7bca49763ad428a8265ec4861a9a6507ebea38d59b64a9",
+  "size": 864751
+ },
+ "shots/world/face_after.png": {
+  "remote": "/my-project/shots/world/face_after.png",
+  "sha256": "c78d7c3b802f568a29f5abb2ceda3fca0641470c503eb589d848c76e2b71e9d6",
+  "size": 2439811
+ },
+ "shots/world/face_before.png": {
+  "remote": "/my-project/shots/world/face_before.png",
+  "sha256": "24c0d680d4563e274c108e15a07b342d2b3b3429e855167005dc05fe0d2acd09",
+  "size": 2413790
+ },
+ "shots/world/kpp.png": {
+  "remote": "/my-project/shots/world/kpp.png",
+  "sha256": "1a68430491b09c24602a15c2495f359d40d0c354d0bc47d608813179b74c1f49",
+  "size": 1115294
+ },
+ "shots/world/menu.png": {
+  "remote": "/my-project/shots/world/menu.png",
+  "sha256": "d33d7e6bbe90d625502b3fcea37adba57d17b9ed7d0a17212c3017ab685ef9e1",
+  "size": 1534659
+ },
+ "shots/world/offices_out.png": {
+  "remote": "/my-project/shots/world/offices_out.png",
+  "sha256": "14fa01532baed8f875da5b15470a73d538d961733f36f514f04a5fde1ff2fdad",
+  "size": 984590
+ },
+ "shots/world/opp_in.png": {
+  "remote": "/my-project/shots/world/opp_in.png",
+  "sha256": "07c01a9e00bbde9cfa2ef41056346e04845838d840b46b5bb9ca258acb69faaf",
+  "size": 843316
+ },
+ "shots/world/rmu.png": {
+  "remote": "/my-project/shots/world/rmu.png",
+  "sha256": "3ffbc403a26f2e4fff51fa38837c6e2bfaf836127071f03b238698e92a414830",
+  "size": 1285430
+ },
+ "shots/world/rmu_office.png": {
+  "remote": "/my-project/shots/world/rmu_office.png",
+  "sha256": "d7342c6b2e816c307e6b603cf11669eb9c9e55801ae6816f612595df56e41a8d",
+  "size": 866755
+ },
+ "shots/world/sklad.png": {
+  "remote": "/my-project/shots/world/sklad.png",
+  "sha256": "dd1dc95c12ec6b302e2d00d75640626241048ea55c82ac11560c72ee6449a985",
+  "size": 1313944
+ },
+ "shots/world/tyre.png": {
+  "remote": "/my-project/shots/world/tyre.png",
+  "sha256": "7e39142bd15ae13cee18a81f99be90de7de733d3c5b3b840557e393aebeb343c",
+  "size": 2294967
+ },
+ "shots/world/wash.png": {
+  "remote": "/my-project/shots/world/wash.png",
+  "sha256": "e41b59a03b5aca7d883d023fb97637fac88d582c2e4b120439f42c4da3c489f4",
+  "size": 2411436
+ },
+ "shots/world/wash_tyre.png": {
+  "remote": "/my-project/shots/world/wash_tyre.png",
+  "sha256": "0a5dd1942d306558b62479230fab6c5480c7ac6df91b997f7bb2d98848b21496",
+  "size": 2696528
+ },
+ "tools/blender/.gitignore": {
+  "remote": "/my-project/tools/blender/.gitignore",
+  "sha256": "32dae3052f331ee34d628ef535709b301259a45df7c7522c4d35dcf49873f00b",
+  "size": 13
+ },
+ "tools/blender/__pycache__/body.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/body.cpython-313.pyc",
+  "sha256": "0b33b44b5ca19613539b21233d64e6e9ce20d1bad2706fad8e818fb44e7d168a",
+  "size": 102703
+ },
+ "tools/blender/__pycache__/body_mh.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/body_mh.cpython-313.pyc",
+  "sha256": "2f53582d9738a430f680bb8289e254c1964fb4ea6ebc59e50e8f5c5e9b200013",
+  "size": 168981
+ },
+ "tools/blender/__pycache__/buslib.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/buslib.cpython-313.pyc",
+  "sha256": "dffd198e2dbce3e07453b9be24d8be73524ad7dd80e5a1b15a4459e37eae77ee",
+  "size": 24845
+ },
+ "tools/blender/__pycache__/cab_int.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/cab_int.cpython-313.pyc",
+  "sha256": "09e6f4ac2dc20c65fcbe3646905eb494041cb51a73ab5ca13bf0d54fb4df99b3",
+  "size": 51213
+ },
+ "tools/blender/__pycache__/carlib.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/carlib.cpython-313.pyc",
+  "sha256": "372837a37b24c8942ab5c5e644e483b2b2375a2d4f14771a4f76640eb6d0e51d",
+  "size": 75341
+ },
+ "tools/blender/__pycache__/casual_mh.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/casual_mh.cpython-313.pyc",
+  "sha256": "f6217e2cbe1c475145f68ee8cb04968a08d3c2205c72a101517aefd58d3bcf3c",
+  "size": 46486
+ },
+ "tools/blender/__pycache__/check_penetration.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/check_penetration.cpython-313.pyc",
+  "sha256": "4b3e03ebb5168eed1fc44962a1dcaff2cbd27a0e70b48f235e083f6e0bd40360",
+  "size": 10363
+ },
+ "tools/blender/__pycache__/hd785.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785.cpython-313.pyc",
+  "sha256": "cbd9b0a5b1ca006fbd11edaa4cceff410d56313306cb5dd65dcd7d8af9608f8e",
+  "size": 22624
+ },
+ "tools/blender/__pycache__/hd785_axle.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_axle.cpython-313.pyc",
+  "sha256": "c9b614fee33c0cd33e9909bcd727ff5e14691750890cc18be8c37249fc0b2dce",
+  "size": 7541
+ },
+ "tools/blender/__pycache__/hd785_axle_small.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_axle_small.cpython-313.pyc",
+  "sha256": "7f0cb3f54002150f12b49b99d03220ab75933724e075d170573b46d9d30c3a54",
+  "size": 31707
+ },
+ "tools/blender/__pycache__/hd785_axle_support.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_axle_support.cpython-313.pyc",
+  "sha256": "12d381d533a89e4ab1374844590851c2f68babf4f200ed0f5c8815ff2d83a94d",
+  "size": 23664
+ },
+ "tools/blender/__pycache__/hd785_block.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_block.cpython-313.pyc",
+  "sha256": "db6766f55136e829429a48160b1e30fb48eb8b172d63f4e0a484ecc578e79cac",
+  "size": 47930
+ },
+ "tools/blender/__pycache__/hd785_body_build.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_body_build.cpython-313.pyc",
+  "sha256": "2cf733073fcb3cb1af4ee3d1a923b9a8904a6859b6dd3df221718d749c0912c2",
+  "size": 133752
+ },
+ "tools/blender/__pycache__/hd785_body_new.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_body_new.cpython-313.pyc",
+  "sha256": "c36dd4a277e63b62521c453a2e3de9f1676bb9ac01efe8915e1d134ea2bf0375",
+  "size": 42164
+ },
+ "tools/blender/__pycache__/hd785_cab.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_cab.cpython-313.pyc",
+  "sha256": "657a25950c9ecb5e2f152e4346eb90d2064ee2ab37cfa328ebd80113cceb9579",
+  "size": 24446
+ },
+ "tools/blender/__pycache__/hd785_cab_body.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_cab_body.cpython-313.pyc",
+  "sha256": "be03549c3cdd4ca847eaa8b45e02b9f657143bb0236ea430a5a4c871d5705929",
+  "size": 67287
+ },
+ "tools/blender/__pycache__/hd785_cab_controls.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_cab_controls.cpython-313.pyc",
+  "sha256": "88e6ac6aac8f93e776f1bb1f77a75146f3dca499c964f7bd054611420b63c005",
+  "size": 81006
+ },
+ "tools/blender/__pycache__/hd785_cab_dash.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_cab_dash.cpython-313.pyc",
+  "sha256": "1d8b125db85334779193ee2e965b02eb6c65654a0caf360801744646b515c94a",
+  "size": 57226
+ },
+ "tools/blender/__pycache__/hd785_cab_fit.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_cab_fit.cpython-313.pyc",
+  "sha256": "53ef8badc28ab19f87ce214977399577580e90952a27b83869660808e6629e7a",
+  "size": 142745
+ },
+ "tools/blender/__pycache__/hd785_camshaft.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_camshaft.cpython-313.pyc",
+  "sha256": "e3f055977dc1ebb15af7e39e2f947af7017385be56c3dd0d6a5a8c02a4be7a2c",
+  "size": 13252
+ },
+ "tools/blender/__pycache__/hd785_cooling.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_cooling.cpython-313.pyc",
+  "sha256": "533608b68addb3d460c48fe82194b386c53e3cea6524c1a576c833d94b0374a0",
+  "size": 67418
+ },
+ "tools/blender/__pycache__/hd785_cooling_machine.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_cooling_machine.cpython-313.pyc",
+  "sha256": "29dfb10e28cb19eeb3f7c7fadf7a46e5c37719f289c29c1165beb46902fd77ec",
+  "size": 74920
+ },
+ "tools/blender/__pycache__/hd785_covers.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_covers.cpython-313.pyc",
+  "sha256": "a517b98b3c0e26e503937430363578177144dfea7ac3fb7208424f86b15266bf",
+  "size": 6520
+ },
+ "tools/blender/__pycache__/hd785_crank.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_crank.cpython-313.pyc",
+  "sha256": "211fdecea826b2dd6427b1c33a63d03d3aba6e2aa1c33feb2feae729e2a78ffc",
+  "size": 20288
+ },
+ "tools/blender/__pycache__/hd785_damper.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_damper.cpython-313.pyc",
+  "sha256": "832029788ae0b03e04866e60b2844f7ca33f5d3c5bf06752a52f23a14fd79ea8",
+  "size": 10856
+ },
+ "tools/blender/__pycache__/hd785_deck.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_deck.cpython-313.pyc",
+  "sha256": "197e38ea5aa20a21414dfe575497f9377bbe1a7b61bc6eb74c3caffc70520ca7",
+  "size": 80986
+ },
+ "tools/blender/__pycache__/hd785_differential.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_differential.cpython-313.pyc",
+  "sha256": "55dee8a07dc65e1e92b11f7e5c435a8ed39d2c3f3c11b2b721496c18d92ecdf5",
+  "size": 51495
+ },
+ "tools/blender/__pycache__/hd785_electrical.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_electrical.cpython-313.pyc",
+  "sha256": "57ae9665e5b859d0eeaf945dc7ff720620489b2a91ba068583bd3c7f5712e6c8",
+  "size": 36303
+ },
+ "tools/blender/__pycache__/hd785_engine.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_engine.cpython-313.pyc",
+  "sha256": "a32099dbb6673f1029e802afb675e08649e70b41bc3913906228d03130994c92",
+  "size": 21942
+ },
+ "tools/blender/__pycache__/hd785_engine_geom.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_engine_geom.cpython-313.pyc",
+  "sha256": "4dbc8fa72182c10ae0c3548b381ac38316c4eb312034bfa326dcc1a3a34c4596",
+  "size": 2206
+ },
+ "tools/blender/__pycache__/hd785_exhaust.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_exhaust.cpython-313.pyc",
+  "sha256": "f457d2dd6fb8fe4ad692708dbee408b8270c439801675cddbec98dd38a320f7f",
+  "size": 34250
+ },
+ "tools/blender/__pycache__/hd785_exhaust_brake.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_exhaust_brake.cpython-313.pyc",
+  "sha256": "e2a30ec5ffe5f19329a370a2d8a943be8789926de5223f818c538d329b01966b",
+  "size": 48458
+ },
+ "tools/blender/__pycache__/hd785_exhaust_cast.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_exhaust_cast.cpython-313.pyc",
+  "sha256": "a16376fb98b31cd633b96430e3182cb0ee85603cf92064571afd9468cf230850",
+  "size": 13887
+ },
+ "tools/blender/__pycache__/hd785_fan.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_fan.cpython-313.pyc",
+  "sha256": "68d9fc27c04e567ffe41d63415b5178b76219581ae65a525411ac14b0fc99a7f",
+  "size": 22182
+ },
+ "tools/blender/__pycache__/hd785_fandrive.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_fandrive.cpython-313.pyc",
+  "sha256": "fb0c99e243f5dd25c8acef01f40c80832684019505b0d4d3820b7453ea467927",
+  "size": 61194
+ },
+ "tools/blender/__pycache__/hd785_fastener.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_fastener.cpython-313.pyc",
+  "sha256": "fdbd7a640db8c4ec30c2874ddd4e8f8b495434031f835f2f993f00ccdf4d0a2d",
+  "size": 35122
+ },
+ "tools/blender/__pycache__/hd785_fastener_fix.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_fastener_fix.cpython-313.pyc",
+  "sha256": "f7fbcfcb3112de59ed8c4a2cc77268e231195693a0c1c276e8b99a353a76395d",
+  "size": 27180
+ },
+ "tools/blender/__pycache__/hd785_fastener_refine.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_fastener_refine.cpython-313.pyc",
+  "sha256": "a368eeb2ca65472bbce884cb637410be2563c5d837a05704b1c7da6e5a955c41",
+  "size": 7458
+ },
+ "tools/blender/__pycache__/hd785_filler.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_filler.cpython-313.pyc",
+  "sha256": "e893aaac4c7dc07a4e3089a2daf2510e6d0310236a13cafb927899d20d227d32",
+  "size": 11094
+ },
+ "tools/blender/__pycache__/hd785_final_drive.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_final_drive.cpython-313.pyc",
+  "sha256": "e95c7ea79aa0dff39cd2b9cd0640c8d9259c36a0cc2ee7906c659ec4bbb352b1",
+  "size": 52718
+ },
+ "tools/blender/__pycache__/hd785_flywheel.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_flywheel.cpython-313.pyc",
+  "sha256": "a681881d892e937539513177e350985209c473efa02baec1adb5d16ff6543228",
+  "size": 7069
+ },
+ "tools/blender/__pycache__/hd785_frame.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_frame.cpython-313.pyc",
+  "sha256": "0b8d03a6620fb111f44a1b33fe9b1164b273f0f40a6fdcee58c7ee04f3cb909a",
+  "size": 94482
+ },
+ "tools/blender/__pycache__/hd785_frame_j3100.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_frame_j3100.cpython-313.pyc",
+  "sha256": "77afd2ca76cabfa7908384e2754acf8354a89fef3811bc677aaacddc886d6a36",
+  "size": 27190
+ },
+ "tools/blender/__pycache__/hd785_front.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_front.cpython-313.pyc",
+  "sha256": "84c56c59a26f7b10bb4722fa70b785e5c074fdb9833810887f457ea425953cb6",
+  "size": 14415
+ },
+ "tools/blender/__pycache__/hd785_front_brakes.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_front_brakes.cpython-313.pyc",
+  "sha256": "66db842685181c87f1eea4cab296f2a1078594698c359997cd172fd173a7616b",
+  "size": 103691
+ },
+ "tools/blender/__pycache__/hd785_front_support.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_front_support.cpython-313.pyc",
+  "sha256": "6717f91c1d75259346409ececa69591fe812015c2ac227cf3fe56d9cd8649c1e",
+  "size": 90039
+ },
+ "tools/blender/__pycache__/hd785_frontsupport.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_frontsupport.cpython-313.pyc",
+  "sha256": "fc7794f5a5a52f80b9d4c596a762fb10eaf8bf88d582a4475d932cee9a76d571",
+  "size": 14322
+ },
+ "tools/blender/__pycache__/hd785_fuel.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_fuel.cpython-313.pyc",
+  "sha256": "b694cbfbf943510a029a0daab687d35feaf84e4bf5c9783cdda3966cef2edffb",
+  "size": 46147
+ },
+ "tools/blender/__pycache__/hd785_fuel_hp.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_fuel_hp.cpython-313.pyc",
+  "sha256": "b9f413536114f8dcf79bb8241a627565b459248c2e03bb6de65535bf0cafa76f",
+  "size": 31931
+ },
+ "tools/blender/__pycache__/hd785_fuel_tank.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_fuel_tank.cpython-313.pyc",
+  "sha256": "2b62d32736e3ed3f2687ad47a44e10ce9bbdfdac020c1ad227a2896273e46b68",
+  "size": 53757
+ },
+ "tools/blender/__pycache__/hd785_fuelblock.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_fuelblock.cpython-313.pyc",
+  "sha256": "1deac1ddd4408927a1ba968e54975b6838242c98c9938979cec0f181952ad976",
+  "size": 88671
+ },
+ "tools/blender/__pycache__/hd785_fuelpump.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_fuelpump.cpython-313.pyc",
+  "sha256": "0d73a6d4bcc7ee1f4aac1a4f755b0a837307d96dd8b2f518fc3478d2c0330c9e",
+  "size": 33875
+ },
+ "tools/blender/__pycache__/hd785_fuelpump_in.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_fuelpump_in.cpython-313.pyc",
+  "sha256": "d4933d71e9570671fec7164ebd525cc61b17956b61a04478eaffee1f36968a1b",
+  "size": 68829
+ },
+ "tools/blender/__pycache__/hd785_geartrain.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_geartrain.cpython-313.pyc",
+  "sha256": "7a7f1897e50a54067baca4f3486724e2bc84934fb54fd2b2e56a5bc4a7166071",
+  "size": 65801
+ },
+ "tools/blender/__pycache__/hd785_greasepump.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_greasepump.cpython-313.pyc",
+  "sha256": "7c82a06a11fc41b6c1fc563b76e3daea516acb7f298941959bf0bc18a917b1da",
+  "size": 91062
+ },
+ "tools/blender/__pycache__/hd785_greasing.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_greasing.cpython-313.pyc",
+  "sha256": "133ad1234b4b7b2f9a1e23ef185f50ad0290a26ea46410e567de23fb4381fb16",
+  "size": 62090
+ },
+ "tools/blender/__pycache__/hd785_head.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_head.cpython-313.pyc",
+  "sha256": "583a038792a2196933126396cf3a60fd750d9735d193cc6f686048d4aa451b42",
+  "size": 44170
+ },
+ "tools/blender/__pycache__/hd785_hoist.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_hoist.cpython-313.pyc",
+  "sha256": "24b87762afe4109e4ba46292801801a12cf3366f434b3a4021c65a6128b29912",
+  "size": 74798
+ },
+ "tools/blender/__pycache__/hd785_hose.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_hose.cpython-313.pyc",
+  "sha256": "39982aea33bc821d99426df23decc714f35bde9bb354bb16970dfe5be4129089",
+  "size": 34671
+ },
+ "tools/blender/__pycache__/hd785_housing.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_housing.cpython-313.pyc",
+  "sha256": "235e01a65b9375f10188b7381d74eeae88c824c7d78cfc2451ed1ce4d9b61ba1",
+  "size": 26327
+ },
+ "tools/blender/__pycache__/hd785_hyd_sh_filter.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_hyd_sh_filter.cpython-313.pyc",
+  "sha256": "4655736dcf155fdce4a719a54a3ce953450d370c707d617b247fcc775d3233d7",
+  "size": 67062
+ },
+ "tools/blender/__pycache__/hd785_hydraulic.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_hydraulic.cpython-313.pyc",
+  "sha256": "8b7f3ebfe2241912cb95f06585f3b931ccd7236ffae190748eb0879c9955b80b",
+  "size": 61479
+ },
+ "tools/blender/__pycache__/hd785_idler.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_idler.cpython-313.pyc",
+  "sha256": "87acfd35d27f2af3275db36b8b90513396003dea1de509b7ceb10cd18f5d1ccd",
+  "size": 12227
+ },
+ "tools/blender/__pycache__/hd785_intake.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_intake.cpython-313.pyc",
+  "sha256": "019852df10f602cf6bc43d501a6de16ad7df161cd6c602f6c537ab785fa6dab2",
+  "size": 47392
+ },
+ "tools/blender/__pycache__/hd785_intake_exhaust.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_intake_exhaust.cpython-313.pyc",
+  "sha256": "c6102d8fdfa0ebd6f4883010953518ca0422c61ac496c3adfb1b0a8dba2853e1",
+  "size": 49369
+ },
+ "tools/blender/__pycache__/hd785_ladder.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_ladder.cpython-313.pyc",
+  "sha256": "697b48ef3dcd30242703538eeeb976f1f329fb5bd3f34b77b72d579d80445992",
+  "size": 53196
+ },
+ "tools/blender/__pycache__/hd785_lights.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_lights.cpython-313.pyc",
+  "sha256": "968b8e6a3a94727a36532c60c0a810a5a28570a222831ca5fe76233db5fc7fcd",
+  "size": 36987
+ },
+ "tools/blender/__pycache__/hd785_lube.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_lube.cpython-313.pyc",
+  "sha256": "f7c9402da6955285fe9989640a9354b13cc9ad66e2e211832ff3906ee256cb69",
+  "size": 33650
+ },
+ "tools/blender/__pycache__/hd785_mounts.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_mounts.cpython-313.pyc",
+  "sha256": "2a6899922e272df05e715b6b1b9f387e8bb2711502eaff183e49b9eb72f8516b",
+  "size": 13621
+ },
+ "tools/blender/__pycache__/hd785_oilcooler.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_oilcooler.cpython-313.pyc",
+  "sha256": "9a0a20470cdd9024a439295f1bcccae09d689a0741aafbea8af0a2b019423965",
+  "size": 35111
+ },
+ "tools/blender/__pycache__/hd785_oilfilter.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_oilfilter.cpython-313.pyc",
+  "sha256": "90d711f947efbd35bddb9115b42f2f9f45abc329ce02398cd4ac447803a37d49",
+  "size": 86762
+ },
+ "tools/blender/__pycache__/hd785_oilgauge.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_oilgauge.cpython-313.pyc",
+  "sha256": "6d29ce9cbbb94123bcd35e063cadd18d6c4ae03215732f5a1d61219d40187ede",
+  "size": 7227
+ },
+ "tools/blender/__pycache__/hd785_oilpump.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_oilpump.cpython-313.pyc",
+  "sha256": "df67d2340abf5821f8ed06bea29caca3aeb2c569a067e3524029d482109d14f3",
+  "size": 72499
+ },
+ "tools/blender/__pycache__/hd785_output_damper.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_output_damper.cpython-313.pyc",
+  "sha256": "e86b5a043ee0ea24dc463d5245d35ff8d0024d7cdc1549d8bf12218957487a64",
+  "size": 22008
+ },
+ "tools/blender/__pycache__/hd785_pan.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_pan.cpython-313.pyc",
+  "sha256": "12b5543e21d0dee9d558ff4df9932314c82037f6a7997c897991fd84b4ba6b67",
+  "size": 27085
+ },
+ "tools/blender/__pycache__/hd785_piston.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_piston.cpython-313.pyc",
+  "sha256": "2c83f0520b774ad966d45de34836f33bcbbc84bfe2545e5ef32b0b2509a677c0",
+  "size": 24522
+ },
+ "tools/blender/__pycache__/hd785_platform.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_platform.cpython-313.pyc",
+  "sha256": "9db4100f7c01005a58223558f5dee05048d99efc6c9ffa18bfafc56b31fc665e",
+  "size": 47636
+ },
+ "tools/blender/__pycache__/hd785_platform_beacon.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_platform_beacon.cpython-313.pyc",
+  "sha256": "56a15ed7fafa07dee0fb721f94923b47b2fc283f970c79b2263579938f54d547",
+  "size": 16996
+ },
+ "tools/blender/__pycache__/hd785_pto_pumps.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_pto_pumps.cpython-313.pyc",
+  "sha256": "2c920c516305bb92f6109e40b360ee2656f6b2ccc3f69d9c5030eb51c124ce24",
+  "size": 100690
+ },
+ "tools/blender/__pycache__/hd785_rear_axle.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_rear_axle.cpython-313.pyc",
+  "sha256": "5628520a2e1f1202d681bb0d9c44dde173f2dfc93456ef6c276fd366fd712657",
+  "size": 84114
+ },
+ "tools/blender/__pycache__/hd785_rear_brake.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_rear_brake.cpython-313.pyc",
+  "sha256": "2c37109d0fcf6575a714dfb112394485d6b3bae37d7cb7d259570d1eb33a8047",
+  "size": 74045
+ },
+ "tools/blender/__pycache__/hd785_sdf.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_sdf.cpython-313.pyc",
+  "sha256": "f4240d5fef8eeda5193f7509e856b8ec9cf78d955670670696c9e562748ab2f3",
+  "size": 26462
+ },
+ "tools/blender/__pycache__/hd785_shafts.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_shafts.cpython-313.pyc",
+  "sha256": "9c580a1405ee238256cab183ad212d078768694639e15936984926ea06e74e12",
+  "size": 55536
+ },
+ "tools/blender/__pycache__/hd785_steer_cyl.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_steer_cyl.cpython-313.pyc",
+  "sha256": "0683af46c4713bc59cc91dbc83cd1c86f5a8eb14f77888b77793f5f96cee1894",
+  "size": 19019
+ },
+ "tools/blender/__pycache__/hd785_steer_front.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_steer_front.cpython-313.pyc",
+  "sha256": "6ffefd22fbf985c9320db0bd0ceea98fae2cc3c1a2bdf9b6d9441058aa86e6f3",
+  "size": 45171
+ },
+ "tools/blender/__pycache__/hd785_steering.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_steering.cpython-313.pyc",
+  "sha256": "534ce0a91297f0386940641759606a9cd01ccd85cb3146904514defeeac4b07c",
+  "size": 56341
+ },
+ "tools/blender/__pycache__/hd785_suction.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_suction.cpython-313.pyc",
+  "sha256": "1948a3e2e1328bb4408d554cafa846ac2b0c581691b4f69b9f61fd6bbbc195e2",
+  "size": 6961
+ },
+ "tools/blender/__pycache__/hd785_susp_front.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_susp_front.cpython-313.pyc",
+  "sha256": "2b2607a9e70f339f833dbaefa12dca287b2149fe10ac459423fb5e21c182fcf2",
+  "size": 94637
+ },
+ "tools/blender/__pycache__/hd785_susp_rear.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_susp_rear.cpython-313.pyc",
+  "sha256": "ad885abf19712c0e0c18cf0f66e93d4b267ca9245e8373bfbd112792efa06715",
+  "size": 32809
+ },
+ "tools/blender/__pycache__/hd785_tanks.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_tanks.cpython-313.pyc",
+  "sha256": "9f2ecbab7e94980e1424674da6265e9e2d52156fd4a9b86c9f48466f9203dc76",
+  "size": 104591
+ },
+ "tools/blender/__pycache__/hd785_tc_internals.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_tc_internals.cpython-313.pyc",
+  "sha256": "18e02962bf82ed8e044078fe53d8c6876b7b07d6a321255db3fd32de2f256c76",
+  "size": 83506
+ },
+ "tools/blender/__pycache__/hd785_thermostat.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_thermostat.cpython-313.pyc",
+  "sha256": "ec13afa242e54d1aad2744a6849547435af19898020d2211e08e5b3123cd1ce1",
+  "size": 38445
+ },
+ "tools/blender/__pycache__/hd785_transmission.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_transmission.cpython-313.pyc",
+  "sha256": "53624f8aa4cd1f0c924c20e6559d77ddb306418659354e5f9171fbf255c90187",
+  "size": 39760
+ },
+ "tools/blender/__pycache__/hd785_turbo.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_turbo.cpython-313.pyc",
+  "sha256": "9a4fe0d764ac7583f91994b0b83fe8e8604f7f889c243a250374d05c11dec683",
+  "size": 37488
+ },
+ "tools/blender/__pycache__/hd785_turbo_cast.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_turbo_cast.cpython-313.pyc",
+  "sha256": "fb6c0908197958aa99ca562c8a73952742bcf772ceaa723ada4cdf86644e34f5",
+  "size": 17397
+ },
+ "tools/blender/__pycache__/hd785_turbo_oil.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_turbo_oil.cpython-313.pyc",
+  "sha256": "bd6ec83a34cf95d5f1b13fae39a218ac21f8bf39f503fd4dae6f83f8f0fc26ba",
+  "size": 31283
+ },
+ "tools/blender/__pycache__/hd785_tx_gears.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_tx_gears.cpython-313.pyc",
+  "sha256": "e088dc906507bd444bf728e38b1a2d9d25426513eba23409add0dd98302a399f",
+  "size": 39089
+ },
+ "tools/blender/__pycache__/hd785_tx_housing.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_tx_housing.cpython-313.pyc",
+  "sha256": "fa193b08e03067355ce31dbe1ec6cfff5ac5dfbeb4327e09bdc89b332f9c7782",
+  "size": 75359
+ },
+ "tools/blender/__pycache__/hd785_tx_piping.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_tx_piping.cpython-313.pyc",
+  "sha256": "74430a097a44f90d9abeeb61bce48d354b398c7923cff1e26820be10263d1220",
+  "size": 36381
+ },
+ "tools/blender/__pycache__/hd785_tx_valves.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_tx_valves.cpython-313.pyc",
+  "sha256": "6d9ec11804d1c519e7dcbe34dbecadb4bf0ea2582d111e63926151f1ad541a8d",
+  "size": 90532
+ },
+ "tools/blender/__pycache__/hd785_valvetrain.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_valvetrain.cpython-313.pyc",
+  "sha256": "fc680c34131045b282060cd33c226c85d49905421df699397d8ea9ecedcaf9b6",
+  "size": 45750
+ },
+ "tools/blender/__pycache__/hd785_waterpump.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_waterpump.cpython-313.pyc",
+  "sha256": "87a261de2768effa0a34b4f2a47cc5937651788262fca89e0ba0b64d18751f25",
+  "size": 76158
+ },
+ "tools/blender/__pycache__/hd785_wheel.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/hd785_wheel.cpython-313.pyc",
+  "sha256": "6344b7ddd76cd7b2adad4ef5cdc9caebdef0d885b9e87554d7cde95b30d317b1",
+  "size": 96740
+ },
+ "tools/blender/__pycache__/heads2.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/heads2.cpython-313.pyc",
+  "sha256": "834eb882238a207853341e9bebc2ae8aef8420a9d976d89bfb607566a0a6c2db",
+  "size": 82088
+ },
+ "tools/blender/__pycache__/heads_game.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/heads_game.cpython-313.pyc",
+  "sha256": "dd658c1514f5c23a762c5fe832d17a61048af971598ba3059e617188d85169b2",
+  "size": 75649
+ },
+ "tools/blender/__pycache__/mlib.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/mlib.cpython-313.pyc",
+  "sha256": "dbff31fa033ed2c58e90f42bcf94289af8179140a96eff1f99947e1ff5da71f4",
+  "size": 50560
+ },
+ "tools/blender/__pycache__/weldlib.cpython-313.pyc": {
+  "remote": "/my-project/tools/blender/__pycache__/weldlib.cpython-313.pyc",
+  "sha256": "07634802b18313ba986b319a5a6b61fc84d91cdd5aa5d9fd2df9e2b47d04a5f7",
+  "size": 32682
+ },
+ "tools/blender/bld_a.py": {
+  "remote": "/my-project/tools/blender/bld_a.py",
+  "sha256": "381431f638f2eed862d5ee865a743f1e1e811636ced5efb0070d23e3295b529a",
+  "size": 45995
+ },
+ "tools/blender/bld_b.py": {
+  "remote": "/my-project/tools/blender/bld_b.py",
+  "sha256": "783ab03bd9e17459946f4d1b336e0f2d7daecc1143711cafac73fd5e16cb206a",
+  "size": 31002
+ },
+ "tools/blender/bld_camp.py": {
+  "remote": "/my-project/tools/blender/bld_camp.py",
+  "sha256": "741b854364ca3152f48e130155b27110494620b797c9f4edd3a29b0234ca8396",
+  "size": 20006
+ },
+ "tools/blender/bld_int.py": {
+  "remote": "/my-project/tools/blender/bld_int.py",
+  "sha256": "2cc1460fd871d0bbc6fe07f9b62a2087e67a65002c059fb0f740f326ba3d4520",
+  "size": 46784
+ },
+ "tools/blender/blib.py": {
+  "remote": "/my-project/tools/blender/blib.py",
+  "sha256": "d662fb8048dd6fefb125e601ea4d2ae6b9d6382346e9a7e8c2e393893ed1b505",
+  "size": 31518
+ },
+ "tools/blender/body.py": {
+  "remote": "/my-project/tools/blender/body.py",
+  "sha256": "0e52465c65482a5c63ada539867af9d2befb28e50148dc58098bbae24087f89f",
+  "size": 62285
+ },
+ "tools/blender/body_mh.py": {
+  "remote": "/my-project/tools/blender/body_mh.py",
+  "sha256": "570f8f45a2a5f9fd25af5fd589ffc3936f11a71c7ecd95f4c00935966acb9be3",
+  "size": 92382
+ },
+ "tools/blender/buildings.py": {
+  "remote": "/my-project/tools/blender/buildings.py",
+  "sha256": "177eb17c26d806438832633cbaa1ac5e9145a7977896b7a58f0a3b132996b79b",
+  "size": 8462
+ },
+ "tools/blender/buslib.py": {
+  "remote": "/my-project/tools/blender/buslib.py",
+  "sha256": "538a3882270d797c5337caddffc0eba2cff943eb9fc1197beb7411b0481e1e0f",
+  "size": 13524
+ },
+ "tools/blender/cab_int.py": {
+  "remote": "/my-project/tools/blender/cab_int.py",
+  "sha256": "728cf2855f1c487672ec87a0b44552dacd5839308c33e949fdb4f62f1ac69fa9",
+  "size": 39884
+ },
+ "tools/blender/carlib.py": {
+  "remote": "/my-project/tools/blender/carlib.py",
+  "sha256": "df735341a893ba69a1bd05510d9045e7d33ece59ec3709b7b862a4781f555687",
+  "size": 39308
+ },
+ "tools/blender/casual_mh.py": {
+  "remote": "/my-project/tools/blender/casual_mh.py",
+  "sha256": "fc22c17596f35e0810abbb169c75f9a051e1abdd06cd6c09e03a584dbf273199",
+  "size": 23705
+ },
+ "tools/blender/check_penetration.py": {
+  "remote": "/my-project/tools/blender/check_penetration.py",
+  "sha256": "74bf011d6b0e22d66168d4afad9d545115a7eaecdb695b7a1a81d57326f7d30d",
+  "size": 5769
+ },
+ "tools/blender/data/hyd_sh_filter_hoses.json": {
+  "remote": "/my-project/tools/blender/data/hyd_sh_filter_hoses.json",
+  "sha256": "6cc9d73c97d0fe41c31d0944f474d5cb6224558022be551fd93cf1f1feeb9a6c",
+  "size": 8997
+ },
+ "tools/blender/data/oilpump_6219-51-1000_hull.npz": {
+  "remote": "/my-project/tools/blender/data/oilpump_6219-51-1000_hull.npz",
+  "sha256": "fd91c369d7389f87483e666fbb0700fd76035d413334ffa100299f651298ebb8",
+  "size": 16892
+ },
+ "tools/blender/hair_mh.py": {
+  "remote": "/my-project/tools/blender/hair_mh.py",
+  "sha256": "2a4373d6470f4e701e9c7005b8f495dc508c7052a3d16745d65892900dae8ce5",
+  "size": 7471
+ },
+ "tools/blender/hd785.py": {
+  "remote": "/my-project/tools/blender/hd785.py",
+  "sha256": "b290641f3e638cda7084f516bdd091780651ed2044adb2e45e8f043451c43b6f",
+  "size": 23455
+ },
+ "tools/blender/hd785_axle.py": {
+  "remote": "/my-project/tools/blender/hd785_axle.py",
+  "sha256": "5ac54747322cd6a76fd575f4428901058e255cb87c88fc5c55c67e6c087b4a19",
+  "size": 5848
+ },
+ "tools/blender/hd785_axle_small.py": {
+  "remote": "/my-project/tools/blender/hd785_axle_small.py",
+  "sha256": "f1f986787f303ac161a54886fc65e61a6568fb58c15e0bc453c6ce7a72f4d028",
+  "size": 26087
+ },
+ "tools/blender/hd785_axle_support.py": {
+  "remote": "/my-project/tools/blender/hd785_axle_support.py",
+  "sha256": "fa82257aadc1aa4b97dcb75b8d59e03debfe96cb91e735dcf4900928cc9d39e5",
+  "size": 21620
+ },
+ "tools/blender/hd785_block.py": {
+  "remote": "/my-project/tools/blender/hd785_block.py",
+  "sha256": "c1b715a8a60a3b3bc0245754ced6d6cd9de5e10c7a8e6d3d45d6ef1285b4b98a",
+  "size": 37753
+ },
+ "tools/blender/hd785_body_build.py": {
+  "remote": "/my-project/tools/blender/hd785_body_build.py",
+  "sha256": "7340257c40fa3524570166d4ceaba828aca5fcd898245bdb1f96ca556216eb37",
+  "size": 167662
+ },
+ "tools/blender/hd785_body_morph.json": {
+  "remote": "/my-project/tools/blender/hd785_body_morph.json",
+  "sha256": "7703fcf26fd822a67ece322cc31609a0265ccfe15abb2592a62e7610ab97e021",
+  "size": 70451
+ },
+ "tools/blender/hd785_body_new.py": {
+  "remote": "/my-project/tools/blender/hd785_body_new.py",
+  "sha256": "8425940bd921fed7ec379b819d0249bb64a27ee1cd031e2e41719106aa7b054e",
+  "size": 32982
+ },
+ "tools/blender/hd785_cab.py": {
+  "remote": "/my-project/tools/blender/hd785_cab.py",
+  "sha256": "3ff4a18f30a421154569ebf67d3b694dca809c4aa221375fcca726f317a98531",
+  "size": 22913
+ },
+ "tools/blender/hd785_cab_body.py": {
+  "remote": "/my-project/tools/blender/hd785_cab_body.py",
+  "sha256": "f2c30f240db3402c7ddae0deaac56fc54f62149019c3feafa6d9fee85ea7441d",
+  "size": 64233
+ },
+ "tools/blender/hd785_cab_controls.py": {
+  "remote": "/my-project/tools/blender/hd785_cab_controls.py",
+  "sha256": "9fa30489e938155c371020530edaf18030e8cc16adf6dad1933c743e32cea211",
+  "size": 82477
+ },
+ "tools/blender/hd785_cab_dash.py": {
+  "remote": "/my-project/tools/blender/hd785_cab_dash.py",
+  "sha256": "a281cd8d56a586d41529a78b31503315d8edfdfec2e2e111d29d3723c969375c",
+  "size": 56309
+ },
+ "tools/blender/hd785_cab_fit.py": {
+  "remote": "/my-project/tools/blender/hd785_cab_fit.py",
+  "sha256": "c1588c9e12a2866559aa9f7023dca4594a17a0a82f9dc319214a909ef759f91c",
+  "size": 90392
+ },
+ "tools/blender/hd785_camshaft.py": {
+  "remote": "/my-project/tools/blender/hd785_camshaft.py",
+  "sha256": "d1df49ab0ceba6e571aec68bf0510d7eb2e5ee7bfafcd590e0b3e6723e0ae002",
+  "size": 7858
+ },
+ "tools/blender/hd785_cooling.py": {
+  "remote": "/my-project/tools/blender/hd785_cooling.py",
+  "sha256": "c9b9ade1d94add1415ca9c418bc6ee42d440d88a7947e4321515c57be9ce5546",
+  "size": 41206
+ },
+ "tools/blender/hd785_cooling_machine.py": {
+  "remote": "/my-project/tools/blender/hd785_cooling_machine.py",
+  "sha256": "4106e3077e9273ba9f5c1f67cddc56ad67254c336269c75d356b7409158838df",
+  "size": 55574
+ },
+ "tools/blender/hd785_covers.py": {
+  "remote": "/my-project/tools/blender/hd785_covers.py",
+  "sha256": "2c9693c7f33915fab0a5ab2ca0e0389c5d9a10adda6040bf890fe3c4f7b88f3e",
+  "size": 5939
+ },
+ "tools/blender/hd785_crank.py": {
+  "remote": "/my-project/tools/blender/hd785_crank.py",
+  "sha256": "08164acfcae72b983dd7ed242b68928bf5317ce030b6b8fc4f7beda2f4ca0d49",
+  "size": 12763
+ },
+ "tools/blender/hd785_damper.py": {
+  "remote": "/my-project/tools/blender/hd785_damper.py",
+  "sha256": "a616b65de73e9d8e28634297f30630045bd7f0d416231b11ca6e31ebaccea3df",
+  "size": 6255
+ },
+ "tools/blender/hd785_deck.py": {
+  "remote": "/my-project/tools/blender/hd785_deck.py",
+  "sha256": "49084fcd433b7ceac9a87084ef4a9597e449bda2c9f29263d842838b236f3cc0",
+  "size": 48627
+ },
+ "tools/blender/hd785_differential.py": {
+  "remote": "/my-project/tools/blender/hd785_differential.py",
+  "sha256": "c3564d8657402dd8fb85e771377380adee91e1111ffea7f3dcfb1cd1488f0ebe",
+  "size": 36961
+ },
+ "tools/blender/hd785_electrical.py": {
+  "remote": "/my-project/tools/blender/hd785_electrical.py",
+  "sha256": "e5f4ed59e71f4e79dda958081bf64731f7d710178b969436ceb123e8d91b746f",
+  "size": 32085
+ },
+ "tools/blender/hd785_engine.py": {
+  "remote": "/my-project/tools/blender/hd785_engine.py",
+  "sha256": "a7c722612708bc7380fc29f2a80245c0842637f68c33edaf989db21675050618",
+  "size": 17779
+ },
+ "tools/blender/hd785_engine_geom.py": {
+  "remote": "/my-project/tools/blender/hd785_engine_geom.py",
+  "sha256": "c63fdeae57fc609ce6a2189d26ba7949dec17a5d9302c931c1f0c48046cc6e37",
+  "size": 1957
+ },
+ "tools/blender/hd785_exhaust.py": {
+  "remote": "/my-project/tools/blender/hd785_exhaust.py",
+  "sha256": "37f660d3d73b9ca8c6b417544f133b8220123939bba707ae7402a32cc9828e1b",
+  "size": 24290
+ },
+ "tools/blender/hd785_exhaust_brake.py": {
+  "remote": "/my-project/tools/blender/hd785_exhaust_brake.py",
+  "sha256": "1088558b1338f001be2b3bed0780a537d63dd74c2a80dc7369a8223da5a2636c",
+  "size": 29582
+ },
+ "tools/blender/hd785_exhaust_cast.py": {
+  "remote": "/my-project/tools/blender/hd785_exhaust_cast.py",
+  "sha256": "33bea590fdd965929c671fcbd06c8ae655e4d2a75e3372c0ea54427c5966b077",
+  "size": 10152
+ },
+ "tools/blender/hd785_fan.py": {
+  "remote": "/my-project/tools/blender/hd785_fan.py",
+  "sha256": "967ae8f66c5773b8bcb051f103f6b534ebbf2d33998178be55f6fd9f2e270a73",
+  "size": 14137
+ },
+ "tools/blender/hd785_fandrive.py": {
+  "remote": "/my-project/tools/blender/hd785_fandrive.py",
+  "sha256": "d19004efc1648082d793d4918764b25b8e7e91b1cbdb83ac96f9577fffaf391f",
+  "size": 33569
+ },
+ "tools/blender/hd785_fastener.py": {
+  "remote": "/my-project/tools/blender/hd785_fastener.py",
+  "sha256": "42c5550840b893d04d06a1256eb9fb7f78e3b1cb5ffdfcaff83e1ef994a4d68b",
+  "size": 20109
+ },
+ "tools/blender/hd785_fastener_fix.py": {
+  "remote": "/my-project/tools/blender/hd785_fastener_fix.py",
+  "sha256": "b6f9d000a87a3374dd668261a238410362834053cbaa2d2b474f29f03cadf41d",
+  "size": 15854
+ },
+ "tools/blender/hd785_fastener_refine.py": {
+  "remote": "/my-project/tools/blender/hd785_fastener_refine.py",
+  "sha256": "db836c4e31ccd5e4e5da52bba54da64aa6632d64c493788f35e8d696f673ee74",
+  "size": 4371
+ },
+ "tools/blender/hd785_filler.py": {
+  "remote": "/my-project/tools/blender/hd785_filler.py",
+  "sha256": "7d374aaa4d7c2df1a4456abd994882c50f2d9a1272333c3c20ef1608483cf2ad",
+  "size": 8868
+ },
+ "tools/blender/hd785_final_drive.py": {
+  "remote": "/my-project/tools/blender/hd785_final_drive.py",
+  "sha256": "b82fe56083c9b1dcf44385dbbbf47c14f9bf1a04dc3e7dbdcf9674ad7f0e1a90",
+  "size": 37876
+ },
+ "tools/blender/hd785_flywheel.py": {
+  "remote": "/my-project/tools/blender/hd785_flywheel.py",
+  "sha256": "524f831ae9fa49f7ac5312b10bd72428aaf6997638e9d44a00e9aa18629334ad",
+  "size": 4603
+ },
+ "tools/blender/hd785_frame.py": {
+  "remote": "/my-project/tools/blender/hd785_frame.py",
+  "sha256": "1bb849ac70e2ef5f016deb22c9b01fc7804515b0cce31cdcfd9cc5eb8c4f9142",
+  "size": 97703
+ },
+ "tools/blender/hd785_frame_j3100.py": {
+  "remote": "/my-project/tools/blender/hd785_frame_j3100.py",
+  "sha256": "83a2530fd6f7f240d643af18b06653a9e2589648cd1ce5db79973c781b7bf23e",
+  "size": 19750
+ },
+ "tools/blender/hd785_front.py": {
+  "remote": "/my-project/tools/blender/hd785_front.py",
+  "sha256": "5492121fe23f5dd39ff682337061b8ccdf8d94f26cccf04d953619b24d3655de",
+  "size": 12793
+ },
+ "tools/blender/hd785_front_brakes.py": {
+  "remote": "/my-project/tools/blender/hd785_front_brakes.py",
+  "sha256": "89162d82834e443091189ad2005dffceaa1d2a46e33da46ee54f14c5e2f1367f",
+  "size": 76753
+ },
+ "tools/blender/hd785_front_pipes.py": {
+  "remote": "/my-project/tools/blender/hd785_front_pipes.py",
+  "sha256": "b56e96285a1fd06b8a2be186f88e1663333ac7bcaef1907bca435c376c679bb6",
+  "size": 23257
+ },
+ "tools/blender/hd785_front_support.py": {
+  "remote": "/my-project/tools/blender/hd785_front_support.py",
+  "sha256": "f15530e753c504f93e5a0fb53e9a2c9237a03ca6e833960e2acc9bfda50290b2",
+  "size": 61420
+ },
+ "tools/blender/hd785_frontsupport.py": {
+  "remote": "/my-project/tools/blender/hd785_frontsupport.py",
+  "sha256": "cdc1b325159390dcd8da64c7e137c144426feac9f76f2a13f1240fb61257ca19",
+  "size": 7881
+ },
+ "tools/blender/hd785_fuel.py": {
+  "remote": "/my-project/tools/blender/hd785_fuel.py",
+  "sha256": "7ff5076cd886b46bbd661db8de3318e9c4ccdf4e0969a0901088943e432f7558",
+  "size": 48295
+ },
+ "tools/blender/hd785_fuel_hp.py": {
+  "remote": "/my-project/tools/blender/hd785_fuel_hp.py",
+  "sha256": "9150ac92644e7bb1d0c1b002495e8896a4a84701c3e0f8bd1ed06339c0d3dbb0",
+  "size": 22265
+ },
+ "tools/blender/hd785_fuel_tank.py": {
+  "remote": "/my-project/tools/blender/hd785_fuel_tank.py",
+  "sha256": "ed9c9384a9e13a5967ed8e42b48bd66f301c6537e3b0fb0ac7fa4773cc82a6dd",
+  "size": 50622
+ },
+ "tools/blender/hd785_fuelblock.py": {
+  "remote": "/my-project/tools/blender/hd785_fuelblock.py",
+  "sha256": "dd567659faee6d3aa8963289f690a254eb9ff98e2d69a33ba63b14e1d4765b23",
+  "size": 66778
+ },
+ "tools/blender/hd785_fuelpump.py": {
+  "remote": "/my-project/tools/blender/hd785_fuelpump.py",
+  "sha256": "df8a37c8d8680f85a282528244476dbee8f7f23b93e67da6685d56a0d40cb23c",
+  "size": 21282
+ },
+ "tools/blender/hd785_fuelpump_in.py": {
+  "remote": "/my-project/tools/blender/hd785_fuelpump_in.py",
+  "sha256": "a567bbd788f4bd6853054262ce80206431975711eba63accb569bf189db1987f",
+  "size": 36364
+ },
+ "tools/blender/hd785_geartrain.py": {
+  "remote": "/my-project/tools/blender/hd785_geartrain.py",
+  "sha256": "5d6ef8abf21f573ee604edea90f5dd2adcf2a0eee9a48b507a3214efe508d38d",
+  "size": 38609
+ },
+ "tools/blender/hd785_greasepump.py": {
+  "remote": "/my-project/tools/blender/hd785_greasepump.py",
+  "sha256": "3e45d0a887c05d907251aad52c0fdb57364a1ffac21a9d1f0d5d741e4c460e34",
+  "size": 53301
+ },
+ "tools/blender/hd785_greasing.py": {
+  "remote": "/my-project/tools/blender/hd785_greasing.py",
+  "sha256": "00e352e7f8371e61cf5448822a6a03d7ed727d54b665e6fa9d4d0d1d47dbd450",
+  "size": 51289
+ },
+ "tools/blender/hd785_head.py": {
+  "remote": "/my-project/tools/blender/hd785_head.py",
+  "sha256": "7f069549608814b3024288c13020c42bbb51c0b6845b687efbda57caa781eae6",
+  "size": 28646
+ },
+ "tools/blender/hd785_hoist.py": {
+  "remote": "/my-project/tools/blender/hd785_hoist.py",
+  "sha256": "27d69bf4e7d154942ef2bc14e2f73634ebdb34a906df7a14b2995acf994bed0a",
+  "size": 52113
+ },
+ "tools/blender/hd785_hose.py": {
+  "remote": "/my-project/tools/blender/hd785_hose.py",
+  "sha256": "266b39617173c478c6090d37d4f0e8a42239d18c2698a52da6769b20bdaabe7b",
+  "size": 20667
+ },
+ "tools/blender/hd785_housing.py": {
+  "remote": "/my-project/tools/blender/hd785_housing.py",
+  "sha256": "20b35a0aba5fa34d800c017e0ef597e72ca7dbd3922c8303c35335e8056fec75",
+  "size": 14626
+ },
+ "tools/blender/hd785_hyd_sh_filter.py": {
+  "remote": "/my-project/tools/blender/hd785_hyd_sh_filter.py",
+  "sha256": "fbbe732f6819c5ef6db414e0887ff1017d947824f58bb6b7b99f03dbf65a7399",
+  "size": 44933
+ },
+ "tools/blender/hd785_hydraulic.py": {
+  "remote": "/my-project/tools/blender/hd785_hydraulic.py",
+  "sha256": "8ff135103cfcf214438a44b67e597b8de0a1b762eeb535e049b72d2dec5d3391",
+  "size": 44487
+ },
+ "tools/blender/hd785_idler.py": {
+  "remote": "/my-project/tools/blender/hd785_idler.py",
+  "sha256": "2820448de7f2d607a2405030faa5ce4f2b354b152cb56cc0e2aac82c0e67ad8a",
+  "size": 11392
+ },
+ "tools/blender/hd785_intake.py": {
+  "remote": "/my-project/tools/blender/hd785_intake.py",
+  "sha256": "3d1e5e5df7d566a46720b093b542bdc6bbc8eeffd1e41efba4865b396aa80b56",
+  "size": 26990
+ },
+ "tools/blender/hd785_intake_exhaust.py": {
+  "remote": "/my-project/tools/blender/hd785_intake_exhaust.py",
+  "sha256": "6f9f6afc7c6d8c1177900a23fbcfdfc072e057153cae0ea740ad4430db7f0d89",
+  "size": 51512
+ },
+ "tools/blender/hd785_ladder.py": {
+  "remote": "/my-project/tools/blender/hd785_ladder.py",
+  "sha256": "a2a63754548a006c0e6dcb9f61518f233352528777d33a29db457099b54f72d2",
+  "size": 39124
+ },
+ "tools/blender/hd785_lights.py": {
+  "remote": "/my-project/tools/blender/hd785_lights.py",
+  "sha256": "c01a7a300840e530bbaa8e5c0811c7cd91544cb182431662ab39c4f8740a37b8",
+  "size": 27493
+ },
+ "tools/blender/hd785_lube.py": {
+  "remote": "/my-project/tools/blender/hd785_lube.py",
+  "sha256": "0af38e94b5fd8743767d7f5cb9f1dd2bc49e6b8e1d5be539ecfec0c7c26b150e",
+  "size": 31350
+ },
+ "tools/blender/hd785_mounts.py": {
+  "remote": "/my-project/tools/blender/hd785_mounts.py",
+  "sha256": "2a91125fb2f39d9ee658c9ee4a5fdb411877fe0362eb0ff43f176288c37f3a1b",
+  "size": 12010
+ },
+ "tools/blender/hd785_oilcooler.py": {
+  "remote": "/my-project/tools/blender/hd785_oilcooler.py",
+  "sha256": "485fc7d8b2a73cf3e12106c6da193e460b94bddf7f1a8814eae563de7552bf37",
+  "size": 24399
+ },
+ "tools/blender/hd785_oilfilter.py": {
+  "remote": "/my-project/tools/blender/hd785_oilfilter.py",
+  "sha256": "9ae51a2f79474f58b4636a53b7c62b6a4118804d3bb1eb12382683a8765e471b",
+  "size": 64078
+ },
+ "tools/blender/hd785_oilgauge.py": {
+  "remote": "/my-project/tools/blender/hd785_oilgauge.py",
+  "sha256": "d38cc7c72d82510f7d8670da89475e4bfef63260cdaf5adf9696edb33e281760",
+  "size": 5875
+ },
+ "tools/blender/hd785_oilpump.py": {
+  "remote": "/my-project/tools/blender/hd785_oilpump.py",
+  "sha256": "91016f474c841c9306e2a12010c19a79da9cd9ea6fd92cf296bca5e535ab44f7",
+  "size": 45278
+ },
+ "tools/blender/hd785_output_damper.py": {
+  "remote": "/my-project/tools/blender/hd785_output_damper.py",
+  "sha256": "01c59b17ed8c12438c2797babdf95464bd12855f611a0111660c3d94c1ad523d",
+  "size": 16625
+ },
+ "tools/blender/hd785_pan.py": {
+  "remote": "/my-project/tools/blender/hd785_pan.py",
+  "sha256": "2db1c41f1996bd744de70caf327164ff65911cd30fd5e47ff7349684c50fb0d1",
+  "size": 15889
+ },
+ "tools/blender/hd785_piston.py": {
+  "remote": "/my-project/tools/blender/hd785_piston.py",
+  "sha256": "94237d81c299756311516f3578c74805f84f2ac5288c16696dcab6d11d25f6cc",
+  "size": 14541
+ },
+ "tools/blender/hd785_platform.py": {
+  "remote": "/my-project/tools/blender/hd785_platform.py",
+  "sha256": "91f7fd7eb1403a588bdc67d8a67223e4ed2919f5f45ee7f61abdbb6efcb220d4",
+  "size": 30362
+ },
+ "tools/blender/hd785_platform_beacon.py": {
+  "remote": "/my-project/tools/blender/hd785_platform_beacon.py",
+  "sha256": "f1b95db1b2edf15f11ca02d95b00aedeb215159b66b6c3d15827258072637aa8",
+  "size": 10068
+ },
+ "tools/blender/hd785_pto_pumps.py": {
+  "remote": "/my-project/tools/blender/hd785_pto_pumps.py",
+  "sha256": "c96e80f0a25c4ee9f41166e7835381bea7b59f871d0bb392590a3e5966dba0fe",
+  "size": 68447
+ },
+ "tools/blender/hd785_rear_axle.py": {
+  "remote": "/my-project/tools/blender/hd785_rear_axle.py",
+  "sha256": "06d58efbc945e4a9ee3681955b9d0b0eacde52f024db4ccf7d8648cc4bcbf4ee",
+  "size": 86567
+ },
+ "tools/blender/hd785_rear_brake.py": {
+  "remote": "/my-project/tools/blender/hd785_rear_brake.py",
+  "sha256": "3a391e576eba3f3216ffb36d2add31d4ae2494040c814e20e4c0b961a4436224",
+  "size": 52634
+ },
+ "tools/blender/hd785_sdf.py": {
+  "remote": "/my-project/tools/blender/hd785_sdf.py",
+  "sha256": "864d0c50380dd01c4bbf8a2362df1a6ea41be331054c93d8d7b59e666490d591",
+  "size": 14182
+ },
+ "tools/blender/hd785_shafts.py": {
+  "remote": "/my-project/tools/blender/hd785_shafts.py",
+  "sha256": "7ffaac7c22b5988be8f4f6845b51153aab79287a7117f16b71502564069a389e",
+  "size": 37526
+ },
+ "tools/blender/hd785_steer_cyl.py": {
+  "remote": "/my-project/tools/blender/hd785_steer_cyl.py",
+  "sha256": "fad0f5453cd96c7099e8cc353fa8312104ba5ae831916d006243fad18c52e850",
+  "size": 16169
+ },
+ "tools/blender/hd785_steer_front.py": {
+  "remote": "/my-project/tools/blender/hd785_steer_front.py",
+  "sha256": "5c0381f332f6b9b13c123de7b30a33c6d30c28da7ba9bf0a951da437b61f0075",
+  "size": 40879
+ },
+ "tools/blender/hd785_steering.py": {
+  "remote": "/my-project/tools/blender/hd785_steering.py",
+  "sha256": "23ca4eb67e6c4d33dae9fd545192ec67cc3ecf58d347d2955f3d717faa4974ec",
+  "size": 34289
+ },
+ "tools/blender/hd785_suction.py": {
+  "remote": "/my-project/tools/blender/hd785_suction.py",
+  "sha256": "e7b510fc0b996805c6aa319a9a000d4485ba31b4e60f7c0d640b4f0f1e8b83c3",
+  "size": 6129
+ },
+ "tools/blender/hd785_susp_front.py": {
+  "remote": "/my-project/tools/blender/hd785_susp_front.py",
+  "sha256": "6c563d76511d9e6459f601582aa2650303df0e068f189673f7c6f1d99052b05c",
+  "size": 77160
+ },
+ "tools/blender/hd785_susp_rear.py": {
+  "remote": "/my-project/tools/blender/hd785_susp_rear.py",
+  "sha256": "80b2ff36e98b161fda8e451fcce3e5ad02c25cda58a5bba9c337e71d674af243",
+  "size": 27108
+ },
+ "tools/blender/hd785_tanks.py": {
+  "remote": "/my-project/tools/blender/hd785_tanks.py",
+  "sha256": "10694e7428007a979441dd98861f801b8139a35b3f2dea086550022931dbe1ee",
+  "size": 64260
+ },
+ "tools/blender/hd785_tc_internals.py": {
+  "remote": "/my-project/tools/blender/hd785_tc_internals.py",
+  "sha256": "e116b1817ad77a12343856e851ac716ea2956a480eaa5f6579b2762b53961b22",
+  "size": 68373
+ },
+ "tools/blender/hd785_thermostat.py": {
+  "remote": "/my-project/tools/blender/hd785_thermostat.py",
+  "sha256": "febef32048275dda396efaa0a236a562d6efc710f94404a572d5d0718b997ae3",
+  "size": 24415
+ },
+ "tools/blender/hd785_transmission.py": {
+  "remote": "/my-project/tools/blender/hd785_transmission.py",
+  "sha256": "b14ee33603b833a4f975c6e60965f1f857647e91218652fe4e810b2e92acec9e",
+  "size": 35083
+ },
+ "tools/blender/hd785_turbo.py": {
+  "remote": "/my-project/tools/blender/hd785_turbo.py",
+  "sha256": "b0905db74997f260ac11b53cbaf47eda46f03e4e6f9a942ec25aaa0ba659241e",
+  "size": 27791
+ },
+ "tools/blender/hd785_turbo_cast.py": {
+  "remote": "/my-project/tools/blender/hd785_turbo_cast.py",
+  "sha256": "4984639bb7943ac124297a51d0e9eb177e9a57b775bee7edaf5601d593c44887",
+  "size": 14151
+ },
+ "tools/blender/hd785_turbo_oil.py": {
+  "remote": "/my-project/tools/blender/hd785_turbo_oil.py",
+  "sha256": "aae4bcb5774104a450d9f1a81907ac07663841016987bbce1e74be6a49face06",
+  "size": 23587
+ },
+ "tools/blender/hd785_tx_gears.py": {
+  "remote": "/my-project/tools/blender/hd785_tx_gears.py",
+  "sha256": "444897f939bd3bf54f801d4ece677c8ecb5c3fa45f5b829ffae6348c70413935",
+  "size": 32673
+ },
+ "tools/blender/hd785_tx_housing.py": {
+  "remote": "/my-project/tools/blender/hd785_tx_housing.py",
+  "sha256": "dc2d189ab22ec1ea37d04b0729a9142874c5e36338d8c7953233850d53afe323",
+  "size": 50644
+ },
+ "tools/blender/hd785_tx_piping.py": {
+  "remote": "/my-project/tools/blender/hd785_tx_piping.py",
+  "sha256": "39eaad6cf8cbfe8f50b78e2345d587f8607e6491e862616d80f5340ae39b8178",
+  "size": 29013
+ },
+ "tools/blender/hd785_tx_valves.py": {
+  "remote": "/my-project/tools/blender/hd785_tx_valves.py",
+  "sha256": "2a3c499767e39ae726917e367e22729fe2bec00c3cfa86aecf7da80b35eb4825",
+  "size": 84392
+ },
+ "tools/blender/hd785_valvetrain.py": {
+  "remote": "/my-project/tools/blender/hd785_valvetrain.py",
+  "sha256": "526118725dddf81c94de569e9b0da0f700f759238197b4b346ec1b588a3c2692",
+  "size": 22712
+ },
+ "tools/blender/hd785_waterpump.py": {
+  "remote": "/my-project/tools/blender/hd785_waterpump.py",
+  "sha256": "4d58251b9ad2baf30a276f852fb599da240ded70074f64ece24a11d94c28f686",
+  "size": 43437
+ },
+ "tools/blender/hd785_wheel.py": {
+  "remote": "/my-project/tools/blender/hd785_wheel.py",
+  "sha256": "68eba46bd5c7649cb0a4991577fb37bd39782055ddd4355ff0cf19bac5177392",
+  "size": 80073
+ },
+ "tools/blender/heads.py": {
+  "remote": "/my-project/tools/blender/heads.py",
+  "sha256": "e6cb248b51b7068bfa4a55b547d18a1e5a5396dcb0a9b48358d3078d2fe976fb",
+  "size": 16805
+ },
+ "tools/blender/heads2.py": {
+  "remote": "/my-project/tools/blender/heads2.py",
+  "sha256": "8ab4cfbc6b32507a1f6df9ac6c08e16caa853a065abaa74856e2c0d47e8133f6",
+  "size": 47345
+ },
+ "tools/blender/heads_game.py": {
+  "remote": "/my-project/tools/blender/heads_game.py",
+  "sha256": "7da696c526a15b426f6b350fea39adbba958a83deda8e12230a1b4ba2bc78f55",
+  "size": 36582
+ },
+ "tools/blender/hilux.py": {
+  "remote": "/my-project/tools/blender/hilux.py",
+  "sha256": "cd6a59de0b6fa95934feea03ce725da3389f8c93a8c6bf5997beb4fa857ced43",
+  "size": 9218
+ },
+ "tools/blender/kamaz_bus.py": {
+  "remote": "/my-project/tools/blender/kamaz_bus.py",
+  "sha256": "9ce385e58c51c0dec93f1b56f34d92d765d19eb266f22184ef55e83870819e6a",
+  "size": 23910
+ },
+ "tools/blender/l200.py": {
+  "remote": "/my-project/tools/blender/l200.py",
+  "sha256": "097bbfc62ebdf0cc1bed6dc5b35afcc64451dd77239a8295dc6f02a2f1ea8a62",
+  "size": 9315
+ },
+ "tools/blender/merge_glb.py": {
+  "remote": "/my-project/tools/blender/merge_glb.py",
+  "sha256": "04ee3a40dc3d9bf326778c159bd2d60519d2eb5f5acd7984e566eb3cf7d708b0",
+  "size": 824
+ },
+ "tools/blender/mh/LICENSE.txt": {
+  "remote": "/my-project/tools/blender/mh/LICENSE.txt",
+  "sha256": "b890abf8f9fe0e4ae6eebf8095d05f3397b796eb4c35989b15efeb9e5a05c598",
+  "size": 532
+ },
+ "tools/blender/mh/asian-female-young.target.gz": {
+  "remote": "/my-project/tools/blender/mh/asian-female-young.target.gz",
+  "sha256": "d1a8714a428d409b518923b281bddbe5d7e0028d6e684611fe43a038a1e060c7",
+  "size": 136475
+ },
+ "tools/blender/mh/asian-male-young.target.gz": {
+  "remote": "/my-project/tools/blender/mh/asian-male-young.target.gz",
+  "sha256": "fa8265851d41b2654d177a5f9543b0dc829bd03d559eb7d5ccce0eccac581ef0",
+  "size": 130819
+ },
+ "tools/blender/mh/base.obj.gz": {
+  "remote": "/my-project/tools/blender/mh/base.obj.gz",
+  "sha256": "d9bdae04955579522d8571e1c3ae8991c0bf61aec2386f55dec31c304ac5464d",
+  "size": 535252
+ },
+ "tools/blender/mh/caucasian-female-young.target.gz": {
+  "remote": "/my-project/tools/blender/mh/caucasian-female-young.target.gz",
+  "sha256": "1039cd1d0a20a38e6a55e1c14004133ace90a206be3fd32b7919ecf4b1419a32",
+  "size": 128120
+ },
+ "tools/blender/mh/caucasian-male-young.target.gz": {
+  "remote": "/my-project/tools/blender/mh/caucasian-male-young.target.gz",
+  "sha256": "d618594f540741dfe90eb48cfb2df3c6a4f53f9a4a4f63e2326e211f801ffde8",
+  "size": 128883
+ },
+ "tools/blender/mh/default.mhskel": {
+  "remote": "/my-project/tools/blender/mh/default.mhskel",
+  "sha256": "99f179bce0aa850b45d4191a1d0d234c5851f881c057439470ded3bddf729a24",
+  "size": 117790
+ },
+ "tools/blender/mh/default_weights.mhw.gz": {
+  "remote": "/my-project/tools/blender/mh/default_weights.mhw.gz",
+  "sha256": "8aa393a90620d5684bbc746796df60d331838f035783e469a0cdf6af6448a524",
+  "size": 238938
  }
 }

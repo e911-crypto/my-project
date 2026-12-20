@@ -19,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -137,17 +138,23 @@ def push(paths, ext_prefix=None):
         if m.get(rel, {}).get("sha256") == h and (ya_meta(rel)[0] if CLOUD == "yandex" else remote_size(rel)) == size:
             print("уже в Облаке:", rel)
             continue
-        if CLOUD == "yandex":                                 # REST API: размер и sha256 сверяются по ответу Диска
-            ya_mkdirs(os.path.dirname(rel))
-            ok, err = ya_put(f, rel)
-            rs, rh = ya_meta(rel)
-            ok = ok and rs == size and rh == h
-            out = "API"
-        else:
-            mkdirs(os.path.dirname(rel))
-            rc, out, err = curl("-T", f, "-o", "/dev/null", "-w", "%{http_code}", url(rel))
-            rs = remote_size(rel)
-            ok = rc == 0 and out in ("200", "201", "204") and rs == size
+        for attempt, wait in enumerate((0, 10, 30, 60, 120, 300)):   # временные отказы сервиса (503 и т. п.) — повтор с паузой
+            if wait:
+                print("  повтор через %d с: %s" % (wait, err.strip()[:120]), flush=True)
+                time.sleep(wait)
+            if CLOUD == "yandex":                             # REST API: размер и sha256 сверяются по ответу Диска
+                ya_mkdirs(os.path.dirname(rel))
+                ok, err = ya_put(f, rel)
+                rs, rh = ya_meta(rel)
+                ok = ok and rs == size and rh == h
+                out = "API"
+            else:
+                mkdirs(os.path.dirname(rel))
+                rc, out, err = curl("-T", f, "-o", "/dev/null", "-w", "%{http_code}", url(rel))
+                rs = remote_size(rel)
+                ok = rc == 0 and out in ("200", "201", "204") and rs == size
+            if ok:
+                break
         print("%s %s  %.1f МБ  код %s  в Облаке %d байт" % ("OK " if ok else "ОШИБКА", rel, size / 1e6, out, rs), flush=True)
         if not ok:
             sys.exit("выгрузка не сверилась: %s" % err.strip()[:200])

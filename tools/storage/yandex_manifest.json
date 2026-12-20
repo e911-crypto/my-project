@@ -29,6 +29,42 @@
   "sha256": "8a2a7375700a4614c9aa6b16dab871854f1b7d075a287437d4a7943ca808fef9",
   "size": 4285
  },
+ "_full_models/niyara/niyara_head_final.blend": {
+  "local": "/tmp/claude-0/s/704453742176/scratchpad/reom/niyara_head_final.blend",
+  "remote": "/my-project/_full_models/niyara/niyara_head_final.blend",
+  "sha256": "081a0d34aee7516d8ce70cc0c75b84857aed18f8437937b2118740d8f4fefed0",
+  "size": 143688711
+ },
+ "_full_models/niyara/niyara_v5.blend": {
+  "local": "/tmp/claude-0/s/704453742176/scratchpad/reom/niyara_v5.blend",
+  "remote": "/my-project/_full_models/niyara/niyara_v5.blend",
+  "sha256": "5e9d10d7809504c2837db16fd22f93b48181a2ce49b7694116317eddff92b25b",
+  "size": 109436775
+ },
+ "_full_models/niyara/niyara_workwear.glb": {
+  "local": "/tmp/claude-0/s/704453742176/scratchpad/niyara_game/niyara_workwear.glb",
+  "remote": "/my-project/_full_models/niyara/niyara_workwear.glb",
+  "sha256": "19b3521c469b50d4c415f2c9816b519d6e16cb1c20ce1a12fbc142937c67cd97",
+  "size": 31430616
+ },
+ "_full_models/truck/eng.blend": {
+  "local": "/tmp/claude-0/s/704453742176/scratchpad/engine9/eng.blend",
+  "remote": "/my-project/_full_models/truck/eng.blend",
+  "sha256": "aadacf544f9e0d8b2179cb985c40f2fc1803b28f743a50dfb153ade4ff5672c6",
+  "size": 851353904
+ },
+ "_full_models/truck/show.blend": {
+  "local": "/tmp/claude-0/s/704453742176/scratchpad/show/show.blend",
+  "remote": "/my-project/_full_models/truck/show.blend",
+  "sha256": "8eed4b4348cda51ee0f1b0817eafc2f2aca3568ba7a6ba6db1547ad73798cd7e",
+  "size": 1366717113
+ },
+ "_full_models/truck/show_oper.blend": {
+  "local": "/tmp/claude-0/s/704453742176/scratchpad/show/show_oper.blend",
+  "remote": "/my-project/_full_models/truck/show_oper.blend",
+  "sha256": "686008c0ee15afb0c0718c372a53a01fcc4fa21ab7364a67b46db7d177807880",
+  "size": 486283107
+ },
  "art/niyara/README_head.md": {
   "remote": "/my-project/art/niyara/README_head.md",
   "sha256": "3bd8a9c45f269a5d77bc88d6bf2e4a907c2d9f1d215995105995fe97a8ad8ab4",
@@ -163,5 +199,475 @@
   "remote": "/my-project/assets_src/hd785_scene/part_21_front_brakes_R.blend",
   "sha256": "99f42103460ddb2d68cc062303a6927214de713b4ecea0f5053d3f43c4ad621b",
   "size": 1488701
+ },
+ "assets_src/hd785_scene/part_22_power_shafts.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_22_power_shafts.blend",
+  "sha256": "10a52fd5eb9523a198602f60f3e2ffb199ccb86ad7ec3e3273307be1914a2917",
+  "size": 34454153
+ },
+ "assets_src/hd785_scene/part_23_power_tx.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_23_power_tx.blend",
+  "sha256": "702324df9f72b4e6613a8705b5e964b6ab5da277403094e95f12a6333aa6ab0b",
+  "size": 6591537
+ },
+ "assets_src/hd785_scene/part_24_wheel_front.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_24_wheel_front.blend",
+  "sha256": "88aa4649ebe03be49140713ec762de582c247369a01510f5b17f16c0e33c9f79",
+  "size": 1853700
+ },
+ "assets_src/hd785_scene/part_25_wheel_inner.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_25_wheel_inner.blend",
+  "sha256": "7094c5c57296f10f58bfd0017c352739c007ef72a1981ba53c29f589f8038e42",
+  "size": 1856159
+ },
+ "assets_src/hd785_scene/part_26_wheel_outer.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_26_wheel_outer.blend",
+  "sha256": "4947dc706e4e499af2c0cbbbd10b0b4a200f895b638ab3fbc47ff14efdca17e4",
+  "size": 1853493
+ },
+ "assets_src/hd785_scene/part_27_wheels.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_27_wheels.blend",
+  "sha256": "064814dd099d9da2fbccbfd71811e5406e8d1b57ac271b803364c38ff417e128",
+  "size": 5237990
+ },
+ "assets_src/hd785_scene/part_28_tanks.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_28_tanks.blend",
+  "sha256": "46690ff905c76569bfe572725e38685a1561e8d951fa3e6733663df15178824b",
+  "size": 1751599
+ },
+ "assets_src/hd785_scene/part_29_front_support.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_29_front_support.blend",
+  "sha256": "ffaff10c0a76b6de2fb3e70b6b2d0219bf4539047835614accad4cd6bb83e0d2",
+  "size": 1083945
+ },
+ "assets_src/hd785_scene/part_30_deck.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_30_deck.blend",
+  "sha256": "46d449c8bb0918fdae9f90c7ad45419f40e58aee12c05e05948cb321dd83ce64",
+  "size": 1970032
+ },
+ "assets_src/hd785_scene/part_31_greasepump.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_31_greasepump.blend",
+  "sha256": "b1f42d61693ccaf4763f19b3df6ea7dba11fd342bb6d0be3be2f0e024fc7fdd5",
+  "size": 895470
+ },
+ "assets_src/hd785_scene/part_32_pto_pump_sh.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_32_pto_pump_sh.blend",
+  "sha256": "e4234821c6977c2bcf95a9b28f832e39ce6a2e475bd04a1b3a4d01b31019a3d2",
+  "size": 93434264
+ },
+ "assets_src/hd785_scene/part_33_pto_pump_bc.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_33_pto_pump_bc.blend",
+  "sha256": "07776ecd4391d97dcfb81ceb22087dd60ba9c4b8f10da255bc1a830799b0ec77",
+  "size": 68552140
+ },
+ "assets_src/hd785_scene/part_34_pto_pump_tc.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_34_pto_pump_tc.blend",
+  "sha256": "f4cd25e0905c71e08e27258a4387bdc0f53aaa9f957026a9f1463ea80a4830e3",
+  "size": 77956165
+ },
+ "assets_src/hd785_scene/part_35a_hyd_sh_filter.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_35a_hyd_sh_filter.blend",
+  "sha256": "c83d444c92e58ae3441a14ed381080894b95fb001ed44e3a55e760669e3eb3e6",
+  "size": 36553759
+ },
+ "assets_src/hd785_scene/part_35b_hyd_sh_filter.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_35b_hyd_sh_filter.blend",
+  "sha256": "a3d10998b8f3ece4567990014158cce48212ad3c2e669b50d2fcfef2c3b19db5",
+  "size": 70142434
+ },
+ "data/catalog_hd785.json": {
+  "remote": "/my-project/data/catalog_hd785.json",
+  "sha256": "31fa60b2a37b9baaefacc24bea400d5a6a9ce72c55f75c2c0f124143d04fce13",
+  "size": 1168317
+ },
+ "data/grafik_TO_PPR_dekabr_2026.xlsx": {
+  "remote": "/my-project/data/grafik_TO_PPR_dekabr_2026.xlsx",
+  "sha256": "edefef57766b681ed62430420b446b655ad029aad145c726fb8b39f09af1105c",
+  "size": 103262
+ },
+ "data/schedule_2026_12.json": {
+  "remote": "/my-project/data/schedule_2026_12.json",
+  "sha256": "3f42b3d3469d9e279c6104b11e0e3b8eb5c209258a1fd098d22420dc9b926953",
+  "size": 35233
+ },
+ "docs/BETA_PLAN.md": {
+  "remote": "/my-project/docs/BETA_PLAN.md",
+  "sha256": "11f5d48df3f96c06e358f0c56129f6ea1785ecded932aaecf3639010f326b930",
+  "size": 11903
+ },
+ "docs/DEV_NOTES.md": {
+  "remote": "/my-project/docs/DEV_NOTES.md",
+  "sha256": "735c94301347ace262e93c1499f27a9b95c4e2b1c067605fd2e4c93bf2e3770a",
+  "size": 5992
+ },
+ "docs/HANDOFF.md": {
+  "remote": "/my-project/docs/HANDOFF.md",
+  "sha256": "d89cc1432c445b119e3f3f6af2e98f05025a72520dbb899710bc359aefe565f2",
+  "size": 9847
+ },
+ "docs/HD785_AUDIT.md": {
+  "remote": "/my-project/docs/HD785_AUDIT.md",
+  "sha256": "3a650653947bcf944aa8343402156c930a299d8900afd21c865b98b5ae991795",
+  "size": 11714
+ },
+ "docs/HD785_HANDOFF.md": {
+  "remote": "/my-project/docs/HD785_HANDOFF.md",
+  "sha256": "2ea696ba7823c03135f6267c058837d194f19c3262942c334094c56d6c53c852",
+  "size": 66723
+ },
+ "docs/HD785_TZ_ENGINE_SIM.md": {
+  "remote": "/my-project/docs/HD785_TZ_ENGINE_SIM.md",
+  "sha256": "fa04946f5e893afe6f4b8cf9d72980c25cca8ebe52ad41e7e93a2eb7c1f1f43a",
+  "size": 50283
+ },
+ "docs/ROADMAP.md": {
+  "remote": "/my-project/docs/ROADMAP.md",
+  "sha256": "b6685c9ea1f53852fcc81dcd56cf67c1c3f85d189465b4b89509a2cf03b29c79",
+  "size": 14463
+ },
+ "docs/TZ_niyara_fitness.md": {
+  "remote": "/my-project/docs/TZ_niyara_fitness.md",
+  "sha256": "c53232254f7da383570c314d70bbe6fb82ad199f77a51b99fbcbd36bbbd0cf64",
+  "size": 18340
+ },
+ "docs/hd785_twin.md": {
+  "remote": "/my-project/docs/hd785_twin.md",
+  "sha256": "972da445c602c554f771a3f76780512c489627f071abee823837a5b29744fbab",
+  "size": 4965
+ },
+ "docs/measure/body_T3110.md": {
+  "remote": "/my-project/docs/measure/body_T3110.md",
+  "sha256": "5d17717767049e3975af05faeda02985a21a2ce25f5ce7d1b72b40edd8460a7c",
+  "size": 50890
+ },
+ "docs/measure/damper_B0000-015002.md": {
+  "remote": "/my-project/docs/measure/damper_B0000-015002.md",
+  "sha256": "141bd03bf3c055309f869dbc500fe3e4c4c2b3287edfedd854437eab76807953",
+  "size": 6032
+ },
+ "docs/measure/deck_R_L3100.md": {
+  "remote": "/my-project/docs/measure/deck_R_L3100.md",
+  "sha256": "c09418f7dbe27b5ac0ed3bd1a3b820ab91e375964cabd5b5b51db93fcf75d625",
+  "size": 14051
+ },
+ "docs/measure/drive_shafts.md": {
+  "remote": "/my-project/docs/measure/drive_shafts.md",
+  "sha256": "346d41451fcd47b724a379373c648395456f5864b5bd1f6cf3fff9413a4aef6e",
+  "size": 10248
+ },
+ "docs/measure/exhaust_end_6215-11-5111.md": {
+  "remote": "/my-project/docs/measure/exhaust_end_6215-11-5111.md",
+  "sha256": "fa13b5aeb5ff0c2cd477d671bebbbe6f0cd7be2e478003221c14962576127663",
+  "size": 9134
+ },
+ "docs/measure/fan_600-645-7450.md": {
+  "remote": "/my-project/docs/measure/fan_600-645-7450.md",
+  "sha256": "fb21121d3f22544a59513c1be77b2de6eb25350994b6395db1f116a6652ef29b",
+  "size": 9956
+ },
+ "docs/measure/fan_drive_A5060.md": {
+  "remote": "/my-project/docs/measure/fan_drive_A5060.md",
+  "sha256": "2a61fc5064f210b5af0a7ff2a76790240df539a8af015a9e8163554ed506ee5e",
+  "size": 8595
+ },
+ "docs/measure/front_hub_561-27-71212.md": {
+  "remote": "/my-project/docs/measure/front_hub_561-27-71212.md",
+  "sha256": "1b93f8c32fdc32aed049b7938aae3663de14f403b7a913fba516fa9f2dd5b7a4",
+  "size": 3882
+ },
+ "docs/measure/front_support_J3220.md": {
+  "remote": "/my-project/docs/measure/front_support_J3220.md",
+  "sha256": "afaf20faee8f7bd728698fb34abf038a132f460d6b380dcdf3459f8ef55189b3",
+  "size": 7921
+ },
+ "docs/measure/fuel_block_A4110.md": {
+  "remote": "/my-project/docs/measure/fuel_block_A4110.md",
+  "sha256": "39073f3e523218d1bf67498bc249c7402f6a06407c74c1257744b9ef185c2167",
+  "size": 20983
+ },
+ "docs/measure/fuel_filters_J3310_B9999.md": {
+  "remote": "/my-project/docs/measure/fuel_filters_J3310_B9999.md",
+  "sha256": "c23ad23ac4d37164071e2aa30e513eb4b6f8a4a65e07e5709a9ffdc3b1daa607",
+  "size": 4091
+ },
+ "docs/measure/fuel_supply_pump_HP0.md": {
+  "remote": "/my-project/docs/measure/fuel_supply_pump_HP0.md",
+  "sha256": "62a8dfec35addc43861c4e9998e2b3a22f450816efb53d0450a9b46209a510e3",
+  "size": 8715
+ },
+ "docs/measure/fuel_system_A4.md": {
+  "remote": "/my-project/docs/measure/fuel_system_A4.md",
+  "sha256": "0e97c4372340d34049fe4bc53b8bc1d5c3556c2920be1a86a6018eac9dec1ec3",
+  "size": 20646
+ },
+ "docs/measure/greasepump_L3100-086009.md": {
+  "remote": "/my-project/docs/measure/greasepump_L3100-086009.md",
+  "sha256": "47269a7cb254431561947d68ffc8665a36fe590ef0bc884af942e290fe544c92",
+  "size": 17061
+ },
+ "docs/measure/hoist_cylinder.md": {
+  "remote": "/my-project/docs/measure/hoist_cylinder.md",
+  "sha256": "e82f436c5009fc8633a405930e3d76279a84abeb73a5630e34fa0480c0c50f38",
+  "size": 14324
+ },
+ "docs/measure/hose_physics.md": {
+  "remote": "/my-project/docs/measure/hose_physics.md",
+  "sha256": "e70bfc577b16457fb3e211c50e605208d2a5ec6ef6cd1bf268007a5a685ad3c1",
+  "size": 4786
+ },
+ "docs/measure/hyd_steer_hoist.md": {
+  "remote": "/my-project/docs/measure/hyd_steer_hoist.md",
+  "sha256": "6d034263798ec3c5e9216f15b79fb416c9017055e615416ab50c07bbbb27d9a4",
+  "size": 17286
+ },
+ "docs/measure/oil_cooler_filter_A3310_A3110.md": {
+  "remote": "/my-project/docs/measure/oil_cooler_filter_A3310_A3110.md",
+  "sha256": "72b7dce4d73ce7697cb7ccfa3a5c3b2fe0cd8726cc30010e538c3ef82e7fb749",
+  "size": 25762
+ },
+ "docs/measure/oil_pump_6219-51-1000.md": {
+  "remote": "/my-project/docs/measure/oil_pump_6219-51-1000.md",
+  "sha256": "1c8e2a8946a028b6c8934cd453c48905ffe9bfee796ce7dcc78d178286486da7",
+  "size": 13994
+ },
+ "docs/measure/pumps_F3300.md": {
+  "remote": "/my-project/docs/measure/pumps_F3300.md",
+  "sha256": "c28862b5f57af496536759c94e7709b1fdeebeb34a9ceced1e2fa0c51b9fa5af",
+  "size": 14179
+ },
+ "docs/measure/rear_axle_housing.md": {
+  "remote": "/my-project/docs/measure/rear_axle_housing.md",
+  "sha256": "e86f78bde85a9d4b631b6662adbb2984d736d4bfcd6deadaf37357ad4528c9cd",
+  "size": 20682
+ },
+ "docs/measure/steering_linkage_J3630.md": {
+  "remote": "/my-project/docs/measure/steering_linkage_J3630.md",
+  "sha256": "a8224e3e1e3b0a6c701f3b8984b39b8f5e980cdfeb591bfbfbcba2e47d77886f",
+  "size": 7073
+ },
+ "docs/measure/support_B_J3630-009002.md": {
+  "remote": "/my-project/docs/measure/support_B_J3630-009002.md",
+  "sha256": "ac70c58bfac7aaf43007dc44990f9dfa7800bfb5b69b13afc408d0747aef4953",
+  "size": 3013
+ },
+ "docs/measure/tanks_fuel_hydraulic.md": {
+  "remote": "/my-project/docs/measure/tanks_fuel_hydraulic.md",
+  "sha256": "3216a0c6c68834c1ab06c2163e9dbf8d0a6719dc481c5c33b6ecd47d1261f438",
+  "size": 12628
+ },
+ "docs/measure/tc_internals.md": {
+  "remote": "/my-project/docs/measure/tc_internals.md",
+  "sha256": "344e49f71943e3d300eee3af6338b5b99cb63f5467c89bc5f047baa24cfab544",
+  "size": 29627
+ },
+ "docs/measure/tc_transmission_unit.md": {
+  "remote": "/my-project/docs/measure/tc_transmission_unit.md",
+  "sha256": "1d03b12b87b7f1861f8f277a9feb849dd944c3bd76882105f94f9bc3b7703642",
+  "size": 16334
+ },
+ "docs/measure/thermostat_A1730.md": {
+  "remote": "/my-project/docs/measure/thermostat_A1730.md",
+  "sha256": "c2ab8245bab212045f61aa531eac0e179c9f24a3e7d02f293c5a0e4f2940aef3",
+  "size": 9751
+ },
+ "docs/measure/transmission_case_008018A.md": {
+  "remote": "/my-project/docs/measure/transmission_case_008018A.md",
+  "sha256": "db67d66c0dc7b6a2a8060cf9edefe2aee0869d4f6add962da108a83b4b7eed9a",
+  "size": 3661
+ },
+ "docs/measure/turbo_KTR110L_6505-67-5030.md": {
+  "remote": "/my-project/docs/measure/turbo_KTR110L_6505-67-5030.md",
+  "sha256": "cbdfce1fa1d4ae7da1a0a97f48536c4d192b7375969d9aa8723e929ae08904a0",
+  "size": 22283
+ },
+ "docs/measure/tyre_tread_VRLS.md": {
+  "remote": "/my-project/docs/measure/tyre_tread_VRLS.md",
+  "sha256": "601a7b195e51911eeabd67761733bd19acc77c228821b9813ae713154ac76203",
+  "size": 5074
+ },
+ "docs/measure/water_pump_6219-61-1150.md": {
+  "remote": "/my-project/docs/measure/water_pump_6219-61-1150.md",
+  "sha256": "10f563338b007fa6db65bd25fb25af60e7036946742231139e830b4a79b2c873",
+  "size": 11354
+ },
+ "docs/reference/HD785-7_brochure_komatsu.pdf": {
+  "remote": "/my-project/docs/reference/HD785-7_brochure_komatsu.pdf",
+  "sha256": "0fc059709465c815ee2885ff2e6e2c70f73cbd419b518cebc5cfa32ff3b61f64",
+  "size": 2356190
+ },
+ "docs/reference/engine_photos/holder_6217-71-1161.jpg": {
+  "remote": "/my-project/docs/reference/engine_photos/holder_6217-71-1161.jpg",
+  "sha256": "a7751ca150f85bc4019dbfccd976620ce5b5d56a5f0132e66aa11617fcfe51dc",
+  "size": 55438
+ },
+ "docs/reference/engine_photos/injector_6219-11-3100_a.jpg": {
+  "remote": "/my-project/docs/reference/engine_photos/injector_6219-11-3100_a.jpg",
+  "sha256": "63b0f23ac74e6740454789a61ae6bce9483573819a14db9fb7589d84caa99a18",
+  "size": 23100
+ },
+ "docs/reference/engine_photos/injector_6219-11-3100_b.jpg": {
+  "remote": "/my-project/docs/reference/engine_photos/injector_6219-11-3100_b.jpg",
+  "sha256": "b9fc10435763f803662533faa336f3d0d6c32fdf9d2bda16105dfe7ba3956397",
+  "size": 21930
+ },
+ "docs/reference/engine_photos/saa12v140e3_rear34.jpg": {
+  "remote": "/my-project/docs/reference/engine_photos/saa12v140e3_rear34.jpg",
+  "sha256": "dd4a5c5350315cf3771b510ea63eb75b9e4be58e988a00438a347f05b04460e0",
+  "size": 200813
+ },
+ "docs/reference/engine_photos/saa12v140e3_side_filters.jpg": {
+  "remote": "/my-project/docs/reference/engine_photos/saa12v140e3_side_filters.jpg",
+  "sha256": "a4decc71c291a5c6b85f5438be8825a00d54880673b06cf07d1210143c0df1df",
+  "size": 226815
+ },
+ "docs/reference/engine_photos/saa12v140e3_side_pump.jpg": {
+  "remote": "/my-project/docs/reference/engine_photos/saa12v140e3_side_pump.jpg",
+  "sha256": "f37e9e4d8f0cb08a28c6060a8aebf3e3e452fe2a74d810ddeb8306639540bd60",
+  "size": 232081
+ },
+ "docs/reference/fan_600-645-7450/IMG_2591_stack.webp": {
+  "remote": "/my-project/docs/reference/fan_600-645-7450/IMG_2591_stack.webp",
+  "sha256": "77dfa271665229bc582e3f445f5c3e5983fe3e01cfe8cc50bddea0e8f4989d2b",
+  "size": 28012
+ },
+ "docs/reference/fan_600-645-7450/IMG_2593_pocket.jpg": {
+  "remote": "/my-project/docs/reference/fan_600-645-7450/IMG_2593_pocket.jpg",
+  "sha256": "1af64c3901b903b28b047a07f729cb80a0fee81338da326077a5a22f4551be44",
+  "size": 103971
+ },
+ "docs/reference/fan_600-645-7450/IMG_2594_oblique.jpg": {
+  "remote": "/my-project/docs/reference/fan_600-645-7450/IMG_2594_oblique.jpg",
+  "sha256": "fc73cb70485a47269d09a9539203d75925749cd2d7ae96596fcda6b13c10fae3",
+  "size": 138840
+ },
+ "docs/reference/fan_600-645-7450/IMG_2595_white.webp": {
+  "remote": "/my-project/docs/reference/fan_600-645-7450/IMG_2595_white.webp",
+  "sha256": "4c7a66bba21550f487f3211cee72f1045a3a46ba78fc219c2afc15b63e061e4f",
+  "size": 10226
+ },
+ "docs/reference/fan_600-645-7450/IMG_2596_front.jpg": {
+  "remote": "/my-project/docs/reference/fan_600-645-7450/IMG_2596_front.jpg",
+  "sha256": "c6fdeef1d42e3e42eb92bb4101ae72af76b50a276254ff66ae743881e84c05f2",
+  "size": 92728
+ },
+ "docs/reference/fan_600-645-7450/IMG_2597_truck.jpg": {
+  "remote": "/my-project/docs/reference/fan_600-645-7450/IMG_2597_truck.jpg",
+  "sha256": "cb7351cdd563a6d565a34babd4c9d93c54f854712333900e50cae58bf4a5c974",
+  "size": 114979
+ },
+ "docs/reference/fan_600-645-7450/marun_front.jpg": {
+  "remote": "/my-project/docs/reference/fan_600-645-7450/marun_front.jpg",
+  "sha256": "96b8776f1d83ca92f00038bcebb4f5ce482eae008f1d3dd3cf24f83bca93779f",
+  "size": 101890
+ },
+ "docs/reference/fan_600-645-7450/marun_hub_number.jpg": {
+  "remote": "/my-project/docs/reference/fan_600-645-7450/marun_hub_number.jpg",
+  "sha256": "68ebd0379673f04a432de6076cb3bf83f737edb3519000dc859206f33ee9e399",
+  "size": 122218
+ },
+ "docs/reference/front_axle_kinematics.md": {
+  "remote": "/my-project/docs/reference/front_axle_kinematics.md",
+  "sha256": "380e8c1a50921c852e3f5bd8b4bfc436080e053bd55b55083721da73151f0521",
+  "size": 37587
+ },
+ "docs/reference/hd785_1.jpg": {
+  "remote": "/my-project/docs/reference/hd785_1.jpg",
+  "sha256": "cec4643c3f4c8e5a4be6171480b71302264c652bd23a4100c1a7d389bba4b969",
+  "size": 34799
+ },
+ "docs/reference/hd785_2.jpg": {
+  "remote": "/my-project/docs/reference/hd785_2.jpg",
+  "sha256": "06d151e012ae720f5d07a2c027329b5f0e67764754887252bf5efaa4768f6490",
+  "size": 57321
+ },
+ "docs/reference/hd785_3.jpg": {
+  "remote": "/my-project/docs/reference/hd785_3.jpg",
+  "sha256": "43b85627e7ccad218b3db32584a22a930b7e3cccfd7990b6f0bf699ef1c632c5",
+  "size": 46798
+ },
+ "docs/reference/hd785_4.jpg": {
+  "remote": "/my-project/docs/reference/hd785_4.jpg",
+  "sha256": "caf87d488a34d3f08f8c85f62c08493531fd3f9b6c31bc21c147f01445011cab",
+  "size": 74768
+ },
+ "docs/reference/hd785_5.webp": {
+  "remote": "/my-project/docs/reference/hd785_5.webp",
+  "sha256": "97c87b509249dcd63054391e56a09f9098fc8dcb5ee67a7592886b4b6fad8c8e",
+  "size": 61958
+ },
+ "docs/reference/hd785_catalog/HD785-7_catalog.html": {
+  "remote": "/my-project/docs/reference/hd785_catalog/HD785-7_catalog.html",
+  "sha256": "0767ee8b0ac169615f30d7cd6a4db1993722a3c6a7dd6f7e1c4132366bbbba51",
+  "size": 9618261
+ },
+ "docs/reference/hd785_catalog/fig_301.png": {
+  "remote": "/my-project/docs/reference/hd785_catalog/fig_301.png",
+  "sha256": "5a7d98188f9b3b0e7ad0027f747ad533f430d2df58aaf1a1001bcb9477411a2c",
+  "size": 57087
+ },
+ "docs/reference/hd785_catalog/fig_302.png": {
+  "remote": "/my-project/docs/reference/hd785_catalog/fig_302.png",
+  "sha256": "ceb148e77b09539832d5235587d171261747d4cfaad7121d9f8316ad3c449b67",
+  "size": 56870
+ },
+ "docs/reference/hd785_catalog/fig_321.png": {
+  "remote": "/my-project/docs/reference/hd785_catalog/fig_321.png",
+  "sha256": "d1775ed65ae9312ed7ded2dca7482810978414ce566bcab3c2da3e3a9af7d2a1",
+  "size": 44212
+ },
+ "docs/reference/hd785_catalog/fig_680.png": {
+  "remote": "/my-project/docs/reference/hd785_catalog/fig_680.png",
+  "sha256": "b8e26d7314a9c05b94291f5b586aa5aca22d1884b176afa84e02a3bcf88f4cab",
+  "size": 22844
+ },
+ "docs/reference/hd785_catalog/fig_681.png": {
+  "remote": "/my-project/docs/reference/hd785_catalog/fig_681.png",
+  "sha256": "b180a5acd663b0b6866f0ede5867909d46d9b2223d59d0ac65d19c39b0001bb7",
+  "size": 40325
+ },
+ "docs/reference/hd785_catalog/fig_682.png": {
+  "remote": "/my-project/docs/reference/hd785_catalog/fig_682.png",
+  "sha256": "d053ba79ab65c0a83de0db6f0b6784f7017e55cb7426c277aa16233136ec113e",
+  "size": 50658
+ },
+ "docs/reference/hd785_customer/IMG_1584.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_1584.jpg",
+  "sha256": "8143dc087b42c8e0b444ddbdfe90be370ff644c231345558c5fc0fe9b0ce7ba1",
+  "size": 580654
+ },
+ "docs/reference/hd785_customer/IMG_1585.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_1585.jpg",
+  "sha256": "bc0883d34e3786fa67ec47026461f94adbfbe9adde1eb509e0a224bab963767a",
+  "size": 680578
+ },
+ "docs/reference/hd785_customer/IMG_1591.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_1591.jpg",
+  "sha256": "d7982cd463a6d5a2760c3d5d1bb2e11ea4ef944c39a03535da9014ddda777faa",
+  "size": 624366
+ },
+ "docs/reference/hd785_customer/IMG_1593.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_1593.jpg",
+  "sha256": "7402935bdaf44f79521510d01fd58063492b4918a42d81476bfa02ec1e38088e",
+  "size": 648258
+ },
+ "docs/reference/hd785_customer/IMG_1601.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_1601.jpg",
+  "sha256": "6c26066cb48f9b1d69fbee7678186147ee0e478471494b536f83a411249e319f",
+  "size": 565129
+ },
+ "docs/reference/hd785_customer/IMG_1612.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_1612.jpg",
+  "sha256": "70a9dba8ced6f9a28e64b93ace2f7640cc953bcb98820ed4a35b447d6aef259a",
+  "size": 497651
+ },
+ "docs/reference/hd785_customer/IMG_1620.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_1620.jpg",
+  "sha256": "8e90a9a1c9465754e6ae85191174abc847fbf69ca136c40d180025d204c1157a",
+  "size": 708500
+ },
+ "docs/reference/hd785_customer/IMG_1621.jpg": {
+  "remote": "/my-project/docs/reference/hd785_customer/IMG_1621.jpg",
+  "sha256": "0304234c53b5b7b49a943e19ff5c977d29c13653bc1f459a1ceea9ce574a4a0a",
+  "size": 576414
  }
 }
