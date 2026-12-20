@@ -77,6 +77,9 @@ for o in bpy.data.objects:
     # металл, печать (…_label) — свой материал с картинкой надписи
     if t=="of_cartridge20": m=mat((0.008,0.008,0.009),0.12)
     if t=="of_cartridge20_base": m=mat(STL,0.3,0.9)
+    # трубки ТНВД ↔ топливные блоки A4110 (20.12.2026): рукав шланга 29 — чёрная резина (общее правило «hose»), его ухо, ниппель, муфты
+    # и гайка, шайбы-уплотнения 07005-01412, соединитель 2 и проставка 24 — оцинкованная сталь, как болты-штуцеры
+    if t in ("fb_hose29_ferrule","fb_hose29_nut","fb_hose29_nipple","fb_hose29_eye","fb_seal_washer","fb_joint2","fb_spacer24"): m=mat(ZN,0.45,0.6)
     if t.endswith("_label") and o.data.materials and o.data.materials[0]: m=o.data.materials[0]
     o.data.materials.clear(); o.data.materials.append(m); cnt[cn]=cnt.get(cn,0)+1
     P+= Pq

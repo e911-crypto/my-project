@@ -432,12 +432,18 @@ def build(coll, M, key, F, L, rot):
     bm = bmesh.new(); _plate(bm, lambda t, a, b: P.p(64.0 + a, t, b), 58.03, 58.47, outl, [((0.0, 0.0), 9.1), ((18.0, 0.0), 3.3)]); ob("shim_sensor", "ND094096-0080 (T = 0,4)", bm, "bronze")
     bm = bmesh.new(); FST.ring_washer(bm, P.p(82.0, 62.5, 0), V, 0.0032, 0.006, 0.0012); ob("washer_sensor", "ND90200-06081", bm, "zinc")
     bm = bmesh.new(); FST.bolt(bm, P.p(82.0, 63.7, 0), V, 0.006, 0.016); ob("bolt_sensor", "ND90107-06161", bm, "zinc")
-    # ---- пробка 33, перепускной клапан 27, винт 35, винты подвода 29 / 31 (штуцеры-банджо — в группе трубопроводов A4110)
+    # ---- пробка 33, перепускной клапан 27, винт 35, винты-банджо подвода 29 / 31 (рис. 76: детали насоса; 20.12.2026 было «в группе
+    # трубопроводов», не построены — бобышки грани +V стояли пустыми). Банджо: шайба, ухо трубки A4110 (13 мм), шайба; у клапана 27 —
+    # третья шайба под ухо сливной трубки A4040 (6219-71-5640 / 5570, трасса не построена) — шайб 28 на группу 5 = 3 + 2
     bm = bmesh.new(); FST.ring_washer(bm, P.p(64.0, -52.0, 0), -V, 0.0052, 0.009, 0.0015); ob("washer_plug", "ND949018-0350", bm, "bronze", RHO_CU)
     bm = bmesh.new(); FST.hex_plug(bm, P.p(64.0, -41.5, 0), -V, 0.00667, 0.020); ob("plug", "ND090317-0480", bm, "zinc")
-    for j in range(3):
-        bm = bmesh.new(); FST.ring_washer(bm, P.p(100.0, -36.0 - 1.5 * j, 112.0), -V, 0.0062, 0.010, 0.0015); ob("washer_overflow", "ND090222-0070", bm, "bronze", RHO_CU)
-    bm = bmesh.new(); FST.hex_plug(bm, P.p(100.0, -22.5, 112.0), -V, 0.008, 0.030); ob("overflow_valve", "ND090310-0500", bm, "zinc")
+    for vw in (-36.0, -50.5, -52.0):
+        bm = bmesh.new(); FST.ring_washer(bm, P.p(100.0, vw, 112.0), -V, 0.0062, 0.010, 0.0015); ob("washer_overflow", "ND090222-0070", bm, "bronze", RHO_CU)
+    bm = bmesh.new(); FST.bolt(bm, P.p(100.0, -53.5, 112.0), -V, 0.012, 0.0365); ob("overflow_valve", "ND090310-0500", bm, "zinc")
+    for uu, pn_s, pn_w, ri, ro in ((30.0, "ND949180-0310", "ND090222-0070", 0.0052, 0.0090), (100.0, "ND949180-0060", "ND090222-0120", 0.0052, 0.0095)):
+        for vw in (36.0, 50.5):
+            bm = bmesh.new(); FST.ring_washer(bm, P.p(uu, vw, 112.0), V, ri, ro, 0.0015); ob("washer_screw", pn_w, bm, "bronze", RHO_CU)
+        bm = bmesh.new(); FST.bolt(bm, P.p(uu, 52.0, 112.0), V, 0.010, 0.035); ob("screw_banjo", pn_s, bm, "zinc")
     bm = bmesh.new(); FST.ring_washer(bm, P.p(30.0, -36.0, 112.0), -V, 0.0042, 0.008, 0.0015); ob("washer_bleed", "ND949010-3020", bm, "bronze", RHO_CU)
     bm = bmesh.new(); FST.bolt(bm, P.p(30.0, -37.5, 112.0), -V, 0.008, 0.014); ob("screw_bleed", "ND090244-0010", bm, "zinc")
     # ---- подкачивающий насос (трохоидный) на заднем торце
@@ -470,9 +476,9 @@ def build(coll, M, key, F, L, rot):
     bm = bmesh.new(); FST.hex_plug(bm, P.p(136.0, 18.0, 110.5), W, 0.008, 0.0183); ob("feed_chamber_plug", "ND092126-0010", bm, "zinc")
     bm = bmesh.new(); FST.ring_washer(bm, P.p(136.0, 32.0, 95.0), V, 0.0062, 0.010, 0.0015); ob("feed_gasket", "ND092125-0010", bm, "bronze", RHO_CU)
     bm = bmesh.new(); FST.hex_plug(bm, P.p(136.0, 22.5, 95.0), V, 0.008, 0.0183); ob("feed_chamber_plug", "ND092126-0010", bm, "zinc")
-    for j in range(3):
-        bm = bmesh.new(); FST.ring_washer(bm, P.p(136.0, -32.0 - 1.5 * j, 80.0), -V, 0.0062, 0.010, 0.0015); ob("feed_washer", "ND090222-0070", bm, "bronze", RHO_CU)
-    bm = bmesh.new(); FST.hex_plug(bm, P.p(136.0, -18.5, 80.0), -V, 0.008, 0.030); ob("feed_overflow_valve", "ND090310-0490", bm, "zinc")
+    for vw in (-32.0, -46.5, -48.0):                                                            # банджо: шайба, ухо трубки, шайба (+ шайба под 2-е ухо)
+        bm = bmesh.new(); FST.ring_washer(bm, P.p(136.0, vw, 80.0), -V, 0.0062, 0.010, 0.0015); ob("feed_washer", "ND090222-0070", bm, "bronze", RHO_CU)
+    bm = bmesh.new(); FST.bolt(bm, P.p(136.0, -49.5, 80.0), -V, 0.012, 0.0325); ob("feed_overflow_valve", "ND090310-0490", bm, "zinc")
     bm = bmesh.new(); FST.ring_washer(bm, P.p(136.0, -15.0, 120.0), W, 0.0042, 0.008, 0.0015); ob("feed_plug_washer", "ND949018-1500", bm, "bronze", RHO_CU)
     bm = bmesh.new(); FST.hex_plug(bm, P.p(136.0, -15.0, 109.5), W, 0.00533, 0.020); ob("feed_plug", "ND090317-0060", bm, "zinc")
     bm = bmesh.new(); FST.ring_washer(bm, P.p(136.0, 0.0, -46.0), -W, 0.0042, 0.008, 0.0015); ob("feed_plug_washer", "ND949018-1500", bm, "bronze", RHO_CU)

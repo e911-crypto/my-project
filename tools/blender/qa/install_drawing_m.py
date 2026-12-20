@@ -117,6 +117,8 @@ for i in range(len(sl)):
 print("свои трубки:", [(round(g, 1), n) for g, n, _ in SELF], flush=True)
 rows.sort(key=lambda r: r[0])
 print("ближайшие:", [(round(r[0], 1), r[1], r[4]) for r in rows[:30]], flush=True)
+for r in rows[:14]:
+    print("  %7.1f %-28s x%6.0f y%5.0f z%6.0f%s" % (r[0], r[1][:28], r[3][0], r[3][1], r[3][2], " [стык]" if r[5] else ""), flush=True)
 
 st = 5.0
 gx = np.arange(ZONE[0, 0], ZONE[0, 1], st); gy = np.arange(ZONE[1, 0], ZONE[1, 1], st); gz = np.arange(ZONE[2, 0], ZONE[2, 1], st)
