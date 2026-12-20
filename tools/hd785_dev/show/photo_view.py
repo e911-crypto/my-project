@@ -25,7 +25,9 @@ except Exception:
 # замеры с фото заказчика IMG_1584 / 1585 / 1591 / 1612 (sRGB → линейные): диск (0,78 0,59 0,16), рама и низ (0,10 0,10 0,09), шина (0,17 0,18 0,21)
 YEL=(0.57,0.31,0.022); FRM=(0.016,0.016,0.015); EGR=(0.05,0.053,0.05); TGR=(0.06,0.062,0.06); BLK=(0.02,0.02,0.021); ZN=(0.55,0.55,0.52); STL=(0.42,0.43,0.44)
 CHR=(0.80,0.81,0.82); BRZ=(0.60,0.42,0.18); DGR=(0.10,0.10,0.11); ALU=(0.62,0.63,0.63); RUST=(0.30,0.20,0.14)
-PAINT={"chassis":FRM,"blk":EGR,"power_tx":TGR,"power_shafts":FRM,"wheels":YEL,"front_brakes_R":FRM,"front_brakes_L":FRM,"body":YEL,"front_support":YEL}   # кузов жёлтый — фото заказчика 1_front…4_right
+PAINT={"chassis":FRM,"blk":EGR,"power_tx":TGR,"power_shafts":FRM,"wheels":YEL,"front_brakes_R":FRM,"front_brakes_L":FRM,"body":YEL,"front_support":YEL,
+       "pto_pump_sh":TGR,"pto_pump_bc":TGR,"pto_pump_tc":TGR}   # кузов жёлтый — фото заказчика 1_front…4_right; насосы на ГТР окрашены
+                                                                 # вместе с агрегатом (ОЦЕНКА: фото насосов на машине заказчика нет)
 MC={}
 def mat(c, rough=0.55, metal=0.0):
     k=(c,rough,metal)
@@ -35,6 +37,18 @@ def mat(c, rough=0.55, metal=0.0):
     return MC[k]
 P=[]; cnt={}
 HIDE=os.environ.get('HIDE')        # показ внутренностей: имена деталей (regex), снятых с кадра; в подписи кадра называть, что снято
+# крупный план: NEAR="x,y,z,R" — в рендер идут только детали, чья габаритная рамка ближе R (м) к точке; модель не меняется, дальние
+# детали снимаются с кадра (память: сцена с насосами ГТР не помещается в 15 ГБ). В подписи кадра называть радиус.
+NEAR=[float(v) for v in os.environ["NEAR"].split(",")] if os.environ.get("NEAR") else None
+HIDE_COLL=set(filter(None,os.environ.get("HIDE_COLL","").split(",")))   # коллекции, снятые с кадра (крупный план под кузовом); называть в подписи
+for o in bpy.data.objects:
+    if HIDE_COLL and o.users_collection and o.users_collection[0].name in HIDE_COLL: o.hide_render=True
+    if NEAR and o.type=='MESH':
+        _b=[o.matrix_world@Vector(q) for q in o.bound_box]
+        _lo=[min(q[i] for q in _b) for i in range(3)]; _hi=[max(q[i] for q in _b) for i in range(3)]
+        _d=math.sqrt(sum(max(_lo[i]-NEAR[i],0.0,NEAR[i]-_hi[i])**2 for i in range(3)))
+        if _d>NEAR[3]: o.hide_render=True
+if NEAR: print("NEAR: в кадре граней", sum(len(o.data.polygons) for o in bpy.data.objects if o.type=='MESH' and not o.hide_render), flush=True)
 for o in bpy.data.objects:
     if HIDE and o.type=='MESH' and re.search(HIDE,o.name): o.hide_render=True
     if o.type!='MESH' or o.hide_render: continue
@@ -50,6 +64,7 @@ for o in bpy.data.objects:
     elif cn=="blk" and re.search(r"tube|pipe|rail|injector|fuel_supply_tube|injection", t): m=mat(STL,0.4,0.7)
     elif cn in("blk","power_tx") and re.search(r"gear|crank|camshaft|bearing|valve|spring|piston|liner|rod|rotor|tappet|roller|race|clutch|plate|disc|planet|carrier|sun|ring_gear|turbine|stator|impeller", t): m=mat(STL,0.35,0.8)
     elif cn=="blk" and re.search(r"fuel_pump_housing|feed_housing|feed_cover|pump_cover|frontcover|gearcase|head_cover|intake", t): m=mat(EGR)
+    elif cn.startswith("pto_pump_") and re.search(r"_(drive|driven|coupling|sleeve|snapring|dowel|plate_sa|plate$)", t): m=mat(STL,0.35,0.8)   # шестерни, муфты, втулки, штифты
     elif cn in ("front_brakes_R","front_brakes_L") and re.search(r"hub|cover|cap", t): m=mat(YEL)
     elif cn=="chassis" and re.search(r"bush|bearing|ball|spherical|race", t): m=mat(STL,0.35,0.8)
     Pq=[o.matrix_world@Vector(q) for q in o.bound_box]; xmax=max(abs(q.x) for q in Pq)
