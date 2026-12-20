@@ -188,7 +188,8 @@ def _bank(coll, M, sgn):
         HF._drill(man, [(_rp(p35), _ra(ax_r), 0.0072, 0.014)])
     HB._weld(man)
     man["mass"] = float(HB._vol(man) * RHO_AL)
-    HW._mark(man, "intake_manifold", "6219-11-4210" if sgn > 0 else "6219-11-4310", man["mass"]); out.append(man)
+    # sgn > 0 — ряд +z (L.H.): 6219-11-4310 (поз. 1, Manifold L.H.); sgn < 0 — R.H.: 6219-11-4210 (поз. 2). До 20.12.2026 номера были перепутаны
+    HW._mark(man, "intake_manifold", "6219-11-4310" if sgn > 0 else "6219-11-4210", man["mass"]); out.append(man)
     # ---------- прокладки окон, болты, шайбы
     for xc in xs:
         hx = xc - PORT_DX
@@ -319,4 +320,9 @@ def _bank(coll, M, sgn):
 
 def build_intake(coll, M):
     HW._fig(FIG)
-    return _bank(coll, M, +1) + _bank(coll, M, -1)
+    out = _bank(coll, M, +1) + _bank(coll, M, -1)
+    import hd785_oilfilter as HOF                                       # приливы правого коллектора под болты 19 / 20 плиты 12 (рис. 3)
+    man = next(o for o in out if o.name.startswith("intake_manifold@6219-11-4210"))
+    HOF.patch_manifold(man)
+    man["mass"] = float(HB._vol(man) * RHO_AL)
+    return out
