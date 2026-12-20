@@ -28,6 +28,7 @@ TYPES = {
     "R12": (65e6, 3200.0, 2.0, 1.5),     # SAE 100R12: 4 навивки
     "R4": (30e6, 2000.0, 2.5, 1.8),      # SAE 100R4: всасывающий, проволочная спираль
     "R6": (8e6, 1400.0, 1.5, 1.2),       # SAE 100R6: низкого давления, текстильная оплётка
+    "4SH-C": (70e6, 3300.0, 2.2, 1.6),   # компактный многоспиральный (ISO 18752, радиус изгиба ≈ ½ SAE) — рукава Komatsu ВД (ОЦЕНКА)
 }
 # размер (dash, 1/16"): ID, OD, минимальный радиус изгиба мм, рабочее давление МПа — типичные значения каталогов (ОЦЕНКА)
 SIZES = {
@@ -42,6 +43,7 @@ SIZES = {
             32: (50.8, 66.5, 700, 25.0)},
     "R12": {6: (9.5, 20.0, 130, 28.0), 8: (12.7, 23.7, 180, 28.0), 10: (15.9, 27.0, 200, 28.0), 12: (19.1, 31.0, 240, 28.0),
             16: (25.4, 37.6, 300, 28.0), 20: (31.8, 45.6, 420, 21.0), 24: (38.1, 53.0, 500, 17.5), 32: (50.8, 67.0, 630, 17.5)},
+    "4SH-C": {16: (25.4, 38.5, 170, 38.0), 20: (31.8, 46.0, 230, 32.5), 24: (38.1, 53.0, 280, 29.0), 32: (50.8, 66.5, 350, 25.0)},
     "R4": {16: (25.4, 37.0, 125, 2.1), 20: (31.8, 44.5, 150, 1.7), 24: (38.1, 51.0, 175, 1.4), 32: (50.8, 64.5, 225, 1.0),
            40: (63.5, 78.0, 275, 0.7), 48: (76.2, 92.0, 350, 0.6)},
     "R6": {4: (6.4, 12.7, 65, 2.8), 6: (9.5, 17.5, 75, 2.8), 8: (12.7, 20.6, 100, 2.4), 10: (15.9, 24.6, 125, 2.4),
@@ -73,7 +75,21 @@ class Spec:
 
 
 # ----------------------------------------------------------------- равновесие
-def solve(A, dA, B, dB, L, spec, clamps=(), sdf=None, clear=0.004, ds=0.012, g=(0.0, 0.0, -9.81), straight=None, iters=4000):
+def solve_grow(A, dA, B, dB, L, spec, steps=8, **kw):
+    """«Подача рукава»: длина растёт от 1,03 хорды (с учётом прямых участков у муфт) до L, каждый шаг — от предыдущей формы.
+    Так находится естественная форма без ложных петель, которые даёт начальная кривая при коротком пролёте."""
+    A, B = np.asarray(A, float), np.asarray(B, float)
+    st = kw.get("straight") or 1.5 * spec.OD
+    chord = np.linalg.norm((B + np.asarray(dB) * st) - (A + np.asarray(dA) * st)) + 2 * st
+    L0 = min(L, max(chord * 1.03, 2 * st + 0.05))
+    X = None
+    rep = None
+    for Li in np.linspace(L0, L, steps):
+        X, rep = solve(A, dA, B, dB, float(Li), spec, X_init=X, **kw)
+    return X, rep
+
+
+def solve(A, dA, B, dB, L, spec, clamps=(), sdf=None, clear=0.004, ds=0.012, g=(0.0, 0.0, -9.81), straight=None, iters=4000, X_init=None):
     """A, B — точки выхода рукава из муфт (м); dA, dB — единичные направления ВНУТРЬ рукава (от муфты);
     L — длина гибкой части между муфтами (м); clamps — [(s доля длины 0…1, точка, направление | None)];
     sdf — поле расстояний соседей φ(P (N,3)) → (N,) м (> 0 снаружи); straight — длина прямого участка у муфты (по умолчанию 1,5 Ø).
@@ -99,12 +115,15 @@ def solve(A, dA, B, dB, L, spec, clamps=(), sdf=None, clear=0.004, ds=0.012, g=(
             lo_k = k
         else:
             hi_k = k
-    X0 = herm(0.5 * (lo_k + hi_k))
-    # перепараметризация по длине дуги
+    X0 = herm(0.5 * (lo_k + hi_k)) if X_init is None else np.asarray(X_init, float)
+    # перепараметризация по длине дуги (для X_init — растяжение предыдущей формы на новую длину)
     seg = np.linalg.norm(np.diff(X0, axis=0), axis=1)
     sc = np.r_[0, np.cumsum(seg)]
     st = np.linspace(0, sc[-1], n + 1)
     X0 = np.stack([np.interp(st, sc, X0[:, j]) for j in range(3)], 1)
+    if X_init is not None:                                  # предыдущая форма короче: вынести середину вбок по провисанию
+        mid = 0.5 * (A + B)
+        X0 = mid + (X0 - mid) * (L / max(sc[-1], 1e-9)) ** 0.5
     # закреплённые узлы: концы, касательные (прямые участки у муфт), хомуты
     fixed = {}
     m_str = max(1, int(round(straight / ds)))
@@ -263,3 +282,75 @@ def ferrule(bm, P, d, spec, L=None, n_crimp=8, nseg=48):
             bm.faces.new((A_[k], A_[(k + 1) % nseg], B_[(k + 1) % nseg], B_[k]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     return bm, L
+
+
+def solve_rod(A, dA, B, dB, L, spec, sdf=None, clear=0.004, ds=0.02, straight=None, iters=300, g=(0.0, 0.0, -9.81)):
+    """Нерастяжимый стержень «по направлениям отрезков» (ВЕРСИЯ 2 решателя): длина точная по построению,
+    конец B — жёсткое условие (SLSQP), энергия — изгиб EI, вес с маслом, поле соседей. Прямые участки у муфт закреплены.
+    Возвращает (точки, отчёт)."""
+    from scipy.optimize import minimize
+    A, B = np.asarray(A, float), np.asarray(B, float)
+    dA = np.asarray(dA, float) / np.linalg.norm(dA)
+    dB = np.asarray(dB, float) / np.linalg.norm(dB)
+    st = 1.5 * spec.OD if straight is None else straight
+    n = max(10, int(round(L / ds)))
+    ds = L / n
+    m = max(1, int(round(st / ds)))
+    k = n - 2 * m
+    if k < 3:
+        raise ValueError("рукав короче прямых участков у муфт")
+    A1 = A + dA * m * ds
+    B1 = B + dB * m * ds
+    gvec = np.asarray(g, float)
+    w = spec.w
+    EIds = spec.EI / ds
+    c_req = clear + spec.OD / 2.0
+    # начальное приближение: Эрмит A1 → B1 с касательными dA, −dB, длина ≈ k·ds; направления отрезков
+    def herm(s):
+        t = np.linspace(0, 1, 4 * k + 1)[:, None]
+        h00, h10, h01, h11 = 2 * t ** 3 - 3 * t ** 2 + 1, t ** 3 - 2 * t ** 2 + t, -2 * t ** 3 + 3 * t ** 2, t ** 3 - t ** 2
+        return h00 * A1 + h10 * (s * dA) + h01 * B1 + h11 * (-s * dB)
+    lo_s, hi_s = 0.0, 10.0 * L
+    for _ in range(50):
+        s = 0.5 * (lo_s + hi_s)
+        P = herm(s)
+        if np.sum(np.linalg.norm(np.diff(P, axis=0), axis=1)) < k * ds:
+            lo_s = s
+        else:
+            hi_s = s
+    P = herm(0.5 * (lo_s + hi_s))
+    sc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    stt = np.linspace(0, sc[-1], k + 1)
+    Q = np.stack([np.interp(stt, sc, P[:, j]) for j in range(3)], 1)
+    u0 = np.diff(Q, axis=0)
+    u0 /= np.linalg.norm(u0, axis=1)[:, None]
+    TA = np.repeat(dA[None, :], m, 0)
+    TB = np.repeat((-dB)[None, :], m, 0)
+
+    def unpack(x):
+        u = x.reshape(-1, 3)
+        return u / np.linalg.norm(u, axis=1)[:, None], u
+
+    def energy(x):
+        t, u = unpack(x)
+        T = np.vstack([TA, t, TB])
+        bend = EIds * np.sum(1.0 - np.sum(T[:-1] * T[1:], axis=1))
+        X = A + ds * np.vstack([np.zeros(3), np.cumsum(T, axis=0)])
+        E = bend - w * ds * np.sum(X @ gvec) + 1e-2 * EIds * np.sum((np.linalg.norm(u, axis=1) - 1.0) ** 2)
+        if sdf is not None:
+            ph = sdf(X[m + 1:m + k])
+            pen = np.maximum(0.0, c_req - ph)
+            E += 1e3 * (w * L + EIds * ds) / max(clear, 1e-3) * np.sum(pen ** 2)
+        return E
+
+    def cons(x):
+        t, _ = unpack(x)
+        return A1 + ds * np.sum(t, axis=0) - B1
+    res = minimize(energy, u0.ravel(), method="SLSQP", constraints=[{"type": "eq", "fun": cons}],
+                   options={"maxiter": iters, "ftol": 1e-10})
+    t, _ = unpack(res.x)
+    T = np.vstack([TA, t, TB])
+    X = A + ds * np.vstack([np.zeros(3), np.cumsum(T, axis=0)])
+    rep = report(X, L, spec, sdf, clear, ds, res)
+    rep["end_err_mm"] = float(np.linalg.norm(X[-1] - B) * 1000)
+    return X, rep

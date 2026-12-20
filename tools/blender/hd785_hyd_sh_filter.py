@@ -27,14 +27,19 @@ import hd785_hose as HS  # noqa: E402
 
 FIG = "H3410-036007"
 X_MFB, Y_MFB, Z_MFB_TOP = 0.95, (-1.40, -1.07), 1.87      # наружная грань кронштейна 561-84-82820 (сцена)
-PL = dict(x=(0.955, 1.300), y=(-1.47, -1.05), z=(1.882, 1.894))   # плита 16, t 12 (ОЦЕНКА)
+# ВЕРСИЯ 2: рукава 1 / 4 по komatsu.com — 1150 / 1260 мм, колена 90° на обоих концах → фильтры рядом с насосом: над левым
+# лонжероном (схема 9JY03222: X 0,66…0,93, Y −1,22…−1,48), под плитой 16; плита — на полках кронштейнов 14 / 15 снаружи
+# лонжерона (X 0,95…0,99). Было: фильтры снаружи лонжерона на X 1,07 / 1,21 — рукава 1150 мм туда не достают.
+PL = dict(x=(0.640, 0.990), y=(-1.50, -1.15), z=(2.015, 2.027))   # плита 16, t 12 (ОЦЕНКА)
 BR14_Y, BR15_Y = (-1.40, -1.34), (-1.17, -1.11)            # кронштейны 14 / 15 (не на болтах M20 кронштейна рамы Y −1,08 / −1,32)
 F_D, F_L = 0.113, 0.243                                    # фильтр 581-91-19110 (9JY04138)
-F_X = (1.075, 1.215)                                       # оси фильтров (зазор между корпусами 27 мм)
-F_Z = PL["z"][0] - F_D / 2 - 0.0005                        # корпус касается плиты снизу
-F_Y0 = -1.455                                              # передний торец (вход)
+F_X = (0.720, 0.860)                                       # оси фильтров над лонжероном X 0,67…0,89 (зазор между корпусами 27 мм)
+F_Z = PL["z"][0] - F_D / 2 - 0.0005                        # корпус касается плиты снизу; низ 1,902 — над лонжероном 1,89
+F_Y0 = -1.480                                              # передний торец (вход)
 BLK_L = 0.057                                              # блоки 19 / 22 вдоль оси
-HOSE_SPEC = ("4SH", 24)
+HOSE_SPEC = ("4SH-C", 24)
+HOSE_L = (1.150, 1.260)                                    # длина в сборе 561-87-81920 / 81912 (komatsu.com)
+FIT_DROP, FIT_LEN = 0.070, 0.100                           # колено 90° фланцевое 1½": вынос от фланца, стебель с муфтой (ОЦЕНКА)
 PORTS = [(225.0, "carrier1"), (453.0, "carrier2")]          # напорные порты насоса (p, мм) — hd785_pto_pumps (car1/car2 pm)
 SPACER_T = 12.0                                            # проставка 07373-31400 (ОЦЕНКА по длине болта 39 M12×50)
 STATE = os.path.join(HERE, "data", "hyd_sh_filter_hoses.json")
@@ -144,3 +149,56 @@ def solve_hoses(objs_world_filter=None, write=True):
         os.makedirs(os.path.dirname(STATE), exist_ok=True)
         json.dump(res, open(STATE, "w"), ensure_ascii=False, indent=1)
     return res
+
+
+# ---------------------------------------------------------------- перебор направлений головок (ОЦЕНКА по расчёту)
+DIRS_PUMP = {"наружу": (1.0, 0.0, 0.0), "внутрь": (-1.0, 0.0, 0.0), "вперёд": (0.0, -1.0, 0.0), "назад": (0.0, 1.0, 0.0)}
+DIRS_FILT = {"внутрь": (-1.0, 0.0, 0.0), "наружу": (1.0, 0.0, 0.0), "вверх": (0.0, 0.0, 1.0), "вниз": (0.0, 0.0, -1.0)}
+
+
+INLET = {"front": "передний"}                               # вход фильтров: передний (F_Y0) или задний торец
+
+
+def ends_variant(k, dp, df, inlet="front"):
+    """Концы гибкой части рукава k: колена 90° на насосе (выход dp) и на входном торце фильтра (выход df)."""
+    P, n = pump_port(k)
+    dp, df = np.array(dp), np.array(df)
+    A = P + n * (SPACER_T / 1000.0 + FIT_DROP) + dp * FIT_LEN
+    if inlet == "front":
+        C, nf = np.array([F_X[k], F_Y0, F_Z]), np.array([0.0, -1.0, 0.0])
+    else:
+        C, nf = np.array([F_X[k], F_Y0 + F_L + BLK_L, F_Z]), np.array([0.0, 1.0, 0.0])
+    B = C + nf * FIT_DROP + df * FIT_LEN
+    return A, dp, B, df
+
+
+def search_variants(sdf, spec, log=print):
+    best = None
+    rows = []
+    for inl in ("front", "rear"):
+      for np_, dp in DIRS_PUMP.items():
+        for nf, df in DIRS_FILT.items():
+            tot, Ls, ok_all, rmin = 0.0, [], True, 9.0
+            for k in range(2):
+                A, dA, B, dB = ends_variant(k, dp, df, inl)
+                chord = float(np.linalg.norm(B - A))
+                hit = None
+                L = HOSE_L[k] - 2 * (FIT_DROP + FIT_LEN)             # гибкая часть при длине в сборе из каталога
+                if chord < L * 0.98:
+                    X, rep = HS.solve_rod(A, dA, B, dB, float(L), spec, sdf=sdf, clear=0.005, ds=0.02, iters=300)
+                    rmin = min(rmin, rep["min_bend_R_m"])
+                    log("     рукав %d: хорда %.2f, L %.2f, R %.0f мм (доп. %.0f), зазор %.1f мм" % (k, chord, L, rep["min_bend_R_m"] * 1000, spec.mbr * 1000, rep.get("min_clear_mm", 0)))
+                    if rep["bend_ok"] and rep.get("min_clear_mm", 99) >= 4.0:
+                        hit = (float(L), X, rep)
+                else:
+                    log("     рукав %d: хорда %.2f ≥ гибкой длины %.2f — не достаёт" % (k, chord, L))
+                if hit is None:
+                    ok_all = False
+                    break
+                Ls.append(hit)
+                tot += hit[0]
+            rows.append((inl, np_, nf, ok_all, rmin))
+            log("  вход %-5s насос %-7s фильтр %-7s  %s (наим. R %.0f мм)" % (inl, np_, nf, "ГОДЕН" if ok_all else "не годен", rmin * 1000))
+            if ok_all and (best is None or rmin > best[0]):
+                best = (rmin, np_, nf, Ls, inl)
+    return best, rows
