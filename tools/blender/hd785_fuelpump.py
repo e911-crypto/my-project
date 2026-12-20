@@ -192,33 +192,75 @@ def delivery_tips(key):
     return [x[2] for x in d], d[0][1]
 
 
-def build_supply_tubes(coll, M):
-    """Трубки высокого давления насос → рейка (рис. A4050-002004 поз. 1, 2): по две на сторону. Трасса — ОЦЕНКА по замерам модели:
-    справа — над насосом назад снаружи короба коллектора и вниз к переднему блоку рейки; слева — назад под дорожками трубок
-    форсунок и к рейке. Хомуты и кронштейны поз. 3–37 не построены."""
+# Трассы трубок насос → рейка (20.12.2026, указание заказчика: «прижать компактнее к ДВС с двух сторон»). Машинные м.
+# Было: справа — наружу до z −0,60 и наискось через зону фильтра масла, слева — вдоль борта на z 0,48…0,49 (на 0,13 м снаружи рейки).
+# R.H.: от штуцеров вниз между корпусом насоса (z ≥ −0,532) и патронами фильтра (внутренний край z −0,589) — дорожка z −0,566,
+#       за подкачивающим насосом (x > −0,323) внутрь под коллектором (низ y 0,314) на z −0,430 — снаружи спусков трубок форсунок
+#       (z ≤ −0,410), вдоль блока к рейке. Две трубки одна над другой (y 0,272 / 0,286).
+# L.H.: от штуцеров назад над держателями клапанов (y ≤ 0,204, z ≤ 0,461) на z 0,482 / 0,470, за корпусом насоса (x > −0,433)
+#       внутрь на z 0,425 — под дорожкой трубок форсунок (низ y 0,234), y 0,212 / 0,224.
+# Места — ОЦЕНКА по замерам модели (рис. A4050-002004 даёт состав, не трассу); хомуты поз. 3–37 не построены.
+SUP = {"fh": {"y": (0.272, 0.286), "zo": (-0.566, -0.566), "xi": -0.290, "zl": -0.430},
+       "fl": {"y": (0.212, 0.224), "zo": (0.482, 0.470), "xi": -0.400, "zl": 0.425}}
+SUP_R, SUP_NUT = 0.004, (0.0127, 0.016)       # трубка Ø8 × 2; накидная гайка S 12,7, высота 16 (18 на рейке)
+
+
+def supply_path(key, k):
+    """Ломаная трубки k (0 — передний штуцер насоса → передний штуцер рейки) в координатах Blender, концы — на торцах штуцеров."""
     import hd785_fuel_hp as HFU
+    s = SPEC[key]["s"]; tips, ax = delivery_tips(key); t = tips[k]; top = HFU.rail_inlets(s)[k]
+    bl = lambda x, y, z: HF._bl(Vector((x, y, z)))
+    sp = SUP[key]; y = sp["y"][k]; zo = sp["zo"][k]; xi, zl = sp["xi"], sp["zl"]
+    p1 = t + ax * 0.010                                                     # прямой участок за гайкой
+    x1 = p1.x
+    head = [t, p1, bl(x1 + (0.0 if key == "fh" else 0.030), y, zo), bl(xi, y, zo), bl(xi + 0.030, y, zl)]
+    if key == "fh":      # справа над дорожкой трубок форсунок (y 0,237, z −0,367…−0,407) на своей высоте, затем вертикально к штуцеру
+        tail = [bl(top.x - 0.030, y, zl), bl(top.x, y, top.z), bl(top.x, top.y + 0.001, top.z)]
+    else:                # слева дорожка ниже трубок форсунок (верх трубки 0,228 < 0,234) — косой спуск к штуцеру
+        tail = [bl(top.x - 0.030, y, zl), bl(top.x, y, top.z + s * 0.025), bl(top.x, top.y + 0.012, top.z), bl(top.x, top.y + 0.001, top.z)]
+    return head + tail, ax, top
+
+
+def build_supply_tubes(coll, M):
+    """Трубки высокого давления насос → рейка (рис. A4050-002004 поз. 1, 2): по две на сторону, трассы — supply_path."""
     import hd785_turbo_oil as HTO
     HW._fig(FIG_S)
-    XB = -HG.HB.X_HALF
-    bl = lambda x, y, z: HF._bl(Vector((x, y, z)))
     for key, pn in (("fh", "6219-71-5121"), ("fl", "6219-71-5141")):
-        s = SPEC[key]["s"]; tips, ax = delivery_tips(key); ins = HFU.rail_inlets(s)
         for k in range(2):
-            t = tips[k]; top = ins[k]
-            y_t, z_t = t.z + ax.z * 0.022, -(t.y + ax.y * 0.022)                                # машинные y, z точки над штуцером
-            off = 0.011 * k
-            if key == "fh":
-                xr = XB + 0.560 - 0.018 * k
-                pts = [t, t + ax * 0.022, bl(xr, y_t - off * 0.3, z_t - off), bl(top.x, 0.275 + off, s * 0.42), bl(top.x, 0.275 + off, top.z), bl(top.x, top.y + 0.001, top.z)]
-            else:
-                zr = z_t + 0.004 + off
-                pts = [t, t + ax * 0.022, bl(t.x + 0.030, y_t, zr), bl(top.x - 0.030, y_t - 0.004, zr), bl(top.x, y_t - 0.004, top.z), bl(top.x, top.y + 0.001, top.z)]
+            pts, ax, top = supply_path(key, k); t = pts[0]
             bm = bmesh.new()
-            _pipe(bm, HTO._round(pts, 0.022, 6), 0.004, 0.002)
-            FST.hex_body(bm, t - ax * 0.010, ax, 0.0127, 0.016, bore=0.0072)                     # накидные гайки на штуцере насоса и рейки
-            FST.hex_body(bm, top - Vector((0, 0.012, 0)), Vector((0, 1, 0)), 0.0127, 0.018, bore=0.0072, conv=HF._bl)
+            _pipe(bm, HTO._round(pts, 0.022, 6), SUP_R, 0.002)
+            FST.hex_body(bm, t - ax * 0.010, ax, SUP_NUT[0], SUP_NUT[1], bore=0.0072)            # накидные гайки на штуцере насоса и рейки
+            FST.hex_body(bm, top - Vector((0, 0.012, 0)), Vector((0, 1, 0)), SUP_NUT[0], 0.018, bore=0.0072, conv=HF._bl)
             _obj(coll, M, "fuel_supply_tube", pn, bm, "steel", RHO_ST)
     return coll
+
+
+def draw_spec(side=-1):
+    """Монтажный лист трубок насос → рейка (qa/install_drawing_m.py): поле трубок и гаек в машинных мм; справа соседом
+    строится фильтр масла (его ещё нет в сцене)."""
+    import hd785_turbo_oil as HTO
+    key = "fh" if side < 0 else "fl"
+    mm = lambda b: np.array([b.x, b.z, -b.y]) * 1000.0
+    caps = []
+    for k in range(2):
+        pts, ax, top = supply_path(key, k)
+        R = [mm(p) for p in HTO._round(pts, 0.022, 6)]
+        caps += [(a, b, SUP_R * 1000.0) for a, b in zip(R[:-1], R[1:])]
+        ta = np.array([ax.x, ax.z, -ax.y])
+        caps.append((mm(pts[0]) - ta * 10.0, mm(pts[0]) + ta * 6.0, 7.3))
+        caps.append((mm(top) - np.array([0, 12.0, 0]), mm(top) + np.array([0, 6.0, 0]), 7.3))
+
+    def env(P):
+        return np.min([SD.capsule(P, a, b, r) for a, b, r in caps], 0)
+    zone = ((-580.0, 420.0), (130.0, 420.0), (-640.0, -300.0)) if side < 0 else ((-580.0, 420.0), (100.0, 300.0), (300.0, 540.0))
+    return {"title": "Трубки насос → рейка %s (A4050-002004 поз. %s) — %s борт" % ("6219-71-5121" if side < 0 else "6219-71-5141",
+                                                                                 "1" if side < 0 else "2", "ПРАВЫЙ" if side < 0 else "ЛЕВЫЙ"),
+            "zone": zone, "env": env, "x_sec": -300.0 if side < 0 else -410.0, "front_right": True,
+            "self": ("fuel_supply_tube",),
+            "contacts": {"fuel_pump_delivery": "гайка на штуцере насоса", "fuel_pump_oring_delivery": "гайка на штуцере насоса",
+                         "fuel_rail": "гайка на штуцере рейки"},
+            "extra": [("hd785_oilfilter", "build")] if side < 0 else []}
 
 
 def _pipe(bm, pts, ro, ri, seg=14):

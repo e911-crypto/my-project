@@ -33,6 +33,14 @@ Tinv = np.eye(4)
 if os.environ.get("SCENE"):
     T = Matrix.Translation((0, -3.11, 1.7)) @ Matrix.Rotation(math.pi / 2, 4, 'Z')
     Tinv = np.array(T.inverted())
+for modname, fn in SPEC.get("extra", ()):                  # соседние узлы, которых ещё нет в сцене: строятся модулем на месте
+    from mlib import std_mats
+    ec = bpy.data.collections.new("extra_" + modname); bpy.context.scene.collection.children.link(ec)
+    getattr(importlib.import_module(modname), fn)(ec, std_mats())
+    if os.environ.get("SCENE"):
+        for o in ec.objects:
+            o.matrix_world = T @ o.matrix_world
+    print("построен сосед", modname, len(ec.objects), flush=True)
 
 
 def mach(Pb):
@@ -72,7 +80,7 @@ def sample(P, tri, step=3.0):
     return np.concatenate(out)
 
 
-rows = []
+rows = []; MOVED = {}
 for name, P, tri, coll in NB:
     Q = sample(P, tri)
     Q = Q[np.all((Q >= ZONE[:, 0]) & (Q <= ZONE[:, 1]), 1)]
@@ -80,6 +88,10 @@ for name, P, tri, coll in NB:
         continue
     d = env(Q); i = int(np.argmin(d))
     tag = re.sub(r"\.\d+$", "", name.split("@")[0]); pn = name.split("@")[1] if "@" in name else ""
+    mv = next((v for k, v in SPEC.get("moving", {}).items() if name.startswith(k)), None)
+    if mv:
+        MOVED.setdefault(mv, 0); MOVED[mv] += 1
+        continue
     exp = next((v for k, v in SPEC.get("contacts", {}).items() if tag.startswith(k)), None)
     rows.append((float(d[i]), tag, pn, Q[i], coll, exp))
 rows.sort(key=lambda r: r[0])
@@ -161,7 +173,8 @@ ix = int(np.argmin(np.abs(gx - xs)))
 GYY, GZZ = np.meshgrid(gy, gz, indexing="ij"); sil(ax, FLD[ix], GZZ, GYY)
 ax.set_xlim(ZONE[2]); ax.set_ylim(ZONE[1]); ax.set_aspect("equal"); ax.grid(True, lw=0.3, alpha=0.4)
 
-lines = ["ЗАЗОРЫ ДО СОСЕДЕЙ (поле узла, мм)", "отрицательное — пересечение; < 3 — тесно", ""]
+lines = ["ЗАЗОРЫ ДО СОСЕДЕЙ (поле узла, мм)", "отрицательное — пересечение; < 3 — тесно", ""] + \
+        [("переносится вместе с узлом (не считается): " + k + f" — {n} дет.", "#b06000") for k, n in MOVED.items()] + [""]
 cnt = 0
 for d, tag, pn, q, coll, exp in rows:
     if d > 60 or cnt >= 50:
