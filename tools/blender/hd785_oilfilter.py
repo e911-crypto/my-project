@@ -35,7 +35,9 @@ ST_X = [-650.0, -510.0, -370.0, -230.0]           # [Ф4] шаг 140 ([Ф-дв] 
 ST_W = 70.0                                       # ось патронов z −0,657: внутренний край −0,589 — снаружи держателей клапанов ТНВД
                                                   # (z −0,584) и пробки водяного насоса (−0,565), наружный −0,725
 AD_T, AD_R = 25.0, 72.0                           # переходник 10: высота 25, Ø 144 (фото 6261-51-5121) — ОЦЕНКА
-CT_R, CT_H = 68.0, 330.0                          # [Ф5] патрон 600-211-1341: Ø 136 (фото 120…140), высота 330 (komatsu.com)
+CT_R, CT_H = 59.2, 330.0                          # [Ф5] патрон 600-211-1341: Ø 118,4 (аналог 600-211-1340, fridayparts), высота 330 (komatsu.com).
+                                                  # 20.12.2026 было Ø 136 по фото двигателя (ОЦЕНКА) — на 18 мм больше
+CT_SEAM_R = 59.45                                 # завальцованный шов Ø 118,9 (fridayparts); резьба крышки M95 × 2,5; кольцо 101,6 / 118,9 (там же)
 BV_Y = 545.0                                      # перепускные клапаны 2–5 — в наружной грани над станциями
 B21 = [(x, 568.0) for x in (-720.0, -580.0, -440.0, -300.0, -160.0)]       # болты 21 M10 × 80 через верхний прилив — между станциями
 B22 = [(x, 490.0) for x in (-580.0, -440.0, -300.0, -125.0)]               # болты 22 через нижние приливы между станциями (ОЦЕНКА длины)
@@ -50,6 +52,8 @@ LANE_Z = -415.0                                   # [Ф6] дорожка и сп
 LANE_Y = (197.0, 143.0)                           # дорожкой трубок высокого давления (y 0,233), над перепускной трубой 5 (y ≤ 0,104); шаг 54 —
                                                   # между трубами головка болта 26 скоб 25 (зазор 4,5 мм до скоб)
 C8_IN = (270.0, 325.0)                            # входы труб в соединитель 8 (x) — сверху
+C8_OF = (1, 0)                                    # вход для трубы k: верхняя 15 (y 0,197) — дальний x 0,325, нижняя 16 — ближний 0,270.
+                                                  # 20.12.2026 было наоборот: труба 15 спускалась на x 0,270 сквозь трубу 16 (оси пересекались)
 
 
 def to_w(z):
@@ -62,10 +66,23 @@ def tube_paths():
     между маслоохладителем и трубками высокого давления, вниз в соединитель 8 — ОЦЕНКА трассы."""
     out = []
     for k, (px, pw) in enumerate(TB_PORT):
-        z0 = PL_Z[1] - pw; yr = LANE_Y[k]; xc = C8_IN[k]
-        yp = 25.0 + 30.0 * k                                                  # вход в наружную грань соединителя 8 (z −0,385) — горизонтально
-        out.append([(px, HD_Y[0], z0), (px, 300.0, z0), (px + 12.0, yr + 30.0, LANE_Z - 20.0), (px + 45.0, yr, LANE_Z),
+        z0 = PL_Z[1] - pw; yr = LANE_Y[k]; j = C8_OF[k]; xc = C8_IN[j]
+        yp = 25.0 + 30.0 * j                                                  # вход в наружную грань соединителя 8 (z −0,385) — горизонтально
+        y_dn = 300.0 - (LANE_Y[0] - LANE_Y[1]) * k                             # наружная труба 16 спускается ниже: проходит под трубой 15 параллельно
+        out.append([(px, HD_Y[0], z0), (px, y_dn, z0), (px + 12.0, yr + 30.0, LANE_Z - 20.0), (px + 45.0, yr, LANE_Z),
                     (xc - 35.0, yr, LANE_Z), (xc, yr - 35.0, LANE_Z), (xc, yp + 25.0, LANE_Z), (xc, yp, C8[2][1] - 8.0)])
+    return out
+
+
+def self_lines():
+    """Оси труб 15 / 16 после скругления (как в build) — для проверки своих трубок между собой на листе."""
+    import hd785_turbo_oil as HTO
+    from mathutils import Vector
+    out = []
+    for k, path in enumerate(tube_paths()):
+        px, pw = TB_PORT[k]
+        R = HTO._round([Vector(p) / 1000.0 for p in [(px, HD_Y[0] + 24.0, PL_Z[1] - pw)] + list(path)], 0.030, 8)
+        out.append(("труба %d" % (15 + k), [tuple(v * 1000.0) for v in R], TB_R))
     return out
 
 
@@ -94,8 +111,8 @@ def env_m(P):
     for xs in ST_X:
         zc = PL_Z[1] - ST_W
         d = np.minimum(d, _cyl_y(P, (xs, zc), AD_R + 4.0, HD_Y[0] - 6.0, HD_Y[0] + 2.0))      # площадка станции
-        d = np.minimum(d, _cyl_y(P, (xs, zc), AD_R, HD_Y[0] - 6.0 - AD_T, HD_Y[0] - 6.0))    # переходник 10
-        d = np.minimum(d, _cyl_y(P, (xs, zc), CT_R, HD_Y[0] - 6.0 - AD_T - CT_H, HD_Y[0] - 6.0 - AD_T))   # патрон 20
+        d = np.minimum(d, _cyl_y(P, (xs, zc), AD_R, AD_FL[0], HD_Y[0] - 6.0))                  # переходник 10
+        d = np.minimum(d, _cyl_y(P, (xs, zc), CT_SEAM_R, CT_TOP - CT_H, AD_FL[0]))            # патрон 20 с кольцом
         d = np.minimum(d, _cyl_z(P, (xs, BV_Y), 14.0, z_out, z_out - 18.0))  # пробка 2 перепускного клапана
     d = np.minimum(d, _box(P, (CV6[0][1], CV6[1][0], PL_Z[1] - CV6[2][1]), (CV6[0][0], CV6[1][1], PL_Z[1] - CV6[2][0]), 3.0))
     for bx, by in B21:
@@ -151,7 +168,7 @@ def draw_spec(side=-1):
     return {"title": "Фильтр масла A3110-003001A, трубки A3110-003002, плита 6219-11-8620 (A1310-002002) — ПРАВЫЙ борт",
             "zone": ((-760.0, 620.0), (-180.0, 700.0), (-820.0, -240.0)),
             "env": env_m, "x_sec": -260.0, "front_right": True,
-            "self": ("of_",), "contacts": {"intake_manifold": "плита 12 на коллекторе", "cylinder_block": "соединитель 1, клапан, бобышки 23 на стенке",
+            "self_lines": self_lines(), "self": ("of_",), "contacts": {"intake_manifold": "плита 12 на коллекторе", "cylinder_block": "соединитель 1, клапан, бобышки 23 на стенке",
                                            "ocR_cover1": "бобышка кронштейна 23 над кромкой фланца крышки (0,2 мм)",
                                            "ocR_gasket6": "бобышка кронштейна 23 над прокладкой (1,6 мм)"},
             "moving": {"fuel_supply_tube@6219-71-5121": "трубки 6219-71-5121 насос → рейка: трасса внутрь (y 0,30, z −0,52), лист по сборке",
@@ -167,7 +184,14 @@ GAL_Y, GAL_W = 510.0, (35.0, 100.0)               # [Ф7] галереи гол�
 PAD_B = HD_Y[0] - 6.0                             # низ площадок станций 464
 AD_FL = (PAD_B - 15.0, PAD_B)                     # фланец переходника 10: 449…464, R 74
 AD_RF = 74.0
-CT_TOP = HD_Y[0] - 6.0 - AD_T                     # верх стакана патрона 439 (прокладка 439…449)
+CT_TOP = AD_FL[0] - 2.5                           # верх шва патрона 446,5: видимая щель 2,5 мм до фланца переходника, в ней — кольцо
+                                                  # патрона (фото komatsu.com 600-211-1341: кольцо внутри шва). 20.12.2026 было 10 мм
+CT_GASKET = (51.0, 57.4, 442.5, AD_FL[0])          # кольцо патрона: R 51…57,4 (по ID 101,6, внутри загиба шва), сжато до 6,5 мм
+NIP = (41.0, 47.4, 11.5)                          # резьбовой хвостовик переходника M95 × 2,5: R 41…47,4, длина 11,5 (≈ 4,5 витка) — ОЦЕНКА
+INLET_R = 32.0                                    # окна подвода: канавка головки, 6 отверстий фланца переходника, 8 окон крышки патрона
+LABEL_PHI = (-25.0, 78.0, 180.0, -118.0)             # поворот надписи каждого патрона от наружной стороны (−z), ° — патрон после затяжки
+                                                  # останавливается в случайном положении: наружу, вбок, к двигателю, вбок назад
+LABEL_Y = (230.0, 350.0)                          # полоса печати на патроне (фото komatsu.com 600-211-1341_PB-JPG-01, ОЦЕНКА по пропорциям)
 B13_R = 64.0                                      # болты 13 переходника на R 64 (головки снаружи прокладки патрона R 44…52)
 CV6_B = [(495.0, 607.0), (560.0, 607.0), (495.0, 707.0), (560.0, 707.0)]   # болты 8 крышки 6 (y, −z)
 PLATE23_X = (-52.5, 97.5)                         # кронштейны 23 на обработанной стенке между ушками болтов 7 крышки маслоохладителя
@@ -222,11 +246,11 @@ def head_f(P):
         cut += [_cyl_y(P, (xs, zc), 22.3, PAD_B - 2.0, PAD_B + 26.0),      # гнездо хвостовика переходника (кольцо 12)
                 _cyl_y(P, (xs, zc), 12.0, PAD_B, BV_Y + 6.0),               # центральный отвод — до расточки перепускного клапана
                 np.maximum(np.hypot(x - xs, y - 528.0) - 8.0, np.maximum(z - zc, zw(GAL_W[1]) - 6.0 - z)),   # поперечный канал к галерее отвода
-                _cyl_y(P, (xs + 44.0, zw(GAL_W[0])), 6.0, PAD_B - 2.0, GAL_Y),   # подвод из галереи к кольцевой канавке станции
+                _cyl_y(P, (xs + INLET_R, zw(GAL_W[0])), 6.0, PAD_B - 2.0, GAL_Y),   # подвод из галереи к кольцевой канавке станции
                 _cyl_z(P, (xs, BV_Y), 7.0, zw(HD_W) - 2.0, zw(HD_W) + 28.0),     # расточка перепускного клапана: резьба пробки 2
                 _cyl_z(P, (xs, BV_Y), 6.0, zw(HD_W) + 28.0, zw(GAL_W[0]) + 5.0),
                 _cyl_y(P, (xs, zw(GAL_W[0])), 4.0, GAL_Y, BV_Y),                # подвод к седлу клапана из галереи подвода
-                np.maximum(np.abs(np.hypot(x - xs, z - zc) - 44.0) - 6.0, np.maximum(PAD_B - 2.0 - y, y - PAD_B - 5.0)),   # кольцевая канавка подвода
+                np.maximum(np.abs(np.hypot(x - xs, z - zc) - INLET_R) - 5.0, np.maximum(PAD_B - 2.0 - y, y - PAD_B - 5.0)),   # кольцевая канавка подвода
                 _ring_groove(P, (xs, zc), 55.0, "y", PAD_B - 1.0, PAD_B + 3.2, 1.6)]                                       # канавка кольца 11
         for k in range(4):                                                # резьба M8 болтов 13
             a = math.radians(45.0 + 90.0 * k)
@@ -301,6 +325,79 @@ def block_holes():
     out += [(Vector((c[0] / 1e3, c[1] / 1e3, -0.265)), inw, r / 1e3, 0.012) for c, r in VALVE_PORTS]
     out += [(Vector((x / 1e3, P23["bolt_y"] / 1e3, P23["wall_z"] / 1e3)), inw, 0.00425, 0.025) for x in PLATE23_X]
     return out
+
+
+def label_png(path):
+    """Печать патрона 600-211-1341 по фото komatsu.com (600-211-1341_PB-JPG-01…08): белым по чёрному — метка, KOMATSU, значок
+    масленки с каплей, OIL FILTER, номер; по бокам (±75°) — значок установки патрона. Развёртка 360° × полоса LABEL_Y, 11 пкс/мм."""
+    from PIL import Image, ImageDraw, ImageFont
+    W, Hh = 4096, 1320
+    k = W / (2 * math.pi * CT_R)                                                 # пкс/мм по окружности
+    im = Image.new("RGBA", (W, Hh), (255, 255, 255, 0)); dr = ImageDraw.Draw(im)
+    fdir = "/usr/share/fonts/opentype/inter/"
+    font = lambda name, h: ImageFont.truetype(fdir + name, int(h * k / 0.72))
+    row = lambda y: (LABEL_Y[1] - y) * Hh / (LABEL_Y[1] - LABEL_Y[0])
+    cx = W / 2
+    def text(s, y, h, f, sp=0.0):
+        ft = font(f, h); w = sum(dr.textlength(ch, font=ft) for ch in s) + sp * k * (len(s) - 1)
+        x = cx - w / 2
+        for ch in s:
+            dr.text((x, row(y)), ch, font=ft, fill=(255, 255, 255, 255), anchor="lm"); x += dr.textlength(ch, font=ft) + sp * k
+    dr.rectangle((cx - 0.8 * k, row(339.5), cx + 0.8 * k, row(335.5)), fill=(255, 255, 255, 255))          # метка
+    text("KOMATSU", 318.0, 7.2, "InterDisplay-Bold.otf", 0.4)
+    c = (cx, row(293.0)); r = 4.2 * k                                                                            # значок: масленка с каплей
+    dr.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), outline=(255, 255, 255, 255), width=int(0.7 * k))
+    dr.polygon([(c[0], c[1] - 2.4 * k), (c[0] - 1.6 * k, c[1] + 0.8 * k), (c[0] + 1.6 * k, c[1] + 0.8 * k)], fill=(255, 255, 255, 255))
+    dr.ellipse((c[0] - 1.6 * k, c[1] - 0.4 * k, c[0] + 1.6 * k, c[1] + 2.4 * k), fill=(255, 255, 255, 255))
+    dr.line((c[0] - 4.5 * k, c[1] + 6.0 * k, c[0] + 4.5 * k, c[1] + 6.0 * k), fill=(255, 255, 255, 255), width=int(0.6 * k))
+    text("OIL  FILTER", 270.0, 4.4, "Inter-SemiBold.otf", 0.5)
+    text("600-211-1341", 257.5, 4.2, "Inter-Bold.otf", 0.2)
+    for sg in (-1, 1):                                                                                           # значки установки ±75°
+        ux = cx + sg * (75.0 / 360.0) * W
+        dr.rounded_rectangle((ux - 3.5 * k, row(300.0), ux + 3.5 * k, row(288.0)), radius=int(1.2 * k), outline=(255, 255, 255, 255), width=int(0.5 * k))
+        dr.arc((ux - 4.0 * k, row(308.0) - 2.0 * k, ux + 4.0 * k, row(308.0) + 2.0 * k), 200, 340, fill=(255, 255, 255, 255), width=int(0.5 * k))
+        dr.ellipse((ux - 0.8 * k, row(316.5) - 0.8 * k, ux + 0.8 * k, row(316.5) + 0.8 * k), fill=(255, 255, 255, 255))
+        ft = font("Inter-SemiBold.otf", 2.0)
+        dr.text((ux, row(283.0)), "3/4~1", font=ft, fill=(255, 255, 255, 255), anchor="mm")
+    im.save(path)
+    return path
+
+
+def _label(coll, M, xs, zc, B, rev, ob, phi0=0.0):
+    """Слой печати 0,04 мм на патроне: кольцо R CT_R … CT_R + 0,04 в полосе LABEL_Y, развёртка (u — угол от наружной стороны −z,
+    v — высота), материал — белая краска с прозрачностью по картинке label_png (картинка упаковывается в .blend)."""
+    import bpy
+    import bmesh
+    import tempfile
+    bm = bmesh.new()
+    rev(bm, (xs, LABEL_Y[0], zc), (0, 1, 0), [(CT_R + 0.01, 0.0), (CT_R + 0.05, 0.0), (CT_R + 0.05, LABEL_Y[1] - LABEL_Y[0]), (CT_R + 0.01, LABEL_Y[1] - LABEL_Y[0])], 192, True)
+    o = ob("cartridge20_label", "600-211-1341", bm, "steel", 1200.0)
+    me = o.data
+    uv = me.uv_layers.new(name="UVMap")
+    for poly in me.polygons:
+        us = []
+        for li in poly.loop_indices:
+            co = o.matrix_world @ me.vertices[me.loops[li].vertex_index].co
+            mx, my, mz = co.x * 1e3, co.z * 1e3, -co.y * 1e3                          # Blender → машинные мм
+            phi = (math.atan2(mx - xs, -(mz - zc)) - phi0 + math.pi) % (2 * math.pi) - math.pi     # от середины надписи
+            us.append((li, 0.5 - phi / (2 * math.pi), (my - LABEL_Y[0]) / (LABEL_Y[1] - LABEL_Y[0])))   # снаружи текст слева направо
+        if max(u for _, u, _ in us) - min(u for _, u, _ in us) > 0.5:
+            us = [(li, u + 1.0 if u < 0.5 else u, v) for li, u, v in us]
+        for li, u, v in us:
+            uv.data[li].uv = (u, min(max(v, 0.0), 1.0))
+    mat = bpy.data.materials.get("label_600-211-1341")
+    if mat is None:
+        img = bpy.data.images.load(label_png(os.path.join(tempfile.gettempdir(), "label_600-211-1341.png"))); img.pack()
+        mat = bpy.data.materials.new("label_600-211-1341"); mat.use_nodes = True; nt = mat.node_tree
+        bs = nt.nodes["Principled BSDF"]; tx = nt.nodes.new("ShaderNodeTexImage"); tx.image = img
+        bs.inputs["Base Color"].default_value = (0.85, 0.85, 0.85, 1.0); bs.inputs["Roughness"].default_value = 0.25
+        nt.links.new(tx.outputs["Alpha"], bs.inputs["Alpha"])
+        try:
+            mat.blend_method = "HASHED"
+        except (AttributeError, TypeError):
+            pass
+    me.materials.clear(); me.materials.append(mat)
+    return o
 
 
 def build(coll, M):
@@ -384,33 +481,49 @@ def build(coll, M):
         plug("plug16", "6215-81-9530", (HD_X[1] - 13.6, GAL_Y, zw(gw)), (1, 0, 0), 0.0127, 0.024)
     # ---------------- переходники 10, кольца 11 / 12, болты 13, патроны 20 ----------------
     for xs in ST_X:
+        circ = lambda R, n=64: [(R * math.cos(2 * math.pi * j / n), R * math.sin(2 * math.pi * j / n)) for j in range(n)]
+        ring = lambda R, r, n: [((R * math.cos(2 * math.pi * (j + 0.5) / n), R * math.sin(2 * math.pi * (j + 0.5) / n)), r) for j in range(n)]
+        pxz = lambda t, a, b: B(xs + a, t, zc + b)
+        # переходник 10: фланец с 6 окнами подвода и 4 отверстиями болтов 13, хвостовик выхода в головку (кольцо 12), ступица выхода
+        # в центральную трубу патрона, резьбовой хвостовик M95 под патрон
         bm = bmesh.new()
-        rev(bm, (xs, AD_FL[0], zc), (0, 1, 0), [(19.5, -24.0), (19.5, 0.0), (AD_RF, 0.0), (AD_RF, 15.0), (22.0, 15.0), (22.0, 26.0), (20.6, 26.0), (20.6, 29.5),
-                                               (22.0, 29.5), (22.0, 39.0), (12.0, 39.0), (12.0, -24.0)], 48, True)
+        HPI._plate(bm, pxz, AD_FL[0], AD_FL[1], circ(AD_RF), [((0.0, 0.0), 12.0)] + ring(INLET_R, 4.5, 6) +
+                   [((B13_R * math.cos(math.radians(45.0 + 90.0 * k)), B13_R * math.sin(math.radians(45.0 + 90.0 * k))), 4.5) for k in range(4)])
+        rev(bm, (xs, AD_FL[0], zc), (0, 1, 0), [(12.0, -24.0), (19.5, -24.0), (19.5, 0.2), (12.0, 0.2)], 48, True)
+        rev(bm, (xs, AD_FL[0], zc), (0, 1, 0), [(12.0, 14.8), (22.0, 14.8), (22.0, 26.0), (20.6, 26.0), (20.6, 29.5), (22.0, 29.5), (22.0, 39.0), (12.0, 39.0)], 48, True)
+        rev(bm, (xs, AD_FL[0], zc), (0, 1, 0), [(NIP[0], -NIP[2]), (NIP[1] - 0.6, -NIP[2]), (NIP[1], -NIP[2] + 0.6), (NIP[1], 0.2), (NIP[0], 0.2)], 64, True)
         ob("adapter10", "6261-51-5121", bm, "steel", RHO_CI)
         oring("oring11", "07000-72105", (xs, PAD_B + 0.7, zc), (0, 1, 0), 55.0, 1.0)
         oring("oring12", "07000-72040", (xs, AD_FL[0] + 27.75, zc), (0, 1, 0), 21.8, 1.2)
         for k in range(4):
             a = math.radians(45.0 + 90.0 * k)
             bolt("bolt13", "01435-00850", (xs + B13_R * math.cos(a), AD_FL[0], zc + B13_R * math.sin(a)), (0, -1, 0), 0.008, 0.050)
-        # патрон 600-211-1341: стакан 0,8, крышка с отверстиями и резьбовой втулкой, прокладка, штора, концевые крышки, центральная труба,
-        # антидренажный клапан
+        # патрон 600-211-1341 (фото komatsu.com): стакан 0,8 с завальцованным швом, крышка с резьбой M95 и 8 окнами подвода, кольцо в
+        # загибе шва, штора, концевые крышки, центральная труба, антидренажный клапан; печать — отдельный слой (label)
+        yb = CT_TOP - CT_H
         bm = bmesh.new()
-        rev(bm, (xs, CT_TOP - CT_H, zc), (0, 1, 0), [(0.5, 0.0), (60.0, 0.0), (CT_R, 8.0), (CT_R, CT_H - 7.0), (CT_R - 0.8, CT_H - 7.0), (CT_R - 0.8, 8.3),
-                                                     (59.7, 0.8), (0.5, 0.8)], 64, True)
-        ob("cartridge20", "600-211-1341", bm, "steel_light" if "steel_light" in M else "steel")
+        rev(bm, (xs, yb, zc), (0, 1, 0), [(0.5, 0.0), (49.0, 0.0), (56.8, 1.5), (CT_R, 8.0), (CT_R, CT_H - 9.0), (CT_SEAM_R, CT_H - 8.0), (CT_SEAM_R, CT_H - 1.3),
+                                          (58.9, CT_H), (58.0, CT_H - 0.2), (57.6, CT_H - 1.5), (57.6, CT_H - 5.0), (CT_R - 0.8, CT_H - 5.0),
+                                          (CT_R - 0.8, 8.3), (56.5, 2.3), (49.0, 0.8), (0.5, 0.8)], 96, True)
+        ob("cartridge20", "600-211-1341", bm, "steel")
         bm = bmesh.new()
-        HPI._plate(bm, lambda t, a, b: B(xs + a, t, zc + b), CT_TOP - 7.0, CT_TOP, [(CT_R * math.cos(2 * math.pi * j / 48), CT_R * math.sin(2 * math.pi * j / 48)) for j in range(48)],
-                   [((0.0, 0.0), 19.6)] + [((34.0 * math.cos(2 * math.pi * j / 8), 34.0 * math.sin(2 * math.pi * j / 8)), 5.0) for j in range(8)])
+        HPI._plate(bm, pxz, CT_TOP - 12.5, CT_TOP - 9.5, circ(47.7), [((0.0, 0.0), 19.6)] + ring(INLET_R + 1.0, 5.0, 8))
+        rev(bm, (xs, CT_TOP - 12.5, zc), (0, 1, 0), [(47.6, 0.0), (58.3, 0.0), (58.3, 8.0), (50.5, 8.0), (50.5, 12.0), (47.6, 12.0)], 96, True)
+        HPI._helix(bm, B(xs, CT_TOP - 9.0, zc), D(0, 1, 0), 0.0478, 0.0006, 0.0080, 3.2)     # нитка резьбы M95 в крышке
         ob("cartridge20_base", "600-211-1341", bm, "steel")
-        bm = bmesh.new(); rev(bm, (xs, CT_TOP, zc), (0, 1, 0), [(44.0, 0.0), (52.0, 0.0), (52.0, 10.0), (44.0, 10.0)], 64, True); ob("cartridge20_gasket", "600-211-1341", bm, "rubber", RHO_RB)
-        star = [((60.0 if j % 2 == 0 else 34.0) * math.cos(math.pi * j / 48), (60.0 if j % 2 == 0 else 34.0) * math.sin(math.pi * j / 48)) for j in range(96)]
-        bm = bmesh.new(); HPI._plate(bm, lambda t, a, b: B(xs + a, t, zc + b), CT_TOP - CT_H + 18.0, CT_TOP - 16.0, star, [((0.0, 0.0), 30.0)])
+        g = CT_GASKET
+        bm = bmesh.new(); rev(bm, (xs, g[2], zc), (0, 1, 0), [(g[0], 0.0), (g[1], 0.0), (g[1], g[3] - g[2]), (g[0], g[3] - g[2])], 96, True)
+        ob("cartridge20_gasket", "600-211-1341", bm, "rubber", RHO_RB)
+        star = [((55.0 if j % 2 == 0 else 34.0) * math.cos(math.pi * j / 48), (55.0 if j % 2 == 0 else 34.0) * math.sin(math.pi * j / 48)) for j in range(96)]
+        bm = bmesh.new(); HPI._plate(bm, pxz, yb + 18.0, CT_TOP - 23.5, star, [((0.0, 0.0), 30.0)])
         ob("cartridge20_media", "600-211-1341", bm, "paper" if "paper" in M else "rubber", RHO_PP)
-        for y0 in (CT_TOP - CT_H + 13.0, CT_TOP - 16.0):
-            bm = bmesh.new(); rev(bm, (xs, y0, zc), (0, 1, 0), [(28.0, 0.0), (62.0, 0.0), (62.0, 5.0), (28.0, 5.0)], 64, True); ob("cartridge20_endcap", "600-211-1341", bm, "steel")
-        bm = bmesh.new(); rev(bm, (xs, CT_TOP - CT_H + 18.0, zc), (0, 1, 0), [(28.0, 0.0), (29.5, 0.0), (29.5, CT_H - 34.0), (28.0, CT_H - 34.0)], 32, True); ob("cartridge20_tube", "600-211-1341", bm, "steel")
-        bm = bmesh.new(); rev(bm, (xs, CT_TOP - 10.0, zc), (0, 1, 0), [(38.0, 0.0), (56.0, 0.0), (56.0, 1.5), (38.0, 1.5)], 48, True); ob("cartridge20_valve", "600-211-1341", bm, "rubber", RHO_RB)
+        for y0, ri in ((yb + 13.0, 28.0), (CT_TOP - 23.5, 19.7)):
+            bm = bmesh.new(); rev(bm, (xs, y0, zc), (0, 1, 0), [(ri, 0.0), (56.0, 0.0), (56.0, 5.0), (ri, 5.0)], 64, True); ob("cartridge20_endcap", "600-211-1341", bm, "steel")
+        bm = bmesh.new(); rev(bm, (xs, yb + 18.0, zc), (0, 1, 0), [(28.0, 0.0), (29.5, 0.0), (29.5, CT_TOP - 23.5 - yb - 18.0), (28.0, CT_TOP - 23.5 - yb - 18.0)], 32, True)
+        ob("cartridge20_tube", "600-211-1341", bm, "steel")
+        bm = bmesh.new(); rev(bm, (xs, CT_TOP - 14.0, zc), (0, 1, 0), [(26.0, 0.0), (46.0, 0.0), (46.0, 1.5), (26.0, 1.5)], 64, True)
+        ob("cartridge20_valve", "600-211-1341", bm, "rubber", RHO_RB)
+        _label(coll, M, xs, zc, B, rev, ob, math.radians(LABEL_PHI[ST_X.index(xs)]))
     for bx, by in B21:                                                         # болты 21 / 22 головки в плиту
         bolt("bolt21", "01435-01080", (bx, by, zw(71.0)), (0, 0, -1), 0.010, 0.080)
     for bx, by in B22:
@@ -467,7 +580,7 @@ def build(coll, M):
         px, pw = TB_PORT[k]
         pts = [V3(px, HD_Y[0] + 24.0, zw(pw))] + [V3(*p) for p in path]
         bm = bmesh.new(); HTO._pipe(bm, HTO._round(pts, 0.030, 8), TB_R / 1e3, (TB_R - 2.5) / 1e3, 24)
-        xc, yp = C8_IN[k], 25.0 + 30.0 * k
+        j = C8_OF[k]; xc, yp = C8_IN[j], 25.0 + 30.0 * j
         HPI._plate(bm, lambda t, a, b: B(a, b, t), C8[2][1] - 1.0, C8[2][1] - 13.0, rect(xc - 34.0, xc + 34.0, yp - 14.0, yp + 14.0),
                    [((xc, yp), 13.5)] + [((xc + 22.0 * s, yp), 5.6) for s in (-1, 1)])
         rev(bm, (px, HD_Y[0] - 2.0, zw(pw)), (0, 1, 0), [(15.8, 0.0), (20.5, 0.0), (20.5, 2.0), (15.8, 2.0)], 32, True)   # бурт под пластиной 20

@@ -258,6 +258,7 @@ def draw_spec(side=-1):
                                                                                  "1" if side < 0 else "2", "ПРАВЫЙ" if side < 0 else "ЛЕВЫЙ"),
             "zone": zone, "env": env, "x_sec": -300.0 if side < 0 else -410.0, "front_right": True,
             "self": ("fuel_supply_tube",),
+            "self_lines": [("трубка %d" % (k + 1), [tuple(mm(p)) for p in HTO._round(supply_path(key, k)[0], 0.022, 6)], SUP_R * 1000.0) for k in range(2)],
             "contacts": {"fuel_pump_delivery": "гайка на штуцере насоса", "fuel_pump_oring_delivery": "гайка на штуцере насоса",
                          "fuel_rail": "гайка на штуцере рейки"},
             "extra": [("hd785_oilfilter", "build")] if side < 0 else []}

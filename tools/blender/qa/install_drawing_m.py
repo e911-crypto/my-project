@@ -94,6 +94,25 @@ for name, P, tri, coll in NB:
         continue
     exp = next((v for k, v in SPEC.get("contacts", {}).items() if tag.startswith(k)), None)
     rows.append((float(d[i]), tag, pn, Q[i], coll, exp))
+# свои трубки узла между собой (20.12.2026: трубы 15 и 16 фильтра масла пересекались — лист считал только соседей):
+# SPEC["self_lines"] = [(имя, [(x, y, z) мм, …] — ось после скругления, радиус мм)]
+SELF = []
+sl = SPEC.get("self_lines", [])
+for i in range(len(sl)):
+    for j in range(i + 1, len(sl)):
+        (na, A, ra), (nb, Bp, rb) = sl[i], sl[j]
+        A, Bp = np.asarray(A, float), np.asarray(Bp, float)
+        t = np.linspace(0.0, 1.0, 21)[:, None]
+        SA = np.concatenate([a + (b - a) * t for a, b in zip(A[:-1], A[1:])])
+        SB = np.concatenate([a + (b - a) * t for a, b in zip(Bp[:-1], Bp[1:])])
+        best, at = 1e9, None
+        for k0 in range(0, len(SA), 2000):
+            D = np.linalg.norm(SA[k0:k0 + 2000, None, :] - SB[None, :, :], axis=2)
+            ii, jj = np.unravel_index(np.argmin(D), D.shape)
+            if D[ii, jj] < best:
+                best, at = float(D[ii, jj]), SA[k0 + ii]
+        SELF.append((best - ra - rb, na + " × " + nb, at))
+print("свои трубки:", [(round(g, 1), n) for g, n, _ in SELF], flush=True)
 rows.sort(key=lambda r: r[0])
 print("ближайшие:", [(round(r[0], 1), r[1], r[4]) for r in rows[:30]], flush=True)
 
@@ -174,7 +193,9 @@ GYY, GZZ = np.meshgrid(gy, gz, indexing="ij"); sil(ax, FLD[ix], GZZ, GYY)
 ax.set_xlim(ZONE[2]); ax.set_ylim(ZONE[1]); ax.set_aspect("equal"); ax.grid(True, lw=0.3, alpha=0.4)
 
 lines = ["ЗАЗОРЫ ДО СОСЕДЕЙ (поле узла, мм)", "отрицательное — пересечение; < 3 — тесно", ""] + \
-        [("переносится вместе с узлом (не считается): " + k + f" — {n} дет.", "#b06000") for k, n in MOVED.items()] + [""]
+        [("переносится вместе с узлом (не считается): " + k + f" — {n} дет.", "#b06000") for k, n in MOVED.items()] + \
+        [(f"{g:7.1f}  СВОИ: {n}  x{q[0]:5.0f} y{q[1]:4.0f} z{q[2]:5.0f}", "#c00000" if g < 0 else ("#d97706" if g < 3 else "#1e7b34"))
+         for g, n, q in SELF] + [""]
 cnt = 0
 for d, tag, pn, q, coll, exp in rows:
     if d > 60 or cnt >= 50:

@@ -73,6 +73,11 @@ for o in bpy.data.objects:
     # насос автосмазки (фото 4_right: бак и крышка бака белые; на машине заказчика насос другой марки — цвет по фото): бак
     # 561-95-8A520 и крышка 561-95-8A510 — белые, голова насоса, кронштейны — чёрные
     if cn=="greasepump" and ("@561-95-8A520@" in o.name or "@561-95-8A510@" in o.name): m=mat((0.78,0.78,0.76),0.5)
+    # патроны фильтра масла 600-211-1341 (фото komatsu.com 600-211-1341_PB-JPG-01…08): корпус — глянцевая чёрная эмаль, крышка —
+    # металл, печать (…_label) — свой материал с картинкой надписи
+    if t=="of_cartridge20": m=mat((0.008,0.008,0.009),0.12)
+    if t=="of_cartridge20_base": m=mat(STL,0.3,0.9)
+    if t.endswith("_label") and o.data.materials and o.data.materials[0]: m=o.data.materials[0]
     o.data.materials.clear(); o.data.materials.append(m); cnt[cn]=cnt.get(cn,0)+1
     P+= Pq
 print("COUNT",cnt, sum(cnt.values()))
