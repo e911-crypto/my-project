@@ -25,7 +25,7 @@ except Exception:
 # замеры с фото заказчика IMG_1584 / 1585 / 1591 / 1612 (sRGB → линейные): диск (0,78 0,59 0,16), рама и низ (0,10 0,10 0,09), шина (0,17 0,18 0,21)
 YEL=(0.57,0.31,0.022); FRM=(0.016,0.016,0.015); EGR=(0.05,0.053,0.05); TGR=(0.06,0.062,0.06); BLK=(0.02,0.02,0.021); ZN=(0.55,0.55,0.52); STL=(0.42,0.43,0.44)
 CHR=(0.80,0.81,0.82); BRZ=(0.60,0.42,0.18); DGR=(0.10,0.10,0.11); ALU=(0.62,0.63,0.63); RUST=(0.30,0.20,0.14)
-PAINT={"chassis":FRM,"blk":EGR,"power_tx":TGR,"power_shafts":FRM,"wheels":YEL,"front_brakes_R":FRM,"front_brakes_L":FRM,"body":YEL}   # кузов жёлтый — фото заказчика 1_front…4_right
+PAINT={"chassis":FRM,"blk":EGR,"power_tx":TGR,"power_shafts":FRM,"wheels":YEL,"front_brakes_R":FRM,"front_brakes_L":FRM,"body":YEL,"front_support":YEL}   # кузов жёлтый — фото заказчика 1_front…4_right
 MC={}
 def mat(c, rough=0.55, metal=0.0):
     k=(c,rough,metal)
@@ -60,6 +60,16 @@ for o in bpy.data.objects:
     if cn=="chassis" and t in ("cylinder_no2","piston_rod"): m=mat(CHR,0.2,0.9)
     # баки (IMG_1584 правый борт, IMG_1621 левый борт): корпуса, кронштейны, лестница — чёрная эмаль, как рама
     if cn=="chassis" and re.match(r"(fueltank|hydtank)", t) and re.search(r"black", om): m=mat(FRM)
+    # передние опоры J3220 (фото 1_front): короба опор, крышки, короб противотуманки — жёлтые; корпуса фар, кронштейн фар, вязкие
+    # опоры и кронштейны кабины — чёрные; стёкла фар — светлое стекло; линзы указателя поворота — оранжевые; втулки — сталь
+    if cn=="front_support":
+        if re.match(r"(lamp_assembly|lamp|viscous_mount)$", t) or (t=="bracket" and "561-85-81310" not in o.name): m=mat(FRM)
+        if t=="lamp_lens": m=mat((0.80,0.82,0.83),0.05)
+        if t=="lens": m=mat((0.85,0.30,0.02),0.3)
+        if t=="spacer": m=mat(STL,0.35,0.8)
+    # палуба R.H. (фото 4_right, GEN00119 стр. 85): платформы жёлтые, поручни, бортики, воздухоочистители, задние опоры — чёрные,
+    # брызговик — резина; крышки под платформой — жёлтые (ОЦЕНКА)
+    if cn=="deck" and (t=="platform" or (t=="cover" and "561-54-" in o.name)): m=mat(YEL)   # крышки очистителей 600-184-1611 — чёрные
     o.data.materials.clear(); o.data.materials.append(m); cnt[cn]=cnt.get(cn,0)+1
     P+= Pq
 print("COUNT",cnt, sum(cnt.values()))

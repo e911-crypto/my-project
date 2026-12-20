@@ -10,6 +10,11 @@ for cn in ('front_brakes_L','front_brakes_R','blk','power_tx','power_shafts'):
     if cn in bpy.data.collections:
         objs+=[o for o in bpy.data.collections[cn].objects if o.type=='MESH']
 objs+= [o for o in bpy.data.collections['wheels'].objects if o.type=='MESH' and o.name.startswith(('wheel_rim','wheel_nut','wheel_stud','wheel_valve'))]
+import os
+if os.environ.get("COLLS"):     # новый узел в собранной сцене: только рама + перечисленные коллекции (COLLS=deck,front_support)
+    objs=[o for o in bpy.data.collections['chassis'].objects if o.name.startswith('frame_weldment')]
+    for cn in os.environ["COLLS"].split(','):
+        objs+=[o for o in bpy.data.collections[cn].objects if o.type=='MESH']
 N=len(objs); print("N",N,flush=True)
 B=np.zeros((N,6))
 for i,o in enumerate(objs):
