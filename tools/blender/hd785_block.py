@@ -146,10 +146,14 @@ def _boolean(o, bm, op="DIFFERENCE"):
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     me = bpy.data.meshes.new("cutter"); bm.to_mesh(me); bm.free()
     t = bpy.data.objects.new("cutter", me); bpy.context.scene.collection.objects.link(t)
+    v0 = _vol(o)
     m = o.modifiers.new("b", "BOOLEAN"); m.operation = op; m.solver = "EXACT"; m.object = t
     new = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     o.modifiers.remove(m); old = o.data; o.data = new; bpy.data.meshes.remove(old)
     bpy.data.objects.remove(t, do_unlink=True); bpy.data.meshes.remove(me)
+    v1 = _vol(o)                                      # защита: 20.12.2026 сборка молча сохранила пустой блок (213,7 → 0 дм³)
+    if o.name.startswith("cylinder_block") and v0 > 1e-6 and v1 < 0.5 * v0:   # только отливка блока: другие модули законно режут много
+        raise RuntimeError(f"блок: булева операция {op} уменьшила объём {v0 * 1e3:.2f} → {v1 * 1e3:.2f} дм³ (вырожденные резцы)")
 
 
 def _vol(o):
@@ -259,9 +263,19 @@ def _small():
         out.append(("plug_expansion", "6210-81-9210", cam_center(s, X_HALF), X, "camcup", CAM_R - 0.0003))
     for sx in (-1, 1):                                # поз. 14: торцы рубашки охлаждения (по 5)
         for s in (1, -1):
-            out.append(("plug_expansion", "6210-81-9210", bank_pt(s, 0.40, -0.03, sx * X_HALF), X * sx, "cup", 0.0197))
-            out.append(("plug_expansion", "6210-81-9210", bank_pt(s, 0.40, 0.06, sx * X_HALF), X * sx, "cup", 0.0197))
-        out.append(("plug_expansion", "6210-81-9210", Vector((sx * X_HALF, 0.36, 0.0)), X * sx, "cup", 0.0197))
+            if sx < 0:
+                out.append(("plug_expansion", "6210-81-9210", bank_pt(s, 0.40, -0.03, sx * X_HALF), X * sx, "cup", 0.0197))
+                out.append(("plug_expansion", "6210-81-9210", bank_pt(s, 0.40, 0.06, sx * X_HALF), X * sx, "cup", 0.0197))
+            else:   # сзади верх торца занят корпусом термостатов (рис. 101: y 0,36…0,548, |z| ≤ 0,205) и стыком картера маховика
+                    # (верх 0,360): гнёзда на y 0,375 налезали на окна воды Ø27 и болты 10 (20.12.2026). Свободного места над картером
+                    # маховика до деки (L 0,455) не хватает 4 мм — заглушки в полости картера маховика, между резьбовыми отверстиями
+                    # его болтов (R 0,24…0,28) и вне зоны коленвала: R 0,21…0,22, запас до соседних отверстий ≥ 28 мм. ОЦЕНКА места.
+                out.append(("plug_expansion", "6210-81-9210", Vector((X_HALF, 0.20, s * 0.10)), X, "cup", 0.0197))
+                out.append(("plug_expansion", "6210-81-9210", Vector((X_HALF, 0.10, s * 0.18)), X, "cup", 0.0197))
+        # средняя заглушка: спереди y 0,36; сзади на y 0,36 её гнездо налезало на отверстие болта 10 корпуса термостатов (рис. 101,
+        # y 0,376) и на стык картера маховика (верх 0,360) — булева операция блока давала пустую отливку (20.12.2026). Сзади — y 0,25,
+        # в полости картера маховика (R 0,25 + 0,02 < 0,312), на 0,05 ниже пробки 6215-81-9510 (y 0,30). Место — ОЦЕНКА.
+        out.append(("plug_expansion", "6210-81-9210", Vector((sx * X_HALF, 0.36 if sx < 0 else 0.25, 0.0)), X * sx, "cup", 0.0197))
     for s in (1, -1):                                 # поз. 10: пробки на переднем торце; поз. 12, 13: штифты торцов
         out.append(("plug", "07046-44016", Vector((-X_HALF, 0.215, s * 0.20)), -X, "flush", 0.010))
         out.append(("pin_dowel", "04020-01434", Vector((X_HALF, -0.06, s * 0.24)), X, "pin", 0.007))

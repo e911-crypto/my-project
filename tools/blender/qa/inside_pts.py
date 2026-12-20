@@ -15,8 +15,12 @@ def box(o):
     return Vector([min(p[i] for p in P) for i in range(3)]), Vector([max(p[i] for p in P) for i in range(3)])
 BB = {o.name: box(o) for o in objs}; T = {}
 def tree(o):
+    """Дерево в МИРОВЫХ осях (20.12.2026: BVHTree.FromObject строит дерево в осях детали — у деталей двигателя со своей матрицей
+    точки в мировых осях давали ложное «не пересекается»)."""
     if o.name not in T:
-        T[o.name] = BVHTree.FromObject(o, dg)
+        me = o.evaluated_get(dg).to_mesh(); mw = o.matrix_world
+        T[o.name] = BVHTree.FromPolygons([mw @ v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+        o.evaluated_get(dg).to_mesh_clear()
     return T[o.name]
 # 5 направлений общего положения: лучи вдоль осей скользят по граням сеток из поля расстояний и дают ложные «внутри» (19.12.2026:
 # фланец термостата «в корпусе на 5,2 мм» при значении поля +3 мм). Точка внутри — если так показали не меньше 4 лучей из 5.
