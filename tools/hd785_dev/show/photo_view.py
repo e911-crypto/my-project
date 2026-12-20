@@ -102,6 +102,11 @@ for o in bpy.data.objects:
     if t in ("fan_spider","fan_rivet"): m=mat(BLK,0.4,0.5)
     if t in ("fan_insert","fan_strap"): m=mat(STL,0.35,0.9)
     if t.startswith(("fan_bearing3","fan_tp_bearing4","fan_tp_needle16","fan_tp_race17")): m=mat(STL,0.25,0.9)
+    # фильтры ВД H3410-036007 (рис. 396; фото узла на машине нет — ОЦЕНКА): кронштейны и плита — чёрная эмаль рамы, корпуса фильтров
+    # и блоки — тёмно-серая грунтовка литья, колена рукавов, муфты, проставки, полуфланцы, реле — оцинкованная сталь
+    if cn=="hyd_sh_filter":
+        if re.search(r"_(fit[ab]|ferrule\d)$", t) or re.search(r"(spacer37_\d|flange\d|switch25)$", t): m=mat(ZN,0.45,0.6)
+        if re.search(r"(filter5_\d_(head|bowl)|block(19|22))$", t): m=mat(DGR,0.5)
     if t.endswith("_label") and o.data.materials and o.data.materials[0]: m=o.data.materials[0]
     o.data.materials.clear(); o.data.materials.append(m); cnt[cn]=cnt.get(cn,0)+1
     P+= Pq

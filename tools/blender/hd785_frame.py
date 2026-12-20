@@ -388,13 +388,24 @@ def _oring(bm, base, a, ID, cs=0.0035):
     _rev(bm, base, a, prof, 24)
 
 
+def _tri_volume(V, faces):
+    """Объём замкнутой сетки: тетраэдры от центра вершин, float64. Было (до 20.12.2026): от начала координат в float32 —
+    у мелких деталей в 1…2 м от начала координат ошибка округления сравнима с объёмом (гайка M10: 0…15 г вместо 11 г)."""
+    import numpy as np
+    V = np.asarray(V, dtype=np.float64)
+    if not len(V):
+        return 0.0
+    V = V - V.mean(0)
+    T = [(f[0], f[k], f[k + 1]) for f in faces for k in range(1, len(f) - 1)]
+    if not T:
+        return 0.0
+    T = np.asarray(T)
+    return abs(float(np.einsum("ij,ij->i", V[T[:, 0]], np.cross(V[T[:, 1]], V[T[:, 2]])).sum()) / 6.0)
+
+
 def _volume(bm):
-    v = 0.0
-    for f in bm.faces:
-        pts = [x.co for x in f.verts]
-        for kk in range(1, len(pts) - 1):
-            v += pts[0].dot(pts[kk].cross(pts[kk + 1])) / 6.0
-    return abs(v)
+    bm.verts.index_update()
+    return _tri_volume([v.co[:] for v in bm.verts], [[x.index for x in f.verts] for f in bm.faces])
 
 
 def _obj(coll, M, name, bm, mat, rho, smooth):
@@ -1079,12 +1090,7 @@ def build_frame(coll, M):
 def _volume_of(o):
     """Объём объекта (м³) по сетке — для сверки массы сварной рамы."""
     me = o.data
-    v = 0.0
-    for poly in me.polygons:
-        pts = [me.vertices[i].co for i in poly.vertices]
-        for kk in range(1, len(pts) - 1):
-            v += pts[0].dot(pts[kk].cross(pts[kk + 1])) / 6.0
-    return abs(v)
+    return _tri_volume([v.co[:] for v in me.vertices], [list(p.vertices) for p in me.polygons])
 
 
 if __name__ == "__main__":
