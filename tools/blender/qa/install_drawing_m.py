@@ -25,6 +25,8 @@ from matplotlib.collections import PolyCollection, LineCollection  # noqa: E402
 
 MOD = importlib.import_module(os.environ["MOD"])
 SPEC = MOD.draw_spec(int(os.environ.get("SIDE", "-1")))
+if os.environ.get("NOMOVE"):                          # лист по готовой сборке: перенесённые детали уже на новых местах — считать
+    SPEC["moving"] = {}
 ZONE = np.array(SPEC["zone"], float)
 OUT = os.environ["OUT"]
 src = os.environ.get("SCENE") or os.environ["BLEND"]

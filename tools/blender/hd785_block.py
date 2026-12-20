@@ -364,6 +364,8 @@ def _casting(coll, M):
     holes += HOC.block_holes()                                # резьба болтов 7, 8, 9 крышек маслоохладителей, окна воды, сверления масла (рис. 70)
     import hd785_oilfilter as HOF
     holes += HOF.block_holes()                                # резьба болтов 7 соединителя 1, 35 клапана, 24 пластин 23; каналы (рис. 67, 68)
+    import hd785_fuelblock as HFB
+    holes += HFB.block_holes()                                # резьба болтов топливных блоков A4110-007001 / 007002 (рис. 90, 93)
     holes += HOP.lug_tap_holes() + HOP.valve_tap_holes()      # и M10 под болты 21, 22 клапана 6219-51-2700 в низу блока
     holes += [(Vector((MAIN_X[3], 0.0, sz * 0.118)), Vector((0, 1, 0)), 0.004, 0.0105) for sz in (1, -1)]
     for sgn in (1, -1):
