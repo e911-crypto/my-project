@@ -546,6 +546,53 @@ def brackets(coll, M):
     return out
 
 
+G704 = "T3410-002001"
+Y_FL = 3.386                                   # низ фланца приёмника: касание воронки раструба на r 0,185 (профиль раструба)
+B_SPR = 0.188                                  # расстояние фланец — воротник трубы (разрез A-A, размер B 188)
+Y_BOX = 4.38                                   # низ короба под козырьком кузова (низ козырька над раструбом y 4,63…4,67 — луч по сцене)
+
+
+def receiver(coll, M):
+    """Приёмник на кузове T3410-002001 (вариант без глушителя): фланец 561-02-61150 с 4 шпильками ложится в воронку раструба,
+    уплотнение 582-02-11210 в расточке фланца, труба 561-02-81170 Ø221 с воротником, пружины 581-02-31360 ×4 между фланцем и
+    воротником (B 188), гайки 01580-11411 ×8; сверху — короб 561-74-80100 под козырьком кузова (форма и длина короба — ОЦЕНКА:
+    на [Г0730] короб идёт вдоль передней стенки ≈ 1,84 м, на [Ф1584] — прямоугольный короб и колено вниз)."""
+    out = []
+    xb = X_C1 - L45 / math.sqrt(2.0); c = Vector((xb, Y_FL, Z_RISE))
+    hs = [Vector((xb + 0.155 * math.cos(math.radians(45 + 90 * k)), 0.0, Z_RISE + 0.155 * math.sin(math.radians(45 + 90 * k)))) for k in range(4)]
+    bm = bmesh.new()
+    _prism_xz(bm, [(xb + 0.185 * math.cos(2 * math.pi * k / 48), Z_RISE + 0.185 * math.sin(2 * math.pi * k / 48)) for k in range(48)],
+              Y_FL, Y_FL + 0.016, [_circ(xb, Z_RISE, 0.1151, 48)[::-1]])
+    for h in hs:
+        rod(bm, Vector((h.x, Y_FL + 0.008, h.z)), Vector((h.x, Y_FL + B_SPR + 0.052, h.z)), 0.007)     # шпильки М14
+    out.append(F._obj(coll, M, "flange@561-02-61150@%s" % G704, bm, "steel", STEEL, True))
+    bm = bmesh.new(); ring(bm, c + EY * 0.001, EY, 0.1108, 0.1149, 0.014, 48)
+    out.append(F._obj(coll, M, "ring@582-02-11210@%s" % G704, bm, "black", 2000.0, True))
+    bm = bmesh.new()
+    tube(bm, [Vector((xb, 3.30, Z_RISE)), Vector((xb, Y_BOX + 0.01, Z_RISE))], 0.1105, 0.106, 48)
+    _prism_xz(bm, [(xb + 0.185 * math.cos(2 * math.pi * k / 48), Z_RISE + 0.185 * math.sin(2 * math.pi * k / 48)) for k in range(48)],
+              Y_FL + 0.016 + B_SPR, Y_FL + 0.028 + B_SPR, [_circ(xb, Z_RISE, 0.1106, 48)[::-1]] + [_circ(h.x, h.z, 0.0085, 12)[::-1] for h in hs])
+    out.append(F._obj(coll, M, "tube@561-02-81170@%s" % G704, bm, "steel", STEEL, True))
+    for h in hs:
+        bm = bmesh.new()
+        n = 9; P = [Vector((h.x + 0.017 * math.cos(2 * math.pi * t / 24), Y_FL + 0.019 + (B_SPR - 0.006) * t / (24 * n),
+                            h.z + 0.017 * math.sin(2 * math.pi * t / 24))) for t in range(24 * n + 1)]
+        sweep_solid(bm, P, circle(0.003, 10))
+        out.append(F._obj(coll, M, "spring@581-02-31360@%s" % G704, bm, "steel", STEEL, True))
+        for k in range(2):
+            bmn = bmesh.new(); FST.nut(bmn, Vector((h.x, Y_FL + 0.028 + B_SPR + 0.0005 + 0.0115 * k, h.z)), EY, 0.014, 0.011, conv=_bl)
+            out.append(F._obj(coll, M, "nut@01580-11411@%s" % G704, bmn, "zinc", STEEL, True))
+    bm = bmesh.new()                                                            # короб под козырьком (ОЦЕНКА), отверстие под трубу
+    _prism_xz(bm, [(xb - 0.20, Z_RISE - 0.095), (xb + 0.20, Z_RISE - 0.095), (xb + 0.20, Z_RISE + 0.10), (xb - 0.20, Z_RISE + 0.10)],
+              Y_BOX, Y_BOX + 0.009, [_circ(xb, Z_RISE, 0.1125, 48)[::-1]])
+    for e in (-1, 1):
+        box(bm, xb + e * 0.20 - (0.009 if e > 0 else 0.0), xb + e * 0.20 + (0.0 if e > 0 else 0.009), Y_BOX + 0.009, Y_BOX + 0.24, Z_RISE - 0.095, Z_RISE + 0.10)
+    box(bm, xb - 0.191, xb + 0.191, Y_BOX + 0.009, Y_BOX + 0.24, Z_RISE - 0.095, Z_RISE - 0.086)
+    box(bm, xb - 0.191, xb + 0.191, Y_BOX + 0.009, Y_BOX + 0.24, Z_RISE + 0.091, Z_RISE + 0.10)
+    out.append(F._obj(coll, M, "box@561-74-80100@%s" % G704, bm, "steel", STEEL, True))
+    return out
+
+
 def build_exhaust(coll, M):
     out = []
     out += connectors(coll, M)

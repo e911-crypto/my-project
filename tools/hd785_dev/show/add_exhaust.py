@@ -121,11 +121,25 @@ objs = EXP.build_exhaust(K, std_mats())
 for o in objs:
     o["coll"] = "exhaust"; o["hide"] = False
 print("ADD exhaust", len(objs))
+# приёмник на кузове (T3410-002001) — в коллекции body_exhaust внутри body: поднимается вместе с кузовом (raise_body.py)
+BK = bpy.data.collections["body"]
+oldr = bpy.data.collections.get("body_exhaust")
+if oldr:
+    for o in list(oldr.objects):
+        me = o.data; bpy.data.objects.remove(o, do_unlink=True)
+        if me and me.users == 0:
+            bpy.data.meshes.remove(me)
+    bpy.data.collections.remove(oldr)
+KR = bpy.data.collections.new("body_exhaust"); BK.children.link(KR)
+robjs = EXP.receiver(KR, std_mats())
+for o in robjs:
+    o["coll"] = "body_exhaust"; o["hide"] = False
+print("ADD body_exhaust", len(robjs))
 bpy.ops.wm.save_as_mainfile(filepath=src); print("SAVED", src)
 outdir = os.path.join(here, "..", "..", "..", "assets_src", "hd785_scene")
 L = sorted([o for o in C.objects if o.type == 'MESH' and not o.name.startswith(("fueltank", "hydtank"))], key=lambda o: o.name)
 h = len(L) // 2
 for k, part in ((18, L[:h]), (19, L[h:])):
     p = os.path.join(outdir, "part_%d_chassis.blend" % k); bpy.data.libraries.write(p, set(part), compress=True); print("PART", k, len(part))
-p = os.path.join(outdir, "part_38_exhaust.blend"); bpy.data.libraries.write(p, set(objs), compress=True); print("PART 38", len(objs))
+p = os.path.join(outdir, "part_38_exhaust.blend"); bpy.data.libraries.write(p, set(objs) | set(robjs), compress=True); print("PART 38", len(objs) + len(robjs))
 print("DONE")

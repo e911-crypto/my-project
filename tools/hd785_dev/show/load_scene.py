@@ -13,10 +13,14 @@ from mathutils import Matrix
 eng, out = sys.argv[-2:]
 parts = sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "assets_src", "hd785_scene", "part_*.blend")))
 bpy.ops.wm.read_factory_settings(use_empty=True)
+SUBCOLL = {"body_exhaust": "body"}   # приёмник выпуска на кузове — внутри body: поднимается вместе с кузовом (raise_body.py)
+
+
 def coll(name):
     c = bpy.data.collections.get(name)
     if c is None:
-        c = bpy.data.collections.new(name); bpy.context.scene.collection.children.link(c)
+        c = bpy.data.collections.new(name)
+        (coll(SUBCOLL[name]).children if name in SUBCOLL else bpy.context.scene.collection.children).link(c)
     return c
 n = 0
 for p in parts:

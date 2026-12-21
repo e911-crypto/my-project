@@ -13,7 +13,7 @@ ZN = (0.55, 0.55, 0.52); STL = (0.42, 0.43, 0.44)
 CHR = (0.80, 0.81, 0.82); BRZ = (0.60, 0.42, 0.18); DGR = (0.10, 0.10, 0.11); ALU = (0.62, 0.63, 0.63); RUST = (0.30, 0.20, 0.14)
 PAINT = {"chassis": FRM, "blk": EGR, "power_tx": TGR, "power_shafts": FRM, "wheels": YEL, "front_brakes_R": FRM, "front_brakes_L": FRM,
          "body": YEL, "front_support": YEL,
-         "pto_pump_sh": TGR, "pto_pump_bc": TGR, "pto_pump_tc": TGR, "hyd_suction": FRM, "hyd_demand": FRM, "exhaust": STL}
+         "pto_pump_sh": TGR, "pto_pump_bc": TGR, "pto_pump_tc": TGR, "hyd_suction": FRM, "hyd_demand": FRM, "exhaust": STL, "body_exhaust": ALU}   # приёмник выпуска на кузове — термостойкая серебристая краска (GEN00119 процесс 0950)
 # кузов жёлтый — фото заказчика 1_front…4_right; насосы на ГТР окрашены вместе с агрегатом (ОЦЕНКА: фото насосов на машине заказчика нет)
 
 
