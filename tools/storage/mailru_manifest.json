@@ -21,8 +21,8 @@
  },
  "CLAUDE.md": {
   "remote": "/my-project/CLAUDE.md",
-  "sha256": "e0975155d88ba49676755b5d053f88ad1c05d552f900b769e244c31b3543c1e4",
-  "size": 221478
+  "sha256": "67b0c5cea6d97d6f7693c656df4de625971cb8421cf20e0d0fcead045ee37f40",
+  "size": 223589
  },
  "README.md": {
   "remote": "/my-project/README.md",
@@ -309,8 +309,8 @@
  },
  "assets_src/hd785_scene/part_19_chassis.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_19_chassis.blend",
-  "sha256": "9b6616eaa14a70b9b42ec045cef30262e8ed531c0a343619faa4c063462afb89",
-  "size": 15255758
+  "sha256": "99eb0f5214de1897784cdeeab389feb5e8a5a8c29432a8909f8a69ca561eae9e",
+  "size": 15256770
  },
  "assets_src/hd785_scene/part_20_front_brakes_L.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_20_front_brakes_L.blend",
@@ -409,8 +409,8 @@
  },
  "assets_src/hd785_scene/part_38_exhaust.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_38_exhaust.blend",
-  "sha256": "a9856d1c54322b3c3ac8ff99f9324ed74f54978887b8eb75fa63b8dbc827fdae",
-  "size": 2765645
+  "sha256": "7698683e303b5b80aaec599d40904979f6ba9e894af4d469a9283f81f4168b54",
+  "size": 2712327
  },
  "data/catalog_hd785.json": {
   "remote": "/my-project/data/catalog_hd785.json",
@@ -494,8 +494,8 @@
  },
  "docs/measure/exhaust_J3510.md": {
   "remote": "/my-project/docs/measure/exhaust_J3510.md",
-  "sha256": "72d5548b869ebc93d517a75b3420a914aeec16f8d65527bb0766f6daa3078571",
-  "size": 37269
+  "sha256": "b08843d7adddf77f1b3f211d4b2d04f1e5e3a3446609d356018e6604c7f2788c",
+  "size": 40182
  },
  "docs/measure/exhaust_end_6215-11-5111.md": {
   "remote": "/my-project/docs/measure/exhaust_end_6215-11-5111.md",
@@ -8239,8 +8239,8 @@
  },
  "tools/blender/hd785_body_build.py": {
   "remote": "/my-project/tools/blender/hd785_body_build.py",
-  "sha256": "0220988bb5f531d09b215d0d5203a286a0c48abc5fdbd41278b426723ff05f6a",
-  "size": 174000
+  "sha256": "b6d479298a085be946e446f66bfb481e586b34920b53ca63306af46a44f49a5e",
+  "size": 173778
  },
  "tools/blender/hd785_body_morph.json": {
   "remote": "/my-project/tools/blender/hd785_body_morph.json",
@@ -9569,8 +9569,8 @@
  },
  "tools/hd785_dev/show/add_exhaust.py": {
   "remote": "/my-project/tools/hd785_dev/show/add_exhaust.py",
-  "sha256": "c613d85ccced459a2a1bfaadf2e1e0e6326fa0273c9c7cdffeab00dfa2fe0bc8",
-  "size": 9294
+  "sha256": "cb68bedbec072c6725feb3986db93aee9d8d44904dcda59f15c389290032795c",
+  "size": 11192
  },
  "tools/hd785_dev/show/add_front_support.py": {
   "remote": "/my-project/tools/hd785_dev/show/add_front_support.py",
@@ -9684,8 +9684,8 @@
  },
  "tools/hd785_dev/show/paint_lib.py": {
   "remote": "/my-project/tools/hd785_dev/show/paint_lib.py",
-  "sha256": "bde1e71cda06a99e568aaa37716db98d2695ad62c8353ebaaeb4dce8570c35fe",
-  "size": 12127
+  "sha256": "87c2a6bc41c3f873bdd98f4d0843f915c6252f3302bb01ffbabe3be007b3fd2f",
+  "size": 12337
  },
  "tools/hd785_dev/show/patch_brace.py": {
   "remote": "/my-project/tools/hd785_dev/show/patch_brace.py",

@@ -34,7 +34,7 @@ def spec(o):
     elif cn == "blk" and re.search(r"tube|pipe|rail|injector|fuel_supply_tube|injection", t): m = S(STL, 0.4, 0.7)
     elif cn == "exhaust" and re.search(r"connector|elbow", t): m = S(RUST, 0.8)          # выпуск: литые патрубки и колена — окалина
     elif cn == "exhaust" and re.search(r"bellows|tube|vband|band", t): m = S(STL, 0.4, 0.7)   # нерж. сильфоны и трубы (раструб — чёрный материал)
-    elif cn == "body_exhaust" and re.search(r"box|tube|flange", t): m = S(SOOT, 0.85)    # приёмник на кузове закопчён (фото заказчика IMG_1584)
+    elif cn == "body_exhaust" and re.search(r"box|tube|flange|weld", t): m = S(SOOT, 0.85)    # приёмник на кузове закопчён (фото заказчика IMG_1584)
     elif cn in ("blk", "power_tx") and re.search(r"gear|crank|camshaft|bearing|valve|spring|piston|liner|rod|rotor|tappet|roller|race|clutch|plate|disc|planet|carrier|sun|ring_gear|turbine|stator|impeller", t): m = S(STL, 0.35, 0.8)
     elif cn == "blk" and re.search(r"fuel_pump_housing|feed_housing|feed_cover|pump_cover|frontcover|gearcase|head_cover|intake", t): m = S(EGR)
     elif cn.startswith("pto_pump_") and re.search(r"_(drive|driven|coupling|sleeve|snapring|dowel|plate_sa|plate$)", t): m = S(STL, 0.35, 0.8)   # шестерни, муфты, втулки, штифты
