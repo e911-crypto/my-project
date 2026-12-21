@@ -258,8 +258,8 @@ def connectors(coll, M):
         ld, ep = lug_dirs(s)
         _prism_uv(bm, Vector((o.x, o.y, q.z)) + ld * (R_CO - 0.006), ep, EZ, ld, [(-0.008, -0.016), (0.008, -0.016), (0.008, 0.016), (-0.008, 0.016)],
                   0.051)
-        v_ = n_.cross(ep).normalized()
-        _prism_uv(bm, q - n_ * 0.005, ep, v_, n_, [(-0.088, -0.018), (0.088, -0.018), (0.088, 0.018), (-0.088, 0.018)], 0.010,
+        epn = (ep - n_ * ep.dot(n_)).normalized(); v_ = n_.cross(epn).normalized()
+        _prism_uv(bm, q - n_ * 0.005, epn, v_, n_, [(-0.088, -0.018), (0.088, -0.018), (0.088, 0.018), (-0.088, 0.018)], 0.010,
                   [_circ(sx * 0.070, 0.0, 0.0058, 12)[::-1] for sx in (1, -1)])
         ob = F._obj(coll, M, "connector@%s@%s" % (pn, G15), bm, "steel", STEEL, True)
         out.append(ob)
@@ -295,6 +295,8 @@ def lug_frame(s):
     q = Vector((o.x, o.y, z_end + LUG_DZ[s])) + ld * (R_CO + 0.050)
     ends = [(q + ep * sx * 0.070, c0 + ep * sx * (R_LEG + 0.008) + d * 0.0125) for sx in (1, -1)]
     n = sum(((b - a).normalized() for a, b in ends), Vector()).normalized()
+    epn = (ep - n * ep.dot(n)).normalized()                                   # ось лапы ⊥ оси шпилек: плита без перекоса
+    ends = [(q + epn * sx * 0.070, b) for sx, (a, b) in zip((1, -1), ends)]
     return q, n, ends, c0, d
 
 
@@ -346,7 +348,7 @@ def elbows_bellows(coll, M):
         ld_, ep_ = lug_dirs(s)
         e1 = (ep_ - d * ep_.dot(d)).normalized(); e2 = d.cross(e1)
         vq = q - c0; vq -= d * vq.dot(d); fq = math.atan2(vq.dot(e2), vq.dot(e1))   # направление на лапу в плоскости ленты
-        Rw = R_LEG + 0.0045 + 0.001
+        Rw = R_LEG + 0.0045 + 0.003                                           # лента с зазором 3 мм к колену
         tops = [a_ + n_ * (b_ - a_).dot(n_) for a_, b_ in ends]                 # верх шпилек
         far = fq + math.pi                                                      # лента обходит колено с дальней от лапы стороны
         dist = lambda a1, a2: abs((a1 - a2 + math.pi) % (2 * math.pi) - math.pi)
