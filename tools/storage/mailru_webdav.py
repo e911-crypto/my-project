@@ -296,5 +296,10 @@ if __name__ == "__main__":
         push(sys.argv[3:], ext_prefix=sys.argv[2])
     elif cmd == "pull":
         pull(sys.argv[2] if len(sys.argv) > 2 else "")
+    elif cmd == "push-raw":                                   # push-raw <папка в Облаке> <файлы> — без записи в манифест
+        for f in sys.argv[3:]:                                # (сами манифесты: иначе файл меняется во время своей выгрузки)
+            ok, err = _push_one(f, sys.argv[2] + "/" + os.path.basename(f), os.path.getsize(f), sha256(f))
+            if not ok:
+                sys.exit("не выгружен %s: %s" % (f, err.strip()[:200]))
     elif cmd == "verify":
         verify()
