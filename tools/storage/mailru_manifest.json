@@ -60,8 +60,8 @@
    "_full_models/truck/show_oper.blend.part001"
   ],
   "remote": "/my-project/_full_models/truck/show_oper.blend",
-  "sha256": "d42dbc7a73ed142da3e44254e164991bb8054e1f15b1489e06eafd3df254bf22",
-  "size": 339373743
+  "sha256": "7fb4112e33734cbb226b9da7c94767db770207e2c621c8bdc8be1e5941771944",
+  "size": 341168142
  },
  "_git/inc_0001_42daa2a51552.bundle": {
   "local": "/root/.cache/my-project-bundles/inc_0001_42daa2a51552.bundle",
@@ -164,6 +164,12 @@
   "remote": "/my-project/_git/inc_0015_34b56e39bc95.bundle",
   "sha256": "01a3ca37010b5a897e17a1a70a2381fc0ba80c91f0e2ada0daa95eec091dedeb",
   "size": 2928
+ },
+ "_git/inc_0016_50031a859fee.bundle": {
+  "local": "/root/.cache/my-project-bundles/inc_0016_50031a859fee.bundle",
+  "remote": "/my-project/_git/inc_0016_50031a859fee.bundle",
+  "sha256": "fa478e5f8117f8ae16a2d99a7d03d858af8b26cdfae8d5bd94d427b663ae8904",
+  "size": 6829
  },
  "art/niyara/README_head.md": {
   "remote": "/my-project/art/niyara/README_head.md",
@@ -282,13 +288,13 @@
  },
  "assets_src/hd785_scene/part_18_chassis.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_18_chassis.blend",
-  "sha256": "462d2f7dbd27b2df4d1bf45324a5144a47518530b6def6e4432c3619527e6aa8",
-  "size": 31489774
+  "sha256": "9fcf3bb209254e8399929bd5eb0d9de3c0834f5a8526d9c4b970b69fb462083e",
+  "size": 31489007
  },
  "assets_src/hd785_scene/part_19_chassis.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_19_chassis.blend",
-  "sha256": "6ebb0a6558e0800b45db1695cae8ef83af2c16efe3e7896748bc5f89d16f9ec0",
-  "size": 15256232
+  "sha256": "99eb0f5214de1897784cdeeab389feb5e8a5a8c29432a8909f8a69ca561eae9e",
+  "size": 15256770
  },
  "assets_src/hd785_scene/part_20_front_brakes_L.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_20_front_brakes_L.blend",
@@ -387,8 +393,8 @@
  },
  "assets_src/hd785_scene/part_38_exhaust.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_38_exhaust.blend",
-  "sha256": "6200ebc63b3899d1cd6e4e93bc93e646b5edbf8fb52f6ee58e023eb341313086",
-  "size": 1727004
+  "sha256": "226710577b09850cbca8a59692b818c77a277273797bf730d9abb2700d43c8d4",
+  "size": 1812985
  },
  "data/catalog_hd785.json": {
   "remote": "/my-project/data/catalog_hd785.json",
@@ -472,8 +478,8 @@
  },
  "docs/measure/exhaust_J3510.md": {
   "remote": "/my-project/docs/measure/exhaust_J3510.md",
-  "sha256": "70bca49a01ce187c6cbdf49a410816d25e76a690f898affdf2c53d922831a617",
-  "size": 27522
+  "sha256": "258d036a0753a4e6793d90c0f3171cfdda6f63b75c37b789f3786c149715b649",
+  "size": 29671
  },
  "docs/measure/exhaust_end_6215-11-5111.md": {
   "remote": "/my-project/docs/measure/exhaust_end_6215-11-5111.md",
@@ -8327,8 +8333,8 @@
  },
  "tools/blender/hd785_exhaust_pipe.py": {
   "remote": "/my-project/tools/blender/hd785_exhaust_pipe.py",
-  "sha256": "82c7ce542f6333b212700c71aea7730ff67f496cb28e069a8d47abc3c620f455",
-  "size": 38454
+  "sha256": "f4f83645af0d7fcef117fa59cd82f71d0903fd03a5e5276797e3e6a115e36af9",
+  "size": 42681
  },
  "tools/blender/hd785_fan.py": {
   "remote": "/my-project/tools/blender/hd785_fan.py",
@@ -9547,8 +9553,8 @@
  },
  "tools/hd785_dev/show/add_exhaust.py": {
   "remote": "/my-project/tools/hd785_dev/show/add_exhaust.py",
-  "sha256": "89b611417c8b00ef1d9e5f9e41de515c09ca018fc16728613c70fa71e2e315ff",
-  "size": 8581
+  "sha256": "c613d85ccced459a2a1bfaadf2e1e0e6326fa0273c9c7cdffeab00dfa2fe0bc8",
+  "size": 9294
  },
  "tools/hd785_dev/show/add_front_support.py": {
   "remote": "/my-project/tools/hd785_dev/show/add_front_support.py",
@@ -9622,8 +9628,8 @@
  },
  "tools/hd785_dev/show/load_scene.py": {
   "remote": "/my-project/tools/hd785_dev/show/load_scene.py",
-  "sha256": "57f07d9bcf0c03569c0fc3aef367e5d4f11b52e8e96d74737bcecd123d05aefc",
-  "size": 3695
+  "sha256": "6d4d9cfb16adaa1a618055bf0a16a012d0c257b68443bb62e418c3823fe6fda6",
+  "size": 3941
  },
  "tools/hd785_dev/show/make_lod.py": {
   "remote": "/my-project/tools/hd785_dev/show/make_lod.py",
@@ -9662,8 +9668,8 @@
  },
  "tools/hd785_dev/show/paint_lib.py": {
   "remote": "/my-project/tools/hd785_dev/show/paint_lib.py",
-  "sha256": "0d24ce6daa1b83c3d280111f49c7a88a64473541f5b144e7ad4e2b2b9f42033a",
-  "size": 11956
+  "sha256": "bde1e71cda06a99e568aaa37716db98d2695ad62c8353ebaaeb4dce8570c35fe",
+  "size": 12127
  },
  "tools/hd785_dev/show/patch_brace.py": {
   "remote": "/my-project/tools/hd785_dev/show/patch_brace.py",

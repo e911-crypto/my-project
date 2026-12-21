@@ -20,7 +20,7 @@ import hd785_frame as F
 import hd785_fastener as FST
 from hd785_frame import _bl, _circ, _prism_uv
 from hd785_front_support import box, rev, bolt_w, hexa
-from hd785_frame import _prism_xz
+from hd785_frame import _prism_xz, _prism_zy
 
 STEEL, SS = 7850.0, 7930.0
 G15, G497 = "A1650-003001", "J3510-001001B"
@@ -42,8 +42,9 @@ R_LEG = 0.076                                  # ноги тройника и с
 XJ = {1: -0.02, -1: -0.30}                     # ноги тройника на основной трубе (по [Г0730]: над турбинами, x 0 … −0,37)
 X_CAP, X_VB = 0.06, -0.60                      # заглушенный торец тройника; стык V-хомута [«V-хомут 3»]
 X_BEL0, X_BEL1 = -0.90, -1.12                  # встроенный сильфон трубы 1 — внутри короба-выноса рамы (ОЦЕНКА)
-X_C1, R_BEND, L45 = -1.80, 0.25, 0.25          # первый изгиб 45° наружу-вверх (ось на подъёме — через прорезь опоры), прямой участок 45°
-Y_THROAT = 3.20                                # верх вертикального горла под раструбом — ОЦЕНКА по [Ф4] (обод ≈ 3,40)
+X_C1, R_BEND = -1.62, 0.25                     # изгиб 45° наружу-вверх: начало подъёма x ≈ −1,62 по виду с торца [Г0730]
+L_RISE = 0.422                                 # от изгиба до горла раструба по оси 45°: обод x −2,06, y 3,36 ([Г0730] верх −2,04…−2,08 / 3,28…3,38,
+                                               # [Ф4] центр раструба y 3,34)
 PLATE_BOLTS = [(-2.135, 1.866), (-1.985, 1.866), (-1.795, 1.866), (-1.645, 1.866)]   # (x, z) за коробом подъёма — в резьбу полки опоры
 DECK_Z0 = 2.03                                 # задний край палуб 8A140 / 8A151 (hd785_deck.PO / PI)
 X_JOG, Z_RISE = -1.25, 1.9575                  # в швеллере опоры ось уходит назад на 0,04: подъём не задевает задний край палубы (z 2,03)
@@ -254,13 +255,16 @@ def connectors(coll, M):
         rev(bm, P[0], a, prof, 48)
         boss = o + a * 0.045 + EY * (R_CO - 0.004)
         ring(bm, boss, EY, 0.0062, 0.011, 0.014, 20)                          # прилив под пробку (резьба М14 — ОЦЕНКА)
-        q, n_, ends, *_ = lug_frame(s)                                        # лапа 64 мм (фото), в ней 2 отв. под шпильки стяжки
-        ld, ep = lug_dirs(s)
-        _prism_uv(bm, Vector((o.x, o.y, q.z)) + ld * (R_CO - 0.006), ep, EZ, ld, [(-0.008, -0.016), (0.008, -0.016), (0.008, 0.016), (-0.008, 0.016)],
-                  0.051)
-        epn = (ep - n_ * ep.dot(n_)).normalized(); v_ = n_.cross(epn).normalized()
-        _prism_uv(bm, q - n_ * 0.005, epn, v_, n_, [(-0.088, -0.018), (0.088, -0.018), (0.088, 0.018), (-0.088, 0.018)], 0.010,
-                  [_circ(sx * 0.070, 0.0, 0.0058, 12)[::-1] for sx in (1, -1)])
+        for q, ea in lug_posts(s):                                             # лапа: две бобышки Ø24 вниз, глухая резьба М10 в торцах (фото 01…10)
+            dx = abs(q.x - o.x)
+            H = (o.y - math.sqrt(max(R_CI ** 2 - dx ** 2, 0.0)) - 0.001) - q.y       # от торца до внутренней стенки трубы
+            rev(bm, q, EY, [(0.0001, 0.0), (0.0001, 0.028), (0.0042, 0.028), (0.0042, 0.0), (POST_R - 0.0015, 0.0), (POST_R, 0.0015),
+                            (POST_R, H), (0.0001, H)], 24)
+        (qa, ea), (qb, _) = lug_posts(s)
+        en = EY.cross(ea).normalized()                                       # перемычка между бобышками (литьё, t 12), верх — по стенке
+        _prism_uv(bm, (qa + qb) * 0.5 - en * 0.006, ea, EY, en,
+                  [(-(qb - qa).length / 2, 0.010), ((qb - qa).length / 2, 0.010), ((qb - qa).length / 2, o.y - R_CI - 0.001 - qa.y),
+                   (-(qb - qa).length / 2, o.y - R_CI - 0.001 - qa.y)], 0.012)
         ob = F._obj(coll, M, "connector@%s@%s" % (pn, G15), bm, "steel", STEEL, True)
         out.append(ob)
         bm = bmesh.new(); FST.bolt(bm, boss + EY * 0.014, EY, 0.014, 0.009, conv=_bl)
@@ -272,32 +276,20 @@ def connectors(coll, M):
 
 
 # ================================================================ J3510-001001B: колена, сильфоны, тройник, труба 1
-LUG_PHI = math.radians(90.0)                    # лапа патрубка — горизонтально к оси двигателя (ОЦЕНКА: угол лапы относительно отверстий
-                                               # фланца по фото не снят). Под патрубками в 0,10 м — крышки головок 6217-11-8110 (верх y 2,382,
-                                               # |x| ≥ 0,157): лапа «вниз» входила в крышку, повёрнутые на 30° лапы задевали друг друга
-LUG_DZ = {1: 0.075, -1: 0.219}                 # лапа от торца хвостовика: у правого патрубка (длиннее на 144 мм) — дальше вперёд
+# ---- лапа патрубка и опоры A1650-003001 [«Рис. 15 — опоры патрубков», «Опоры: решение 22.12»]
+POST_R = 0.012                                 # бобышка лапы Ø24 (фото 6219-11-8670: ≈ 0,2 Ø трубы) — ОЦЕНКА
+POST_S = 0.045                                 # бобышки через 90 мм = шаг круглых отверстий кронштейна 5160 (фото 09: 91 мм при Ø11)
+LUG = {1: (2.725, EX, 2.389),                  # (z центра лапы, ось шага бобышек, y торцов): левый — поперёк, под кронштейн 4 полкой назад
+       -1: (2.800, EZ, 2.395)}                 # правый — вдоль оси, полка кронштейна 1 к оси двигателя (8680: фото нет — ОЦЕНКА)
+T_BR = 0.009                                   # толщина гнутых кронштейнов (фото 5140 / 5160: ≈ 0,08 ширины полки) — ОЦЕНКА
+Y_PL8, Y_PL11 = 2.316, 2.307                   # низ плит кронштейнов 8 / 11 над коллекторами (головки болтов коллектора — y 2,306)
 
 
-def lug_dirs(s):
-    phi = -s * LUG_PHI
-    ld = Vector((math.sin(phi), -math.cos(phi), 0.0))                         # от оси патрубка к лапе
-    ep = Vector((math.cos(phi), math.sin(phi), 0.0))                          # вдоль лапы (между шпильками)
-    return ld, ep
-
-
-def lug_frame(s):
-    """Лапа патрубка под шпильки стяжки 20: центр, нормаль (средняя ось шпилек), точки шпилек на лапе и на ленте."""
-    o = OUT[s]; z_end = o.z - CONN[s][1]
-    C, d, J = legs()[s]
-    tl = 0.12 * math.tan(math.acos(max(-1.0, min(1.0, (-EZ).dot(d)))) / 2)
-    c0 = C + d * (tl + 0.0225)                                                 # лента стяжки — на прямом выходе колена, до хомута 21
-    ld, ep = lug_dirs(s)
-    q = Vector((o.x, o.y, z_end + LUG_DZ[s])) + ld * (R_CO + 0.050)
-    ends = [(q + ep * sx * 0.070, c0 + ep * sx * (R_LEG + 0.008) + d * 0.0125) for sx in (1, -1)]
-    n = sum(((b - a).normalized() for a, b in ends), Vector()).normalized()
-    epn = (ep - n * ep.dot(n)).normalized()                                   # ось лапы ⊥ оси шпилек: плита без перекоса
-    ends = [(q + epn * sx * 0.070, b) for sx, (a, b) in zip((1, -1), ends)]
-    return q, n, ends, c0, d
+def lug_posts(s):
+    """Центры торцов бобышек лапы патрубка (машинные) и ось их шага."""
+    zl, ea, yp = LUG[s]
+    c = Vector((OUT[s].x, yp, zl))
+    return [(c - ea * POST_S, ea), (c + ea * POST_S, ea)]
 
 
 def legs():
@@ -341,44 +333,63 @@ def elbows_bellows(coll, M):
         out.append(F._obj(coll, M, "plug@07042-20108@%s" % G497, bm, "zinc", STEEL, True))
         # хомут 16 6151-11-5361 на гильзе колена (лента 22 мм, стяжка болтом)
         out += band_clamp(coll, M, "6151-11-5361", Vector((o.x, o.y, z_end + 0.016)), -EZ, 0.0635, 0.022, EY)
-        # стяжка 20 561-02-81340 (одна на колено): полухомут на колене и две шпильки к лапе патрубка; гайки 22 по обе стороны лапы,
-        # шайба 23 под верхней гайкой
-        q, n_, ends, c0, _ = lug_frame(s)
-        bm = bmesh.new()
-        ld_, ep_ = lug_dirs(s)
-        e1 = (ep_ - d * ep_.dot(d)).normalized(); e2 = d.cross(e1)
-        vq = q - c0; vq -= d * vq.dot(d); fq = math.atan2(vq.dot(e2), vq.dot(e1))   # направление на лапу в плоскости ленты
-        Rw = R_LEG + 0.0045 + 0.003                                           # лента с зазором 3 мм к колену
-        tops = [a_ + n_ * (b_ - a_).dot(n_) for a_, b_ in ends]                 # верх шпилек
-        far = fq + math.pi                                                      # лента обходит колено с дальней от лапы стороны
-        dist = lambda a1, a2: abs((a1 - a2 + math.pi) % (2 * math.pi) - math.pi)
-        th = []
-        for T in tops:                                                          # касательные от верха шпилек к окружности ленты
-            p2 = T - c0; u2, v2 = p2.dot(e1), p2.dot(e2); D = math.hypot(u2, v2)
-            base, dl = math.atan2(v2, u2), math.acos(min(1.0, Rw / D))
-            th.append(min((base + dl, base - dl), key=lambda a1: dist(a1, far)))
-        sw = (th[1] - th[0]) % (2 * math.pi)
-        if not ((far - th[0]) % (2 * math.pi)) < sw:
-            sw -= 2 * math.pi
-        wrap = [c0 + (e1 * math.cos(th[0] + sw * k / 24) + e2 * math.sin(th[0] + sw * k / 24)) * Rw for k in range(25)]
-        path = [tops[0]] + wrap + [tops[1]]
-        sweep_solid(bm, path, [(-0.001, -0.015), (0.001, -0.015), (0.001, 0.015), (-0.001, 0.015)], up=d)
-        for a_, top in zip((e[0] for e in ends), tops):
-            rod(bm, a_ - n_ * 0.022, top + n_ * 0.004, 0.005)                    # шпилька М10 приварена к концу ленты
-        out.append(F._obj(coll, M, "band@561-02-81340@%s" % G497, bm, "steel", STEEL, True))
-        for a_, b_ in ends:
-            sd = n_
-            for e, off in ((1, 0.005 + 0.0023 + 0.0015), (-1, -0.005)):
-                bmn = bmesh.new(); FST.nut(bmn, a_ + sd * off, sd * e, 0.010, conv=_bl)
-                out.append(F._obj(coll, M, "nut@01580-11008@%s" % G497, bmn, "zinc", STEEL, True))
-            bmw = bmesh.new(); FST.ring_washer(bmw, a_ + sd * 0.005, sd, 0.0055, 0.010, 0.0023, conv=_bl)
-            out.append(F._obj(coll, M, "washer@01643-31032@%s" % G497, bmw, "zinc", STEEL, True))
+        out += omega_band(coll, M, s)
         # хомут 21 на выходе колена, сильфон 19, хомут 4 на ноге тройника
         b0 = pe + d * 0.005
         out += band_clamp(coll, M, "561-02-61240", pe - d * 0.03, d, R_LEG + 0.003, 0.025, EY, fig=G497)
         bm = bmesh.new(); corrugated(bm, b0, d, 0.40, R_LEG + 0.0035, 0.012, 0.016, 0.045)
         out.append(F._obj(coll, M, "bellows@569-02-88132@%s" % G497, bm, "steel", SS, True))
         out += band_clamp(coll, M, "561-02-61240", b0 + d * (0.40 - 0.03), d, R_LEG + 0.0043, 0.025, EY, fig=G497)
+    return out
+
+
+Z_BAND = 2.648                                 # стяжка 20 на гильзе колена: за хомутом 16 (z 2,664…2,686), до начала гиба (z 2,641)
+
+
+def band_anchor(s):
+    """Резьбовые отверстия под шпильки стяжки 20 (верхняя плоскость кронштейна): левый — 2 резьбы в углу плиты кронштейна 8
+    6219-11-5140 (фото 01, 05: два резьбовых отверстия у дальнего угла), правый — язык полки кронштейна 1 6219-11-5130 (фото нет — ОЦЕНКА)."""
+    o = OUT[s]
+    y = Y_PL8 + T_BR if s == 1 else LUG[-1][2]
+    return [Vector((o.x - 0.015, y, Z_BAND)), Vector((o.x + 0.015, y, Z_BAND))]
+
+
+def omega_band(coll, M, s):
+    """Стяжка 20 561-02-81340 (фото komatsu.com, 3 ракурса): лента 30 × 2 мм, на концах приварены шпильки М10 соосно ленте.
+    Петля охватывает гильзу колена сверху, концы сходятся под ней, шпильки — в резьбу кронштейна, по гайке 22 сверху (с шайбой 23)
+    и снизу (контргайка). Место — ОЦЕНКА [«Стяжки 20: решение 22.12»]."""
+    out = []
+    o = OUT[s]
+    c0 = Vector((o.x, o.y, Z_BAND))
+    Rw = 0.0646 + 0.0015                                                       # гильза колена r 64,6 + лента (средняя линия)
+    A = band_anchor(s)
+    ye = A[0].y + 0.0023 + 0.008 + 0.022                                        # конец ленты: над шайбой и гайкой 22 мм шпильки
+    tip = []
+    for k, a_ in enumerate(A):
+        u, v = a_.x - c0.x, ye - c0.y
+        D = math.hypot(u, v); base = math.atan2(v, u); dl = math.acos(Rw / D)
+        tip.append(base - dl if k == 0 else base + dl)                          # касание: левой шпильки — слева, правой — справа
+    th0, th1 = tip[0], tip[1]
+    if th1 > th0:                                                               # обход через верх (по часовой, угол убывает)
+        th1 -= 2 * math.pi
+    n = 40
+    arc = [c0 + (EX * math.cos(th0 + (th1 - th0) * k / n) + EY * math.sin(th0 + (th1 - th0) * k / n)) * Rw for k in range(n + 1)]
+    E = [Vector((a_.x, ye, Z_BAND)) for a_ in A]
+    path = [E[0]] + arc + [E[1]]
+    L = sum((path[i] - path[i - 1]).length for i in range(1, len(path)))
+    bm = bmesh.new()
+    sweep_solid(bm, path, [(-0.001, -0.015), (0.001, -0.015), (0.001, 0.015), (-0.001, 0.015)], up=EZ)
+    for e in E:                                                                 # шпилька М10 с приварной втулкой на конце ленты
+        rev(bm, e - EY * 0.004, EY, [(0.0001, 0.0), (0.0075, 0.0), (0.0075, 0.016), (0.0001, 0.016)], 16)
+        FST.stud(bm, e - EY * 0.004, -EY, 0.010, (e.y - 0.004) - (A[0].y - T_BR - 0.008 - 0.006), conv=_bl)
+    out.append(F._obj(coll, M, "band@561-02-81340@%s" % G497, bm, "steel", STEEL, True))
+    for a_ in A:
+        bmw = bmesh.new(); FST.ring_washer(bmw, a_, EY, 0.0055, 0.010, 0.0023, conv=_bl)
+        out.append(F._obj(coll, M, "washer@01643-31032@%s" % G497, bmw, "zinc", STEEL, True))
+        for base, ax in ((a_ + EY * 0.0023, EY), (a_ - EY * T_BR, -EY)):
+            bmn = bmesh.new(); FST.nut(bmn, base, ax, 0.010, conv=_bl)
+            out.append(F._obj(coll, M, "nut@01580-11008@%s" % G497, bmn, "zinc", STEEL, True))
+    print("СТЯЖКА 20 %s: длина ленты по средней линии %.3f м (каталог 0,42 по фото — ОЦЕНКА)" % ("L.H." if s == 1 else "R.H.", L))
     return out
 
 
@@ -418,25 +429,27 @@ def ytube(coll, M):
 
 def tube1(coll, M):
     """Труба 1 561-02-8A332: фланец V-хомута, Ø203 со встроенным сильфоном, изгиб 45° наружу-вверх с переходом в плоский короб
-    0,36 × 0,12 (проходит прорезь верхней полки опоры 81795), изгиб в вертикаль с переходом в горло Ø202, плита на полке опоры
-    (4 болта 5), раструб."""
+    0,36 × 0,12 (прорезь верхней полки опоры 81795), плита на полке опоры (4 болта 5), над плитой — переход в горло Ø202 и раструб
+    по той же оси 45° (GEN00119 процесс 0730: вид с торца — подъём 45° до привалочной поверхности «Mating surface of the frame»,
+    приёмник кузова садится на неё по оси 45°; фото [Ф4] — раструб на заднем крае палубы раскрыт наружу-вверх)."""
     out = []
     d45 = Vector((-1.0, 1.0, 0.0)).normalized()
-    B1 = Vector((X_C1, YA, Z_RISE)); B2 = B1 + d45 * L45; T = Vector((B2.x, Y_THROAT, Z_RISE))
-    P = fillet([Vector((X_VB, YA, ZA)), Vector((X_JOG, YA, ZA)), B1, B2, T], R_BEND, 20, 0.008)
+    B1 = Vector((X_C1, YA, Z_RISE)); T = B1 + d45 * L_RISE
+    P = fillet([Vector((X_VB, YA, ZA)), Vector((X_JOG, YA, ZA)), B1, T], R_BEND, 20, 0.008)
     S = [0.0]
     for i in range(1, len(P)):
         S.append(S[-1] + (P[i] - P[i - 1]).length)
-    # длины по пути: начало / конец первого и второго изгибов
-    tl1, tl2 = R_BEND * math.tan(math.pi / 8), R_BEND * math.tan(math.pi / 8)
+    tl1 = R_BEND * math.tan(math.pi / 8)
     s1a = abs(X_VB - X_JOG) + math.hypot(X_JOG - X_C1, ZA - Z_RISE) - tl1; s1b = s1a + R_BEND * math.pi / 4
-    s2a = s1b + L45 - tl1 - tl2; s2b = s2a + R_BEND * math.pi / 4
     s_b0, s_b1 = abs(X_VB - X_BEL0), abs(X_VB - X_BEL1)
+    Y_G0, Y_G1 = Y_PLATE + 0.040, T.y - 0.015                                # над плитой: короб → горло Ø202
 
-    def prof(s_, off):
+    def prof(i, off):
+        s_, y_ = S[i], P[i].y
         fb = min(1.0, max(0.0, (s_ - (s1a - 0.35)) / 0.33))                       # толщина 0,203 → 0,12 — до изгиба (в швеллере)
-        fa = min(1.0, max(0.0, (s_ - (s1a - 0.02)) / (s1b - s1a + 0.02)))          # ширина 0,203 → 0,36 — на первом изгибе
-        g = min(1.0, max(0.0, (s_ - s2a) / (s2b - s2a + 0.04)))                     # короб → горло Ø202 на втором изгибе
+        fa = min(1.0, max(0.0, (s_ - (s1a - 0.02)) / (s1b - s1a + 0.02)))          # ширина 0,203 → 0,36 — на изгибе
+        g = min(1.0, max(0.0, (y_ - Y_G0) / (Y_G1 - Y_G0))) if s_ > s1b else 0.0
+        g = g * g * (3 - 2 * g)
         r = (R1O if g == 0 else R1O + (BELL_RT - R1O) * g) - off
         if s_b0 < s_ < s_b1:
             r += 0.012 * 0.5 * (1 - math.cos(2 * math.pi * (s_ - s_b0) / 0.022))
@@ -444,27 +457,31 @@ def tube1(coll, M):
         a = r + (DUCT_W / 2 - off - r) * ha; b = r + (DUCT_T / 2 - off - r) * hb
         return superell(a, b, 2 + 6 * max(ha, hb), 48)
     bm = bmesh.new()
-    sweep(bm, P, lambda i, s_: prof(s_, 0.0), lambda i, s_: prof(s_, 0.0032), up=EZ)
+    sweep(bm, P, lambda i, s_: prof(i, 0.0), lambda i, s_: prof(i, 0.0032), up=EZ)
     rev(bm, Vector((X_VB - 0.012, YA, ZA)), EX, [(R1I, 0.0), (R1O, 0.0), (0.1175, 0.008), (0.1175, 0.012), (R1I, 0.012)], 48)  # фланец V
-    # след трубы в плоскости плиты (y 3,02…3,032): прямоугольник по вершинам — проём плиты
+    # след трубы в плоскости плиты (y 3,02…3,032): проём плиты
     sec = [(v.co.x, -v.co.y) for v in bm.verts if Y_PLATE - 0.004 <= v.co.z <= Y_PLATE + 0.016 and v.co.x < X_C1 + 0.12]
     wx0, wx1 = min(p[0] for p in sec) - 0.004, max(p[0] for p in sec) + 0.004
     wz0, wz1 = min(p[1] for p in sec) - 0.004, max(p[1] for p in sec) + 0.004
     pz1 = min(wz1 + 0.05, DECK_Z0 - 0.005)                                  # плита не заходит под палубу (задний край z 2,03)
-    pl = [(-2.165, 1.846), (-1.615, 1.846), (-1.615, pz1), (wx1, pz1), (wx1, wz0), (wx0, wz0), (wx0, pz1), (-2.165, pz1)]   # «П» вокруг короба
+    px1 = max(-1.615, wx1 + 0.05)
+    pl = [(-2.165, 1.846), (px1, 1.846), (px1, pz1), (wx1, pz1), (wx1, wz0), (wx0, wz0), (wx0, pz1), (-2.165, pz1)]   # «П» вокруг короба
     hole_b = PLATE_BOLTS
     _prism_xz(bm, pl, Y_PLATE, Y_PLATE + 0.012, [_circ(a_, b_, 0.0068, 12)[::-1] for a_, b_ in hole_b])
-    for e in (-1, 1):                                                          # косынки плиты по бокам короба (рис. 497)
-        _prism_uv(bm, Vector((0.0, 0.0, Z_RISE + (DUCT_T / 2 if e > 0 else -DUCT_T / 2 - 0.008))), EX, EY, EZ,
-                  [(wx1 + 0.06, Y_PLATE + 0.012), (wx0 + 0.02, Y_PLATE + 0.012), (B2.x + 0.02, Y_THROAT - 0.04)], 0.008)
-    # раструб (часть трубы 1, форма — ОЦЕНКА по [Ф4]): воронка от горла Ø202 до обода Ø0,41, завальцованная кромка
-    rev(bm, T - EY * 0.03, EY, [(BELL_RT - 0.0032, 0.0), (BELL_RT + 0.0005, 0.0), (BELL_RT + 0.0005, 0.05), (BELL_RO - 0.05, BELL_H - 0.05),
-                               (BELL_RO, BELL_H - 0.012), (BELL_RO + 0.004, BELL_H), (BELL_RO - 0.006, BELL_H), (BELL_RO - 0.054, BELL_H - 0.054),
-                               (BELL_RT - 0.0032, 0.05)], 64)
+    yk = Y_PLATE + 0.012
+    xk = lambda y_, side: B1.x - (y_ - B1.y) + side * (DUCT_W / 2) * math.sqrt(2.0)   # грани короба на высоте y (подъём 45°)
+    for e in (-1, 1):                                                          # косынки плиты по бокам короба (рис. 497) — по наружной грани
+        z0 = Z_RISE + (DUCT_T / 2 if e > 0 else -DUCT_T / 2 - 0.008)
+        _prism_uv(bm, Vector((0.0, 0.0, z0)), EX, EY, EZ, [(xk(yk, -1) - 0.10, yk), (xk(yk, 1) - 0.02, yk), (xk(yk + 0.11, -1) + 0.01, yk + 0.11)], 0.008)
+    # раструб (часть трубы 1, форма — ОЦЕНКА по [Ф4]): воронка от горла Ø202 до обода Ø0,41 по оси 45°, завальцованная кромка
+    rev(bm, T - d45 * 0.03, d45, [(BELL_RT - 0.0032, 0.0), (BELL_RT + 0.0005, 0.0), (BELL_RT + 0.0005, 0.05), (BELL_RO - 0.05, BELL_H - 0.05),
+                                  (BELL_RO, BELL_H - 0.012), (BELL_RO + 0.004, BELL_H), (BELL_RO - 0.006, BELL_H), (BELL_RO - 0.054, BELL_H - 0.054),
+                                  (BELL_RT - 0.0032, 0.05)], 64)
     out.append(F._obj(coll, M, "tube@561-02-8A332@%s" % G497, bm, "black", SS, True))
-    for a_, b_ in hole_b:                                                   # болты 5 М12×30, шайбы 6 — в приварные гайки полки опоры
+    for a_, b_ in hole_b:                                                   # болты 5 М12×30, шайбы 6 — в резьбу полки опоры
         out += bolt_w(coll, M, G497, "01010-61230", "01643-01232", 0.012, 0.030, Vector((a_, Y_PLATE + 0.012, b_)), EY, 0.0032, 0.026)
-    print("ТРУБА 1: проём плиты x %.3f…%.3f z %.3f…%.3f; горло x %.3f y %.3f" % (wx0, wx1, wz0, wz1, T.x, T.y))
+    rim = T + d45 * (BELL_H - 0.03)
+    print("ТРУБА 1: проём плиты x %.3f…%.3f z %.3f…%.3f; горло x %.3f y %.3f; обод раструба x %.3f y %.3f" % (wx0, wx1, wz0, wz1, T.x, T.y, rim.x, rim.y))
     return out
 
 
@@ -547,55 +564,216 @@ def brackets(coll, M):
 
 
 G704 = "T3410-002001"
-Y_FL = 3.386                                   # низ фланца приёмника: касание воронки раструба на r 0,185 (профиль раструба)
 B_SPR = 0.188                                  # расстояние фланец — воротник трубы (разрез A-A, размер B 188)
-Y_BOX = 4.38                                   # низ короба под козырьком кузова (низ козырька над раструбом y 4,63…4,67 — луч по сцене)
+
+
+def _surface_above(x, z, y0, default):
+    """y низа детали над точкой (x, y0, z) — лучом вверх по сцене (кузов), детали выпуска пропускаются; без сцены — default."""
+    try:
+        dg = bpy.context.evaluated_depsgraph_get(); sc = bpy.context.scene
+        skip = set()
+        for cn in ("exhaust", "body_exhaust"):
+            c_ = bpy.data.collections.get(cn)
+            if c_:
+                skip |= {o.name for o in c_.all_objects if o is not None}
+        p = _bl(Vector((x, y0, z)))
+        for _ in range(20):
+            r = sc.ray_cast(dg, p, Vector((0.0, 0.0, 1.0)))
+            if not r[0]:
+                break
+            if r[4].name in skip:
+                p = r[1] + Vector((0.0, 0.0, 0.0005)); continue
+            return r[1].z, r[4].name
+    except Exception:
+        pass
+    return default, ""
 
 
 def receiver(coll, M):
-    """Приёмник на кузове T3410-002001 (вариант без глушителя): фланец 561-02-61150 с 4 шпильками ложится в воронку раструба,
-    уплотнение 582-02-11210 в расточке фланца, труба 561-02-81170 Ø221 с воротником, пружины 581-02-31360 ×4 между фланцем и
-    воротником (B 188), гайки 01580-11411 ×8; сверху — короб 561-74-80100 под козырьком кузова (форма и длина короба — ОЦЕНКА:
-    на [Г0730] короб идёт вдоль передней стенки ≈ 1,84 м, на [Ф1584] — прямоугольный короб и колено вниз)."""
+    """Приёмник на кузове T3410-002001 (вариант без глушителя) по GEN00119 процесс 0730 и фото [Ф1584]:
+    фланец 561-02-61150 Ø370 с 4 шпильками М14 садится в раструб трубы 1 по оси 45° (привалочная поверхность рамы), уплотнение
+    582-02-11210 в расточке Ø230, труба 561-02-81170 Ø221 с воротником на B 188 от фланца, пружины 581-02-31360 ×4 между фланцем и
+    воротником, гайки 01580-11411 ×8; труба входит в колено Ø244,5 короба 561-74-80100 (колено 45° → вертикаль на 345 мм от боковины
+    козырька → прямоугольный короб, приваренный к кузову). Радиус колена, размеры короба — ОЦЕНКА [«Приёмник: решение 22.12»]."""
     out = []
-    xb = X_C1 - L45 / math.sqrt(2.0); c = Vector((xb, Y_FL, Z_RISE))
-    hs = [Vector((xb + 0.155 * math.cos(math.radians(45 + 90 * k)), 0.0, Z_RISE + 0.155 * math.sin(math.radians(45 + 90 * k)))) for k in range(4)]
+    d45 = Vector((-1.0, 1.0, 0.0)).normalized()
+    T = Vector((X_C1, YA, Z_RISE)) + d45 * L_RISE
+    Q0 = T + d45 * 0.1843                                                      # низ фланца: касание воронки раструба на r 0,185
+    u = EZ; v = d45.cross(u).normalized()                                     # оси плоскости фланца
+    hs = [Q0 + (u * math.cos(math.radians(45 + 90 * k)) + v * math.sin(math.radians(45 + 90 * k))) * 0.155 for k in range(4)]
     bm = bmesh.new()
-    _prism_xz(bm, [(xb + 0.185 * math.cos(2 * math.pi * k / 48), Z_RISE + 0.185 * math.sin(2 * math.pi * k / 48)) for k in range(48)],
-              Y_FL, Y_FL + 0.016, [_circ(xb, Z_RISE, 0.1151, 48)[::-1]])
+    hol = lambda r_: [_circ((h - Q0).dot(u), (h - Q0).dot(v), r_, 16)[::-1] for h in hs]
+    _prism_uv(bm, Q0, u, v, d45, circle(0.185, 64), 0.016, [circle(0.1151, 64)[::-1]] + hol(0.0059))   # резьба М14 под шпильки
     for h in hs:
-        rod(bm, Vector((h.x, Y_FL + 0.008, h.z)), Vector((h.x, Y_FL + B_SPR + 0.052, h.z)), 0.007)     # шпильки М14
+        FST.stud(bm, h + d45 * 0.004, d45, 0.014, 0.016 + B_SPR + 0.012 + 0.030 - 0.004, conv=_bl)   # шпильки М14
     out.append(F._obj(coll, M, "flange@561-02-61150@%s" % G704, bm, "steel", STEEL, True))
-    bm = bmesh.new(); ring(bm, c + EY * 0.001, EY, 0.1108, 0.1149, 0.014, 48)
+    bm = bmesh.new(); rev(bm, Q0 + d45 * 0.001, d45, [(0.1108, 0.0), (0.1149, 0.0), (0.1149, 0.014), (0.1108, 0.014)], 48)
     out.append(F._obj(coll, M, "ring@582-02-11210@%s" % G704, bm, "black", 2000.0, True))
     bm = bmesh.new()
-    tube(bm, [Vector((xb, 3.30, Z_RISE)), Vector((xb, Y_BOX + 0.01, Z_RISE))], 0.1105, 0.106, 48)
-    _prism_xz(bm, [(xb + 0.185 * math.cos(2 * math.pi * k / 48), Z_RISE + 0.185 * math.sin(2 * math.pi * k / 48)) for k in range(48)],
-              Y_FL + 0.016 + B_SPR, Y_FL + 0.028 + B_SPR, [_circ(xb, Z_RISE, 0.1106, 48)[::-1]] + [_circ(h.x, h.z, 0.0085, 12)[::-1] for h in hs])
+    tube(bm, [Q0 - d45 * 0.08, Q0 + d45 * 0.29], 0.1105, 0.106, 48)
+    collar = Q0 + d45 * (0.016 + B_SPR)
+    _prism_uv(bm, collar, u, v, d45, circle(0.185, 64), 0.012, [circle(0.1104, 64)[::-1]] + hol(0.0085))   # воротник, отв. под шпильки
     out.append(F._obj(coll, M, "tube@561-02-81170@%s" % G704, bm, "steel", STEEL, True))
     for h in hs:
         bm = bmesh.new()
-        n = 9; P = [Vector((h.x + 0.017 * math.cos(2 * math.pi * t / 24), Y_FL + 0.019 + (B_SPR - 0.006) * t / (24 * n),
-                            h.z + 0.017 * math.sin(2 * math.pi * t / 24))) for t in range(24 * n + 1)]
+        n = 9; e1 = (h - Q0).normalized(); e2 = d45.cross(e1)
+        P = [h + d45 * (0.019 + (B_SPR - 0.006) * t / (24 * n)) + (e1 * math.cos(2 * math.pi * t / 24) + e2 * math.sin(2 * math.pi * t / 24)) * 0.017
+             for t in range(24 * n + 1)]
         sweep_solid(bm, P, circle(0.003, 10))
         out.append(F._obj(coll, M, "spring@581-02-31360@%s" % G704, bm, "steel", STEEL, True))
         for k in range(2):
-            bmn = bmesh.new(); FST.nut(bmn, Vector((h.x, Y_FL + 0.028 + B_SPR + 0.0005 + 0.0115 * k, h.z)), EY, 0.014, 0.011, conv=_bl)
+            bmn = bmesh.new(); FST.nut(bmn, h + d45 * (0.016 + B_SPR + 0.012 + 0.0005 + 0.0115 * k), d45, 0.014, 0.011, conv=_bl)
             out.append(F._obj(coll, M, "nut@01580-11411@%s" % G704, bmn, "zinc", STEEL, True))
-    bm = bmesh.new()                                                            # короб под козырьком (ОЦЕНКА), отверстие под трубу
-    _prism_xz(bm, [(xb - 0.20, Z_RISE - 0.095), (xb + 0.20, Z_RISE - 0.095), (xb + 0.20, Z_RISE + 0.10), (xb - 0.20, Z_RISE + 0.10)],
-              Y_BOX, Y_BOX + 0.009, [_circ(xb, Z_RISE, 0.1125, 48)[::-1]])
-    for e in (-1, 1):
-        box(bm, xb + e * 0.20 - (0.009 if e > 0 else 0.0), xb + e * 0.20 + (0.0 if e > 0 else 0.009), Y_BOX + 0.009, Y_BOX + 0.24, Z_RISE - 0.095, Z_RISE + 0.10)
-    box(bm, xb - 0.191, xb + 0.191, Y_BOX + 0.009, Y_BOX + 0.24, Z_RISE - 0.095, Z_RISE - 0.086)
-    box(bm, xb - 0.191, xb + 0.191, Y_BOX + 0.009, Y_BOX + 0.24, Z_RISE + 0.091, Z_RISE + 0.10)
+    # короб 561-74-80100: колено Ø244,5 (45° → вертикаль) и прямоугольный короб до кузова
+    K = Q0 + d45 * 0.33
+    ytop, hit = _surface_above(K.x, Z_RISE, K.y + 0.25, 4.63)
+    yb0 = ytop - 0.30
+    P = fillet([Q0 + d45 * 0.235, K, Vector((K.x, yb0 + 0.03, Z_RISE))], 0.20, 16, 0.01)
+    bm = bmesh.new(); tube(bm, P, 0.12225, 0.1172, 48)
+    W2, D2, tw = 0.15, 0.14, 0.006
+    outer = _rr(K.x - W2, K.x + W2, Z_RISE - D2, Z_RISE + D2, 0.02)
+    inner = _rr(K.x - W2 + tw, K.x + W2 - tw, Z_RISE - D2 + tw, Z_RISE + D2 - tw, 0.014)
+    _prism_xz(bm, outer, yb0 + tw, ytop + 0.006, [inner[::-1]])                  # стенки короба (заходят в лист кузова на 6 мм — шов)
+    _prism_xz(bm, outer, yb0, yb0 + tw, [_circ(K.x, Z_RISE, 0.1178, 48)[::-1]])   # дно короба с отверстием под колено
     out.append(F._obj(coll, M, "box@561-74-80100@%s" % G704, bm, "steel", STEEL, True))
+    print("ПРИЁМНИК: фланец x %.3f y %.3f; ось вертикали x %.3f; кузов над ним y %.3f (%s)" % (Q0.x, Q0.y, K.x, ytop, hit.split("@")[0]))
+    return out
+
+
+def _surface_below(x, z, y0, default):
+    """y поверхности под точкой (x, y0, z) — лучом вниз по сцене (коллектор); без сцены или мимо — default."""
+    try:
+        dg = bpy.context.evaluated_depsgraph_get()
+        r = bpy.context.scene.ray_cast(dg, _bl(Vector((x, y0, z))), Vector((0.0, 0.0, -1.0)))
+        if r[0] and default - 0.06 < r[1].z < y0:
+            return r[1].z
+    except Exception:
+        pass
+    return default
+
+
+def _slot(cu, cv, r, hl, n=8):
+    """Паз вдоль v: полуокружности r на концах, полудлина прямой части hl (контур против часовой)."""
+    out = [(cu + r * math.cos(math.pi * k / n), cv + hl + r * math.sin(math.pi * k / n)) for k in range(n + 1)]
+    return out + [(cu - r * math.cos(math.pi * k / n), cv - hl - r * math.sin(math.pi * k / n)) for k in range(n + 1)]
+
+
+def _rr(u0, u1, v0, v1, r=0.005, n=4):
+    """Прямоугольник со скруглёнными углами (против часовой)."""
+    out = []
+    for cu, cv, a0 in ((u1 - r, v0 + r, -90), (u1 - r, v1 - r, 0), (u0 + r, v1 - r, 90), (u0 + r, v0 + r, 180)):
+        out += [(cu + r * math.cos(math.radians(a0 + 90.0 * k / n)), cv + r * math.sin(math.radians(a0 + 90.0 * k / n))) for k in range(n + 1)]
+    return out
+
+
+def bent_L(bm, c, eb, ea, eq, w, la, lq, t, R, holes_a=(), holes_q=(), poly_q=None, poly_a=None):
+    """Гнутый уголок (лист t, внутренний радиус гиба R). c — наружный угол на середине линии гиба eb (длина w); полка A — от угла
+    вдоль ea на la (толщина в сторону eq), полка Q — вдоль eq на lq (толщина в сторону ea). Отверстия: [(точка, 'c', r) | (точка, 's', (r, hl))],
+    точка — в мировых (машинных) координатах на плоскости полки; паз — вдоль длины полки. poly_* — контур полки (u вдоль eb, v от угла)."""
+    c, eb, ea, eq = Vector(c), Vector(eb), Vector(ea), Vector(eq)
+    Ro = R + t
+
+    def rings(holes, e2):
+        out = []
+        for P, kind, sz in holes:
+            u, v = (P - c).dot(eb), (P - c).dot(e2) - Ro
+            out.append(_circ(u, v, sz, 16)[::-1] if kind == 'c' else _slot(u, v, sz[0], sz[1])[::-1])
+        return out
+    pa = [(u, v - Ro) for u, v in poly_a] if poly_a else _rr(-w / 2, w / 2, -0.0005, la - Ro)
+    pq = [(u, v - Ro) for u, v in poly_q] if poly_q else _rr(-w / 2, w / 2, -0.0005, lq - Ro)
+    _prism_uv(bm, c + ea * Ro, eb, ea, eq, pa, t, rings(holes_a, ea))
+    _prism_uv(bm, c + eq * Ro, eb, eq, ea, pq, t, rings(holes_q, eq))
+    Cb = c + ea * Ro + eq * Ro; N = 8
+    V = [[[bm.verts.new(_bl(Cb + (-eq * math.cos(math.pi / 2 * k / N) - ea * math.sin(math.pi / 2 * k / N)) * r + eb * e * w / 2))
+           for e in (-1, 1)] for r in (R, Ro)] for k in range(N + 1)]
+    for k in range(N):
+        a0, a1 = V[k], V[k + 1]
+        bm.faces.new((a0[1][0], a1[1][0], a1[1][1], a0[1][1]))                 # наружная
+        bm.faces.new((a0[0][1], a1[0][1], a1[0][0], a0[0][0]))                 # внутренняя
+        bm.faces.new((a0[0][0], a1[0][0], a1[1][0], a0[1][0]))                 # торцы
+        bm.faces.new((a0[1][1], a1[1][1], a1[0][1], a0[0][1]))
+    for k in (0, N):
+        q = V[k]
+        bm.faces.new((q[0][0], q[1][0], q[1][1], q[0][1]) if k == 0 else (q[0][1], q[1][1], q[1][0], q[0][0]))
+
+
+def _spacer_bolt(coll, M, pn_sp, pn_b, L, x_, z_, y_bot, y_top, rep):
+    """Проставка 6631-11-5630 (фото: Ø21 / Ø11, торцы с фаской) от поверхности под ней до низа плиты и болт сквозь плиту."""
+    ys = _surface_below(x_, z_, y_bot - 0.001, 2.282)
+    bm = bmesh.new()
+    rev(bm, Vector((x_, ys, z_)), EY, [(0.0055, 0.0), (0.0095, 0.0), (0.0105, 0.001), (0.0105, y_bot - ys - 0.001), (0.0095, y_bot - ys),
+                                       (0.0055, y_bot - ys)], 24)
+    out = [F._obj(coll, M, "spacer@%s@%s" % (pn_sp, G15), bm, "steel", STEEL, True)]
+    out += bolt_w(coll, M, G15, pn_b, "", 0.010, L, Vector((x_, y_top, z_)), EY)
+    rep.append("%s x %.3f z %.3f: проставка %.1f мм, резьба в металле %.1f мм" % (pn_b, x_, z_, (y_bot - ys) * 1000,
+                                                                                  (L - (y_top - ys)) * 1000))
+    return out
+
+
+def supports(coll, M):
+    """Опоры патрубков A1650-003001 (рис. 15; фото komatsu.com 6219-11-5140, 5150, 5160; 5130 — фото нет).
+    Левый: бобышки лапы 6219-11-8670 → болты 5 снизу → полка кронштейна 4 (уголок 5160) → пазы стенки 4 → болты 6 → приварные гайки
+    стенки кронштейна 8 (5140) → плита 8 на проставках 10 болтами 9 к коллектору; у дальнего угла плиты 8 — 2 резьбы под шпильки стяжки 20.
+    Правый: бобышки лапы 6219-11-8680 → болты 2 снизу → полка кронштейна 1 → стенка 1 (4 отв.) → болты 2 → резьба пятиугольной стенки
+    кронштейна 11 (5150) → основание 11 на проставках 13 болтами 12 к коллектору; язык полки 1 — под шпильки стяжки 20.
+    Места и длины — ОЦЕНКА [«Опоры: решение 22.12»]; приливы коллекторов под болты 9 / 12 в модели двигателя не построены."""
+    out, rep = [], []
+    W = "01643-31032"
+    # ---- левый: кронштейн 4 6219-11-5160 и 8 6219-11-5140
+    o = OUT[1]; zl, _, yp = LUG[1]; (qa, _), (qb, _) = lug_posts(1)
+    zq = zl + 0.025; xs = [o.x - 0.030, o.x + 0.030]; ysl = 2.352
+    bm = bmesh.new()
+    bent_L(bm, Vector((o.x, yp, zq)), EX, -EZ, -EY, 0.115, 0.050, yp - 2.334, T_BR, 0.009,
+           holes_a=[(qa, 'c', 0.0055), (qb, 'c', 0.0055)], holes_q=[(Vector((x_, ysl, zq)), 's', (0.0055, 0.006)) for x_ in xs])
+    out.append(F._obj(coll, M, "bracket@6219-11-5160@%s" % G15, bm, "black", STEEL, True))
+    for q in (qa, qb):                                                         # болты 5 М10×25 снизу в бобышки
+        out += bolt_w(coll, M, G15, "01010-E1025", W, 0.010, 0.025, q - EY * T_BR, -EY, 0.0023, 0.020)
+    for x_ in xs:                                                              # болты 6 М10×35 сквозь пазы в гайки кронштейна 8
+        out += bolt_w(coll, M, G15, "01010-E1035", W, 0.010, 0.035, Vector((x_, ysl, zq - T_BR)), -EZ, 0.0023, 0.020)
+    sp8 = [(x_, z_) for x_ in (0.090, 0.113) for z_ in (2.62, 2.70)]          # на гребне коллектора x 0,09…0,11 (лучи: y 2,278…2,287)
+    bm = bmesh.new()
+    zf = zq + T_BR
+    bent_L(bm, Vector((0.139, Y_PL8, zf)), EX, -EZ, EY, 0.122, zf - 2.58, 2.375 - Y_PL8, T_BR, 0.009,
+           holes_a=[(Vector((x_, Y_PL8, z_)), 'c', 0.0055) for x_, z_ in sp8] + [(a_, 'c', 0.0042) for a_ in band_anchor(1)],
+           holes_q=[(Vector((x_, ysl, zf)), 'c', 0.0055) for x_ in xs])
+    for x_ in xs:                                                              # приварные гайки на стенке (фото 01, 02)
+        FST.nut(bm, Vector((x_, ysl, zf)), EZ, 0.010, conv=_bl)
+    out.append(F._obj(coll, M, "bracket@6219-11-5140@%s" % G15, bm, "black", STEEL, True))
+    for x_, z_ in sp8:
+        out += _spacer_bolt(coll, M, "6631-11-5630", "01010-E1045", 0.045, x_, z_, Y_PL8, Y_PL8 + T_BR, rep)
+    # ---- правый: кронштейн 1 6219-11-5130 и 11 6219-11-5150
+    o = OUT[-1]; zl, _, yp = LUG[-1]; (qa, _), (qb, _) = lug_posts(-1)
+    xq = -0.048; T11 = 0.012
+    hq = [(Vector((xq, y_, z_)), 'c', 0.0055) for y_ in (2.334, 2.360) for z_ in (zl - 0.035, zl + 0.035)]
+    bm = bmesh.new()
+    bent_L(bm, Vector((xq, yp, zl)), EZ, -EX, -EY, 0.115, xq - (o.x - 0.025), yp - 2.320, T_BR, 0.009,
+           holes_a=[(qa, 'c', 0.0055), (qb, 'c', 0.0055)], holes_q=hq)
+    A = band_anchor(-1)                                                        # язык полки назад под гильзу колена 17
+    _prism_xz(bm, _rr(o.x - 0.025, xq - 0.004, Z_BAND - 0.018, zl - 0.0575 + 0.002), yp - T_BR, yp,
+              [_circ(a_.x, a_.z, 0.0042, 16)[::-1] for a_ in A])
+    out.append(F._obj(coll, M, "bracket@6219-11-5130@%s" % G15, bm, "black", STEEL, True))
+    for q in (qa, qb):                                                         # болты 2 снизу в бобышки
+        out += bolt_w(coll, M, G15, "01010-E1035", W, 0.010, 0.035, q - EY * T_BR, -EY, 0.0023, 0.020)
+    for P_, _, _ in hq:                                                        # болты 2 сквозь стенку 1 в резьбу стенки 11
+        out += bolt_w(coll, M, G15, "01010-E1035", W, 0.010, 0.035, P_ - EX * T_BR, -EX, 0.0023, 0.020)
+    x11 = xq + T11; sp11 = [(x_, z_) for x_ in (-0.075, -0.115) for z_ in (zl - 0.041, zl + 0.041)]
+    pent = [(-0.05, 0.0), (0.05, 0.0), (0.05, 0.055), (0.03, 2.381 - Y_PL11), (-0.03, 2.381 - Y_PL11), (-0.05, 0.055)]
+    bm = bmesh.new()
+    bent_L(bm, Vector((x11, Y_PL11, zl)), EZ, -EX, EY, 0.100, 0.110, 2.381 - Y_PL11, T11, 0.010,
+           holes_a=[(Vector((x_, Y_PL11, z_)), 'c', 0.0055) for x_, z_ in sp11],
+           holes_q=[(Vector((x11, P_.y, P_.z)), 'c', 0.0042) for P_, _, _ in hq], poly_q=pent)
+    out.append(F._obj(coll, M, "bracket@6219-11-5150@%s" % G15, bm, "black", STEEL, True))
+    for x_, z_ in sp11:
+        out += _spacer_bolt(coll, M, "6631-11-5630", "01010-E1050", 0.050, x_, z_, Y_PL11, Y_PL11 + T11, rep)
+    for r_ in rep:
+        print("ОПОРЫ:", r_)
     return out
 
 
 def build_exhaust(coll, M):
     out = []
     out += connectors(coll, M)
+    out += supports(coll, M)
     out += elbows_bellows(coll, M)
     out += ytube(coll, M)
     out += vband(coll, M)
