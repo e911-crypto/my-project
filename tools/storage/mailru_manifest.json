@@ -29,6 +29,36 @@
   "sha256": "8a2a7375700a4614c9aa6b16dab871854f1b7d075a287437d4a7943ca808fef9",
   "size": 4285
  },
+ "_full_models/niyara/niyara_head_final.blend": {
+  "local": "/tmp/claude-0/s/704453742176/scratchpad/reom/niyara_head_final.blend",
+  "remote": "/my-project/_full_models/niyara/niyara_head_final.blend",
+  "sha256": "081a0d34aee7516d8ce70cc0c75b84857aed18f8437937b2118740d8f4fefed0",
+  "size": 143688711
+ },
+ "_full_models/niyara/niyara_v5.blend": {
+  "local": "/tmp/claude-0/s/704453742176/scratchpad/reom/niyara_v5.blend",
+  "remote": "/my-project/_full_models/niyara/niyara_v5.blend",
+  "sha256": "5e9d10d7809504c2837db16fd22f93b48181a2ce49b7694116317eddff92b25b",
+  "size": 109436775
+ },
+ "_full_models/niyara/niyara_workwear.glb": {
+  "local": "/tmp/claude-0/s/704453742176/scratchpad/niyara_game/niyara_workwear.glb",
+  "remote": "/my-project/_full_models/niyara/niyara_workwear.glb",
+  "sha256": "19b3521c469b50d4c415f2c9816b519d6e16cb1c20ce1a12fbc142937c67cd97",
+  "size": 31430616
+ },
+ "_full_models/truck/eng.blend": {
+  "local": "/tmp/claude-0/s/704453742176/scratchpad/engine9/eng.blend",
+  "remote": "/my-project/_full_models/truck/eng.blend",
+  "sha256": "aadacf544f9e0d8b2179cb985c40f2fc1803b28f743a50dfb153ade4ff5672c6",
+  "size": 851353904
+ },
+ "_full_models/truck/show_oper.blend": {
+  "local": "/tmp/claude-0/s/704453742176/scratchpad/show/show_oper.blend",
+  "remote": "/my-project/_full_models/truck/show_oper.blend",
+  "sha256": "686008c0ee15afb0c0718c372a53a01fcc4fa21ab7364a67b46db7d177807880",
+  "size": 486283107
+ },
  "art/niyara/README_head.md": {
   "remote": "/my-project/art/niyara/README_head.md",
   "sha256": "3bd8a9c45f269a5d77bc88d6bf2e4a907c2d9f1d215995105995fe97a8ad8ab4",
@@ -12496,8 +12526,8 @@
  },
  "tools/storage/mailru_webdav.py": {
   "remote": "/my-project/tools/storage/mailru_webdav.py",
-  "sha256": "de4898ab9b844746482135eebd4cd604ba6056c683a2fa11ac5e59de0922e9a7",
-  "size": 12143
+  "sha256": "e849c2df2fe339703cc109a5817b9cd1b92e8e85714b01c0e570eee60a3cee3f",
+  "size": 14940
  },
  "web/assets/logo.jpg": {
   "remote": "/my-project/web/assets/logo.jpg",

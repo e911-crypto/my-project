@@ -119,6 +119,7 @@ def remote_size(rel):
 
 
 SKIP = (".git", os.path.join("game", ".godot"))          # служебная папка git и кэш Godot (пересоздаётся) — не выгружаются
+SKIP_FILES = {os.path.join("tools", "storage", c + "_manifest.json") for c in ("mailru", "yandex")}   # меняются во время выгрузки — в git
 
 
 _LOCK = threading.Lock()
@@ -151,14 +152,48 @@ def _push_one(f, rel, size, h):
             rs, rh = ya_meta(rel)
             ok = ok and rs == size and rh == h
             out = "API"
+        elif size > CHUNK:                                # Облако Mail.ru не принимает по WebDAV длинную загрузку (show.blend 1,37 ГБ и кусок 900 МБ
+            ok, out, err, rs = _push_parts(f, rel, size)  # 20.12.2026: тело ушло, ответа нет) — кусками по CHUNK, сборка при pull
         else:
-            rc, out, err = curl("-T", f, "-o", "/dev/null", "-w", "%{http_code}", url(rel))
+            rc, out, err = curl("-Y", "1000", "-y", "120", "-T", f, "-o", "/dev/null", "-w", "%{http_code}", url(rel))
             rs = remote_size(rel)
             ok = rc == 0 and out in ("200", "201", "204") and rs == size
         if ok:
             break
     print("%s %s  %.1f МБ  код %s  в Облаке %d байт" % ("OK " if ok else "ОШИБКА", rel, size / 1e6, out, rs), flush=True)
     return ok, err
+
+
+CHUNK = int(float(os.environ.get("MAILRU_CHUNK_MB", "200")) * 1e6)
+
+
+def part_names(rel, size):
+    return ["%s.part%03d" % (rel, i) for i in range((size + CHUNK - 1) // CHUNK)]
+
+
+def _push_parts(f, rel, size):
+    """Файл > CHUNK — кусками <rel>.partNNN (временный кусок пишется рядом в TMPDIR и удаляется)."""
+    import tempfile
+    names = part_names(rel, size)
+    with open(f, "rb") as src:
+        for i, nm in enumerate(names):
+            n = min(CHUNK, size - i * CHUNK)
+            fd, tmp = tempfile.mkstemp(prefix="chunk_")
+            try:
+                with os.fdopen(fd, "wb") as dst:
+                    left = n
+                    while left:
+                        b = src.read(min(left, 1 << 22))
+                        dst.write(b)
+                        left -= len(b)
+                if remote_size(nm) != n:
+                    rc, out, err = curl("-Y", "1000", "-y", "120", "-T", tmp, "-o", "/dev/null", "-w", "%{http_code}", url(nm))
+                    if rc != 0 or out not in ("200", "201", "204") or remote_size(nm) != n:
+                        return False, out, "кусок %s: код %s %s" % (nm, out, err), -1
+                print("  кусок %s  %.1f МБ" % (nm, n / 1e6), flush=True)
+            finally:
+                os.remove(tmp)
+    return True, "201×%d" % len(names), "", sum(remote_size(nm) for nm in names)
 
 
 def push(paths, ext_prefix=None):
@@ -171,8 +206,8 @@ def push(paths, ext_prefix=None):
         p = os.path.abspath(p)
         if os.path.isdir(p):
             for d, dirs, fs in os.walk(p):
-                dirs[:] = [x for x in dirs if os.path.relpath(os.path.join(d, x), ROOT) not in SKIP]
-                files += [os.path.join(d, f) for f in fs]
+                dirs[:] = [x for x in dirs if os.path.relpath(os.path.join(d, x), ROOT) not in SKIP and x != "__pycache__"]
+                files += [os.path.join(d, f) for f in fs if os.path.relpath(os.path.join(d, f), ROOT) not in SKIP_FILES]
         else:
             files.append(p)
     todo = []
@@ -191,6 +226,8 @@ def push(paths, ext_prefix=None):
         with _LOCK:
             if ok:
                 m[rel] = {"size": size, "sha256": h, "remote": BASE + "/" + rel.replace(os.sep, "/")}
+                if CLOUD != "yandex" and size > CHUNK:
+                    m[rel]["parts"] = part_names(rel, size)
                 if ext_prefix is not None:
                     m[rel]["local"] = f
                 save(m)
@@ -216,6 +253,17 @@ def pull(mask=""):
             r = subprocess.run(["curl", "-sS", "-L", "--retry", "3", "--max-time", "3600", "-o", dst + ".part", j.get("href", "")],
                                capture_output=True, text=True)
             rc = r.returncode if code == 200 else 1
+        elif e.get("parts"):                              # собрать из кусков
+            rc = 0
+            with open(dst + ".part", "wb") as o:
+                for nm in e["parts"]:
+                    r_, out, err = curl(url(nm), out=dst + ".chunk")
+                    rc = rc or r_
+                    with open(dst + ".chunk", "rb") as c:
+                        for b in iter(lambda: c.read(1 << 22), b""):
+                            o.write(b)
+            if os.path.exists(dst + ".chunk"):
+                os.remove(dst + ".chunk")
         else:
             rc, out, err = curl(url(rel), out=dst + ".part")
         if rc != 0 or sha256(dst + ".part") != e["sha256"]:
@@ -227,7 +275,7 @@ def pull(mask=""):
 def verify():
     bad = 0
     for rel, e in sorted(load().items()):
-        rs = ya_meta(rel)[0] if CLOUD == "yandex" else remote_size(rel)
+        rs = ya_meta(rel)[0] if CLOUD == "yandex" else (sum(remote_size(nm) for nm in e["parts"]) if e.get("parts") else remote_size(rel))
         if rs != e["size"]:
             bad += 1
             print("НЕ СОВПАДАЕТ", rel, rs, e["size"])
