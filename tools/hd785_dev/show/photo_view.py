@@ -71,6 +71,7 @@ for o in bpy.data.objects:
     # по фото заказчика IMG_1584 / 1585 / 2514: ступицы и их крышки жёлтые; цилиндры подъёма кузова — жёлтая гильза, хромированные ступени и шток
     if cn.startswith("front_brakes") and t in ("ступица","крышка","колпак"): m=mat(YEL)
     if cn=="chassis" and t in ("cover","carrier","hub","retainer") and xmax>2.0: m=mat(YEL)
+    if cn=="chassis" and "561-22-72891" in o.name: m=mat(YEL)     # крышка окна на внутреннем барабане ступицы (21.12.2026) — окрашена со ступицей
     if cn=="chassis" and t=="cylinder_no1": m=mat(YEL)
     if cn=="chassis" and t in ("cylinder_no2","piston_rod"): m=mat(CHR,0.2,0.9)
     # баки (IMG_1584 правый борт, IMG_1621 левый борт): корпуса, кронштейны, лестница — чёрная эмаль, как рама

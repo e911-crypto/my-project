@@ -23,6 +23,10 @@
 
 Координаты — как у hd785_rear_axle.py: начало — центр оси моста; x — поперёк (левый борт +), y — вверх, z — вперёд.
 Все размеры — замер по разрезу (± 10 мм по радиусу, ± 30 мм вдоль оси), кроме указанных в мануале; ОЦЕНКА помечена.
+МАСШТАБ (найдено 21.12.2026, docs/measure/rear_hub_561-22-72715.md): разрез читался при 843 пкс/м (300 dpi), верно — 785 пкс/м
+  (закраина обода Ø1448, плоскости ободьев 1,366 / 2,102, вид сверху моста 9JY03185 по колее). Наружный контур ступицы, приливы,
+  барабан у водила и окружность болтов водила переведены в 785 пкс/м; внутреннее устройство пока в 843 пкс/м (на ≈ 7 % меньше) —
+  долг ремонтного прохода.
 ТОРМОЗ (F3500-011006…009) — hd785_rear_brake.py; ступица колеса охватывает наружный барабан тормоза колоколом (x 1,326…1,566).
 """
 import os
@@ -51,11 +55,11 @@ RATIO = 1.0 + N_RING / N_SUN
 
 # ---- осевые станции (x, м) ----
 X_SPF0, X_SPF1 = 1.038, 1.088         # фланец цапфы у картера (торец трубы картера x 1,038)
-X_IF0, X_IF1 = 1.326, 1.366           # фланец ступицы под внутренний обод (привалочная плоскость 1,366)
+X_IF0, X_IF1 = 1.326, 1.366           # фланец ступицы под внутренний обод (привалочная плоскость 1,366); X_IF0 — прежний, не используется
 X_IB0, X_IB1 = 1.528, 1.621           # внутренний подшипник 561-22-62990
 X_OB0, X_OB1 = 1.924, 2.009           # наружный подшипник 561-22-72961
 X_SP_END = 2.0575                     # торец цапфы
-X_OF0, X_OF1 = 2.062, 2.102           # фланец ступицы под наружный обод (привалочная плоскость 2,102)
+X_OF0, X_OF1 = 2.062, 2.102           # наружная грань приливов = привалочная плоскость наружного обода 2,102; X_OF0 — прежний, не используется
 X_RG0, X_RG1 = 2.094, 2.273           # коронная
 X_HT1 = 2.128                         # конец зубчатого венца внутренней ступицы
 X_CI0, X_CI1 = 2.098, 2.127           # внутренняя щека водила
@@ -66,7 +70,20 @@ R_SHAFT = 0.0436                      # вал Ø87
 R_PINP = 0.050                        # палец сателлита Ø100
 R_PLB = 0.090                         # расточка сателлита Ø180 (стопорное кольцо 04071-00180 — для отверстия Ø180)
 R_STUD, D_PAIR, NPAIR = 0.505, 0.07, 10   # шпильки ободьев — как в hd785_wheel.py
-R_CB = 0.415                          # окружность 39 болтов водила
+R_CB = 0.440                          # окружность 39 болтов водила [С15] (было 0,415 — масштаб 843 пкс/м)
+# ---- наружный контур ступицы 561-22-72715 (21.12.2026): разрез 9JY03187 при 785 пкс/м и вид сверху моста 9JY03185,
+# docs/measure/rear_hub_561-22-72715.md С1…С19. Внутреннее устройство пока в прежнем масштабе 843 пкс/м (долг ремонтного прохода)
+X_IFS, X_IFT = 1.3112, 1.3316          # внутренний фланец: торец ступени / торец тонкой части [С3]
+R_IF, R_IFS = 0.539, 0.481             # верх внутреннего фланца [С1] / верх ступени [С4 ОЦЕНКА]
+R_IDN, X_IDN = 0.468, 1.452            # барабан у фланца под лепестком обода, шайбами и гайками внутреннего колеса [С5 ОЦЕНКА]
+R_ID = 0.474                           # внутренний барабан [С6]
+R_NECK = 0.3096                        # шейка [С8]
+R_DRUM = 0.467                         # барабан у водила [С14]
+R_BELL = 0.412                         # расточка «колокола» над тормозом (прежняя; по разрезу при 785 пкс/м — 0,443)
+X_LUG0, R_LUG, W_LUG = 2.0127, 0.536, 0.140   # приливы: внутренняя грань, верх, ширина [С10…С12]
+X_PK_HB = 1.598                        # карман под головки 36 болтов М20 держателя тормоза: x 1,566…1,598, r 0,330…0,402
+WIN_IF = (0.515, 0.050, 0.0175)        # 2 окна внутреннего фланца: R, полудлина, полуширина [С16 ОЦЕНКА]
+X_C23, A_C23 = 1.505, math.pi / 2      # крышка 23 на внутреннем барабане: середина по x, угол (до поворота узла) [С17, С18]
 TH_ASM = math.radians(252.0)          # поворот узла вокруг оси: кронштейн вентиля (строится на угле 0) → просвет ободьев, где идёт удлинитель
 PL_ANG = tuple(math.radians(q) for q in (198.0, 318.0, 78.0))   # углы сателлитов до поворота; после него первый — вверху (разрез 9JY03187)
 
@@ -108,11 +125,53 @@ def _rv(bm, sx, prof, seg=72):
     _rev(bm, (0.0, 0.0, 0.0), (float(sx), 0.0, 0.0), [(max(r, TINY), x) for x, r in prof], seg)
 
 
+def _drop_slivers(o, vmin=1e-8):
+    """Удаляет из сетки отдельные оболочки нулевого объёма (< vmin м³) — остатки булева вычитания по осям отверстий."""
+    b_ = bmesh.new(); b_.from_mesh(o.data); b_.verts.ensure_lookup_table()
+    seen, kill = set(), []
+    for v in b_.verts:
+        if v.index in seen:
+            continue
+        st, vs = [v], []
+        seen.add(v.index)
+        while st:
+            q = st.pop(); vs.append(q)
+            for e in q.link_edges:
+                w = e.other_vert(q)
+                if w.index not in seen:
+                    seen.add(w.index); st.append(w)
+        fs = {f for q in vs for f in q.link_faces}
+        vol = sum(f.verts[0].co.dot(f.verts[i].co.cross(f.verts[i + 1].co)) for f in fs for i in range(1, len(f.verts) - 1)) / 6.0
+        ext = sorted(max(q.co[i] for q in vs) - min(q.co[i] for q in vs) for i in range(3))
+        if len(vs) < 5000 and (abs(vol) < vmin or ext[1] < 5e-4):       # нулевой объём или «игла» вдоль оси отверстия
+            kill += vs
+    if kill:
+        bmesh.ops.delete(b_, geom=kill, context="VERTS"); b_.to_mesh(o.data)
+    b_.free()
+    return len(kill)
+
+
+def _cyl_closed(bm, base, a, r, L, seg=16):
+    """Сплошной цилиндр-резец с плоскими торцами. 21.12.2026: резцом был HF._cyl — тело вращения с осевым каналом r 0,1 мм (TINY),
+    после вычитания в каждом отверстии оставалась «игла» по оси (род ступицы 84 вместо 80, ложные пересечения с болтами)."""
+    a = Vector(a).normalized(); base = Vector(base)
+    u = a.orthogonal().normalized(); w = a.cross(u)
+    r0, r1 = [], []
+    for k in range(seg):
+        t = 2 * math.pi * k / seg
+        d = u * (r * math.cos(t)) + w * (r * math.sin(t))
+        r0.append(bm.verts.new(HF._bl(base + d))); r1.append(bm.verts.new(HF._bl(base + a * L + d)))
+    bm.faces.new(r0[::-1]); bm.faces.new(r1)
+    for k in range(seg):
+        j = (k + 1) % seg
+        bm.faces.new((r0[k], r0[j], r1[j], r1[k]))
+
+
 def _cut(o, cutters, rho=STEEL):
     """Булево вычитание (EXACT): cutters — [(точка, ось, r, длина, сегментов)] — цилиндры от точки вдоль оси."""
     bm = bmesh.new()
     for base, a, r, L, seg in cutters:
-        _cyl(bm, Vector(base), Vector(a).normalized(), r, L, seg)
+        _cyl_closed(bm, Vector(base), Vector(a).normalized(), r, L, seg)
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     me = bpy.data.meshes.new("cut"); bm.to_mesh(me); bm.free()
     t = bpy.data.objects.new("cut", me); bpy.context.scene.collection.objects.link(t)
@@ -122,6 +181,7 @@ def _cut(o, cutters, rho=STEEL):
     b_ = bmesh.new(); b_.from_mesh(o.data); bmesh.ops.remove_doubles(b_, verts=list(b_.verts), dist=2e-6)
     bmesh.ops.dissolve_degenerate(b_, edges=list(b_.edges), dist=1e-6); b_.to_mesh(o.data); b_.free()
     bpy.data.objects.remove(t, do_unlink=True); bpy.data.meshes.remove(me)
+    _drop_slivers(o)
     for p in o.data.polygons:
         p.use_smooth = False
     o["mass"] = float(_volume_of(o) * rho)
@@ -265,26 +325,77 @@ def build_side(coll, M, sx):
     bm = bmesh.new(); _oring(bm, P(1.522), X, 0.472, 0.0020); emit(F5, "o-ring", "561-22-78290", bm, "rubber", RUBBER)
 
     # ================= F3500-011004: ступица колеса, подшипники, коронная, внутренняя ступица, водило =================
-    # 1 ступица колеса 561-22-72715: фланцы под ободья, гнёзда подшипников, барабан над коронной, 39 резьб М24 в торце
+    # 1 ступица колеса 561-22-72715 (21.12.2026, IMG_2531, рис. 301 / 302, разрез 9JY03187 при 785 пкс/м, вид сверху 9JY03185):
+    # сплошной внутренний фланец с двумя окнами; внутренний барабан с окном под крышку 23; шейка; раструб; 10 литых приливов с парами
+    # шпилек наружного обода (было: второй сплошной фланец r 0,575); барабан над коронной; 39 резьб М24 в торце.
+    # Наружный контур [С1…С14]; внутренний (гнёзда подшипников, перегородка, посадка коронной) — прежний.
+    # Переход барабана к шейке сдвинут наружу на 31 мм против разреза (ОЦЕНКА): перегородка и тормоз стоят по прежнему масштабу.
+    ext = [(X_IFS, R_BELL), (X_IFS, R_IFS), (X_IFT, R_IFS), (X_IFT, R_IF - 0.005), (X_IFT + 0.005, R_IF), (X_IF1 - 0.005, R_IF), (X_IF1, R_IF - 0.005),
+           (X_IF1, R_IDN + 0.005), (X_IF1 + 0.005, R_IDN), (X_IDN, R_IDN), (X_IDN + 0.006, R_ID - 0.003), (X_IDN + 0.012, R_ID),
+           (1.551, R_ID), (1.566, 0.470), (1.579, 0.462), (1.592, 0.450), (1.599, 0.435), (1.605, 0.414), (1.611, 0.396), (1.621, 0.367),
+           (1.636, 0.340), (1.656, 0.320), (1.675, R_NECK), (1.835, R_NECK), (1.899, 0.316), (1.937, 0.330), (1.975, 0.355), (2.000, 0.382),
+           (2.020, 0.410), (2.040, 0.436), (2.060, 0.454), (2.080, 0.463), (2.100, R_DRUM), (X_CD0, R_DRUM)]
+    intr = [(X_CD0, 0.395), (2.085, 0.395), (2.060, 0.360), (2.025, 0.290), (X_OB1, 0.235), (X_OB0, 0.235), (X_OB0, 0.215), (1.900, 0.215), (1.870, 0.257),
+            (1.680, 0.257), (1.650, 0.215), (X_IB1, 0.215), (X_IB1, 0.240), (1.519, 0.240), (1.519, R_BELL)]
     bm = bmesh.new()
-    _rv(bm, sx, [(X_IF0, 0.412), (X_IF0, 0.575), (X_IF1, 0.575), (X_IF1, 0.444), (1.566, 0.444), (1.566, 0.300), (1.580, 0.288), (1.950, 0.288), (2.010, 0.330),
-                 (X_OF0, 0.400), (X_OF0, 0.575), (X_OF1, 0.575), (X_OF1, 0.435), (X_CD0, 0.435), (X_CD0, 0.395), (2.085, 0.395),
-                 (2.060, 0.360), (2.025, 0.290), (X_OB1, 0.235), (X_OB0, 0.235), (X_OB0, 0.215), (1.900, 0.215), (1.870, 0.257),
-                 (1.680, 0.257), (1.650, 0.215), (X_IB1, 0.215), (X_IB1, 0.240), (1.519, 0.240), (1.519, 0.412)], 120)
+    _rv(bm, sx, ext + intr, 120)
     hub = emit(F4, "hub", "561-22-72715", bm, "yellow")
+    # 10 приливов: по окружности 0,140 (вверху 0,124), фаски 12 мм; низ r 0,398 — в раструбе и над посадкой коронной (r 0,395)
+    bm = bmesh.new()
+    for a, y, z in _ring_pts(NPAIR, R_STUD, math.pi / NPAIR):
+        e = (math.cos(a), math.sin(a)); t = (-math.sin(a), math.cos(a))
+        prof = [(R_LUG - 0.012, -W_LUG / 2 + 0.008), (R_LUG, -W_LUG / 2 + 0.020), (R_LUG, W_LUG / 2 - 0.020), (R_LUG - 0.012, W_LUG / 2 - 0.008)]
+        top = [(r * e[0] + v * t[0], r * e[1] + v * t[1]) for r, v in prof]
+        bot = [(0.398 * math.cos(a + v / 0.398), 0.398 * math.sin(a + v / 0.398)) for v in [W_LUG / 2 - W_LUG * k / 8 for k in range(9)]]
+        _prism_zy(bm, _poly_ccw(top + bot), *xr(X_LUG0, X_OF1))
+    _union(hub, bm)
     cuts = [(P(X_CD0 + 0.002, y, z), -X, 0.0121, 0.050, 48) for a, y, z in _ring_pts(40, R_CB)][1:]
     for y, z in stud_pts():
-        cuts.append((P(X_IF0 - 0.002, y, z), X, 0.0142, 0.044, 16))
-        cuts.append((P(X_OF0 - 0.002, y, z), X, 0.0142, 0.044, 16))
-    cuts.append((P(X_OF0 - 0.002, 0.0, 0.500), X, 0.016, 0.044, 24))      # проход удлинителя вентиля сквозь наружный фланец (между парами шпилек)
+        cuts.append((P(X_IFT - 0.002, y, z), X, 0.0142, X_IF1 - X_IFT + 0.004, 16))
+        cuts.append((P(X_LUG0 - 0.002, y, z), X, 0.0142, X_OF1 - X_LUG0 + 0.004, 16))
     _cut(hub, cuts)
+    # 2 окна внутреннего фланца между парами (0° и 180°): продолговатые, вдоль окружности [С16]
+    bm = bmesh.new()
+    rw, hw, ww = WIN_IF
+    for a0 in (0.0, math.pi):
+        pts = []
+        for k in range(13):
+            q = math.pi / 2 - math.pi * k / 12
+            pts.append((hw - ww + ww * math.cos(q), ww * math.sin(q)))
+        for k in range(13):
+            q = -math.pi / 2 - math.pi * k / 12
+            pts.append((-(hw - ww) + ww * math.cos(q), ww * math.sin(q)))
+        poly = [((rw + rr) * math.cos(a0 + tt / rw), (rw + rr) * math.sin(a0 + tt / rw)) for tt, rr in pts]
+        _prism_zy(bm, _poly_ccw(poly), *xr(X_IFT - 0.004, X_IF1 + 0.004))
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    me = bpy.data.meshes.new("win"); bm.to_mesh(me); bm.free()
+    tw = bpy.data.objects.new("win", me); bpy.context.scene.collection.objects.link(tw)
+    m_ = hub.modifiers.new("win", "BOOLEAN"); m_.operation = "DIFFERENCE"; m_.solver = "EXACT"; m_.object = tw
+    new = bpy.data.meshes.new_from_object(hub.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    hub.modifiers.remove(m_); old = hub.data; hub.data = new; bpy.data.meshes.remove(old)
+    bpy.data.objects.remove(tw, do_unlink=True); bpy.data.meshes.remove(me)
+    # карман под головки 36 болтов М20×90 держателя тормоза (наружная грань перегородки x 1,566 — прежняя) и окно под крышку 23
+    bm = bmesh.new()
+    _rv(bm, sx, [(1.566, 0.330), (1.566, 0.402), (X_PK_HB, 0.402), (X_PK_HB, 0.330)], 120)
+    ca, sa = math.cos(A_C23), math.sin(A_C23)
+    wpoly = [((r * ca - v * sa), (r * sa + v * ca)) for r, v in ((0.410, -0.045), (0.49, -0.045), (0.49, 0.045), (0.410, 0.045))]
+    _prism_zy(bm, _poly_ccw(wpoly), *xr(X_C23 - 0.0225, X_C23 + 0.0225))
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    me = bpy.data.meshes.new("pk"); bm.to_mesh(me); bm.free()
+    tw = bpy.data.objects.new("pk", me); bpy.context.scene.collection.objects.link(tw)
+    m_ = hub.modifiers.new("pk", "BOOLEAN"); m_.operation = "DIFFERENCE"; m_.solver = "EXACT"; m_.object = tw
+    new = bpy.data.meshes.new_from_object(hub.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    hub.modifiers.remove(m_); old = hub.data; hub.data = new; bpy.data.meshes.remove(old)
+    bpy.data.objects.remove(tw, do_unlink=True); bpy.data.meshes.remove(me)
+    hub["mass"] = float(_volume_of(hub) * STEEL)
     # перегородка ступицы: 36 отверстий под болты М20×90 держателя внутреннего барабана тормоза
     _cut(hub, [(P(1.517) + HRB.E(a - TH_ASM) * HRB.R_HB, X, 0.011, 0.051, 16) for a, y, z in _ring_pts(HRB.N_HB, HRB.R_HB)])
-    # 2, 3 шпильки ободьев: 569-22-72860 — внутренний обод, 569-22-72850 — наружный (по 20; головка с внутренней стороны фланца)
-    for num, xf in (("569-22-72860", X_IF0), ("569-22-72850", X_OF0)):
+    # 2, 3 шпильки ободьев: 569-22-72860 — внутренний обод (головка у торца тонкой части фланца), 569-22-72850 — наружный
+    # (головка у внутренней грани прилива; длиннее на толщину прилива — ОЦЕНКА [С19]); выступ за привалочную плоскость — 0,100, как было
+    for num, xf, L in (("569-22-72860", X_IFT, X_IF1 + 0.100 - X_IFT), ("569-22-72850", X_LUG0, X_OF1 + 0.100 - X_LUG0)):
         for y, z in stud_pts():
             bm = bmesh.new()
-            _rev(bm, P(xf - 0.010, y, z), X, [(TINY, 0), (0.021, 0), (0.021, 0.010), (0.014, 0.010), (0.014, 0.150), (TINY, 0.150)], 20)
+            _rev(bm, P(xf - 0.010, y, z), X, [(TINY, 0), (0.021, 0), (0.021, 0.010), (0.014, 0.010), (0.014, 0.010 + L), (TINY, 0.010 + L)], 20)
             emit(F4, "bolt", num, bm, "steel_light")
     # 5 внутренний и 4 наружный конические подшипники (установка «О»: большие торцы роликов — навстречу друг другу наружу)
     bm = bmesh.new(); _taper_bearing(bm, sx, X_IB0, X_IB1, 0.150, 0.240, 26, False); emit(F4, "bearing", "561-22-62990", bm, "steel_light")
@@ -324,7 +435,7 @@ def build_side(coll, M, sx):
     _cut(ih, cuts)
     # 13 водило 561-22-72613: наружный диск (фланец на 39 болтах), три перемычки между сателлитами, внутренняя щека
     bm = bmesh.new()
-    _rv(bm, sx, [(X_CD0, 0.075), (X_CD0, 0.435), (X_CD1, 0.435), (X_CD1, 0.075)], 120)
+    _rv(bm, sx, [(X_CD0, 0.075), (X_CD0, R_DRUM), (X_CD1, R_DRUM), (X_CD1, 0.075)], 120)      # наружный край — по барабану [С14]
     car = emit(F4, "carrier", "561-22-72613", bm, "yellow", smooth=False)
     bm = bmesh.new()
     _rv(bm, sx, [(X_CI0, 0.132), (X_CI0, 0.262), (X_CI1, 0.262), (X_CI1, 0.132)], 96)
@@ -436,19 +547,26 @@ def build_side(coll, M, sx):
     for zq in (0.330, 0.365):
         bm = bmesh.new(); _washer(bm, P(X_CD1 + 0.010, 0.0, zq), X, 0.012, 0.0025); emit(F5, "washer", "01643-31232", bm)
         bm = bmesh.new(); _bolt(bm, P(X_CD1 + 0.0125, 0.0, zq), X, 0.012, 0.045); emit(F5, "bolt", "01010-81245", bm)
-    # 23 крышка 561-22-72891 на бочке ступицы (смотровое окно — ОЦЕНКА места и размеров), 24 болты М16×50 ×4, 25 шайбы
+    # 23 крышка 561-22-72891 окна внутреннего барабана (21.12.2026: была на шейке x 1,70…1,80 — место ОЦЕНКА; по фото IMG_2531 и
+    # рис. 302 окно — на внутреннем барабане у фланца): гнутая по барабану r 0,474, 0,085 × 0,15 × 0,012 (ОЦЕНКА), 4 болта М16×50 (24)
+    # с шайбами (25) радиально в стенку [С17, С18]
+    r0, r1, hx, ht = R_ID, R_ID + 0.012, 0.0425, 0.075
+    ang = ht / r0
+    nq = 16
+    arc_o = [(r1 * math.cos(A_C23 - ang + 2 * ang * k / nq), r1 * math.sin(A_C23 - ang + 2 * ang * k / nq)) for k in range(nq + 1)]
+    arc_i = [(r0 * math.cos(A_C23 + ang - 2 * ang * k / nq), r0 * math.sin(A_C23 + ang - 2 * ang * k / nq)) for k in range(nq + 1)]
     bm = bmesh.new()
-    y0 = 0.288
-    xa, xb = xr(1.70, 1.80)
-    _prism_zy(bm, [(-0.07, y0), (0.07, y0), (0.07, y0 + 0.012), (-0.07, y0 + 0.012)], xa, xb)
+    _prism_zy(bm, _poly_ccw(arc_o + arc_i), *xr(X_C23 - hx, X_C23 + hx))
     c23 = emit(F5, "cover", "561-22-72891", bm, "yellow", smooth=False)
     c23c, hubc = [], []
-    for xq in (1.715, 1.785):
-        for zq in (-0.055, 0.055):
-            yq = y0 + 0.012
-            c23c.append((P(xq, yq + 0.001, zq), (0, -1, 0), 0.0088, 0.014, 12)); hubc.append((P(xq, y0 + 0.001, zq), (0, -1, 0), 0.008, 0.050, 12))
-            bm = bmesh.new(); _washer(bm, P(xq, yq, zq), (0, 1, 0), 0.016, 0.003); emit(F5, "washer", "01643-31645", bm)
-            bm = bmesh.new(); _bolt(bm, P(xq, yq + 0.003, zq), (0, 1, 0), 0.016, 0.050); emit(F5, "bolt", "01010-61650", bm)
+    for xq in (X_C23 - 0.026, X_C23 + 0.026):
+        for v in (-0.058, 0.058):
+            ab = A_C23 + v / r0
+            eb = Vector((0.0, math.sin(ab), math.cos(ab)))
+            c23c.append((P(xq) + eb * (r1 + 0.001), -eb, 0.0088, 0.014, 12))
+            hubc.append((P(xq) + eb * (r0 + 0.001), -eb, 0.008, 0.050, 12))
+            bm = bmesh.new(); _washer(bm, P(xq) + eb * r1, eb, 0.016, 0.003); emit(F5, "washer", "01643-31645", bm)
+            bm = bmesh.new(); _bolt(bm, P(xq) + eb * (r1 + 0.003), eb, 0.016, 0.050); emit(F5, "bolt", "01010-61650", bm)
     _cut(c23, c23c); _cut(hub, hubc)
     ct, st = math.cos(TH_ASM), math.sin(TH_ASM)
     for o in out:

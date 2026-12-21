@@ -21,8 +21,8 @@
  },
  "CLAUDE.md": {
   "remote": "/my-project/CLAUDE.md",
-  "sha256": "b36c9e1dba6225eda5e1a70b3df3b3abef4f7bf03a8bf7594f189bcf9dfa4c06",
-  "size": 195461
+  "sha256": "5e9cfd0ec964777cb2f6ab89afe3c0e88fe2ecda76c3ecdcf094b4c3f7f0ec9d",
+  "size": 198482
  },
  "README.md": {
   "remote": "/my-project/README.md",
@@ -61,8 +61,8 @@
    "_full_models/truck/show_oper.blend.part002"
   ],
   "remote": "/my-project/_full_models/truck/show_oper.blend",
-  "sha256": "c11e0a990ebbfa7ac25a9f91786675cc4882da5a758cb6b4e1726c76c6667996",
-  "size": 410650473
+  "sha256": "ed2691301195e25f04d9ad733d474b736fd62e673545c86ac5f46f4f317625eb",
+  "size": 419606670
  },
  "_git/inc_0001_42daa2a51552.bundle": {
   "local": "/root/.cache/my-project-bundles/inc_0001_42daa2a51552.bundle",
@@ -111,6 +111,12 @@
   "remote": "/my-project/_git/inc_0008_2e5cc3565229.bundle",
   "sha256": "11f87c91a1abd26ed28ec6346e7c2585633e24cdb8e5443d988e1eb6cbf5a64f",
   "size": 2916431
+ },
+ "_git/inc_0009_dd9e7f5c5f46.bundle": {
+  "local": "/root/.cache/my-project-bundles/inc_0009_dd9e7f5c5f46.bundle",
+  "remote": "/my-project/_git/inc_0009_dd9e7f5c5f46.bundle",
+  "sha256": "b5199668f76830306c2c0f8398ed7ba284641c1d14e9b8a0b0219519a5411a99",
+  "size": 2726277
  },
  "art/niyara/README_head.md": {
   "remote": "/my-project/art/niyara/README_head.md",
@@ -259,23 +265,23 @@
  },
  "assets_src/hd785_scene/part_24_wheel_front.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_24_wheel_front.blend",
-  "sha256": "6d999c6cf3f35794f2eb948697eb4f572bfd4f0a23e892ce535bb898199ebd60",
-  "size": 1898946
+  "sha256": "e58428154b2652c76aa844b3dc4c27aaec016baa215fea1d79b70a5f3b7944f0",
+  "size": 2178343
  },
  "assets_src/hd785_scene/part_25_wheel_inner.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_25_wheel_inner.blend",
-  "sha256": "f773f88f4dba1cdd03a7a95619d67d3d1a8bc8bb0728f2d0f44016657791960c",
-  "size": 1859154
+  "sha256": "ef2ce7994c6ef3159614c6901336bca38ea35cef164e08d74a14cc7d7487377b",
+  "size": 2139102
  },
  "assets_src/hd785_scene/part_26_wheel_outer.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_26_wheel_outer.blend",
-  "sha256": "da34d3863960eab82aed2f697556cb66e6ef904a9b8cb916390b99b10698dd06",
-  "size": 1851414
+  "sha256": "9aa3f9c6b54cc44a1c8b3458ec1a431e857cce42550bffb7a3da4db59cc92d92",
+  "size": 2123159
  },
  "assets_src/hd785_scene/part_27_wheels.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_27_wheels.blend",
-  "sha256": "e259ce6104b46b04ee0452412187fdd3e5b56becb462d61b06bbcbfde9099982",
-  "size": 5327473
+  "sha256": "a64486c687fe88872f30f4df65eb8b597699529dcb28f50a86ef9a7d930de8c3",
+  "size": 12378577
  },
  "assets_src/hd785_scene/part_28_tanks.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_28_tanks.blend",
@@ -566,6 +572,11 @@
   "remote": "/my-project/docs/measure/turbo_KTR110L_6505-67-5030.md",
   "sha256": "cbdfce1fa1d4ae7da1a0a97f48536c4d192b7375969d9aa8723e929ae08904a0",
   "size": 22283
+ },
+ "docs/measure/tyre_lettering.md": {
+  "remote": "/my-project/docs/measure/tyre_lettering.md",
+  "sha256": "11ce00b891451a646d5ba08c8eae82903b42c2521dae118c57bfc1afaa839839",
+  "size": 3335
  },
  "docs/measure/tyre_tread_VRLS.md": {
   "remote": "/my-project/docs/measure/tyre_tread_VRLS.md",
@@ -1811,6 +1822,21 @@
   "remote": "/my-project/docs/renders/hd785_std_2026-12-20/08_bottom.png",
   "sha256": "d58e8f6549a7d81ce06371ce875cdda6e53ca2fc8b66dfaf8681a871a9ec2c9d",
   "size": 1379686
+ },
+ "docs/renders/hd785_tires_2026-12-21/koleso_l.png": {
+  "remote": "/my-project/docs/renders/hd785_tires_2026-12-21/koleso_l.png",
+  "sha256": "0ea22fe098c9bc05c2bdaef27d7a6973ad850fba883b5a3e841e2ddfff30f3ce",
+  "size": 990319
+ },
+ "docs/renders/hd785_tires_2026-12-21/marka.png": {
+  "remote": "/my-project/docs/renders/hd785_tires_2026-12-21/marka.png",
+  "sha256": "07f17b2cff8c7e013ce4f2a251765272fc1c816339eab7de46b684c69069e2da",
+  "size": 884026
+ },
+ "docs/renders/hd785_tires_2026-12-21/nomer_shiny.png": {
+  "remote": "/my-project/docs/renders/hd785_tires_2026-12-21/nomer_shiny.png",
+  "sha256": "b85c581024e0042f1a9b9d27db3bdb2928e2e20f36e1c08a52ca285edffa45c6",
+  "size": 838673
  },
  "docs/renders/steer_frame_mount.png": {
   "remote": "/my-project/docs/renders/steer_frame_mount.png",
@@ -8509,8 +8535,8 @@
  },
  "tools/blender/hd785_wheel.py": {
   "remote": "/my-project/tools/blender/hd785_wheel.py",
-  "sha256": "31c3e5b54a1c4bfc68d274e24196b3f9734dc2530d77f7e6a778f1cca5f31f01",
-  "size": 83411
+  "sha256": "8d02e8d03e4ae663c71921e6dea9128a1297b1f840288a4bcf21d2539457e7d3",
+  "size": 87608
  },
  "tools/blender/heads.py": {
   "remote": "/my-project/tools/blender/heads.py",
@@ -9401,6 +9427,11 @@
   "remote": "/my-project/tools/hd785_dev/show/fix_front_hub_rim.py",
   "sha256": "3b326c388e34b00d136cc66d5fd4790de2fc0df0c55ca6f0c7dbd320ba4f7074",
   "size": 10876
+ },
+ "tools/hd785_dev/show/fix_tire_serials.py": {
+  "remote": "/my-project/tools/hd785_dev/show/fix_tire_serials.py",
+  "sha256": "cf521d9568ec014e479422eec7eeaf331e09b637ea966177450b7a11011e4a28",
+  "size": 7454
  },
  "tools/hd785_dev/show/fix_valve_slot.py": {
   "remote": "/my-project/tools/hd785_dev/show/fix_valve_slot.py",
