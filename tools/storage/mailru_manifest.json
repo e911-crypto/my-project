@@ -21,8 +21,8 @@
  },
  "CLAUDE.md": {
   "remote": "/my-project/CLAUDE.md",
-  "sha256": "80aba3876651b525fd6eee805b29a0c339f358732f61cbab3ad60954b281858d",
-  "size": 203990
+  "sha256": "ef463ba2b9639e98dc4fd37fe1bb459b3b34a9009a82a28deca06cc1f57b77c7",
+  "size": 205408
  },
  "README.md": {
   "remote": "/my-project/README.md",
@@ -61,8 +61,8 @@
    "_full_models/truck/show_oper.blend.part002"
   ],
   "remote": "/my-project/_full_models/truck/show_oper.blend",
-  "sha256": "877e4d986665dafafb843134556d132c4953edd951976f57cca49636ca933d52",
-  "size": 419618704
+  "sha256": "712622558677f26b4a13cd2338e7532a704c040564d8b882509a5f66e1e1386c",
+  "size": 419630302
  },
  "_git/inc_0001_42daa2a51552.bundle": {
   "local": "/root/.cache/my-project-bundles/inc_0001_42daa2a51552.bundle",
@@ -129,6 +129,12 @@
   "remote": "/my-project/_git/inc_0011_71d078c53659.bundle",
   "sha256": "94f48d288e5fba97ae74750de64b4a736aa7dd5cb980eabe82ff10d3339bdb1a",
   "size": 2129804
+ },
+ "_git/inc_0012_70554682ed5d.bundle": {
+  "local": "/root/.cache/my-project-bundles/inc_0012_70554682ed5d.bundle",
+  "remote": "/my-project/_git/inc_0012_70554682ed5d.bundle",
+  "sha256": "0890fa8591d79f1da5e650c92d17825d651f1c725f2f41081c7754f6e6538b67",
+  "size": 417876
  },
  "art/niyara/README_head.md": {
   "remote": "/my-project/art/niyara/README_head.md",
@@ -412,8 +418,8 @@
  },
  "docs/measure/body_T3110.md": {
   "remote": "/my-project/docs/measure/body_T3110.md",
-  "sha256": "5d17717767049e3975af05faeda02985a21a2ce25f5ce7d1b72b40edd8460a7c",
-  "size": 50890
+  "sha256": "8a40daef77a63f01471aacf050c8e617d4deb66edfbf3f397657500e9f6b85db",
+  "size": 55908
  },
  "docs/measure/damper_B0000-015002.md": {
   "remote": "/my-project/docs/measure/damper_B0000-015002.md",
@@ -1354,6 +1360,11 @@
   "remote": "/my-project/docs/renders/hd785_8vidov_2026-12-21/photo_std_top.png",
   "sha256": "262dd0a1186db2c8ec4938e84287f3b0c9bfb6fa91ccf87b201e702e5d5ec6a9",
   "size": 1699990
+ },
+ "docs/renders/hd785_body_2026-12-21/hvost_foto_bylo_stalo.png": {
+  "remote": "/my-project/docs/renders/hd785_body_2026-12-21/hvost_foto_bylo_stalo.png",
+  "sha256": "d4e241ee30596944a63c3e332a0b36b7a1748d089b541f38b80fd3fb5a020984",
+  "size": 411351
  },
  "docs/renders/hd785_body_2026-12-21/sharnir_bylo.png": {
   "remote": "/my-project/docs/renders/hd785_body_2026-12-21/sharnir_bylo.png",
@@ -8102,8 +8113,8 @@
  },
  "tools/blender/hd785_body_build.py": {
   "remote": "/my-project/tools/blender/hd785_body_build.py",
-  "sha256": "dcaa43c3c4a123b7edb13e0638e79e54134f21c62d39097dc342a035b241022b",
-  "size": 170940
+  "sha256": "78b1603d2b59725a1f77b84deb15d4de420d04c28a908a81f96e7b5f4a55cb36",
+  "size": 173367
  },
  "tools/blender/hd785_body_morph.json": {
   "remote": "/my-project/tools/blender/hd785_body_morph.json",

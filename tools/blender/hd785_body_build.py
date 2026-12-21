@@ -1502,12 +1502,15 @@ def build_body(Bc, M):
     # снаружи виден угловой шов между гранями. Катет ≈ 7 мм — ОЦЕНКА (угловые швы листов 9…25 мм: катет 0,5…0,7 толщины
     # тонкого листа). Не варятся: рельеф борта (выштамповка того же листа), резиновые подушки (чёрные), декор, стыки листов
     # днища между собой (один лист). Швы строятся до морфинга и гнутся вместе с кузовом.
-    _wparts = [o for o in Bc.objects if o.type == 'MESH' and o.name.startswith(('body_', 'canopy'))
-               and not o.name.startswith('body_relief')]
+    # 21.12.2026: короба поясов и накладки борта (body_relief_*) с 19.12 — приварные короба с выносом 0,156 м и накладки 10…20 мм,
+    # а не выштамповка листа: шов по их стыку с листом борта и с зубьями рёбер (было: исключены из швов по старой записи
+    # «рельеф — выштамповка»). Стыки коробов между собой (один сварной пояс, шов зачищен) не варятся.
+    _wparts = [o for o in Bc.objects if o.type == 'MESH' and o.name.startswith(('body_', 'canopy'))]
     # BODY_WELDS=0 — без швов (база для подбора морфа: валики не должны считаться острыми кромками при сверке с фото)
     if os.environ.get('BODY_WELDS', '1') != '0':
         _wobj, _ws = WL.weld_seams(_wparts, Bc, Y, name='body_weld', r=0.007, seg=8,
-                                   skip_pair=lambda a, b: a.startswith('body_floor') and b.startswith('body_floor'))
+                                   skip_pair=lambda a, b: (a.startswith('body_floor') and b.startswith('body_floor'))
+                                   or (a.startswith('body_relief') and b.startswith('body_relief')))
     else:
         _ws = {'pairs': 0, 'lines': 0, 'length': 0.0, 'by_pair': {}}
     log('сварные швы: пар деталей %d, линий %d, длина %.1f м' % (_ws['pairs'], _ws['lines'], _ws['length']))
