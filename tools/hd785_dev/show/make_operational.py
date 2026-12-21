@@ -69,6 +69,7 @@ if UPD:
     pref = tuple(p_ for p_ in UPD.split(",") if p_)
     bpy.ops.wm.open_mainfile(filepath=dst)
     old = [o for o in bpy.data.objects if o.name.startswith(pref)]
+    coll_of = {o.name: o.users_collection[0].name for o in old if o.users_collection}   # у деталей без свойства coll — коллекция прежней детали
     for o in old:
         me = o.data; bpy.data.objects.remove(o, do_unlink=True)
         if me is not None and me.users == 0:
@@ -76,14 +77,24 @@ if UPD:
     with bpy.data.libraries.load(src, link=False) as (df, dt):
         dt.objects = [n for n in df.objects if n.startswith(pref)]
     todo = [o for o in dt.objects if o is not None]
-    miss = 0
-    for o in todo:
-        c = bpy.data.collections.get(o.get("coll", ""))
+    miss, skip = 0, []
+    for o in list(todo):
+        c = bpy.data.collections.get(o.get("coll", "") or coll_of.get(o.name, ""))
+        if c is None and o.name not in coll_of and not o.get("coll"):
+            # детали не было в копии — её убрали правилами INTERNAL (или она новая без свойства coll): не добавлять, назвать
+            skip.append(o.name); todo.remove(o); me = o.data; bpy.data.objects.remove(o, do_unlink=True)
+            if me is not None and me.users == 0:
+                bpy.data.meshes.remove(me)
+            continue
         if c is None:
             miss += 1; c = bpy.context.scene.collection
         c.objects.link(o)
-    print("UPDATE %s: убрано %d, взято из полной %d (без коллекции %d)" % (",".join(pref), len(old), len(todo), miss), flush=True)
+    print("UPDATE %s: убрано %d, взято из полной %d (без коллекции %d); не было в копии — не добавлено %d: %s"
+          % (",".join(pref), len(old), len(todo), miss, len(skip), ", ".join(skip)), flush=True)
     assert miss == 0, "у деталей нет свойства coll — обновлять целиком"
+    # 21.12.2026: взятые из полной модели детали получают matrix_world только после пересчёта сцены; без него dedup читал
+    # единичные матрицы — 20 шпилек, 6 болтов и 38 гаек оказались под землёй
+    bpy.context.view_layer.update()
 else:
     bpy.ops.wm.open_mainfile(filepath=src)
     todo = list(bpy.data.objects)
