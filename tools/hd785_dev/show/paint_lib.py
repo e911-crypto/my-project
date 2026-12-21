@@ -1,0 +1,119 @@
+"""Палитра самосвала HD785-7 по фото заказчика — одна на рендер показа (photo_view.py) и на модели для игры (make_lod.py).
+Перенесено из photo_view.py 21.12.2026 без изменений правил: цвет детали выбирается по коллекции, имени детали и материалу.
+spec(o) → (цвет линейный RGB, шероховатость, металличность) или None (оставить свой материал: слой печати …_label)."""
+import re
+
+from mathutils import Vector
+
+# реалистичные цвета по фото: docs/reference/hd785_1.jpg (жёлтый Komatsu, чёрные шины, жёлтые диски),
+# docs/reference/engine_photos/saa12v140e3_side_pump.jpg (двигатель тёмно-серый), komatsu.com R6219-71-1111 (ТНВД тёмно-серый)
+# замеры с фото заказчика IMG_1584 / 1585 / 1591 / 1612 (sRGB → линейные): диск (0,78 0,59 0,16), рама и низ (0,10 0,10 0,09), шина (0,17 0,18 0,21)
+YEL = (0.57, 0.31, 0.022); FRM = (0.016, 0.016, 0.015); EGR = (0.05, 0.053, 0.05); TGR = (0.06, 0.062, 0.06); BLK = (0.02, 0.02, 0.021)
+ZN = (0.55, 0.55, 0.52); STL = (0.42, 0.43, 0.44)
+CHR = (0.80, 0.81, 0.82); BRZ = (0.60, 0.42, 0.18); DGR = (0.10, 0.10, 0.11); ALU = (0.62, 0.63, 0.63); RUST = (0.30, 0.20, 0.14)
+PAINT = {"chassis": FRM, "blk": EGR, "power_tx": TGR, "power_shafts": FRM, "wheels": YEL, "front_brakes_R": FRM, "front_brakes_L": FRM,
+         "body": YEL, "front_support": YEL,
+         "pto_pump_sh": TGR, "pto_pump_bc": TGR, "pto_pump_tc": TGR, "hyd_suction": FRM, "hyd_demand": FRM}
+# кузов жёлтый — фото заказчика 1_front…4_right; насосы на ГТР окрашены вместе с агрегатом (ОЦЕНКА: фото насосов на машине заказчика нет)
+
+
+def S(c, rough=0.55, metal=0.0):
+    return (c, rough, metal)
+
+
+def spec(o):
+    cn = o.users_collection[0].name if o.users_collection else ""
+    om = (o.data.materials[0].name.lower() if o.data.materials and o.data.materials[0] else "")
+    t = o.name.split('@')[0].lower()
+    m = S(PAINT.get(cn, FRM))
+    if re.search(r"rubber|hose|tyre|tire|black|plastic", om) or re.search(r"tyre|tire|oring|seal|gasket|boot|hose|belt|sensor|harness|wire", t): m = S(BLK, 0.8)
+    elif re.search(r"zinc", om) or re.search(r"bolt|nut|washer|stud|screw|plug|clip|clamp|pin$|cotter", t): m = S(ZN, 0.45, 0.6)
+    elif re.search(r"bronze|brass|copper", om): m = S(BRZ, 0.45, 0.6)
+    elif re.search(r"chrome", om) or re.search(r"piston_rod|rod_chrome|cyl_rod|plunger|shaft$", t): m = S(CHR, 0.2, 0.9)
+    elif cn == "blk" and re.search(r"exhaust|turbo_turbine|turbine_housing|manifold_ex", t): m = S(RUST, 0.8)
+    elif cn == "blk" and re.search(r"tube|pipe|rail|injector|fuel_supply_tube|injection", t): m = S(STL, 0.4, 0.7)
+    elif cn in ("blk", "power_tx") and re.search(r"gear|crank|camshaft|bearing|valve|spring|piston|liner|rod|rotor|tappet|roller|race|clutch|plate|disc|planet|carrier|sun|ring_gear|turbine|stator|impeller", t): m = S(STL, 0.35, 0.8)
+    elif cn == "blk" and re.search(r"fuel_pump_housing|feed_housing|feed_cover|pump_cover|frontcover|gearcase|head_cover|intake", t): m = S(EGR)
+    elif cn.startswith("pto_pump_") and re.search(r"_(drive|driven|coupling|sleeve|snapring|dowel|plate_sa|plate$)", t): m = S(STL, 0.35, 0.8)   # шестерни, муфты, втулки, штифты
+    elif cn in ("front_brakes_R", "front_brakes_L") and re.search(r"hub|cover|cap", t): m = S(YEL)
+    elif cn == "chassis" and re.search(r"bush|bearing|ball|spherical|race", t): m = S(STL, 0.35, 0.8)
+    Pq = [o.matrix_world @ Vector(q) for q in o.bound_box]; xmax = max(abs(q.x) for q in Pq)
+    # по фото заказчика IMG_1584 / 1585 / 2514: ступицы и их крышки жёлтые; цилиндры подъёма кузова — жёлтая гильза, хромированные ступени и шток
+    if cn.startswith("front_brakes") and t in ("ступица", "крышка", "колпак"): m = S(YEL)
+    if cn == "chassis" and t in ("cover", "carrier", "hub", "retainer") and xmax > 2.0: m = S(YEL)
+    if cn == "chassis" and "561-22-72891" in o.name: m = S(YEL)     # крышка окна на внутреннем барабане ступицы (21.12.2026) — окрашена со ступицей
+    if cn == "chassis" and t == "cylinder_no1": m = S(YEL)
+    if cn == "chassis" and t in ("cylinder_no2", "piston_rod"): m = S(CHR, 0.2, 0.9)
+    # баки (IMG_1584 правый борт, IMG_1621 левый борт): корпуса, кронштейны, лестница — чёрная эмаль, как рама
+    if cn == "chassis" and re.match(r"(fueltank|hydtank)", t) and re.search(r"black", om): m = S(FRM)
+    # передние опоры J3220 (фото 1_front): короба опор, крышки, короб противотуманки — жёлтые; корпуса фар, кронштейн фар, вязкие
+    # опоры и кронштейны кабины — чёрные; стёкла фар — светлое стекло; линзы указателя поворота — оранжевые; втулки — сталь
+    if cn == "front_support":
+        if re.match(r"(lamp_assembly|lamp|viscous_mount)$", t) or (t == "bracket" and "561-85-81310" not in o.name): m = S(FRM)
+        if t == "lamp_lens": m = S((0.80, 0.82, 0.83), 0.05)
+        if t == "lens": m = S((0.85, 0.30, 0.02), 0.3)
+        if t == "spacer": m = S(STL, 0.35, 0.8)
+    # палуба R.H. (фото 4_right, GEN00119 стр. 85): платформы жёлтые, поручни, бортики, воздухоочистители, задние опоры — чёрные,
+    # брызговик — резина; крышки под платформой — жёлтые (ОЦЕНКА)
+    if cn == "deck" and (t == "platform" or (t == "cover" and "561-54-" in o.name)): m = S(YEL)   # крышки очистителей 600-184-1611 — чёрные
+    # насос автосмазки (фото 4_right: бак и крышка бака белые; на машине заказчика насос другой марки — цвет по фото): бак
+    # 561-95-8A520 и крышка 561-95-8A510 — белые, голова насоса, кронштейны — чёрные
+    if cn == "greasepump" and ("@561-95-8A520@" in o.name or "@561-95-8A510@" in o.name): m = S((0.78, 0.78, 0.76), 0.5)
+    # патроны фильтра масла 600-211-1341 (фото komatsu.com 600-211-1341_PB-JPG-01…08): корпус — глянцевая чёрная эмаль, крышка —
+    # металл, печать (…_label) — свой материал с картинкой надписи
+    if t == "of_cartridge20": m = S((0.008, 0.008, 0.009), 0.12)
+    if t == "of_cartridge20_base": m = S(STL, 0.3, 0.9)
+    # трубки ТНВД ↔ топливные блоки A4110 (20.12.2026): рукав шланга 29 — чёрная резина (общее правило «hose»), его ухо, ниппель, муфты
+    # и гайка, шайбы-уплотнения 07005-01412, соединитель 2 и проставка 24 — оцинкованная сталь, как болты-штуцеры
+    if t in ("fb_hose29_ferrule", "fb_hose29_nut", "fb_hose29_nipple", "fb_hose29_eye", "fb_seal_washer", "fb_joint2", "fb_spacer24"): m = S(ZN, 0.45, 0.6)
+    # привод вентилятора A5060 / A5030 (20.12.2026): вентилятор 600-645-7450 по фото docs/reference/fan_600-645-7450/ — перо белый
+    # полиамид со стекловолокном (IMG_2596, IMG_2593), спайдер и заклёпки — чёрная эмаль, рамка вставки и накладка — серая сталь;
+    # ремни — чёрная резина (общее правило), шкивы и корпус — краска двигателя
+    if t == "fan_blade": m = S((0.80, 0.78, 0.71), 0.5)
+    if t in ("fan_spider", "fan_rivet"): m = S(BLK, 0.4, 0.5)
+    if t in ("fan_insert", "fan_strap"): m = S(STL, 0.35, 0.9)
+    if t.startswith(("fan_bearing3", "fan_tp_bearing4", "fan_tp_needle16", "fan_tp_race17")): m = S(STL, 0.25, 0.9)
+    # фильтры ВД H3410-036007 (рис. 396; фото узла на машине нет — ОЦЕНКА): кронштейны и плита — чёрная эмаль рамы, корпуса фильтров
+    # и блоки — тёмно-серая грунтовка литья, колена рукавов, муфты, проставки, полуфланцы, реле — оцинкованная сталь
+    if cn == "hyd_sh_filter":
+        if re.search(r"_(fit[ab]|ferrule\d)$", t) or re.search(r"(spacer37_\d|flange\d|switch25)$", t): m = S(ZN, 0.45, 0.6)
+        if re.search(r"(filter5_\d_(head|bowl)|block(19|22))$", t): m = S(DGR, 0.5)
+    # всасывающая линия H3410-036012 / H0100-011013 / F3300-008044 (фото узла на машине нет — ОЦЕНКА): трубы и кронштейн — чёрная
+    # эмаль рамы (коллекция), корпус муфты 13 — оцинкованная сталь, рукав, хомуты, крепёж — по общим правилам выше
+    if cn == "hyd_suction" and t == "hyd_su_coupling13": m = S(ZN, 0.45, 0.6)
+    # клапан рулевого 702-21-02700 на баке (фото клапана на машине нет — ОЦЕНКА): корпус, крышка, блок, планки, разгрузочный
+    # клапан — чёрная эмаль, как бак; головка и полуфланцы порта D — оцинкованная сталь; золотник, пружины, тарелка, дроссель — сталь
+    if cn == "hyd_demand":
+        if re.search(r"_(head23|sflange25_\d)$", t): m = S(ZN, 0.45, 0.6)
+        if re.search(r"_(spool2|spring6|poppet10|spring11|orifice1)$", t): m = S(STL, 0.35, 0.8)
+    if t.endswith("_label") and o.data.materials and o.data.materials[0]:
+        return None
+    return m
+
+
+def apply(bpy, objs):
+    """Назначить палитру деталям (материал на всю сетку). Общие сетки красятся по первой детали — у одинаковых деталей правила совпадают.
+    Возвращает {коллекция: число деталей}."""
+    MC = {}
+    cnt = {}
+    done = set()
+
+    def mat(c, rough, metal):
+        k = (c, rough, metal)
+        if k not in MC:
+            m = bpy.data.materials.new("g%d" % len(MC)); m.use_nodes = True; p = m.node_tree.nodes['Principled BSDF']
+            p.inputs['Base Color'].default_value = (*c, 1); p.inputs['Roughness'].default_value = rough; p.inputs['Metallic'].default_value = metal
+            MC[k] = m
+        return MC[k]
+
+    for o in objs:
+        if o.type != 'MESH' or o.data is None:
+            continue
+        cn = o.users_collection[0].name if o.users_collection else ""
+        cnt[cn] = cnt.get(cn, 0) + 1
+        if o.data.name in done:
+            continue
+        s = spec(o)
+        m = o.data.materials[0] if s is None else mat(*s)
+        o.data.materials.clear(); o.data.materials.append(m); done.add(o.data.name)
+    return cnt

@@ -21,8 +21,8 @@
  },
  "CLAUDE.md": {
   "remote": "/my-project/CLAUDE.md",
-  "sha256": "ef463ba2b9639e98dc4fd37fe1bb459b3b34a9009a82a28deca06cc1f57b77c7",
-  "size": 205408
+  "sha256": "3ba5a284eca1121c1e13ace2fce7551cd766cc5b2e72cb6d2a0325b8638a8c56",
+  "size": 206326
  },
  "README.md": {
   "remote": "/my-project/README.md",
@@ -61,8 +61,8 @@
    "_full_models/truck/show_oper.blend.part002"
   ],
   "remote": "/my-project/_full_models/truck/show_oper.blend",
-  "sha256": "712622558677f26b4a13cd2338e7532a704c040564d8b882509a5f66e1e1386c",
-  "size": 419630302
+  "sha256": "313edda8dba49f80fc4ef3411a3d791295dc005e9dd2c6f382d7ae7fad44571b",
+  "size": 419654342
  },
  "_git/inc_0001_42daa2a51552.bundle": {
   "local": "/root/.cache/my-project-bundles/inc_0001_42daa2a51552.bundle",
@@ -135,6 +135,12 @@
   "remote": "/my-project/_git/inc_0012_70554682ed5d.bundle",
   "sha256": "0890fa8591d79f1da5e650c92d17825d651f1c725f2f41081c7754f6e6538b67",
   "size": 417876
+ },
+ "_git/inc_0013_7495d803a7ac.bundle": {
+  "local": "/root/.cache/my-project-bundles/inc_0013_7495d803a7ac.bundle",
+  "remote": "/my-project/_git/inc_0013_7495d803a7ac.bundle",
+  "sha256": "947e4d717809442dd9bed0bab2b825c1b55ef65c2aed5f31c94a05d8faa1f35d",
+  "size": 2009581
  },
  "art/niyara/README_head.md": {
   "remote": "/my-project/art/niyara/README_head.md",
@@ -418,8 +424,8 @@
  },
  "docs/measure/body_T3110.md": {
   "remote": "/my-project/docs/measure/body_T3110.md",
-  "sha256": "8a40daef77a63f01471aacf050c8e617d4deb66edfbf3f397657500e9f6b85db",
-  "size": 55908
+  "sha256": "988959d167314e5a8b1e2b39c004ae98a53b162150ebe6e6ff33aa8812f2ae5e",
+  "size": 57312
  },
  "docs/measure/damper_B0000-015002.md": {
   "remote": "/my-project/docs/measure/damper_B0000-015002.md",
@@ -1376,6 +1382,16 @@
   "sha256": "5183f7f5aeba9e6eaa0d8d9fb98a3587b02d97e696421eed253df000a7330b75",
   "size": 1060201
  },
+ "docs/renders/hd785_body_2026-12-21/shov_verh_poyas.png": {
+  "remote": "/my-project/docs/renders/hd785_body_2026-12-21/shov_verh_poyas.png",
+  "sha256": "3f6b6b8727e1008ea5c587fd4357477c398804bc510939be5b7a766abc9a9646",
+  "size": 997568
+ },
+ "docs/renders/hd785_body_2026-12-21/shov_zub_poyas.png": {
+  "remote": "/my-project/docs/renders/hd785_body_2026-12-21/shov_zub_poyas.png",
+  "sha256": "31618affe0db4868ef75c60e6239e07ef17a523615e5ec783f1888b79393a41b",
+  "size": 1007019
+ },
  "docs/renders/hd785_chassis_2026-12-19/front_left.png": {
   "remote": "/my-project/docs/renders/hd785_chassis_2026-12-19/front_left.png",
   "sha256": "3f5a6f4fa6d1e988b0488f26ac82c131b56fa42ceab3d5c8b5d433fd0fa053ba",
@@ -1870,6 +1886,46 @@
   "remote": "/my-project/docs/renders/hd785_std_2026-12-20/08_bottom.png",
   "sha256": "d58e8f6549a7d81ce06371ce875cdda6e53ca2fc8b66dfaf8681a871a9ec2c9d",
   "size": 1379686
+ },
+ "docs/renders/hd785_std_2026-12-21/01_front.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-21/01_front.png",
+  "sha256": "9423d412996068d5eedc3e8a17f83a69538bc8b84f229d3b3b091a7c91ef3714",
+  "size": 2490759
+ },
+ "docs/renders/hd785_std_2026-12-21/02_rear.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-21/02_rear.png",
+  "sha256": "914c7e2fcee1cb15fe0c31a59312c65cc1eab8fd3d4ebdc5962cb9f606febdd3",
+  "size": 2632231
+ },
+ "docs/renders/hd785_std_2026-12-21/03_left.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-21/03_left.png",
+  "sha256": "90b7910d3f48b7afe2eaf98245e7db4c412366d0ebe48323565ebec7251dbe99",
+  "size": 2667716
+ },
+ "docs/renders/hd785_std_2026-12-21/04_right.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-21/04_right.png",
+  "sha256": "d757a9676144372ecb6185b9c5d43f4ecf880453f38ca8e86517314e705732da",
+  "size": 2735310
+ },
+ "docs/renders/hd785_std_2026-12-21/05_q_front.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-21/05_q_front.png",
+  "sha256": "2804d3b339f52d3126bf5c3591f0c333def69e374a76e6137ae7076a12e9b22b",
+  "size": 2722854
+ },
+ "docs/renders/hd785_std_2026-12-21/06_q_rear.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-21/06_q_rear.png",
+  "sha256": "e27fcd87e19f98eb46930cb25bb74a5abc2f6da37efe92260de83c204a1fdd40",
+  "size": 2697253
+ },
+ "docs/renders/hd785_std_2026-12-21/07_top.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-21/07_top.png",
+  "sha256": "a5af7af4015723107c4f5d05391ced59ff14849d4e3c8502888ebe26c44e1253",
+  "size": 2426798
+ },
+ "docs/renders/hd785_std_2026-12-21/08_bottom.png": {
+  "remote": "/my-project/docs/renders/hd785_std_2026-12-21/08_bottom.png",
+  "sha256": "3964d01ba3d5a0c222535a7548c6b752423d7d188cbb433fe9a17c79166c7a8f",
+  "size": 2931114
  },
  "docs/renders/hd785_tires_2026-12-21/koleso_l.png": {
   "remote": "/my-project/docs/renders/hd785_tires_2026-12-21/koleso_l.png",
@@ -8113,8 +8169,8 @@
  },
  "tools/blender/hd785_body_build.py": {
   "remote": "/my-project/tools/blender/hd785_body_build.py",
-  "sha256": "78b1603d2b59725a1f77b84deb15d4de420d04c28a908a81f96e7b5f4a55cb36",
-  "size": 173367
+  "sha256": "0220988bb5f531d09b215d0d5203a286a0c48abc5fdbd41278b426723ff05f6a",
+  "size": 174000
  },
  "tools/blender/hd785_body_morph.json": {
   "remote": "/my-project/tools/blender/hd785_body_morph.json",

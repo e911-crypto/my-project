@@ -17,50 +17,36 @@ args = [a for a in sys.argv if a.endswith(".blend")]
 src, dst = args[-2], args[-1]
 OPT = float(sys.argv[-1]) if not sys.argv[-1].endswith(".blend") else 0.0
 
-# --------------------------------------------------------------- правила внутренних деталей: коллекция → регулярное выражение метки
-INTERNAL = {
-    # двигатель SAA12V140E-3: кривошипно-шатунный, ГРМ под крышками головок, привод в картере шестерён, маховик в картере маховика,
-    # масляный насос в картере, внутренности ТНВД, турбокомпрессоров, водяного насоса, термостатов, фильтров, маслоохладителей,
-    # демпфера, привода вентилятора
-    "blk": r"^(piston|piston_pin|ring_(top|second|oil)|rod|rod_\w+|crankshaft|crank_gear|crank_key|main_(bolt|washer|cap)|main4?_shell_\w+|"
-           r"thrust_metal|metal_thrust_pin|liner|camshaft|camshaft_bushing|cam_(gear|bolt|thrust_plate|key)|idler\w*|"
-           r"valve|valve_(spring_inner|spring_outer|cotter|guide|insert)|spring_seat_\w+|stem_seal|crosshead\w*|guide_crosshead|"
-           r"rocker_\w+|push_rod|follower_\w+|injector|injector_(oring|gasket)|nozzle|nozzle_\w+|o_ring|o_ring_\w+|grommet_\w+|"
-           r"flywheel|flywheel_(ring|bolt|washer|dowel)|oilpump_\w+|"
-           r"fuel_pump_(element|tappet|camshaft|plunger|plunger_spring|spring_seat_\w+|bearing|delivery_valve|ring|seal|oring_\w+|"
-           r"shim_bearing|washer_element|nut_element|feed_rotor|feed_check_valve|feed_check_spring|feed_seal|feed_oring|feed_key|coupling)|"
-           r"fuel_drive_(gear|shaft|coupling|bushing|oring)|"
-           r"turbo_(impeller|rotor|bearing|bearing_thrust|flinger|insert|ring_seal_[ab]|spacer|nut_lock|ring_snap|ring_[ab]|oring|"
-           r"plate_back|pin_dowel)|"
-           r"wp_(impeller|shaft|bearing\d+|water_seal|oil_seal|gear|snap_ring)|thermo_(thermostat|seal\d+)|"
-           r"of_cartridge20_(media|tube|valve|endcap)|of_spring\d+|of_valve\d+|ocL_element|ocR_element|"
-           r"damper_(rubber|bearing|seal|shaft|spacer|body_inner|snap|dowel|oring)|"
-           r"fan_bearing3\w*|fan_tp_(bearing4|needle16|race17)|snap_ring|follower_snap_ring|bar_(gear|shaft|spring|snap_pin))$",
-    # ГТР и КПП: турбина, насосное колесо, статор, блокировка, шестерни отбора мощности, валы, подшипники, внутренние кольца
-    "power_tx": r"^(bearing|tc_(turbine|pump|stator|race)|pto_gear|in_shaft|lk_(disc|plate|plate1|housing)|piston|snap|guide|bushing|"
-                r"turbine_shaft|freewheel|shaft|coupling|ball|sleeve|oring|drive_case|dowel|retainer)$",
-    # шестерённые насосы: шестерни, боковые плиты, втулки, кольца, муфты, штифты внутри корпусов
-    "pto_pump_": r"^pto_pump_(sh|bc|tc)_(drive\w*|driven\d|sideplate\d_\d|oring\d_\d|oring_(c\d?|mount|t|b4)|backup\d_\d|seal_backup|"
-                 r"sealring\d_\d|bush_\w+|dowel\w*|snapring|coupling\w*|sleeve|oilseal\w*|plate)$",
-    # карданные валы: иглы, упорные шайбы, уплотнения чашек, шлицевой хвостовик в вилке
-    "power_shafts": r"^(needle_set|thrust_washer|cup_seal|spline_stub)$",
-    # мосты, бортовые редукторы, тормоза и цилиндры в шасси: шестерни, диски, пружины, поршни, подшипники, кольца в канавках
-    "chassis": r"^(gear|gear,outer|pinion|disc|bearing|spring|shim|cage|ring_wear|ring_piston|piston|o-ring|oring|backup|ring_backup|"
-               r"ring_snap|snapring|ring, snap|spring_plate|hydtank_filter_(spring|oring)|fueltank_level_float|fueltank_oring|hydtank_oring)$",
-    "front_brakes_": r"^(шестерня|диск|пластина|пружина|поршень|подшипник|обойма|кольцо уплотнительное|уплотнение|шайба регулировочная)$",
-    "deck": r"^(element)$",
-    "greasepump": r"^(gear_set|bearing|shaft|follower|key|bushing|seal|snap_ring)$",
-    "hyd_sh_filter": r"^hyd_sh_(element8_\d|oring6_\d|backup7_\d|oring2_\w+|oring41_\d|hose\d_(tube|reinf))$",
-    "hyd_suction": r"^hyd_su_(oring_\w+|gasket13_\d|tankpad|hose5_(tube|reinf))$",
-    "hyd_demand": r"^hyd_dv_(spool2|spring6|poppet10|spring11|orifice1|oring\w*|backup\w*)$",
-}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from oper_rules import INTERNAL, KEEP, rule_for, is_internal  # noqa: E402  (правила — в oper_rules.py)
+import json  # noqa: E402
+
+# Оптимизация 3 (21.12.2026): VIS=<vis.json> — результат tools/blender/qa/oper_visible.py по полной модели. Деталь удаляется, если её
+# не видно ни в одном из видов и она либо внутренняя по правилам, либо крупнее MINSIZE (мельче — могла не попасть в пиксели).
+# Видимая снаружи деталь остаётся, даже если правило по метке считает её внутренней (муфта ГТР 561-13-79862, фланец демпфера
+# 561-01-71140, стаканы 561-22-71312 / 71352 — IMG_2630 / IMG_2631). Без VIS — только правила (как раньше).
+VIS = json.load(open(os.environ["VIS"], encoding="utf-8")) if os.environ.get("VIS") else None
+MINSIZE = float(os.environ.get("MINSIZE", "0.03"))
+_vis_stat = {"видна, правило снято": 0, "скрыта, по правилу": 0, "скрыта, крупная": 0}
 
 
-def rule_for(cn):
-    for k, rx in INTERNAL.items():
-        if cn == k or (k.endswith("_") and cn.startswith(k)):
-            return re.compile(rx)
-    return None
+def removable(o):
+    if VIS is None:
+        return is_internal(o)
+    v = VIS.get(o.name)
+    if v is None:
+        return is_internal(o)
+    if v[1] > 0:
+        if is_internal(o):
+            _vis_stat["видна, правило снято"] += 1
+        return False
+    if is_internal(o):
+        _vis_stat["скрыта, по правилу"] += 1
+        return True
+    if o.type == "MESH" and max(o.dimensions) >= MINSIZE:
+        _vis_stat["скрыта, крупная"] += 1
+        return True
+    return False
 
 
 UPD = os.environ.get("UPDATE")      # префиксы имён через запятую: в готовой копии dst обновить только эти детали (21.12.2026)
@@ -104,11 +90,7 @@ for o in todo:
     if o.type != "MESH" or not o.users_collection:
         continue
     cn = o.users_collection[0].name
-    rx = rule_for(cn)
-    if rx is None:
-        continue
-    t = re.sub(r"(\.\d+)$", "", o.name.split("@")[0])
-    if rx.match(t):
+    if removable(o):
         r = rem.setdefault(cn, [0, 0]); r[0] += 1; r[1] += len(o.data.polygons)
         me = o.data; bpy.data.objects.remove(o, do_unlink=True)
         if me.users == 0:
@@ -117,6 +99,8 @@ f1 = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
 for cn, (n, f) in sorted(rem.items()):
     print("внутренние: %-16s деталей %5d, граней %.2f млн" % (cn, n, f / 1e6))
 print("граней %.1f → %.1f млн (удалено внутренних %d деталей)" % (f0 / 1e6, f1 / 1e6, sum(v[0] for v in rem.values())), flush=True)
+if VIS is not None:
+    print("видимость (VIS): " + ", ".join("%s %d" % kv for kv in _vis_stat.items()), flush=True)
 
 # --------------------------------------------------------------- перестройка тяжёлых наружных сеток с проверкой формы
 if OPT > 0:
