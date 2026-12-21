@@ -50,6 +50,7 @@ INTERNAL = {
     "greasepump": r"^(gear_set|bearing|shaft|follower|key|bushing|seal|snap_ring)$",
     "hyd_sh_filter": r"^hyd_sh_(element8_\d|oring6_\d|backup7_\d|oring2_\w+|oring41_\d|hose\d_(tube|reinf))$",
     "hyd_suction": r"^hyd_su_(oring_\w+|gasket13_\d|tankpad|hose5_(tube|reinf))$",
+    "hyd_demand": r"^hyd_dv_(spool2|spring6|poppet10|spring11|orifice1|oring\w*|backup\w*)$",
 }
 
 

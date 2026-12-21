@@ -26,7 +26,7 @@ except Exception:
 YEL=(0.57,0.31,0.022); FRM=(0.016,0.016,0.015); EGR=(0.05,0.053,0.05); TGR=(0.06,0.062,0.06); BLK=(0.02,0.02,0.021); ZN=(0.55,0.55,0.52); STL=(0.42,0.43,0.44)
 CHR=(0.80,0.81,0.82); BRZ=(0.60,0.42,0.18); DGR=(0.10,0.10,0.11); ALU=(0.62,0.63,0.63); RUST=(0.30,0.20,0.14)
 PAINT={"chassis":FRM,"blk":EGR,"power_tx":TGR,"power_shafts":FRM,"wheels":YEL,"front_brakes_R":FRM,"front_brakes_L":FRM,"body":YEL,"front_support":YEL,
-       "pto_pump_sh":TGR,"pto_pump_bc":TGR,"pto_pump_tc":TGR,"hyd_suction":FRM}   # кузов жёлтый — фото заказчика 1_front…4_right; насосы на ГТР окрашены
+       "pto_pump_sh":TGR,"pto_pump_bc":TGR,"pto_pump_tc":TGR,"hyd_suction":FRM,"hyd_demand":FRM}   # кузов жёлтый — фото заказчика 1_front…4_right; насосы на ГТР окрашены
                                                                  # вместе с агрегатом (ОЦЕНКА: фото насосов на машине заказчика нет)
 MC={}
 def mat(c, rough=0.55, metal=0.0):
@@ -110,6 +110,11 @@ for o in bpy.data.objects:
     # всасывающая линия H3410-036012 / H0100-011013 / F3300-008044 (фото узла на машине нет — ОЦЕНКА): трубы и кронштейн — чёрная
     # эмаль рамы (коллекция), корпус муфты 13 — оцинкованная сталь, рукав, хомуты, крепёж — по общим правилам выше
     if cn=="hyd_suction" and t=="hyd_su_coupling13": m=mat(ZN,0.45,0.6)
+    # клапан рулевого 702-21-02700 на баке (фото клапана на машине нет — ОЦЕНКА): корпус, крышка, блок, планки, разгрузочный
+    # клапан — чёрная эмаль, как бак; головка и полуфланцы порта D — оцинкованная сталь; золотник, пружины, тарелка, дроссель — сталь
+    if cn=="hyd_demand":
+        if re.search(r"_(head23|sflange25_\d)$", t): m=mat(ZN,0.45,0.6)
+        if re.search(r"_(spool2|spring6|poppet10|spring11|orifice1)$", t): m=mat(STL,0.35,0.8)
     if t.endswith("_label") and o.data.materials and o.data.materials[0]: m=o.data.materials[0]
     o.data.materials.clear(); o.data.materials.append(m); cnt[cn]=cnt.get(cn,0)+1
     P+= Pq

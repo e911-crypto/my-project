@@ -94,7 +94,8 @@ for name, P, tri, coll in NB:
     if mv:
         MOVED.setdefault(mv, 0); MOVED[mv] += 1
         continue
-    exp = next((v for k, v in SPEC.get("contacts", {}).items() if tag.startswith(k)), None)
+    exp = next((v for k, v in SPEC.get("contacts", {}).items()            # «=имя» — точное имя детали, иначе — префикс
+                if (tag == k[1:] if k.startswith("=") else tag.startswith(k))), None)
     rows.append((float(d[i]), tag, pn, Q[i], coll, exp))
 # свои трубки узла между собой (20.12.2026: трубы 15 и 16 фильтра масла пересекались — лист считал только соседей):
 # SPEC["self_lines"] = [(имя, [(x, y, z) мм, …] — ось после скругления, радиус мм)]
