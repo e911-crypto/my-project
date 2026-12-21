@@ -37,13 +37,13 @@
        SRU05900-01 НЕ найдены: поиск по тексту («протектор», «шина», «глубина», «tire») — только размер 27.00R49::E4 и давление
        686 кПа {7 кг/см²} (стр. 73), обозначение «13. Шина» в схеме силовой передачи (стр. 89), общее определение «ремонтного
        предела» (стр. 32); веб-поиск по VRLS 27.00R49 предела тоже не дал. Предел — ОЦЕНКА (TREAD_LIMIT), нет данных, запрос заказчику.
-  [С]  серийный номер: формат HD785-TYR-<позиция>-<номер> — ОЦЕНКА проекта (стандарта на номер шины из источников нет).
+  [С]  серийный номер: формат игры YK<год><неделя>-<номер из 5 цифр> (wear.gd) — ОЦЕНКА проекта (стандарта на номер шины из источников нет).
   ОЦЕНКИ (в источниках размера нет): сечения колец обода и толщины стенок; радиусы трассы вентилей и удлинителя;
        предел протектора и доля канавок; рисунок выкрашивания; масса стёртой резины.
   Вес стальных деталей — объём × 7850 кг/м³."""
 import math
 import bmesh
-from mathutils import Vector
+from mathutils import Vector, Matrix
 import bpy
 import mlib
 from mlib import *
@@ -62,7 +62,10 @@ XCAR = (0.15, 0.19)                        # [М] водило бортовог�
 TREAD = 84 / 32 * IN                       # [Ш] глубина протектора VRLS E-4: 84/32" = 66,7 мм (то же — r_base в shaders/tire.gdshader)
 TREAD_LIMIT = 0.017                        # ОЦЕНКА [Т]: ремонтный предел 17 мм (25 % новой глубины); нет данных в источниках
 TREAD_VOID = 0.18                          # ОЦЕНКА по фото [Ф]: доля канавок в беговой части VRLS (для массы стёртой резины); было 0,5
-SERIAL_POS = {"F-L": 1, "F-R": 2, "RI-L": 3, "RI-R": 4, "RO-L": 5, "RO-R": 6}   # [С] позиции шин: передняя, задняя внутренняя, наружная
+# [С] позиции шин и порядковые номера — как в игре (game/scripts/sim/wear.gd, POS: ПЛ, ПП, ЗЛН, ЗЛВ, ЗПВ, ЗПН; номера выдаются
+# по порядку при вводе самосвала в парк). 21.12.2026: было F-L 1, F-R 2, RI-L 3, RI-R 4, RO-L 5, RO-R 6 и свой формат номера
+SERIAL_POS = {"F-L": 1, "F-R": 2, "RO-L": 3, "RI-L": 4, "RI-R": 5, "RO-R": 6}
+SERIAL_DATE = (26, 51)                     # год и неделя выпуска в номере: 21.12.2026 по формуле wear.gd ((месяц·30 + день) / 7 + 1)
 SERIAL_YZ = (0.0, 0.995)                   # [С] центр серийного номера (y, z) на радиусе 0,995 м: на боку, вне надписей марки (зенит — BRAND, надир — MARK)
 NLUG = 34                                  # [Ф1], [Ф2]: шаг 10…12° → 30…37, принято 34 (ОЦЕНКА ±3); было 36 [Ш]
 NPAIR = 10                                 # [К]
@@ -118,7 +121,21 @@ def _font(italic=False):
     return _FONT[italic]
 
 
-def _arc_text(coll, M, txt, size, step, a_c, sd, x, r=0.995, outline=False, italic=False, shear=0.0, solid=None):
+def _seat_on(o, surf, sd, embed):
+    """Посадить литую надпись на боковину (21.12.2026, заказчик IMG_2625: «будто надписи в воздухе подвисли»): каждая вершина
+    сдвигается вдоль оси колеса так, что основание надписи уходит в резину на embed, а толщина знака сохраняется — надпись
+    повторяет выпуклость боковины без зазора. surf(y, z) — |x| поверхности боковины в этой точке (луч по телу шины)."""
+    me = o.data; me.transform(o.matrix_world); o.matrix_world = Matrix.Identity(4)
+    import numpy as np
+    co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+    d = sd * co[:, 0]; d0 = d.min()
+    xs = np.array([surf(y, z) for y, z in co[:, 1:]])
+    co[:, 0] = sd * (xs - embed + (d - d0))
+    me.vertices.foreach_set("co", co.ravel()); me.update()
+
+
+def _arc_text(coll, M, txt, size, step, a_c, sd, x, r=0.995, outline=False, italic=False, shear=0.0, solid=None, flat=(0.0012, 0.0005),
+              surf=None, embed=0.0015):
     """Выпуклая надпись по дуге боковины: буквы верхом к протектору, читаются снаружи слева направо (как на оригинале).
     r — радиус центра надписи (по умолчанию 0,995 м: надписи марки). outline — контурные буквы, как марка на фото IMG_2238:
     по контуру знака валик R 4 мм, наполовину утопленный в боковину (выступ ≈ 3 мм), внутри знака — поверхность боковины."""
@@ -138,18 +155,21 @@ def _arc_text(coll, M, txt, size, step, a_c, sd, x, r=0.995, outline=False, ital
             cu.offset = -bv * 0.5                           # контур чуть внутрь — толщина штриха не раздувается скруглением
         elif outline:
             cu.extrude = 0.0; cu.fill_mode = 'NONE'; cu.bevel_depth = 0.004; cu.bevel_resolution = 2; cu.resolution_u = 4
-        else:
-            cu.extrude = 0.003; cu.resolution_u = 2           # мелкие буквы — грубая дуга контура, чтобы не утяжелять шину
+        else:                                               # мелкие литые буквы: толщина 2·(e + b), рельеф над боковиной 2·(e + b) − embed
+            cu.extrude, cu.bevel_depth = flat; cu.bevel_resolution = 1; cu.resolution_u = 2; cu.fill_mode = 'BOTH'
+            cu.offset = -flat[1] * 0.5
         o = bpy.data.objects.new("t", cu); coll.objects.link(o)
         o.matrix_world = (Matrix.Rotation(a, 4, 'X') @ Matrix.Translation(B(sd * x, r, 0)) @ mlib._rot_matrix((0, sd * math.pi / 2, 0))
                           @ Matrix.Rotation(math.pi / 2, 4, 'X') @ Matrix.Diagonal((1.25 if outline else 1.0, 1.0, 1.0, 1.0)))   # марка — широкие буквы [Ф]
         bpy.context.view_layer.objects.active = o; o.select_set(True)
         bpy.ops.object.convert(target='MESH'); o = bpy.context.view_layer.objects.active
         o.data.materials.append(M["rubber"]); o.select_set(False)
+        if surf is not None:
+            _seat_on(o, surf, sd, embed)
         out.append(o)
     return out
 
-def _brand_frame(coll, M, a_c, sd, x, r, half_len, half_h, slant, rc=0.022, bead=0.0035):
+def _brand_frame(coll, M, a_c, sd, x, r, half_len, half_h, slant, rc=0.022, bead=0.0025, surf=None, embed=0.003):
     """Оформление марки (заказчик 18.12.2026: «красиво оформи YOSHLIK»): рамка-лента по дуге боковины вокруг надписи —
     наклонный параллелограмм (наклон как у курсива), концы — стрелкой, углы скруглены R rc; контур — выпуклый валик R bead,
     наполовину утоплен в боковину (как контур букв). Плюс по две «скоростные» черты за каждым концом рамки.
@@ -197,6 +217,8 @@ def _brand_frame(coll, M, a_c, sd, x, r, half_len, half_h, slant, rc=0.022, bead
         bpy.context.view_layer.objects.active = o; o.select_set(True)
         bpy.ops.object.convert(target='MESH'); o = bpy.context.view_layer.objects.active
         o.data.materials.append(M["rubber"]); o.select_set(False)
+        if surf is not None:                                # валик Ø 2·bead: в резину на embed, над боковиной 2·bead − embed
+            _seat_on(o, surf, sd, embed)
         out.append(o)
     return out
 
@@ -212,18 +234,19 @@ def _chip(i, sd, wear):
     return 0.5 * (wear - 0.5) / 0.5
 
 def serial_for(pos):
-    """Серийный номер шины по позиции: HD785-TYR-<позиция>-<номер из 4 цифр>, например HD785-TYR-F-L-0001 [С].
-    Позиции: F-L, F-R (передние), RI-L, RI-R (задние внутренние), RO-L, RO-R (задние наружные). Номера разные для каждой позиции."""
+    """Серийный номер шины по позиции в формате игры (wear.gd new_serial): YK + год и неделя выпуска + «-» + порядковый номер
+    из 5 цифр, например YK2651-00001 [С]. Позиции: F-L, F-R (передние), RI-L, RI-R (задние внутренние), RO-L, RO-R (задние
+    наружные). Номера разные для каждой позиции. 21.12.2026: было HD785-TYR-F-L-0001 — формат не совпадал с игрой."""
     if pos not in SERIAL_POS: raise ValueError("нет позиции шины %r; допустимо: %s" % (pos, ", ".join(SERIAL_POS)))
-    return "HD785-TYR-%s-%04d" % (pos, SERIAL_POS[pos])
+    return "YK%02d%02d-%05d" % (SERIAL_DATE[0], SERIAL_DATE[1], SERIAL_POS[pos])
 
-def serial_text(coll, M, serial, xc, yc, zc, sx):
+def serial_text(coll, M, serial, xc, yc, zc, sx, surf=None):
     """Серийный номер на боковине стороны sx (±1), как MARK: буквы по дуге боковины, читаются снаружи.
     Центр надписи — точка (yc, zc) на радиусе r = |(yc, zc)| (ось X — ось колеса); плоскость боковины — x = sx·|xc|.
     Размер знака 0,05 м и шаг 0,037 м по дуге — ОЦЕНКА (в источниках размера нет; пропорции как у марки).
     Возвращает список объектов букв; _tire входит ими в объект шины, т.е. надпись отдельна на каждой шине."""
     r = math.hypot(yc, zc)
-    return _arc_text(coll, M, serial, 0.05, 0.037 / r, math.atan2(zc, yc), sx, abs(xc), r=r)
+    return _arc_text(coll, M, serial, 0.05, 0.037 / r, math.atan2(zc, yc), sx, abs(xc), r=r, surf=surf)
 
 # Рисунок протектора VRLS — docs/measure/tyre_tread_VRLS.md: контуры канавок сняты по маске фото [Б] (брошюра Bridgestone OTR
 # brochure_pattern_001.pdf, стр. 13, VRLS; порог яркости 75, по столбцам — верх/низ тёмного участка; 3 левые и 3 правые канавки),
@@ -322,8 +345,12 @@ def _tire(coll, M, R, TW, wear=0.0, serial=None):
     rc, hh = (rt + ri) / 2, (rt - ri) / 2
     def sg(v, p): return (abs(v) ** p) * (1 if v >= 0 else -1)
     pts = [(ri, -XF + 0.012)]
-    for i in range(41):
-        t = -0.8 * math.pi + 1.6 * math.pi * i / 40
+    # 21.12.2026: 161 точка вместо 41. При шаге 7,2° соседняя с плечом точка (r 1,108, уже утоплена на 45 мм под грунтозацепы)
+    # соединялась прямой с точкой r 0,926 — «плоский пояс боковины» под надписями был скатом (на r 0,995 ниже на 17 мм),
+    # надписи висели над ним на 7…15 мм. Теперь переход к утоплению — на r 1,058…1,108, как задумано, пояс r 0,93…1,06 плоский
+    NP = 160
+    for i in range(NP + 1):
+        t = -0.8 * math.pi + 1.6 * math.pi * i / NP
         c, s = math.cos(t), math.sin(t)
         p = 0.32 if c > 0 else 0.55          # плечи протектора — почти прямые, боковина к борту — скруглённая
         r_, x_ = rc + hh * sg(c, p), hw * sg(s, p)
@@ -333,19 +360,32 @@ def _tire(coll, M, R, TW, wear=0.0, serial=None):
         pts.append((r_, x_))
     pts.append((ri, XF - 0.012))
     objs = [revolve(coll, "wheel_tire", pts, (0, 0, 0), M["rubber"], seg=72, smooth=50)]
+    from mathutils.bvhtree import BVHTree
+    _bm = bmesh.new(); _bm.from_mesh(objs[0].data); _bm.transform(objs[0].matrix_world); _bvh = BVHTree.FromBMesh(_bm); _bm.free()
+    def surf_of(sd):                                         # |x| боковины в точке (y, z) — луч снаружи вдоль оси колеса
+        def f(y, z):
+            h = _bvh.ray_cast(Vector((sd * (hw + 0.3), y, z)), Vector((-sd, 0.0, 0.0)))
+            if h[0] is None: raise ValueError("надпись вне боковины: y %.3f z %.3f" % (y, z))
+            return abs(h[0].x)
+        return f
     # протектор VRLS E4 — рисунок «Z» (точечная симметрия, стороны со сдвигом ½ шага) по маске фото брошюры [Б]
     # (стр. 13, центр 456 пкс, полуширина 266 пкс, шаг 176 пкс) и фото объекта [Ф1] IMG_1618 / [Ф2] IMG_2238; 34 шага
     # на окружность, ширина канавки 0,22…0,34 шага с U-дном, площадка у острия, ступень на плече. Таблица и наложение —
     # docs/measure/tyre_tread_VRLS.md. Было: 36 брусков с провалами 42 %, затем прямые канавки 22°, «шеврон», «S».
     objs.append(_tread_band(coll, M, R, TW, rt, d, wear))
     # надписи на боковинах (плоский пояс боковины r 0,955–1,035 м): марка — сверху, обозначение и размер — снизу, с обеих сторон
+    # все надписи — литые: посажены на поверхность боковины (_seat_on), основание в резине на 1,5 мм (рамка — 3 мм).
+    # Рельеф над боковиной (ОЦЕНКА по литым надписям шин, в источниках размера нет): марка 5 мм с кромками R 2,5 мм (объёмные буквы,
+    # заказчик 18.12.2026; при 3 мм — «стёрто», IMG_2626), обозначение и серийный номер 1,9 мм, валик рамки 2 мм. 21.12.2026: было — буквы на плоскости hw − 1…2 мм над скатом, марка выступала
+    # на 21…25 мм, мелкие надписи на 16…21 мм, основания висели в 7…15 мм от боковины (заказчик IMG_2625)
     for sd in (-1, 1):
-        objs += _arc_text(coll, M, BRAND, 0.145, 0.118, 0.0, sd, hw - 0.002, italic=True, shear=0.12, solid=(0.0045, 0.0025))   # сплошные объёмные буквы, курсив + наклон 0,12: выступ над боковиной ≈ 5 мм, кромки R 2,5
-        objs += _brand_frame(coll, M, -sd * 0.022 / 0.995, sd, hw - 0.001, 0.995, 0.118 * 0.995 * 7 * 0.5 + 0.05, 0.060, 0.22)   # рамка-лента вокруг марки: r 0,93…1,06 — на плоском поясе боковины
-        objs += _arc_text(coll, M, MARK, 0.07, 0.052, math.pi, sd, hw - 0.001)
+        sf = surf_of(sd)
+        objs += _arc_text(coll, M, BRAND, 0.145, 0.118, 0.0, sd, hw - 0.002, italic=True, shear=0.12, solid=(0.00075, 0.0025), surf=sf)
+        objs += _brand_frame(coll, M, -sd * 0.022 / 0.995, sd, hw - 0.001, 0.995, 0.118 * 0.995 * 7 * 0.5 + 0.05, 0.060, 0.22, surf=sf)
+        objs += _arc_text(coll, M, MARK, 0.07, 0.052, math.pi, sd, hw - 0.001, surf=sf)
     if serial:                                                     # серийный номер — на обеих боковинах, в объект этой шины
         for sd in (-1, 1):
-            objs += serial_text(coll, M, serial, hw - 0.001, SERIAL_YZ[0], SERIAL_YZ[1], sd)
+            objs += serial_text(coll, M, serial, hw - 0.001, SERIAL_YZ[0], SERIAL_YZ[1], sd, surf=surf_of(sd))
     lost = 2 * math.pi * (R - TREAD / 2) * TW * (TREAD - d) * TREAD_VOID * RUBBER   # ОЦЕНКА: масса стёртой резины, кг
     _mark(join(coll, "wheel_tire", objs), "wheel_tire", "561-30-19510", M_TIRE - lost)
 

@@ -21,8 +21,8 @@
  },
  "CLAUDE.md": {
   "remote": "/my-project/CLAUDE.md",
-  "sha256": "af8c51d8a9cc6788e1efac33cbb1ff2e7fcb1673d8d4802f6c21105c4b20fe3d",
-  "size": 191623
+  "sha256": "b36c9e1dba6225eda5e1a70b3df3b3abef4f7bf03a8bf7594f189bcf9dfa4c06",
+  "size": 195461
  },
  "README.md": {
   "remote": "/my-project/README.md",
@@ -56,14 +56,14 @@
  "_full_models/truck/show.blend": {
   "local": "/tmp/claude-0/s/704453742176/scratchpad/show/show.blend",
   "remote": "/my-project/_full_models/truck/show.blend",
-  "sha256": "2ee3dbdfaaa93ddeed3f51d1b6ab92bd87b2c082dd11d54f1c8646a603066ba4",
-  "size": 1441018386
+  "sha256": "cc55c2d05f6001e767396a7bae794ff82aea7be9023eb82ace12a23e5646dff9",
+  "size": 1440473086
  },
  "_full_models/truck/show_oper.blend": {
   "local": "/tmp/claude-0/s/704453742176/scratchpad/show/show_oper.blend",
   "remote": "/my-project/_full_models/truck/show_oper.blend",
-  "sha256": "9eed8ec97a08f45342f84595272d939f71a98848fcd0a763b585fe52f86a0171",
-  "size": 511145341
+  "sha256": "c11e0a990ebbfa7ac25a9f91786675cc4882da5a758cb6b4e1726c76c6667996",
+  "size": 410650473
  },
  "_git/inc_0001_42daa2a51552.bundle": {
   "local": "/root/.cache/my-project-bundles/inc_0001_42daa2a51552.bundle",
@@ -106,6 +106,12 @@
   "remote": "/my-project/_git/inc_0007_7765777100a4.bundle",
   "sha256": "24557c283978485a94551a7603077d8d1e89a440f99ae5d4ced88fcdc9136d98",
   "size": 15250210
+ },
+ "_git/inc_0008_2e5cc3565229.bundle": {
+  "local": "/root/.cache/my-project-bundles/inc_0008_2e5cc3565229.bundle",
+  "remote": "/my-project/_git/inc_0008_2e5cc3565229.bundle",
+  "sha256": "11f87c91a1abd26ed28ec6346e7c2585633e24cdb8e5443d988e1eb6cbf5a64f",
+  "size": 2916431
  },
  "_git/my-project.bundle": {
   "local": "/tmp/claude-0/s/704453742176/scratchpad/my-project.bundle",
@@ -240,13 +246,13 @@
  },
  "assets_src/hd785_scene/part_20_front_brakes_L.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_20_front_brakes_L.blend",
-  "sha256": "0e7d143f824022a497e1830c50a107b1fe2b47c10cab83bb613d77efece1b6d5",
-  "size": 1412026
+  "sha256": "8c3a2e0f05f7506f3e3394565fd7fb7cd8c5f9b52332129c08c0c7a6ef0a9a88",
+  "size": 1519665
  },
  "assets_src/hd785_scene/part_21_front_brakes_R.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_21_front_brakes_R.blend",
-  "sha256": "53a3006b45a2c6be53e3510f3275d6d3eb42831a756a63833d4d5bd67ba407b1",
-  "size": 1452083
+  "sha256": "966b16624381bb1fb8881874715cb85debe2a3b0812825f2a796cd1ef04f1f18",
+  "size": 1556186
  },
  "assets_src/hd785_scene/part_22_power_shafts.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_22_power_shafts.blend",
@@ -260,8 +266,8 @@
  },
  "assets_src/hd785_scene/part_24_wheel_front.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_24_wheel_front.blend",
-  "sha256": "d3253470369130e6a13c5c0841c52e4b9aa4b45c9b152f39d37aba1b39a51867",
-  "size": 1851362
+  "sha256": "6d999c6cf3f35794f2eb948697eb4f572bfd4f0a23e892ce535bb898199ebd60",
+  "size": 1898946
  },
  "assets_src/hd785_scene/part_25_wheel_inner.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_25_wheel_inner.blend",
@@ -275,8 +281,8 @@
  },
  "assets_src/hd785_scene/part_27_wheels.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_27_wheels.blend",
-  "sha256": "6ee4e96c1b4c557cd4b9655cd1f372ac67cb41f637e813d0ed801a7e7fd5f120",
-  "size": 5210452
+  "sha256": "e259ce6104b46b04ee0452412187fdd3e5b56becb462d61b06bbcbfde9099982",
+  "size": 5327473
  },
  "assets_src/hd785_scene/part_28_tanks.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_28_tanks.blend",
@@ -435,8 +441,8 @@
  },
  "docs/measure/front_hub_561-27-71212.md": {
   "remote": "/my-project/docs/measure/front_hub_561-27-71212.md",
-  "sha256": "1b93f8c32fdc32aed049b7938aae3663de14f403b7a913fba516fa9f2dd5b7a4",
-  "size": 3882
+  "sha256": "75d7684aa361424e9f85c4c53d8f82a17ab4364b1a7afa9bcb3440fcae0ae24a",
+  "size": 13261
  },
  "docs/measure/front_support_J3220.md": {
   "remote": "/my-project/docs/measure/front_support_J3220.md",
@@ -1527,6 +1533,21 @@
   "remote": "/my-project/docs/renders/hd785_greasepump_2026-12-20/08_bottom.png",
   "sha256": "debd7f2defd3c986ab549807fee36373ea3563a3d4ae154395770031205ba8be",
   "size": 1409762
+ },
+ "docs/renders/hd785_hub_2026-12-21/koleso_l.png": {
+  "remote": "/my-project/docs/renders/hd785_hub_2026-12-21/koleso_l.png",
+  "sha256": "434f3bf0167f46195e5c6589e88c0e9a6cce4e83aea9df46f038e8e29c68cd3a",
+  "size": 1005593
+ },
+ "docs/renders/hd785_hub_2026-12-21/okno_ventilya.png": {
+  "remote": "/my-project/docs/renders/hd785_hub_2026-12-21/okno_ventilya.png",
+  "sha256": "e00e6e0b1d6ddaeb945be12ec7f08a1e4e1d858d3f27b71f3aa51ef57b0a2e50",
+  "size": 949916
+ },
+ "docs/renders/hd785_hub_2026-12-21/ushko_diska_oboda.png": {
+  "remote": "/my-project/docs/renders/hd785_hub_2026-12-21/ushko_diska_oboda.png",
+  "sha256": "1905bb5d6b5a3885c3e18469c3958362cbe3b35116b69329b97d9acf09f52b41",
+  "size": 937752
  },
  "docs/renders/hd785_hyd_demand_2026-12-21/klapan_razrez_BB_nalozhenie.jpg": {
   "remote": "/my-project/docs/renders/hd785_hyd_demand_2026-12-21/klapan_razrez_BB_nalozhenie.jpg",
@@ -8190,8 +8211,8 @@
  },
  "tools/blender/hd785_front_brakes.py": {
   "remote": "/my-project/tools/blender/hd785_front_brakes.py",
-  "sha256": "bbbf8bae6c01febfda8b61d9d8ff9b57dea383f1ffc2b52adeed0cebd315cade",
-  "size": 77386
+  "sha256": "de847e1273d46cad650b195fcb1d06b10d8cf8fd61dc4202f2d775869efa0a2e",
+  "size": 79545
  },
  "tools/blender/hd785_front_pipes.py": {
   "remote": "/my-project/tools/blender/hd785_front_pipes.py",
@@ -8495,8 +8516,8 @@
  },
  "tools/blender/hd785_wheel.py": {
   "remote": "/my-project/tools/blender/hd785_wheel.py",
-  "sha256": "c6ba62a8ed1b076affda234d1a1d2d999591671f4fa62125956cdd9e65542e5c",
-  "size": 80235
+  "sha256": "31c3e5b54a1c4bfc68d274e24196b3f9734dc2530d77f7e6a778f1cca5f31f01",
+  "size": 83411
  },
  "tools/blender/heads.py": {
   "remote": "/my-project/tools/blender/heads.py",
@@ -9383,6 +9404,11 @@
   "sha256": "6a0e24f76bfd069c46725a2e24a17a4ce9eaf19c4dceffac30a83a5671790d2b",
   "size": 7409
  },
+ "tools/hd785_dev/show/fix_front_hub_rim.py": {
+  "remote": "/my-project/tools/hd785_dev/show/fix_front_hub_rim.py",
+  "sha256": "3b326c388e34b00d136cc66d5fd4790de2fc0df0c55ca6f0c7dbd320ba4f7074",
+  "size": 10876
+ },
  "tools/hd785_dev/show/fix_valve_slot.py": {
   "remote": "/my-project/tools/hd785_dev/show/fix_valve_slot.py",
   "sha256": "bcf6d8441222bf78c5aaa68aff0b652dd7d3ee899c53f106dcd6256662b9a219",
@@ -9395,8 +9421,8 @@
  },
  "tools/hd785_dev/show/make_operational.py": {
   "remote": "/my-project/tools/hd785_dev/show/make_operational.py",
-  "sha256": "3fe718640fba08dc684cdaf94e63e42d08b325a2093e541c90d741ccd24912d0",
-  "size": 12404
+  "sha256": "9db629871310eb21db67548d25d21b3d60b28c66444f4bca36ff32b5f3a643a2",
+  "size": 13586
  },
  "tools/hd785_dev/show/patch_brace.py": {
   "remote": "/my-project/tools/hd785_dev/show/patch_brace.py",
