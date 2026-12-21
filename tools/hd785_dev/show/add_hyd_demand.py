@@ -37,6 +37,7 @@ def drop(name):
 br = [o for o in bpy.data.objects if o.name.split("@")[0] == "hydtank_bracket_front"]
 assert len(br) == 1, [o.name for o in br]
 br = br[0]
+drilled_now = False
 if br.get("hyd_dv_m12"):
     print("кронштейн: уже просверлен")
 else:
@@ -49,6 +50,7 @@ else:
     print("%s: объём %.1f → %.1f см³, снято %.2f см³ (ожидалось ≈ %.2f)" % (br.name[:40], v0 * 1e6, v1 * 1e6, dv, exp))
     assert 0.7 * exp < dv < 1.1 * exp, "булева операция дала неверный объём"
     br["hyd_dv_m12"] = True
+    drilled_now = True
 
 # 2) узел
 drop("hyd_demand")
@@ -66,7 +68,7 @@ bpy.ops.wm.save_as_mainfile(filepath=src); print("SAVED", src)
 outdir = os.path.join(here, "..", "..", "..", "assets_src", "hd785_scene")
 p = os.path.join(outdir, "part_37_hyd_demand.blend")
 bpy.data.libraries.write(p, set(objs), compress=True); print("PART 37", len(objs), "%.1f МБ" % (os.path.getsize(p) / 1e6))
-changed = {br.name}
+changed = {br.name} if drilled_now else set()        # часть с кронштейном — только если он сверлился в этом запуске
 for pf in sorted(f for f in os.listdir(outdir) if f.endswith(".blend")):
     path = os.path.join(outdir, pf)
     with bpy.data.libraries.load(path) as (df, dt):

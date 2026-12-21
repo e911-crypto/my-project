@@ -1,5 +1,5 @@
 """Сечение узла плоскостью и наложение на разрез мануала (шаг 5 «ПОРЯДКА МОДЕЛИРОВАНИЯ»).
-Запуск: BLEND=<сборка> PREFIX=hyd_dv_ MOD=hd785_hyd_demand PLANE=v:82 IMG=<разрез.png> PX=3.10 X0=497 Y0=45 AX=u,w OUT=<png> python3 section_overlay.py
+Запуск (FLIPY=1 — вторая ось на рисунке вверх): BLEND=<сборка> PREFIX=hyd_dv_ MOD=hd785_hyd_demand PLANE=v:82 IMG=<разрез.png> PX=3.10 X0=497 Y0=45 AX=u,w OUT=<png> python3 section_overlay.py
 Плоскость задаётся в осях модуля (MOD.O, MOD.EU / EV / EW, мм): PLANE=v:82 — плоскость v = 82. AX — оси картинки (вправо, вниз).
 IMG, PX (пкс/мм), X0 / Y0 (пиксель начала осей модуля на разрезе) — разрез мануала; без IMG — только сечение."""
 import importlib
@@ -53,11 +53,15 @@ if os.environ.get("IMG"):
     im = np.asarray(Image.open(os.environ["IMG"]).convert("L"))
     px, x0, y0 = float(os.environ["PX"]), float(os.environ["X0"]), float(os.environ["Y0"])
     h, w = im.shape
+    if os.environ.get("FLIPY"):                      # вторая ось на рисунке направлена вверх
+        im = im[::-1]; y0 = h - y0
     ax.imshow(im, cmap="gray", extent=(-x0 / px, (w - x0) / px, (h - y0) / px, -y0 / px), alpha=0.55)
 ax.add_collection(LineCollection(segs, colors=cols, linewidths=0.9))
 S = np.array(segs).reshape(-1, 2)
 ax.set_xlim(S[:, 0].min() - 25, S[:, 0].max() + 25)
 ax.set_ylim(S[:, 1].max() + 25, S[:, 1].min() - 25)
+if os.environ.get("FLIPY"):
+    ax.set_ylim(S[:, 1].min() - 25, S[:, 1].max() + 25)
 ax.set_aspect("equal")
 ax.grid(True, lw=0.3)
 ax.set_title(os.environ.get("TITLE", "Сечение %s = %s мм" % (ax_n, ax_v)), fontsize=12)
