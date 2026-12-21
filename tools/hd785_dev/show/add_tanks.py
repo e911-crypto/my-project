@@ -25,6 +25,8 @@ def _vol(o):
 def drill_islands(fr, H):
     """Рама — набор перекрывающихся оболочек: булева операция по всей сетке съедает её (19.12.2026: объём 1,26 → 0,45 м³,
     пропал левый лонжерон). Сверлится каждая оболочка отдельно и только та, через которую проходит отверстие."""
+    from scene_drill import make_single
+    make_single(fr)
     bm = bmesh.new(); bm.from_mesh(fr.data); seen = set(); objs = []
     for v in bm.verts:
         if v.index in seen: continue

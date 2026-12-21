@@ -135,6 +135,7 @@ sl=bpy.data.objects.new('sunlamp',bpy.data.lights.new('sunlamp','SUN')); sl.data
 sl.rotation_euler=Vector((-0.55,-0.65,0.62)).normalized().to_track_quat('Z','Y').to_euler()      # солнце спереди-слева сверху, как на фото IMG_1585
 cam=bpy.data.objects.new("cam",bpy.data.cameras.new("cam")); scn.collection.objects.link(cam); scn.camera=cam; cam.data.lens=52; cam.data.clip_end=500
 scn.render.resolution_x, scn.render.resolution_y = int(os.environ.get("RX","1600")), int(os.environ.get("RY","1067"))
+scn.render.use_persistent_data = True   # 21.12.2026: несколько кадров за один запуск — сцена в памяти рендера не перестраивается
 V={"front_left":((-9.5,-12.5,4.2),(0,-0.6,1.5)),"rear_right":((9.5,12.0,4.6),(0,-0.9,1.4)),"side_left":((-17,-0.8,2.4),(0,-0.8,1.6)),"rear":((0.6,15.5,2.6),(0,0,1.4)),"front_right":((9.5,-12.5,4.2),(0,-0.6,1.5)),"top":((-3.0,-4.0,19.0),(0,-0.8,1.0)),
    "side_right":((17,-0.8,2.4),(0,-0.8,1.6)),"tank_fuel":((-7.0,-3.6,2.7),(-1.4,-0.5,1.45)),"tank_hyd":((6.3,-3.6,3.0),(1.2,-0.1,1.55)),
    "axle_rear":((0.0,8.6,1.5),(0.0,2.1,1.35)),"axle_rear_q":((-2.3,6.6,2.3),(0.35,2.2,1.25)),"axle_top":((0.0,3.4,7.5),(0.0,2.1,1.3)),

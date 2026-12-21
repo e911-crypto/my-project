@@ -21,8 +21,8 @@
  },
  "CLAUDE.md": {
   "remote": "/my-project/CLAUDE.md",
-  "sha256": "d5b5a45c53d8a20e260c43a654fdd41cad868ad0bda82c460c7c96e392a306cf",
-  "size": 178609
+  "sha256": "27d881429dc80a965cb028fcb1f0786083a4b850d46f0dcde354c63a31caddb2",
+  "size": 184872
  },
  "README.md": {
   "remote": "/my-project/README.md",
@@ -87,6 +87,18 @@
   "remote": "/my-project/_git/inc_0004_227346ec7913.bundle",
   "sha256": "5f5c22ba2fc5fa6d640cce298ad133ed8e5fc6ba31ddc3bc6006645ecf2834a7",
   "size": 228401
+ },
+ "_git/inc_0005_a4fd0bcff176.bundle": {
+  "local": "/root/.cache/my-project-bundles/inc_0005_a4fd0bcff176.bundle",
+  "remote": "/my-project/_git/inc_0005_a4fd0bcff176.bundle",
+  "sha256": "696700814e2cc14b4be95db0c4dd0de53591fb8e9fe271041eab9ab251be7bc1",
+  "size": 5045
+ },
+ "_git/inc_0006_350bb2643910.bundle": {
+  "local": "/root/.cache/my-project-bundles/inc_0006_350bb2643910.bundle",
+  "remote": "/my-project/_git/inc_0006_350bb2643910.bundle",
+  "sha256": "49b7a12cc70aa2644090dad53694b3a02a4021de88126855d7f57f9de8c6818d",
+  "size": 1367151
  },
  "art/niyara/README_head.md": {
   "remote": "/my-project/art/niyara/README_head.md",
@@ -255,8 +267,8 @@
  },
  "assets_src/hd785_scene/part_28_tanks.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_28_tanks.blend",
-  "sha256": "a61b33fd776cdae7049bc3ebbf83e97b30ebac4dd4bede4171978be250d8b500",
-  "size": 1769778
+  "sha256": "9d247c33fd72f37241aff8b628eb30348a2e12d138f35feaeea97567f619a71a",
+  "size": 1784119
  },
  "assets_src/hd785_scene/part_29_front_support.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_29_front_support.blend",
@@ -305,8 +317,8 @@
  },
  "assets_src/hd785_scene/part_37_hyd_demand.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_37_hyd_demand.blend",
-  "sha256": "180af78b3a46d68fd8c8cb0ec0519f1eb890393c6cb82769632ef0d0b6aa63dc",
-  "size": 45793565
+  "sha256": "4995aec93a30ca81f535bb3433f3480a2baf061f2e4c471cf54f01e91e40d93d",
+  "size": 45793588
  },
  "data/catalog_hd785.json": {
   "remote": "/my-project/data/catalog_hd785.json",
@@ -450,13 +462,18 @@
  },
  "docs/measure/hyd_demand_piping.md": {
   "remote": "/my-project/docs/measure/hyd_demand_piping.md",
-  "sha256": "97db0b04bb991b76b2e41557f6c09f33bdcf181f9aa531664045b71f63d9345d",
-  "size": 7511
+  "sha256": "24d796c893b7602f111bc50b7e7d898adf29dcfadf2d28366e42d6ac43cbd901",
+  "size": 8497
  },
  "docs/measure/hyd_demand_valve.md": {
   "remote": "/my-project/docs/measure/hyd_demand_valve.md",
   "sha256": "c1d8b23ba70c644d412212d45ac997309c87c01e3a657b3e00cfc1cd5dab9e68",
   "size": 14836
+ },
+ "docs/measure/hyd_hoist_valve.md": {
+  "remote": "/my-project/docs/measure/hyd_hoist_valve.md",
+  "sha256": "bd276dbd9b593732e6c35050a6863396dd80780f05d39cd226d0bcd5b5c6c6a4",
+  "size": 6168
  },
  "docs/measure/hyd_steer_hoist.md": {
   "remote": "/my-project/docs/measure/hyd_steer_hoist.md",
@@ -467,6 +484,11 @@
   "remote": "/my-project/docs/measure/hyd_suction.md",
   "sha256": "393c561da12583f5cbc2e6cc9aff17c8df60166f36a22ab8a3fc06e3084ae9cc",
   "size": 12158
+ },
+ "docs/measure/hydtank_audit_p220.md": {
+  "remote": "/my-project/docs/measure/hydtank_audit_p220.md",
+  "sha256": "4a5a8c4b7c3710122fa43eb2aea3ca86409161e2027dc4baccf39b3f497a6070",
+  "size": 17085
  },
  "docs/measure/oil_cooler_filter_A3310_A3110.md": {
   "remote": "/my-project/docs/measure/oil_cooler_filter_A3310_A3110.md",
@@ -1497,6 +1519,21 @@
   "remote": "/my-project/docs/renders/hd785_hyd_suction_2026-12-20/vsas_liniya_speredi_snizu.jpg",
   "sha256": "81144088e043e7dec3c21dfe4100141ed026a427cdadd567d53676407c160b84",
   "size": 117591
+ },
+ "docs/renders/hd785_hydtank_audit_2026-12-21/bak_str220_nalozhenie.png": {
+  "remote": "/my-project/docs/renders/hd785_hydtank_audit_2026-12-21/bak_str220_nalozhenie.png",
+  "sha256": "96c1a62de21ac5cc6a52959f9f954d6feff85bfd31041e835ea2ea7de49e5ac4",
+  "size": 424086
+ },
+ "docs/renders/hd785_hydtank_audit_2026-12-21/nalozhenie_vid_sboku.png": {
+  "remote": "/my-project/docs/renders/hd785_hydtank_audit_2026-12-21/nalozhenie_vid_sboku.png",
+  "sha256": "c22af0666d4a2f95b7ae71de713cf0d786426d75a37c345520108db71dccd13a",
+  "size": 444912
+ },
+ "docs/renders/hd785_hydtank_audit_2026-12-21/nalozhenie_vid_sverhu.png": {
+  "remote": "/my-project/docs/renders/hd785_hydtank_audit_2026-12-21/nalozhenie_vid_sverhu.png",
+  "sha256": "c29e97e9012076f0a45c75a1e4fe3181f847d15c6ace121c76c4670b64d05528",
+  "size": 533034
  },
  "docs/renders/hd785_oilcooler_2026-12-20/chertezh_levyj_L.png": {
   "remote": "/my-project/docs/renders/hd785_oilcooler_2026-12-20/chertezh_levyj_L.png",
@@ -8180,8 +8217,8 @@
  },
  "tools/blender/hd785_hyd_demand.py": {
   "remote": "/my-project/tools/blender/hd785_hyd_demand.py",
-  "sha256": "59635b32494480813698c144e4ab13b7420bec4614fe13addc403829085f3fb1",
-  "size": 38428
+  "sha256": "02f41cc1f1ff6aeef41d4ebda189e3116be9a86617ff8fd49987b974b37f1da8",
+  "size": 38509
  },
  "tools/blender/hd785_hyd_sh_filter.py": {
   "remote": "/my-project/tools/blender/hd785_hyd_sh_filter.py",
@@ -8190,8 +8227,8 @@
  },
  "tools/blender/hd785_hyd_suction.py": {
   "remote": "/my-project/tools/blender/hd785_hyd_suction.py",
-  "sha256": "788e26d0a6c9e25edbeef10be1b8521192e2b75ef85464904368099f14ff0943",
-  "size": 34024
+  "sha256": "5940fff1336706f6b1cdbd56bb7eab784de65b157b2ee147916607f7b75d36bb",
+  "size": 34036
  },
  "tools/blender/hd785_hydraulic.py": {
   "remote": "/my-project/tools/blender/hd785_hydraulic.py",
@@ -8335,8 +8372,8 @@
  },
  "tools/blender/hd785_tanks.py": {
   "remote": "/my-project/tools/blender/hd785_tanks.py",
-  "sha256": "10694e7428007a979441dd98861f801b8139a35b3f2dea086550022931dbe1ee",
-  "size": 64260
+  "sha256": "94d4c5919d7abbca29a52f4ec72125d6895c5fb7664ee3388d525b54f12a506a",
+  "size": 72411
  },
  "tools/blender/hd785_tc_internals.py": {
   "remote": "/my-project/tools/blender/hd785_tc_internals.py",
@@ -8702,6 +8739,11 @@
   "remote": "/my-project/tools/blender/qa/photo_seg.py",
   "sha256": "770bc22ad5edaa48978c3d33474690ba98dbf6e3baa2de35cc57132d2f809fc8",
   "size": 1536
+ },
+ "tools/blender/qa/proj_overlay.py": {
+  "remote": "/my-project/tools/blender/qa/proj_overlay.py",
+  "sha256": "8fd7f941e50ac30a8f015dc984b969296bf1d5d02bec94458ee5f1502224ef8a",
+  "size": 4380
  },
  "tools/blender/qa/section_overlay.py": {
   "remote": "/my-project/tools/blender/qa/section_overlay.py",

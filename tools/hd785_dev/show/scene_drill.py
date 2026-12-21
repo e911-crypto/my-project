@@ -12,9 +12,18 @@ def mach(p):
     return Vector((float(p[0]), float(p[2]), -float(p[1])))
 
 
+def make_single(o):
+    """Перед правкой сетки готовой детали: своя сетка в мировых осях (после dedup_meshes сетка может быть общей с другими
+    деталями, а положение — в матрице)."""
+    import mathutils
+    if o.data.users > 1 or o.matrix_world != mathutils.Matrix.Identity(4):
+        me = o.data.copy(); me.transform(o.matrix_world); o.data = me; o.matrix_world = mathutils.Matrix.Identity(4)
+
+
 def drill_islands(fr, holes):
     """Деталь — набор оболочек: сверлится каждая оболочка отдельно и только та, через которую проходит отверстие
     (булева операция по всей сетке рамы съела левый лонжерон 19.12.2026)."""
+    make_single(fr)
     bm = bmesh.new(); bm.from_mesh(fr.data); seen = set(); objs = []
     for v in bm.verts:
         if v.index in seen: continue

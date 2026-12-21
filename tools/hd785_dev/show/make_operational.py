@@ -1,5 +1,7 @@
 """Эксплуатационная модель самосвала из полной (указание заказчика 20.12.2026, CLAUDE.md «Две модели самосвала»).
   python3 make_operational.py <полная show.blend> <выход show_oper.blend> [OPT_MM]
+  UPDATE=hydtank,hyd_sh_ python3 make_operational.py … — обновить в готовой копии только детали с этими префиксами (быстро);
+  DEDUP=0 — не переводить одинаковые детали на общие сетки (dedup_meshes.py).
 Полная модель (show.blend, assets_src/hd785_scene/part_*.blend) не меняется: сценарий открывает её и сохраняет ДРУГОЙ файл.
 1) Удаляются внутренние детали — те, что не видны снаружи ни под каким углом: детали внутри корпусов (поршни, шатуны, клапаны,
    шестерни, элементы фильтров, ротор турбины, внутренности насосов, мостов и тормозов) и кольца в канавках стыков. Правила —
@@ -61,11 +63,33 @@ def rule_for(cn):
     return None
 
 
-bpy.ops.wm.open_mainfile(filepath=src)
+UPD = os.environ.get("UPDATE")      # префиксы имён через запятую: в готовой копии dst обновить только эти детали (21.12.2026)
 t0 = time.time()
+if UPD:
+    pref = tuple(p_ for p_ in UPD.split(",") if p_)
+    bpy.ops.wm.open_mainfile(filepath=dst)
+    old = [o for o in bpy.data.objects if o.name.startswith(pref)]
+    for o in old:
+        me = o.data; bpy.data.objects.remove(o, do_unlink=True)
+        if me is not None and me.users == 0:
+            bpy.data.meshes.remove(me)
+    with bpy.data.libraries.load(src, link=False) as (df, dt):
+        dt.objects = [n for n in df.objects if n.startswith(pref)]
+    todo = [o for o in dt.objects if o is not None]
+    miss = 0
+    for o in todo:
+        c = bpy.data.collections.get(o.get("coll", ""))
+        if c is None:
+            miss += 1; c = bpy.context.scene.collection
+        c.objects.link(o)
+    print("UPDATE %s: убрано %d, взято из полной %d (без коллекции %d)" % (",".join(pref), len(old), len(todo), miss), flush=True)
+    assert miss == 0, "у деталей нет свойства coll — обновлять целиком"
+else:
+    bpy.ops.wm.open_mainfile(filepath=src)
+    todo = list(bpy.data.objects)
 f0 = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
 rem = {}
-for o in list(bpy.data.objects):
+for o in todo:
     if o.type != "MESH" or not o.users_collection:
         continue
     cn = o.users_collection[0].name
@@ -135,5 +159,9 @@ if OPT > 0:
         o["opt_done"] = True
     f2 = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
     print("после перестройки сеток: %.1f млн граней" % (f2 / 1e6))
+if os.environ.get("DEDUP", "1") == "1":            # оптимизация 1: одинаковые детали — на общих сетках (вид не меняется)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from dedup_meshes import dedup
+    dedup()
 bpy.ops.wm.save_as_mainfile(filepath=dst)
 print("SAVED", dst, "%.0f с" % (time.time() - t0))
