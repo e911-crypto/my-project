@@ -13,7 +13,7 @@ ZN = (0.55, 0.55, 0.52); STL = (0.42, 0.43, 0.44)
 CHR = (0.80, 0.81, 0.82); BRZ = (0.60, 0.42, 0.18); DGR = (0.10, 0.10, 0.11); ALU = (0.62, 0.63, 0.63); RUST = (0.30, 0.20, 0.14)
 PAINT = {"chassis": FRM, "blk": EGR, "power_tx": TGR, "power_shafts": FRM, "wheels": YEL, "front_brakes_R": FRM, "front_brakes_L": FRM,
          "body": YEL, "front_support": YEL,
-         "pto_pump_sh": TGR, "pto_pump_bc": TGR, "pto_pump_tc": TGR, "hyd_suction": FRM, "hyd_demand": FRM}
+         "pto_pump_sh": TGR, "pto_pump_bc": TGR, "pto_pump_tc": TGR, "hyd_suction": FRM, "hyd_demand": FRM, "exhaust": STL}
 # кузов жёлтый — фото заказчика 1_front…4_right; насосы на ГТР окрашены вместе с агрегатом (ОЦЕНКА: фото насосов на машине заказчика нет)
 
 
@@ -32,6 +32,8 @@ def spec(o):
     elif re.search(r"chrome", om) or re.search(r"piston_rod|rod_chrome|cyl_rod|plunger|shaft$", t): m = S(CHR, 0.2, 0.9)
     elif cn == "blk" and re.search(r"exhaust|turbo_turbine|turbine_housing|manifold_ex", t): m = S(RUST, 0.8)
     elif cn == "blk" and re.search(r"tube|pipe|rail|injector|fuel_supply_tube|injection", t): m = S(STL, 0.4, 0.7)
+    elif cn == "exhaust" and re.search(r"connector|elbow", t): m = S(RUST, 0.8)          # выпуск: литые патрубки и колена — окалина
+    elif cn == "exhaust" and re.search(r"bellows|tube|vband|band", t): m = S(STL, 0.4, 0.7)   # нерж. сильфоны и трубы (раструб — чёрный материал)
     elif cn in ("blk", "power_tx") and re.search(r"gear|crank|camshaft|bearing|valve|spring|piston|liner|rod|rotor|tappet|roller|race|clutch|plate|disc|planet|carrier|sun|ring_gear|turbine|stator|impeller", t): m = S(STL, 0.35, 0.8)
     elif cn == "blk" and re.search(r"fuel_pump_housing|feed_housing|feed_cover|pump_cover|frontcover|gearcase|head_cover|intake", t): m = S(EGR)
     elif cn.startswith("pto_pump_") and re.search(r"_(drive|driven|coupling|sleeve|snapring|dowel|plate_sa|plate$)", t): m = S(STL, 0.35, 0.8)   # шестерни, муфты, втулки, штифты
