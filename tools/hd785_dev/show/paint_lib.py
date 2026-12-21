@@ -10,7 +10,7 @@ from mathutils import Vector
 # замеры с фото заказчика IMG_1584 / 1585 / 1591 / 1612 (sRGB → линейные): диск (0,78 0,59 0,16), рама и низ (0,10 0,10 0,09), шина (0,17 0,18 0,21)
 YEL = (0.57, 0.31, 0.022); FRM = (0.016, 0.016, 0.015); EGR = (0.05, 0.053, 0.05); TGR = (0.06, 0.062, 0.06); BLK = (0.02, 0.02, 0.021)
 ZN = (0.55, 0.55, 0.52); STL = (0.42, 0.43, 0.44)
-CHR = (0.80, 0.81, 0.82); BRZ = (0.60, 0.42, 0.18); DGR = (0.10, 0.10, 0.11); ALU = (0.62, 0.63, 0.63); RUST = (0.30, 0.20, 0.14)
+CHR = (0.80, 0.81, 0.82); BRZ = (0.60, 0.42, 0.18); DGR = (0.10, 0.10, 0.11); ALU = (0.62, 0.63, 0.63); RUST = (0.30, 0.20, 0.14); SOOT = (0.17, 0.155, 0.14)
 PAINT = {"chassis": FRM, "blk": EGR, "power_tx": TGR, "power_shafts": FRM, "wheels": YEL, "front_brakes_R": FRM, "front_brakes_L": FRM,
          "body": YEL, "front_support": YEL,
          "pto_pump_sh": TGR, "pto_pump_bc": TGR, "pto_pump_tc": TGR, "hyd_suction": FRM, "hyd_demand": FRM, "exhaust": STL, "body_exhaust": ALU}   # приёмник выпуска на кузове — термостойкая серебристая краска (GEN00119 процесс 0950)
@@ -34,6 +34,7 @@ def spec(o):
     elif cn == "blk" and re.search(r"tube|pipe|rail|injector|fuel_supply_tube|injection", t): m = S(STL, 0.4, 0.7)
     elif cn == "exhaust" and re.search(r"connector|elbow", t): m = S(RUST, 0.8)          # выпуск: литые патрубки и колена — окалина
     elif cn == "exhaust" and re.search(r"bellows|tube|vband|band", t): m = S(STL, 0.4, 0.7)   # нерж. сильфоны и трубы (раструб — чёрный материал)
+    elif cn == "body_exhaust" and re.search(r"box|tube|flange", t): m = S(SOOT, 0.85)    # приёмник на кузове закопчён (фото заказчика IMG_1584)
     elif cn in ("blk", "power_tx") and re.search(r"gear|crank|camshaft|bearing|valve|spring|piston|liner|rod|rotor|tappet|roller|race|clutch|plate|disc|planet|carrier|sun|ring_gear|turbine|stator|impeller", t): m = S(STL, 0.35, 0.8)
     elif cn == "blk" and re.search(r"fuel_pump_housing|feed_housing|feed_cover|pump_cover|frontcover|gearcase|head_cover|intake", t): m = S(EGR)
     elif cn.startswith("pto_pump_") and re.search(r"_(drive|driven|coupling|sleeve|snapring|dowel|plate_sa|plate$)", t): m = S(STL, 0.35, 0.8)   # шестерни, муфты, втулки, штифты

@@ -1131,15 +1131,9 @@ def build_body(Bc, M):
         profile(Bc, "body_front_stiff", [Ww(3.15), Wf(3.15, FW_OUT - 0.005), Wf(2.94, FW_OUT - 0.005), Ww(2.94)], 0.21, sx * 0.69, Y, bevel=0.004)   # перемычка нижней полосы
         _zt = zf(WEDGE_TOP)
         profile(Bc, "body_front_wedge", [(_zt - 0.002, WEDGE_TOP), (_zt, WEDGE_BOT), (Ww(WEDGE_BOT)[0], WEDGE_BOT), Ww(4.0)], WEDGE_W, sx * WEDGE_X, Y, bevel=0.008)
-    # короб входа выхлопа — только правый борт (−x)
-    _exb = profile(Bc, "body_front_exbox", [Ww(3.885), Wf(3.885, FW_OUT - 0.004), Wf(3.457, FW_OUT - 0.004), Ww(3.457)], 0.345, -(2.23 + 2.575) / 2, Y, bevel=0.006)
-    _ec = Wf(3.62, FW_OUT - 0.004)
-    _p0 = (-2.39, _ec[1] + 0.06 * _ny, _ec[0] + 0.06 * _nz); _p1 = (-2.39, _ec[1] - 0.22 * _ny, _ec[0] - 0.22 * _nz)
-    try:
-        cut(_exb, cyl(Bc, "ex_cutter", 0.11, 0.30, ((_p0[0] + _p1[0]) / 2, (_p0[1] + _p1[1]) / 2, (_p0[2] + _p1[2]) / 2), Y, 'z', 32, 0.0, rot=(math.degrees(math.atan2(-_ny, _nz)), 0, 0)))
-        for _p in _exb.data.polygons: _p.use_smooth = False
-    except Exception as _e:
-        log('ВНИМАНИЕ: отверстие входа выхлопа не прорезано:', _e)
+    # короб входа выхлопа (22.12.2026): перенесён в приёмник T3410-002001 — короб 561-74-80100 строит hd785_exhaust_pipe.receiver
+    # (по фото заказчика IMG_1584 и GEN00119 процесс 0730: короб вперёд из стенки, труба Ø244,5, колено, фланец с пружинами).
+    # Прежний короб здесь (x −2,575…−2,23, отверстие Ø220 по нормали стенки) оставлял пустое отверстие под приёмником.
 
     def _face_plate(name, yc, wx, hy, th=0.010):
         """Шестигранная накладка на лице балки по оси машины: ширина wx (поперёк), высота hy (вдоль лица), толщина th."""

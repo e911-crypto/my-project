@@ -109,6 +109,33 @@ if True:                       # листы поперечины и фланец
     bm.to_mesh(fr.data); bm.free(); fr.data.update()
     fr["exhaust_v1"] = 1
 
+# кузов: прежний короб входа выхлопа body_front_exbox (одна оболочка body_struct x −2,575…−2,23, y 3,457…3,887) — заменён коробом
+# 561-74-80100 приёмника (hd785_exhaust_pipe.receiver); удаляется один раз (отметка exbox_moved), объём сверяется
+BS = [o for o in bpy.data.objects if o.name.startswith("body_struct@")][0]
+if not BS.get("exbox_moved"):
+    bm = bmesh.new(); bm.from_mesh(BS.data); bm.verts.ensure_lookup_table(); mw = BS.matrix_world
+    v0 = bm.calc_volume(); nb0 = sum(1 for e in bm.edges if not e.is_manifold); seen = set(); kill = []
+    for v in bm.verts:
+        if v.index in seen:
+            continue
+        st, comp = [v], []; seen.add(v.index)
+        while st:
+            a = st.pop(); comp.append(a)
+            for e in a.link_edges:
+                b_ = e.other_vert(a)
+                if b_.index not in seen:
+                    seen.add(b_.index); st.append(b_)
+        W = [mw @ q.co for q in comp]
+        lo = (min(w.x for w in W), min(w.z for w in W), min(-w.y for w in W)); hi = (max(w.x for w in W), max(w.z for w in W), max(-w.y for w in W))
+        if all(abs(a_ - b_) < 0.004 for a_, b_ in zip(lo + hi, (-2.575, 3.457, 1.135, -2.230, 3.887, 1.707))):
+            kill += comp
+    assert 0 < len(kill) < 400, ("короб входа выхлопа в кузове не опознан", len(kill))
+    bmesh.ops.delete(bm, geom=kill, context='VERTS')
+    v1 = bm.calc_volume(); nb = sum(1 for e in bm.edges if not e.is_manifold)
+    print("КУЗОВ: удалён короб входа выхлопа (%d вершин), объём %.4f -> %.4f м3, незамкнутых рёбер %d -> %d" % (len(kill), v0, v1, nb0, nb))
+    assert nb == nb0 and 0 < v0 - v1 < 0.05
+    bm.to_mesh(BS.data); bm.free(); BS.data.update(); BS["exbox_moved"] = 1
+
 old = bpy.data.collections.get("exhaust")
 if old:
     for o in list(old.objects):
