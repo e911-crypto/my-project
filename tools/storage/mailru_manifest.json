@@ -21,8 +21,8 @@
  },
  "CLAUDE.md": {
   "remote": "/my-project/CLAUDE.md",
-  "sha256": "80a78cce1d11739a0e57aec179ad2b8370ad7d95b7513fd69b3c36a0b52693c7",
-  "size": 202094
+  "sha256": "80aba3876651b525fd6eee805b29a0c339f358732f61cbab3ad60954b281858d",
+  "size": 203990
  },
  "README.md": {
   "remote": "/my-project/README.md",
@@ -61,8 +61,8 @@
    "_full_models/truck/show_oper.blend.part002"
   ],
   "remote": "/my-project/_full_models/truck/show_oper.blend",
-  "sha256": "a2679be1e60562cb0240b9b5d8af4fe3b61b29fa34015cb51cc0a2c6e68183d7",
-  "size": 419518065
+  "sha256": "877e4d986665dafafb843134556d132c4953edd951976f57cca49636ca933d52",
+  "size": 419618704
  },
  "_git/inc_0001_42daa2a51552.bundle": {
   "local": "/root/.cache/my-project-bundles/inc_0001_42daa2a51552.bundle",
@@ -123,6 +123,12 @@
   "remote": "/my-project/_git/inc_0010_b42d75a545fd.bundle",
   "sha256": "65dabb78c915ac5bd59756a71ca82778186636dd0ebe10bcd36c31acba6f1cdd",
   "size": 4037245
+ },
+ "_git/inc_0011_71d078c53659.bundle": {
+  "local": "/root/.cache/my-project-bundles/inc_0011_71d078c53659.bundle",
+  "remote": "/my-project/_git/inc_0011_71d078c53659.bundle",
+  "sha256": "94f48d288e5fba97ae74750de64b4a736aa7dd5cb980eabe82ff10d3339bdb1a",
+  "size": 2129804
  },
  "art/niyara/README_head.md": {
   "remote": "/my-project/art/niyara/README_head.md",
@@ -1348,6 +1354,16 @@
   "remote": "/my-project/docs/renders/hd785_8vidov_2026-12-21/photo_std_top.png",
   "sha256": "262dd0a1186db2c8ec4938e84287f3b0c9bfb6fa91ccf87b201e702e5d5ec6a9",
   "size": 1699990
+ },
+ "docs/renders/hd785_body_2026-12-21/sharnir_bylo.png": {
+  "remote": "/my-project/docs/renders/hd785_body_2026-12-21/sharnir_bylo.png",
+  "sha256": "b92a46f88f3540baa14ec318314de3a01e5ca6b3ec0bdee0f468856f284688be",
+  "size": 1063282
+ },
+ "docs/renders/hd785_body_2026-12-21/sharnir_stalo.png": {
+  "remote": "/my-project/docs/renders/hd785_body_2026-12-21/sharnir_stalo.png",
+  "sha256": "5183f7f5aeba9e6eaa0d8d9fb98a3587b02d97e696421eed253df000a7330b75",
+  "size": 1060201
  },
  "docs/renders/hd785_chassis_2026-12-19/front_left.png": {
   "remote": "/my-project/docs/renders/hd785_chassis_2026-12-19/front_left.png",
@@ -8086,8 +8102,8 @@
  },
  "tools/blender/hd785_body_build.py": {
   "remote": "/my-project/tools/blender/hd785_body_build.py",
-  "sha256": "7340257c40fa3524570166d4ceaba828aca5fcd898245bdb1f96ca556216eb37",
-  "size": 167662
+  "sha256": "dcaa43c3c4a123b7edb13e0638e79e54134f21c62d39097dc342a035b241022b",
+  "size": 170940
  },
  "tools/blender/hd785_body_morph.json": {
   "remote": "/my-project/tools/blender/hd785_body_morph.json",
