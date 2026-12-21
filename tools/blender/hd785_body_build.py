@@ -343,9 +343,13 @@ def rib_cuts():
     out = [(-TH_FRONT / 2, TH_FRONT / 2, P[2] - 0.20, P[2] + 0.20)]              # косынка 37 (по центру)
     for sx in (-1, 1):
         out.append(tuple(sorted((sx * (SILL_X - SILL_W / 2), sx * (SILL_X + SILL_W / 2)))) + (SILL_Z1, SILL_Z0))   # лонжерон с проушинами
-        out.append(tuple(sorted((sx * EYE_X[0], sx * (EYE_X[1] + EYE_T)))) + (EYE_ZR, EYE_ZF))                   # шарнир
+        # шарнир: 21.12.2026 (IMG_2622) — рёбра 5 и 6 упираются в щёки вплотную, щёки закрывают их торцы (было — зазор 4 мм и торцы
+        # рёбер торчали за щеку ступенями)
+        out.append(tuple(sorted((sx * (EYE_X[0] + RIB_GAP), sx * (EYE_X[1] + EYE_T - RIB_GAP)))) + (EYE_ZR, EYE_ZF))
         _hx, _hy, _hz, _hex = hc_at(sx)
-        out.append(tuple(sorted((sx * (_hex[0] - 0.010), sx * (_hex[1] + HC_T + 0.010)))) + (_hz - HC_RO - 0.022, _hz + HC_RO + 0.022))   # вилка ГЦ (с кольцами)
+        # вилка ГЦ: 21.12.2026 (заказчик, IMG_2622: рваный ступенчатый вырез у вилки) — ребро упирается в наружную щеку вплотную
+        # (сварка; кольца щёк ниже ребра), щека закрывает торец ребра (см. «вилка верхнего шарнира»); было — зазор 14 мм и обрезки ребра
+        out.append(tuple(sorted((sx * _hex[0], sx * (_hex[1] + HC_T - RIB_GAP)))) + (_hz - HC_RO - 0.022, _hz + HC_RO + 0.022))
     return out
 
 
@@ -623,16 +627,8 @@ def build_body(Bc, M):
             continue
         for i, (xa, xb) in enumerate(rib_segments(zc)):
             rib_block(Bc, "body_rib_%d_%d" % (k + 1, i + 1), xa, xb, zc, Y)   # цвет кузова (как на фото заказчика)
-        # карман под вилку цилиндра подъёма (рис. 695: у кронштейна цилиндра в наборе кузова — карман): ребро в полосе вилки не
-        # режется насквозь, а отступает — остаётся часть ребра позади (или впереди) вилки
-        for sx in (-1, 1):
-            _hx, _hy, _hz, _hex = hc_at(sx)
-            _fa, _fb = sorted((sx * (_hex[0] - 0.010 - RIB_GAP - 0.002), sx * (_hex[1] + HC_T + 0.010 + RIB_GAP + 0.002)))   # с перекрытием соседних частей ребра на 2 мм
-            _fz0, _fz1 = _hz - HC_RO - 0.022 - RIB_GAP, _hz + HC_RO + 0.022 + RIB_GAP
-            _rz0, _rz1 = zc - RIB_W / 2, zc + RIB_W / 2
-            if _fz0 < _rz1 and _fz1 > _rz0:
-                if _fz0 - _rz0 > 0.04: rib_block(Bc, "body_rib_%d_p%d" % (k + 1, 1 if sx > 0 else 2), _fa, _fb, zc, Y, zr=(_rz0, _fz0))
-                if _rz1 - _fz1 > 0.04: rib_block(Bc, "body_rib_%d_q%d" % (k + 1, 1 if sx > 0 else 2), _fa, _fb, zc, Y, zr=(_fz1, _rz1))
+        # 21.12.2026: обрезки ребра в просвете вилки (карман p / q) убраны — давали ступенчатый вырез (IMG_2622); просвет вилки свободен
+        # под проушину гильзы, торец ребра закрыт щекой вилки
     # Накладки по оси днища снизу — каталог T3110-094001, рис. 687, вид Z (вид снизу, слева на рисунке — перед; шаг рёбер на
     # рисунке 0,54 / 0,69 × 4 / 0,98 м совпал с замером по фото): на стыке половин каждого ребра по оси — шестигранная накладка:
     # поз. 7 561-83-69462 × 4 на рёбрах 1–4, поз. 10 561-83-69521 × 2 на рёбрах 5–6, поз. 8 561-83-89490 (с двумя круглыми
@@ -1161,6 +1157,16 @@ def build_body(Bc, M):
             from mathutils.geometry import convex_hull_2d
             _pts = [Vector((z_, _top(z_))) for z_ in (EYE_ZF, (EYE_ZF + EYE_ZR) / 2, EYE_ZR)]
             _pts += [Vector((P[2] + (EYE_RO - 0.003) * math.cos(math.radians(a_)), P[1] + (EYE_RO - 0.003) * math.sin(math.radians(a_)))) for a_ in range(0, 360, 10)]
+            # 21.12.2026 (заказчик, IMG_2622: рваный ступенчатый вырез у проушины шарнира): щека накрывает торцы рёбер, врезанных в
+            # шарнир (5-е и 6-е), — от днища до низа ребра, нижние углы скруглены R 0,03
+            for _zc in RIB_Z[:-1]:
+                _r0, _r1 = _zc - RIB_W / 2, _zc + RIB_W / 2
+                if _r0 < EYE_ZF and _r1 > EYE_ZR:
+                    for _zq, _s in ((_r0, -1.0), (_r1, 1.0)):
+                        _pts.append(Vector((_zq, _top(_zq))))
+                        _yb = floor_y(xp, _zq) - RIB_H
+                        _pts += [Vector((_zq - _s * 0.03 + _s * 0.03 * math.cos(math.radians(t)), _yb + 0.03 - 0.03 * math.sin(math.radians(t))))
+                                 for t in range(0, 91, 15)]
             _ol = [(_pts[k_].x, _pts[k_].y) for k_ in convex_hull_2d(_pts)]
             # щека на 2 мм шире в сторону балки (вварена в неё; у наружной щеки — по боковой грани балки идёт шов)
             _xin = x0 - 0.002 if x0 + EYE_T > SILL_X + SILL_W / 2 else x0
@@ -1202,6 +1208,21 @@ def build_body(Bc, M):
             _zfr, _zrr = _hz + HC_RO + 0.022, _hz - HC_RO - 0.022
             _ol = WL.lug_outline((_zfr, _lf(_zfr)), (_zrr, _lf(_zrr)), (_hz, _hy), HC_RO - 0.003, _top,
                                  uf=_up_dir(_lf, _zfr, 1), ur=_up_dir(_lf, _zrr, -1), rf_front=0.02, rf_rear=0.02)
+            # 21.12.2026 (IMG_2622): щека накрывает торец ребра, в которое врезана вилка, — контур = выпуклая оболочка проушины и торца
+            # ребра (от днища до низа ребра, нижний угол скруглён R 0,03); было — торец ребра торчал за щеку на 18…85 мм ступенями
+            for _zc in RIB_Z[:-1]:
+                _r0, _r1 = _zc - RIB_W / 2, _zc + RIB_W / 2
+                if _r0 < _zfr and _r1 > _zrr:
+                    from mathutils.geometry import convex_hull_2d
+                    _za, _zb = min(_r0, _zrr), max(_r1, _zfr)
+                    _pts = [Vector(q) for q in _ol]
+                    for _zq in (_za, _zb):
+                        _pts.append(Vector((_zq, _lf(_zq))))
+                        _yb = floor_y(xp, _zq) - RIB_H
+                        _s = 1.0 if _zq > _hz else -1.0
+                        _pts += [Vector((_zq - _s * 0.03 + _s * 0.03 * math.cos(math.radians(t)), _yb + 0.03 - 0.03 * math.sin(math.radians(t))))
+                                 for t in range(0, 91, 15)]
+                    _ol = [(_pts[k_].x, _pts[k_].y) for k_ in convex_hull_2d(_pts)]
             WL.plate_with_hole(Bc, "body_hoist_eye", _ol, sx * xp, HC_T, Y, hole=(_hz, _hy, HC_RI + 0.003))
             # кольцо выступает только наружу от просвета вилки (в просвет — 1 мм): раньше +10 мм в обе стороны, внутреннее кольцо
             # (до x 0,928) задевало гильзу цилиндра (0,922) — найдено проверкой по оболочкам 19.12.2026
@@ -1582,6 +1603,23 @@ def build_body(Bc, M):
     struct_mass_sheet += sum(_face_area(o) * (TH_SILL if o.name.startswith('body_sill_box') else TH_FRONT) * RHO
                              for o in struct if o.name.startswith(('body_sill_box', 'body_front_stiff', 'body_front_wedge', 'body_front_box')))
     struct_mass_geom = sum(_geom_vol(o) * RHO for o in struct)
+    # 21.12.2026 (заказчик: «кузов страшный и неаккуратный»): у листа борта после фаски пропадал участок торца (дыра 0,94 × 1,63 м
+    # спереди и треугольники у хвоста — сквозь борт виден низ), кольца проушин и гильзы отверстий — тела вращения с повторённой первой
+    # точкой (двойной шов), у пальцев — микроотверстие на оси. Все сетки кузова замыкаются: слияние совпадающих вершин и заполнение дыр.
+    import bmesh as _bmc
+    _nfix = 0
+    for _o in list(Bc.objects):
+        if _o.type != 'MESH':
+            continue
+        _b = _bmc.new(); _b.from_mesh(_o.data)
+        _bmc.ops.remove_doubles(_b, verts=_b.verts[:], dist=1e-6)
+        _bd = [e for e in _b.edges if e.is_boundary]
+        if _bd:
+            _bmc.ops.holes_fill(_b, edges=_bd, sides=0)
+            _bmc.ops.recalc_face_normals(_b, faces=_b.faces[:])
+            _nfix += 1
+        _b.to_mesh(_o.data); _b.free(); _o.data.update()
+    log('замкнуто сеток кузова: %d' % _nfix)
     body_sub = join(Bc, "body_struct@561-83-88200@" + BODY_FIG, struct)   # поз. 1 рис. 687: Body Subassembly 561-83-88200 (было 561-74-8B101 варианта 098001)
     # Вес — из источника: Shop Manual HD785-7, таблица масс SRU05905-00 (раздел 01), «Самосвальный кузов» 15 100 кг — это весь
     # кузов в сборе. В модели кузов — одна позиция каталога (сварной корпус 561-74-8B101), остальные 44 позиции рисунка
