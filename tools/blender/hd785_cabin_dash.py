@@ -3,8 +3,10 @@
 Все места (u, v) — в плоскости лица панели DASH (hd785_cabin_base), сняты с фото dash8 камерой; таблица — docs/measure/cab_interior.md, р. 10…40.
 """
 import math
+import os
 
-import bmesh
+import bpy  # раньше bmesh
+import bmesh  # isort: skip
 
 import hd785_cabin_base as B
 import hd785_ext_lib as X
@@ -317,6 +319,7 @@ def rear_monitor(k):
     fm = f.sub(0, 0, -0.030); pm = "(без номера)"
     bm = bmesh.new(); s = rc(0, 0, 0.1524, 0.0914, 0.001); pl(bm, fm, rc(0, 0, 0.1670, 0.1150, 0.003), 0.0060, [s], 0.0015); X.boxv(bm, fm.at(-0.082, -0.056, -0.024), fm.u, fm.v, fm.n, 0.164, 0.112, 0.0235); k("rvm_case", pm, bm, "int_black", fig="W3155-002001")
     bm = bmesh.new(); pl(bm, fm, rc(0, 0, 0.1522, 0.0912, 0.001), 0.0010, r=0.0, w=0.0006); o = k("rvm_screen", pm, bm, "int_screen", B.GLS, fig="W3155-002001"); sig(o, "Монитор заднего вида: изображение камеры", "camera.rear.image", "", 0, 1, src="[J26] стр. 7; [М] стр. 275", kind="display", note="экран 152,4 × 91,4 мм (7″, 15:9); при выкл. — чёрный")
+    rvm_image(k, fm)
     g = D.sub(0.2482, -0.0075, 0.0); bm = bmesh.new(); ovs = [X.stadium(0, y, 0.0415, 0.0185, math.pi / 2, 8) for y in (0.0320, -0.0305)]
     pl(bm, g, rc(0, 0, 0.0325, 0.1270, 0.003), 0.0030, [X.offset(q, -0.0002) for q in ovs], 0.0012)
     k("rvm_sw_panel", "561-54-85300", bm, "int_plastic_dk")
@@ -434,6 +437,23 @@ def ducts(k):
     for a, b in ((-0.6885, -0.5775), (-0.0960, 0.1400), (0.4410, 0.5510)):
         c = rr(a - 0.001, 0.0995, b + 0.001, 0.1495, 0.004); d = rr(a + 0.004, 0.0880, b - 0.004, 0.1330, 0.004); B.funnel(bm, D, c, WB - 0.0430, d, -0.1300, 0.0018); pl(bm, D, X.offset(X.ccw(d), -0.0012), 0.0020, r=0.0, w=-0.1322)
     X.boxv(bm, (1.340, 3.6800, 4.1090), EX, EY, EZ, 1.235, 0.0520, 0.0700); k("dash_duct", "561-07-82112", bm, "int_black")
+
+
+def rvm_image(k, fm):
+    """Слой изображения монитора заднего вида: отдельная деталь int_rvm_image с развёрткой 0…1 и светящимся материалом int_rvm_picture. Картинка
+    data/hd785_cab_rvm.jpg — снимок камерой модели (hd785_rear_panel) на задние колёса, зеркально; игра подставляет сюда живой вид камеры."""
+    m = bpy.data.materials.get("int_rvm_picture")
+    if m is None:
+        m = bpy.data.materials.new("int_rvm_picture"); m.use_nodes = True; n = m.node_tree; b = n.nodes["Principled BSDF"]; t = n.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "hd785_cab_rvm.jpg")); t.image.pack()
+        n.links.new(t.outputs["Color"], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = 0.42; b.inputs["Base Color"].default_value = (0.004, 0.004, 0.005, 1.0); b.inputs["Roughness"].default_value = 0.45; b.inputs["Specular IOR Level"].default_value = 0.10
+    k.M["int_rvm_picture"] = m; w, h = 0.1500, 0.0900; bm = bmesh.new(); uv = bm.loops.layers.uv.new("UVMap"); Q = [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]; t = 0.0002
+    lo, hi = ([bm.verts.new(B._bl(fm.at(a, b, z))) for a, b in Q] for z in (0.0017, 0.0017 + t))
+    for f in [hi, lo[::-1]] + [(lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]) for i in range(4)]:
+        f = bm.faces.new(f)
+        for l in f.loops:
+            g = min(range(4), key=lambda i: (min((l.vert.co - lo[i].co).length, (l.vert.co - hi[i].co).length))); l[uv].uv = (Q[g][0] / w + 0.5, Q[g][1] / h + 0.5)
+    o = k("rvm_image", "(без номера) Image", bm, "int_rvm_picture", 1.0, fig="W3155-002001"); o["display_layer"] = "camera.rear.image"; o["note"] = "слой изображения: включён — виден; выключен — скрыть деталь"
+    return o
 
 
 def carcass(k):

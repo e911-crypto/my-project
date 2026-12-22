@@ -70,8 +70,8 @@ def build_group(coll, M, g):
         for c in N.get("clips", []):
             if not c.get("n"):
                 continue
-            cpn, rc = clip_pn(ser, r); p, n, t, hb = place(c, rc); L = 0.016 if hb > 0.010 else 0.020; E.clip(coll, M, N.get("cfig", nfig), cpn, p + n * 0.0001, n, t, rc, c["sd"], ("01010-810%02d" % (L * 1000), "01643-31032"), 0.010, L, lining=ser == "04434")
-            hn = c["on"].split("@"); bm = new(); E.boss(bm, p - n * (hb + 0.0060), n, hb + 0.0060, 0.0095, 0.010, depth=min(hb + 0.0050, 0.0160)); o = obj(coll, M, "clip_boss", "(прилив) " + (hn[1] if len(hn) > 1 else hn[0])[:40], nfig, bm, "el_gunmetal", 7200.0); o["host"] = c["on"]
+            cpn, rc = clip_pn(ser, r); p, n, t, hb = place(c, rc); L = 0.016; E.clip(coll, M, N.get("cfig", nfig), cpn, p + n * 0.0001, n, t, rc, c["sd"], ("01010-810%02d" % (L * 1000), "01643-31032"), 0.010, L, lining=ser == "04434")
+            hn = c["on"].split("@"); bm = new(); sk = c.get("sink", max(0.0060, 0.0135 - hb)); E.boss(bm, p - n * (hb + sk), n, hb + sk, 0.0095, 0.010, depth=min(hb + sk - 0.0010, 0.0160)); o = obj(coll, M, "clip_boss", "(прилив) " + (hn[1] if len(hn) > 1 else hn[0])[:40], nfig, bm, "el_gunmetal", 7200.0); o["host"] = c["on"]
     return list(coll.objects)[n0:]
 
 

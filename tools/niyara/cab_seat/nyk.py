@@ -1,8 +1,8 @@
 """Нияра: математика позы (numpy). Кости — в координатах арматуры (объект арматуры в начале координат, мир = арматура).
 FK: posed[b] = posed[parent] @ inv(rest[parent]) @ rest[b] @ basis[b]; задаём мировые повороты костей, базис считаем."""
-import json, math, numpy as np
+import json, math, os, numpy as np
 
-S = '/tmp/claude-0/s/980377828174/scratchpad'
+S = os.environ.get('S', '/tmp/claude-0/s/980377828174/scratchpad')      # рабочая папка (22.12.2026: из окружения)
 
 
 def nrm(v):
@@ -60,7 +60,7 @@ def twist_angle(D, axis):
 
 
 class Skel:
-    def __init__(self, path=S + '/ny/rest.json'):
+    def __init__(self, path=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rest.json')):
         J = json.load(open(path))
         self.rest = {n: np.array(v['M']) for n, v in J.items()}
         self.par = {n: v['par'] for n, v in J.items()}

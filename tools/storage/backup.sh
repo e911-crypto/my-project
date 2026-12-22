@@ -6,6 +6,8 @@
 #   3) манифесты обоих облаков — в _manifests/ (по ним pull собирает файлы и куски).
 # Восстановление без GitHub:  git clone my-project.bundle my-project  (база, Яндекс: _git/my-project.bundle, голова b89064b)
 #                             git -C my-project fetch inc_0001_….bundle 'refs/heads/*:refs/heads/*'  — по порядку номеров
+# CLOUDS=mailru (или yandex) — только одно облако: цепочка пакетов истории у каждого облака своя, берётся по его манифесту
+# (суточный лимит загрузки Яндекса — DiskUploadTrafficLimitExceeded — не должен останавливать копию в Облако).
 # Базовый пакет (1,18 ГБ) есть только на Яндекс Диске: в Облаке Mail.ru место делится с почтой (MAILRU_BASE=1 — выгрузить и туда).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -19,8 +21,8 @@ if [ "${DIRTY_OK:-0}" != 1 ] && [ -n "$(git status --porcelain --untracked-files
     echo "есть незакоммиченные изменения в отслеживаемых файлах — сначала коммит и пуш" >&2; exit 1
 fi
 LAST=$(python3 - <<'EOF'
-import json, re
-m = json.load(open("tools/storage/yandex_manifest.json"))
+import json, os, re
+m = json.load(open("tools/storage/%s_manifest.json" % (os.environ.get("CLOUDS") or "yandex").split()[0]))
 inc = sorted(k for k in m if re.match(r"_git/inc_\d{4}_[0-9a-f]{12}\.bundle$", k))
 print(inc[-1] if inc else "")
 EOF
@@ -41,7 +43,7 @@ if [ "$FROM" != "$TO" ]; then
     BUNDLES+=("$F")
     echo "пакет истории: $(basename "$F")  $(du -h "$F" | cut -f1)  (${FROM:0:7}..${TO:0:7})"
 fi
-for C in yandex mailru; do
+for C in ${CLOUDS:-yandex mailru}; do
     echo "=== $C: дерево проекта"
     CLOUD=$C python3 "$ST" push .
     if [ ${#BUNDLES[@]} -gt 0 ]; then
@@ -52,7 +54,7 @@ done
 if [ "${MAILRU_BASE:-0}" = 1 ]; then
     CLOUD=mailru python3 "$ST" push-ext _git "$(python3 -c "import json;print(json.load(open('tools/storage/yandex_manifest.json'))['_git/my-project.bundle']['local'])")"
 fi
-for C in yandex mailru; do
+for C in ${CLOUDS:-yandex mailru}; do
     CLOUD=$C python3 "$ST" push-raw _manifests tools/storage/yandex_manifest.json tools/storage/mailru_manifest.json
 done
 echo "ГОТОВО: ${TO:0:7} в Яндекс Диске и Облаке Mail.ru"

@@ -1,4 +1,4 @@
-"""Komatsu HD785-7 — салон: сиденье оператора GRAMMER 561-57-81312 (рис. 602, 603, 604), дополнительное сиденье (рис. 570), аптечка (рис. 615), 22.12.2026.
+"""Komatsu HD785-7 — салон: сиденье оператора — 569-57-81113 (рис. 561, 563; hd785_cabin_seat_std) или GRAMMER 561-57-81312 (рис. 602, 603, 604) по SEAT, дополнительное сиденье (рис. 570), аптечка (рис. 615), 22.12.2026.
 
 ОЦЕНКА: паспорта сиденья с номером Komatsu нет; размеры — официальный лист GRAMMER ACTIMO XL 02/2023 (виды спереди и сбоку, 1,32 мм/пкс), состав — рис. 602 / 603.
 Место: ось сиденья x 2,225 (ось руля; правый край подушки на фото dash8 1,978), передний край подушки z 3,44 — фото dash8 (р. 80).
@@ -12,6 +12,8 @@ import hd785_ext_lib as X
 from hd785_cabin_base import EX, EY, EZ, Fr, J, Kit, PLA, RUB, STL, V, YF, pl, rc, rr, sig, sym, text
 from hd785_cabin_dash import knob_ribbed, ring_rev
 
+SEAT = "std"                                                    # "std" — 569-57-81113 (рис. 561, фото 2020 и 2022 гг.); "grammer" — 561-57-81312 (рис. 602, 603)
+G4 = "K0200-348039"
 G1, G2, G3, GA, GFA = "K0200-367039", "K0200-367040", "K0200-367041", "K0200-348046", "K0840-001001"
 SX, SZ, SY = 2.225, 3.120, 3.281                                # ось сиденья; низ сиденья = верх основания (р. 80)
 SUSP, HGT, FORE, CUSH, BACK = "int_seat_susp", "int_seat_height", "int_seat_fore", "int_seat_cushion", "int_seat_back"
@@ -20,7 +22,7 @@ FS = 60.0 * 6                                                   # пеномат
 
 
 def base(k):
-    k.fig = G3; hw, z0, z1 = 0.1938, 2.895, 3.330; pn = "569-57-81261"
+    std = SEAT == "std"; k.fig = G4 if std else G3; hw, z0, z1 = 0.1938, 2.895, 3.330; pn = "561-57-81260" if std else "569-57-81261"
     Q = X.path2([(-hw - 0.030, YF + 0.0148), (-hw, YF + 0.0148), (-hw, SY - 0.0002), (hw, SY - 0.0002), (hw, YF + 0.0148), (hw + 0.030, YF + 0.0148)], 0.010, 5); L = Q[-1][0]
     bm = bmesh.new(); X.bent(bm, [(0, -z1), (L, -z1), (L, -z0), (0, -z0)], [[(0.0300 + 0.0782 + a, -z + b) for a, b in X.circ(0, 0, 0.0300, 26)] for z in (3.1350, 3.2050)], 0.0045, Q, lambda a, b, z: V((SX + a, b, -z)), 0.0006)
     f = Fr((SX, YF + 0.015, z1 - 0.004), (1, 0, 0), (0, 1, 0)); H = SY - YF - 0.020; op = [rr(s * 0.0930 - 0.0800, 0.048, s * 0.0930 + 0.0800, 0.108, 0.004) for s in (-1, 1)]
@@ -29,7 +31,7 @@ def base(k):
         for z in (2.955, 3.270):
             k.screw("01010-81020", 0.010, 0.020, (SX + s * (hw + 0.018), YF + 0.0195, z), EY, "hex", "int_zinc", "01643-31032")
         grille5(k, f.sub(s * 0.0930, 0.0780, 0.0035), "seat")
-    for s in (-1, 1):                                           # переходные планки 561-57-81370
+    for s in () if std else (-1, 1):                            # переходные планки 561-57-81370 — только у GRAMMER
         bm = bmesh.new(); pl(bm, Fr((SX, SY, SZ), (1, 0, 0), (0, 0, -1)), X.rpoly([(s * 0.108, -0.215), (s * 0.186, -0.200), (s * 0.186, 0.190), (s * 0.108, 0.205)], 0.008), 0.0040, r=0.0005); k("seat_plate", "561-57-81370", bm, "int_steel_dk", STL)
         for z in (-0.180, 0.180):
             k.screw("01010-81025", 0.010, 0.025, (SX + s * 0.172, SY + 0.0042, SZ + z), EY, "hex", "int_zinc", "01643-31032")
@@ -171,7 +173,7 @@ def sides(k):
 
 def belt(k):
     """Поясной ремень 561-57-81120: катушка слева (язычок у катушки), замок с красной кнопкой справа — рис. 604, фото [AM]."""
-    k.fig = G3; pn = "561-57-81120"; x = 0.262; bm = bmesh.new(); B.loft(bm, [[P(0.2780 + a, y + 0.118, -0.262 + b) for a, b in B.sq(w, d, 6, 24)] for y, w, d in ((0.196, 0.030, 0.062), (0.200, 0.042, 0.078), (0.262, 0.044, 0.082), (0.274, 0.038, 0.070), (0.278, 0.026, 0.050))]); J(k("belt_retractor", pn, bm, "int_black"), FORE); bm = bmesh.new(); X.plate(bm, P(0.2566, 0, 0), EZ, EY, EX, X.rpoly([(-0.120, 0.214), (-0.210, 0.214), (-0.300, 0.300), (-0.300, 0.395), (-0.222, 0.395), (-0.206, 0.290)], 0.010), 0.0050, r=0.0006); J(k("belt_plate", "GJ1233214", bm, "int_steel_dk", STL, fig=G1), FORE)
+    std = SEAT == "std"; fg = G4 if std else G3; FORE = HGT if std else "int_seat_fore"; k.fig = fg; pn = "56B-57-11122" if std else "561-57-81120"; x = 0.262; bm = bmesh.new(); B.loft(bm, [[P(0.2780 + a, y + 0.118, -0.262 + b) for a, b in B.sq(w, d, 6, 24)] for y, w, d in ((0.196, 0.030, 0.062), (0.200, 0.042, 0.078), (0.262, 0.044, 0.082), (0.274, 0.038, 0.070), (0.278, 0.026, 0.050))]); J(k("belt_retractor", pn, bm, "int_black"), FORE); bm = bmesh.new(); X.plate(bm, P(0.2566, 0, 0), EZ, EY, EX, X.rpoly([(-0.120, 0.214), (-0.210, 0.214), (-0.300, 0.300), (-0.300, 0.395), (-0.222, 0.395), (-0.206, 0.290)], 0.010), 0.0050, r=0.0006); J(k("belt_plate", (pn if std else "GJ1233214"), bm, "int_steel_dk", STL, fig=G1), FORE)
     f = Fr(P(0.2780, 0.2785, -0.060), (0, 0, 1), (0, 1, 0)); bm = bmesh.new(); L = [(0.0, 0.0), (0.004, 0.040), (0.010, 0.085)]; Q = X.path2([(0.0, 0.0), (0.004, 0.045), (0.014, 0.095)], 0.05, 6)
     X.bent(bm, [(0, -0.024), (Q[-1][0], -0.024), (Q[-1][0], 0.024), (0, 0.024)], [], 0.0014, Q, lambda a, b, z: P(0.2790 - a, 0.392 + b * 0.42, -0.262 + z), 0.0003); o = k("belt_web", pn, bm, "int_belt"); J(o, FORE); o["note"] = "лента убрана в катушку; застёгнутое состояние — игра (длина от язычка до замка)"
     g = Fr(P(0.2720, 0.436, -0.262), (0, 0, 1), (-0.2, 1, 0)); bm = bmesh.new(); pl(bm, g, rc(0, 0, 0.060, 0.030, 0.006), 0.0110, r=0.003, w=-0.0055, nr=3); o = k("belt_tongue_cover", pn, bm, "int_black"); J(o, "int_belt_tongue", "lin", g.at(), (-1, 0, 0), 0, 0.52, "Язычок ремня: вытянуть поперёк колен к замку справа (≈ 0,52 м); в замке — лампа 24 гаснет", FORE, {"убран": 0, "застёгнут": 0.52}); sig(o, "Ремень безопасности", "cab.seatbelt_unfastened", "", 0, 1, {"0": "застёгнут", "1": "нет"}, src="рис. 604 поз. 15; [М] стр. 282", kind="input")
@@ -179,8 +181,8 @@ def belt(k):
     c = P(-0.2710, 0.300, -0.070); h = Fr(c, (0, 0, 1), (0, 0.94, 0.34)); bm = bmesh.new(); B.loft(bm, [[h.at(a, y, b) for a, b in B.sq(w, d, 5, 24)] for y, w, d in ((-0.040, 0.030, 0.016), (-0.034, 0.042, 0.024), (0.036, 0.044, 0.026), (0.046, 0.042, 0.024), (0.0475, 0.038, 0.020))])
     J(k("belt_buckle", pn, bm, "int_black"), FORE); bm = bmesh.new(); pl(bm, Fr(h.at(0, 0.0474, -0.0050), h.u, h.n), rc(0, 0, 0.026, 0.0090, 0.002), 0.0030, r=0.0008)
     o = k("belt_buckle_btn", pn, bm, "int_red"); J(o, "int_belt_buckle", "lin", h.at(0, 0.047, 0), h.v * -1.0, 0, 0.004, "Кнопка замка ремня: нажать — язычок выходит; возвратная", FORE, {"отпущена": 0, "нажата": 0.004})
-    bm = bmesh.new(); X.bar(bm, h.at(0, -0.036, 0), P(-0.2610, 0.214, -0.105), EX, 0.004, 0.022, 0.0012); J(k("belt_buckle_stalk", pn, bm, "int_steel_dk", STL), FORE); k.fig = G3
-    J(k.screw("02030-70732", 0.011, 0.025, P(-0.2632, 0.2180, -0.1035), (-1, 0, 0), "hex", "int_zinc", "01643-31232"), FORE); J(k.screw("02030-70732", 0.011, 0.025, P(0.3005, 0.3500, -0.262), (1, 0, 0), "hex", "int_zinc", "01643-31232"), FORE)
+    bm = bmesh.new(); X.bar(bm, h.at(0, -0.036, 0), P(-0.2610, 0.214, -0.105), EX, 0.004, 0.022, 0.0012); J(k("belt_buckle_stalk", pn, bm, "int_steel_dk", STL), FORE); k.fig = fg
+    J(k.screw(pn if std else "02030-70732", 0.011, 0.025, P(-0.2632, 0.2180, -0.1035), (-1, 0, 0), "hex", "int_zinc", None if std else "01643-31232"), FORE); J(k.screw(pn if std else "02030-70732", 0.011, 0.025, P(0.3005, 0.3500, -0.262), (1, 0, 0), "hex", "int_zinc", None if std else "01643-31232"), FORE)
 
 
 # ------------------------------------------------------------------ дополнительное сиденье
@@ -251,5 +253,11 @@ def first_aid(k):
 
 def build(coll, M):
     B.mats(M); k = Kit(coll, M, G1)
-    base(k); suspension(k); rails(k); cushion(k); backrest(k); sides(k); belt(k); assistant(k); first_aid(k)
+    base(k)
+    if SEAT == "std":
+        import hd785_cabin_seat_std as STD
+        STD.build_seat(k)
+    else:
+        suspension(k); rails(k); cushion(k); backrest(k); sides(k)
+    belt(k); assistant(k); first_aid(k)
     return k.out

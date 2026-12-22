@@ -14,6 +14,7 @@ from mathutils import Vector as V
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hd785_ext_lib as X  # noqa: E402
+import hd785_frame_dims as D  # noqa: E402  (числа стыков рамы: BUMPER_HW)
 import hd785_fastener as FST  # noqa: E402
 from hd785_ext_lib import EX, EY, EZ, circ, path2, rect, rpoly  # noqa: E402
 from hd785_frame import _bl  # noqa: E402

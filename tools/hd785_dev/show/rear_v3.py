@@ -26,6 +26,8 @@ def done(n, c, lab):
 if "body" in what:
     import hd785_body_build as BB
     c = coll("body"); BB.build_body(c, M); done("кузов", c, "body")
+    import hd785_body_mounts as BM
+    c = coll("body_mounts"); BM.build_front(c, M); done("передние опоры кузова (на раме)", c, "chassis")
 if "hoist" in what:
     import hd785_hoist as HH
     c = coll("hoist"); HH.build_hoist(c, M); done("цилиндры подъёма", c, "chassis")

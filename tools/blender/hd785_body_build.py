@@ -20,6 +20,7 @@ from mlib import *          # bpy, bmesh, Vector, Matrix, B, reset, std_mats, bo
 from mathutils import Matrix
 import weldlib as WL         # сварные швы по стыкам и проушины с плавным переходом
 import hd785_frame_dims as FD   # стыки рамы v3: единственное место чисел
+import hd785_body_mounts as BM   # опоры кузова на раме (T3120-002001)
 
 OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else '/tmp/hd785_body'
 os.makedirs(OUT, exist_ok=True)
@@ -194,7 +195,7 @@ SILL_W = 0.22
 # задний край 0,79 против 0,99 px. Над лонжероном рамы (верх 2,55 при z < −1,60) зазор 5,7 см у z −1,60 (условие — ≥ 1 см).
 SILL_X = FD.RAIL_R_X         # ось балки кузова = ось лонжерона рамы v3, 0,6965 (hd785_frame_dims; 22.12.2026, было 0,78). Фото кузова снизу давало 0,66 — расхождение 4 см вместо 12
 SILL_D = 0.2885                # глубина под днищем
-SILL_Z0, SILL_Z1 = 0.76, -4.84   # от переднего края днища до хвостового блока (фото: концы балок на z ≈ −4,85). 21.12.2026 (IMG_2628):
+SILL_Z0, SILL_Z1 = 0.844, -4.84   # от переднего края днища до хвостового блока (фото: концы балок на z ≈ −4,85). 21.12.2026 (IMG_2628):
                                  # было −4,62 — между концом балки и хвостовым блоком (−4,84) сбоку был просвет 0,22 м
 SILL_ST = [(SILL_Z0, SILL_X, SILL_D), (SILL_Z1, SILL_X, SILL_D)]   # (z, ось x, глубина)
 
@@ -202,7 +203,7 @@ SILL_ST = [(SILL_Z0, SILL_X, SILL_D), (SILL_Z1, SILL_X, SILL_D)]   # (z, ось 
 def pad_gap(z):
     """Зазор по нормали между балкой и лонжероном под пакет подушки: 20 мм подушка + прокладки 1,0 мм (по 9 на трёх передних парах, по 8 на задней —
     в сумме 70 шт., каталог T3120-002001) + 0,7 мм."""
-    return PAD_T + 0.00945 + 0.00036 * (z + 1.365)       # балка прямая — зазор линейный: 30,2 мм спереди, 29,1 мм у задней пары
+    return BM.pad_gap(z)                                  # 43…44 мм [GEN00119 стр. 132]: подушка 35 + прокладки; до 22.12.2026 — 29…30 мм (подушка 20 — ОЦЕНКА)
 
 
 def sill_bot(z):
@@ -435,161 +436,7 @@ RHO = 7850.0             # плотность стали, кг/м³
 BODY_MASS_MANUAL = 15100.0   # Shop Manual HD785-7, таблица масс SRU05905-00: «Самосвальный кузов», кг
 
 
-# ---- ПОДУШКИ КУЗОВА НА РАМЕ (каталог LinkOne T3120-002001 «Body Related Parts», рисунок 694, стр. 1264) ----
-# Состав: поз. 16 Pad 561-74-61511 ×8, поз. 17 Shim T=1,0 мм 561-74-61531 ×70, поз. 18 Bolt 01010-81645 ×32 (M16×45),
-# поз. 19 Washer 01643-31645 ×32. Рисунок 694 (разнесённый вид снизу вверх): балка кузова → прокладки 17 → подушка 16 →
-# шайба 19 → болт 18 (головкой вниз): подушка с прокладками крепится к низу балки кузова болтами снизу, по 4 на подушку
-# (32 / 8), и ложится на верх лонжерона рамы. (Поз. 12 Pad 561-74-61521 ×2 с прокладками 13 ×18 и болтами 14 ×8 стоят
-# на кронштейнах РАМЫ 10/11 561-46-8A890/8A870 — номер группы 561-46, как у кронштейнов рамы J3100-118002; место на раме
-# по рисунку и фото не определено — НЕТ ДАННЫХ, не ставятся.)
-# Места по длине — фото кузова снизу (ref_body.jpg, камера refcam/camtool3, ошибка 4…20 px), лучи на балки x ±0,66:
-#   тёмные накладки у переднего конца балок — z 0,65 / 0,61 (−x / +x), центр подушки принят 0,62 (передний край 0,74 —
-#   в пределах балки, она начинается с z 0,76);
-#   тёмные накладки у 2-го ребра — z −0,23 / −0,29 → −0,26;
-#   круглые пятна в изломе балки — z −2,51 / −2,54 → принято −2,47: на 5 см вперёд, чтобы подушка целиком лежала на коробе
-#   лонжерона (его конец z −2,60, hd785_frame.SLOPE_Z1) и не заходила на щёки шарнира кузова (z ≤ −2,66);
-#   четвёртая пара на фото в тени — ОЦЕНКА: посередине между 2-й и 3-й, z −1,365.
-# Поперёк — по оси балки кузова (x ±0,66). РАСХОЖДЕНИЕ ИСТОЧНИКОВ (вопрос заказчику): ось балок кузова по фото 0,66, ось
-# лонжерона рамы 0,78 (грани 0,67…0,89 — оценка по фото, на неё опираются опоры двигателя и подвески) — подушка ширины
-# 0,19 опирается на лонжерон полосой 0,67…0,755. Ось подушки — по фактической полке балки после морфинга (лучи). Нужен замер на машине: расстояние между наружными гранями лонжеронов.
-# Размеры подушки — ОЦЕНКА (в каталоге нет): 0,19 × 0,24 м (полка балки 0,22 без скруглений кромок 12 мм), толщина 20 мм, фаски углов 25 мм; отверстия Ø18 с зенковкой
-# снизу Ø34 × 16 мм под шайбу (Ø32 × 4,5) и головку M16 (11,2 мм). Прокладка — контур подушки, 1,0 мм (каталог «T=1.0mm»).
-# Число прокладок у каждой подушки — по зазору (по нормали) между фактическим низом балки после морфинга (лучи) и верхом
-# лонжерона hd785_frame.RAIL_TOP, как при сборке на машине: n = floor((зазор − подушка − 0,3 мм) / 1,0 мм); сумма по 8
-# подушкам должна быть 70 (каталог) — иначе сборка останавливается.
-PAD_Z = (0.62, -0.26, -1.365, -2.20)   # задняя подушка — перед разрывом балки у шарнира (было −2,47: на подъёме «рога» рамы, под прерванной балкой); места — ОЦЕНКА
-PAD_W, PAD_L, PAD_T, PAD_CH = 0.17, 0.24, 0.020, 0.025                # ширина 0,19 → 0,17: лонжерон рамы v3 шириной 0,183
-PAD_HOLES = [(-0.06, -0.08), (0.06, -0.08), (0.06, 0.08), (-0.06, 0.08)]   # (поперёк, вдоль) — сетка болтов, ОЦЕНКА
-PAD_CB, PAD_RH, PAD_RCB = 0.016, 0.009, 0.017       # зенковка: глубина, r отверстия, r зенковки
-SHIM_T, SHIM_N_TOTAL, PAD_CLR = 0.001, 70, 0.0003
-
-
-def _body_pads(Bc, ST, BK):
-    """Подушки 561-74-61511 с прокладками, шайбами и болтами на низ балок кузова (после морфинга, по фактическому низу)."""
-    import bmesh as _bm
-    import mlib as _mlib
-    from mathutils.bvhtree import BVHTree
-    from mathutils.geometry import tessellate_polygon
-    import hd785_frame as HF
-    # BVH всех деталей кузова (мировые координаты Blender)
-    vs, fs = [], []
-    for o in Bc.objects:
-        if o.type != 'MESH' or o.name.startswith('decals_'): continue
-        b0 = len(vs); Mw = o.matrix_world
-        vs += [Mw @ v.co for v in o.data.vertices]; fs += [tuple(i + b0 for i in p.vertices) for p in o.data.polygons]
-    T = BVHTree.FromPolygons(vs, fs)
-    s = FD.rail_top(1.0) - FD.rail_top(0.0)                                    # наклон верха лонжерона dy/dz (hd785_frame_dims.rail_top)
-    nrm = math.sqrt(1 + s * s)
-    tv, nu, uv = Vector((0.0, s, 1.0)) / nrm, Vector((0.0, 1.0, -s)) / nrm, Vector((1.0, 0.0, 0.0))
-    ol = [(-PAD_W / 2 + PAD_CH, -PAD_L / 2), (PAD_W / 2 - PAD_CH, -PAD_L / 2), (PAD_W / 2, -PAD_L / 2 + PAD_CH),
-          (PAD_W / 2, PAD_L / 2 - PAD_CH), (PAD_W / 2 - PAD_CH, PAD_L / 2), (-PAD_W / 2 + PAD_CH, PAD_L / 2),
-          (-PAD_W / 2, PAD_L / 2 - PAD_CH), (-PAD_W / 2, -PAD_L / 2 + PAD_CH)]
-    seg = 20
-    circ = lambda c, r: [(c[0] + r * math.cos(2 * math.pi * k / seg), c[1] + r * math.sin(2 * math.pi * k / seg)) for k in range(seg)]
-
-    def slab(P, rings_bot, rings_top, h0, h1, mid=None):
-        """Плита по контуру с отверстиями между уровнями h0 (низ) и h1 (верх) вдоль nu. mid = (h, [(r_big, r_small)...]):
-        отверстия-зенковки: внизу — rings_bot[1:], выше уровня h — rings_top[1:], между ними — кольцевой уступ."""
-        bm = _bm.new()
-
-        def cap(rings, h, up):
-            pts = [p for r in rings for p in r]
-            vv = [bm.verts.new(P(u, t, h)) for (u, t) in pts]
-            for i, j, k in tessellate_polygon([[Vector((p[0], p[1], 0.0)) for p in r] for r in rings]):
-                bm.faces.new((vv[i], vv[j], vv[k]) if up else (vv[k], vv[j], vv[i]))
-            out, st = [], 0
-            for r in rings: out.append(vv[st:st + len(r)]); st += len(r)
-            return out
-
-        def wall(A, Bv):
-            for k in range(len(A)): bm.faces.new((A[k], A[(k + 1) % len(A)], Bv[(k + 1) % len(A)], Bv[k]))
-        bot, top = cap(rings_bot, h0, False), cap(rings_top, h1, True)
-        wall(bot[0], top[0])
-        for i in range(1, len(rings_bot)):
-            if mid is None: wall(bot[i], top[i]); continue
-            a = [bm.verts.new(P(u, t, mid)) for (u, t) in rings_bot[i]]
-            b = [bm.verts.new(P(u, t, mid)) for (u, t) in rings_top[i]]
-            wall(bot[i], a); wall(a, b); wall(b, top[i])
-        _bm.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        return bm
-
-    def rev(c, axis, prof, segn):
-        """Тело вращения: профиль [(r, h)] вокруг оси axis (единичный, машинные координаты) через точку c."""
-        bm = _bm.new(); a1 = Vector((1.0, 0.0, 0.0)) if abs(axis.x) < 0.9 else Vector((0.0, 1.0, 0.0))
-        e1 = axis.cross(a1).normalized(); e2 = axis.cross(e1).normalized(); rings = []
-        for r, h in prof:
-            rings.append([bm.verts.new(B(*(c + axis * h + (e1 * math.cos(2 * math.pi * j / segn) + e2 * math.sin(2 * math.pi * j / segn)) * max(r, 1e-4))))
-                          for j in range(segn)])
-        for k in range(len(rings)):
-            A, Bv = rings[k], rings[(k + 1) % len(rings)]
-            for j in range(segn): bm.faces.new((A[j], A[(j + 1) % segn], Bv[(j + 1) % segn], Bv[j]))
-        _bm.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        return bm
-
-    def put(name, bm, mat, smooth=35.0):
-        vol = abs(bm.calc_volume())
-        o = _mlib._finish(_mlib._mesh_obj(name, bm), Bc, mat, 0.0, smooth_angle=smooth)
-        o["mass"] = float(vol * RHO)
-        return o
-
-    pads, total = [], 0
-    for sx in (-1, 1):
-        for zc in PAD_Z:
-            c = Vector((sx * SILL_X, sill_bot(zc), zc))
-
-            def h_at(u, t, c=c):
-                hit = T.ray_cast(B(*(c + uv * u + tv * t - nu * 0.25)), B(*nu))
-                return None if hit[0] is None else (Vector((hit[0].x, hit[0].z, -hit[0].y)) - c).dot(nu)
-            # ось подушки — по фактической полке балки после морфинга: края полки (низ не выше минимума + 3 мм) по трём
-            # поперечным сечениям, центр подушки — середина общего участка
-            lo, hi = -1.0, 1.0
-            for t in (-PAD_L / 2, 0.0, PAD_L / 2):
-                row = [(k * 0.0025, h_at(k * 0.0025, t)) for k in range(-64, 65)]
-                hm = min(h for u, h in row if h is not None)
-                flat = [u for u, h in row if h is not None and h < hm + 0.003]
-                lo, hi = max(lo, min(flat)), min(hi, max(flat))
-            if hi - lo < PAD_W:
-                raise RuntimeError('подушка z %.3f: полка балки %.3f м уже подушки %.3f' % (zc, hi - lo, PAD_W))
-            c = c + uv * ((lo + hi) / 2)
-            P = lambda u, t, h, c=c: B(*(c + uv * u + tv * t + nu * h))
-            # фактический низ балки: лучи вдоль nu снизу на сетке 5 × 5 по контуру подушки
-            hs = []
-            for u in (-PAD_W / 2, -PAD_W / 4, 0.0, PAD_W / 4, PAD_W / 2):
-                for t in (-PAD_L / 2, -PAD_L / 4, 0.0, PAD_L / 4, PAD_L / 2):
-                    h = h_at(u, t, c)
-                    if h is None: raise RuntimeError('подушка z %.3f: луч не попал в балку (u %.2f, t %.2f)' % (zc, u, t))
-                    hs.append(h)
-            h_top = min(hs)
-            if os.environ.get('PAD_DEBUG'): log('  pad sx %+d z %.3f: h по сетке (u × t), мм: %s' % (sx, zc, ' '.join('%.1f' % (h * 1000) for h in hs)))
-            h_rail = (Vector((sx * SILL_X, FD.rail_top(zc), zc)) - c).dot(nu)
-            gap = h_top - h_rail
-            n = int(math.floor((gap - PAD_T - PAD_CLR) / SHIM_T + 1e-9))
-            pads.append((sx, zc, c, P, h_top, gap, n, max(hs) - h_top)); total += max(n, 0)
-    log('подушки кузова: зазоры балка — лонжерон по нормали, мм: %s; прокладок %s = %d (каталог %d)'
-        % (', '.join('%.2f' % (p[5] * 1000) for p in pads), '+'.join(str(p[6]) for p in pads), total, SHIM_N_TOTAL))
-    if total != SHIM_N_TOTAL or min(p[6] for p in pads) < 0:
-        raise RuntimeError('сумма прокладок %d ≠ %d (каталог): поправить верх лонжерона hd785_frame.RAIL_TOP или толщину подушки' % (total, SHIM_N_TOTAL))
-    holes_s = [circ(h, PAD_RH) for h in PAD_HOLES]
-    holes_b = [circ(h, PAD_RCB) for h in PAD_HOLES]
-    for sx, zc, c, P, h_top, gap, n, rough in pads:
-        for k in range(n):                                   # прокладки от балки вниз
-            put("shim@561-74-61531@T3120-002001", slab(P, [ol] + holes_s, [ol] + holes_s, h_top - (k + 1) * SHIM_T, h_top - k * SHIM_T), ST)
-        hp1 = h_top - n * SHIM_T; hp0 = hp1 - PAD_T
-        put("pad@561-74-61511@T3120-002001", slab(P, [ol] + holes_b, [ol] + holes_s, hp0, hp1, mid=hp0 + PAD_CB), BK)
-        for (u, t) in PAD_HOLES:
-            base = c + uv * u + tv * t + nu * (hp0 + PAD_CB)        # уступ зенковки
-            # шайба Ø32/18 × 4,5 под уступом, головка M16 (описанный r 13,9 мм, высота 11,2) под шайбой, стержень 45 мм вверх
-            put("washer@01643-31645@T3120-002001", rev(base, -nu, [(0.009, 0.0), (0.016, 0.0), (0.016, 0.0045), (0.009, 0.0045)], 24), ST)
-            hb = base - nu * 0.0045
-            hd = rev(hb, -nu, [(1e-4, 0.0), (0.0139, 0.0), (0.0139, 0.0112), (1e-4, 0.0112)], 6)
-            sh = rev(hb, nu, [(1e-4, 0.0), (0.008, 0.0), (0.008, 0.045), (1e-4, 0.045)], 16)
-            bm = _bm.new(); me = bpy.data.meshes.new('tmp')
-            for part in (hd, sh):
-                part.to_mesh(me); bm.from_mesh(me); part.free()
-            bpy.data.meshes.remove(me)
-            put("bolt@01010-81645@T3120-002001", bm, ST, smooth=30.0)
-    log('подушки кузова: %d подушек, %d прокладок, %d болтов M16×45 с шайбами; неровность низа балки под подушкой ≤ %.1f мм'
-        % (len(pads), total, 4 * len(pads), max(p[7] for p in pads) * 1000))
+# ---- Подушки кузова на раме (T3120-002001, рис. 694) — hd785_body_mounts.build_bottom (22.12.2026; прежние 0,17 × 0,24 × 0,020 м были ОЦЕНКОЙ по фото другого кузова)
 
 
 def build_body(Bc, M):
@@ -1154,11 +1001,24 @@ def build_body(Bc, M):
     # канал выпуска 561-83-88200 у правого борта (рис. 687 вид Y: x −2,575…−2,22, от короба выхлопа вниз до балки C, y 3,457…2,864; IMG_2656 —
     # на фото у стойки гладкая грань вровень с балками, просвет между балками B и C начинается за ней)
     profile(Bc, "body_front_box", [Ww(3.50), Wf(3.50, FW_OUT + 0.003), Wf(2.855, FW_OUT + 0.003), Ww(2.855)], FW_XS - 2.22, -(FW_XS + 2.22) / 2, Y, bevel=0.005)
-    WEDGE_X, WEDGE_W, WEDGE_TOP, WEDGE_BOT = 0.72, 0.50, 4.11, 3.40
+    # упоры передних опор кузова (рис. 687 вид Y; GEN00119 стр. 132 рис. 1): наклонены на 15° наружу книзу, стоят на подушках 561-74-61521 рамы. До 22.12.2026 —
+    # «клинья» x ±0,72 без наклона, ни на что не опирались (назначение не выяснялось)
+    _PT = BM.POST_TOP; _PO, _PI = BM.POST_OUT, BM.POST_IN; _zt = zf(_PT[2]) + 0.002; _ym = (_PO[1] + _PI[1]) / 2; _kz = (BM.POST_Z - _zt) / (_PT[2] - _ym)
+    _zp = lambda y: _zt + _kz * (_PT[2] - y)
     for sx in (-1, 1):
         profile(Bc, "body_front_stiff", [Ww(3.15), Wf(3.15, FW_OUT - 0.005), Wf(2.94, FW_OUT - 0.005), Ww(2.94)], 0.21, sx * 0.69, Y, bevel=0.004)   # перемычка нижней полосы
-        _zt = zf(WEDGE_TOP)
-        profile(Bc, "body_front_wedge", [(_zt - 0.002, WEDGE_TOP), (_zt, WEDGE_BOT), (Ww(WEDGE_BOT)[0], WEDGE_BOT), Ww(4.0)], WEDGE_W, sx * WEDGE_X, Y, bevel=0.008)
+        profile(Bc, "body_front_stiff", [Ww(3.80), Wf(3.80, FW_OUT - 0.005), Wf(3.464, FW_OUT - 0.005), Ww(3.464)], 0.75, sx * 0.80, Y, bevel=0.004)  # перемычка за упором
+        bm = _bml.new(); _c = [(_PT[0], _PT[2]), (_PT[1], _PT[2]), (_PI[0], _PI[1]), (_PO[0], _PO[1])]
+        _f = [bm.verts.new(B(sx * x, y, _zp(y))) for x, y in _c]; _b = [bm.verts.new(B(sx * x, y, zf(y) - 0.10)) for x, y in _c]
+        bm.faces.new(_f); bm.faces.new(_b[::-1])
+        for k in range(4): bm.faces.new((_f[k], _f[(k + 1) % 4], _b[(k + 1) % 4], _b[k]))
+        _bml.ops.recalc_face_normals(bm, faces=bm.faces[:]); _mll._finish(_mll._mesh_obj("body_front_post", bm), Bc, Y, 0.008)
+        _c0, _e, _n = BM.mount_frame(sx); _hw = 0.5 * math.hypot(_PO[0] - _PI[0], _PO[1] - _PI[1]) + 0.015; bm = _bml.new(); _L = []   # нижняя плита упора
+        for h in (0.0, BM.POST_PL + 0.002):
+            _L.append([bm.verts.new(B(*(Vector((_c0.x, _c0.y, 0)) + _e * u + _n * h + Vector((0, 0, z))))) for u, z in ((-_hw, 1.40), (_hw, 1.40), (_hw, BM.POST_Z + 0.03), (-_hw, BM.POST_Z + 0.03))])
+        bm.faces.new(_L[0]); bm.faces.new(_L[1][::-1])
+        for k in range(4): bm.faces.new((_L[0][k], _L[0][(k + 1) % 4], _L[1][(k + 1) % 4], _L[1][k]))
+        _bml.ops.recalc_face_normals(bm, faces=bm.faces[:]); _mll._finish(_mll._mesh_obj("body_front_post", bm), Bc, Y, 0.003)
     # короб входа выхлопа (22.12.2026): перенесён в приёмник T3410-002001 — короб 561-74-80100 строит hd785_exhaust_pipe.receiver
     # (по фото заказчика IMG_1584 и GEN00119 процесс 0730: короб вперёд из стенки, труба Ø244,5, колено, фланец с пружинами).
     # Прежний короб здесь (x −2,575…−2,23, отверстие Ø220 по нормали стенки) оставлял пустое отверстие под приёмником.
@@ -1184,7 +1044,27 @@ def build_body(Bc, M):
         # низ балки — горизонтальный поперёк (полка коробчатой балки), на уровне оси SILL_X; было — по наклону V-днища
         # (±13 мм по краям): плоская подушка каталога ложилась бы клином
         for za_, zb_ in ((SILL_Z0, SILL_GAP[0]), (SILL_GAP[1], SILL_Z1)):          # балка — два участка, разрыв у шарнира (SILL_GAP)
-            v_prism(Bc, "body_sill_box", sx, [(za_, SILL_X, 0.0, floor_y(SILL_X, za_) - sill_bot(za_)), (zb_, SILL_X, 0.0, floor_y(SILL_X, zb_) - sill_bot(zb_))], SILL_W, Y, 0.012, flat_bot=True)
+            _dn = 0.010 if za_ == SILL_Z0 else 0.0                                   # у переднего участка низ — полка 22 мм с ушами (ниже), короб входит в неё на 12 мм
+            v_prism(Bc, "body_sill_box", sx, [(za_, SILL_X, 0.0, floor_y(SILL_X, za_) - sill_bot(za_) - _dn), (zb_, SILL_X, 0.0, floor_y(SILL_X, zb_) - sill_bot(zb_) - _dn)], SILL_W, Y, 0.012, flat_bot=True)
+        # нос балки (рис. 687 виды Y, Z; GEN00119 стр. 132): выступает перед стенкой, верх y 2,543, передняя грань по уклону стенки, снизу скос z 0,96 → 0,844
+        profile(Bc, "body_sill_box", [(0.80, sill_bot(0.80) + 0.010), (0.80, 2.50), (0.975, 2.543), (1.030, 2.543), (0.960, 2.420), (SILL_Z0, sill_bot(SILL_Z0) + 0.010)], SILL_W, sx * SILL_X, Y, bevel=0.008)
+        # нижняя полка балки с ушами под болты подушек (рис. 687 вид Z)
+        import bmesh as _bmf
+        import mlib as _mlf
+        import hd785_frame as _HF
+        _bm = _bmf.new(); _z1 = SILL_GAP[0]; _q = lambda u, z, h: B(sx * SILL_X + u, sill_bot(z) + h, z)
+        from mathutils.geometry import tessellate_polygon as _tess
+        _rg = [BM.flange_outline(_z1, SILL_Z0)] + [_HF._circ(u, z, 0.0068, 16) for u, z in BM.flange_holes()]
+        _pp = [p for r in _rg for p in r]; _lo = [_bm.verts.new(_q(u, z, 0.0)) for u, z in _pp]; _hi = [_bm.verts.new(_q(u, z, BM.FLANGE_T)) for u, z in _pp]
+        for i, j, k in _tess([[Vector((u, z, 0.0)) for u, z in r] for r in _rg]):
+            _bm.faces.new((_lo[i], _lo[j], _lo[k])); _bm.faces.new((_hi[k], _hi[j], _hi[i]))
+        _st = 0
+        for r in _rg:
+            for k in range(len(r)):
+                a_, b_ = _st + k, _st + (k + 1) % len(r); _bm.faces.new((_lo[a_], _lo[b_], _hi[b_], _hi[a_]))
+            _st += len(r)
+        _bmf.ops.recalc_face_normals(_bm, faces=_bm.faces[:])
+        _mlf._finish(_mlf._mesh_obj("body_sill_flange", _bm), Bc, Y, 0.0)
         # Чёрные «резиновые подушки» без номера на переднем конце (z 0,35…0,70, 5 см ниже балки) УДАЛЕНЫ (15.12.2026): на их
         # месте — подушки каталога 561-74-61511 (блок после морфинга); 5 см под балкой входили в лонжерон рамы.
         # Проушины (заказчик 15.12.2026: «округли все проушины — более плавный переход»): контур щеки касательно обходит
@@ -1602,7 +1482,7 @@ def build_body(Bc, M):
             o.data.update()
         log('морфинг под фото: %s, вершин %d' % (os.path.basename(_mf), _nv))
 
-    _body_pads(Bc, ST, BK)
+    BM.build_bottom(Bc, M)
 
     # ============ ВЕДОМОСТЬ (каталог T3110-098001, body_t3110.json) ============
     # Подтверждено по рисунку 689: позиция 1 — «Body Subassembly» 561-74-8B101 (1 шт.): весь сварной корпус кузова
@@ -1645,12 +1525,12 @@ def build_body(Bc, M):
         if name.startswith('body_hoist_plate'): return 0.025
         if name.startswith('body_hoist_eye'): return HC_T
         return TH_FRONT
-    struct_mass_sheet = sum(_face_area(o) / 2.0 * _thk(o.name) * RHO for o in struct if not o.name.startswith(('body_relief', 'body_rib', 'body_sill_box', 'body_front_stiff', 'body_front_wedge', 'body_front_box', 'body_weld')))   # рельеф — выштамповка того же листа; швы — не лист
+    struct_mass_sheet = sum(_face_area(o) / 2.0 * _thk(o.name) * RHO for o in struct if not o.name.startswith(('body_relief', 'body_rib', 'body_sill_box', 'body_front_stiff', 'body_front_post', 'body_front_box', 'body_weld')))   # рельеф — выштамповка того же листа; швы — не лист
     _rib_len = sum(xb - xa for k, zc in enumerate(RIB_Z) for (xa, xb) in rib_segments(zc))
     struct_mass_sheet += 2 * (RIB_W + RIB_H) * _rib_len * TH_RIB * RHO   # блоки: периметр сечения × длина × стенка (ОЦЕНКА)
     # лонжероны и усиления стенки — коробки из листа 16/12 мм: площадь оболочки × толщина (ОЦЕНКА); подушки — резина, не сталь
     struct_mass_sheet += sum(_face_area(o) * (TH_SILL if o.name.startswith('body_sill_box') else TH_FRONT) * RHO
-                             for o in struct if o.name.startswith(('body_sill_box', 'body_front_stiff', 'body_front_wedge', 'body_front_box')))
+                             for o in struct if o.name.startswith(('body_sill_box', 'body_front_stiff', 'body_front_post', 'body_front_box')))
     struct_mass_geom = sum(_geom_vol(o) * RHO for o in struct)
     # 21.12.2026 (заказчик: «кузов страшный и неаккуратный»): у листа борта после фаски пропадал участок торца (дыра 0,94 × 1,63 м
     # спереди и треугольники у хвоста — сквозь борт виден низ), кольца проушин и гильзы отверстий — тела вращения с повторённой первой

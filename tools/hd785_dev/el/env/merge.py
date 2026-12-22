@@ -1,0 +1,5 @@
+import numpy as np, json
+D=(__import__("os").environ.get("HD785_EL",__import__("os").environ["HD785_WORK"]+"/el")+"/env/"); H=.008; z=np.load(D+"env.npz"); N=json.load(open(D+"names.json")); p,i=z["p"].astype(np.int64),z["i"]; bad=[k for k,n in enumerate(N["names"]) if n.startswith("frame_weldment")]; m=~np.isin(i,bad); p,i=p[m],i[m]; print("убрано точек старой рамы",(~m).sum())
+for f,n in (("u_frame3.npy","frame_v3@J3100-118001"),("u_bb.npy","battery_case@561-84-8A470"),("u_st.npy","starter_unit@600-813-7543"),("u_am.npy","alternator_unit@600-825-9332"),("u_ec.npy","ecu_unit@A4710-010001")):
+    q=np.unique(np.round(np.load(D+f)/H).astype(np.int64),axis=0); k=len(N["names"]); N["names"].append(n); N["bb"].append((q.min(0)*H).tolist()+(q.max(0)*H).tolist()); p=np.concatenate([p,q]); i=np.concatenate([i,np.full(len(q),k,i.dtype)])
+np.save(D+"p16.npy",p.astype(np.int16)); np.save(D+"i16.npy",i); k=((p[:,0]+2048)<<24)|((p[:,1]+2048)<<12)|(p[:,2]+2048); o=np.argsort(k,kind="stable"); np.save(D+"k.npy",k[o]); np.save(D+"i.npy",i[o]); json.dump(N,open(D+"names.json","w")); print(len(p),len(N["names"]))

@@ -1,16 +1,16 @@
 """Топливный бак (D0100) и гидробак (H0100) Komatsu HD785-7 с креплением к раме.
 
-Каталог: D0100-016001A (рис. 197), D0100-016002 (рис. 198), D0100-016007 (рис. 204), M3310-003001A (рис. 678) — топливный бак
-561-04-81118 на правом борту; H0100-011001B (рис. 351), H0100-011026, H0100-011029A (рис. 379) — гидробак 561-84-8A561 на левом
-борту. Размеры, источники и допущения: docs/measure/tanks_fuel_hydraulic.md (строки Б1…Б5, Г1…Г4).
-Баки строятся сразу в осях сцены шасси (Blender: X = x машины, Y = −z, Z = y от грунта); точка входа — build_tanks(coll, M).
+Каталог: D0100-016001A (рис. 197), 016002 (198), 016003 (199), 016004A (200), 016006 (202), 016007 (рис. 204), M3310-003001A (рис. 678) — топливный бак
+561-04-81118 на правом борту; H0100-011001B (рис. 351), 011002 (352), 011026 (376), 011029A (рис. 379) — гидробак 561-84-8A561 на левом борту.
+Перестроен 22.12.2026: места баков — лист 9JY03222 (стр. 208), стр. 220 при 1,96 мм/пкс, фото IMG_1621 / 1584 / 1619; крепление — по рис. 204 и 379.
+Все размеры, источники и точность: docs/measure/tanks_fuel_hydraulic.md, раздел «Перестройка 22.12.2026» (строки П1…П40).
+Баки строятся сразу в осях сцены (Blender: X = x машины, Y = −z, Z = y от грунта); точка входа — build_tanks(coll, M).
 
-Как держится бак (для механика): бак висит на двух цапфах Ø80 в ложементах кронштейнов, прикрученных сквозь лонжерон; цапфу
-прижимает крышка на двух болтах M20. Снизу бак упирается в резиновые подушки нижнего кронштейна — они гасят раскачивание.
-Если ослабли болты крышки ложемента — цапфа стучит и разбивает ложемент; если разрушена нижняя подушка — бак качается на цапфах,
-рвёт шланги и трубки.
-Не построено в этом проходе: трубопроводы, клапаны и фильтры на гидробаке (рис. 353–381), топливные трубопроводы D0200,
-клапан быстрой заправки (рис. 200), сливной кран (рис. 197, деталь A).
+Как держится бак (для механика): бак висит на двух цапфах в гнёздах кронштейнов, прижатых к лонжерону сквозными болтами 561-46-62570 М20 × 290;
+цапфу держит крышка с полукруглым вырезом на двух болтах. Снизу бак удерживает нижний кронштейн на передней грани «живота» рамы через резиновые
+втулки: они не дают баку качаться на цапфах. Ослабли болты крышки — цапфа стучит и разбивает гнездо; разрушена нижняя втулка — бак качается,
+рвёт рукава и трубки, трескаются швы у цапф.
+Не построены: клапан подъёма, трубопроводы гидробака (рис. 353–378), топливные трубопроводы D0200, ступени лестницы 561-54-8A901 (рис. 678 поз. 2–11).
 """
 import math
 import os
@@ -25,23 +25,19 @@ import bpy  # noqa: E402
 import hd785_sdf as SD  # noqa: E402
 import hd785_fastener as FST  # noqa: E402
 import hd785_wheel as HW  # noqa: E402
-import hd785_frame as HF  # noqa: E402
+import hd785_frame_dims as FD  # noqa: E402
 import hd785_fuelpump_in as HPI  # noqa: E402
 
 RHO_ST, RHO_RB = 7850.0, 1200.0
-X_RAIL_O, X_RAIL_I = HF.XO, HF.XI                  # наружная и внутренняя стенки лонжерона (0,89 / 0,67)
-# ---- топливный бак [Б2…Б5] (мм): x — модуль расстояния от оси машины, знак борта задаётся s
-FT = dict(s=-1, x0=1000.0, x1=1870.0, z0=-120.0, z1=1080.0, y0=860.0, y1=2160.0, t=6.0, r=40.0,
-          trun=((-120.0, 2000.0, -1), (1080.0, 1800.0, 1)))        # цапфы: (z стенки, y оси, направление по z)
-# ---- гидробак: размеры по мануалу SRU05913-00 стр. 220 (разрез A-A, виды спереди, сверху, сбоку; 2,1 мм/пкс) —
-#      docs/measure/hydtank_audit_p220.md. Было 19.12 по изометриям: 0,50 × 0,57 × 1,23 м; стало 0,70 × 0,65 × 0,96 м.
-HT = dict(s=1, x0=1000.0, x1=1700.0, z0=-120.0, z1=530.0, y0=970.0, y1=1930.0, t=6.0, r=30.0,
-          trun=((-120.0, 1885.0, -1), (530.0, 1790.0, 1)))    # цапфы: передняя — рис. 351 (Z 1,79); задняя — ОЦЕНКА: гнездо ложемента над
-                                                              # кронштейном цилиндра подъёма (верх Z 1,809, frame_hoist_bracket)
-# Бак 19.12.2026, по которому 19.12 просверлены отверстия в лонжероне под сквозные болты ложементов (frame_weldment["tank_holes"]):
-# плиты ложементов и их болты остаются на этих отверстиях, переносится только консоль с гнездом под цапфу.
-HT_FRAME = dict(HT, x1=1500.0, z1=450.0, y1=2200.0, trun=((-120.0, 1960.0, -1), (450.0, 1900.0, 1)))
-R_TR, L_TR = 40.0, 90.0                            # [Б4] цапфа Ø80 × 90
+X_RAIL_O, X_RAIL_I = FD.RAIL_R_XO, FD.RAIL_R_XI    # наружная и внутренняя стенки лонжерона, 0,788 / 0,605
+# ---- топливный бак [П1…П6] (мм): x — модуль расстояния от оси машины, знак борта задаётся s. Было: x 1000…1870, z −120…1080, y 860…2160
+FT = dict(s=-1, x0=874.0, x1=1874.0, z0=-20.0, z1=1030.0, y0=970.0, y1=2270.0, t=6.0, r=40.0, xt=974.0, Rt=40.0, Lt=122.0,
+          trun=((-20.0, 2002.0, -1), (1030.0, 2002.0, 1)), notch=(68.0, 150.0))   # notch — уступ верхнего внутреннего ребра (рис. 197, 198)
+# ---- гидробак [П10…П14]. Было: x 1000…1700, z −120…530, y 970…1930
+HT = dict(s=1, x0=850.0, x1=1517.0, z0=-100.0, z1=505.0, y0=1106.0, y1=2004.0, t=6.0, r=30.0, xt=950.0, Rt=30.0, Lt=76.0,
+          trun=((-100.0, 1917.0, -1), (505.0, 1917.0, 1)))
+CH = (220.0, 243.0)                                # скос верхней наружной кромки гидробака (x, y) [П13]
+FRAME_HOLES, HOIST_HOLES = [], []                  # отверстия рамы — в hd785_frame_dims (TANK_L, TANK_R, TANK_SHORT); здесь только для старых сценариев
 
 
 class _F:
@@ -89,26 +85,40 @@ def _box(bm, x0, x1, z0, z1, y0, y1):
     _prism(bm, [(x0, z0), (x1, z0), (x1, z1), (x0, z1)], y0, y1)
 
 
+def _profile_z(bm, prof, z0, z1, inv=False, bev=0.0):
+    """Замкнутый профиль [(x, y)] мм, выдавленный по z от z0 до z1; inv — поверхность полости. Нормали выставляются пересчётом."""
+    from mathutils.geometry import tessellate_polygon
+    A = [bm.verts.new(P.p(x, z0, y)) for x, y in prof]; B = [bm.verts.new(P.p(x, z1, y)) for x, y in prof]; n = len(prof)
+    F = [bm.faces.new((A[k], A[(k + 1) % n], B[(k + 1) % n], B[k])) for k in range(n)]
+    for t in tessellate_polygon([[Vector((x, y, 0.0)) for x, y in prof]]):
+        F.append(bm.faces.new([A[i] for i in t])); F.append(bm.faces.new([B[i] for i in reversed(t)]))
+    bmesh.ops.recalc_face_normals(bm, faces=F)
+    if inv:
+        bmesh.ops.reverse_faces(bm, faces=F)
+    elif bev:                                          # сварные рёбра корпуса — скругление
+        ed = list({e for f in F for e in f.edges if len({round(f_.normal.dot(e.link_faces[0].normal), 3) for f_ in e.link_faces}) > 1})
+        bmesh.ops.bevel(bm, geom=ed, offset=bev / 1000.0, segments=3, profile=0.5, affect='EDGES')
+
+
 def _shell(bm, T, chamfer=None):
     """Сварной корпус бака: наружная оболочка и полость (стенка t). chamfer = (dx, dy) — скос верхней наружной кромки (гидробак)."""
     s = T["s"]; xa, xb = sorted((s * T["x0"], s * T["x1"])); t = T["t"]
     out = _rrect(xa, xb, T["z0"], T["z1"], T["r"]); inn = _rrect(xa + t, xb - t, T["z0"] + t, T["z1"] - t, max(T["r"] - t, 4.0))
     if chamfer is None:
-        _prism(bm, out, T["y0"], T["y1"]); _prism(bm, inn, T["y0"] + t, T["y1"] - t, True)
+        if not T.get("notch"):
+            _prism(bm, out, T["y0"], T["y1"]); _prism(bm, inn, T["y0"] + t, T["y1"] - t, True)
+            return
+        nx, ny = T["notch"]                            # уступ верхнего внутреннего ребра: профиль в плоскости x–y, выдавлен по z
+        for (o, z0, z1) in ((0.0, T["z0"], T["z1"]), (t, T["z0"] + t, T["z1"] - t)):
+            prof = [(s * (T["x0"] + o), T["y0"] + o), (s * (T["x1"] - o), T["y0"] + o), (s * (T["x1"] - o), T["y1"] - o), (s * (T["x0"] + nx + o), T["y1"] - o),
+                    (s * (T["x0"] + nx + o), T["y1"] - ny - o), (s * (T["x0"] + o), T["y1"] - ny - o)]
+            _profile_z(bm, prof, z0, z1, bool(o), 0.0 if o else 5.0)
         return
-    dx, dy = chamfer; xo = s * T["x1"]                 # наружная стенка скошена в верхней части: профиль в плоскости x–y, выдавлен по z
-    for (o, z0, z1, y0, y1, xi_, xo_) in ((0.0, T["z0"], T["z1"], T["y0"], T["y1"], s * T["x0"], xo),
-                                         (t, T["z0"] + t, T["z1"] - t, T["y0"] + t, T["y1"] - t, s * (T["x0"] + t), s * (T["x1"] - t))):
-        prof = [(xi_, y0), (xo_, y0), (xo_, y1 - dy), (xo_ - s * dx, y1), (xi_, y1)]
-        A = [bm.verts.new(P.p(x, z0, y)) for x, y in prof]; B = [bm.verts.new(P.p(x, z1, y)) for x, y in prof]
-        n = len(prof)
-        F = []
-        for k in range(n):
-            j = (k + 1) % n
-            F.append(bm.faces.new((A[k], A[j], B[j], B[k])))
-        F.append(bm.faces.new(A[::-1])); F.append(bm.faces.new(B))
-        if o:
-            bmesh.ops.reverse_faces(bm, faces=F)
+    dx, dy = chamfer                                   # наружная стенка скошена в верхней части: профиль в плоскости x–y, выдавлен по z
+    for o, z0, z1 in ((0.0, T["z0"], T["z1"]), (t, T["z0"] + t, T["z1"] - t)):
+        k = o * (math.hypot(dx, dy) - dy) / dx, o * (math.hypot(dx, dy) - dx) / dy     # полость: скос на t внутрь по нормали
+        prof = [(s * (T["x0"] + o), T["y0"] + o), (s * (T["x1"] - o), T["y0"] + o), (s * (T["x1"] - o), T["y1"] - dy - k[0]), (s * (T["x1"] - dx - k[1]), T["y1"] - o), (s * (T["x0"] + o), T["y1"] - o)]
+        _profile_z(bm, prof, z0, z1, bool(o), 0.0 if o else 5.0)
 
 
 def _groove(bm, c, a, ri, ro, t0, t1):
@@ -139,7 +149,7 @@ def _tank_common(coll, M, T, tag, pn, fig, chamfer=None, mass=None, holes=(), ex
     chi = len(bm.verts) - len(bm.edges) + len(bm.faces)
     nm = sum(1 for e in bm.edges if not e.is_manifold)
     print("TANK_SHELL %s: отверстий %d, хи %d (ожидаемо %d), non-manifold %d" % (tag, len(holes), chi, 4 - 2 * len(holes), nm))
-    xm = _tr_x(T)
+    xm = s * T["xt"]; R_TR, L_TR = T["Rt"], T["Lt"]
     for zf, yt, dz in T["trun"]:                       # цапфа: усилительная пластина 12 мм и палец Ø80 × 90 с фаской
         c = P.p(xm, zf, yt); a = Zf * dz
         if disc:                                       # круглая плита вокруг пальца (рис. 351); disc — радиус или (задняя, передняя)
@@ -149,7 +159,7 @@ def _tank_common(coll, M, T, tag, pn, fig, chamfer=None, mass=None, holes=(), ex
             outl = [(-130.0, T["y1"] - yt - 8.0), (-62.0 * 0.92, -62.0 * 0.39)] + [(62.0 * math.cos(math.radians(al)), 62.0 * math.sin(math.radians(al))) for al in range(-150, -29, 15)] + \
                    [(62.0 * 0.92, -62.0 * 0.39), (130.0, T["y1"] - yt - 8.0)]
         HPI._plate(bm, lambda t_, q, b, zf=zf, yt=yt, dz=dz: P.p(xm + q * dz * s, zf + dz * t_, yt + b), 0.0, 12.0, outl, [], 8)
-        HPI._rev(bm, c, a, [(0, 12.0), (R_TR + 6.0, 12.0), (R_TR, 18.0), (R_TR, L_TR - 4.0), (R_TR - 4.0, L_TR), (0, L_TR)], 40)
+        HPI._rev(bm, c, a, [(0, 12.0), (R_TR * 1.45, 12.0), (R_TR * 1.45, T["col"] - 3.0), (R_TR * 1.45 - 3.0, T["col"]), (R_TR + 3.0, T["col"]), (R_TR, T["col"] + 3.0), (R_TR, L_TR - 4.0), (R_TR - 4.0, L_TR), (0, L_TR)], 40)   # буртик у плиты и палец
     ins = 90.0
     if eyes is None:
         eyes = [(ex, ez, True) for ex, ez in ((T["x0"] + ins, T["z0"] + ins), (T["x1"] - ins - (chamfer[0] if chamfer else 0.0), T["z0"] + ins),
@@ -176,85 +186,161 @@ def _merge(bm, part):
     me = bpy.data.meshes.new("tmp_part"); part.to_mesh(me); part.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
 
 
-def _tr_x(T):
-    """Ось цапф: у внутренней (к раме) кромки бака (рис. 197: палец у края стенки) — 110 мм от внутренней стенки."""
-    return T["s"] * (T["x0"] + 110.0)
+# ------------------------------------------------------------------------------------------ крепление к раме [П20…П33]
+T_PL, T_IN = 35.0, 34.0                             # плиты кронштейнов: наружная и внутренняя. Проверка болтом М20 × 290: 4 + 35 + 183 + 34 + 4 + 16 = 276 мм
+# узлы: holes — отверстия (z, y): верхнее заднее, верхнее переднее, нижнее; zs — середина гнезда по z; ys — верх гнезда (разъём); dx — ось цапфы от лица плиты;
+# w — толщина консоли по z; c2 — полушаг болтов крышки; up — подъём верха консоли у плиты; short — нижний болт короткий (в «живот»)
+MT = dict(
+    hf=dict(T="H", k=1, holes=(FD.TANK_L[1], FD.TANK_L[0], (0.752, 1.553)), zs=545.0, ys=1917.0, w=35.0, c2=50.0, up=0.0, short=False),
+    hr=dict(T="H", k=0, holes=(FD.TANK_L[3], FD.TANK_L[2], FD.TANK_SHORT["L"]), zs=-140.0, ys=1917.0, w=35.0, c2=50.0, up=0.0, short=True),
+    ff=dict(T="F", k=1, holes=((1.0895, 2.147), (1.2105, 2.125), FD.TANK_R[0]), zs=1115.0, ys=2002.0, w=50.0, c2=54.0, up=74.0, short=False),
+    fr=dict(T="F", k=0, holes=(FD.TANK_R[2], FD.TANK_R[1], FD.TANK_SHORT["R"]), zs=-105.0, ys=2002.0, w=50.0, c2=54.0, up=74.0, short=True))
+FT["col"], HT["col"] = 55.0, 21.0                   # буртик цапфы: от стенки бака, до консоли 5 / 1,5 мм
 
 
-HOIST_Z, HOIST_TOP = (-160.0, -125.0), 90.0          # щека кронштейна цилиндра подъёма по z и её верх над низом лонжерона (hd785_hoist, рис. 204)
-HOIST_HOLES = []                                    # отверстия в кронштейне цилиндра подъёма под болты нижней опоры бака
-FRAME_HOLES = []                                    # отверстия в стенках лонжерона под крепёж баков: (точка, ось, r, глубина), машинные оси, м
+def _sdf(coll, M, tag, pn, fn, lo, hi, s, step=2.5, mat="black"):
+    """Деталь полем расстояний: fn(P) в мм, P = (a, z, y); a — от оси машины наружу; на правом борту сетка зеркалится."""
+    E = np.array([[1.0, 0, 0], [0, -1.0, 0], [0, 0, 1.0]])
+    g = SD.Grid((0, 0, 0), E, (np.array(lo) - 0.371) / 1000.0, (np.array(hi) + 0.371) / 1000.0, step / 1000.0)
+    bm = g.mesh_fn(lambda Q: fn(Q * 1000.0) / 1000.0)
+    if s < 0:
+        for v in bm.verts:
+            v.co.x = -v.co.x
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return _obj(coll, M, tag, pn, bm, mat)
 
 
-def _saddle_plate(T, k):
-    """Плита ложемента на стенке лонжерона для цапфы k бака T: (z середины, низ, верх), мм."""
-    zf, yt, dz = T["trun"][k]
-    zc = zf + dz * (L_TR / 2 + 18.0)
-    y_top, y_bot = HF.RAIL_TOP(zc / 1000.0) * 1000.0, HF.RAIL_BOT(zc / 1000.0) * 1000.0
-    yb0, yb1 = max(y_bot + 30.0, yt - 300.0), min(y_top - 20.0, yt + 70.0)
-    if zc - 110.0 < HOIST_Z[1] and zc + 110.0 > HOIST_Z[0]:                            # плита ложемента — над верхом кронштейна цилиндра подъёма (рис. 204)
-        yb0 = max(yb0, HF.RAIL_BOT(HOIST_Z[1] / 1000.0) * 1000.0 + HOIST_TOP + 8.0); yb1 = min(y_top - 20.0, max(yb1, yb0 + 250.0))
-    return zc, yb0, yb1
+def _hull(holes, rs):
+    return SD.hull_circles([(z * 1000.0, y * 1000.0, r) for (z, y), r in zip(holes, rs)])
 
 
-def _saddle(coll, M, T, k, pn_br, pn_cap, pn_bolt_cap, d_cap, n_through, pn_plate, tag, short_bolt=None, plate_at=None, notch=None):
-    """Кронштейн-ложемент на наружной стенке лонжерона (плита 20 мм, консоль с U-образным гнездом под цапфу, 2 косынки),
-    прижимная планка на 2 болтах сверху, сквозные болты 561-46-62570 с гайками и планкой внутри лонжерона. k — номер цапфы.
-    plate_at = (z, низ, верх) — плита и сквозные болты на уже просверленных отверстиях лонжерона; консоль идёт к цапфе.
-    notch = (по z, по высоте) — вырез угла внутренней планки (z max, низ), мм: обход кронштейна опоры КПП внутри рамы."""
-    s = T["s"]; zf, yt, dz = T["trun"][k]
-    xm = _tr_x(T); zc = zf + dz * (L_TR / 2 + 18.0)                                   # середина ложемента по длине цапфы
-    xr = s * X_RAIL_O * 1000.0; R = R_TR + 0.3
-    zp, yb0, yb1 = plate_at if plate_at else _saddle_plate(T, k)
-    hs = [(zp - 68.0, yb1 - 45.0), (zp + 68.0, yb1 - 45.0), (zp - 68.0, yb0 + 45.0)][:n_through]    # болты по углам плиты, вне консоли (z ±30)
-    sh = (zp + 68.0, yb0 + 45.0) if short_bolt else None
-    za, zb = min(zp - 110.0, zc - 40.0), max(zp + 110.0, zc + 40.0)
-    bm = bmesh.new()
-    HPI._plate(bm, lambda t_, a, b: P.p(xr + s * t_, a, b), 0.0, 20.0, [(za, yb0), (zb, yb0), (zb, yb1), (za, yb1)],
-               [(h, 11.0) for h in hs] + ([(sh, 11.0)] if sh else []), 20)                # плита на стенке лонжерона с отверстиями
-    seat = bmesh.new()                                                                # консоль с U-образным гнездом: контур в плоскости x–y, выдавлен по z на 60 мм
-    q = lambda dq: xm + s * dq
-    top = yt + R + 1.0
-    if yb0 + 10.0 > yt - 80.0:                                                        # цапфа ниже низа плиты: консоль спускается от плиты к гнезду
-        outl = [(xr + s * 19.5, yb0 + 10.0), (q(-78.0), yt - 70.0), (q(78.0), yt - 70.0), (q(78.0), top), (q(R), top)] + \
-               [(q(R * math.cos(-math.pi * i / 16)), yt + R * math.sin(-math.pi * i / 16)) for i in range(17)] + \
-               [(q(-R), top), (q(-78.0), top), (xr + s * 19.5, min(yb1 - 5.0, top + 60.0))]
-    else:
-        outl = [(xr + s * 19.5, yb0 + 10.0), (q(78.0), yt - 70.0), (q(78.0), top), (q(R), top)] + \
-               [(q(R * math.cos(-math.pi * i / 16)), yt + R * math.sin(-math.pi * i / 16)) for i in range(17)] + [(q(-R), top), (q(-78.0), top), (xr + s * 19.5, min(top, yb1 - 5.0))]
-    HPI._plate(seat, lambda t_, a, b: P.p(a, zc + t_, b), -30.0, 30.0, outl, [], 8)
-    for sg in (1, -1):                                                                # резьба M под болты прижимной планки
-        SD.bool_bm(seat, SD._cyl_bm(P.p(q(sg * 60.0), zc, top - 20.0), Yu, (d_cap / 2 - 0.9) / 1000.0, 0.060, 20))
-    _merge(bm, seat)
-    _obj(coll, M, tag + "_bracket", pn_br, bm, "black")
-    bm = bmesh.new()                                                                  # прижимная планка 156 × 60 × 22 с двумя отверстиями
-    HPI._plate(bm, lambda t_, a, b: P.p(a, b, top + 0.2 + t_), 0.0, 22.0, sorted([(q(-78.0), zc - 30.0), (q(78.0), zc - 30.0)]) + sorted([(q(-78.0), zc + 30.0), (q(78.0), zc + 30.0)], reverse=True),
-               [((q(sg * 60.0), zc), d_cap / 2 + 1.0) for sg in (1, -1)], 20)
-    _obj(coll, M, tag + "_cap", pn_cap, bm, "black")
-    for sg in (1, -1):                                                                # 2 болта с шайбами: сверху через планку в резьбу консоли
-        b0 = P.p(q(sg * 60.0), zc, top + 22.2)
-        bm = bmesh.new(); FST.ring_washer(bm, b0, Yu, d_cap / 2000.0 + 0.0005, d_cap / 1000.0 * 0.92, 0.004); _obj(coll, M, tag + "_washer", "01643-32060" if d_cap > 18 else "01643-31645", bm, "zinc")
-        bm = bmesh.new(); FST.bolt(bm, b0 + Yu * 0.004, Yu, d_cap / 1000.0, (0.090 if d_cap > 18 else 0.075) - 0.040 + 0.012); _obj(coll, M, tag + "_bolt_cap", pn_bolt_cap, bm, "zinc")
-    xi = s * X_RAIL_I * 1000.0
-    for hz, hy in hs:                                                                 # сквозной болт: головка снаружи на плите, гайка с шайбой на планке внутри
-        b0 = P.p(xr + s * 20.0, hz, hy)
-        bm = bmesh.new(); FST.bolt(bm, b0, X * s, 0.020, 0.290); _obj(coll, M, tag + "_bolt_through", "561-46-62570", bm, "zinc")
-        n0 = P.p(xi - s * 16.0, hz, hy)
+def _mount(coll, M, key, pn_br, pn_cap, pn_in, pn_cb, cb, tag, pn_short=None):
+    """Кронштейн цапфы: плита 35 мм на стенке лонжерона с консолью и гнездом, крышка с полукруглым вырезом на 2 болтах, сквозные болты М20 × 290 с гайками
+    на внутренней плите; у заднего кронштейна нижний болт короткий — в отливку «живота» рамы. cb = (d, длина, высота крышки)."""
+    m = MT[key]; T = HT if m["T"] == "H" else FT; s = T["s"]; R = T["Rt"]; h = m["holes"]; xo, xi = X_RAIL_O * 1000.0, X_RAIL_I * 1000.0
+    xs, zs, ys, w = T["xt"], m["zs"], m["ys"], m["w"]; xf = xo + T_PL; xe = xs + m["c2"] + 22.0; d, Lb, hc = cb
+    pl = _hull(h, (36.0, 36.0, 36.0)); zz = [q[0] * 1000 for q in h]; yy = [q[1] * 1000 for q in h]
+    arm = [(xf - 6.0, ys + m["up"]), (xf + 4.0, ys + m["up"]), (xs - m["c2"] - 24.0, ys), (xe, ys), (xe, ys - 57.0), (xe - 118.0, ys - 98.0), (xf + 6.0, ys - 128.0), (xf - 6.0, ys - 165.0)]
+
+    def body(P):
+        a, z, y = P.T
+        p = SD.extrude(SD.poly2d(np.stack([z, y], 1), pl), a, xo, xf, 3.0)
+        q = SD.extrude(SD.poly2d(np.stack([a, y], 1), arm), z, zs - w / 2, zs + w / 2, 2.5)
+        f = SD.smin(p, q, 9.0)                                                       # сварной шов консоли с плитой — галтелью
+        for zh, yh in h:
+            f = np.maximum(f, -SD.cyl(P, (0, zh * 1000, yh * 1000), 0, 11.0, xo - 9, xf + 9))
+            f = np.maximum(f, -SD.cyl(P, (0, zh * 1000, yh * 1000), 0, 20.0, xf - 0.8, xf + 40.0))      # подрезка под шайбу
+        f = np.maximum(f, -SD.cyl(P, (xs, 0, ys + 0.5), 1, R + 0.4, zs - w, zs + w))
+        for sg in (-1, 1):
+            f = np.maximum(f, -SD.cyl(P, (xs + sg * m["c2"], zs, 0), 2, d / 2 - 0.9, ys - 44.0, ys + 9.0))
+        return f
+    _sdf(coll, M, tag + "_bracket", pn_br, body, (xo, min(min(zz) - 38, zs - w), min(yy) - 38), (xe, max(max(zz) + 38, zs + w), max(max(yy) + 38, ys + m["up"] + 5)), s)
+
+    def cap(P):
+        f = SD.box(P, ((xs - m["c2"] - 22.0 + xe) / 2, zs, ys + 1.0 + hc / 2), ((xe - xs + m["c2"] + 22.0) / 2, w / 2, hc / 2), 2.5)
+        f = np.maximum(f, -SD.cyl(P, (xs, 0, ys + 0.5), 1, R + 0.4, zs - w, zs + w))
+        for sg in (-1, 1):
+            f = np.maximum(f, -SD.cyl(P, (xs + sg * m["c2"], zs, 0), 2, d / 2 + 1.0, ys - 5.0, ys + hc + 9.0))
+        return f
+    _sdf(coll, M, tag + "_cap", pn_cap, cap, (xs - m["c2"] - 24, zs - w / 2 - 2, ys - 1), (xe + 2, zs + w / 2 + 2, ys + hc + 4), s, 2.0)
+    for sg in (-1, 1):
+        _mbolt(coll, M, tag + "_cap", pn_cb, "01643-32060" if d > 18 else "01643-31645", P.p(s * (xs + sg * m["c2"]), zs, ys + 1.0 + hc), Yu, d, Lb, 4.0 if d > 18 else 3.0)
+    thr = h[:2] if m["short"] else h
+    for zh, yh in thr:                                                               # сквозной болт: головка снаружи, гайка на внутренней плите
+        b0 = P.p(s * (xf - 0.8), zh * 1000, yh * 1000)
+        _mbolt(coll, M, tag + "_through", "561-46-62570", "01643-32060", b0, X * s, 20.0, 290.0, 4.0)
+        n0 = P.p(s * (xi - T_IN), zh * 1000, yh * 1000)
         bm = bmesh.new(); FST.ring_washer(bm, n0, -X * s, 0.0105, 0.0185, 0.004); _obj(coll, M, tag + "_washer", "01643-32060", bm, "zinc")
         bm = bmesh.new(); FST.nut(bm, n0 - X * s * 0.004, -X * s, 0.020); _obj(coll, M, tag + "_nut", "01580-12016", bm, "zinc")
-        FRAME_HOLES.append((Vector((xr / 1000.0, hy / 1000.0, hz / 1000.0)), Vector((-s, 0, 0)), 0.0105, (X_RAIL_O - X_RAIL_I) + 0.004))
-    bm = bmesh.new()                                                                  # планка внутри лонжерона под гайки
-    zz = [h[0] for h in hs]; yy = [h[1] for h in hs]
-    za_, zb_, ya_, yb_ = min(zz) - 40.0, max(zz) + 40.0, min(yy) - 40.0, max(yy) + 40.0
-    pin = [(za_, ya_)] + ([(zb_ - notch[0], ya_), (zb_ - notch[0], ya_ + notch[1]), (zb_, ya_ + notch[1])] if notch else [(zb_, ya_)]) + [(zb_, yb_), (za_, yb_)]
-    HPI._plate(bm, lambda t_, a, b: P.p(xi - s * t_, a, b), 0.0, 16.0, pin,
-               [(h, 11.0) for h in hs], 20)
-    _obj(coll, M, tag + "_plate_in", pn_plate, bm, "black")
-    if sh:                                                                            # короткий болт M20 × 65 в резьбу стенки лонжерона
-        b0 = P.p(xr + s * 20.0, sh[0], sh[1])
-        bm = bmesh.new(); FST.ring_washer(bm, b0, X * s, 0.0105, 0.0185, 0.004); _obj(coll, M, tag + "_washer", "01643-32060", bm, "zinc")
-        bm = bmesh.new(); FST.bolt(bm, b0 + X * s * 0.004, X * s, 0.020, 0.065); _obj(coll, M, tag + "_bolt_short", short_bolt, bm, "zinc")
-        FRAME_HOLES.append((Vector((xr / 1000.0, sh[1] / 1000.0, sh[0] / 1000.0)), Vector((-s, 0, 0)), 0.0091, 0.045))
+    if m["short"]:
+        _mbolt(coll, M, tag + "_short", pn_short, "01643-32060", P.p(s * (xf - 0.8), h[2][0] * 1000, h[2][1] * 1000), X * s, 20.0, 65.0, 4.0)
+    pin = _hull(thr, (30.0,) * len(thr)); tz = [q[0] * 1000 for q in thr]; ty = [q[1] * 1000 for q in thr]
+
+    def inner(P):                                                                    # внутренняя плита: лист 22 мм и накладки 12 мм у болтов (рис. 379 поз. 9: полоса между верхними, площадка у нижнего)
+        a, z, y = P.T; Q = np.stack([z, y], 1)
+        f = SD.extrude(SD.poly2d(Q, pin), a, xi - T_IN, xi - T_IN + 22.0, 2.0)
+        A, B = np.array([tz[0], ty[0]]), np.array([tz[1], ty[1]]); ab = B - A; t_ = np.clip(((Q - A) @ ab) / (ab @ ab), 0, 1); st = np.linalg.norm(Q - A - t_[:, None] * ab, axis=1) - 24.0
+        f = SD.smin(f, SD.extrude(st, a, xi - T_IN + 15.0, xi, 1.5), 4.0)
+        if len(thr) > 2:
+            f = SD.smin(f, SD.cyl(P, (0, tz[2], ty[2]), 0, 26.0, xi - T_IN + 15.0, xi, 1.5), 4.0)
+            if key == "hf":                                                          # 3 резьбовых отверстия М10 под клипсы (рис. 379)
+                e = np.array([tz[2] - tz[0], ty[2] - ty[0]]); e = e / np.hypot(*e)
+                for q in (0.55, 0.65, 0.75):
+                    c = np.array([tz[0], ty[0]]) * (1 - q) + np.array([tz[2], ty[2]]) * q; f = np.maximum(f, -SD.cyl(P, (0, c[0], c[1]), 0, 4.25, xi - 60, xi + 5))
+        for zh, yh in zip(tz, ty):
+            f = np.maximum(f, -SD.cyl(P, (0, zh, yh), 0, 11.0, xi - 60, xi + 9))
+        return f
+    _sdf(coll, M, tag + "_plate_in", pn_in, inner, (xi - T_IN, min(tz) - 32, min(ty) - 32), (xi, max(tz) + 32, max(ty) + 32), s)
+
+
+def belly_plane(y):
+    """Передняя грань «живота» рамы на высоте y (мм): (z, единичная касательная вниз-назад, нормаль вперёд-вниз) в осях (z, y); hd785_frame_dims.BELLY_FRONT."""
+    B = [(z * 1000, q * 1000) for z, q in FD.BELLY_FRONT]
+    for (z1, y1), (z2, y2) in zip(B[:-1], B[1:]):
+        if y1 >= y >= y2:
+            L = math.hypot(z2 - z1, y2 - y1); t = ((z2 - z1) / L, (y2 - y1) / L); return z1 + (z2 - z1) * (y1 - y) / (y1 - y2), t, (-t[1], t[0])
+    raise ValueError(y)
+
+
+# нижние опоры [П30…П33]: yb — высота середины четырёх болтов на грани «живота», du — полушаг вдоль грани, xb — |x| болтов, cu — резиновые втулки (z, y),
+# xl — середина щеки со втулками, tl — её толщина, tp — плита на грани; rub = (R шейки, R буртика, полудлина), bolt — болт втулки
+LOW = dict(
+    h=dict(yb=1452.0, du=45.0, xb=(640.0, 745.0), cu=((370.0, 1437.0),), xl=787.0, tl=12.0, tp=12.0, rub=(33.0, 42.0, 20.0), hr=(56.0,), wx=(600.0, 793.0)),
+    f=dict(yb=1190.0, du=50.0, xb=(698.0, 743.0), cu=((230.0, 1087.0), (335.0, 1087.0)), xl=790.0, tl=12.0, tp=16.0, rub=(22.0, 30.0, 18.0), hr=(48.0, 44.0), wx=(668.0, 796.0)))
+
+
+def low_bolts(key):
+    """Центры болтов нижней опоры на грани «живота»: [(|x|, z, y)] мм, нормаль (z, y) — для рамы и для сборки."""
+    L = LOW[key]; z0, t, n = belly_plane(L["yb"])
+    return [(x, z0 + q * t[0] * L["du"], L["yb"] + q * t[1] * L["du"]) for x in L["xb"] for q in (-1, 1)], n
+
+
+def _lower(coll, M, key, T, tag, pn_br, pn_cu, pn_pl, pn_b4, pn_w4, d4, L4, w4, pn_bc, pn_wc, Lc):
+    """Нижняя опора: плита на наклонной грани «живота» (4 болта), щека со втулками, болты втулок в гайки швеллера бака."""
+    L = LOW[key]; s = T["s"]; z0, t, n = belly_plane(L["yb"]); BL, _ = low_bolts(key); Rn, Rf, hl = L["rub"]; hs = L["du"] + 27.0
+    nx = X * 0.0 + P.p(0, n[0] * 1000, n[1] * 1000)                                  # нормаль грани в осях сцены
+    ck = SD.hull_circles([(z, y, r) for (z, y), r in zip(L["cu"], L["hr"])] + [(z0 + q * t[0] * hs + n[0] * 4, L["yb"] + q * t[1] * hs + n[1] * 4, 4.0) for q in (-1, 1)])
+
+    def fn(P_):
+        x, z, y = P_.T; u = (z - z0) * t[0] + (y - L["yb"]) * t[1]; v = (z - z0) * n[0] + (y - L["yb"]) * n[1]
+        f = SD.box(np.stack([x, u, v], 1), (sum(L["wx"]) / 2, 0, L["tp"] / 2), ((L["wx"][1] - L["wx"][0]) / 2, hs, L["tp"] / 2), 2.0)
+        c = np.maximum(SD.extrude(SD.poly2d(np.stack([z, y], 1), ck), x, L["xl"] - L["tl"] / 2, L["xl"] + L["tl"] / 2, 2.0), -v)
+        f = SD.smin(f, c, 7.0)
+        for bx, bz, by in BL:
+            ub = (bz - z0) * t[0] + (by - L["yb"]) * t[1]; r = np.hypot(x - bx, u - ub); f = np.maximum(f, -(r - d4 / 2 - 0.8)); f = np.maximum(f, -np.maximum(r - d4 * 0.95, L["tp"] - 0.5 - v))
+        for cz, cy in L["cu"]:
+            f = np.maximum(f, -SD.cyl(P_, (0, cz, cy), 0, Rn, 400, 1000))
+        return f
+    zz = [c[0] for c in L["cu"]] + [z0 + q * t[0] * hs + n[0] * 25 for q in (-1, 1)] + [z0 + q * t[0] * hs for q in (-1, 1)]; yy = [c[1] for c in L["cu"]] + [L["yb"] + q * t[1] * hs + k * n[1] * 25 for q in (-1, 1) for k in (0, 1)]
+    _sdf(coll, M, tag + "_lower_bracket", pn_br, fn, (L["wx"][0] - 4, min(zz) - 10, min(yy) - 62), (L["xl"] + 12, max(zz) + 62, max(yy) + 62), s)
+    for bx, bz, by in BL:
+        _mbolt(coll, M, tag + "_lower", pn_b4, pn_w4, P.p(s * bx, bz, by) + nx * ((L["tp"] - 0.5) / 1000.0), nx, d4, L4, w4)
+    for cz, cy in L["cu"]:                                                           # втулка с буртиками по обе стороны щеки, болт изнутри в приварную гайку швеллера
+        c = P.p(s * L["xl"], cz, cy); hk = L["tl"] / 2
+        bm = bmesh.new(); HPI._rev(bm, c, X * s, [(9.5, -hl), (Rf - 2, -hl), (Rf, -hl + 2), (Rf, -hk - 0.2), (Rn - 0.3, -hk - 0.2), (Rn - 0.3, hk + 0.2), (Rf, hk + 0.2), (Rf, hl - 2), (Rf - 2, hl), (9.5, hl)], 40, True)
+        _obj(coll, M, tag + "_cushion", pn_cu, bm, "rubber", RHO_RB)
+    a0 = L["xl"] - hl
+    if len(L["cu"]) > 1:                                                             # общая планка 13 на два болта
+        (z1, y1), (z2, y2) = L["cu"]; bm = bmesh.new(); O = [(z1 + 28 * math.cos(math.radians(a)), y1 + 28 * math.sin(math.radians(a))) for a in range(90, 271, 15)] + [(z2 + 28 * math.cos(math.radians(a)), y2 + 28 * math.sin(math.radians(a))) for a in range(-90, 91, 15)]
+        HPI._plate(bm, lambda t_, a, b: P.p(s * (a0 - t_), a, b), 0.0, 10.0, O, [((z, y), 9.6) for z, y in L["cu"]], 24); tpl = 10.0
+    else:
+        bm = bmesh.new(); HPI._ring(bm, P.p(s * a0, *L["cu"][0]), -X * s, 9.6, 34.0, 0.0, 8.0, 0.6); tpl = 8.0
+    _obj(coll, M, tag + "_lower_plate", pn_pl, bm, "black")
+    for cz, cy in L["cu"]:
+        _mbolt(coll, M, tag + "_lower_frame", pn_bc, pn_wc, P.p(s * (a0 - tpl), cz, cy), -X * s, 18.0, Lc, 4.0)
+
+
+def _channel(bm, T, L, z0, z1, hh):
+    """Швеллер нижней опоры на внутренней стенке бака (рис. 198; стр. 220 — штриховой контур): стенка 10 мм у втулок, полки к баку, губы наружу; гайки М18 приварены изнутри."""
+    s = T["s"]; xw = L["xl"] + L["rub"][2]; yc = L["cu"][0][1]; xt = T["x0"] + 0.4; h = hh / 2
+    pr = [(xw, yc - h + 22), (xw + 8, yc - h + 12), (xt - 9, yc - h + 6), (xt - 9, yc - h - 14), (xt, yc - h - 14), (xt, yc - h + 14), (xw + 14, yc - h + 21), (xw + 10, yc - h + 26),
+          (xw + 10, yc + h - 26), (xw + 14, yc + h - 21), (xt, yc + h - 14), (xt, yc + h + 14), (xt - 9, yc + h + 14), (xt - 9, yc + h - 6), (xw + 8, yc + h - 12), (xw, yc + h - 22)]
+    sub = bmesh.new(); _profile_z(sub, [(s * x, y) for x, y in pr], z0, z1)
+    for cz, cy in L["cu"]:
+        SD.bool_bm(sub, SD._cyl_bm(P.p(s * (xw + 5), cz, cy), X, 0.0095, 0.05, 32))
+    _merge(bm, sub)
+    for cz, cy in L["cu"]:
+        HPI._rev(bm, P.p(s * (xw + 9.8), cz, cy), X * s, [(8.1, 0.0), (15.5, 0.0), (15.5, 27.0), (8.1, 27.0)], 6 * 4, True)
 
 
 def _fitting(bm, c, a, st, bore, n=24):
@@ -321,20 +407,22 @@ def build_fuel_tank(coll, M):
     import hd785_turbo_oil as HTO
     T = FT; s = T["s"]; xo = s * T["x1"]; xi = s * T["x0"]; N = X * s; Rr = -Zf            # N — наружу от борта, Rr — назад
     z0, y0, y1 = T["z0"], T["y0"], T["y1"]
-    gz, gy = 220.0, 1471.0                                                            # [Б6] порт датчика уровня на наружной стенке
-    qz, qy = 852.0, 1242.0                                                            # [Б7] круглая площадка Ø300 быстрой заправки
-    cf = P.p(s * (T["x1"] - 135.0), z0 + 210.0, y1 - 4.0); af = (Yu * 0.94 + N * 0.34).normalized()   # [Б8] горловина у заднего наружного угла
-    vx, vz = s * 1440.0, z0 + 156.0                                                   # [Б9] сапун на крыше
-    px, pz = s * 1333.0, 598.0                                                        # [Б10] пробка и кронштейн на крыше
-    dz_, dy_ = z0 + 60.0, 1290.0                                                      # [Б11] сливной кран: наружная стенка у заднего угла
-    sx_, sy_ = s * 1600.0, 1000.0                                                     # [Б12] заборный кран: задняя стенка (ОЦЕНКА места)
-    UN = ((s * 1540.0, 1690.0, 13.0, "02781-00315", "02896-61018", 8.0), (s * 1461.0, 1523.0, 16.0, "02781-00422", "02896-61012", 10.0))   # [Б13] штуцеры на задней стенке
-    CL = [(s * 1287.0, 1250.0), (s * 1409.0, 1250.0), (s * 1548.0, 1250.0), (s * 1766.0, 1250.0), (s * 1766.0, 1100.0)]                   # [Б14] клипсы
-    BAR = [(s * 1180.0, 1388.0), (s * 1450.0, 1388.0), (s * 1800.0, 1388.0)]          # [Б15] бобышки защитной планки на задней стенке
-    PL = ((s * 1576.0, 629.0), (s * 1641.0, z0 + 140.0))                              # [Б16] донные люки
+    fx = lambda x: T["x0"] + (x - 1000.0) * (T["x1"] - T["x0"]) / 870.0               # места, снятые 19.12 по долям сторон бака, — на новый габарит [П6]
+    fz = lambda z: z0 + (z + 120.0) * (T["z1"] - z0) / 1200.0
+    fy = lambda y: y + (y0 - 860.0)
+    gz, gy = 278.0, 1623.0                                                            # [П5] порт датчика уровня: фото IMG_1584 × IMG_1619
+    qz, qy = 827.0, 1368.0                                                            # [П5] площадка Ø300 быстрой заправки: то же
+    cf = P.p(s * 1657.0, z0 + 101.0, y1 - 4.0); af = (Yu * 0.94 + N * 0.34).normalized()   # [Б8] горловина у заднего наружного угла
+    vx, vz = s * 1392.0, z0 + 137.0                                                   # [Б9] сапун на крыше
+    px, pz = s * 1353.0, 559.0                                                        # [Б10] пробка и кронштейн на крыше
+    dz_, dy_ = z0 + 52.0, fy(1290.0)                                                      # [Б11] сливной кран: наружная стенка у заднего угла
+    sx_, sy_ = s * fx(1600.0), fy(1000.0)                                                     # [Б12] заборный кран: задняя стенка (ОЦЕНКА места)
+    UN = ((s * fx(1540.0), fy(1690.0), 13.0, "02781-00315", "02896-61018", 8.0), (s * fx(1461.0), fy(1523.0), 16.0, "02781-00422", "02896-61012", 10.0))   # [Б13] штуцеры на задней стенке
+    CL = [(s * fx(x_), fy(y_)) for x_, y_ in ((1287.0, 1250.0), (1409.0, 1250.0), (1548.0, 1250.0), (1766.0, 1250.0), (1766.0, 1100.0))]                   # [Б14] клипсы
+    yb = fy(1388.0); BAR = [(s * fx(x_), yb) for x_ in (1180.0, 1450.0, 1800.0)]          # [Б15] бобышки защитной планки на задней стенке
+    PL = ((s * fx(1576.0), fz(629.0)), (s * fx(1641.0), z0 + 140.0))                              # [Б16] донные люки
     xg, zg = s * (T["x0"] + 190.0), z0 + 150.0                                        # поддон-защита под задним внутренним углом (рис. 198)
-    LZ, LY = (168.0, 599.0), (1310.0, 1895.0)                                         # [Б17] планки лестницы на наружной стенке
-    mz, my = z0 + 313.0, y0 + 146.0                                                   # [Б18] площадка нижней опоры на внутренней стенке
+    LZ, LY = (247.0, 627.0), (1446.0, 2042.0)                                         # [Б17] планки лестницы на наружной стенке
     H = [(cf, af, 48.3, 80.0), (P.p(xo, gz, gy), X, 15.0, 30.0), (P.p(vx, vz, y1), Yu, 21.0, 30.0), (P.p(px, pz, y1), Yu, 6.0, 30.0),
          (P.p(xo, qz - 70.0, qy + 80.0), X, 12.0, 30.0), (P.p(xo, dz_, dy_), X, 8.0, 30.0), (P.p(sx_, z0, sy_), Zf, 10.0, 30.0)]
     H += [(P.p(xo, gz + sa * 26.0, gy + sb * 26.0), X, 2.5, 30.0) for sa in (1, -1) for sb in (1, -1)]
@@ -350,8 +438,8 @@ def build_fuel_tank(coll, M):
                    [((-70.0, 80.0), 12.0)], 20)                                       # площадка Ø300 с резьбой под ниппель быстрой заправки
         R(bm, P.p(vx, vz, y1), Yu, 21.0, 36.0, -0.3, 12.0, 1.0)                       # бобышка сапуна
         R(bm, P.p(px, pz, y1), Yu, 6.0, 12.0, -0.3, 20.0, 1.0)                        # бобышка пробки
-        for dq in (-28.0, 28.0):
-            R(bm, P.p(px, pz + dq, y1), Yu, 4.25, 9.0, -0.3, 35.0, 1.0)               # стойки M10 кронштейна
+        for dq in (-46.0, 46.0):
+            R(bm, P.p(px + dq, pz, y1), Yu, 4.25, 9.0, -0.3, 35.0, 1.0)               # стойки M10 кронштейна
         R(bm, P.p(xo, dz_, dy_), N, 8.0, 18.0, -0.3, 22.0, 1.0)                       # бобышка сливного крана
         R(bm, P.p(sx_, z0, sy_), Rr, 10.0, 22.0, -0.3, 25.0, 1.0)                     # бобышка заборного крана
         for a_, b_ in ((-45.0, 90.0), (45.0, 90.0), (-45.0, -90.0), (45.0, -90.0)):
@@ -362,17 +450,21 @@ def build_fuel_tank(coll, M):
             R(bm, P.p(cx, z0, cy), Rr, 4.25, 9.0, -0.3, 20.0, 1.0)
         for cx, cy in BAR:
             R(bm, P.p(cx, z0, cy), Rr, 4.25, 9.0, -0.3, 50.0, 1.0)
-        R(bm, P.p(xo, z0 + 200.0, 1388.0), N, 4.25, 9.0, -0.3, 50.0, 1.0)             # бобышка планки на наружной стенке
+        R(bm, P.p(xo, z0 + 200.0, yb), N, 4.25, 9.0, -0.3, 50.0, 1.0)             # бобышка планки на наружной стенке
         for sx2, sz2 in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
             R(bm, P.p(xg + sx2 * 120.0, zg + sz2 * 80.0, y0), -Yu, 5.1, 12.0, -0.3, 89.9, 1.0)   # бобышки M12 поддона-защиты
         for yy in LY:                                                                 # 4 резьбовые планки лестницы 30 × 140 × 20
             for zq in LZ:
                 HPI._plate(bm, lambda t_, a, b, zq=zq, yy=yy: P.p(xo + s * t_, zq + a, yy + b), -0.3, 20.0, [(-15.0, -70.0), (15.0, -70.0), (15.0, 70.0), (-15.0, 70.0)],
                            [((0.0, q), 5.1) for q in (-45.0, 0.0, 45.0)], 16)
-        HPI._plate(bm, lambda t_, a, b: P.p(xi - s * t_, mz + a, my + b), -0.3, 28.0, [(-110.0, -50.0), (110.0, -50.0), (110.0, 50.0), (-110.0, 50.0)],
-                   [((sa * 70.0, sb * 25.0), 7.1) for sa in (1, -1) for sb in (1, -1)], 16)   # площадка нижней опоры с резьбой M16 × 4 (рис. 198)
+        _channel(bm, T, LOW["f"], 128.0, 437.0, 134.0)                                # [П32] швеллер нижней опоры с двумя гайками М18 (рис. 198)
+        for bz, by in ((639.0, 1118.0), (558.0, 1030.0)):                             # 2 бобышки портов на внутренней стенке (рис. 198) — под D0200, трубопроводы не построены
+            R(bm, P.p(xi, bz, by), -N, 9.0, 17.0, -0.3, 45.0, 1.0)
+        R(bm, P.p(s * 1309.0, 978.0, y1), Yu, 6.0, 12.0, -0.3, 20.0, 1.0)             # бобышка у переднего края крыши (рис. 197)
 
-    _tank_common(coll, M, T, "fueltank", "561-04-81118", "D0100-016001A", mass=495.0, holes=H, extra=extra)
+    H += [(P.p(xi, bz, by), X, 9.0, 30.0) for bz, by in ((639.0, 1118.0), (558.0, 1030.0))]
+    _tank_common(coll, M, T, "fueltank", "561-04-81118", "D0100-016001A", mass=495.0, holes=H, extra=extra,
+                 eyes=[(1388.0, z0 + 8.0, False), (1735.0, T["z1"] - 25.0, True), (1032.0, T["z1"] - 25.0, True)])   # 3 рыма (рис. 197, 198); было 4 по углам
     # ---- рис. 198: горловина 4, 5, донные крышки 6–9, поддон-защита 1–3
     HW._fig("D0100-016002")
     bm = bmesh.new(); HPI._rev(bm, cf, af, [(42.0, 0.0), (48.0, 0.0), (48.0, 96.0), (55.0, 100.0), (55.0, 112.0), (42.0, 112.0)], 32, True)
@@ -456,10 +548,10 @@ def build_fuel_tank(coll, M):
     _obj(coll, M, "fueltank_vent", "21T-04-31130", bm, "zinc")
     bm = bmesh.new(); HPI._rev(bm, v_, Yu, [(0, 140.2), (20.0, 140.2), (20.0, 150.0), (0, 150.0)], 6); _obj(coll, M, "fueltank_vent_cap", "21T-04-31170", bm, "black")
     bm = bmesh.new(); HPI._rev(bm, P.p(px, pz, y1 + 20.0), Yu, [(0, -14.0), (5.9, -14.0), (5.9, 0.1), (11.0, 0.1), (11.0, 9.0), (0, 9.0)], 6); _obj(coll, M, "fueltank_plug", "07042-70312", bm, "zinc")
-    bm = bmesh.new(); HPI._plate(bm, lambda t_, a, b: P.p(px + a, pz + b, y1 + 35.0 + t_), 0.0, 3.0, [(-30.0, -45.0), (45.0, -45.0), (45.0, 45.0), (-30.0, 45.0)], [((0.0, -28.0), 5.5), ((0.0, 28.0), 5.5)], 12)
-    _box(bm, px + 42.0, px + 45.0, pz - 45.0, pz + 45.0, y1 + 5.0, y1 + 34.9); _obj(coll, M, "fueltank_plug_cover", "561-04-83110", bm, "black")
-    for dq in (-28.0, 28.0):
-        _mbolt(coll, M, "fueltank_plug_cover", "01010-81020", "01643-31032", P.p(px, pz + dq, y1 + 38.0), Yu, 10.0, 20.0)
+    bm = bmesh.new(); HPI._plate(bm, lambda t_, a, b: P.p(px + a, pz + b, y1 + 35.0 + t_), 0.0, 3.0, [(-62.0, -30.0), (62.0, -30.0), (62.0, 45.0), (-62.0, 45.0)], [((-46.0, 0.0), 5.5), ((46.0, 0.0), 5.5)], 12)
+    _box(bm, px - 62.0, px + 62.0, pz + 42.0, pz + 45.0, y1 + 5.0, y1 + 34.9); _obj(coll, M, "fueltank_plug_cover", "561-04-83110", bm, "black")
+    for dq in (-46.0, 46.0):
+        _mbolt(coll, M, "fueltank_plug_cover", "01010-81020", "01643-31032", P.p(px + dq, pz, y1 + 38.0), Yu, 10.0, 20.0)
     q0 = P.p(xo, qz - 70.0, qy + 80.0) + N * 0.012
     bm = bmesh.new(); _fitting(bm, q0, N, [(-12.0, 11.8, False), (0.0, 11.8, False), (0.0, 22.0, True), (14.0, 22.0, True), (14.0, 15.0, False), (48.0, 15.0, False), (48.0, 18.0, False), (60.0, 18.0, False)], 8.0)
     _obj(coll, M, "fueltank_quick_nipple", "561-98-8A120", bm, "zinc")
@@ -477,9 +569,9 @@ def build_fuel_tank(coll, M):
         _obj(coll, M, "fueltank_clip", "04434-50610", bm, "zinc")
         _mbolt(coll, M, "fueltank_clip", "01010-81016", "01643-31032", c0 + Rr * 0.0016, Rr, 10.0, 16.0)
     bm = bmesh.new()                                                                  # планка-уголок 60 × 60 × 4 вдоль задней стенки с заходом на наружную
-    xa, xb = sorted((s * 1150.0, xo + s * 54.0))
-    _box(bm, xa, xb, z0 - 54.0, z0 - 50.0, 1358.0, 1418.0); _box(bm, xa, xb, z0 - 110.0, z0 - 54.1, 1358.0, 1362.0)
-    HPI._plate(bm, lambda t_, a, b: P.p(xo + s * (50.0 + t_), a, b), 0.0, 4.0, [(z0 - 49.9, 1358.0), (z0 + 240.0, 1358.0), (z0 + 240.0, 1418.0), (z0 - 49.9, 1418.0)], [((z0 + 200.0, 1388.0), 5.5)], 12)
+    xa, xb = sorted((s * fx(1150.0), xo + s * 54.0))
+    _box(bm, xa, xb, z0 - 54.0, z0 - 50.0, yb - 30.0, yb + 30.0); _box(bm, xa, xb, z0 - 110.0, z0 - 54.1, yb - 30.0, yb - 26.0)
+    HPI._plate(bm, lambda t_, a, b: P.p(xo + s * (50.0 + t_), a, b), 0.0, 4.0, [(z0 - 49.9, yb - 30.0), (z0 + 240.0, yb - 30.0), (z0 + 240.0, yb + 30.0), (z0 - 49.9, yb + 30.0)], [((z0 + 200.0, yb), 5.5)], 12)
     cut = bmesh.new()
     for cx, cy in BAR:
         me_ = SD._cyl_bm(P.p(cx, z0 - 52.0, cy), Zf, 0.0055, 0.02, 16); _merge(cut, me_)
@@ -487,31 +579,12 @@ def build_fuel_tank(coll, M):
     _obj(coll, M, "fueltank_pipe_cover", "561-04-81322", bm, "black")
     for cx, cy in BAR:
         _mbolt(coll, M, "fueltank_pipe_cover", "01010-81020", "01643-31032", P.p(cx, z0 - 54.0, cy), Rr, 10.0, 20.0)
-    _mbolt(coll, M, "fueltank_pipe_cover", "01010-81020", "01643-31032", P.p(xo + s * 54.0, z0 + 200.0, 1388.0), N, 10.0, 20.0)
+    _mbolt(coll, M, "fueltank_pipe_cover", "01010-81020", "01643-31032", P.p(xo + s * 54.0, z0 + 200.0, yb), N, 10.0, 20.0)
     # ---- рис. 204: ложементы цапф, нижняя опора на кронштейне цилиндра подъёма
     HW._fig("D0100-016007")
-    _saddle(coll, M, T, 1, "561-04-81120", "561-04-81160", "01010-62090", 20.0, 2, "561-04-81230", "fueltank")
-    _saddle(coll, M, T, 0, "561-04-81131", "561-04-81160", "01010-62090", 20.0, 3, "561-04-81221", "fueltank", short_bolt="01010-82065",
-            notch=(160.0, 90.0))   # правый кронштейн опоры КПП frame_tx_bracket_rear: |X| 0,44…0,67, Y ≤ 0,229, Z ≤ 1,901 (21.12)
-    zh = HOIST_Z[1]                                                                   # передняя грань кронштейна цилиндра подъёма
-    xb_ = s * 925.0; yb_ = (my - 30.0, my + 30.0)
-    bm = bmesh.new(); HPI._plate(bm, lambda t_, a, b: P.p(a, zh + t_, b), 0.0, 10.0, sorted([(s * 995.0, my - 65.0), (s * 895.0, my - 65.0)]) + sorted([(s * 995.0, my + 65.0), (s * 895.0, my + 65.0)], reverse=True),
-                                 [((xb_, q), 9.6) for q in yb_], 16)
-    _obj(coll, M, "fueltank_lower_plate", "561-04-81251", bm, "black")
-    bm = bmesh.new()                                                                  # кронштейн 11: фланец к кронштейну цилиндра, плечо вдоль бака к площадке, ребро
-    HPI._plate(bm, lambda t_, a, b: P.p(a, zh + 10.0 + t_, b), 0.0, 16.0, sorted([(s * 995.0, my - 65.0), (s * 895.0, my - 65.0)]) + sorted([(s * 995.0, my + 65.0), (s * 895.0, my + 65.0)], reverse=True),
-               [((xb_, q), 9.6) for q in yb_], 16)
-    HPI._plate(bm, lambda t_, a, b: P.p(xi - s * (28.0 + t_), a, b), 0.0, 16.0, [(zh + 26.1, my - 50.0), (mz + 110.0, my - 50.0), (mz + 110.0, my + 50.0), (zh + 26.1, my + 50.0)],
-               [((mz + sa * 70.0, my + sb * 25.0), 8.6) for sa in (1, -1) for sb in (1, -1)], 16)
-    _obj(coll, M, "fueltank_lower_bracket", "561-04-81241", bm, "black")
-    for sa in (1, -1):
-        for sb in (1, -1):
-            _mbolt(coll, M, "fueltank_lower", "01010-61645", "01643-31645", P.p(xi - s * 44.0, mz + sa * 70.0, my + sb * 25.0), -N, 16.0, 45.0, 3.0)
-    for q in yb_:                                                                     # болты 15 сквозь подушки 12, фланец, плиту 13 в кронштейн цилиндра подъёма
-        b0 = P.p(xb_, zh + 26.0, q)
-        bm = bmesh.new(); HPI._ring(bm, b0, Zf, 9.3, 26.0, 0.1, 20.0, 2.0); _obj(coll, M, "fueltank_cushion", "287-01-18340", bm, "rubber", RHO_RB)
-        _mbolt(coll, M, "fueltank_lower_frame", "01011-81800", "01643-31845", b0 + Zf * 0.020, Zf, 18.0, 100.0, 3.0)
-        HOIST_HOLES.append((Vector((xb_ / 1000.0, q / 1000.0, zh / 1000.0)), Vector((0, 0, -1)), 0.0081, 0.040))
+    _mount(coll, M, "ff", "561-04-81120", "561-04-81160", "561-04-81221", "01010-62090", (20.0, 90.0, 60.0), "fueltank_f")
+    _mount(coll, M, "fr", "561-04-81131", "561-04-81160", "561-04-81230", "01010-62090", (20.0, 90.0, 60.0), "fueltank_r", "01010-82065")
+    _lower(coll, M, "f", T, "fueltank", "561-04-81241", "287-01-18340", "561-04-81251", "01010-61645", "01643-31645", 16.0, 45.0, 3.0, "01011-81800", "01643-31845", 100.0)
     # ---- лестница (рис. 678): дуга из трубы Ø34 на 4 лапах, две ступени
     HW._fig("M3310-003001A")
     xl = xo + s * 110.0; yl0, yl1 = y0 - 330.0, LY[1] + 200.0
@@ -538,146 +611,205 @@ def HPI_pipe(bm, pts, ro, ri, seg=16):
     HFP._pipe(bm, pts, ro, ri, seg)
 
 
-FU = dict(R=100.0, Ri=96.0, H=550.0, lug=(120.0, 400.0), lug_t=26.0, holes=(150.0, 260.0, 370.0), el=(42.0, 75.0, 30.0, 480.0),
-          head=[(-112.0, -112.0), (87.0, -112.0), (112.0, -87.0), (112.0, 57.0), (57.0, 112.0), (-112.0, 112.0)],
-          bolts=[(-95.0, 95.0), (85.0, -92.0)])
-# head — фланец корпуса и крышка 10 в плане (a — наружу от бака по X, b — вперёд): квадрат 224 × 224 со срезанными наружными
-# углами (передний 55 мм, задний 25 мм — у болта); bolts — 2 болта 11 по диагонали: передний внутренний и задний наружный углы (наложение на вид сверху стр. 220: головка
-# X 1,581…1,806 при оси X 1,694; болты (−96; +96) и (+86; −90) мм от оси, ±5).
-# Фильтр поз. 5 стр. 220 (561-60-80201): корпус Ø200 (вид спереди 97 пкс × 2,1), низ Z 1,20, верх пробки Z 1,80 (виды сбоку и спереди);
-# головки — вид сверху: X 1,585…1,83, Y −1,03…−0,81 / −0,79…−0,57; лапа на корпусе Z 1,32…1,60
-# (вид спереди); элемент 07063-51210 — длина 450, Ø150 (komatsu.com). Остальное — ОЦЕНКА по рис. 352.
+FU = dict(R=92.5, Ri=88.0, H=505.0, y0=1357.0, x=1480.0, z=(624.0, 863.0), hx=(84.0, 321.0), hz=(49.0,), el=(42.0, 75.0, 24.0, 474.0),
+          head=[(-103.0, -103.0), (80.0, -103.0), (103.0, -80.0), (103.0, 52.0), (52.0, 103.0), (-103.0, 103.0)],
+          bolts=[(-88.0, 88.0), (79.0, -86.0)])
+# Фильтр 561-60-80201 (рис. 352, стр. 220 при 1,96 мм/пкс): корпус Ø185, низ y 1,357, верх крышки 1,894, ось x 1,480; z 0,624 и 0,863 (лист 208: 0,622 / 0,860).
+# head — фланец корпуса и крышка 10 в плане (a — наружу по x, b — вперёд); hx, hz — 4 резьбы М12 в приливе: высоты от дна и полушаг по z (рис. 351: 98 × 218 мм).
+XPL, T_VP = 1370.0, 9.0                             # вертикальная плита полки: внутренняя грань |x| и толщина (вид спереди стр. 220: 1,369…1,376)
+YSH, T_SH = 1484.0, 9.0                             # верх полки (стр. 220 и рис. 351 — одно число)
+SHH = ((947.0, 641.0, 13.0), (1020.0, 552.0, 13.0), (1031.0, 595.0, 13.0), (953.0, 703.0, 13.0), (990.0, 675.0, 13.0), (1020.0, 790.0, 13.0), (1144.0, 698.0, 13.0))   # отверстия полки (|x|, z, r): рис. 351, ±10 мм
+BR3 = dict(x=(924.0, 1199.0), z=(525.0, 893.0), y=1700.0, t=9.0, h=140.0, bx=(974.0, 1159.0), by=(1577.0, 1671.0),
+           hv=((963.0, 872.0), (1149.0, 872.0), (1149.0, 631.0)), hx_=((1003.0, 567.0), (1189.0, 567.0), (1091.0, 655.0)))   # кронштейн 561-60-81141: консоль; hv — под клапан рулевого (рис. 360)
 
 
-def _filter_unit(coll, M, tag, c, cover_pn, case_pn, plate_x, s):
-    """Фильтр гидробака 561-60-80201 (рис. 352): корпус 4 с фланцем и лапой, сетчатый стакан 5, элемент 6, клапан 7, пружина 8,
+def _filter_unit(coll, M, tag, c, cover_pn, case_pn, plate_x, s, port=False):
+    """Фильтр гидробака 561-60-80201 (рис. 352): корпус 4 с фланцем и приливом под 4 болта, сетчатый стакан 5, элемент 6, клапан 7, пружина 8,
     кольцо 9, крышка 10 на 2 болтах 11 с шайбами 12, пробка 13. c — центр дна корпуса (Blender, м); ось вверх. Размеры — FU."""
     R, Ri, H = FU["R"], FU["Ri"], FU["H"]
     head = [(s * a, b) for a, b in FU["head"]]; head = head if s > 0 else head[::-1]
     bl = [(s * a, b) for a, b in FU["bolts"]]
     bm = bmesh.new()
-    HPI._rev(bm, c, Yu, [(Ri, 6.0), (Ri, H), (R, H), (R, 0.0), (30.0, 0.0), (30.0, -40.0), (24.0, -40.0), (24.0, 6.0)], 48, True)
+    HPI._rev(bm, c, Yu, [(Ri, 6.0), (Ri, H), (R, H), (R, 9.0), (R + 8.5, 9.0), (R + 8.5, 0.0), (30.0, 0.0), (30.0, -34.0), (24.0, -34.0), (24.0, 6.0)], 48, True)
     HPI._plate(bm, lambda t_, a, b: c + X * (a / 1000.0) + Zf * (b / 1000.0) + Yu * ((H + t_) / 1000.0), 0.0, 16.0, head, [((0.0, 0.0), Ri)] + [(q, 6.0) for q in bl], 48)
     cx = c.x * 1000.0; cz = -c.y * 1000.0; cy = c.z * 1000.0
-    xa, xb = sorted((plate_x, cx - s * (R - 2.0)))                                    # лапа к вертикальной плите полки бака, резьба M12 × 3
-    HPI._plate(bm, lambda t_, a, b: P.p(xa + t_, cz + a, cy + b), 0.0, xb - xa, [(-30.0, FU["lug"][0]), (30.0, FU["lug"][0]), (30.0, FU["lug"][1]), (-30.0, FU["lug"][1])],
-               [((0.0, q), 5.1) for q in FU["holes"]], 12)
+    xa, xb = sorted((plate_x, cx - s * (R - 14.0)))                                   # прилив к вертикальной плите полки бака, резьба M12 × 4
+    y0_, y1_ = FU["hx"][0] - 22.0, FU["hx"][1] + 22.0; hz = FU["hz"][0]; w = hz + 18.0
+    HPI._plate(bm, lambda t_, a, b: P.p(xa + t_, cz + a, cy + b), 0.0, xb - xa, [(-w, y0_), (w, y0_), (w, y1_), (-w, y1_)], [((sz * hz, q), 5.1) for q in FU["hx"] for sz in (-1, 1)], 12)
+    if port:                                                                          # прилив портов угольников 16 и 19 у головки (рис. 352: линии привязки идут вдоль x к голове переднего фильтра)
+        xa, xb = sorted((plate_x + s * 6.0, cx - s * (R - 14.0)))
+        HPI._plate(bm, lambda t_, a, b: P.p(xa + t_, cz + a, cy + b), 0.0, xb - xa, [(-w, y1_ + 12.0), (w, y1_ + 12.0), (w, y1_ + 92.0), (-w, y1_ + 92.0)], [((q, y1_ + 52.0), r) for q, r in ((-32.0, 6.0), (30.0, 8.0))], 16)
     _obj(coll, M, tag + "_case", case_pn, bm, "black")
-    bm = bmesh.new(); HPI._rev(bm, c, Yu, [(0, 18.0), (70.0, 18.0), (70.0, 28.0), (30.0, 28.0), (30.0, 150.0), (0, 150.0)], 32); _obj(coll, M, tag + "_strainer", "56B-60-17120", bm, "zinc")
+    bm = bmesh.new(); HPI._rev(bm, c, Yu, [(0, 12.0), (80.0, 12.0), (80.0, 18.0), (76.0, 18.0), (76.0, 15.0), (40.0, 15.0), (40.0, 150.0), (37.0, 150.0), (37.0, 15.1), (0, 15.1)], 32); _obj(coll, M, tag + "_strainer", "56B-60-17120", bm, "zinc")
     e0, e1_, ea, eb = FU["el"]
     bm = bmesh.new(); HPI._rev(bm, c, Yu, [(e0, ea), (e1_, ea), (e1_, eb), (e0, eb)], 40, True); _obj(coll, M, tag + "_element", "07063-51210", bm, "bronze", 900.0)
-    bm = bmesh.new(); HPI._rev(bm, c, Yu, [(0, eb + 1.0), (e1_ - 2.0, eb + 1.0), (e1_ - 2.0, eb + 12.0), (20.0, eb + 12.0), (20.0, eb + 30.0), (0, eb + 30.0)], 40); _obj(coll, M, tag + "_valve", "07069-15560", bm, "zinc")
-    bm = bmesh.new(); HPI._helix(bm, c + Yu * ((eb + 12.1) / 1000.0), Yu, 0.050, 0.003, (H + 15.9 - eb - 12.1) / 1000.0, 3.5); _obj(coll, M, tag + "_spring", "07069-34080", bm, "steel")   # от тарелки клапана до крышки
+    bm = bmesh.new(); HPI._rev(bm, c, Yu, [(0, eb + 1.0), (e1_ + 4.0, eb + 1.0), (e1_ + 4.0, eb + 5.0), (22.0, eb + 5.0), (22.0, eb + 22.0), (0, eb + 22.0)], 40); HPI._rev(bm, c, Yu, [(0, eb - 60.0), (9.0, eb - 60.0), (9.0, eb + 0.9), (0, eb + 0.9)], 16); _obj(coll, M, tag + "_valve", "07069-15560", bm, "zinc")
+    bm = bmesh.new(); HPI._helix(bm, c + Yu * ((eb + 5.1) / 1000.0), Yu, 0.062, 0.0025, (H + 15.9 - eb - 5.1) / 1000.0, 4.5); _obj(coll, M, tag + "_spring", "07069-34080", bm, "steel")   # от тарелки клапана до крышки
     ct = c + Yu * ((H + 16.0) / 1000.0)
-    bm = bmesh.new(); HPI._plate(bm, lambda t_, a, b: ct + X * (a / 1000.0) + Zf * (b / 1000.0) + Yu * (t_ / 1000.0), 0.0, 14.0,
-                                 head, [((0.0, 0.0), 4.4)] + [(q, 7.6) for q in bl], 16)
+    bm = bmesh.new(); HPI._plate(bm, lambda t_, a, b: ct + X * (a / 1000.0) + Zf * (b / 1000.0) + Yu * (t_ / 1000.0), 0.0, 14.0, head, [((0.0, 0.0), 4.4)] + [(q, 7.6) for q in bl], 16)
     _groove(bm, ct, Yu, Ri + 1.0, Ri + 4.2, -1.0, 2.9)
     _obj(coll, M, tag + "_cover", cover_pn, bm, "black")
     _oring(coll, M, tag + "_oring", "07000-F5190", ct + Yu * 0.00145, Yu, Ri + 2.6, 1.4)
     for qa, qb in bl:
         _mbolt(coll, M, tag + "_cover", "01010-81440", "01643-31445", ct + X * (qa / 1000.0) + Zf * (qb / 1000.0) + Yu * 0.014, Yu, 14.0, 40.0, 3.0)
     bm = bmesh.new(); HPI._rev(bm, ct, Yu, [(0, 2.0), (4.3, 2.0), (4.3, 14.1), (9.0, 14.1), (9.0, 22.0), (0, 22.0)], 6); _obj(coll, M, tag + "_plug", "07042-80108", bm, "zinc")
-    for q in FU["holes"]:                                                             # болты 14 с шайбами 15 через вертикальную плиту в лапу корпуса
-        _mbolt(coll, M, tag + "_mount", "01010-81235", "01643-31232", P.p(plate_x - s * 12.0, cz, cy + q), -X * s, 12.0, 35.0, 2.5)
+    for q in FU["hx"]:                                                                # 4 болта 14 с шайбами 15 сквозь вертикальную плиту в прилив корпуса
+        for sz in (-1, 1):
+            _mbolt(coll, M, tag + "_mount", "01010-81235", "01643-31232", P.p(s * XPL, cz + sz * hz, cy + q), -X * s, 12.0, 35.0, 2.5)
+
+
+def _sfr(T):
+    """Скос гидробака: середина, нормаль наружу n, касательная e (наружу-вниз) — в осях сцены."""
+    s = T["s"]; L = math.hypot(*CH)
+    c = P.p(s * (T["x1"] - CH[0] / 2), 0.0, T["y1"] - CH[1] / 2); n = Vector((s * CH[1] / L, 0.0, CH[0] / L)); e = Vector((s * CH[0] / L, 0.0, -CH[1] / L)); return c, n, e
+
+
+# корпус фильтра поз. 1 на скосе [П15]: ось — нормаль скоса; t вдоль оси от плоскости скоса, мм
+RF = dict(z=33.0, s0=2.0, R=93.5, Ri=88.0, top=134.0, bot=-370.0, fl=(105.0, 111.0), ch=(100.0, 186.0, 92.0, 108.0), pipe=(79.0, -38.0, 35.0, 31.5, 275.0))
+
+
+def _return_housing(bm, T):
+    """Корпус фильтра рулевого и подъёма (стр. 220, A-A; рис. 351): труба Ø187 сквозь скос, фланец под крышку 6, приставная камера впереди с патрубком Ø70, донышко с выходом."""
+    c, n, e = _sfr(T); O = c + Zf * (RF["z"] / 1000.0) + e * (RF["s0"] / 1000.0); R, Ri, tp, bt = RF["R"], RF["Ri"], RF["top"], RF["bot"]
+    ca, cb_, cs, ct = RF["ch"]; ph, ps, pr, pi_, pz = RF["pipe"]; fz_, fs = RF["fl"]
+    # местные оси: a — вперёд (z машины), b — вниз по скосу, t — по нормали
+    E = np.array([list(Zf), list(e), list(n)]).T
+
+    def fn(Q):
+        a, b, t = Q.T
+        f = SD.cyl(Q, (0, 0, 0), 2, R, bt - 6.0, tp, 1.0)
+        f = np.minimum(f, SD.cyl(Q, (0, 0, 0), 2, 98.0, bt - 6.0, bt, 1.0))                                                       # донышко (на A-A чуть шире трубы)
+        g = SD.box(Q, (0, 0, tp - 8.0), (fz_, fs, 8.0), 2.0); g = np.maximum(g, (a * 0.72 - b * 0.69) - 118.0); g = np.maximum(g, (-a * 0.72 + b * 0.69) - 118.0); f = SD.smin(f, g, 4.0)   # фланец: два срезанных угла
+        k = SD.box(Q, ((ca + cb_) / 2 - 30.0, 0, ct / 2 - 6.0), ((cb_ - ca) / 2 + 30.0, cs, ct / 2 + 6.0), 24.0); f = SD.smin(f, k, 7.0)    # камера со скруглёнными углами
+        f = SD.smin(f, SD.cyl(Q, (0, ps, ph), 0, pr, cb_ - 20.0, pz, 0.8), 6.0)
+        v = SD.cyl(Q, (0, 0, 0), 2, Ri, bt, tp + 9.0)
+        v = np.minimum(v, SD.box(Q, ((ca + cb_) / 2 - 33.0, 0, ct / 2 - 6.0), ((cb_ - ca) / 2 + 28.0, cs - 5.0, ct / 2 + 1.0), 20.0))
+        v = np.minimum(v, SD.cyl(Q, (0, ps, ph), 0, pi_, cb_ - 30.0, pz + 9.0))
+        v = np.minimum(v, SD.cyl(Q, (0, 0, 0), 2, 34.0, bt - 20.0, bt + 1.0))
+        f = np.maximum(f, -v)
+        r = np.hypot(a, b); f = np.maximum(f, -np.maximum(np.abs(r - 92.2) - 1.9, tp - 2.7 - t))                                    # канавка кольца 7
+        for (qa, qb) in RFB:
+            f = np.maximum(f, -SD.cyl(Q, (qa, qb, 0), 2, 6.0, tp - 34.0, tp + 9.0))
+        return f
+    g = SD.Grid(O, E, (-0.1090371, -0.1150371, -0.3780371), (0.2780371, 0.1150371, 0.1370371), 0.0025)
+    _merge(bm, g.mesh_fn(lambda Q: fn(Q * 1000.0) / 1000.0))
+    return O, n, e
+
+
+RFB = ((-86.0, -92.0), (86.0, 92.0))                # 2 болта 8 крышки 6 по диагонали (вид сбоку стр. 220: z −0,05 и 0,12)
 
 
 def build_hyd_tank(coll, M):
-    """Гидробак по рис. 351 (бак, фильтр-сетка под шестигранной крышкой, сапун, указатель, донная крышка с подогревателями, сливной
-    клапан), 352 (заливной фильтр, кронштейны, два фильтра 561-60-80201 с внутренними деталями, угольники), 376 (крышка заливной
-    горловины), 379 (крепление). Вид рисунков — спереди-снаружи: левая грань рисунка — передняя стенка бака, правая — наружная."""
+    """Гидробак по рис. 351 (бак, фильтр поз. 1 мануала, сапун, указатель, донная крышка с подогревателями, сливной клапан), 352 (сетка горловины,
+    кронштейны 561-60-81130 / 81141, два фильтра 561-60-80201, угольники), 376 (крышка горловины), 379 (крепление). Вид рисунков — спереди-снаружи."""
+    import hd785_turbo_oil as HTO
     T = HT; s = T["s"]; xo = s * T["x1"]; xi = s * T["x0"]; N = X * s; Fr = Zf
-    z0, z1, y0, y1 = T["z0"], T["z1"], T["y0"], T["y1"]; zm = (z0 + z1) / 2
-    # Места — по стр. 220 (docs/measure/hydtank_audit_p220.md, «Места деталей бака»), z = −Y машины, мм.
-    ch = (230.0, 255.0)                                                               # скос верхней наружной кромки: разрез A-A 229 × 256 (300 dpi, 2,1 мм/пкс)
-    cq = (s * 1190.0, 390.0)                                                          # крышка с сапуном поз. 6: вид сверху X 1,19, Y −0,39
-    n = (N * ch[1] + Yu * ch[0]).normalized(); e1 = n.cross(Zf).normalized()
-    cs = P.p(s * (T["x1"] - ch[0] / 2), 0.0, y1 - ch[1] / 2)                          # фильтр поз. 1 на скосе: разрез A-A по Y 0 идёт через его ось
-    cr_ = cs + Zf * 0.260                                                             # патрубок у крышки фильтра: вид сбоку Y −0,30…−0,22
-    cb = (s * 1360.0, 315.0); gy = y0 + 460.0                                         # донная крышка: вид сбоку Y −0,43…−0,20; щуп поз. 3: Z 1,43
-    Lc = math.hypot(*ch); fb = P.p(s * (T["x1"] - 60.0 * ch[0] / Lc), 450.0, y1 - ch[1] + 60.0 * ch[1] / Lc); NK = 80.0   # горловина поз. 2 на скосе в 60 мм от нижнего края: Y −0,45; патрубок 80 — ОЦЕНКА
-    dzv, dyv = 50.0, y0 + 45.0                                                        # сливной клапан поз. 4 (деталь C рис. 351): Y −0,05
-    PB = [(s * bx, bz) for bx in (1070.0, 1360.0) for bz in (-50.0, 250.0)]           # 4 бобышки кронштейна 561-60-81130: вид сверху X 1,07 / 1,36, Y +0,05 / −0,25
-    EL = ((s * 1380.0, 1870.0, 6.0, "02783-10210", "07002-61423", "02896-61008", 18.0), (s * 1400.0, 1690.0, 8.0, "02783-10315", "07002-62034", "02896-61009", 24.0))   # круглые бобышки рис. 351
-    ysh = y0 + 430.0; xpl = s * 1558.0                                                # полка: вид спереди стр. 220 Z 1,37 (рис. 351: 1,39); вертикальная плита
-    FZ = (z1 + 138.0, z1 + 390.0); fxc = xpl + s * (12.0 + FU["lug_t"] + FU["R"] - 2.0)   # оси фильтров: Y −0,668 / −0,92 (наложение на вид сверху)
-    ZB3 = (720.0, 1010.0, 750.0)                                                      # кронштейн 561-60-81141 с клапаном рулевого — на месте 19.12 (клапан в сцене)
-    mz, my = z0 + 200.0, y0 + 100.0                                                   # площадка нижней опоры на внутренней стенке
-    H = [(P.p(cq[0], cq[1], y1), Yu, 55.0, 30.0), (P.p(cb[0], cb[1], y0), Yu, 55.0, 30.0), (cs, n, 70.0, 40.0), (cr_, n, 34.0, 40.0),
-         (P.p(xo, zm + 10.0, gy), X, 24.5, 30.0), (fb, n, 28.3, 30.0), (P.p(xo, dzv, dyv), X, 8.0, 30.0)]
-    for cc, yy in ((cq, y1), (cb, y0)):
-        H += [(P.p(cc[0] + 78.0 * math.cos(math.radians(60 * i + 30)), cc[1] + 78.0 * math.sin(math.radians(60 * i + 30)), yy), Yu, 5.1, 30.0) for i in range(6)]
-    H += [(cs + Zf * (sg * 0.088), n, 6.0, 40.0) for sg in (1, -1)]
+    z0, z1, y0, y1 = T["z0"], T["z1"], T["y0"], T["y1"]
+    cq = (s * 1018.0, 382.0)                                                          # крышка 16 с сапуном: рис. 351 (1,021; 0,390), стр. 220 (1,015; 0,374)
+    c_, n, e1 = _sfr(T)
+    cb = (s * 1412.0, 368.0)                                                          # донная крышка 22: рис. 351 (1,4145; 0,371)
+    fb = P.p(s * (T["x1"] - 0.112 * CH[0]), 420.0, y1 - CH[1] * (1 - 0.112)); NK = 81.0    # горловина на скосе: рис. 351 и вид сбоку, z 0,420
+    gz, gy = 198.0, 1536.0                                                            # указатель 20: рис. 351 (0,190; 1,530), лист 208 (0,205; 1,5425)
+    dzv, dyv = 162.0, 1160.0                                                          # сливной клапан (деталь C): рис. 351
+    PB = [(s * bx, bz) for bx in (911.0, 1183.0) for bz in (-36.0, 233.0)]            # 4 бобышки кронштейна 81130: рис. 351 и лист 208
+    O1 = c_ + Zf * (RF["z"] / 1000.0) + e1 * (RF["s0"] / 1000.0)
+    H = [(P.p(cq[0], cq[1], y1), Yu, 66.0, 30.0), (P.p(cb[0], cb[1], y0), Yu, 55.0, 30.0), (O1, n, RF["R"] - 0.6, 60.0),
+         (P.p(xo, gz, gy), X, 24.5, 30.0), (fb, n, 28.3, 40.0), (P.p(xo, dzv, dyv), X, 8.0, 30.0)]
+    B4 = [(78.0 * math.cos(math.radians(90 * i)), 78.0 * math.sin(math.radians(90 * i))) for i in range(4)]    # крышка 16: болты по осям (рис. 351)
+    B4b = [(80.0 * math.cos(math.radians(90 * i + 45)), 80.0 * math.sin(math.radians(90 * i + 45))) for i in range(4)]   # донная: по диагоналям
+    H += [(P.p(cb[0] + a, cb[1] + b, y0), Yu, 5.1, 30.0) for a, b in B4b]
     H += [(P.p(bx, bz, y1), Yu, 5.1, 30.0) for bx, bz in PB]
     H += [(P.p(xo, dzv + q, dyv), X, 4.25, 30.0) for q in (-32.0, 32.0)]
-    H += [(P.p(ex, z1, ey), Zf, bo, 30.0) for ex, ey, bo, *_ in EL]
+    RB = ((1240.0, 1973.0), (1262.0, 1789.0), (897.0, 1532.0))                        # 3 круглые резьбовые бобышки передней стенки (рис. 351)
 
     def extra(bm):
         R = HPI._ring
-        R(bm, cr_, n, 34.0, 40.0, -0.3, 80.0, 1.0)                                    # патрубок на скошенной грани
-        R(bm, fb, n, 28.3, 40.0, -0.3, NK, 1.0)                                       # горловина заливная на скосе
+        HPI._rev(bm, P.p(cq[0], cq[1], y1), Yu, [(66.0, -0.3), (98.0, -0.3), (98.0, 46.0), (96.0, 48.0), (72.6, 48.0), (72.6, 45.2), (69.0, 45.2), (69.0, 48.0), (66.0, 48.0)], 48, True)   # кольцо под крышку 16 с канавкой
+        for a, b in B4:
+            SD.bool_bm(bm, SD._cyl_bm(P.p(cq[0] + a * 1.077, cq[1] + b * 1.077, y1 + 38.0), Yu, 0.0051, 0.030, 16))
+        R(bm, fb, n, 28.3, 36.0, -0.3, NK, 1.0)                                       # горловина
         for bx, bz in PB:
             R(bm, P.p(bx, bz, y1), Yu, 5.1, 12.0, -0.3, 23.0, 1.0)
-        for ex, ey, bo, *_ in EL:
-            R(bm, P.p(ex, z1, ey), Fr, bo, bo + 12.0, -0.3, 25.0, 1.0)
-        xa, xb = sorted((xi + s * 10.0, xpl))                                         # полка 12 мм с окнами под трубы и резьбой M12 × 2
-        HPI._plate(bm, lambda t_, a, b: P.p(a, b, ysh + t_), 0.0, 12.0, [(xa, z1 - 0.3), (xb, z1 - 0.3), (xb, 860.0), (xa, 860.0)],   # передний край — как 19.12: болты клапана рулевого под кронштейном 3 — за ним
-                   [((s * 1100.0, 560.0), 22.0), ((s * 1220.0, 650.0), 22.0), ((s * 1080.0, ZB3[2]), 5.1), ((s * 1250.0, ZB3[2]), 5.1)], 20)
-        xa, xb = sorted((xpl, xpl + s * 12.0))                                        # вертикальная плита Z 1,15…1,62 (рис. 351, лапы фильтров Z 1,32…1,60)
-        cy = 1200.0
-        HPI._plate(bm, lambda t_, a, b: P.p(xa + t_, a, b), 0.0, 12.0, [(z1 - 0.3, 1150.0), (z1 + 440.0, 1150.0), (z1 + 440.0, 1620.0), (z1 - 0.3, 1620.0)],
-                   [((fz_, cy + q), 6.6) for fz_ in FZ for q in FU["holes"]] + [((z1 + 270.0, 1270.0), 22.0)], 16)
-        for bx, by in ((s * 1110.0, 1510.0), (s * 1300.0, 1520.0)):                   # 2 планки под клипсы на передней стенке (рис. 351: X 1,11 / 1,30, Z 1,51)
-            HPI._plate(bm, lambda t_, a, b, bx=bx, by=by: P.p(bx + a, z1 + t_, by + b), -0.3, 20.0, [(-15.0, -70.0), (15.0, -70.0), (15.0, 70.0), (-15.0, 70.0)], [((0.0, q), 4.25) for q in (-45.0, 45.0)], 12)
-        for bx, by in ((s * 1305.0, 1820.0), (s * 1437.0, 1827.0)):                   # 2 бобышки с двумя отверстиями M10 у верха передней стенки (рис. 351) — размер ОЦЕНКА
-            HPI._plate(bm, lambda t_, a, b, bx=bx, by=by: P.p(bx + a, z1 + t_, by + b), -0.3, 25.0, [(-30.0, -14.0), (30.0, -14.0), (30.0, 14.0), (-30.0, 14.0)], [((q, 0.0), 4.25) for q in (-16.0, 16.0)], 12)
-        HPI._plate(bm, lambda t_, a, b: P.p(xi - s * t_, mz + a, my + b), -0.3, 34.0, [(-110.0, -50.0), (110.0, -50.0), (110.0, 50.0), (-110.0, 50.0)],
-                   [((sa * 70.0, sb * 25.0), 9.1) for sa in (1, -1) for sb in (1, -1)], 16)   # площадка нижней опоры, резьба M20 × 4
+        for ex, ey in RB:
+            R(bm, P.p(s * ex, z1, ey), Fr, 5.1, 12.0, -0.3, 22.0, 1.0)
+        for bx in BR3["bx"]:                                                          # 2 планки под кронштейн 561-60-81141, по 2 резьбы М12
+            HPI._plate(bm, lambda t_, a, b, bx=bx: P.p(s * bx + a, z1 + t_, b), -0.3, 20.0, [(-16.0, 1560.0), (16.0, 1560.0), (16.0, 1688.0), (-16.0, 1688.0)], [((0.0, q), 5.1) for q in BR3["by"]], 12)
+        for bx, by in ((1170.0, 1921.0), (1298.0, 1925.0)):                           # 2 колодки с двумя резьбами М10 на передней стенке
+            HPI._plate(bm, lambda t_, a, b, bx=bx, by=by: P.p(s * bx + a, z1 + t_, by + b), -0.3, 25.0, [(-36.0, -15.0), (36.0, -15.0), (36.0, 15.0), (-36.0, 15.0)], [((q, 0.0), 4.25) for q in (-17.0, 17.0)], 12)
+        HPI._plate(bm, lambda t_, a, b: P.p(s * 1173.0 + a, 485.0 + b, y1 + t_), -0.3, 24.0, [(-36.0, -15.0), (36.0, -15.0), (36.0, 15.0), (-36.0, 15.0)], [((q, 0.0), 4.25) for q in (-17.0, 17.0)], 12)   # колодка на крыше у переднего ребра
+        # полка (рис. 351): лист 9 мм, внутренняя кромка сходит к баку, отверстия под рукава и болты блока 365
+        sh = [(s * 878.0, z1 - 0.3), (s * 880.0, 548.0), (s * 912.0, 585.0), (s * 953.0, 812.0), (s * 961.0, 822.0), (s * XPL, 822.0), (s * XPL, z1 - 0.3)]
+        HPI._plate(bm, lambda t_, a, b: P.p(a, b, YSH - T_SH + t_), 0.0, T_SH, sh if s > 0 else sh[::-1], [((s * x_, z_), r_) for x_, z_, r_ in SHH], 20)
+        HPI._plate(bm, lambda t_, a, b: P.p(a, 800.0 + t_, YSH - T_SH - 0.1 + b), 0.0, 9.0, sorted([(s * 985.0, -30.0), (s * XPL, -30.0)]) + sorted([(s * 985.0, 0.0), (s * XPL, 0.0)], reverse=True), [], 8)   # отбортовка переднего края
+        for x_, z_ in ((936.0, 602.0), (942.0, 770.0), (975.0, 806.0), (1128.0, 806.0)):          # 4 колодки клипс на полке
+            _box(bm, s * x_ - 12.0, s * x_ + 12.0, z_ - 12.0, z_ + 12.0, YSH - 0.1, YSH + 22.0)
+        xa, xb = sorted((s * XPL, s * (XPL + T_VP)))                                   # вертикальная плита под фильтры: 8 болтов, окно Ø50, задний низ — косынкой к баку
+        pr = [(z1 - 0.3, 1384.0), (z1 + 18.0, 1396.0), (z1 + 36.0, 1428.0), (z1 + 62.0, 1436.0), (930.0, 1436.0), (944.0, 1450.0), (944.0, 1691.0), (930.0, 1705.0), (z1 - 0.3, 1705.0)]
+        HPI._plate(bm, lambda t_, a, b: P.p(xa + t_, a, b), 0.0, xb - xa, pr, [((zf_ + sz * FU["hz"][0], FU["y0"] + q), 6.6) for zf_ in FU["z"] for q in FU["hx"] for sz in (-1, 1)] + [((760.0, 1649.0), 25.0)], 20)
+        _channel(bm, T, LOW["h"], 174.0, 458.0, 141.0)                                # швеллер нижней опоры (стр. 220, штриховой контур)
+        _return_housing(bm, T)
 
-    # рымы по рис. 351: передний внутренний и задний наружный углы крыши, плоскость — вдоль борта; задний — вне кронштейна 81130
-    eyes = [(1050.0, z1 - 50.0, True), (1430.0, z0 + 90.0, True)]
-    # перегородки (ОЦЕНКА; разрез A-A показывает перегородку с окнами за плоскостью Y 0): вне накладки порта всасывания (Y −0,245…−0,065),
-    # подогревателей (Y −0,33…−0,30) и фильтра поз. 1 (задняя — ниже его конца, Z ≤ 1,47)
-    baffles = [(-60.0, 1470.0, [(1200.0, 1240.0, 90.0), (1500.0, 1240.0, 90.0)]),
-               (280.0, y1 - T["t"] - 60.0 - ch[1], [(1350.0, 1200.0, 90.0), (1350.0, y1 - T["t"] - 60.0 - ch[1] - 150.0, 90.0)])]
-    _tank_common(coll, M, T, "hydtank", "561-84-8A561", "H0100-011001B", chamfer=ch, holes=H, extra=extra, disc=(70.0, 100.0), eyes=eyes, baffles=baffles)
-    # ---- рис. 351: крышка 16 с сапуном 13–15, кольцо 17, 6 болтов 18 с шайбами 19
-    bm = bmesh.new(); HPI._plate(bm, lambda t_, a, b: P.p(cq[0] + a, cq[1] + b, y1 + t_), 0.0, 12.0,
-                                 [(95.0 * math.cos(2 * math.pi * i / 48), 95.0 * math.sin(2 * math.pi * i / 48)) for i in range(48)],
-                                 [((0.0, 0.0), 14.0)] + [((78.0 * math.cos(math.radians(60 * i + 30)), 78.0 * math.sin(math.radians(60 * i + 30))), 6.6) for i in range(6)], 16)
-    c0 = P.p(cq[0], cq[1], y1)
-    _groove(bm, c0, Yu, 64.4, 67.6, -1.0, 2.9)
+    eyes = [(870.0, 455.0, True), (1243.0, z0 + 14.0, False)]                          # рис. 351: передний внутренний — вдоль борта, задний у скоса — поперёк
+    _tank_common(coll, M, T, "hydtank", "561-84-8A561", "H0100-011001B", chamfer=CH, holes=H, extra=extra, disc=(88.0, 88.0), eyes=eyes, baffles=[])
+    # ---- внутреннее устройство бака (стр. 220, A-A): крестовая перегородка с раскосами, сливная труба фильтра с рассеивателем — части сварного бака
+    bm = bmesh.new(); za, zb = z0 + 130.0, z1 - 70.0; xv, yh = 1185.0, 1555.0; t = T["t"]
+    HPI._plate(bm, lambda t_, a, b: P.p(s * xv + t_, a, b), -3.0, 3.0, [(za, 1222.0), (zb, 1222.0), (zb, yh - 3.1), (za, yh - 3.1)], [(((za + zb) / 2 + q, 1390.0), 55.0) for q in (-90.0, 90.0)], 24)
+    HPI._plate(bm, lambda t_, a, b: P.p(a, b, yh + t_), -3.0, 3.0, sorted([(s * 1005.0, za), (s * 1393.0, za)]) + sorted([(s * 1005.0, zb), (s * 1393.0, zb)], reverse=True), [((s * 1290.0, (za + zb) / 2), 55.0)], 24)
+    HPI._plate(bm, lambda t_, a, b: P.p(s * xv + t_, a, b), -3.0, 3.0, [(za + 150.0, yh + 3.1), (zb, yh + 3.1), (zb, 1890.0), (za + 150.0, 1890.0)], [(((za + 150.0 + zb) / 2, 1720.0), 45.0)], 24)
+    for c0, ax in (((xv, 1222.0), (0, -1)), ((xv, 1890.0), (0, 1)), ((1005.0, yh), (-1, 0)), ((1393.0, yh), (1, 0))):    # раскосы-вилки на стенки
+        L_ = (c0[1] - y0 - t) if ax[1] < 0 else (y1 - t - c0[1]) if ax[1] > 0 else (c0[0] - T["x0"] - t) if ax[0] < 0 else (T["x1"] - t - c0[0])
+        z_a = za + 150.0 if ax[1] > 0 else za
+        for sg in (-1, 1):
+            a0 = np.array(c0, float); d_ = np.array(ax, float); p_ = np.array([-d_[1], d_[0]]) * sg; a1 = a0 + (d_ + p_) * L_; w = (d_ - p_) / math.sqrt(2) * 3.0
+            q = [a0 - w, a1 - w - d_ * 0.2, a1 + w - d_ * 4.4, a0 + w]
+            sub = bmesh.new(); _profile_z(sub, [(s * u, v) for u, v in q], z_a, zb); _merge(bm, sub)
+    _obj(coll, M, "hydtank_baffle", "(перегородка, в сборе 561-84-8A561)", bm, "steel")["sub"] = 1
+    b0 = O1 + n * ((RF["bot"] - 6.0) / 1000.0); xd = 952.0; L1 = (abs(b0.x) * 1000.0 - xd) / (1000.0 * abs(n.x)); k = b0 - n * L1
+    path = HTO._round([b0 + n * 0.002, k, P.p(s * xd, RF["z"], 1240.0)], 0.12, 14)
+    bm = bmesh.new(); HPI_pipe(bm, path, 0.037, 0.034, 28); _obj(coll, M, "hydtank_return_pipe", "(труба слива, в сборе 561-84-8A561)", bm, "steel")["sub"] = 1
+
+    def dif(Q):                                                                       # рассеиватель: стакан Ø82 с отверстиями Ø8,4, 20 в ряду, 7 рядов
+        x_, z_, y_ = Q.T; r = np.hypot(x_ - xd, z_ - RF["z"]); f = np.minimum(np.maximum(np.maximum(r - 41.0, 38.0 - r), np.abs(y_ - 1195.0) - 48.0), SD.cyl(Q, (xd, RF["z"], 0), 2, 41.0, 1145.0, 1149.0))
+        u = ((np.arctan2(z_ - RF["z"], x_ - xd) / (2 * math.pi) * 20 + 0.5) % 1.0 - 0.5) * 12.9; v = ((y_ - 1161.0) / 12.0 + 0.5) % 1.0 * 12.0 - 6.0
+        return np.maximum(f, 4.2 - np.where((r > 30) & (y_ > 1155) & (y_ < 1239), np.hypot(u, v), 99.0))
+    _sdf(coll, M, "hydtank_diffuser", "(рассеиватель, в сборе 561-84-8A561)", dif, (xd - 43, RF["z"] - 43, 1143), (xd + 43, RF["z"] + 43, 1245), s, 1.5, "zinc")["sub"] = 1
+    # ---- рис. 351: крышка 16 с сапуном 13–15, кольцо 17, 4 болта 18 с шайбами 19
+    c0 = P.p(cq[0], cq[1], y1 + 48.0)
+    bm = bmesh.new(); HPI._plate(bm, lambda t_, a, b: P.p(cq[0] + a, cq[1] + b, y1 + 48.0 + t_), 0.0, 10.0, [(98.0 * math.cos(2 * math.pi * i / 48), 98.0 * math.sin(2 * math.pi * i / 48)) for i in range(48)],
+                                 [((0.0, 0.0), 14.0)] + [((a * 1.077, b * 1.077), 6.6) for a, b in B4], 16)
     _obj(coll, M, "hydtank_cover_top", "569-60-81131", bm, "black")
-    _oring(coll, M, "hydtank_oring", "07000-B2140", c0 + Yu * 0.00145, Yu, 66.0, 1.4)
-    bm = bmesh.new(); HPI._rev(bm, c0, Yu, [(0, -20.0), (13.5, -20.0), (13.5, 12.1), (22.0, 12.1), (22.0, 24.0), (16.0, 26.0), (16.0, 40.0), (0, 40.0)], 6)
+    _oring(coll, M, "hydtank_oring", "07000-B2140", c0 - Yu * 0.0014, Yu, 70.8, 1.4)
+    c1 = c0 + Yu * 0.010
+    bm = bmesh.new(); HPI._rev(bm, c1, Yu, [(0, -30.0), (13.5, -30.0), (13.5, 0.1), (22.0, 0.1), (22.0, 12.0), (15.0, 14.0), (15.0, 26.0), (8.0, 28.0), (8.0, 62.0), (0, 62.0)], 24)
     _obj(coll, M, "hydtank_breather", "566-60-15362", bm, "zinc")
-    bm = bmesh.new(); HPI._ring(bm, c0, Yu, 16.5, 30.0, 27.0, 52.0, 1.0); _obj(coll, M, "hydtank_breather_element", "421-60-35170", bm, "bronze")
-    bm = bmesh.new(); HPI._rev(bm, c0, Yu, [(0, 58.0), (31.0, 58.0), (31.0, 26.5), (36.0, 26.5), (36.0, 58.0), (30.0, 64.0), (0, 64.0)], 32)
-    _obj(coll, M, "hydtank_breather_cover", "421-60-35180", bm, "black")
-    for i in range(6):
-        _mbolt(coll, M, "hydtank_cover", "01010-81230", "01643-31232", P.p(cq[0] + 78.0 * math.cos(math.radians(60 * i + 30)), cq[1] + 78.0 * math.sin(math.radians(60 * i + 30)), y1 + 12.0), Yu, 12.0, 30.0, 2.5)
-    # ---- фильтр-сетка 2 с элементом 3, клапан 4, пружина 5, крышка 6, кольцо 7, болты 8; на крышке (деталь A) пробка 12, штуцер прокачки 11, колпачок 10
-    bm = bmesh.new(); HPI._plate(bm, lambda t_, a, b: cs + n * (t_ / 1000.0) + Zf * (a / 1000.0) + e1 * (b / 1000.0), 0.0, 14.0,
-                                 [(105.0 * math.cos(math.radians(60 * i)), 105.0 * math.sin(math.radians(60 * i))) for i in range(6)], [((sg * 88.0, 0.0), 7.6) for sg in (1, -1)], 16)
-    _groove(bm, cs, n, 74.4, 77.6, -1.0, 2.9)
+    bm = bmesh.new(); HPI._ring(bm, c1, Yu, 15.6, 30.0, 14.5, 40.0, 1.0); _obj(coll, M, "hydtank_breather_element", "421-60-35170", bm, "bronze")
+    bm = bmesh.new(); HPI._rev(bm, c1, Yu, [(8.2, 58.0), (8.2, 54.0), (31.5, 54.0), (31.5, 15.0), (34.5, 15.0), (34.5, 54.0), (30.0, 58.0)], 32, True); _obj(coll, M, "hydtank_breather_cover", "421-60-35180", bm, "black")
+    bm = bmesh.new(); HPI._rev(bm, c1, Yu, [(8.05, 58.1), (13.5, 58.1), (13.5, 70.0), (0, 72.0), (0, 62.1), (8.05, 62.1)], 6); _obj(coll, M, "hydtank_breather_nut", "(гайка сапуна, в сборе 566-60-15362)", bm, "zinc")["sub"] = 1
+    for a, b in B4:
+        _mbolt(coll, M, "hydtank_cover", "01010-81230", "01643-31232", P.p(cq[0] + a * 1.077, cq[1] + b * 1.077, y1 + 58.0), Yu, 12.0, 30.0, 2.5)
+    # ---- фильтр поз. 1 мануала: стакан 2, элемент 3, клапан 4, пружина 5, крышка 6 с кольцом-ручкой, кольцо 7, 2 болта 8; деталь A: пробка 12, штуцер прокачки 11, колпачок 10
+    cs = O1 + n * (RF["top"] / 1000.0); fzz, fs = RF["fl"]
+    co = [(-fzz, -fs), (fzz - 52.0, -fs), (fzz, -fs + 54.0), (fzz, fs), (-fzz + 52.0, fs), (-fzz, fs - 54.0)]
+    bm = bmesh.new(); HPI._plate(bm, lambda t_, a, b: cs + n * (t_ / 1000.0) + Zf * (a / 1000.0) + e1 * (b / 1000.0), 0.0, 14.0, co, [((q[0], q[1]), 7.6) for q in RFB] + [((0.0, 0.0), 6.0)], 16)
+    HPI._rev(bm, cs, n, [(26.0, 14.0), (32.0, 14.0), (32.0, 34.0), (26.0, 34.0)], 32, True)                                          # защитное кольцо вокруг штуцера прокачки
     _obj(coll, M, "hydtank_strainer_cover", "561-60-81150", bm, "black")
-    _oring(coll, M, "hydtank_oring", "07000-B5190", cs + n * 0.00145, n, 76.0, 1.4)
-    bm = bmesh.new(); HPI._rev(bm, cs, n, [(52.0, -380.0), (62.0, -380.0), (62.0, -40.0), (52.0, -40.0)], 32, True); _obj(coll, M, "hydtank_element", "569-60-88210", bm, "bronze", 900.0)
-    bm = bmesh.new(); HPI._rev(bm, cs, n, [(0, -400.0), (66.0, -400.0), (66.0, -381.0), (30.0, -381.0), (30.0, -36.0), (66.0, -36.0), (66.0, -20.0), (0, -20.0)], 32); _obj(coll, M, "hydtank_strainer", "56B-60-17120", bm, "zinc")
-    bm = bmesh.new(); HPI._rev(bm, cs, n, [(0, -19.8), (26.0, -19.8), (26.0, -12.0), (12.0, -12.0), (12.0, -3.0), (0, -3.0)], 24); _obj(coll, M, "hydtank_bypass_valve", "208-60-71160", bm, "zinc")
-    bm = bmesh.new(); HPI._helix(bm, cs - n * 0.0165, n, 0.030, 0.0025, 0.0125, 2.5); _obj(coll, M, "hydtank_spring", "07069-34075", bm, "steel")
-    for sg in (1, -1):
-        _mbolt(coll, M, "hydtank_strainer", "01010-81440", "01643-31445", cs + Zf * (sg * 0.088) + n * 0.014, n, 14.0, 40.0, 3.0)
-    cbl = cs + e1 * 0.045 + n * 0.014
-    bm = bmesh.new(); HPI._rev(bm, cbl, n, [(0, 0.1), (11.0, 0.1), (11.0, 16.0), (0, 16.0)], 6); _obj(coll, M, "hydtank_bleed_plug", "581-32-12140", bm, "zinc")
-    bm = bmesh.new(); HPI._rev(bm, cbl, n, [(0, 16.1), (5.0, 16.1), (5.0, 30.0), (0, 30.0)], 12); _obj(coll, M, "hydtank_bleeder", "566-32-11431", bm, "zinc")
-    bm = bmesh.new(); HPI._rev(bm, cbl, n, [(0, 30.1), (5.1, 30.1), (5.1, 22.0), (7.0, 22.0), (7.0, 33.0), (0, 33.0)], 12); _obj(coll, M, "hydtank_bleeder_cap", "232-32-11350", bm, "rubber", RHO_RB)
-    # ---- указатель уровня 20 с кольцом 21; донная крышка 22, кольцо 17, подогреватели 23 с хомутами 24, болты 18
-    bm = bmesh.new(); HPI._rev(bm, P.p(xo, zm + 10.0, gy), N, [(0, -12.0), (24.0, -12.0), (24.0, 2.5), (34.0, 2.5), (34.0, 14.0), (22.0, 14.0), (22.0, 9.0), (0, 9.0)], 32)
+    _oring(coll, M, "hydtank_oring", "07000-B5190", cs - n * 0.0013, n, 92.2, 1.4)
+    bm = bmesh.new(); HPI._rev(bm, O1, n, [(42.0, -352.0), (76.0, -352.0), (76.0, 52.0), (42.0, 52.0)], 40, True); _obj(coll, M, "hydtank_element", "569-60-88210", bm, "bronze", 900.0)
+    bm = bmesh.new(); HPI._rev(bm, O1, n, [(35.0, -369.5), (84.0, -369.5), (84.0, -362.0), (80.0, -362.0), (80.0, -366.0), (41.0, -366.0), (41.0, -240.0), (38.0, -240.0), (38.0, -366.1), (35.0, -366.1)], 40, True); _obj(coll, M, "hydtank_strainer", "56B-60-17120", bm, "zinc")
+    bm = bmesh.new(); HPI._rev(bm, O1, n, [(0, 53.0), (82.0, 53.0), (82.0, 58.0), (30.0, 58.0), (30.0, 72.0), (0, 72.0)], 40); HPI._rev(bm, O1, n, [(0, -20.0), (9.0, -20.0), (9.0, 52.9), (0, 52.9)], 16); _obj(coll, M, "hydtank_bypass_valve", "208-60-71160", bm, "zinc")
+    bm = bmesh.new(); HPI._helix(bm, O1 + n * 0.0581, n, 0.066, 0.0025, (RF["top"] - 0.1 - 58.1) / 1000.0, 5.0); _obj(coll, M, "hydtank_spring", "07069-34075", bm, "steel")
+    for qa, qb in RFB:
+        _mbolt(coll, M, "hydtank_strainer", "01010-81440", "01643-31445", cs + Zf * (qa / 1000.0) + e1 * (qb / 1000.0) + n * 0.014, n, 14.0, 40.0, 3.0)
+    cbl = cs + n * 0.014
+    bm = bmesh.new(); HPI._rev(bm, cbl, n, [(5.05, 0.1), (11.0, 0.1), (11.0, 12.0), (5.05, 12.0)], 6, True); HPI._rev(bm, cbl, n, [(5.05, -12.0), (5.9, -12.0), (5.9, 0.0), (5.05, 0.0)], 20, True); _obj(coll, M, "hydtank_bleed_plug", "581-32-12140", bm, "zinc")
+    bm = bmesh.new(); HPI._rev(bm, cbl, n, [(1.2, -8.0), (4.9, -8.0), (4.9, 14.0), (6.0, 14.0), (6.0, 20.0), (3.5, 20.0), (3.5, 28.0), (1.2, 28.0)], 24, True); _obj(coll, M, "hydtank_bleeder", "566-32-11431", bm, "zinc")
+    bm = bmesh.new(); HPI._rev(bm, cbl, n, [(0, 28.1), (3.6, 28.1), (3.6, 20.2), (6.2, 20.2), (6.2, 30.0), (0, 32.0)], 20); _obj(coll, M, "hydtank_bleeder_cap", "232-32-11350", bm, "rubber", RHO_RB)
+    # ---- указатель 20 с кольцом 21; донная крышка 22, кольцо 17, подогреватели 23 с хомутами 24, 4 болта 18
+    bm = bmesh.new(); HPI._rev(bm, P.p(xo, gz, gy), N, [(0, -12.0), (24.0, -12.0), (24.0, 2.5), (34.0, 2.5), (34.0, 14.0), (22.0, 14.0), (22.0, 9.0), (0, 9.0)], 32)
     _obj(coll, M, "hydtank_gauge", "561-60-62530", bm, "zinc")
-    _oring(coll, M, "hydtank_oring", "07002-65234", P.p(xo + s * 1.2, zm + 10.0, gy), N, 28.0, 1.2)
-    bm = bmesh.new(); HPI._plate(bm, lambda t_, a, b: P.p(cb[0] + a, cb[1] + b, y0 - 12.0 + t_), 0.0, 12.0,
-                                 [(95.0 * math.cos(2 * math.pi * i / 48), 95.0 * math.sin(2 * math.pi * i / 48)) for i in range(48)],
-                                 [((sg * 30.0, 0.0), 11.0) for sg in (1, -1)] + [((78.0 * math.cos(math.radians(60 * i + 30)), 78.0 * math.sin(math.radians(60 * i + 30))), 6.6) for i in range(6)], 16)
+    _oring(coll, M, "hydtank_oring", "07002-65234", P.p(xo + s * 1.2, gz, gy), N, 28.0, 1.2)
+    bm = bmesh.new(); HPI._plate(bm, lambda t_, a, b: P.p(cb[0] + a, cb[1] + b, y0 - 12.0 + t_), 0.0, 12.0, [(100.0 * math.cos(2 * math.pi * i / 48), 100.0 * math.sin(2 * math.pi * i / 48)) for i in range(48)],
+                                 [((sg * 30.0, 0.0), 11.0) for sg in (1, -1)] + [((a, b), 6.6) for a, b in B4b], 16)
     _groove(bm, P.p(cb[0], cb[1], y0), -Yu, 64.4, 67.6, -1.0, 2.9)
     _obj(coll, M, "hydtank_cover_bottom", "561-84-83410", bm, "black")
     _oring(coll, M, "hydtank_oring", "07000-B2140", P.p(cb[0], cb[1], y0 - 1.45), Yu, 66.0, 1.4)
@@ -685,8 +817,8 @@ def build_hyd_tank(coll, M):
         ch_ = P.p(cb[0] + sg * 30.0, cb[1], y0)
         bm = bmesh.new(); HPI._rev(bm, ch_, Yu, [(0, -70.0), (13.0, -70.0), (13.0, -40.0), (10.9, -38.0), (10.9, 260.0), (0, 260.0)], 6); _obj(coll, M, "hydtank_heater", "600-815-9640", bm, "zinc")
         bm = bmesh.new(); HPI._ring(bm, ch_, Yu, 13.1, 14.6, -66.0, -56.0, 0.3); _obj(coll, M, "hydtank_heater_band", "08034-20834", bm, "zinc")
-    for i in range(6):
-        _mbolt(coll, M, "hydtank_cover", "01010-81230", "01643-31232", P.p(cb[0] + 78.0 * math.cos(math.radians(60 * i + 30)), cb[1] + 78.0 * math.sin(math.radians(60 * i + 30)), y0 - 12.0), -Yu, 12.0, 30.0, 2.5)
+    for a, b in B4b:
+        _mbolt(coll, M, "hydtank_cover", "01010-81230", "01643-31232", P.p(cb[0] + a, cb[1] + b, y0 - 12.0), -Yu, 12.0, 30.0, 2.5)
     # ---- сливной клапан 6693-22-5600 (деталь C): корпус 25, клапан 26, пробка 27, штифт 28, кольцо 29, 2 болта 30 с шайбами 31
     cd = P.p(xo, dzv, dyv)
     bm = bmesh.new(); HPI._plate(bm, lambda t_, a, b: P.p(xo + s * t_, dzv + a, dyv + b), 0.0, 12.0, [(46.0 * math.cos(2 * math.pi * i / 32), 22.0 * math.sin(2 * math.pi * i / 32)) for i in range(32)],
@@ -699,51 +831,64 @@ def build_hyd_tank(coll, M):
     _oring(coll, M, "hydtank_oring", "07000-B3028", cd, N, 14.0)
     for q in (-32.0, 32.0):
         _mbolt(coll, M, "hydtank_drain", "01010-81025", "01643-31032", P.p(xo + s * 12.0, dzv + q, dyv), N, 10.0, 25.0)
-    # ---- рис. 352 / 376: заливной фильтр 1 и крышка горловины, кронштейны 2 и 3, два фильтра, угольники 16 и 19
+    # ---- рис. 352 / 376: сетка горловины 1 и крышка, кронштейны 2 и 3, два фильтра, угольники 16 и 19
     HW._fig("H0100-011002")
-    cfl = fb                                                                          # горловина на скосе: ось — нормаль скоса, торец патрубка на NK
-    bm = bmesh.new(); HPI._rev(bm, cfl, n, [(24.0, NK - 180.0), (27.0, NK - 180.0), (27.0, NK - 0.2), (24.0, NK - 0.2)], 28, True)
-    HPI._rev(bm, cfl, n, [(0, NK - 183.5), (27.0, NK - 183.5), (27.0, NK - 180.2), (0, NK - 180.2)], 28)
+    bm = bmesh.new(); HPI._rev(bm, fb, n, [(24.0, NK - 180.0), (27.0, NK - 180.0), (27.0, NK - 0.2), (24.0, NK - 0.2)], 28, True)
+    HPI._rev(bm, fb, n, [(0, NK - 183.5), (27.0, NK - 183.5), (27.0, NK - 180.2), (0, NK - 180.2)], 28)
     _obj(coll, M, "hydtank_filler_strainer", "07056-10045", bm, "zinc")
-    bm = bmesh.new(); HPI._ring(bm, cfl, n, 29.0, 39.0, NK, NK + 0.3, 0.02); _obj(coll, M, "hydtank_cap_gasket", "07051-00005", bm, "rubber", RHO_RB)
-    bm = bmesh.new(); HPI._rev(bm, cfl, n, [(0, NK + 0.4), (42.0, NK + 0.4), (42.0, NK + 22.0), (32.0, NK + 28.0), (0, NK + 28.0)], 8); _obj(coll, M, "hydtank_cap", "07092-01000", bm, "black")
+    HW._fig("H0100-011026")
+    bm = bmesh.new(); HPI._ring(bm, fb, n, 28.6, 35.0, NK, NK + 0.3, 0.02); _obj(coll, M, "hydtank_cap_gasket", "07051-00005", bm, "rubber", RHO_RB)
+    bm = bmesh.new(); HPI._rev(bm, fb, n, [(0, NK + 0.4), (37.0, NK + 0.4), (37.0, NK - 22.0), (43.0, NK - 22.0), (43.0, NK + 10.0), (36.0, NK + 16.0), (0, NK + 16.0)], 32)
+    sub = bmesh.new(); vs = [sub.verts.new(fb + n * (h / 1000.0) + Zf * (a / 1000.0) + e1 * (b / 1000.0)) for h in (NK + 15.0, NK + 38.0) for a in (-58.0, 58.0) for b in (-9.0, 9.0)]   # Т-образная ручка (вид сбоку стр. 220)
+    for f_ in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+        sub.faces.new([vs[i] for i in f_])
+    bmesh.ops.recalc_face_normals(sub, faces=sub.faces[:]); bmesh.ops.bevel(sub, geom=sub.edges[:], offset=0.004, segments=2, affect='EDGES'); _merge(bm, sub)
+    _obj(coll, M, "hydtank_cap", "07092-01000", bm, "black")
+    HW._fig("H0100-011002")
     xs = sorted(b[0] for b in PB); zs = sorted(b[1] for b in PB)
-    bm = bmesh.new(); HPI._plate(bm, lambda t_, a, b: P.p(a, b, y1 + 23.0 + t_), 0.0, 10.0, [(xs[0] - 20.0, zs[0] - 20.0), (xs[-1] + 20.0, zs[0] - 20.0), (xs[-1] + 20.0, zs[-1] + 20.0), (xs[0] - 20.0, zs[-1] + 20.0)],   # A-A: лист 10 мм на 23 мм над крышей
-                                 [((bx, bz), 6.6) for bx, bz in PB], 16)
+    bm = bmesh.new(); HPI._plate(bm, lambda t_, a, b: P.p(a, b, y1 + 23.0 + t_), 0.0, 10.0, [(xs[0] - 20.0, zs[0] - 20.0), (xs[-1] + 20.0, zs[0] - 20.0), (xs[-1] + 20.0, zs[-1] + 20.0), (xs[0] - 20.0, zs[-1] + 20.0)],
+                                 [((bx, bz), 6.6) for bx, bz in PB] + [((s * bx, bz), 6.6) for bx, bz in ((1010.0, -8.0), (965.0, 160.0), (1142.0, 128.0))], 16)   # 3 отверстия под болты клапана подъёма (рис. 351: лист с тремя отверстиями), места ОЦЕНКА
     _obj(coll, M, "hydtank_bracket_top", "561-60-81130", bm, "black")
     for bx, bz in PB:
         _mbolt(coll, M, "hydtank_bracket_top", "01010-81230", "01643-31232", P.p(bx, bz, y1 + 33.0), Yu, 12.0, 30.0, 2.5)
-    bm = bmesh.new()                                                                  # кронштейн 3: лист 9 мм на полке, вынос вперёд, ребро
-    HPI._plate(bm, lambda t_, a, b: P.p(a, b, ysh + 12.0 + t_), 0.0, 9.0, sorted([(s * 1030.0, ZB3[0]), (s * 1300.0, ZB3[0])]) + sorted([(s * 1030.0, ZB3[1]), (s * 1300.0, ZB3[1])], reverse=True),
-               [((s * 1080.0, ZB3[2]), 6.6), ((s * 1250.0, ZB3[2]), 6.6)], 16)
+    (xa, xb), (za, zb), yt, tt, hh = BR3["x"], BR3["z"], BR3["y"], BR3["t"], BR3["h"]
+    bm = bmesh.new()                                                                  # кронштейн 3: площадка, задняя отбортовка на планках бака, наружная косынка
+    pl = [(xa, za + 12.0), (xa + 0.1, zb - 16.0), (xa + 16.0, zb), (xb - 18.0, zb), (xb, zb - 18.0), (xb, za + 12.0)]
+    HPI._plate(bm, lambda t_, a, b: P.p(s * a, b, yt - tt + t_), 0.0, tt, pl, [((x_, z_), 6.75) for x_, z_ in BR3["hv"]] + [((x_, z_), 6.75) for x_, z_ in BR3["hx_"]], 16)
+    sub = bmesh.new()                                                                 # гиб R 12 и вертикальный лист: профиль в плоскости z–y, выдавлен по x
+    pf = [(za, yt - hh), (za + tt, yt - hh)] + [(za + 12.0 - 3.0 * math.cos(math.radians(a)), yt - 12.0 + 3.0 * math.sin(math.radians(a))) for a in range(0, 91, 15)] + \
+         [(za + 12.05, yt - tt), (za + 12.05, yt)] + [(za + 12.0 - 12.0 * math.cos(math.radians(a)), yt - 12.0 + 12.0 * math.sin(math.radians(a))) for a in range(90, -1, -15)]
+    from mathutils.geometry import tessellate_polygon
+    A_ = [sub.verts.new(P.p(s * xa, z_, y_)) for z_, y_ in pf]; B_ = [sub.verts.new(P.p(s * xb, z_, y_)) for z_, y_ in pf]; nn = len(pf)
+    for q in range(nn):
+        sub.faces.new((A_[q], A_[(q + 1) % nn], B_[(q + 1) % nn], B_[q]))
+    for t3 in tessellate_polygon([[Vector((z_, y_, 0.0)) for z_, y_ in pf]]):
+        sub.faces.new([A_[i] for i in t3]); sub.faces.new([B_[i] for i in reversed(t3)])
+    bmesh.ops.recalc_face_normals(sub, faces=sub.faces[:])
+    for bx in BR3["bx"]:
+        for by in BR3["by"]:
+            SD.bool_bm(sub, SD._cyl_bm(P.p(s * bx, za + 4.0, by), Zf, 0.0068, 0.03, 20))
+    _merge(bm, sub)
+    gx = xb - 9.0; g_ = [(za + tt - 0.3, yt - tt + 0.2), (za + tt - 0.3, yt - hh + 4.0), (za + 26.0, yt - hh + 4.0), (zb - 34.0, yt - tt - 12.0), (zb - 26.0, yt - tt + 0.2)]
+    HPI._plate(bm, lambda t_, a, b: P.p(s * (gx + t_), a, b), 0.0, 6.0, g_, [((za + 68.0, yt - 58.0), 11.0), ((za + 190.0, yt - 38.0), 5.5), ((za + 240.0, yt - 30.0), 5.5)], 16)
     _obj(coll, M, "hydtank_bracket_front", "561-60-81141", bm, "black")
-    for bx in (s * 1080.0, s * 1250.0):
-        _mbolt(coll, M, "hydtank_bracket_front", "01010-81235", "01643-31232", P.p(bx, ZB3[2], ysh + 21.0), Yu, 12.0, 35.0, 2.5)
-    for k, fz_ in enumerate(FZ):
-        _filter_unit(coll, M, "hydtank_filter", P.p(fxc, fz_, 1200.0), "561-60-81210", "561-60-81511" if k == 0 else "561-60-81510", xpl + s * 12.0, s)
-    for ex, ey, bo, pn, po1, po2, d_ in EL:
-        e0 = P.p(ex, z1, ey) + Fr * 0.025
-        _elbow(coll, M, "hydtank_elbow", pn, e0, Fr, -Yu, d_)
-        _oring(coll, M, "hydtank_oring", po1, e0, Fr, bo + 3.0); _oring(coll, M, "hydtank_oring", po2, e0 + Fr * 0.030 - Yu * 0.034, Yu, bo + 1.0)
-    # ---- рис. 379: ложементы 8 и 12 с крышками 15, планки 9 и 13; нижняя опора: кронштейн 1, подушка 2, плита 5, болт 7, 4 болта 4
+    HW._fig("H0100-011001B")
+    for bx in BR3["bx"]:
+        for by in BR3["by"]:
+            _mbolt(coll, M, "hydtank_bracket_front", "01010-81230", "01643-31232", P.p(s * bx, za + tt, by), Fr, 12.0, 30.0, 2.5)
+    HW._fig("H0100-011002")
+    for k, fz_ in enumerate(FU["z"]):
+        _filter_unit(coll, M, "hydtank_filter", P.p(s * FU["x"], fz_, FU["y0"]), "561-60-81210", "561-60-81511" if k == 0 else "561-60-81510", s * (XPL + T_VP), s, port=k == 1)
+    yp = FU["y0"] + FU["hx"][1] + 22.0 + 52.0
+    for q, bo, pn, po1, po2, d_ in ((-32.0, 6.0, "02783-10210", "07002-61423", "02896-61008", 18.0), (30.0, 8.0, "02783-10315", "07002-62034", "02896-61009", 24.0)):
+        e0 = P.p(s * (XPL + T_VP + 6.0), FU["z"][1] + q, yp)
+        _elbow(coll, M, "hydtank_elbow", pn, e0, -N, Fr, d_)
+        _oring(coll, M, "hydtank_oring", po1, e0, -N, bo + 3.0); _oring(coll, M, "hydtank_oring", po2, e0 - N * 0.030 + Fr * 0.034, Fr, bo + 1.0)
+    # ---- рис. 379: кронштейны 8 (передний) и 12 (задний) с крышками 15, внутренние плиты 9 и 13; нижняя опора: кронштейн 1, втулка 2, шайба-плита 5, болт 7, 4 болта 4
     HW._fig("H0100-011029A")
-    _saddle(coll, M, T, 1, "561-60-81361", "561-60-81610", "01010-81675", 16.0, 2, "561-60-81320", "hydtank", plate_at=_saddle_plate(HT_FRAME, 1))
-    _saddle(coll, M, T, 0, "561-60-81330", "561-60-81610", "01010-81675", 16.0, 3, "561-60-81312", "hydtank", short_bolt="01010-82065", plate_at=_saddle_plate(HT_FRAME, 0), notch=(160.0, 90.0))   # кронштейн опоры КПП frame_tx_bracket_rear: Y ≤ 0,229, Z ≤ 1,901
-    zh = HOIST_Z[1]; xb_ = s * 925.0
-    outl = sorted([(s * 995.0, my - 50.0), (s * 895.0, my - 50.0)]) + sorted([(s * 995.0, my + 50.0), (s * 895.0, my + 50.0)], reverse=True)
-    bm = bmesh.new(); HPI._plate(bm, lambda t_, a, b: P.p(a, zh + t_, b), 0.0, 10.0, outl, [((xb_, my), 9.6)], 16); _obj(coll, M, "hydtank_lower_plate", "566-54-21920", bm, "black")
-    bm = bmesh.new()
-    HPI._plate(bm, lambda t_, a, b: P.p(a, zh + 10.0 + t_, b), 0.0, 16.0, outl, [((xb_, my), 9.6)], 16)
-    HPI._plate(bm, lambda t_, a, b: P.p(xi - s * (34.0 + t_), a, b), 0.0, 16.0, [(zh + 26.1, my - 50.0), (mz + 110.0, my - 50.0), (mz + 110.0, my + 50.0), (zh + 26.1, my + 50.0)],
-               [((mz + sa * 70.0, my + sb * 25.0), 10.6) for sa in (1, -1) for sb in (1, -1)], 16)
-    _obj(coll, M, "hydtank_lower_bracket", "561-60-81370", bm, "black")
-    for sa in (1, -1):
-        for sb in (1, -1):
-            _mbolt(coll, M, "hydtank_lower", "01010-82050", "01643-32060", P.p(xi - s * 50.0, mz + sa * 70.0, my + sb * 25.0), -N, 20.0, 50.0, 3.0)
-    b0 = P.p(xb_, zh + 26.0, my)
-    bm = bmesh.new(); HPI._ring(bm, b0, Zf, 9.3, 26.0, 0.1, 20.0, 2.0); _obj(coll, M, "hydtank_cushion", "569-01-81130", bm, "rubber", RHO_RB)
-    _mbolt(coll, M, "hydtank_lower_frame", "01010-81895", "01643-31845", b0 + Zf * 0.020, Zf, 18.0, 95.0, 3.0)
-    HOIST_HOLES.append((Vector((xb_ / 1000.0, my / 1000.0, zh / 1000.0)), Vector((0, 0, -1)), 0.0081, 0.040))
+    _mount(coll, M, "hf", "561-60-81330", "561-60-81610", "561-60-81312", "01010-81675", (16.0, 75.0, 48.0), "hydtank_f")
+    _mount(coll, M, "hr", "561-60-81361", "561-60-81610", "561-60-81320", "01010-81675", (16.0, 75.0, 48.0), "hydtank_r", "01010-82065")
+    _lower(coll, M, "h", T, "hydtank", "561-60-81370", "569-01-81130", "566-54-21920", "01010-82050", "01643-32060", 20.0, 50.0, 4.0, "01010-81895", "01643-31845", 95.0)
 
 
 def build_tanks(coll, M):

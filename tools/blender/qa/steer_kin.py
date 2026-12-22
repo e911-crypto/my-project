@@ -1,8 +1,9 @@
-"""Кинематика рулевой трапеции HD785-7 на сцене pres.blend: группы деталей и поза по углу левого кулака."""
+"""Кинематика рулевой трапеции HD785-7: группы деталей и поза по углу левого кулака (рад; + — левое колесо внутреннее). Точки — из модулей hd785_susp_front, hd785_steer_front.
+22.12.2026: рама v3 и лист 9JY03190 — рычаг 0,594 м, пальцы цилиндров и рычага вертикальные, шкворень с продольным наклоном."""
 import bpy, math, sys
 from mathutils import Vector, Matrix
 sys.path.insert(0, '/home/user/my-project/tools/blender')
-import hd785_susp_front as HSF, hd785_steer_front as HST, hd785_steer_cyl as HSC
+import hd785_susp_front as HSF, hd785_steer_front as HST, hd785_steer_cyl as HSC; import hd785_front_brakes as HFB
 Bv = lambda p: Vector((p[0], -p[2], p[1]))          # Godot -> Blender
 G = lambda v: Vector((v.x, v.z, -v.y))              # Blender -> Godot
 def ctr(o): return sum((o.matrix_world @ Vector(v) for v in o.bound_box), Vector()) / 8
@@ -14,8 +15,7 @@ KP = {s: Vector(HST.kp_axis(SX[s])).normalized() for s in SIDES}
 A = {s: Vector(J[s]['A']) for s in SIDES}
 TIE = {s: Vector(J[s]['TIE']) for s in SIDES}
 CYL = {s: Vector(J[s]['CYL']) for s in SIDES}
-zE = J['L']['TIE'][2] - HST.Z_EYE_DZ
-CI = {s: Vector((SX[s] * HST.X_TIE_IN, J[s]['TIE'][1], zE)) for s in SIDES}
+CI = {s: Vector((SX[s] * HST.X_TIE_IN, HST.Y_LINK, HST.Z_TIE_IN)) for s in SIDES}
 P1 = {s: Vector((SX[s] * HST.CYL_PIN[0], HST.CYL_Y, HST.CYL_PIN[1])) for s in SIDES}
 LT = {s: (TIE[s] - CI[s]).length for s in SIDES}
 L0 = {s: (CYL[s] - P1[s]).length for s in SIDES}
@@ -54,63 +54,56 @@ def pose_angles(thL):
     return phi, thR
 # ---------------- группы
 KNUCKLE_PN = ('561-40-81311', '561-40-81170', '01011-63620', '01643-33690', '561-40-81510', '561-40-81150', '01010-61650',
-              '01643-31645', '04071-00210', '07000-B2105', '561-40-61531', '561-40-61330', '561-40-61631', '01010-81425', '569-40-61710')
+              '01643-31645', '07000-B2105', '561-40-61531', '561-40-61330', '561-40-61631', '01010-81425', '569-40-61710')
+PIPE_FIGS = {'L': ('F4400-029024', 'F4400-029025A', 'F4400-029026'), 'R': ('F4400-029011', 'F4400-029012A', 'F4400-029013')}
 def groups():
+    """KN — всё, что поворачивается со шкворнем (корпус стойки, рычаг, тормоз, ступица, колесо, трубки); LEV — рычаг трапеции; TIE, BAR, ROD — тяги, гильзы, штоки; остальное неподвижно."""
     g = {k: [] for k in ('KN_L', 'KN_R', 'LEV', 'TIE_L', 'TIE_R', 'BAR_L', 'BAR_R', 'ROD_L', 'ROD_R')}
     for o in bpy.data.objects:
-        if o.type != 'MESH': continue
-        n = o.name; c = G(ctr(o)); s = 'L' if c.x > 0 else 'R'; sf = HSF.SIDE[s]
+        if o.type != 'MESH' or not len(o.data.vertices): continue
+        n = o.name; q = n.split('@'); pn = q[1] if len(q) > 1 else ''; c = G(ctr(o)); s = 'L' if c.x > 0 else 'R'; sf = HSF.SIDE[s]
         cols = [cc.name for cc in o.users_collection]
-        if 'front_brakes_' + s in cols: g['KN_' + s].append(o); continue
+        if 'front_brakes_' + s in cols or any('@' + k in n for k in PIPE_FIGS[s]):
+            if q[0] not in ('шланг', 'спираль защитная'): g['KN_' + s].append(o)
+            continue
         if 'wheels' in cols:
             if abs(abs(c.x) - 4.325 / 2) < 0.6 and abs(c.z - 2.85) < 0.9: g['KN_' + s].append(o)
             continue
-        if any('@' + sf[k] in n for k in ('cyl', 'valve', 'sensor', 'lube')):
-            if n.startswith('rod@') or (c - A[s]).length < 0.16: continue      # шток и его верхняя проушина — на раме
-            g['KN_' + s].append(o); continue
+        if any('@' + sf[k] in n for k in ('cyl', 'valve', 'lube')):
+            if pn not in HSF.ROD_PN: g['KN_' + s].append(o)                       # шток с кожухом и датчиком стоят на пальце рамы
+            continue
         if '@' + sf['lever'] in n:
-            if any('@' + pn + '@' in n for pn in KNUCKLE_PN): g['KN_' + s].append(o)
+            if pn in KNUCKLE_PN: g['KN_' + s].append(o)
             continue
-        fig = HSC.FIGS[s]['fig']
-        if '@' + fig in n:
-            if n.split('@')[0] in ('piston_rod', 'piston', 'piston_nut', 'piston_ring', 'wear_ring') or (c - CYL[s]).length < 0.09:
-                g['ROD_' + s].append(o)
-            else: g['BAR_' + s].append(o)
-            continue
+        if '@' + HSC.FIGS[s]['fig'] in n:
+            rod = q[0] in ('piston_rod', 'piston', 'piston_nut', 'piston_ring', 'wear_ring') or (c - CYL[s]).length < 0.09
+            g[('ROD_' if rod else 'BAR_') + s].append(o); continue
         if '@J3630-009001' in n:
-            if n.startswith('tyaga@'): g['TIE_' + s].append(o); continue
-            if n.startswith('rychag@') or (c - Vector((0, c.y, HST.Z_D))).length < 0.12: g['LEV'].append(o); continue
             dxz = lambda P: math.hypot(c.x - P.x, c.z - P.z)
-            if dxz(TIE[s]) < 0.09: g['TIE_' + s].append(o); continue
-            if dxz(CI[s]) < 0.09:
-                (g['LEV'] if n.split('@')[1] in ('561-40-61531', '561-40-61330', '561-40-61631', '01010-81425', '569-40-61710') else g['TIE_' + s]).append(o)
-                continue
-            print('UNASSIGNED', n, tuple(round(v, 3) for v in c))
+            if q[0] == 'tyaga' or dxz(TIE[s]) < 0.09: g['TIE_' + s].append(o)
+            elif q[0] in ('eye', 'snapring', 'oring') or (q[0] == 'bushing' and pn == '07137-05008'): g['TIE_' + s].append(o)
+            else: g['LEV'].append(o)
     return g
 def cyl_frame(s, p2):
-    return HSC._canon_matrix(P1[s], (p2 - P1[s]).normalized(), KP[s])
+    return HSC.cyl_axes(P1[s], p2)[0]
+def tie_frame(s, a, b):
+    return HSC.cyl_axes(a, b)[0]
 class Rig:
     def __init__(self):
         self.g = groups(); self.base = {o.name: o.matrix_world.copy() for k in self.g for o in self.g[k]}
         self.F0 = {s: cyl_frame(s, CYL[s]) for s in SIDES}
-        self.dir0 = {s: (TIE[s] - CI[s]).normalized() for s in SIDES}
-    def set(self, thL):
-        phi, thR = pose_angles(thL); th = {'L': thL, 'R': thR}
-        out = {'phi': phi, 'thR': thR}
+        self.T0 = {s: tie_frame(s, CI[s], TIE[s]) for s in SIDES}
+    def moves(self, thL):
+        """Матрицы (Blender) групп для угла thL и поза: {'KN_L': M, …}, dict(phi, thR, ext_L, ext_R, tie_err)."""
+        phi, thR = pose_angles(thL); th = {'L': thL, 'R': thR}; out = {'phi': phi, 'thR': thR}; mv = {'LEV': rot_axis(D, Vector((0, 1, 0)), phi)}
         for s in SIDES:
-            Rk = rot_axis(A[s], KP[s], th[s])
-            for o in self.g['KN_' + s]: o.matrix_world = Rk @ self.base[o.name]
-            p2 = rot_g(CYL[s], A[s], KP[s], th[s]); L = (p2 - P1[s]).length
-            Fb = cyl_frame(s, p2) @ self.F0[s].inverted()
-            for o in self.g['BAR_' + s]: o.matrix_world = Fb @ self.base[o.name]
-            dl = Bv((p2 - P1[s]).normalized() * (L - L0[s]))
-            for o in self.g['ROD_' + s]: o.matrix_world = Matrix.Translation(dl) @ Fb @ self.base[o.name]
-            out['ext_' + s] = L - L0[s]
-            ci, te = lever_pt(s, phi), rot_g(TIE[s], A[s], KP[s], th[s])
-            q = Bv(self.dir0[s]).rotation_difference(Bv((te - ci).normalized()))
-            Tt = Matrix.Translation(Bv(ci)) @ q.to_matrix().to_4x4() @ Matrix.Translation(-Bv(CI[s]))
-            for o in self.g['TIE_' + s]: o.matrix_world = Tt @ self.base[o.name]
-            out['tie_err_' + s] = (te - ci).length - LT[s]
-        Rl = rot_axis(D, Vector((0, 1, 0)), phi)
-        for o in self.g['LEV']: o.matrix_world = Rl @ self.base[o.name]
+            mv['KN_' + s] = rot_axis(A[s], KP[s], th[s]); p2 = rot_g(CYL[s], A[s], KP[s], th[s]); L = (p2 - P1[s]).length
+            mv['BAR_' + s] = cyl_frame(s, p2) @ self.F0[s].inverted(); mv['ROD_' + s] = Matrix.Translation(Bv((p2 - P1[s]).normalized() * (L - L0[s]))) @ mv['BAR_' + s]
+            ci, te = lever_pt(s, phi), rot_g(TIE[s], A[s], KP[s], th[s]); mv['TIE_' + s] = tie_frame(s, ci, te) @ self.T0[s].inverted()
+            out['ext_' + s] = L - L0[s]; out['tie_err_' + s] = (te - ci).length - LT[s]
+        return mv, out
+    def set(self, thL):
+        mv, out = self.moves(thL)
+        for k, m in mv.items():
+            for o in self.g[k]: o.matrix_world = m @ self.base[o.name]
         return out

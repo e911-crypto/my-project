@@ -11,7 +11,8 @@ PARTS = {"17_body": ["body"], "18_chassis": 0, "19_chassis": 1, "20_front_brakes
          "26_wheel_outer": ["wheel_outer"], "27_wheels": ["wheels"], "28_tanks": 2, "29_front_support": ["front_support"], "30_deck": ["deck"],
          "31_greasepump": ["greasepump"], "32_pto_pump_sh": ["pto_pump_sh"], "33_pto_pump_bc": ["pto_pump_bc"], "34_pto_pump_tc": ["pto_pump_tc"],
          "36_hyd_suction": ["hyd_suction"], "37_hyd_demand": ["hyd_demand"], "38_exhaust": ["exhaust", "body_exhaust"], "39_cooling": ["cooling"],
-         "40_cab": ["cab"], "41_access": ["cab_step", "stairway", "deck_rails", "guards", "exterior", "rear_panel"], "42_cowl": ["cowl"]}
+         "40_cab": ["cab"], "41_access": ["cab_step", "stairway", "deck_rails", "guards", "exterior", "rear_panel"], "42_cowl": ["cowl"], "43_cab_int": ["cab_int"],
+         "44_engine": ["blk"]}                              # двигатель в осях машины (22.12.2026): модули в переделке (шаг цилиндров 199), сборка с нуля даст другое
 i = next(k for k, a in enumerate(sys.argv) if a.endswith(".blend"))
 src, want = sys.argv[i], sys.argv[i + 1:]
 bpy.ops.wm.open_mainfile(filepath=src)
@@ -32,4 +33,4 @@ for part, cols in PARTS.items():
                 o["coll"] = c; o["hide"] = bool(o.hide_render); objs.append(o)
     p = os.path.join(outdir, "part_%s.blend" % part); bpy.data.libraries.write(p, set(objs), compress=True)
     mb = os.path.getsize(p) / 1e6; print("PART", part, len(objs), "деталей  %.1f МБ" % mb, flush=True)
-    assert mb < 99, "часть больше 99 МБ — GitHub не примет, разделить"
+    assert mb < 1900, "часть больше 1,9 ГБ — Git LFS не примет, разделить"

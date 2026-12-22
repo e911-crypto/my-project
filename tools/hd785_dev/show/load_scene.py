@@ -1,11 +1,12 @@
 """Собрать сцену показа HD785-7 из сохранённых частей (без пересборки шасси).
 
-  python3 load_scene.py <eng.blend> <out.blend>
+  python3 load_scene.py - <out.blend>              — всё из репозитория, двигатель — часть 44_engine (22.12.2026, ≈ 2 мин)
+  python3 load_scene.py <eng.blend> <out.blend>    — двигатель из свежей сборки build_engine.py вместо части 44
 
 Шасси, колёса, тормоза, ГТР с КПП, карданные валы и цилиндры подъёма берутся из assets_src/hd785_scene/part_*.blend
 (сохранены 19.12.2026 сценарием fix_save: у каждого объекта свойства coll — коллекция, hide — скрыт ли в рендере).
-Двигатель в части не входит (496 МБ): он берётся из eng.blend, собранного tools/hd785_dev/engine/build_engine.py (≈ 12 мин),
-и ставится на место той же матрицей, что в tools/hd785_dev/tc/scene.py.
+Двигатель (часть 44_engine) — сборка 22.12.2026 с прежним шагом цилиндров 190 мм; модули двигателя сейчас переделываются
+(docs/measure/eng_state.md), поэтому build_engine.py до конца переделки такой же двигатель не соберёт.
 Полная пересборка шасси с нуля: tc/scene.py → tc/add_power5.py → hd785_hoist.build_hoist (≈ 40 мин).
 """
 import bpy, sys, os, glob, math
@@ -30,6 +31,8 @@ if os.path.exists(MF):
     CM = {BASE(r["name"]): r["coll"] for r in json.load(open(MF, encoding="utf-8"))["rows"]}
 n = 0
 for p in parts:
+    if os.path.exists(eng) and "part_44_engine" in p:      # двигатель берётся из eng.blend
+        continue
     with bpy.data.libraries.load(p, link=False) as (src, dst):
         dst.objects = list(src.objects)
     for o in dst.objects:
@@ -49,7 +52,7 @@ if os.path.exists(eng):
         coll("blk").objects.link(o); k += 1
     print("ENGINE", k)
 else:
-    print("ENGINE not found:", eng)
+    print("ENGINE из части 44_engine:", len(coll("blk").objects))
 def _blk_collapse_check(objs):
     """Проверка установки двигателя: две одинаковые детали (одно обозначение) в одной точке — признак схлопнутой матрицы."""
     import numpy as _np, collections as _c

@@ -69,12 +69,14 @@ RI = 0.119                               # внутренний радиус г�
 R_ROD, R_RODI = 0.105, 0.086             # шток-труба: Ø210 (мануал), внутренний Ø172 — замер по разрезу
 RO, RH = 0.145, 0.177                    # наружные радиусы: гильза Ø290, нижний корпус Ø353 (замер)
 U_HOUS, U_BORE = 2.90, 3.17              # начало нижнего корпуса и дно гильзы (в исходной системе, до поворота)
+DT = 0.100                               # верх гильзы с направляющей ниже прежнего: по A4H11321 от верха прижимного кольца до низа корпуса 1,065 м (было 1,19)
 HUB_S = 1.500                            # ось колеса на оси стойки, система стойки (корпус цилиндра в ней неподвижен, шток с пальцем A — ходит)
 H_JOINT = 0.2384                         # стык корпуса с плитой рычага над центром втулки K — разрез A-A
 YK_S = HUB_S - S_KP * (R_HUB_Y - Y_KP) / (Y_TOP - Y_KP)       # центр втулки K, система стойки (1,121)
 YB_S = YK_S + H_JOINT                    # низ корпуса = верх плиты рычага, система стойки
 EXT = 1.6675 - YB_S                      # удлинение корпуса цилиндра к шкворню (2·FLIP_Y0 − 2,98 − YB)
 U_VALVE, U_TUBE = 3.09, 2.60             # высоты (до поворота) оси клапана 569-50-81210 и верхнего фланца трубки 561-50-83310 — ОЦЕНКА по рис. 029006
+H_PAD_A, TO_PAD_A = 2.09, -0.107         # прилив под пластину 3 трубок тормоза (hd785_front_pipes): высота в системе стойки, смещение от оси
 T_VB, T_TB = 0.20, 0.185                 # привалочные плоскости приливов корпуса под клапан и под фланец трубки (от оси стойки) — ОЦЕНКА
 PIV_B, PIV_C = D.LOWER_B, D.LOWER_C      # опоры А-рычага на раме: пальцы 561-40-61560 и 561-40-61550, Ø60
 EYE_TIE, EYE_CYL = (0.0, -0.648), (0.0, -0.379)    # проушины рычага кулака (наружу, вперёд) от оси шкворня — разрез A-A: в плоскости шкворня
@@ -240,9 +242,15 @@ def sph_bushing(coll, mat, pn, C, Ae, Ap, R, bore, W, Rr, H, tg=None, tag='bushi
     return _mk(_join([ball, race]), tag, pn)
 
 
-def _cup(coll, M, pn, C, A, sg, prof, rho=RUBBER):
-    """Пыльник-чашка: профиль (r, t) по разрезу, сторона sg."""
-    return _mk(_rev(coll, 'boot', [(r, sg * t) for r, t in prof], C, A, M['rubber'], 40), 'boot', pn, rho)
+def _cup(coll, M, pn, C, A, sg, prof, rho=RUBBER, Ae=None):
+    """Пыльник-чашка: профиль (r, t) по разрезу, сторона sg. Ae — ось проушины, если она наклонена к пальцу A: внутренний край сидит на буртике втулки, наружный — на торце проушины."""
+    o = _rev(coll, 'boot', [(r, sg * t) for r, t in prof], C, A, M['rubber'], 40)
+    if Ae is not None:
+        Cb, a, b = Vector(B(*C)), Vector(B(*A)).normalized(), Vector(B(*Ae)).normalized(); b = b if a.dot(b) > 0 else -b; q = a.rotation_difference(b); r0, r1 = min(r for r, t in prof), max(r for r, t in prof)
+        for v in o.data.vertices:
+            d = v.co - Cb; r = (d - a * d.dot(a)).length; k = min(1.0, max(0.0, (r - r0) / (0.75 * (r1 - r0)))); v.co = Cb + d.lerp(q @ d, k * k * (3 - 2 * k))
+        o.data.update()
+    return _mk(o, 'boot', pn, rho)
 
 
 CUP_50 = [(0.0428, 0.0552), (0.0440, 0.0556), (0.0600, 0.0500), (0.0635, 0.0425), (0.0735, 0.0420), (0.0735, 0.0393), (0.0620, 0.0393), (0.0585, 0.0478), (0.0428, 0.0534)]   # 561-40-61631, A-A / F-F
@@ -283,11 +291,11 @@ def _hexa(coll, P, mat):
 PAD_R, FLAG_HOLE = 0.0137, 0.0155        # прилив под стопорный болт проходит сквозь отверстие флажка (разрезы A-A, E-E)
 
 
-def flag_pin(coll, M, tag, pn, C, A, r, t_head, t_end, d, dist, th=0.0115, w=0.035, grease=True, lock=True):
+def flag_pin(coll, M, tag, pn, C, A, r, t_head, t_end, d, dist, th=0.0115, w=0.035, grease=True, lock=True, tip=None):
     """Палец с приваренным флажком: стержень от t_end до t_head вдоль A (к флажку), флажок — пластина радиусом w от оси до болта (направление d, вынос dist), смазочный
-    канал с торца. Стопорный болт 01010-81425 с шайбой 569-40-61710 — на приливе хозяина высотой t_head + th + 2 мм. Возврат: точка торца прилива."""
+    канал с торца; tip — профиль конца пальца от оси, если он не простой. Стопорный болт 01010-81425 с шайбой 569-40-61710 — на приливе хозяина высотой t_head + th + 2 мм. Возврат: точка торца прилива."""
     ST = M['steel']; A = Vector(A).normalized(); C = Vector(C); d = Vector(d).normalized(); v = A.cross(d); c = 0.004
-    pin = _rev(coll, tag, [(0, t_end), (r - c, t_end), (r, t_end + c), (r, t_head + 0.002), (0, t_head + 0.002)], C, A, ST, 40)
+    pin = _rev(coll, tag, (tip or [(0, t_end), (r - c, t_end), (r, t_end + c)]) + [(r, t_head + 0.002), (0, t_head + 0.002)], C, A, ST, 40)
     out = [(w * math.cos(math.radians(a)), w * math.sin(math.radians(a))) for a in range(90, 271, 12)] + [(dist + w * 0.8 * math.cos(math.radians(a)), w * 0.8 * math.sin(math.radians(a))) for a in range(-90, 91, 12)]
     bm = bmesh.new(); L = [[bm.verts.new(B(*(C + d * a + v * b + A * t))) for a, b in out] for t in (t_head, t_head + th)]; n = len(out)
     bm.faces.new(L[0][::-1]); bm.faces.new(L[1])
@@ -305,10 +313,10 @@ def flag_pin(coll, M, tag, pn, C, A, r, t_head, t_end, d, dist, th=0.0115, w=0.0
 # ---------------------------------------------------------------- рисунок 029005 / 029018 — цилиндр
 def _barrel_profile(inner=True):
     UB = 2.98 + EXT
-    pr = [(RO, 2.20), (RO, U_HOUS), (RH, U_HOUS), (RH, UB), (0.0, UB)]
+    pr = [(RO, 2.20 + DT), (RO, U_HOUS), (RH, U_HOUS), (RH, UB), (0.0, UB)]
     if inner == 'solid':                                   # заготовка без расточки: расточка режется после объединения с цапфой
-        return [(0.0, 2.20)] + pr
-    return ([(RI, 2.20)] + pr + [(0.0, U_BORE), (RI, U_BORE)]) if inner else ([(0.0, 2.0), (RO, 2.0), (RO, 2.20)] + pr[1:])
+        return [(0.0, 2.20 + DT)] + pr
+    return ([(RI, 2.20 + DT)] + pr + [(0.0, U_BORE), (RI, U_BORE)]) if inner else ([(0.0, 2.0), (RO, 2.0), (RO, 2.20 + DT)] + pr[1:])
 
 
 def fig_cyl(coll, M, side):
@@ -345,29 +353,37 @@ def fig_cyl(coll, M, side):
     b1 = _rev(coll, 'tmp_boss', [(0, 0.12), (0.10, 0.12), (0.10, T_VB), (0, T_VB)], CVv, OUT, ST, 40)
     b2 = box(coll, 'tmp_boss', (T_TB - 0.125, 0.10, 0.10), (cx + sx * (T_TB + 0.125) / 2, U_TUBE, cz), ST, bevel=0.0)
     # приливы под кронштейны трубок (рис. 029011 поз. 3 и 029012A поз. 15): положение и размеры — ОЦЕНКА
-    U3, U4 = 2 * FLIP_Y0 - 1.93, 2 * FLIP_Y0 - 2.22
+    U3, U4 = 2 * FLIP_Y0 - 1.93, 2 * FLIP_Y0 - H_PAD_A
     b3 = box(coll, 'tmp_boss', (0.07, 0.08, 0.045), (cx + sx * 0.075, U3, cz + 0.1125), ST, bevel=0.0)
-    b4 = box(coll, 'tmp_boss', (0.11, 0.10, 0.08), (cx + sx * 0.115, U4, cz - 0.095), ST, bevel=0.0)   # прилив-кронштейн под пластину 3
+    b4 = box(coll, 'tmp_boss', (0.11, 0.10, 0.08), (cx + sx * 0.115, U4, cz + TO_PAD_A), ST, bevel=0.0)   # прилив-кронштейн под пластину 3: по [159] (816…843; 2305…2317) — h 2,09, было 2,22 (под кожухом)
     brl = _union([brl, b1, b2, b3, b4])
     for du in (0.018, -0.018):
         _hole(coll, ST, brl, Vector((cx + sx * 0.075, U3 + du, cz)), Zd, 0.0065, 0.10, 0.14, 12)
     for du in (0.032, 0.0, -0.032):
-        _hole(coll, ST, brl, CY + Y * (U4 + du) - Zd * 0.095, OUT, 0.0065, 0.14, 0.18, 12)
-    holes(brl, 0.007, 2.10, 2.245)
+        _hole(coll, ST, brl, CY + Y * (U4 + du) + Zd * TO_PAD_A, OUT, 0.0065, 0.14, 0.18, 12)
+    holes(brl, 0.0071, 2.10 + DT, 2.245 + DT)
+    _hole(coll, ST, brl, CVv, OUT, 0.050, RI - 0.02, T_VB + 0.01, 40)                          # порт Ø100 под блок клапанов (A4H11321)
+    _hole(coll, ST, brl, CT, OUT, 0.014, RI - 0.02, T_TB + 0.01, 20)                          # канал трубки 6 в кольцевую полость
+    for a in (0.06, -0.06):
+        for b in (0.06, -0.06): _hole(coll, ST, brl, CVv + Y * a + Zd * b, OUT, 0.0081, T_VB - 0.034, T_VB + 0.01, 12)      # М16, 4 шт.
+    for a in (0.035, -0.035):
+        for b in (0.035, -0.035): _hole(coll, ST, brl, CT + Y * a + Zd * b, OUT, 0.0061, T_TB - 0.048, T_TB + 0.01, 12)     # М12, 4 шт.
     A21 = Vector((-sx, 0, 0)); C21 = CY + Y * 3.10        # порт трубки 21 в нижнем корпусе
     _hole(coll, ST, brl, C21, A21, 0.0125, RI - 0.01, RH + 0.05, 16)
     for du in (0.022, -0.022):
         _hole(coll, ST, brl, C21 + Y * du, A21, 0.006, RH - 0.02, RH + 0.05, 12)
     _mk(brl, 'cyl_barrel', '561-50-8A110')
     # (2) шток с головкой, юбкой и проушиной
-    rod = _rev(coll, 'rod', [(0, ROD_END - 0.03), (0.06, ROD_END - 0.03), (0.085, 1.9375), (0.125, 1.9375), (0.125, 1.9825),
-                             (R_ROD, 1.9825), (R_ROD, 2.6935), (0.117, 2.6935), (0.117, 2.80), (0.111, 2.80), (0.111, 2.90),
+    # головка — A4H11321 (1,82 мм/пкс по Ø210): плоская шейка 69 × 175 мм от проушины до 0,115 м, верх головки под седлом кожуха в 0,1165 м от пальца
+    rod = _rev(coll, 'rod', [(0, UE + 0.1165), (0.095, UE + 0.1165), (0.103, UE + 0.1245), (R_ROD, UE + 0.1300), (R_ROD, 2.6935), (0.117, 2.6935), (0.117, 2.80), (0.111, 2.80), (0.111, 2.90),
                              (0.117, 2.90), (0.117, 2.9465), (R_RODI, 2.9465), (R_RODI, 2.0125), (0, 2.0125)], CY, Y, ST, 48)
     # проушина — кольцо Ø180 шириной 120 вокруг оси пальца A (по рисунку 029005: круглая головка с шейкой), не брусок
     # разрез G-G (стр. 160): Ø178 × 69 мм, гнездо Ø130 с канавками колец; было 120 мм — не входила в вилку рамы с просветом 86 мм
     CE = Vector((cx, UE, cz)); XA = Vector((1, 0, 0))
     eye = _rev(coll, 'rod_eye', [(0, -0.0345), (0.085, -0.0345), (0.089, -0.0305), (0.089, 0.0305), (0.085, 0.0345), (0, 0.0345)], CE, XA, ST, 48)
-    rod = _union([rod, eye])
+    neck = box(coll, 'tmp', (0.0688, 0.1230, 0.1750), (cx, UE + 0.0615, cz), ST, bevel=0.0)
+    rod = _union([rod, neck, eye])
+    for a, b in SEAT_BOLTS[:4]: _hole(coll, ST, rod, Vector((cx + a, UE + 0.1165, cz + b)), Y, 0.0051, -0.001, 0.016, 12)
     cut(rod, _rev(coll, 'tmp_cut', [(0, -0.2), (0.0651, -0.2), (0.0651, -0.0299), (0.0682, -0.0299), (0.0682, -0.0258), (0.0651, -0.0258), (0.0651, 0.0258), (0.0682, 0.0258),
                                     (0.0682, 0.0299), (0.0651, 0.0299), (0.0651, 0.2), (0, 0.2)], CE, XA, ST, 48))
     # (3) упор, (13) кольцо износа
@@ -376,7 +392,7 @@ def fig_cyl(coll, M, side):
     # (4) фланец-направляющая: буртик 2,12…2,20, вставка до 2,50; канавки под кольца 7, 9 и защитное 8
     fl = _rev(coll, 'flange', [(0.110, 2.12), (0.147, 2.12), (0.147, 2.20), (RI, 2.20), (RI, 2.235), (0.113, 2.235),
                                (0.113, 2.245), (RI, 2.245), (RI, 2.265), (0.113, 2.265), (0.113, 2.2785), (RI, 2.2785),
-                               (RI, 2.50), (0.110, 2.50)], CY, Y, ST, 48)
+                               (RI, 2.46), (0.110, 2.46)], CY, Y, ST, 48)
     holes(fl, 0.0075, 2.0, 2.3)
     _mk(fl, 'flange', '561-50-81140')
     _torus(coll, RB, 'oring', '07000-55240', CY, Y, 0.116, 0.0029, 2.24)                       # 7
@@ -397,25 +413,24 @@ def fig_cyl(coll, M, side):
     _ring(coll, RB, 'packing', '561-50-86110', CY, Y, 0.110, R_ROD, 2.17, 2.19, rho=RUBBER, seg=48)
     _ring(coll, RB, 'packing', s['pack2'], CY, Y, 0.110, R_ROD, 2.19, 2.21, rho=RUBBER, seg=48)
     _ring(coll, ST, 'bushing', '561-50-82331', CY, Y, 0.110, R_ROD, 2.21, 2.33, rho=8800.0, seg=48)
-    _ring(coll, ST, 'bushing', '561-50-82331', CY, Y, 0.110, R_ROD, 2.38, 2.50, rho=8800.0, seg=48)
+    _ring(coll, ST, 'bushing', '561-50-82331', CY, Y, 0.110, R_ROD, 2.34, 2.46, rho=8800.0, seg=48)
     # (19) втулка проушины, (20) стопорные кольца, (18) кольца — в проушине штока, ось пальца A
-    sph_bushing(coll, ST, '561-50-62310', CE, XA, XA, 0.058, 0.0401, 0.0345, 0.065, 0.0255, 0.0275)
+    Rt = (_strut_matrix(side, True).to_3x3() @ Matrix.Rotation(math.pi, 3, 'X')).transposed() @ Vector(B(0, 0, 1)); XP = Vector((Rt.x, Rt.z, -Rt.y))     # палец A строго вдоль машины: наклон 2,25° берёт шар
+    sph_bushing(coll, ST, '561-50-62310', CE, XA, XP, 0.058, 0.0401, 0.0345, 0.065, 0.0255, 0.0275)
     for sg in (1, -1):
         t0, t1 = sorted((sg * 0.0260, sg * 0.0297))
         _ring(coll, ST, 'snapring', '04071-00130', CE, XA, 0.0680, 0.0590, t0, t1, seg=48)
-        _torus(coll, RB, 'oring', '07000-52080', CE, XA, 0.0422, 0.0019, sg * 0.0275)
+        _torus(coll, RB, 'oring', '07000-52080', CE, XP, 0.0422, 0.0019, sg * 0.0275)
     # (26–29, 32) подпиточный клапан в головке штока (радиально), (34, 35, 32) клапан датчика давления — напротив
-    CH = CY + Y * 1.9525
-    _mk(_rev(coll, 'valve', [(0.0047, 0.125), (0.012, 0.125), (0.012, 0.155), (0.0047, 0.155)], CH, OUT, ST, 6),
-        'valve', '(без номера) Valve')
-    _cyl(coll, ST, 'core', '56E-50-28330', CH, OUT, 0.004, 0.125, 0.155, seg=12)
-    _cyl(coll, ST, 'cap', '561-50-8A220', CH, OUT, 0.010, 0.155, 0.165, seg=6)
-    _torus(coll, RB, 'oring', '07000-11006', CH, OUT, 0.0115, 0.0015, 0.1565)
-    _torus(coll, RB, 'oring', '07000-52020', CH, OUT, 0.014, 0.002, 0.1275)
-    _mk(_rev(coll, 'valve86', [(0.0047, 0.125), (0.014, 0.125), (0.014, 0.165), (0.0047, 0.165)], CH, -OUT, ST, 6),
-        'valve86', '561-86-8A740')
-    _cyl(coll, ST, 'core', '56E-50-28330', CH, -OUT, 0.004, 0.125, 0.165, seg=12)
-    _torus(coll, RB, 'oring', '07000-52020', CH, -OUT, 0.016, 0.002, 0.1275)
+    CH = CY + Y * (UE + 0.1420)                               # 0,142 м от пальца — A4H11321, строка 691
+    _mk(_rev(coll, 'valve', [(0.0047, 0.1052), (0.012, 0.1052), (0.012, 0.1300), (0.0047, 0.1300)], CH, OUT, ST, 6), 'valve', '(без номера) Valve')
+    _cyl(coll, ST, 'core', '56E-50-28330', CH, OUT, 0.0045, 0.1052, 0.1300, seg=12)
+    _cyl(coll, ST, 'cap', '561-50-8A220', CH, OUT, 0.010, 0.1302, 0.1380, seg=6)
+    _torus(coll, RB, 'oring', '07000-11006', CH, OUT, 0.0112, 0.0012, 0.1316)
+    _torus(coll, RB, 'oring', '07000-52020', CH, OUT, 0.0141, 0.002, 0.1075)
+    _mk(_rev(coll, 'valve86', [(0.0047, 0.1052), (0.014, 0.1052), (0.014, 0.1200), (0.0047, 0.1200)], CH, -OUT, ST, 6), 'valve86', '561-86-8A740')
+    _cyl(coll, ST, 'core', '56E-50-28330', CH, -OUT, 0.0045, 0.1052, 0.1200, seg=12)
+    _torus(coll, RB, 'oring', '07000-52020', CH, -OUT, 0.0161, 0.002, 0.1075)
     _mk(rod, 'rod', '561-50-8A131')
     # (30, 31) воздуховыпускной клапан с прокладкой — на прижимном кольце, между болтами
     vx, vz = _polar(cx, cz, 0.132, 12.0)
@@ -435,15 +450,20 @@ def fig_cyl(coll, M, side):
         _torus(coll, RB, 'oring', '07000-53045', C21, A21, 0.01125, 0.00125, t0)
         _ring(coll, RB, 'backup', '07001-03045', C21, A21, 0.0125, 0.010, t0 + 0.003, t0 + 0.005, rho=1400.0, seg=24)
     shift_rod([o for o in coll.objects if '@' + s['cyl'] in o.name and o.name.split('@')[1] in ROD_PN])
+    shift_rod([o for o in coll.objects if '@' + s['cyl'] in o.name and o.name.split('@')[1] in GLAND_PN + (s['seal'], s['pack2'])], DT)
 
 
 ROD_PN = ('561-50-8A131', '561-50-81410', '561-50-81320', '561-50-62310', '04071-00130', '07000-52080', '(без номера) Valve', '56E-50-28330', '561-50-8A220', '07000-11006', '07000-52020', '561-86-8A740')
 
 
-def shift_rod(objs):
-    """Детали, стоящие на штоке, сдвигаются к дну гильзы на COMP (исходная система, до поворота: вверх)."""
+GLAND_PN = ('561-50-81140', '07000-55240', '07001-05240', '07043-00108', '561-50-8A150', '01011-81425', '01643-31445', '561-50-81340', '561-50-86110', '561-50-82331', '566-50-11350', '566-50-21260')
+SEAT_BOLTS = [(0.065, 0.051), (0.065, -0.051), (-0.065, 0.051), (-0.065, -0.051), (-0.115, 0.078), (-0.115, -0.078)]     # болты седла кожуха (вдоль пальца, поперёк) — A4H11321, вид сверху
+
+
+def shift_rod(objs, d=None):
+    """Сдвиг деталей вдоль оси стойки к дну гильзы (исходная система, до поворота: вверх): шток с кожухом — на COMP, направляющая гильзы — на DT."""
     for o in objs:
-        o.matrix_world = Matrix.Translation(Vector((0.0, 0.0, COMP))) @ o.matrix_world
+        o.matrix_world = Matrix.Translation(Vector((0.0, 0.0, COMP if d is None else d))) @ o.matrix_world
 
 
 # ---------------------------------------------------------------- рисунок 029006 / 029019 — блок клапанов 1/2, 2/2
@@ -559,18 +579,18 @@ def fig_cover(coll, M, side):
     ST = M['steel']; pre = set(coll.objects)
     cx, cz = sx * RX, FZ
     Y = Vector((0, 1, 0)); CZ = Vector((cx, 0, cz))
-    # 19.12.2026 — по разрезу мануала (стр. 196): кожух Ø313 висит на головке штока и закрывает верх гильзы до 0,50 м
-    # от пальца A. Седло 1 — кольцо на головке штока (r 0,125…0,157), обечайка 2 и полукожух 3 — оболочка r 0,150…0,157.
-    seat = _rev(coll, 'seat', [(0.125, 1.9725), (0.157, 1.9725), (0.157, 1.9825), (0.125, 1.9825)], CZ, Y, ST, 48)
-    polar = lambda ang: _polar(cx, cz, 0.141, ang)
-    holes = [polar(a) for a in (30.0, 90.0, 150.0, 210.0, 270.0, 330.0)]
-    for px, pz in holes:
-        _hole(coll, ST, seat, Vector((px, 0, pz)), Y, 0.0055, 1.9, 2.1, 12)
-        _fasten(coll, M, '01010-81020', '01643-31032', (px, 1.9725, pz), (0, -1, 0))
+    # A4H11321 (стр. 196): седло 1 — лист на головке штока, верх в 0,110 м от пальца A, вырез под шейку; обечайка 2 и полукожух 3 — оболочка Ø313 до 0,520 м
+    # (на [159] 0,110 и 0,526). До 22.12.2026 седло стояло на 0,165 м, низ на 0,50 — головка входила в вилку рамы на 19 мм.
+    UE = ROD_END - 0.09
+    seat = _rev(coll, 'seat', [(0, UE + 0.1100), (0.1565, UE + 0.1100), (0.1565, UE + 0.1163), (0, UE + 0.1163)], CZ, Y, ST, 48)
+    cut(seat, box(coll, 'tmp_cut', (0.0830, 0.05, 0.1870), (cx, UE + 0.113, cz), ST, bevel=0.0))
+    for a, b in SEAT_BOLTS:
+        q = Vector((cx + a, 0, cz + b)); _hole(coll, ST, seat, q, Y, 0.0055, UE + 0.09, UE + 0.13, 16)
+        _fasten(coll, M, '01010-81020', '01643-31032', q + Y * (UE + 0.1100), (0, -1, 0), shank=0.020)
     _clean(seat)
     _mk(seat, 'seat', '561-50-81190')
-    _ring(coll, ST, 'cover', '561-50-83171', CZ, Y, 0.157, 0.150, 1.9825, 2.14, seg=48)
-    _ring(coll, ST, 'cover', '561-50-83181', CZ, Y, 0.157, 0.150, 2.14, UE_COVER, seg=48)
+    _ring(coll, ST, 'cover', '561-50-83171', CZ, Y, 0.1565, 0.1500, UE + 0.1163, UE + 0.3000, seg=48)
+    _ring(coll, ST, 'cover', '561-50-83181', CZ, Y, 0.1565, 0.1500, UE + 0.3000, UE_COVER, seg=48)
     # колпачок 09415-03614 (поз. 6) — на наружной поверхности обечайки
     _cyl(coll, ST, 'cap', '09415-03614', Vector((cx, 2.05, 0.0)), Vector((0, 0, 1)), 0.02, cz + 0.157, cz + 0.177)
     shift_rod([o for o in coll.objects if o not in pre])
@@ -579,20 +599,20 @@ def fig_cover(coll, M, side):
 # ---------------------------------------------------------------- рисунок 029008 / 029021 — датчик давления
 def fig_sensor(coll, M, side):
     """Датчик давления 7861-93-1620 (рис. F4400-029008 / 029021; мануал SRU05912-00 поз. 4) — ввёрнут в клапан
-    561-86-8A740 в головке штока, кольца 07000-51009 и 07002-51823 под ним. ОЦЕНКА: габарит датчика Ø24 × 50."""
+    561-86-8A740 в головке штока, кольца 07000-51009 и 07002-51823 под ним. ОЦЕНКА: габарит датчика Ø24 × 28 (под кожухом, A4H11321)."""
     s = SIDE[side]; sx = s['sx']; HW._fig(s['sensor']); pre = set(coll.objects)
-    CH = Vector((sx * RX, 1.9525, FZ)); A = Vector((-sx, 0, 0))
-    _cyl(coll, M['steel'], 'sensor', '7861-93-1620', CH, A, 0.012, 0.165, 0.215, seg=16)
-    _torus(coll, M['rubber'], 'oring', '07000-51009', CH, A, 0.0135, 0.0013, 0.1663)
-    _torus(coll, M['rubber'], 'oring', '07002-51823', CH, A, 0.0135, 0.0013, 0.1695)
+    CH = Vector((sx * RX, ROD_END - 0.09 + 0.1420, FZ)); A = Vector((-sx, 0, 0))     # под кожухом (r 0,150)
+    _cyl(coll, M['steel'], 'sensor', '7861-93-1620', CH, A, 0.012, 0.1202, 0.1480, seg=16)
+    _torus(coll, M['rubber'], 'oring', '07000-51009', CH, A, 0.0134, 0.0013, 0.1216)
+    _torus(coll, M['rubber'], 'oring', '07002-51823', CH, A, 0.0134, 0.0013, 0.1245)
     shift_rod([o for o in coll.objects if o not in pre])
 
 
 # ---------------------------------------------------------------- рисунок 029009 / 029022 — смазка 1/2
-LUBE_BLK = (0.100, 0.176, -0.235)                          # прилив смазки на внутренней стенке плеча рычага: |u| к оси машины, h, dz (рис. 329) — ОЦЕНКА
+LUBE_BLK = (0.154, 0.176, -0.290)                          # прилив смазки на внутренней стенке плеча рычага: |u| к оси машины, h, dz (рис. 329) — ОЦЕНКА
 LUBE_H = (0.190, 0.162)                                    # каналы прилива: верхний — палец цилиндра (a), нижний — палец тяги (b)
-LUBE_CLIP = (0.100, 0.176, -0.310)                         # гнездо М10 болта нижней пары хомутов в плече
-LUBE_X = 0.116                                             # |u| трубок вдоль рычага
+LUBE_CLIP = (0.1708, 0.176, -0.340)                        # торец бобышки М10 болта нижней пары хомутов (рис. 329: круглая бобышка рядом с приливом)
+LUBE_X = 0.178                                             # |u| трубок вдоль рычага
 
 
 def fig_lube(coll, M, side):
@@ -607,20 +627,20 @@ def fig_lube(coll, M, side):
     ST = M['steel']; cx, cz = sx * RX, FZ
     Y = Vector((0, 1, 0)); X = Vector((sx, 0, 0)); Zd = Vector((0, 0, 1)); K0 = Vector((cx, YK_S, cz)); before = set(coll.objects)
     Q = lambda u, h, z: tuple(K0 + X * u + Y * h + Zd * z)
-    h0 = H_EYE + T_FLAG + 0.0115; hh = h0 + 0.032; ub = -LUBE_X; hu, hl = LUBE_H; zb = LUBE_BLK[2]; zt = -0.352
+    h0 = H_EYE + T_FLAG + 0.0115; hh = h0 + 0.032; ub = -LUBE_X; hu, hl = LUBE_H; zb = LUBE_BLK[2]; zt = -0.374
     for eu, ez in (EYE_CYL, EYE_TIE):
         _cyl(coll, ST, 'nipple', '562-95-13150', Q(eu, 0, ez), Y, 0.006, h0 - 0.0115, h0 + 0.020, seg=6)
         _mk(tube(coll, 'elbow', [Q(eu, h0 + 0.020, ez), Q(eu, hh, ez), Q(eu - 0.024, hh, ez)], 0.007, ST, 8), 'elbow', '421-09-12540')
     ztb = zt - 0.028                                         # спуск трубки b — за спуском трубки a
-    ta = [Q(-0.024, hh, EYE_CYL[1]), Q(ub, hh, EYE_CYL[1]), Q(ub, hh - 0.004, zt), Q(ub, hu, zt), Q(ub, hu, zb - 0.036)]
-    tb = [Q(-0.024, hh, EYE_TIE[1]), Q(-0.060, hh, EYE_TIE[1]), Q(ub, hh, -0.560), Q(ub, hh + 0.018, -0.430), Q(ub, hh + 0.018, ztb - 0.030), Q(ub, hl + 0.030, ztb - 0.030), Q(ub, hl, zt - 0.010), Q(ub, hl, zb - 0.036)]
+    ta = [Q(-0.024, hh, EYE_CYL[1]), Q(ub, hh, EYE_CYL[1]), Q(ub, hh - 0.004, zt), Q(ub, hu, zt), Q(ub, hu, zb - 0.0395)]
+    tb = [Q(-0.024, hh, EYE_TIE[1]), Q(-0.060, hh, EYE_TIE[1]), Q(ub, hh, -0.540), Q(ub, hh + 0.012, -0.470), Q(ub, hh + 0.012, ztb - 0.020), Q(ub, hl + 0.030, ztb - 0.020), Q(ub, hl, zt - 0.010), Q(ub, hl, zb - 0.0395)]
     _mk(tube(coll, 'lube_tube', ta, 0.004, ST, 8), 'lube_tube', s['tube1']); _mk(tube(coll, 'lube_tube', tb, 0.004, ST, 8), 'lube_tube', s['tube2'])
-    uc = -LUBE_BLK[0] - 0.006
+    uc = -LUBE_BLK[0] - 0.010
     for h in LUBE_H:                                         # штуцеры в приливе; трубка подходит с перегибом 10 мм
         _mk(tube(coll, 'connector', [Q(uc, h, zb - 0.0165), Q(uc, h, zb - 0.026), Q(ub, h, zb - 0.036)], 0.0062, ST, 6), 'connector', '423-09-12110')
-    _mk(tube(coll, 'elbow', [Q(uc, hu, zb + 0.0165), Q(uc, hu, zb + 0.036), Q(uc - 0.022, hu, zb + 0.036)], 0.007, ST, 8), 'elbow', '561-95-63290')
-    _cyl(coll, ST, 'nipple', '423-70-11160', Q(uc, hl, zb + 0.0165), Zd, 0.006, 0.0, 0.015, seg=6)
-    _mk(tube(coll, 'elbow', [Q(uc, hl, zb + 0.0315), Q(uc, hl, zb + 0.050), Q(uc - 0.022, hl, zb + 0.050)], 0.007, ST, 8), 'elbow', '561-95-63290')
+    _mk(tube(coll, 'elbow', [Q(uc, hu, zb + 0.0165), Q(uc, hu, zb + 0.0255), Q(uc - 0.022, hu, zb + 0.0255)], 0.007, ST, 8), 'elbow', '561-95-63290')
+    _cyl(coll, ST, 'nipple', '423-70-11160', Q(uc, hl, zb + 0.0165), Zd, 0.006, 0.0, 0.008, seg=6)
+    _mk(tube(coll, 'elbow', [Q(uc, hl, zb + 0.0245), Q(uc, hl, zb + 0.0335), Q(uc - 0.022, hl, zb + 0.0335)], 0.007, ST, 8), 'elbow', '561-95-63290')
     # нижняя пара хомутов — на горизонтальных участках, болт в плечо рычага
     zc = LUBE_CLIP[2]; hm = (hu + hl) / 2
     for h, sg in ((hu, 1), (hl, -1)):
@@ -629,7 +649,7 @@ def fig_lube(coll, M, side):
         cut(c, _rev(coll, 'tmp_cut', [(0, -9.0), (0.0052, -9.0), (0.0052, 9.0), (0, 9.0)], Vector(Q(0, hm, zc)), X, ST, 12)); _mk(c, 'clip', '04434-50610')
     _fasten(coll, M, '01010-81020', '01643-31032', Q(ub - 0.0068, hm, zc), -X, shank=0.020)
     # верхняя пара — на спусках, стянута болтом с гайкой
-    hv = 0.214; z1, z2 = zt, ztb - 0.030; zm = (z1 + z2) / 2
+    hv = 0.214; z1, z2 = zt, ztb - 0.020; zm = (z1 + z2) / 2
     for z, sg in ((z1, 1), (z2, -1)):
         c = box(coll, 'clip', (0.013, 0.018, abs(z1 - z2) / 2 + 0.0085), Q(ub, hv, zm + sg * (abs(z1 - z2) / 4 + 0.0045)), ST, bevel=0.0)
         cut(c, _rev(coll, 'tmp_cut', [(0, -9.0), (0.0043, -9.0), (0.0043, 9.0), (0, 9.0)], Vector(Q(ub, 0, z)), Y, ST, 12))
@@ -709,14 +729,15 @@ def lever_solid(P):
     f = SD.smin(f, boss, 0.012)
     ztab = [-0.710, -0.648, -0.550, -0.450, -0.400, -0.350, -0.300, -0.250, -0.180, 0.0]
     wl = np.interp(z, ztab, [0.062, 0.066, 0.066, 0.082, 0.098, 0.100, 0.092, 0.086, 0.084, 0.084])                      # полуширина плеча ниже плиты
-    wt = np.interp(z, ztab, [0.062, 0.062, 0.060, 0.080, 0.100, 0.118, 0.138, 0.160, 0.190, 0.190])                      # верхняя щека: сужается от плиты к проушинам (план [159])
+    wt = np.interp(z, ztab, [0.062, 0.062, 0.060, 0.080, 0.100, 0.118, 0.136, 0.155, 0.190, 0.190])                      # верхняя щека: сужается от плиты к проушинам (план [159])
     side = SD.poly2d(P[:, [2, 1]], ARM_SIDE); tip = np.hypot(u, z + 0.648) - 0.0605
     arm = SD.smax(side, au - wl, 0.012); top = SD.smax(SD.smax(side, au - wt, 0.012), 0.150 - h, 0.010)
     arm = np.where(z < -0.648, SD.smax(side, tip, 0.012), arm); top = np.where(z < -0.648, 1.0, top)
     f = SD.smin(f, SD.smin(arm, top, 0.020), 0.020)
     for ez in (EYE_CYL[1], EYE_TIE[1]):                                                                                      # бобышки пальцев на щеках
         q = np.hypot(u, z - ez); f = SD.smin(f, SD.extrude(q - 0.060, h, H_BOT - 0.001, H_CHEEK + 0.001, 0.005), 0.012)
-    return np.minimum(f, SD.box(P, (-LUBE_BLK[0], LUBE_BLK[1], LUBE_BLK[2]), (0.030, 0.036, 0.016), 0.003))                  # прилив смазки (рис. 329)
+    f = np.minimum(f, np.maximum(np.hypot(h - LUBE_CLIP[1], z - LUBE_CLIP[2]) - 0.0100, np.maximum(-LUBE_CLIP[0] - u, u + 0.090)))
+    return np.minimum(f, SD.box(P, (-LUBE_BLK[0], LUBE_BLK[1], LUBE_BLK[2]), (0.022, 0.034, 0.016), 0.003))                  # прилив смазки (рис. 329)
 
 
 def lever_fn(P):
@@ -742,11 +763,12 @@ def lever_fn(P):
     r = np.hypot(u, z); f = np.maximum(f, -np.maximum(r - 0.0528, h - 0.2150)); f = np.maximum(f, -(r - 0.0478))             # шкворень Ø105, сверху Ø95
     for bu, bz in LEVER_BOLTS:
         q = np.hypot(u - bu, z - bz); f = np.maximum(f, -(q - 0.0190)); f = np.maximum(f, -np.maximum(q - 0.0370, h - (H_JOINT - 0.063)))   # отверстия и цековки снизу
-    f = np.maximum(f, -np.maximum(np.abs(u) - 0.0142, 0.2146 - h))                                                           # шпоночный паз вдоль машины
+    f = np.maximum(f, -np.maximum(np.abs(u) - 0.0155, 0.2128 - h))                                                           # шпоночный паз вдоль машины
+    f = np.where(r < 0.082, np.maximum(f, 0.0722 - h), f)                                                                    # обработанный торец бобышки над шаром втулки K
     for dh in LUBE_H:                                                                                                         # каналы прилива смазки
-        f = np.maximum(f, -np.maximum(np.hypot(u + LUBE_BLK[0] + 0.006, h - dh) - 0.0040, np.abs(z - LUBE_BLK[2]) - 0.030))
+        f = np.maximum(f, -np.maximum(np.hypot(u + LUBE_BLK[0] + 0.010, h - dh) - 0.0040, np.abs(z - LUBE_BLK[2]) - 0.030))
     q = np.hypot(h - LUBE_CLIP[1], z - LUBE_CLIP[2])
-    return np.maximum(f, -np.maximum(q - 0.0050, u + LUBE_CLIP[0] - 0.026))
+    return np.maximum(f, -np.maximum(q - 0.0051, u + LUBE_CLIP[0] - 0.026))
 
 
 T_FLAG = 0.1164                          # низ флажка над серединой проушины — разрез A-A
@@ -767,7 +789,7 @@ def fig_lever(coll, M, side):
     Y = Vector((0, 1, 0)); Z = Vector((0, 0, 1)); X = Vector((sx, 0, 0)); K0 = Vector((cx, YK_S, cz))
     before = set(coll.objects)
     # --- рычаг: сетка в осях (наружу, вверх, вперёд) → система стойки
-    bm = SD.Grid((0, 0, 0), np.eye(3), (-0.205, -0.024, -0.712), (0.205, H_JOINT + 0.002, 0.182), 0.0035).mesh_fn(lever_fn)
+    bm = SD.Grid((0, 0, 0), np.eye(3), (-0.2050371, -0.0240371, -0.7120371), (0.205, H_JOINT + 0.002, 0.182), 0.0035).mesh_fn(lever_fn)
     for v in bm.verts: v.co = Vector(B(cx + sx * v.co.x, YK_S + v.co.y, cz + v.co.z))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     _mk(_finish(_mesh_obj('lever', bm), coll, ST, 0.0, smooth_angle=50.0), 'lever', '561-40-81311')
@@ -775,11 +797,15 @@ def fig_lever(coll, M, side):
         _fasten(coll, M, '01011-63620', '01643-33690', K0 + X * u + Z * dz + Y * (H_JOINT - 0.063), -Y, shank=0.120)
     for sg in (1, -1):
         _mk(box(coll, 'key', (0.028, 0.0300, 0.084), (cx, YK_S + 0.2296, cz + sg * 0.0955), ST, bevel=0.0), 'key', '561-40-81170')
+    import hd785_steer_front as HST                         # вторые концы тяги и цилиндра: их проушины наклонены к пальцам на 6…7° (шар во втулке)
+    J = joints(side); eye_ax = {EYE_CYL: HST.eye_axis(J['CYL'], (sx * HST.CYL_PIN[0], HST.CYL_Y, HST.CYL_PIN[1])), EYE_TIE: HST.eye_axis(J['TIE'], (sx * HST.X_TIE_IN, HST.Y_LINK, HST.Z_TIE_IN))}
+    o_, a_, f_ = strut_axes(side); Ri = Matrix((o_ * sx, a_, f_))
     for (eu, ez), sg in ((EYE_CYL, -1), (EYE_TIE, 1)):
         Ce = K0 + X * eu + Y * H_EYE + Z * ez
         flag_pin(coll, M, 'pin', '561-40-61531', Ce, Y, 0.02495, T_FLAG, -0.1085, Z * sg, 0.060)
+        ae = Ri @ eye_ax[(eu, ez)]
         for q in (1, -1):
-            collar_bush(coll, M, Ce, Y, q); _cup(coll, M, '561-40-61631', Ce, Y, q, CUP_50)
+            collar_bush(coll, M, Ce, Y, q); _cup(coll, M, '561-40-61631', Ce, Y, q, CUP_50, Ae=ae)
     # --- шкворень, держатель (ось стойки)
     kp = _rev(coll, 'kingpin', [(0, -0.0690), (0.0500, -0.0690), (0.0525, -0.0665), (0.0525, 0.2145), (0.0475, 0.2145), (0.0475, H_JOINT - 0.0005), (0, H_JOINT - 0.0005)], K0, Y, ST, 48)
     hd = _rev(coll, 'holder', [(0, -0.0900), (0.0550, -0.0900), (0.0550, -0.1030), (0.0700, -0.1030), (0.0700, -0.0850), (0.0640, -0.0718), (0.0490, -0.0718), (0.0490, -0.0692), (0, -0.0692)], K0, Y, ST, 48)
@@ -814,7 +840,7 @@ def fig_lever(coll, M, side):
     oC = aC if aC.dot(Bc - Cc) < 0 else -aC
     nB = dB.cross(nrm); nB = nB if nB.dot(oB) > 0 else -nB
     nC = dC.cross(nrm); nC = nC if nC.dot(oC) > 0 else -nC
-    RA = 0.140
+    RA = RA_ARM
     Be = Bc - dB * 0.086; Ce = Cc - dC * 0.086               # торцы плиты — в стенке проушин (Ø136…206), отверстия не затрагиваются
     P0 = Be - oB * 0.030; P3 = Ce - oC * 0.030
     P1 = P0 - dB * 0.80 * LB; P2 = P3 - dC * 0.98 * LC        # прямая длинная ветвь — к передней опоре C (рис. J3630-009002)
@@ -848,8 +874,8 @@ def fig_lever(coll, M, side):
         o.matrix_world.translation = Vector(B(*c))
         bpy.context.view_layer.update()
         return o
-    for q in (0.30, 0.50, 0.70):                             # три прилива на наружной грани прямой ветви к опоре C (назначение — НЕТ ДАННЫХ)
-        arm_parts.append(ob(Kv + dC * LC * q + nC * (RA + (0.030 - RA) * q * LC / (LC - 0.086) + 0.006), (0.045, 0.06, 0.03), dC, nC))
+    for Pf, t_, n_, v_ in arm_pads(side):                    # две площадки под кронштейны ступени (рис. 454, [159]: 125 × 63 мм, по 2 отверстия М12 через 47 мм)
+        arm_parts.append(ob(Pf - n_ * 0.020, (0.125, 0.063, 0.040), dC, nC))
     # гнездо шкворня по рисунку: со стороны прямой ветви — плоская грань (прилив вдоль ветви) с бобышкой пробки
     arm_parts.append(ob(Kv + dC * 0.07 + nC * 0.128, (0.26, 0.140, 0.040), dC, nC))   # вне отверстия Ø210 — вырез не нужен
     arm_parts.append(_rev(coll, 'arm_boss', [(0, 0.144), (0.014, 0.144), (0.014, 0.160), (0, 0.160)], Kv + dC * 0.13, nC, ST, 16))
@@ -857,6 +883,8 @@ def fig_lever(coll, M, side):
     arm_parts.append(ob(Cc - dC * 0.125, (0.10, 0.150, 0.080), dC, oC))
     arm_parts.append(ob(Bc - dB * 0.120, (0.09, 0.150, 0.080), dB, oB))
     arm = _union(arm_parts)
+    for Pf, t_, n_, v_ in arm_pads(side):
+        for q in (-1, 1): _hole(coll, ST, arm, Pf + t_ * (q * 0.0235), -n_, 0.0051, -0.01, 0.030, 16)
     cut(arm, _rev(coll, 'tmp_cut', [(0.1040, -0.0596), (0.1088, -0.0596), (0.1088, -0.0550), (0.1040, -0.0550)], Kv, nrm, ST, 48))   # канавка кольца 04071-00210
     _mk(arm, 'arm', s['arm'])                              # вершина, ветви и проушины — одна деталь
 
@@ -866,7 +894,7 @@ def fig_lever(coll, M, side):
 # рычаг кулака 561-40-81311 (170 кг), цапфа ступицы — заодно с корпусом. Узел цилиндра строится в исходной ориентации
 # (корпус сверху, ось x = ±RX), поворачивается на 180° вокруг горизонтальной оси x (_flip_cylinder), затем
 # разворачивается вокруг своей оси (клапаны — вперёд, от шины), наклоняется на INCL и переносится проушиной в точку A.
-UE_COVER = 2.3075                            # низ кожуха до сдвига штока: 0,50 м от оси пальца A (разрез мануала)
+UE_COVER = 1.8075 + 0.520                    # низ кожуха до сдвига штока: 0,520 м от оси пальца A (A4H11321)
 FLIP_SEAT_BOT_T = 1.60                       # опорная высота поворота (исторически — низ седла), служит только для FLIP_Y0
 FLIP_Y0 = (FLIP_SEAT_BOT_T + 3.0475) / 2
 EYE_S = YK_S + S_KP                          # центр проушины штока в системе стойки (после поворота)
@@ -921,6 +949,17 @@ def joints(side):
     return dict(A=(sx * X_TOP, Y_TOP, Z_TOP), K=S2W(side, (cx, YK_S, FZ)),
                 B=(sx * PIV_B[0], PIV_B[1], PIV_B[2]), C=(sx * PIV_C[0], PIV_C[1], PIV_C[2]),
                 TIE=S2W(side, e(EYE_TIE)), CYL=S2W(side, e(EYE_CYL)), TIE_S=e(EYE_TIE), CYL_S=e(EYE_CYL), YB=YB_S)
+
+
+RA_ARM = 0.140                                        # радиус плиты А-рычага вокруг шкворня
+
+
+def arm_pads(side):
+    """Площадки под кронштейны ступени на наружной грани ветви C: (центр лица, вдоль ветви от K, наружу, вверх). Места — [159] спереди и сбоку: (1,145; 3,548) и (1,359; 3,341)."""
+    J = joints(side); K, Bc, Cc = Vector(J['K']), Vector(J['B']), Vector(J['C'])
+    v = (Bc - K).cross(Cc - K).normalized(); v = v if v.y > 0 else -v; d = (Cc - K).normalized(); L = (Cc - K).length; n = d.cross(v)
+    n = n if n.dot(Cc - Bc) > 0 else -n
+    return [(K + d * (L * q) + n * (RA_ARM + (0.030 - RA_ARM) * q * L / (L - 0.086) + 0.012), d, n, v) for q in (0.62, 0.404)]
 
 
 def fig_knuckle(coll, M, side):

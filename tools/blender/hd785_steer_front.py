@@ -41,6 +41,7 @@ CYL_Y = Y_LINK
 T_HUB = 0.0770                     # полувысота ступицы рычага — разрез D-D
 R_TIE, R_CYL_BASE, R_CYL_ROD = 0.0865, 0.088, 0.0785       # наружные радиусы проушин: E-E, F-F, A-A
 R_ROD = 0.0365                     # тяга Ø73 — план [159]
+GS = 0.0000371                     # сдвиг сетки поля: узлы не лежат на плоскостях деталей (иначе незамкнутые рёбра)
 NO_PN = 'НЕТ ДАННЫХ (%s ОЦЕНКА)'
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 # коробка рычага: стык с рукавами |x| 0,369; высоты от Y_LINK — F-F и вид спереди; z — план
@@ -55,6 +56,11 @@ def kp_axis(sx):
 
 
 def ring_len(t0, t1, sg): return sorted((sg * t0, sg * t1))
+
+
+def eye_axis(P, Q):
+    """Ось проушины тяги или цилиндра между точками P и Q: поперёк детали, ближайшая к вертикали."""
+    a = (Vector(Q) - Vector(P)).normalized(); return (Y - a * a.y).normalized()
 
 
 def build_mount_plates(coll, M):
@@ -103,7 +109,7 @@ def cross_fn(P):
     s3 = np.minimum(s3, np.maximum(fan, np.abs(h) - 0.074)); s3 = np.maximum(s3, -np.maximum(r3 - 0.046, 0.0575 - np.abs(h)))
     slot = np.minimum(s3, s4)
     cav = np.maximum(SD.smin(body, arm, 0.020) + 0.024, 0.026 - slot); cav = np.where(ax > XT - 0.030, np.maximum(arm + 0.024, 0.026 - slot) - 0.0, cav)
-    end = np.maximum(_rb2(h, z, 0.5 * (H0 + H1) + 0.09, zm, 0.5 * (H1 - H0) + 0.06, hz - 0.024, 0.02), XT - 0.040 - ax)                   # открытый торец рукава
+    end = np.maximum(_rb2(h, z, 0.0220, zm, 0.1770, hz - 0.024, 0.02), XT - 0.040 - ax)                   # открытый торец рукава
     f = np.maximum(s, -np.minimum(cav, np.maximum(end, arm + 0.0 * x - 0.02)))
     f = SD.smax(f, -slot, 0.004)
     f = np.maximum(f, -np.maximum(_rb2(x, z, 0, 2.735, 0.084, 0.085, 0.030), H1 - 0.011 - h))                                              # карман вокруг пальца 4
@@ -128,7 +134,7 @@ def build_steer_cross(coll, M):
     втулки рамы J3100-118001: 561-40-41120 ×2, 561-40-61330 ×4; пальцы 561-40-61570 ×2, 561-40-61522; шайба-плита 561-40-41140, стопорное кольцо 04064-05520,
     пыльники 561-40-61631 ×4, стопорные болты 01010-81425 с шайбами 569-40-61710 ×3."""
     ST = M["steel"]; O = Vector((0.0, Y_LINK, 0.0))
-    bm = SD.Grid((0, 0, 0), np.eye(3), (-XT, H0 - 0.002, 2.566), (XT, H1 + 0.384, ZF + 0.075), 0.0045).mesh_fn(cross_fn)
+    bm = SD.Grid((0, 0, 0), np.eye(3), (-XT - GS, H0 - 0.002 - GS, 2.566 - GS), (XT, H1 + 0.384, ZF + 0.075), 0.0045).mesh_fn(cross_fn)
     for v in bm.verts: v.co = Vector(B(v.co.x, Y_LINK + v.co.y, v.co.z))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     _mk(_finish(_mesh_obj('frame_steer_cross', bm), coll, ST, 0.0, smooth_angle=50.0), 'frame_steer_cross', NO_PN % 'коробка рычага трапеции на раме, рис. 515 деталь D')
@@ -142,10 +148,8 @@ def build_steer_cross(coll, M):
     for sg in (1, -1): _ring(coll, ST, 'bushing', '561-40-41120', C4, Y, 0.0378, 0.0302, *ring_len(0.0846, 0.1266, sg), seg=48)
     HW._fig('J3630-009002')
     # палец 4 — снизу: флажок с болтом в сторону +x (план [159]: x 0,10), сверху шайба-плита 10 и стопорное кольцо 9
-    flag_pin(coll, M, 'pin_D', '561-40-61522', C4, -Y, 0.0299, T4, -0.1300, X, 0.095, th=0.0165, w=0.038, grease=False)
-    pin = [o for o in coll.objects if o.name.startswith('pin_D@561-40-61522')][-1]
-    pin = _union([pin, _rev(coll, 'tmp', [(0, 0.1280), (0.0299, 0.1280), (0.0299, 0.1318), (0.0285, 0.1318), (0.0285, 0.1362), (0.0299, 0.1362), (0.0299, 0.1400), (0.0275, 0.1424), (0, 0.1424)], C4, Y, ST, 40)])
-    _hole(coll, ST, pin, C4, Y, 0.0040, 0.0, 0.2, 12); _mk(pin, 'pin_D', '561-40-61522')
+    flag_pin(coll, M, 'pin_D', '561-40-61522', C4, -Y, 0.0299, T4, None, X, 0.095, th=0.0165, w=0.038, grease=False,
+             tip=[(0, -0.0600), (0.0040, -0.0600), (0.0040, -0.1424), (0.0275, -0.1424), (0.0299, -0.1400), (0.0299, -0.1362), (0.0285, -0.1362), (0.0285, -0.1318), (0.0299, -0.1318)])   # канал смазки сверху, канавка кольца 9
     _ring(coll, ST, 'plate_D', '561-40-41140', C4, Y, 0.0505, 0.0302, 0.1272, 0.1316, seg=48)
     _ring(coll, ST, 'snapring', '04064-05520', C4, Y, 0.0360, 0.0287, 0.1322, 0.1358, seg=40)
     for sx in (1, -1):                                     # пальцы 3 — сверху, болт вперёд
@@ -154,7 +158,7 @@ def build_steer_cross(coll, M):
         HW._fig('J3100-118001')
         for q in (1, -1): collar_bush(coll, M, Cp, Y, q, L=0.0480, t0=0.0575)
         HW._fig('J3630-009002')
-        for q in (1, -1): _cup(coll, M, '561-40-61631', Cp, Y, q, CUP_50)
+        for q in (1, -1): _cup(coll, M, '561-40-61631', Cp, Y, q, CUP_50, Ae=eye_axis(Cp, HSF.joints('L' if sx > 0 else 'R')['CYL']))
     return coll
 
 
@@ -190,7 +194,7 @@ YOKE = [(-0.05, 1.993), (X_TIE_IN, 1.993)] + [(X_TIE_IN + 0.060 * math.sin(math.
 def build_steer(coll, M):
     """Центральный рычаг и поперечные тяги — рисунок J3630-009001."""
     ST, RB = M["steel"], M["rubber"]; HW._fig('J3630-009001')
-    bm = SD.Grid((0, 0, 0), np.eye(3), (-0.256, -0.110, 1.988), (0.256, 0.132, Z_D + 0.078), 0.0035).mesh_fn(rychag_fn)
+    bm = SD.Grid((0, 0, 0), np.eye(3), (-0.256 - GS, -0.110 - GS, 1.988 - GS), (0.256, 0.132, Z_D + 0.078), 0.0035).mesh_fn(rychag_fn)
     for v in bm.verts: v.co = Vector(B(v.co.x, Y_LINK + v.co.y, v.co.z))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     _mk(_finish(_mesh_obj('rychag', bm), coll, ST, 0.0, smooth_angle=50.0), 'rychag', '561-40-81210')
@@ -204,7 +208,7 @@ def build_steer(coll, M):
         sx = HSF.SIDE[side]['sx']; J = HSF.joints(side); Ci = Vector((sx * X_TIE_IN, Y_LINK, Z_TIE_IN)); Co = Vector(J['TIE']); ax_ = (Co - Ci).normalized()
         flag_pin(coll, M, 'pin', '561-40-61531', Ci, Y, 0.02495, T_TIE, -0.1120, X * (-sx * TIE_BOLT[0]) + Z * TIE_BOLT[1], 0.060)
         for q in (1, -1):
-            collar_bush(coll, M, Ci, Y, q); _cup(coll, M, '561-40-61631', Ci, Y, q, CUP_50)
+            collar_bush(coll, M, Ci, Y, q); _cup(coll, M, '561-40-61631', Ci, Y, q, CUP_50, Ae=eye_axis(Ci, Co))
         # тяга в сборе 561-84-83550: оси проушин — поперёк тяги, наклон шара на пальцах до 6°
         up = (Y - ax_ * ax_.y).normalized()
         eye_i = pin_eye(coll, M, Ci, up, Y, R_TIE, '04071-00110'); fw = up.cross(ax_).normalized(); fw = fw if fw.z > 0 else -fw

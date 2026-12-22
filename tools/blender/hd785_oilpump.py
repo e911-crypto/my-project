@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hd785_sdf as SD  # noqa: E402
 import hd785_fastener as FST  # noqa: E402
 import hd785_wheel as HW  # noqa: E402
+import hd785_block as HB  # noqa: E402
 import hd785_frame as HF  # noqa: E402
 import hd785_geartrain as HG  # noqa: E402
 

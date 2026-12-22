@@ -18,6 +18,7 @@
 """
 import math
 
+import bpy  # noqa: F401  (bmesh доступен только после bpy)
 import bmesh
 import numpy as np
 from mathutils import Matrix, Vector

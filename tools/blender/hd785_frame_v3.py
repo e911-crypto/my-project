@@ -7,7 +7,7 @@
 Литьё — поле расстояний (hd785_sdf, mesh_fn), каждая отливка — замкнутое тело со своей полостью; короба и балки — листы со швами на стыках.
 Оси машины: x — влево, y — вверх, z — вперёд; отливки строятся для левого борта и зеркалятся.
 
-ОЦЕНКА: толщины стенок литья (28…32 мм), круглые окна башни (место ±30 мм), форма арки средней поперечины (из прежнего модуля), раскладка отверстий фланцев J3210.
+ОЦЕНКА: толщины стенок литья (28…32 мм), круглые окна башни (место ±30 мм), стенка нижней поперечной трубы, раскладка отверстий фланцев J3210.
 НЕ ПОСТРОЕНО: малые круглые площадки на внутренних стенках башен (рис. 440, 8…9 шт., назначение не установлено), планки с рядами отверстий, скобы под жгуты.
 
 Запуск проб: python3 hd785_frame_v3.py probe | build <out.blend>"""
@@ -27,6 +27,8 @@ import hd785_sdf as SD  # noqa: E402
 
 STEEL = 7850.0
 _B = None
+_EX = None
+COARSE = float(os.environ.get("V3_GRID", "1"))        # > 1 — грубая сетка отливок: быстрый прогон всего сценария, не для сдачи
 
 
 def _base():
@@ -139,7 +141,7 @@ def tail_fn(P):
 
 # ---------------------------------------------------------------- «живот»: шарнир нижнего рычага и опора цилиндра подъёма
 _az, _ay = D.ARM_F[2], D.ARM_F[1]; _hz, _hy = D.HOIST_BOT[2], D.HOIST_BOT[1]
-BELLY = [(-0.050, D.rail_bot(-0.050) + 0.006), (-0.820, D.rail_bot(-0.820) + 0.006), (-0.740, 1.600), (-0.738, 1.313), (-0.745, 1.180)] + arc(_az, _ay, 0.128, 160, 262, 8) + arc(_hz, _hy, 0.190, 235, 350, 10) + [(-0.075, 1.300)]
+BELLY = [(0.626, D.rail_bot(0.626) + 0.006), (0.0, D.rail_bot(0.0) + 0.006), (-0.750, D.rail_bot(-0.750) + 0.006), (-0.820, D.rail_bot(-0.820) + 0.006), (-0.740, 1.600), (-0.738, 1.313), (-0.745, 1.180)] + arc(_az, _ay, 0.128, 160, 262, 8) + arc(_hz, _hy, 0.190, 235, 318, 8) + list(D.BELLY_FRONT)[::-1]
 HOIST_X = (0.745, D.HOIST_FACE)          # гнездо бобышки 561-46-61390: дно и лицо, |x|
 
 
@@ -148,10 +150,12 @@ def belly_fn(P):
     s = ext_x(P, BELLY, D.RAIL_R_XI, D.RAIL_R_XO, 0.012)
     s = SD.smin(s, cx(P, _hz, _hy, 0.150, 0.740, HOIST_X[1], 0.006), 0.008)                                     # кольцо вокруг гнезда (рис. 440, деталь D)
     s = SD.smin(s, cx(P, _az, _ay, 0.100, c - D.ARM_CHEEK[1], c + D.ARM_CHEEK[1], 0.006), 0.010)
+    tz, ty, t1, t0, tx = D.LOW_TUBE; s = SD.smin(s, cx(P, tz, ty, t1, tx, 0.640, 0.003), 0.090)                    # раструб к нижней поперечной трубе
+    bore = cx(P, tz, ty, t0, 0.30, 0.600)
     pk = [(_az + 0.135 * math.cos(math.radians(a)), _ay + 0.135 * math.sin(math.radians(a))) for a in range(-90, 91, 10)] + [(-1.20, _ay + 0.135), (-1.20, _ay - 0.60), (_az, _ay - 0.60)]
     pocket = ext_x(P, pk, c - D.ARM_CHEEK[0], c + D.ARM_CHEEK[0], 0.010)
-    cav = np.maximum(np.maximum(s + 0.028, 0.030 - pocket), 0.030 - cx(P, _hz, _hy, 0.0702, HOIST_X[0], 1.1))
-    f = np.maximum(np.maximum(s, -cav), -pocket); f = np.maximum(f, -cx(P, _az, _ay, 0.0535, 0.4, 1.0))
+    cav = np.maximum(np.maximum(s + 0.028, 0.030 - pocket), 0.030 - cx(P, _hz, _hy, 0.0702, HOIST_X[0], 1.1)); cav = np.maximum(cav, 0.028 - bore)
+    f = np.maximum(np.maximum(np.maximum(s, -cav), -pocket), -bore); f = np.maximum(f, -cx(P, _az, _ay, 0.0535, 0.4, 1.0))
     return np.maximum(f, -cx(P, _hz, _hy, 0.0702, HOIST_X[0], 1.1))
 
 
@@ -229,7 +233,7 @@ def _bool_once(bm, cutter):
 def grid(fn, lo, hi, h):
     """Отливка по полю; закрытые полости — нормалями внутрь (mesh() разворачивает все оболочки наружу, и полость считалась бы металлом)."""
     lo = tuple(q - 3.71e-5 for q in lo)                                                          # узлы не на плоскостях детали: иначе вырожденные грани и открытые рёбра
-    bm = SD.Grid((0, 0, 0), np.eye(3), lo, hi, h).mesh_fn(fn); bm.verts.ensure_lookup_table(); seen = set(); sh = []
+    bm = SD.Grid((0, 0, 0), np.eye(3), lo, hi, h * COARSE).mesh_fn(fn); bm.verts.ensure_lookup_table(); seen = set(); sh = []
     for v in bm.verts:
         if v.index in seen: continue
         st = [v]; seen.add(v.index); isl = []
@@ -251,7 +255,7 @@ def grid(fn, lo, hi, h):
 
 def tower(right): return grid(tower_fn(right), (0.47, 1.32, 1.80 - 0.06), (1.57, 3.15, 3.24), 0.009)
 def tail(): return grid(tail_fn, (0.39, 2.00, -2.93), (0.82, 2.98, -1.49), 0.006)
-def belly(): return grid(belly_fn, (0.58, 0.78, -0.84), (0.96, 1.92, -0.03), 0.006)
+def belly(): return grid(belly_fn, (0.375, 0.78, -0.84), (0.82, 1.92, 0.66), 0.006)
 
 
 # ================================================================ листовые части
@@ -266,7 +270,7 @@ def rails(bm, sx):
     # ---- сзади: от стыка с башней (верх z 1,852, низ 1,755) до хвостовой отливки (верх −1,51, низ −1,61)
     zt0, zb0, zt1, zb1 = 1.852, 1.755, D.CASTING_Z, -1.610; xi, xo = D.RAIL_R_XI, D.RAIL_R_XO
     side = [(zb0, u(zb0)), (zt0, t(zt0)), (zt1, t(zt1)), (zb1, u(zb1)), (-0.75, u(-0.75))]
-    thr = [b._circ(z, y, 0.0105, 16)[::-1] for z, y in D.TXF_BOLTS[:2]]                       # сквозные под болты поз. 9 (нижние два идут под лонжероном)
+    thr = [b._circ(z, y, 0.0105, 16)[::-1] for z, y in list(D.TXF_BOLTS[:2]) + list(D.TANK_L if sx > 0 else D.TANK_R)]                       # сквозные под болты поз. 9 (нижние два идут под лонжероном)
     b._prism_zy(bm, b._ccw(side), *X(xi, xi + W), thr + [b._circ(z, y, 0.00875, 16)[::-1] for z, y in TXR_BOLTS] + [b._circ(*TXR_DOWEL, 0.0091, 16)[::-1]]); b._prism_zy(bm, b._ccw(side), *X(xo - W, xo), thr)
     e = 0.0004; k = lambda z, d: (z, t(z) - d)
     b._prism_zy(bm, b._ccw([k(zt0 - 0.002, 0), k(zt1 + 0.002, 0), k(zt1 + 0.002 - 0.007, TP), k(zt0 - 0.002 - 0.007, TP)]), *X(xi + W - e, xo - W + e))
@@ -371,12 +375,11 @@ def rod_bracket(bm, sx):
     put(bm, body, sx, "тяга", [2])
 
 
-def middle_arch(bm):
-    """Средняя поперечина-арка над задним карданом — форма прежнего модуля (ОЦЕНКА), концы — до новых стенок лонжеронов."""
-    b = _base(); yb = D.rail_bot(-0.30); e = D.RAIL_R_XI + 0.004
-    a = [(-e, 1.10), (-0.52, 1.10), (-0.42, yb - 0.30), (-0.22, yb - 0.04), (0.22, yb - 0.04), (0.42, yb - 0.30), (0.52, 1.10), (e, 1.10), (e, yb - 0.10), (0.38, yb + 0.05), (-0.38, yb + 0.05), (-e, yb - 0.10)]
-    for zp in (-0.52, -0.242): b._prism_uv(bm, (0.0, 0.0, zp), (1, 0, 0), (0, 1, 0), (0, 0, 1), a, D.WALL)
-    b._box(bm, -0.38, 0.38, yb + 0.028, yb + 0.05, -0.4985, -0.2415); b._box(bm, -0.22, 0.22, yb - 0.04, yb - 0.018, -0.4985, -0.2415)
+def low_tube(bm):
+    """Нижняя поперечная труба под задним карданом, соосная пальцу подъёма: между раструбами отливок «живота»."""
+    b = _base(); z, y, r1, r0, xs = D.LOW_TUBE
+    b._tube(bm, (-xs - 0.0015, y, z), Vector((1.0, 0.0, 0.0)), r0, r1, 2 * xs + 0.003, 64)
+    for sx in (1, -1): bead(bm, [Vector((sx * xs, y + r1 * math.cos(a), z + r1 * math.sin(a))) for a in np.linspace(0, 2 * math.pi, 61)], 0.008)
 
 
 def pedestals(bm, sx):
@@ -446,6 +449,14 @@ def brackets_118002():
     return out
 
 
+def exhaust_post(bm):
+    """Приварная стойка на задней грани поперечины под кронштейн 10 тройника выпуска (ОЦЕНКА: на листах не видна): плита 60 × 105 × 16 с резьбой М12 ×2, две щеки."""
+    b = _base(); x, z, ys = D.EXH_BR10; zb = D.CROSS_SEC[0][0] + 0.003; xa, xb = x - 0.030, x + 0.030; y0, y1 = ys[1] - 0.028, ys[0] + 0.0275
+    b._prism_uv(bm, (0.0, 0.0, z), (1, 0, 0), (0, 1, 0), (0, 0, 1), [(xa, y0), (xb, y0), (xb, y1), (xa, y1)], 0.016, [b._circ(x, y, 0.0051, 16)[::-1] for y in ys])
+    for q in (xa, xb - 0.010): b._box(bm, q, q + 0.010, y0, y1, z + 0.0156, zb)
+    for q in (xa, xb): bead(bm, [Vector((q, y0 + 0.004, D.CROSS_SEC[0][0])), Vector((q, y1 - 0.004, D.CROSS_SEC[0][0]))], 0.006)
+
+
 def hood_pads(bm):
     b = _base(); x0, x1, z0, z1 = D.HOOD_PAD
     for s in (1, -1):
@@ -453,11 +464,15 @@ def hood_pads(bm):
         b._prism_xz(bm, [(s * (x0 + off), z0), (s * (x1 + off), z0), (s * (x1 + off), z1), (s * (x0 + off), z1)][::s], D.TOWER_TOP - 0.004, D.HOOD_PAD_Y, hs)
 
 
-def bumper(bm):
-    import hd785_exterior as EX
-    old = EX.BHW; EX.BHW = D.BUMPER_HW
-    try: EX.bumper(bm, zm=D.BUMPER_ZM + 0.012, xi=D.POST_XI)
-    finally: EX.BHW = old
+def _exterior():
+    """Закрытая копия hd785_exterior (балка бампера): полуширина — из файла чисел, общий модуль не трогается."""
+    global _EX
+    if _EX is None:
+        sp = importlib.util.spec_from_file_location("hd785_frame_v3_ext", os.path.join(HERE, "hd785_exterior.py")); _EX = importlib.util.module_from_spec(sp); _EX.D = D; sp.loader.exec_module(_EX); _EX.BHW = D.BUMPER_HW
+    return _EX
+
+
+def bumper(bm): _exterior().bumper(bm, zm=D.BUMPER_ZM + 0.012, xi=D.POST_XI)
 
 
 def weldment(bm):
@@ -466,15 +481,17 @@ def weldment(bm):
     for sx in (1, -1):
         zc, ys, hs, dw = rear_mount_frame(sx); ax = Vector((sx, 0, 0)); fr = Vector((0, 0, -1))
         td = [(Vector((sx * 0.598, y, z)), ax, r, 0.034) for (z, y), r in [(h, 0.00875) for h in hs] + [(dw, 0.0091)]] + [(Vector((sx * (D.SUSP_A[0] - D.PIN_BOLTS["A"]), D.SUSP_A[1], D.PIN_BOSS["A"])), fr, 0.0060, 0.030)]
+        if sx < 0: td += [(Vector((D.EXH_BR2[0] + 0.002, y, D.EXH_BR2[1])), ax, 0.0051, 0.032) for y in D.EXH_BR2[2]]                      # кронштейн 2 тройника: резьба М12
         put(bm, tower(sx < 0), sx, "башня", [5] if sx < 0 else [4], td)
         put(bm, tail(), sx, "хвост", None, [(Vector((sx * D.SUSP_BOSS_X[0], sy + 0.085, sz)), ax, 0.0060, 0.030)])
-        put(bm, belly(), sx, "живот", None, [(Vector((sx * (D.ARM_F[0] + D.ARM_CHEEK[1]), _ay + 0.085, _az)), -ax, 0.0060, 0.030)])
+        q = D.TANK_SHORT["L" if sx > 0 else "R"]
+        put(bm, belly(), sx, "живот", None, [(Vector((sx * D.RAIL_R_XO, q[1], q[0])), -ax, 0.00875, 0.040), (Vector((sx * (D.ARM_F[0] + D.ARM_CHEEK[1]), _ay + 0.085, _az)), -ax, 0.0060, 0.030)])
         for key in ("B", "C"):
             m_, c, u, w, face = lug_body(key); p = Vector(c) + w * face + Vector((0, D.PIN_BOLTS[key], 0)); wm = Vector((sx * w.x, 0, w.z))
             put(bm, m_, sx, "ухо " + key, [2], [(Vector((sx * p.x, p.y, p.z)), -wm, 0.0060, 0.030)])
         engine_front_bracket(bm, sx)
         rod_bracket(bm, sx); rails(bm, sx); post(bm, sx); brace(bm, sx); pedestals(bm, sx)
-    crossbeam(bm); flanges(bm); middle_arch(bm); hood_pads(bm); bumper(bm)
+    crossbeam(bm); exhaust_post(bm); flanges(bm); low_tube(bm); hood_pads(bm); bumper(bm)
     b._tube(bm, (-0.4015, ty, tz), Vector((1.0, 0.0, 0.0)), r0, r1, 0.803, 64)
     for sx in (1, -1): bead(bm, [Vector((sx * 0.4015, ty + r1 * math.cos(a), tz + r1 * math.sin(a))) for a in np.linspace(0, 2 * math.pi, 61)], 0.008)
 
@@ -491,7 +508,7 @@ def susp_top_parts(sx):
 
 def build_frame(coll, M):
     """Вся группа 118001…003: сварная рама v3 и 195 позиций каталога; количества проверяет код прежнего модуля."""
-    b = _base(); objs = b.build_frame(coll, M); shift = {}
+    b = _base(); _exterior(); objs = b.build_frame(coll, M)
     def move(o, dx): o.data.transform(__import__("mathutils").Matrix.Translation((dx, 0, 0)))
     def remesh(o, bm): bm.to_mesh(o.data); bm.free(); o["mass"] = float(b._volume_of(o) * STEEL)
     x, y, z = D.ARM_F; k = D.ARM_CHEEK; n81170 = {}; n81150 = {}; br9 = {}; bush = []; old = {}; seal = {}
