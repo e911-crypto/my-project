@@ -34,7 +34,8 @@ R_OUT, R_CAV = 0.345, 0.312
 Y_TOP, Z_TOP, Y_FLAT = 0.360, 0.300, -0.335
 R_SEAL = 0.0975
 BOLTS = [(s * z, y) for s in (1, -1) for z, y in ((0.235, -0.120), (0.250, -0.030), (0.250, 0.035), (0.240, 0.115), (0.205, 0.185), (0.145, 0.235), (0.070, 0.262))]
-REAR_N, REAR_R = 16, 0.335            # резьбовые М12 под болты 32 крышки демпфера B0000-015002 (вид Z, SRU05908 PDF 90; было 12 на R 0,329 — ОЦЕНКА)
+REAR_N, REAR_R = 16, 0.339725         # резьбовые М12 под болты 32 крышки демпфера B0000-015002: SAE 0 — Ø679,45 (чертёж A4H11302: 696 пкс × 0,48779 = 339,5; было 0,335)
+R_PILOT, T_PILOT = 0.32395, 0.0085     # расточка SAE 0 Ø647,7 под пилот крышки 20 демпфера
 PAD_Z, PAD_Y = (0.300, 0.392), (-0.090, 0.090)     # боковые площадки задних кронштейнов двигателя (рис. A2250), обе стороны
 MNT_B = [(x, y) for x in (0.690, 0.735) for y in (0.055, -0.030)]    # болты 01010-62050 кронштейна (x, y)
 MNT_D = [(0.690, 0.0125), (0.735, 0.0125)]                           # штифты 04020-01434
@@ -88,10 +89,14 @@ def build_housing(coll, M):
     h = new("fwh_housing", bm, "steel_light", False)
     D = lambda t: os.environ.get("GT_DBG") and print("FWH", t, len(h.data.vertices), round(HB._vol(h), 5))
     D("prism")
-    add(h, lambda b: (HF._box(b, X_F, 0.775, PAD_Y[0], PAD_Y[1], PAD_Z[0] - 0.02, PAD_Z[1]),                 # боковые площадки (на +z ещё и валоповорот)
-                      HF._box(b, X_F, 0.775, PAD_Y[0], PAD_Y[1], -PAD_Z[1], -PAD_Z[0] + 0.02),
-                      HF._tube(b, (X_R - 0.020, 0, 0), X, R_OUT - 0.02, R_OUT + 0.012, 0.020, 96)))              # задний фланец
+    # 22.12.2026: приливы добавляются по одному — площадки и фланец пересекаются между собой, а составной резец с самопересечением булева операция
+    # EXACT схлопывала (объём 66 → 0,01 дм³, картер в сборке весил 2,8 кг вместо отливки)
+    add(h, lambda b: HF._box(b, X_F, 0.775, PAD_Y[0], PAD_Y[1], PAD_Z[0] - 0.02, PAD_Z[1]))                 # боковые площадки (на +z ещё и валоповорот)
+    add(h, lambda b: HF._box(b, X_F, 0.775, PAD_Y[0], PAD_Y[1], -PAD_Z[1], -PAD_Z[0] + 0.02))
+    add(h, lambda b: HF._tube(b, (X_R - 0.0443, 0, 0), X, R_OUT - 0.0213, 0.3556, 0.0443, 122))              # задний фланец SAE 0 Ø711,2
+    assert HB._vol(h) > 0.060, "картер маховика: объём %.4f м³ после приливов" % HB._vol(h)
     D("add"); cut(h, lambda b: HB._solid_cyl(b, (X_W, 0, 0), X, R_CAV, X_R - X_W + 0.01, 96))                           # полость маховика
+    cut(h, lambda b: HB._solid_cyl(b, (X_R - T_PILOT, 0, 0), X, R_PILOT, 0.02, 118))                           # расточка под пилот крышки демпфера
     cut(h, lambda b: HB._solid_cyl(b, (X_F - 0.01, 0, 0), X, R_SEAL, 0.05, 64))                               # расточка под уплотнение
     D("cav")
     def wall(b):                                           # прилив уплотнения и радиальные рёбра на стенке (рис. A2210)
@@ -107,7 +112,7 @@ def build_housing(coll, M):
     holes = [(Vector((X_W + 0.011, r * math.sin(math.radians(a)), r * math.cos(math.radians(a)))), -X, rr, 0.034) for a, r, rr in WIN]      # литые окна стенки
     holes += [(Vector((X_W + 0.001, y, z)), -X, 0.0098, 0.024) for z, y in BOLTS]
     holes += [(Vector((X_F, y, z)), X, 0.0073, 0.011) for z, y in B_DOWELS] + [(Vector((X_F, y, z)), X, 0.0160, 0.012) for z, y in B_PLUGS]
-    holes += [(Vector((X_R, REAR_R * math.sin(2 * math.pi * (k + 0.5) / REAR_N), REAR_R * math.cos(2 * math.pi * (k + 0.5) / REAR_N))), -X, 0.0055, 0.022) for k in range(REAR_N)]
+    holes += [(Vector((X_R, REAR_R * math.sin(2 * math.pi * (k + 0.5) / REAR_N), REAR_R * math.cos(2 * math.pi * (k + 0.5) / REAR_N))), -X, 0.0052, 0.038) for k in range(REAR_N)]
     holes += [(Vector((X_F, BAR_C[1], BAR_C[0])), X, 0.040, 0.075)]                                                  # окно шестерни валоповорота
     holes += [(Vector((X_F, y, z)), X, 0.0052, 0.018) for z, y in BAR_B]
     for s in (1, -1):
@@ -119,6 +124,7 @@ def build_housing(coll, M):
     HF._drill(h, holes)
     HF._drill(h, [(Vector((X_F, SENS[1], SENS[0])), X, 0.0118, 0.0055)])                      # гнездо кольца датчика
     if os.environ.get("GT_DBG"): print("FWH", len(h.data.vertices), HB._vol(h))
+    assert HB._vol(h) > 0.015, "картер маховика: объём %.4f м³ — булева операция испортила отливку" % HB._vol(h)
     ob("fwh_housing", "6219-21-4210", h, HB._vol(h) * RHO_AL)
     # болты 01010-61865 (M18×65) с шайбами 01643-31845 — изнутри картера в блок
     for z, y in BOLTS:

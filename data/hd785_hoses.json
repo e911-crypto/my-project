@@ -1,0 +1,924 @@
+{
+ "source": "komatsu.com/en-us/products/parts/hydraulics/<номер>, страницы деталей, прочитано 22.12.2026; len_mm — длина в сборе по каталогу",
+ "note": "класс давления Komatsu (High / Medium) без числа; рабочее давление рукава — НЕТ ДАННЫХ",
+ "hoses": {
+  "02756-00407": {
+   "len_mm": 700.0,
+   "id_mm": 12.7,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3410-036011A"
+   ]
+  },
+  "02756-004A5": {
+   "len_mm": 550.0,
+   "id_mm": 12.7,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3410-036011A"
+   ]
+  },
+  "02762-00679": {
+   "len_mm": 7900.0,
+   "id_mm": 19.1,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "Medium Pressure",
+   "figs": [
+    "H0100-011025"
+   ]
+  },
+  "02762-00689": {
+   "len_mm": 8900.0,
+   "id_mm": 19.1,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "Medium Pressure",
+   "figs": [
+    "H0100-011025"
+   ]
+  },
+  "02764-00607": {
+   "len_mm": 700.0,
+   "id_mm": 19.1,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "Medium Pressure",
+   "figs": [
+    "H0100-011021A"
+   ]
+  },
+  "02765-00231": {
+   "len_mm": 3100.0,
+   "id_mm": 6.3,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H0100-011028"
+   ]
+  },
+  "02765-00235": {
+   "len_mm": 3500.0,
+   "id_mm": 6.3,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H0100-011028"
+   ]
+  },
+  "02765-00315": {
+   "len_mm": 1500.0,
+   "id_mm": 9.5,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3410-036014"
+   ]
+  },
+  "02765-00339": {
+   "len_mm": 3900.0,
+   "id_mm": 9.5,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3410-036014"
+   ]
+  },
+  "02765-00403": {
+   "len_mm": 300.0,
+   "id_mm": 12.7,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3530-011005"
+   ]
+  },
+  "02765-00405": {
+   "len_mm": 500.0,
+   "id_mm": 12.7,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "J3641-002001"
+   ]
+  },
+  "02765-00408": {
+   "len_mm": 800.0,
+   "id_mm": 12.7,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029003"
+   ]
+  },
+  "02765-004A4": {
+   "len_mm": 450.0,
+   "id_mm": 12.7,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H0100-011018"
+   ]
+  },
+  "02765-00516": {
+   "len_mm": 1600.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "K0200-296022"
+   ]
+  },
+  "02765-00517": {
+   "len_mm": 1700.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "K0200-296022"
+   ]
+  },
+  "02765-00526": {
+   "len_mm": 2600.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029001"
+   ]
+  },
+  "02765-005A6": {
+   "len_mm": 650.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029013"
+   ]
+  },
+  "02765-00613": {
+   "len_mm": 1300.0,
+   "id_mm": 19.1,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "K0200-296022"
+   ]
+  },
+  "02765-00614": {
+   "len_mm": 1400.0,
+   "id_mm": 19.1,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "K0200-296022"
+   ]
+  },
+  "02765-00619": {
+   "len_mm": 1900.0,
+   "id_mm": 19.1,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3410-036008A"
+   ]
+  },
+  "02766-00214": {
+   "len_mm": 1400.0,
+   "id_mm": 6.3,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3410-036014"
+   ]
+  },
+  "02766-002A5": {
+   "len_mm": 550.0,
+   "id_mm": 6.3,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H0100-011020"
+   ]
+  },
+  "02766-00311": {
+   "len_mm": 1100.0,
+   "id_mm": 9.5,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3530-011005"
+   ]
+  },
+  "02766-00504": {
+   "len_mm": 400.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3530-011005"
+   ]
+  },
+  "02766-00506": {
+   "len_mm": 600.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029015A"
+   ]
+  },
+  "02766-00511": {
+   "len_mm": 1100.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029015A"
+   ]
+  },
+  "02766-00513": {
+   "len_mm": 1300.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3530-011005"
+   ]
+  },
+  "02766-00539": {
+   "len_mm": 3900.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029002"
+   ]
+  },
+  "02766-005A5": {
+   "len_mm": 550.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029008B"
+   ]
+  },
+  "02766-00606": {
+   "len_mm": 600.0,
+   "id_mm": 19.1,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H0100-011018"
+   ]
+  },
+  "02766-00615": {
+   "len_mm": 1500.0,
+   "id_mm": 19.1,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3530-011009"
+   ]
+  },
+  "02766-00617": {
+   "len_mm": 1700.0,
+   "id_mm": 19.1,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3530-011009"
+   ]
+  },
+  "02766-006A3": {
+   "len_mm": 350.0,
+   "id_mm": 19.1,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029008B"
+   ]
+  },
+  "02767-00308": {
+   "len_mm": 800.0,
+   "id_mm": 9.5,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3530-011005"
+   ]
+  },
+  "02767-004A4": {
+   "len_mm": 450.0,
+   "id_mm": 12.7,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029003"
+   ]
+  },
+  "02767-00506": {
+   "len_mm": 600.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029013",
+    "H3540-029015A"
+   ]
+  },
+  "02767-00507": {
+   "len_mm": 700.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029013"
+   ]
+  },
+  "02767-00511": {
+   "len_mm": 1100.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029003"
+   ]
+  },
+  "02767-00512": {
+   "len_mm": 1200.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3530-011005"
+   ]
+  },
+  "02767-00529": {
+   "len_mm": 2900.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3530-011005"
+   ]
+  },
+  "02767-005A5": {
+   "len_mm": 550.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029006",
+    "H3540-029015A"
+   ]
+  },
+  "02767-005A7": {
+   "len_mm": 750.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029013"
+   ]
+  },
+  "02767-00613": {
+   "len_mm": 1300.0,
+   "id_mm": 19.1,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029003"
+   ]
+  },
+  "02767-00618": {
+   "len_mm": 1800.0,
+   "id_mm": 19.1,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "K0200-296022"
+   ]
+  },
+  "07087-01207": {
+   "len_mm": 700.0,
+   "id_mm": 31.8,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "High Pressure",
+   "figs": [
+    "F3300-008041",
+    "H3310-002004"
+   ]
+  },
+  "07087-012A7": {
+   "len_mm": 750.0,
+   "id_mm": 31.8,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "High Pressure",
+   "figs": [
+    "F3300-008040"
+   ]
+  },
+  "07088-01408": {
+   "len_mm": 800.0,
+   "id_mm": 38.1,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "High Pressure",
+   "figs": [
+    "H0100-011017"
+   ]
+  },
+  "07088-014A7": {
+   "len_mm": 750.0,
+   "id_mm": 38.1,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "High Pressure",
+   "figs": [
+    "H0100-011017"
+   ]
+  },
+  "07088-40606": {
+   "len_mm": 600.0,
+   "id_mm": 19.1,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "High Pressure",
+   "figs": [
+    "H3410-036006"
+   ]
+  },
+  "07088-40607": {
+   "len_mm": 700.0,
+   "id_mm": 19.1,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "High Pressure",
+   "figs": [
+    "H3410-036006"
+   ]
+  },
+  "07088-406A7": {
+   "len_mm": 750.0,
+   "id_mm": 19.1,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "High Pressure",
+   "figs": [
+    "H3410-036006"
+   ]
+  },
+  "07089-012A6": {
+   "len_mm": 650.0,
+   "id_mm": 31.8,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "High Pressure",
+   "figs": [
+    "F3300-008040"
+   ]
+  },
+  "07260-03218": {
+   "len_mm": 180.0,
+   "id_mm": 33.0,
+   "end_A": null,
+   "end_B": null,
+   "type_A": null,
+   "type_B": null,
+   "class": "Medium Pressure",
+   "figs": [
+    "F3300-008048",
+    "J3641-002001"
+   ]
+  },
+  "07260-07425": {
+   "len_mm": 250.0,
+   "id_mm": 75.6,
+   "end_A": null,
+   "end_B": null,
+   "type_A": null,
+   "type_B": null,
+   "class": "Medium Pressure",
+   "figs": [
+    "F3300-008039"
+   ]
+  },
+  "07260-19932": {
+   "len_mm": 320.0,
+   "id_mm": 101.0,
+   "end_A": null,
+   "end_B": null,
+   "type_A": null,
+   "type_B": null,
+   "class": "Medium Pressure",
+   "figs": [
+    "H3410-036012"
+   ]
+  },
+  "07260-25822": {
+   "len_mm": 220.0,
+   "id_mm": 59.5,
+   "end_A": null,
+   "end_B": null,
+   "type_A": null,
+   "type_B": null,
+   "class": "Medium Pressure",
+   "figs": [
+    "H0100-011029A"
+   ]
+  },
+  "07260-28728": {
+   "len_mm": 280.0,
+   "id_mm": 88.5,
+   "end_A": null,
+   "end_B": null,
+   "type_A": null,
+   "type_B": null,
+   "class": "Medium Pressure",
+   "figs": [
+    "H0100-011029A",
+    "H3510-006007"
+   ]
+  },
+  "07296-020A7": {
+   "len_mm": 750.0,
+   "id_mm": 50.8,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "Medium Pressure",
+   "figs": [
+    "F3300-008045"
+   ]
+  },
+  "07297-01412": {
+   "len_mm": 1200.0,
+   "id_mm": 38.1,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "Medium Pressure",
+   "figs": [
+    "F3300-008050"
+   ]
+  },
+  "07297-01413": {
+   "len_mm": 1300.0,
+   "id_mm": 38.1,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "Medium Pressure",
+   "figs": [
+    "H3510-006009"
+   ]
+  },
+  "07297-02013": {
+   "len_mm": 1300.0,
+   "id_mm": 50.8,
+   "end_A": "Straight",
+   "end_B": "45",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "Medium Pressure",
+   "figs": [
+    "H3510-006009"
+   ]
+  },
+  "07298-01221": {
+   "len_mm": 2100.0,
+   "id_mm": 31.8,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "Medium Pressure",
+   "figs": [
+    "H3510-006002"
+   ]
+  },
+  "07298-01223": {
+   "len_mm": 2300.0,
+   "id_mm": 31.8,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "Medium Pressure",
+   "figs": [
+    "H3510-006002"
+   ]
+  },
+  "09483-10406": {
+   "len_mm": 600.0,
+   "id_mm": 12.7,
+   "end_A": null,
+   "end_B": null,
+   "type_A": null,
+   "type_B": null,
+   "class": "Medium Pressure",
+   "figs": [
+    "K0200-296026"
+   ]
+  },
+  "09483-10502": {
+   "len_mm": 200.0,
+   "id_mm": 15.9,
+   "end_A": null,
+   "end_B": null,
+   "type_A": null,
+   "type_B": null,
+   "class": "Medium Pressure",
+   "figs": [
+    "K0200-296026"
+   ]
+  },
+  "561-43-83130": {
+   "len_mm": 520.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "90",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "H3540-029008B"
+   ]
+  },
+  "561-43-83911": {
+   "len_mm": 1000.0,
+   "id_mm": 25.4,
+   "end_A": null,
+   "end_B": null,
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "Medium Pressure",
+   "figs": [
+    "H3540-029010",
+    "H3540-029013"
+   ]
+  },
+  "561-43-83921": {
+   "len_mm": 1080.0,
+   "id_mm": 25.4,
+   "end_A": null,
+   "end_B": null,
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "Medium Pressure",
+   "figs": [
+    "K0200-296022"
+   ]
+  },
+  "561-43-83940": {
+   "len_mm": 500.0,
+   "id_mm": 25.4,
+   "end_A": null,
+   "end_B": null,
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "Medium Pressure",
+   "figs": [
+    "H3540-029013"
+   ]
+  },
+  "561-43-83960": {
+   "len_mm": 1240.0,
+   "id_mm": 25.4,
+   "end_A": null,
+   "end_B": "45",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "Medium Pressure",
+   "figs": [
+    "K0200-296022"
+   ]
+  },
+  "561-43-8A640": {
+   "len_mm": 1640.0,
+   "id_mm": 15.9,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Face Seal",
+   "type_B": "Face Seal",
+   "class": "High Pressure",
+   "figs": [
+    "K0200-296022"
+   ]
+  },
+  "561-61-8A760": {
+   "len_mm": 1800.0,
+   "id_mm": 31.8,
+   "end_A": "Straight",
+   "end_B": "Straight",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "Medium Pressure",
+   "figs": [
+    "H3510-006004"
+   ]
+  },
+  "561-87-81912": {
+   "len_mm": 1260.0,
+   "id_mm": 38.1,
+   "end_A": "90",
+   "end_B": "90",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "High Pressure",
+   "figs": [
+    "H3410-036007"
+   ]
+  },
+  "561-87-81920": {
+   "len_mm": 1150.0,
+   "id_mm": 38.1,
+   "end_A": "90",
+   "end_B": "90",
+   "type_A": "Flange",
+   "type_B": "Flange",
+   "class": "High Pressure",
+   "figs": [
+    "H3410-036007"
+   ]
+  },
+  "566-07-81170": {
+   "len_mm": 1507.5,
+   "id_mm": 11.0,
+   "end_A": null,
+   "end_B": null,
+   "type_A": null,
+   "type_B": null,
+   "class": "Medium Pressure",
+   "figs": [
+    "K0200-296026"
+   ]
+  },
+  "566-07-81180": {
+   "len_mm": 54.5,
+   "id_mm": 11.0,
+   "end_A": null,
+   "end_B": null,
+   "type_A": null,
+   "type_B": null,
+   "class": "Medium Pressure",
+   "figs": [
+    "K0200-296026"
+   ]
+  }
+ }
+}

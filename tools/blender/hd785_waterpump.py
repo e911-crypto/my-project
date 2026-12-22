@@ -69,6 +69,7 @@ def _pad14():
     return (c.x - HG.X_GK) * 1000.0, zb(c.z), (c.y - YC) * 1000.0, [(zb(z), (y - YC) * 1000.0) for z, y in bolts]
 
 
+TUBE1_END = (-0.457, 1.293, 3.655)               # центр фланца колена 1 в машине (hd785_coolant.E_FL)
 A_UP = 1215.0                                    # подъём трубы 14 за впускным коллектором (его конец a ≈ 1116)
 BRK = [("11", "6219-61-7140", 513.0, "12", "13"), ("20", "6219-61-7152", 763.0, "21", "22"), ("27", "6219-61-7471", 923.0, "32", "33")]   # между рёбрами блока (шаг 190)
 # 20.12.2026: 11 — вперёд на 30 (543 → 513), 20 — назад на 30 (733 → 763): между ними на стенке топливный блок 6219-71-5580 (рис. 90 и
@@ -472,16 +473,28 @@ def build_tubes(coll, M):
     sq = [(-62.0, -62.0), (62.0, -62.0), (62.0, 62.0), (-62.0, 62.0)]; bl = [(a - A_HS, b) for a, b in B4]
     bm = bmesh.new(); _plate(bm, (A_HS, 0, c1 + 1.0), (1, 0, 0), (0, 1, 0), sq, [_circ((0, 0), 37.0, 40)] + [_circ(p, 6.6, 12) for p in bl], -1.0)
     _obj(coll, M, "wp_gasket3", "6215-61-7361", bm, "rubber", RHO_RB)
-    e_end = Vector((A_HS - 30.0, 150.0, -262.0)); e_dir = Vector((-0.20, 0.80, -0.56)).normalized()
-    pth = _path([(A_HS, 0, c1 - 12.0), (A_HS, 0, -205.0), tuple(e_end - e_dir * 70.0), tuple(e_end - e_dir * 12.0)], 70.0)
-    bm = bmesh.new(); _pipe(bm, pth, 45.0, 41.5, 40)
-    _flange_plate(bm, (A_HS, 0, c1), (1, 0, 0), (0, 1, 0), sq, 41.5, bl, 6.6, -12.0)
-    eu = e_dir.cross(Vector((0, 0, 1))).normalized(); ev = eu.cross(e_dir).normalized()
-    eb = [(60.0 * math.cos(math.radians(45 + 90 * k)), 60.0 * math.sin(math.radians(45 + 90 * k))) for k in range(4)]
-    _flange_plate(bm, e_end - e_dir * 12.0, ev, eu, _circ((0, 0), 76.0, 48), 41.5, eb, 6.6, 12.0)
-    pb = Vector(pth[len(pth) // 2]); _ring(bm, pb, (0, -1, 0), 4.05, 9.0, 40.0, 52.0, 0.4, 24)       # бобышка пробки 2
+    # 22.12.2026: конец колена — квадратный фланец под патрубок радиатора 561-03-82160 (C0120-009001 рис. 193, [М82] сбоку: центр y 1,293, z 3,655 в машине,
+    # нормаль 45° вперёд-вниз; x — по патрубку E радиатора −0,457) и фото двигателя side_pump (труба вниз до низа поддона, фланец косо вперёд);
+    # было: круглый фланец «к шлангу» сбоку насоса, на 0,3 м выше
+    import hd785_engine_pose as POSE
+    Em = Vector((TUBE1_END[0], TUBE1_END[1], TUBE1_END[2]))
+    w_ = Vector((0.0, 1.0, 0.0)); inv = POSE.matrix().inverted()
+    def m2p(v, vec=False):                                                  # машина (x, y, z) -> система насоса (a, b, c), мм
+        q = Vector((v[0], -v[2], v[1])); q = inv.to_3x3() @ q if vec else inv @ q
+        x_, y_, z_ = q.x, q.z, -q.y
+        return Vector((x_, -z_, y_)) if vec else Vector(((x_ - HG.X_GK) * 1000.0, (-z_ - abs(ZC)) * 1000.0, (y_ - YC) * 1000.0))
+    e_end, e_dir = m2p(Em), m2p((0.0, -math.sqrt(0.5), math.sqrt(0.5)), True).normalized()
+    RT1, RI1 = 52.0, 48.5
+    pth = _path([(A_HS, 0, c1 - 12.0), (A_HS, 0, c1 - 60.0), tuple(e_end - e_dir * 165.0), tuple(e_end - e_dir * 12.0)], 110.0)
+    bm = bmesh.new(); _pipe(bm, pth, RT1, RI1, 40)
+    _flange_plate(bm, (A_HS, 0, c1), (1, 0, 0), (0, 1, 0), sq, RI1 - 7.0, bl, 6.6, -12.0)
+    ev = Vector((0.0, 1.0, 0.0)); eu = e_dir.cross(ev).normalized()
+    eb = [(sx * 52.0, sy * 52.0) for sx in (1, -1) for sy in (1, -1)]
+    sq2 = [(-68.0, -68.0), (68.0, -68.0), (68.0, 68.0), (-68.0, 68.0)]
+    _flange_plate(bm, e_end - e_dir * 16.0, tuple(eu), tuple(ev), sq2, RI1, eb, 5.1, 16.0)
+    pb = Vector(pth[len(pth) // 2]); _ring(bm, pb, (0, -1, 0), 4.05, 9.0, 47.0, 58.0, 0.4, 24)       # бобышка пробки 2
     _obj(coll, M, "wp_tube1", "6219-61-7130", bm, "black", RHO_ST)
-    bm = bmesh.new(); FST.stud(bm, mm(pb.x, pb.y - 43.0, pb.z), (0, -1, 0), 0.008, 0.009, conv=L2W, socket=0.004)
+    bm = bmesh.new(); FST.stud(bm, mm(pb.x, pb.y - 49.0, pb.z), (0, -1, 0), 0.008, 0.009, conv=L2W, socket=0.004)
     _obj(coll, M, "wp_plug2", "07042-A0415", bm, "zinc", RHO_ST)
     for a, b in B4:
         _bolt(coll, M, "wp_bolt4", "01010-81230", (a, b, c1 - 12.0), (0, 0, -1), 12.0, 30.0)

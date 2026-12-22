@@ -264,7 +264,7 @@ def _small():
             out.append(("plug", "6215-81-9510", Vector((x, 0.045, sgn * Z_WALL)), Vector((0, 0, sgn)), "plug", 0.0088))
     for sx in (-1, 1):
         for z in (-0.17, 0.0, 0.17):
-            out.append(("plug", "6215-81-9510", Vector((sx * X_HALF, 0.30 if z == 0.0 else 0.03, z)), X * sx, "plug", 0.0088))
+            out.append(("plug", "6215-81-9510", Vector((sx * X_HALF, 0.284 if z == 0.0 else 0.03, z)), X * sx, "plug", 0.0088))
     for s in (1, -1):                                 # поз. 9: задние концы каналов распредвалов
         out.append(("plug_expansion", "6210-81-9210", cam_center(s, X_HALF), X, "camcup", CAM_R - 0.0003))
     for sx in (-1, 1):                                # поз. 14: торцы рубашки охлаждения (по 5)

@@ -47,10 +47,28 @@ L_RISE = 0.422                                 # от изгиба до горл
                                                # [Ф4] центр раструба y 3,34)
 PLATE_BOLTS = [(-2.135, 1.866), (-1.985, 1.866), (-1.795, 1.866), (-1.645, 1.866)]   # (x, z) за коробом подъёма — в резьбу полки опоры
 DECK_Z0 = 2.03                                 # задний край палуб 8A140 / 8A151 (hd785_deck.PO / PI)
-X_JOG, Z_RISE = -1.25, 1.9545                  # в швеллере опоры ось уходит назад на 0,04: подъём не задевает задний край палубы (z 2,03)
+X_JOG, Z_RISE = -1.25, 1.9545                  # в швеллере опоры ось уходит назад на 0,04: подъём не задевает задний край палубы (z 2,03);
+                                               # по фото IMG_1584 / IMG_1619 раструб на z 2,00 (±0,03) — расхождение 0,045 м, решается вместе с палубой
 DUCT_W, DUCT_T = 0.36, 0.12                    # плоский короб подъёма [«Подъём трубы 1»]
 Y_PLATE = 3.02                                 # верхняя полка опоры 81795 = низ палубы (hd785_deck.RR["y1"])
 BELL_RT, BELL_RO, BELL_H = 0.101, 0.205, 0.23  # раструб: горло Ø202 (разрез A-A), обод Ø0,41 [Ф4], высота — ОЦЕНКА
+
+
+# ---- место двигателя (22.12.2026): патрубки, лапы, колена и их опоры стоят НА двигателе. Их размеры сняты в осях машины при прежнем
+# горизонтальном двигателе (ось y 1,70, z 3,11) — строятся в этих «старых» осях и целиком переводятся на новое место матрицей
+# hd785_engine_pose (наклон 5,07°, y 1,829, z 3,104). Тройник 9, труба 1 и кронштейны 2 / 10 стоят на раме — в осях машины.
+import hd785_engine_pose as EP  # noqa: E402
+D4 = EP.matrix() @ EP.old_matrix().inverted(); D4I = D4.inverted()
+
+
+def _mv(m, p, w=1.0):
+    q = m @ _bl(p) if w else (m.to_3x3() @ _bl(p))
+    return Vector((q.x, q.z, -q.y))
+
+
+def new_p(p): return _mv(D4, p)                # точка «старых» осей → машина
+def old_p(p): return _mv(D4I, p)               # машина → «старые» оси
+def new_v(v): return _mv(D4, v, 0.0)
 
 
 # ================================================================ геометрия
@@ -201,6 +219,7 @@ def turbine_holes(s):
     o = OUT[s]
     mw = np.array(ob.matrix_world)
     V = np.array([v.co[:] for v in ob.data.vertices]); W = V @ mw[:3, :3].T + mw[:3, 3]
+    di = np.array(D4I); W = W @ di[:3, :3].T + di[:3, 3]                          # машина → «старые» оси, где строится фланец
     m = np.stack([W[:, 0], W[:, 2], -W[:, 1]], 1)
     sel = (m[:, 2] > o.z + 0.0015) & (m[:, 2] < o.z + 0.009)
     P = m[sel][:, :2] - np.array([o.x, o.y])
@@ -292,13 +311,18 @@ def lug_posts(s):
     return [(c - ea * POST_S, ea), (c + ea * POST_S, ea)]
 
 
-def legs():
-    """Для каждой турбины: (C — угол колена, d — направление на ногу тройника, J — точка ноги на оси основной трубы)."""
+def legs(machine=False):
+    """Для каждой турбины: (C — угол колена, d — направление на ногу тройника, J — точка ноги на оси основной трубы): в «старых» осях
+    двигателя (колена, сильфоны) или в осях машины (тройник, окно поперечины)."""
     res = {}
     for s in (1, -1):
         o = OUT[s]
         C = Vector((o.x, o.y, Z_ELB))
         J = Vector((XJ[s], YA, ZA))
+        if machine:
+            C = new_p(C)
+        else:
+            J = old_p(J)
         res[s] = (C, (J - C).normalized(), J)
     return res
 
@@ -418,8 +442,8 @@ def ytube(coll, M):
     tube(bm, P, R1O, R1I, 48)
     rev(bm, Vector((X_CAP, YA, ZA)), EX, [(0.0001, 0.0), (R1O, 0.0), (R1O, 0.004), (0.0001, 0.004)], 48)     # заглушенный торец
     rev(bm, Vector((X_VB + 0.012, YA, ZA)), -EX, [(R1I, 0.0), (R1O, 0.0), (0.1175, 0.008), (0.1175, 0.012), (R1I, 0.012)], 48)  # фланец V-хомута
-    for s, (C, d, J) in legs().items():
-        legend = (C + d * (math.tan(math.acos(max(-1.0, min(1.0, (-EZ).dot(d)))) / 2) * 0.12 + 0.090 + 0.005 + 0.40))
+    for s, (C, d, J) in legs(True).items():
+        legend = (C + d * (math.tan(math.acos(max(-1.0, min(1.0, new_v(-EZ).dot(d)))) / 2) * 0.12 + 0.090 + 0.005 + 0.40))
         tube(bm, [legend, J - d * 0.08], R_LEG + 0.0003, R_LEG - 0.0027, 40)
     _prism_xz(bm, [(B10[0], 2.086), (B10[1], 2.086), (B10[1], 2.175), (B10[0], 2.175)], 2.884, 2.893,
               [_circ(a_, b_, 0.0051, 12)[::-1] for a_, b_ in B11])           # прилив под кронштейн 10 (резьба М12 ×3) — между ногами
@@ -505,14 +529,18 @@ def beam_window():
     (x0, x1, y_top на передней стенке, z_min на нижней полке)."""
     xs, ys, zs = [], [], []
     rr = R_LEG + 0.015
-    for s, (C, d, J) in legs().items():
+    for s, (C, d, J) in legs(True).items():
         tb = (BEAM[2] - C.y) / d.y; pb = C + d * tb                          # ось ноги на нижней грани поперечины
         tf = (BEAM[1] - C.z) / d.z; pf = C + d * tf                          # на передней грани
         for q in (pb, pf):
             xs += [q.x - rr / max(0.3, abs(d.y)), q.x + rr / max(0.3, abs(d.y))]
         ys.append(pf.y + rr / max(0.3, abs(d.z)))
         zs.append(pb.z - rr / max(0.3, abs(d.y)))
-    return (min(xs) - 0.02, max(xs) + 0.02, max(ys) + 0.02, min(zs) - 0.02)
+    # окно уже прорезано в раме (hd785_frame.EXH_WIN); после переноса двигателя 22.12.2026 ноги сместились на ≤ 19 мм — запас до кромок ≥ 14 мм
+    import hd785_frame as HF
+    w = HF.EXH_WIN; g = (min(xs) - w[0], w[1] - max(xs), w[2] - max(ys), min(zs) - w[3])
+    assert min(g) > -0.002, ("ноги тройника не проходят в окно поперечины", g)
+    return w
 
 
 B10 = (-0.155, -0.065)                          # кронштейн 10 и прилив тройника по x — в просвете между ногами (на z 2,15 ноги на x 0,026 и −0,245)
@@ -566,12 +594,16 @@ def brackets(coll, M):
 G704 = "T3410-002001"
 # отверстие Ø220 короба входа выхлопа на передней стенке кузова (hd785_body_build: cyl «ex_cutter» r 0,11 по нормали стенки через
 # Wf(3,62, FW_OUT − 0,004); стенка FRONT_BOT (1,00; 2,60) → FRONT_RIM (1,94; 4,295), нормаль (z 0,8745, y −0,4850) вперёд-вниз)
-U_ELB, R_ELB = 0.40, 0.12                     # угол колена приёмника от низа фланца по оси 45°; радиус колена — ОЦЕНКА
-BOX_W = 0.30                                   # от оси трубы до внутренней стенки короба ×2 ([Ф1584]: ≈ 1,2 Ø трубы) — ОЦЕНКА
-BOX_Y = (3.457, 3.885)                         # высота короба: от верха балки B до лица балки A передней стенки (рис. 687 вид Y; как прежний
-                                               # короб входа в модуле кузова) — короб закрывает угол у борта вровень с балками (IMG_2640)
-X_SIDE = -2.575                                # внутренняя грань правого борта кузова у передней стенки (короб примыкает к борту — [Ф1584] «из угла»)
+# 22.12.2026 (вторая сверка, IMG_2652): размеры — триангуляция IMG_1584 × IMG_1619 (камеры c84 / c19, невязка 5…14 мм)
+FWN = Vector((0.0, -0.4850, 0.8745))           # нормаль передней стенки кузова (вперёд-вниз), уклон стенки 0,5546
+FWT = Vector((0.0, 0.8745, 0.4850))            # вдоль стенки вверх
+U_ELB = 0.317                                  # угол колена от низа фланца по оси 45°: точка (−2,273; 3,573; z)
+BOX_F = 0.190                                  # передняя грань короба — в 0,19 м перед линией лиц балок, параллельно стенке
+BOX_Y = (3.453, 3.786)                         # низ и верх передней грани короба (высота по грани 0,38)
+BOX_XI = -2.115                                # внутренняя грань короба (измерено −2,15; труба Ø244,5 на оси x −2,273 — ОЦЕНКА запаса)
+X_SIDE = -2.575                                # внутренняя грань правого борта кузова у передней стенки (короб примыкает к борту — IMG_2640)
 B_SPR = 0.188                                  # расстояние фланец — воротник трубы (разрез A-A, размер B 188)
+SLEEVE_H = 0.118                               # высота стакана фланца 1 (рис. 704: ≈ 0,6 длины шпильки) — ОЦЕНКА
 
 
 def _surface_above(x, z, y0, default):
@@ -596,31 +628,49 @@ def _surface_above(x, z, y0, default):
     return default, ""
 
 
-def _body_back(x, y, z0):
-    """z поверхности передней стенки кузова (балки, скосы, лист) позади точки (x, y, z0) — лучом назад (−z) по деталям кузова.
-    Без сцены — лист стенки по формулам hd785_body_build (FRONT_BOT / FRONT_RIM, FW_BACK 0,30 по нормали)."""
+def _body_hit(p, d, default):
+    """Расстояние от точки p (оси машины) вдоль d до поверхности кузова (детали body_…). Без сцены — default."""
     try:
         dg = bpy.context.evaluated_depsgraph_get(); sc = bpy.context.scene
-        p = _bl(Vector((x, y, z0)))
+        q, e = _bl(Vector(p)), _bl(Vector(d)); q0 = q.copy()
         for _ in range(20):
-            r = sc.ray_cast(dg, p, Vector((0.0, 1.0, 0.0)))
+            r = sc.ray_cast(dg, q, e)
             if not r[0]:
                 break
             if not r[4].name.startswith("body_"):
-                p = r[1] + Vector((0.0, 0.0005, 0.0)); continue
-            return -r[1].y
+                q = r[1] + e * 0.0005; continue
+            return (r[1] - q0).length
     except Exception:
         pass
-    return 1.00 + 0.94 * ((y - 0.1455) - 2.60) / 1.695 - 0.2624
+    return default
+
+
+def _mitre(bm, S, K, E, ro, ri, seg=64):
+    """Сварное колено из двух прямых труб: S → K → E, стык по биссекторной плоскости; одно замкнутое тело (наружная и внутренняя поверхности)."""
+    e1, e2 = (K - S).normalized(), (E - K).normalized(); m = (e1 + e2).normalized(); a = e1.cross(e2).normalized(); b = e1.cross(a)
+    def rings(r):
+        R = [[], [], []]
+        for k in range(seg):
+            t = 2 * math.pi * k / seg; p = S + (a * math.cos(t) + b * math.sin(t)) * r
+            q = p + e1 * ((K - p).dot(m) / e1.dot(m)); R[0].append(bm.verts.new(_bl(p))); R[1].append(bm.verts.new(_bl(q))); R[2].append(bm.verts.new(_bl(q + e2 * ((E - q).dot(e2)))))
+        return R
+    O, I = rings(ro), rings(ri)
+    for k in range(seg):
+        j = (k + 1) % seg
+        for A, B in ((O[0], O[1]), (O[1], O[2])):
+            bm.faces.new((A[k], A[j], B[j], B[k]))
+        for A, B in ((I[0], I[1]), (I[1], I[2])):
+            bm.faces.new((A[j], A[k], B[k], B[j]))
+        bm.faces.new((O[0][j], O[0][k], I[0][k], I[0][j])); bm.faces.new((O[2][k], O[2][j], I[2][j], I[2][k]))
+    return [v.co.copy() for v in O[1]]
 
 
 def receiver(coll, M):
-    """Приёмник на кузове T3410-002001 (вариант без глушителя) по GEN00119 процесс 0730 и фото [Ф1584]:
-    фланец 561-02-61150 Ø370 с 4 шпильками М14 садится в раструб трубы 1 по оси 45° (привалочная поверхность рамы), уплотнение
-    582-02-11210 в расточке Ø230, труба 561-02-81170 Ø221 с воротником на B 188 от фланца, пружины 581-02-31360 ×4 между фланцем и
-    воротником, гайки 01580-11411 ×8; труба входит в трубу Ø244,5 561-74-80100, которая коленом подходит к отверстию Ø220 короба
-    входа выхлопа на передней стенке кузова (345 мм от боковины козырька — вид спереди [Г0730]; заказчик 22.12, IMG_2639: «сюда нужно»)
-    и приварена торцом вокруг него. Радиусы колен — ОЦЕНКА [«Приёмник: решение 22.12»]."""
+    """Приёмник на кузове T3410-002001 (рис. 704, IMG_1584, GEN00119 процесс 0730): фланец 1 561-02-61150 Ø370 со стаканом и 4 шпильками М14 садится
+    в раструб трубы 1 по оси 45°; кольцо 2 582-02-11210 в стакане; труба 3 561-02-81170 — сварное колено Ø244,5 из двух отрезков (к коробу — по
+    нормали передней стенки, к фланцу — по оси 45°) с воротником на B 188 и хвостовиком Ø221 в стакане; пружины 4 581-02-31360 на шпильках;
+    гайки 5. Короб 561-74-80100 на передней стенке кузова стоит наклонно, вдоль стенки: передняя грань параллельна стенке, верх и низ — по нормали.
+    Было (22.12, утро): короб с вертикальным торцом и горизонтальным низом, колено — круглый гиб 90°, z 1,9545."""
     out = []
     d45 = Vector((-1.0, 1.0, 0.0)).normalized()
     T = Vector((X_C1, YA, Z_RISE)) + d45 * L_RISE
@@ -630,69 +680,68 @@ def receiver(coll, M):
     bm = bmesh.new()
     hol = lambda r_: [_circ((h - Q0).dot(u), (h - Q0).dot(v), r_, 16)[::-1] for h in hs]
     _prism_uv(bm, Q0, u, v, d45, circle(0.185, 64), 0.016, [circle(0.1151, 64)[::-1]] + hol(0.0059))   # резьба М14 под шпильки
+    rev(bm, Q0 + d45 * 0.0156, d45, [(0.1151, 0.0), (0.1262, 0.0), (0.1262, SLEEVE_H - 0.022), (0.1215, SLEEVE_H - 0.022), (0.1215, SLEEVE_H), (0.1190, SLEEVE_H), (0.1190, SLEEVE_H - 0.016),
+                                     (0.1151, SLEEVE_H - 0.016)], 64)          # стакан с заплечиком под кольцо 2
     for h in hs:
         FST.stud(bm, h + d45 * 0.004, d45, 0.014, 0.016 + B_SPR + 0.012 + 0.030 - 0.004, conv=_bl)   # шпильки М14
     out.append(F._obj(coll, M, "flange@561-02-61150@%s" % G704, bm, "steel", STEEL, True))
-    bm = bmesh.new(); rev(bm, Q0 + d45 * 0.001, d45, [(0.1108, 0.0), (0.1149, 0.0), (0.1149, 0.014), (0.1108, 0.014)], 48)
+    bm = bmesh.new(); rev(bm, Q0 + d45 * (0.0156 + SLEEVE_H - 0.0155), d45, [(0.1107, 0.0), (0.1188, 0.0), (0.1188, 0.014), (0.1107, 0.014)], 64)
     out.append(F._obj(coll, M, "ring@582-02-11210@%s" % G704, bm, "black", 2000.0, True))
-    bm = bmesh.new()
-    tube(bm, [Q0 - d45 * 0.08, Q0 + d45 * 0.262], 0.1105, 0.106, 48)
-    collar = Q0 + d45 * (0.016 + B_SPR)
-    _prism_uv(bm, collar, u, v, d45, circle(0.185, 64), 0.012, [circle(0.1104, 64)[::-1]] + hol(0.0085))   # воротник, отв. под шпильки
+    # колено: от передней грани короба по нормали стенки до K, дальше по оси 45° до воротника
+    K = Q0 + d45 * U_ELB
+    line = lambda y: 1.00 + 0.94 * (y - 2.60) / 1.695                           # линия лиц балок передней стенки (hd785_body_build)
+    S = K - FWN * ((K.z - line(K.y)) * FWN.z - BOX_F)                            # выход из передней грани короба
+    collar = Q0 + d45 * (0.016 + B_SPR); bm = bmesh.new()
+    miter = _mitre(bm, S - FWN * 0.012, K, collar + d45 * 0.010, 0.12225, 0.1172, 72)
+    rev(bm, Q0 + d45 * 0.030, d45, [(0.1060, 0.0), (0.1105, 0.0), (0.1105, B_SPR - 0.0138), (0.1060, B_SPR - 0.0138)], 64)      # хвостовик Ø221 в стакане
+    _prism_uv(bm, collar, u, v, d45, circle(0.185, 64), 0.012, [circle(0.1062, 64)[::-1]] + hol(0.0085))   # воротник, отв. под шпильки
     out.append(F._obj(coll, M, "tube@561-02-81170@%s" % G704, bm, "steel", STEEL, True))
     for h in hs:
         bm = bmesh.new()
         n = 9; e1 = (h - Q0).normalized(); e2 = d45.cross(e1)
-        P = [h + d45 * (0.019 + (B_SPR - 0.006) * t / (24 * n)) + (e1 * math.cos(2 * math.pi * t / 24) + e2 * math.sin(2 * math.pi * t / 24)) * 0.017
+        P = [h + d45 * (0.019 + (B_SPR - 0.006) * t / (24 * n)) + (e1 * math.cos(2 * math.pi * t / 24) + e2 * math.sin(2 * math.pi * t / 24)) * 0.0135
              for t in range(24 * n + 1)]
         sweep_solid(bm, P, circle(0.003, 10))
         out.append(F._obj(coll, M, "spring@581-02-31360@%s" % G704, bm, "steel", STEEL, True))
         for k in range(2):
             bmn = bmesh.new(); FST.nut(bmn, h + d45 * (0.016 + B_SPR + 0.012 + 0.0005 + 0.0115 * k), d45, 0.014, 0.011, conv=_bl)
             out.append(F._obj(coll, M, "nut@01580-11411@%s" % G704, bmn, "zinc", STEEL, True))
-    # короб 561-74-80100 ([Ф1584]: прямоугольный короб из передней стенки кузова, круглая труба, одно колено вниз, прямой участок
-    # до фланца; [Г0730] вид спереди — короб на 345 мм от боковины козырька, труба Ø244,5 под 45°; разрез A-A — труба Ø244,5 соосно Ø221)
-    K = Q0 + d45 * U_ELB                                                      # угол колена 90°: ось фланца (45°) → назад к стенке кузова (−z)
-    zb1 = K.z - R_ELB - 0.035                                                  # передний торец короба
-    P = fillet([Q0 + d45 * 0.22, K, Vector((K.x, K.y, zb1 - 0.03))], R_ELB, 18, 0.006)
-    bm = bmesh.new(); tube(bm, P, 0.12225, 0.1172, 48)
-    # короб — одна гнутая коробка прямоугольного сечения со скруглёнными рёбрами (без стыков листов), от борта кузова (x −2,575, как
-    # прежний короб входа) до трубы; задний торец — по поверхности стенки кузова (лучами по каждой точке контура); торец с трубой — лист
-    bx0, bx1, (by0, by1), tw = X_SIDE + 0.001, K.x + BOX_W / 2, BOX_Y, 0.008
-    po = _rr(bx0, bx1, by0, by1, 0.014, 6); pi_ = _rr(bx0 + tw, bx1 - tw, by0 + tw, by1 - tw, 0.006, 6)
-    zb = lambda q: _body_back(q[0], q[1], zb1) - 0.0015
-    ro_b = [bm.verts.new(_bl(Vector((u, v, zb((u, v)))))) for u, v in po]; ri_b = [bm.verts.new(_bl(Vector((u, v, zb((u, v)))))) for u, v in pi_]
-    ro_f = [bm.verts.new(_bl(Vector((u, v, zb1)))) for u, v in po]; ri_f = [bm.verts.new(_bl(Vector((u, v, zb1)))) for u, v in pi_]
+    # короб 561-74-80100: гнутая коробка со скруглёнными рёбрами, контур (x, вдоль стенки) вытянут по нормали стенки до поверхности кузова
+    yS = S.y; w0, w1 = (BOX_Y[0] - yS) / FWT.y, (BOX_Y[1] - yS) / FWT.y; bx0, bx1, tw = X_SIDE + 0.001, BOX_XI, 0.008
+    po = _rr(bx0, bx1, w0, w1, 0.022, 7); pi_ = _rr(bx0 + tw, bx1 - tw, w0 + tw, w1 - tw, 0.014, 7)
+    fp = lambda q: Vector((q[0], S.y, S.z)) + FWT * q[1]
+    dist = lambda q: _body_hit(fp(q), -FWN, BOX_F) + 0.0015
+    bm = bmesh.new(); D_o, D_i = [dist(q) for q in po], [dist(q) for q in pi_]
+    ro_b = [bm.verts.new(_bl(fp(q) - FWN * d_)) for q, d_ in zip(po, D_o)]; ri_b = [bm.verts.new(_bl(fp(q) - FWN * d_)) for q, d_ in zip(pi_, D_i)]
+    ro_f = [bm.verts.new(_bl(fp(q))) for q in po]; ri_f = [bm.verts.new(_bl(fp(q))) for q in pi_]
     N = len(po)
     for k in range(N):
         k2 = (k + 1) % N
         bm.faces.new((ro_b[k], ro_b[k2], ro_f[k2], ro_f[k])); bm.faces.new((ri_b[k], ri_f[k], ri_f[k2], ri_b[k2]))
         bm.faces.new((ro_b[k], ri_b[k], ri_b[k2], ro_b[k2])); bm.faces.new((ro_f[k], ro_f[k2], ri_f[k2], ri_f[k]))
-    _prism_uv(bm, Vector((0.0, 0.0, zb1)), EX, EY, -EZ, pi_, 0.010, [_circ(K.x, K.y, 0.1225, 48)[::-1]])   # торцевой лист с отверстием
-    out.append(F._obj(coll, M, "box@561-74-80100@%s" % G704, bm, "steel", STEEL, True))
-    # сварные швы (заказчик 22.12, IMG_2640: «вместо чёрного контура — сварочный шов»): короб к кузову по периметру, труба к торцу короба
+    _prism_uv(bm, Vector((0.0, S.y, S.z)), EX, FWT, -FWN, pi_, 0.008, [_circ(S.x, 0.0, 0.1225, 64)[::-1]])   # передняя грань с отверстием под трубу
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); out.append(F._obj(coll, M, "box@561-74-80100@%s" % G704, bm, "steel", STEEL, True))
+    # сварные швы: короб к кузову по периметру, труба к передней грани короба, стык колена (заказчик 22.12, IMG_2640)
     from hd785_sdf import bead
-    bm = bmesh.new()
-    rim = []
-    for u, v in po:                                                            # шов — на ребре стыка короба со стенкой кузова
-        rim.append(_bl(Vector((u, v, zb((u, v)) + 0.003))))
-    bead(bm, rim + [rim[0]], 0.006)
-    circ = [_bl(Vector((K.x + 0.1235 * math.cos(2 * math.pi * k / 72), K.y + 0.1235 * math.sin(2 * math.pi * k / 72), zb1 + 0.0035)))
-            for k in range(73)]
-    bead(bm, circ, 0.005)
+    bm = bmesh.new(); rim = [_bl(fp(q) - FWN * (d_ - 0.0045)) for q, d_ in zip(po, D_o)]; bead(bm, rim + [rim[0]], 0.006)
+    ring_ = [_bl(S + FWN * 0.003 + (EX * math.cos(2 * math.pi * k / 72) + FWT * math.sin(2 * math.pi * k / 72)) * 0.1235) for k in range(73)]; bead(bm, ring_, 0.005)
+    bead(bm, miter + [miter[0]], 0.003)
     out.append(F._obj(coll, M, "weld@561-74-80100@%s" % G704, bm, "steel", STEEL, True))
-    print("ПРИЁМНИК: фланец x %.3f y %.3f z %.3f; колено x %.3f y %.3f; короб x %.3f…%.3f y %.3f…%.3f z %.3f…%.3f" % (
-        Q0.x, Q0.y, Q0.z, K.x, K.y, bx0, bx1, by0, by1, min(zb(q) for q in po), zb1))
+    print("ПРИЁМНИК: фланец x %.3f y %.3f z %.3f; колено x %.3f y %.3f; выход из короба y %.3f z %.3f; короб x %.3f…%.3f; глубина до кузова %.3f…%.3f" % (
+        Q0.x, Q0.y, Q0.z, K.x, K.y, S.y, S.z, bx0, bx1, min(D_o), max(D_o)))
     return out
 
 
 def _surface_below(x, z, y0, default):
-    """y поверхности под точкой (x, y0, z) — лучом вниз по сцене (коллектор); без сцены или мимо — default."""
+    """y поверхности под точкой (x, y0, z) — лучом вниз по сцене (коллектор); без сцены или мимо — default. Всё в «старых» осях двигателя:
+    луч переводится в сцену матрицей D4, найденная точка — обратно."""
     try:
         dg = bpy.context.evaluated_depsgraph_get()
-        r = bpy.context.scene.ray_cast(dg, _bl(Vector((x, y0, z))), Vector((0.0, 0.0, -1.0)))
-        if r[0] and default - 0.06 < r[1].z < y0:
-            return r[1].z
+        r = bpy.context.scene.ray_cast(dg, D4 @ _bl(Vector((x, y0, z))), D4.to_3x3() @ Vector((0.0, 0.0, -1.0)))
+        if r[0]:
+            h = (D4I @ r[1]).z
+            if default - 0.06 < h < y0:
+                return h
     except Exception:
         pass
     return default
@@ -821,6 +870,8 @@ def build_exhaust(coll, M):
     out += connectors(coll, M)
     out += supports(coll, M)
     out += elbows_bellows(coll, M)
+    for o in out:                                                              # всё, что стоит на двигателе, — на его место
+        o.data.transform(D4)
     out += ytube(coll, M)
     out += vband(coll, M)
     out += tube1(coll, M)

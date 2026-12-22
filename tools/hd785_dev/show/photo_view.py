@@ -21,7 +21,7 @@ except Exception:
     try: scn.view_settings.view_transform='AgX'
     except Exception as e: print(e)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from paint_lib import spec   # палитра по фото заказчика — общая с моделями для игры (make_lod.py), 21.12.2026
+from paint_lib import spec, keep   # палитра по фото заказчика — общая с моделями для игры (make_lod.py), 21.12.2026
 MC={}
 def mat(c, rough=0.55, metal=0.0):
     k=(c,rough,metal)
@@ -47,10 +47,19 @@ for o in bpy.data.objects:
     if HIDE and o.type=='MESH' and re.search(HIDE,o.name): o.hide_render=True
     if o.type!='MESH' or o.hide_render: continue
     cn=o.users_collection[0].name if o.users_collection else ""
+    Pq=[o.matrix_world@Vector(q) for q in o.bound_box]; cnt[cn]=cnt.get(cn,0)+1
+    if keep(o): P+=Pq; continue                 # свои материалы детали (кабина, палуба, лестницы, надписи)
     s=spec(o); m=o.data.materials[0] if s is None else mat(*s)
-    Pq=[o.matrix_world@Vector(q) for q in o.bound_box]
-    o.data.materials.clear(); o.data.materials.append(m); cnt[cn]=cnt.get(cn,0)+1
+    o.data.materials.clear(); o.data.materials.append(m)
     P+= Pq
+def glass(name, tint, ior=1.5):                    # тонированное архитектурное стекло: сквозь него виден салон, отражение по Френелю
+    m=bpy.data.materials.get(name)
+    if not m: return
+    n=m.node_tree; out_=n.nodes["Material Output"]; t=n.nodes.new("ShaderNodeBsdfTransparent"); t.inputs[0].default_value=(*tint,1); g_=n.nodes.new("ShaderNodeBsdfGlossy"); g_.inputs["Roughness"].default_value=0.02
+    f=n.nodes.new("ShaderNodeFresnel"); f.inputs[0].default_value=ior; x=n.nodes.new("ShaderNodeMixShader")
+    n.links.new(f.outputs[0],x.inputs[0]); n.links.new(t.outputs[0],x.inputs[1]); n.links.new(g_.outputs[0],x.inputs[2]); n.links.new(x.outputs[0],out_.inputs[0])
+glass("ext_glass",(0.42,0.55,0.55))
+scn.cycles.transparent_max_bounces=12
 print("COUNT",cnt, sum(cnt.values()))
 lo=Vector([min(p[i] for p in P) for i in range(3)]); hi=Vector([max(p[i] for p in P) for i in range(3)]); c=(lo+hi)/2; R=(hi-lo).length/2
 print("BBOX",lo,hi)

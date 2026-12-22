@@ -21,8 +21,8 @@
  },
  "CLAUDE.md": {
   "remote": "/my-project/CLAUDE.md",
-  "sha256": "cc9a1ae89acd1b4573299d7475b1e473c9a5c3a3b7fe5ded70d24d2675a7d666",
-  "size": 239158
+  "sha256": "10040314095874a8ef756f0f17b08b06719697a9790dc1c9e862780069b4f9ac",
+  "size": 241829
  },
  "README.md": {
   "remote": "/my-project/README.md",
@@ -219,6 +219,12 @@
   "sha256": "e80c2aea7a0c8d206fcdd569fba2cd42979bd5136b4988b4853bbc16584ba809",
   "size": 521988
  },
+ "_git/inc_0022_b04f52f1afdb.bundle": {
+  "local": "/root/.cache/my-project-bundles/inc_0022_b04f52f1afdb.bundle",
+  "remote": "/my-project/_git/inc_0022_b04f52f1afdb.bundle",
+  "sha256": "1047bbe193dca63d5184b8351926ae6673321f1219138e3d2685ebf653387a94",
+  "size": 23610
+ },
  "art/niyara/README_head.md": {
   "remote": "/my-project/art/niyara/README_head.md",
   "sha256": "3bd8a9c45f269a5d77bc88d6bf2e4a907c2d9f1d215995105995fe97a8ad8ab4",
@@ -339,6 +345,11 @@
   "sha256": "ead95b2adc28ed1c5595a9f3733836bc9b8a060a0799db4102f2b6b9c6191a40",
   "size": 647965
  },
+ "assets_src/hd785_scene/part_17_body.blend": {
+  "remote": "/my-project/assets_src/hd785_scene/part_17_body.blend",
+  "sha256": "812b7ea4cb4e95e7cd3c3cf9191eca75c699383eecef4903cdcfe576690d0078",
+  "size": 1674547
+ },
  "assets_src/hd785_scene/part_18_chassis.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_18_chassis.blend",
   "sha256": "8367da15116d57fa27addd49c1d0797af0761425b946c294b30c78ed6accdf69",
@@ -371,23 +382,23 @@
  },
  "assets_src/hd785_scene/part_24_wheel_front.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_24_wheel_front.blend",
-  "sha256": "e58428154b2652c76aa844b3dc4c27aaec016baa215fea1d79b70a5f3b7944f0",
-  "size": 2178343
+  "sha256": "654310410ff0e1e7104943263f03836b75705e03a1bd6040f0978e2192ae92ea",
+  "size": 2166814
  },
  "assets_src/hd785_scene/part_25_wheel_inner.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_25_wheel_inner.blend",
-  "sha256": "4048d831df161db473981ab5988ee7c02fcc7ad09e49ac47a9c3a6597fbc043a",
-  "size": 2188085
+  "sha256": "2dce53345f7490ebf32eb7a75ce19aadcf9dc740173584d71d72116e46cb7065",
+  "size": 2174454
  },
  "assets_src/hd785_scene/part_26_wheel_outer.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_26_wheel_outer.blend",
-  "sha256": "028af359c3154b9ade65e59c50d85fed0d3317c6e79842f1c83365021b0bff5d",
-  "size": 2177733
+  "sha256": "a805ee08f927a409f26c33752413925e640e070c0c80831a21aff1d33ee0a6f4",
+  "size": 2167195
  },
  "assets_src/hd785_scene/part_27_wheels.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_27_wheels.blend",
-  "sha256": "4059730cf3c06dc141d814341734e9713d5bcd87a985020be7eba3d86838f2e3",
-  "size": 12438889
+  "sha256": "0af09c94a6fb427d6f5df2188b9c75dd2eb5c39d8e0691920637e43f4407574b",
+  "size": 12395817
  },
  "assets_src/hd785_scene/part_28_tanks.blend": {
   "remote": "/my-project/assets_src/hd785_scene/part_28_tanks.blend",
@@ -481,7 +492,7 @@
  },
  "docs/CLOUD_MAILRU.md": {
   "remote": "/my-project/docs/CLOUD_MAILRU.md",
-  "sha256": "859229f31b4120bde8ed907fd6a0f25c6e00510903e4dddc3b5bbdc6898c65d5",
+  "sha256": "3d0d7d33b496838f7bb6fa51d978774879e58b1d771e48d25bd58f42b8a3babc",
   "size": 7750
  },
  "docs/DEV_NOTES.md": {
@@ -501,8 +512,8 @@
  },
  "docs/HD785_HANDOFF.md": {
   "remote": "/my-project/docs/HD785_HANDOFF.md",
-  "sha256": "cf0b08f07dfe56ebbd361bb650a7b4c39cff9bf4772cc46f7a0b40351ebe6556",
-  "size": 74083
+  "sha256": "f553968a0f3b12c56036c7889a68460c7a5bcf9fe959cd6cfd50c3ad30aa5d96",
+  "size": 76797
  },
  "docs/HD785_TZ_ENGINE_SIM.md": {
   "remote": "/my-project/docs/HD785_TZ_ENGINE_SIM.md",
@@ -531,8 +542,8 @@
  },
  "docs/measure/cooling_C0110.md": {
   "remote": "/my-project/docs/measure/cooling_C0110.md",
-  "sha256": "07710b3caac7bae8218d1cc608d049921dcbc37a425a2418577c16343c403a64",
-  "size": 29693
+  "sha256": "bc3a0b15fab5dcc81115542cb05a6d5e70fadd9222a76158429594eed79bf1cd",
+  "size": 34026
  },
  "docs/measure/damper_B0000-015002.md": {
   "remote": "/my-project/docs/measure/damper_B0000-015002.md",
@@ -548,6 +559,11 @@
   "remote": "/my-project/docs/measure/drive_shafts.md",
   "sha256": "346d41451fcd47b724a379373c648395456f5864b5bd1f6cf3fff9413a4aef6e",
   "size": 10248
+ },
+ "docs/measure/engine_pose.md": {
+  "remote": "/my-project/docs/measure/engine_pose.md",
+  "sha256": "c606530e67ab1874ac072029ad4d6e547bd59cc455c09834cb5e4eb999a67dc2",
+  "size": 5529
  },
  "docs/measure/exhaust_J3510.md": {
   "remote": "/my-project/docs/measure/exhaust_J3510.md",
@@ -8394,6 +8410,11 @@
   "sha256": "c63fdeae57fc609ce6a2189d26ba7949dec17a5d9302c931c1f0c48046cc6e37",
   "size": 1957
  },
+ "tools/blender/hd785_engine_pose.py": {
+  "remote": "/my-project/tools/blender/hd785_engine_pose.py",
+  "sha256": "1f2b5841f3b37fcd0035e7f9f9826d7b4b6a4f234a02343d2dfde2fb66163f83",
+  "size": 2914
+ },
  "tools/blender/hd785_exhaust.py": {
   "remote": "/my-project/tools/blender/hd785_exhaust.py",
   "sha256": "37f660d3d73b9ca8c6b417544f133b8220123939bba707ae7402a32cc9828e1b",
@@ -9214,6 +9235,11 @@
   "sha256": "16058fb91ff9fc10777268b30cf88cc9c87369f91036fabdab610638a6298f3f",
   "size": 3454
  },
+ "tools/hd785_catalog/audit_scene.py": {
+  "remote": "/my-project/tools/hd785_catalog/audit_scene.py",
+  "sha256": "d1cf189a7d1e23123ab1a6cce716c43468a3dc454500f936c10ce285b402785e",
+  "size": 4137
+ },
  "tools/hd785_catalog/catimg.js": {
   "remote": "/my-project/tools/hd785_catalog/catimg.js",
   "sha256": "9d9144e3155563404344cbacb1732b4dc6d24ef9862292ca4c2e185885e1aeac",
@@ -9751,8 +9777,8 @@
  },
  "tools/hd785_dev/show/load_scene.py": {
   "remote": "/my-project/tools/hd785_dev/show/load_scene.py",
-  "sha256": "6d4d9cfb16adaa1a618055bf0a16a012d0c257b68443bb62e418c3823fe6fda6",
-  "size": 3941
+  "sha256": "bbfb6861f3b5668bf4991242c78ce49a41292911b8dcc131d1bb0a8a36ffd0cc",
+  "size": 4466
  },
  "tools/hd785_dev/show/make_lod.py": {
   "remote": "/my-project/tools/hd785_dev/show/make_lod.py",
@@ -9834,6 +9860,11 @@
   "sha256": "223057cf1f9a8efdbec9fa43e7870bbeb7f950ee93a6ba66fe302c1df42b4501",
   "size": 2245
  },
+ "tools/hd785_dev/show/save_parts.py": {
+  "remote": "/my-project/tools/hd785_dev/show/save_parts.py",
+  "sha256": "582fa59020cbcab85a74923af5eb5e6c12cf5a7c237c96d3dd60bdd148b87b60",
+  "size": 1733
+ },
  "tools/hd785_dev/show/scene_drill.py": {
   "remote": "/my-project/tools/hd785_dev/show/scene_drill.py",
   "sha256": "4099ce66b4bcacdd48ef8205e79ab5c26f11277069d9d76fa4ae9c5ac598ca11",
@@ -9903,6 +9934,11 @@
   "remote": "/my-project/tools/hd785_dev/views_hoist.json",
   "sha256": "c25bfcba45346ae3beb951e258fee66a21bba5b803278938653e0946e92bb862",
   "size": 503
+ },
+ "tools/hd785_dev/wip/radiator_v3_partA.py": {
+  "remote": "/my-project/tools/hd785_dev/wip/radiator_v3_partA.py",
+  "sha256": "e663facaa1ea8a2790d651b7b177e01f8fa21486b2e8c56276ef68307161797b",
+  "size": 26059
  },
  "tools/heads/brow_mask_fix.py": {
   "remote": "/my-project/tools/heads/brow_mask_fix.py",

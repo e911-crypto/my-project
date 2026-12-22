@@ -241,7 +241,7 @@ def build(coll, M):
         bm = bmesh.new(); FST.ring_washer(bm, V3(*p), Vector(a), ri, ro, t, conv=HF._bl); ob("washer", pn, bm, "zinc")
 
     def oring(pn, c, a, R, r):
-        bm = bmesh.new(); HPI._torus(bm, B(*c), D(*a), R / 1e3, r / 1e3, 48, 10); ob("oring", pn, bm, "rubber", RHO_RB)
+        bm = bmesh.new(); HPI._torus(bm, B(*c), D(*a), R, r, 48, 10); ob("oring", pn, bm, "rubber", RHO_RB)
 
     def union(pn, opn, c, a):
         """Штуцер ORFS / JIC: резьбовой хвостовик в порт с кольцом, шестигранник, наружный конус под гайку шланга."""
@@ -512,7 +512,7 @@ def build_tubes(coll, M):
                 bm = bmesh.new(); rev(bm, cN - aN * 6.0, aN, [(3.0, 0.0), (6.0, 0.0), (6.0, 4.0), (9.3, 4.0), (9.3, 8.0), (4.4, 8.0), (4.4, 34.0),
                                                               (3.0, 34.0)], 32)
                 ob("hose29_nipple", pn, bm, "zinc")
-                bm = bmesh.new(); HPI._torus(bm, B(cN - aN * 5.0), D(aN), 0.0047, 0.0009, 40, 8); ob("oring", "02896-61012", bm, "rubber", RHO_RB)
+                bm = bmesh.new(); HPI._torus(bm, B(cN - aN * 5.0), D(aN), 4.7, 0.9, 40, 8); ob("oring", "02896-61012", bm, "rubber", RHO_RB)
                 bm = bmesh.new(); rev(bm, cN + aN * 22.0, aN, [(HOSE_FER[0], 0.0), (HOSE_FER[1], 0.0), (HOSE_FER[1], 24.0), (HOSE_FER[0] + 1.0, 25.0),
                                                                 (HOSE_FER[0], 25.0)], 32)
                 ob("hose29_ferrule", pn, bm, "zinc")

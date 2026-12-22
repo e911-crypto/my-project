@@ -27,20 +27,33 @@ INS = 0.060                       # [Н4] заход трубы / патрубк
 RB = 0.0545                       # [Н4] валик на конце трубы под рукав (Ø109) — ОЦЕНКА
 RC = 0.038                        # [Н5] выход компрессора Ø76 (hd785_turbo.OUT_R; сцена: торец r 0,0382, прямой участок ≈ 15 мм)
 C_L, C_IN = 0.110, 0.012          # [Н5] соединитель 4: длина 110, заход на патрубок компрессора 12 мм (длиннее патрубка нет) — ОЦЕНКА
-# ---------------------------------------------------------------- [Н6] патрубки охладителей (hd785_radiator)
-XAV, YAT, YAB, ZAE = 1.041, 2.686, 1.502, 4.765
-# ---------------------------------------------------------------- [Н7] выходы на двигателе (сцена show.blend, машинные оси)
-O_CMP = {1: (Vector((0.2266, 2.6341, 3.2174)), Vector((0.866, 0.5, 0.0))),       # компрессор турбокомпрессора A1530-003001 (x > 0)
-         -1: (Vector((-0.2297, 2.5662, 3.3604)), Vector((-0.5, 0.866, 0.0)))}     # компрессор A1530-003002 (x < 0)
-O_INT = {1: Vector((0.4557, 2.4137, 3.3435)), -1: Vector((-0.4557, 2.4137, 3.4865))}   # торцы патрубков 6219-11-6410 (вперёд); ось после
-                                                                                     # правки hd785_intake (TUBE_Y +12 мм, Ø103) — проверяется
-                                                                                     # при постановке (check_ports)
-# ---------------------------------------------------------------- [Н8] трассы (ОЦЕНКА по CWH13058, рис. 188, фото двигателя)
-Y_TOP = 2.562                     # ось верхней трубы у охладителя: патрубок 2,686 + заход 0,06 − (L + R) колена
-Z_S = 3.98                        # конец S-гиба верхних труб (перед сеткой вентилятора z 4,015)
-ENG_END = {1: (0.62, 3.55), -1: (-0.62, None)}   # концы труб A1310-002002 (x, z) под рукав / колено C0120; y — по выходу из гиба у компрессора
-S1 = 0.20                         # прямой участок трубы от торца патрубка компрессора до первого гиба (гиб — за соединителем 4)
+# ---------------------------------------------------------------- [Н6] патрубки охладителей (hd785_radiator, машинные оси)
+import hd785_engine_pose as POSE
+
+
+def _v0(*a):
+    return Vector(a)
+
+
+XAV, YAT, YAB, ZAE = 0.996, 2.835, 1.686, 4.7975
+# ---------------------------------------------------------------- [Н7] выходы на двигателе
+O_CMP = {1: (Vector(POSE.from_old(0.2266, 2.6341, 3.2174)), Vector(POSE.vec_from_old(0.866, 0.5, 0.0))),          # компрессор A1530-003001 (x > 0)
+         -1: (Vector(POSE.from_old(-0.2297, 2.5662, 3.3604)), Vector(POSE.vec_from_old(-0.5, 0.866, 0.0)))}        # компрессор A1530-003002 (x < 0)
+AX_E = Vector(POSE.vec(-1.0, 0.0, 0.0))                       # ось двигателя вперёд
+E_INT = (-0.560, 0.772, 0.527)                                # торец патрубка 6219-11-6410 в осях двигателя (hd785_intake.OUT_E): назад, вверх, вбок
+O_INT = {s: Vector(POSE.pt(E_INT[0], E_INT[1], s * E_INT[2])) for s in (1, -1)}
+# ---------------------------------------------------------------- [Н8] трассы — мануал SRU05949, CWH13058 (вид сверху и слева в одном масштабе):
+# 2,967 мм/пкс по расстоянию между осями вертикальных колен (669 пкс = 1,985 м); z = 4,7975 − (px − 457)·k, y = 3,325 − (py − 926)·k,
+# x = 0,9925 − (py_сверху − 93)·k. Проверка: рукав 91 — 66 пкс = 0,196 м (194 мм по каталогу), верх бампера 1,325 ([С] 1,345).
+E_ENG = (-0.580, 0.910, 0.633)                                # передний конец труб A1310-002002: ось верхнего рукава (z 3,714…3,518; y 2,785; x 0,636)
+Y_TOP = YAT + INS - EL_L - EL_R                               # ось верхней трубы у радиатора: 2,711 (по чертежу 2,690)
+Z_T1, Z_T2 = 4.106, 3.840                                     # верхняя труба: начало и конец S-гиба (690 и 780 пкс)
+P9 = (_v0(0.0, 2.0815, 4.7975), _v0(0.0, 2.160, 4.210), _v0(0.808, 2.408, 3.750))      # нижняя труба: колено у радиатора, перегибы (620…655 и 800 пкс)
+T9 = math.radians(50.0)                                       # наклон входа колена C0120 в поперечной плоскости (внутрь и вверх)
+S1 = 0.180                                                    # прямой участок трубы от торца патрубка компрессора до первого гиба
 R_BEND = 0.15
+Z_BR = {"top": 4.318, "bot": 4.347}                           # середина пары скоб 6 (верх 607 / 630, низ 600 / 618 пкс)
+DZ_CL = 0.031                                                 # полурасстояние между скобами
 
 
 def _v(*a):
@@ -69,46 +82,36 @@ def routes():
         P, pe = elbow_path(p_in, _v(0, -1, 0), _v(0, 0, -1))
         out.append(("ca_elbow_ac" + side, "566-02-6E151", "C0110-019007", "elbow", P, RH_O))
         z_t0 = pe.z + INS                                                     # передний конец верхней трубы в колене
-        # --- верхняя труба (слева 1 / справа 12) до рукава / колена C0120 у двигателя
-        o, d = O_CMP[s]
-        s1 = o + d * S1
-        ex, ez = ENG_END[s]
-        e = _v(ex, s1.y, ez if ez is not None else s1.z)          # 22.12.2026: конец трубы соосно рукаву / колену (было с уклоном 8…12°)
-        if s > 0:                                                             # слева: прямой рукав C0120 вдоль z
-            h0 = e.z - INS
-            out.append(("ca_hose_en" + side, "566-02-6E141", "C0120-009003", "hose", [_v(e.x, e.y, h0), _v(e.x, e.y, h0 + LH)], RH_O))
-            t_end = _v(e.x, e.y, h0 + LH - INS)
-            tpts = [t_end, _v(e.x, e.y, t_end.z + 0.18), _v(s * XAV, Y_TOP, Z_S), _v(s * XAV, Y_TOP, z_t0)]   # гиб — за рукавом (было +0,12)
-        else:                                                                 # справа: колено C0120 (с −x на +z)
-            P2, pe2 = elbow_path(_v(e.x + INS, e.y, e.z), _v(-1, 0, 0), _v(0, 0, 1))
-            out.append(("ca_elbow_en" + side, "566-02-6E151", "C0120-009003", "elbow", P2, RH_O))
-            t_end = pe2 - _v(0, 0, INS)
-            tpts = [t_end, _v(t_end.x, t_end.y, t_end.z + 0.16), _v(s * XAV, Y_TOP, Z_S), _v(s * XAV, Y_TOP, z_t0)]
-        out.append(("ca_tube_top" + side, "561-02-84711" if s > 0 else "561-02-84721", "C0110-019007", "tube", tpts, RT))
+        # --- верхняя труба (слева 1 / справа 12): вдоль радиатора, S-гиб внутрь и вверх, к рукаву 1 C0120 соосно трубе двигателя
+        e = Vector(POSE.pt(E_ENG[0], E_ENG[1], s * E_ENG[2]))
+        h0 = e - AX_E * 0.070
+        out.append(("ca_hose_en" + side, "566-02-6E141", "C0120-009003", "hose", [h0, h0 + AX_E * LH], RH_O))
+        t_end = h0 + AX_E * (LH - INS)
+        q = t_end + AX_E * ((Z_T2 - t_end.z) / AX_E.z)
+        out.append(("ca_tube_top" + side, "561-02-84711" if s > 0 else "561-02-84721", "C0110-019007", "tube",
+                    [t_end, q, _v(s * XAV, Y_TOP, Z_T1), _v(s * XAV, Y_TOP, z_t0)], RT))
         # --- нижний патрубок охладителя: прямой рукав 10
         out.append(("ca_hose_ac" + side, "566-02-6E141", "C0110-019007", "hose", [_v(s * XAV, YAB - INS, ZAE), _v(s * XAV, YAB - INS + LH, ZAE)], RH_O))
         b0 = _v(s * XAV, YAB - INS + LH - INS, ZAE)
+        # --- колено 3 C0120 на патрубке впуска: вход — внутрь и вверх под 50° от вертикали, выход — назад по оси двигателя
         oi = O_INT[s]
-        if s > 0:                                                             # слева: колено C0120 на патрубке впуска (с +z на +x)
-            P3, pe3 = elbow_path(_v(oi.x, oi.y, oi.z - INS), _v(0, 0, 1), _v(1, 0, 0))
-            out.append(("ca_elbow_in" + side, "566-02-6E151", "C0120-009003", "elbow", P3, RH_O))
-            b_end = pe3 - _v(INS, 0, 0)
-            bpts = [b_end, _v(0.80, b_end.y, b_end.z), _v(s * XAV, 2.10, 4.05), _v(s * XAV, 1.80, ZAE), b0]
-        else:                                                                 # справа: прямой рукав C0120 на патрубке впуска
-            h0 = oi.z - INS
-            out.append(("ca_hose_in" + side, "566-02-6E141", "C0120-009003", "hose", [_v(oi.x, oi.y, h0), _v(oi.x, oi.y, h0 + LH)], RH_O))
-            b_end = _v(oi.x, oi.y, h0 + LH - INS)
-            bpts = [b_end, _v(oi.x, oi.y, 3.73), _v(-0.86, oi.y, 3.86), _v(s * XAV, 2.10, 4.05), _v(s * XAV, 1.80, ZAE), b0]   # над фильтром масла;
-            # 22.12.2026: первый гиб за рукавом (было 3,66 — гиб начинался внутри рукава, хомуты на трубе 1,3 мм)
+        d_in = _v(-s * math.sin(T9), math.cos(T9), 0.0); d_in = (d_in - AX_E * d_in.dot(AX_E)).normalized()
+        pe3 = oi - AX_E * INS                                                  # торец колена на патрубке
+        cor = pe3 + AX_E * (EL_L + EL_R)
+        P3, chk = elbow_path(cor - d_in * (EL_L + EL_R), d_in, -AX_E)
+        assert (chk - pe3).length < 1e-4
+        out.append(("ca_elbow_in" + side, "566-02-6E151", "C0120-009003", "elbow", P3, RH_O))
+        b_end = P3[0] + d_in * INS                                             # конец нижней трубы в колене
+        c9 = P3[0] - d_in * 0.150                                              # перегиб под коленом
+        bpts = [b_end, c9, _v(s * XAV, P9[1].y, P9[1].z), _v(s * XAV, P9[0].y, ZAE), b0]
         out.append(("ca_tube_bot" + side, "561-02-84830" if s > 0 else "561-02-84840", "C0110-019007", "tube", bpts, RT))
-        # --- труба двигателя A1310-002002 от компрессора (через соединитель 4)
+        # --- труба двигателя A1310-002002 от компрессора (через соединитель 4) вверх и наружу, затем вперёд над коллектором
+        o, d = O_CMP[s]
         out.append(("ca_conn" + side, "6211-11-4410", "A1310-002002", "conn", [o - d * C_IN, o + d * (C_L - C_IN)], RC + 0.008))
-        s0 = o + d * (C_L - C_IN - INS)
-        if s > 0:
-            epts = [s0, s1, _v(e.x, s1.y, s1.z), e]
-        else:
-            epts = [s0, s1, e]                                                 # (была лишняя точка в 50 мм от гиба R 0,15 — ось шла назад)
-        out.append(("ca_eng_tube" + side, "6215-11-9360" if s > 0 else "6215-11-9350", "A1310-002002", "eng_tube", epts, RC + WT))
+        s0 = o + d * (C_L - C_IN - INS); s1 = o + d * S1
+        xe_o = {1: -0.1074, -1: -0.2504}[s]
+        k = Vector(POSE.pt(xe_o + 0.0, E_ENG[1], s * E_ENG[2]))
+        out.append(("ca_eng_tube" + side, "6215-11-9360" if s > 0 else "6215-11-9350", "A1310-002002", "eng_tube", [s0, s1, k, e], RC + WT))
     return out
 
 
@@ -225,8 +228,8 @@ def hose_set(coll, M, name, pn, fig, kind, pts, beads_s, up, clamp_fig):
     C = centerline(kind, pts) if kind == "hose" else pts
     L = _length(C)
     out = [hose_obj(coll, M, "%s@%s@%s" % (name, pn, fig), C, beads_s(L))]
-    for s in CLAMP_S + tuple(L - x for x in CLAMP_S):
-        out += clamp_objs(coll, M, clamp_fig, C, s, up)
+    for k, s in enumerate(CLAMP_S + tuple(L - x for x in CLAMP_S)):            # замки соседних хомутов — вразбежку на 50° (рис. 188 поз. 16)
+        out += clamp_objs(coll, M, clamp_fig, C, s, Matrix.Rotation(math.radians(50.0) * (k % 2), 3, _at(C, s)[1]) @ up)
     return out
 
 
@@ -252,38 +255,42 @@ def u_clip(coll, M, fig, pn, npn, wpn, pc, t, n, r_pipe, tab_t, d=0.012):
     return out, [pc + u * (sg * rr) for sg in (1, -1)]
 
 
-def pipe_bracket(coll, M, fig, pn, s, C, s_at, sup, win_lo):
-    """Кронштейн трубы на наружной стенке опоры радиатора (рис. 188 «a», «b», «c»): вертикальная пластина на стенке (4 болта 4
-    M12×25 с шайбами 5 в резьбу стенки ниже окна), сверху — полка под трубой поперёк её оси, на полке две скобы 6 с гайками 8."""
+def pipe_bracket(coll, M, fig, pn, s, C, zc, pad):
+    """Кронштейн трубы 019007 (рис. 188 поз. 3 / 11 / 13 / 15): лист 6 мм на площадке стенки опоры (4 болта 4 M12×25 с шайбами 5) идёт вниз
+    вдоль трубы и отогнут под неё полкой 8 мм; полка выходит назад за опору, на ней две скобы 6 с гайками 8 ([Н8]: скобы — за задней
+    гранью опоры, поэтому внутренние ноги скоб не задевают стенку)."""
     import bmesh
     import hd785_radiator as R
-    from hd785_frame import _prism_uv
-    T8, T6 = 0.008, 0.006                                                  # полка 8, пластина на стенке 6 мм (гайки скоб — снаружи пластины)
-    pc, t = _at(C, s_at)
+    from hd785_frame import _prism_uv, _prism_zy
+    T8, T6 = 0.008, 0.006
+    i = min(range(len(C)), key=lambda k: abs(C[k].z - zc) + (0 if abs(abs(C[k].x) - XAV) < 0.01 else 9))
+    pc, t = _at(C, _length(C[:i + 1]))
+    if t.z > 0:
+        t = -t
     n = (Vector((0, 1, 0)) - t * t.y).normalized()
-    u = t.cross(n).normalized()
-    if u.x * s < 0:
-        u = -u
-    xs = R.XS
-    top = pc - n * RT                                                      # касание полки и трубы
+    xs = R.XW + 0.009                                                        # лицо площадки
+    yp, zp = pad[0] + R.SHIFT.y, pad[1] + R.SHIFT.z
+    top = pc - n * RT                                                        # касание полки и трубы
+    vz = lambda z: (z - top.z) / t.z                                         # координата вдоль трубы (назад +) по z
+    ys = lambda z: top.y + t.y * vz(z)                                       # верх полки на высоте z
     bm = bmesh.new()
-    a_out, a_in = RT + 0.0205, -(RT + 0.0205)                              # полка поперёк трубы: ноги скоб ±(RT + 6,5) и по 14 мм металла
-    _prism_uv(bm, top, u, t, -n, [(a_in, -0.045), (a_out, -0.045), (a_out, 0.045), (a_in, 0.045)], T8,
-              [[(dx + 0.0068 * math.cos(2 * math.pi * k / 16), dt - 0.0068 * math.sin(2 * math.pi * k / 16)) for k in range(16)]
-               for dx in (-(RT + 0.0065), RT + 0.0065) for dt in (-0.022, 0.022)])
-    y_lo = win_lo - 0.084                                                  # пластина на стенке: от болтов под окном до полки
-    zc = top.z
-    ytop = lambda dz: top.y - T8 * n.y + (t.y / t.z) * dz if abs(t.z) > 1e-6 else top.y
-    poly = [(zc - 0.045, y_lo), (zc + 0.045, y_lo), (zc + 0.045, ytop(0.045)), (zc - 0.045, ytop(-0.045))]
-    bh = [(zc + dz, y) for dz in (-0.022, 0.022) for y in (win_lo - 0.022, win_lo - 0.062)]
-    import hd785_frame as F
-    F._prism_zy(bm, poly, *sorted((s * xs, s * (xs + T6))),
-                [[(z + 0.0068 * math.cos(2 * math.pi * k / 16), y + 0.0068 * math.sin(2 * math.pi * k / 16)) for k in range(16)][::-1] for z, y in bh])
-    br = _o(coll, M, "bracket@%s@C0110-019007" % pn, bm, "black", STEEL)
-    out = [br]
+    zr = 4.446                                                               # до этой глубины полка шире внутрь (за фланцем кожуха и опорой)
+    leg = RT + 0.0065
+    sl = lambda dx, dt: [(s * (XAV + dx) + 0.0068 * math.cos(2 * math.pi * k / 16), dt + 0.0068 * math.sin(2 * math.pi * k / 16)) for k in range(16)]
+    shelf = [(s * 0.9185, vz(zr)), (s * xs, vz(zr)), (s * xs, vz(4.500)), (s * 1.030, vz(4.500)), (s * (XAV + leg + 0.0145), vz(4.440)),
+             (s * (XAV + leg + 0.0145), DZ_CL + 0.024), (s * 0.9185, DZ_CL + 0.024)]
+    o0 = Vector((0.0, top.y, top.z))
+    _prism_uv(bm, o0, Vector((1, 0, 0)), t, -n, shelf, T8, [sl(dx, dt) for dx in (-leg, leg) for dt in (-DZ_CL, DZ_CL)])
+    za, zb = zp - 0.0375, zp + 0.0375
+    bh = [(zp + dz, yp + dy) for dz in (-0.021, 0.021) for dy in (-0.033, 0.033)]
+    prof = [(za, yp + 0.0525), (zb, yp + 0.0525), (zb, yp - 0.0525), (4.505, yp - 0.075), (4.500, ys(4.500) - 0.004), (4.425, ys(4.425) - 0.004),
+            (4.425, ys(4.425) + 0.020), (za, yp - 0.060)]
+    _prism_zy(bm, prof, *sorted((s * xs, s * (xs + T6))),
+              [[(z + 0.0068 * math.cos(2 * math.pi * k / 16), y + 0.0068 * math.sin(2 * math.pi * k / 16)) for k in range(16)] for z, y in bh])
+    out = [_o(coll, M, "bracket@%s@C0110-019007" % pn, bm, "black", STEEL)]
     for z, y in bh:
-        out += R.bolt(coll, M, "C0110-019007", "01010-81225", "01643-31232", 0.012, 0.025, Vector((s * (xs + T6), y, z)), Vector((s, 0, 0)), into=[sup])
-    for dt in (-0.022, 0.022):
+        out += R.bolt(coll, M, "C0110-019007", "01010-81225", "01643-31232", 0.012, 0.025, Vector((s * (xs + T6), y, z)), Vector((s, 0, 0)))
+    for dt in (-DZ_CL, DZ_CL):
         cl, legs = u_clip(coll, M, "C0110-019007", "07283-31079", "01597-01211", "01643-31232", pc + t * dt, t, n, RT, T8)
         out += cl
     return out
@@ -322,14 +329,14 @@ def eng_tube(coll, M, side, pn, C):
     from hd785_frame import _bl
     L = _length(C)
     def rf(s):
-        a, b = L - 0.20, L - 0.13
+        a, b = L - 0.30, L - 0.22
         if s <= a:
             return RC + 0.0002 - 0.0002
         if s >= b:
             return RT
         return RC + (RT - RC) * 0.5 * (1 - math.cos(math.pi * (s - a) / (b - a)))
     o = tube_obj(coll, M, "ca_tube@%s@A1310-002002" % pn, C, RT, WT, beads_at=(1.0,), r_fn=rf)
-    sb = L - 0.10                                                          # бобышка отбора давления наддува — на прямом участке у рукава
+    sb = L - 0.24                                                          # бобышка отбора давления наддува — на прямом участке у рукава
     p, t = _at(densify(C), sb)
     rh = rf(sb)
     up = (Vector((0, 1, 0)) - t * t.y).normalized()
@@ -342,7 +349,7 @@ def eng_tube(coll, M, side, pn, C):
     return out
 
 
-def build_machine(coll, M, SUP):
+def build_machine(coll, M):
     """019007 и C0120-009003 в сцене самосвала: трубы, рукава, колена, хомуты, кронштейны со скобами на опорах радиатора."""
     import hd785_radiator as R
     out = []
@@ -355,31 +362,63 @@ def build_machine(coll, M, SUP):
         out += hose_set(coll, M, "elbow", pn, fig, kind, pts, lambda L: (INS - 0.018, L - (INS - BEAD_T)), Vector((s, 0.3, 0)), "C0110-019007")
         nm, pn, fig, kind, pts, r = P["ca_hose_ac" + sd]
         out += hose_set(coll, M, "hose", pn, fig, kind, pts, lambda L: (INS - 0.018, L - (INS - BEAD_T)), Vector((s, 0, -0.3)), "C0110-019007")
-        for key in ("ca_hose_en", "ca_elbow_en", "ca_hose_in", "ca_elbow_in"):
-            if key + sd not in P:
-                continue
-            nm, pn, fig, kind, pts, r = P[key + sd]
-            b0 = INS - 0.019 if key.endswith("_in") else INS - BEAD_T          # у патрубка впуска валик 16…22 мм от торца
-            out += hose_set(coll, M, "hose" if kind == "hose" else "elbow", pn, fig, kind, pts, lambda L, b0=b0: (b0, L - (INS - BEAD_T)),
-                            UP, "C0120-009003")
-        for key in ("ca_tube_top", "ca_tube_bot"):
+        nm, pn, fig, kind, pts, r = P["ca_hose_en" + sd]                       # на трубе двигателя заход 70 мм
+        out += hose_set(coll, M, "hose", pn, fig, kind, pts, lambda L: (0.070 - BEAD_T, L - (INS - BEAD_T)), UP, "C0120-009003")
+        nm, pn, fig, kind, pts, r = P["ca_elbow_in" + sd]                      # у патрубка впуска валик 16…22 мм от торца; вход колена — на трубе
+        out += hose_set(coll, M, "elbow", pn, fig, kind, pts, lambda L: (INS - BEAD_T, L - (INS - 0.019)), Vector((s, 0.4, 0)), "C0120-009003")
+        for key, kk, pad in (("ca_tube_top", "top", R.PAD[0]), ("ca_tube_bot", "bot", R.PAD[1])):
             nm, pn, fig, kind, pts, r = P[key + sd]
             C = centerline(kind, pts)
             out.append(tube_obj(coll, M, "tube@%s@%s" % (pn, fig), C, RT, WT))
-            L = _length(C)
-            # кронштейн у опоры: верхняя труба — полка под трубой в окне опоры; нижняя — так же, ниже окна
-            z_br = 4.45 if "top" in key else 4.48                           # нижняя: полка наклонная — её задний край выше полки опоры
-            sa = min(range(len(C)), key=lambda i: abs(C[i].z - z_br) + (0 if abs(C[i].x) > 1.0 else 9))
-            sacc = _length(C[:sa + 1])
             bpn = {("top", 1): "561-02-84760", ("bot", 1): "561-02-84780", ("top", -1): "561-02-84770", ("bot", -1): "561-02-84790"}
-            kk = "top" if "top" in key else "bot"
-            out += pipe_bracket(coll, M, "C0110-019007", bpn[(kk, s)], s, C, sacc, SUP[s], R.WIN[1][0] if kk == "top" else R.WIN[0][0])
+            out += pipe_bracket(coll, M, "C0110-019007", bpn[(kk, s)], s, C, Z_BR[kk], pad)
+    return out
+
+
+XE21 = {1: -0.425, -1: -0.425}                                 # кронштейны 21 вдоль двигателя (фото side_filters / side_pump: ≈ 0,14 м от торцов труб)
+
+
+def bracket21(coll, M, s):
+    """Кронштейн 21 (6219-11-8650, рис. 3 двигателя «a», фото двигателя с двух сторон): планка снаружи поперёк двух труб — верхняя труба
+    прижата скобой 16 (07283-31087, гайки 18 с шайбами 17), низ — двумя болтами 22 (M10×35) к приливу патрубка впуска."""
+    import bmesh
+    import hd785_radiator as R
+    from hd785_frame import _prism_uv
+    X = Vector(POSE.vec(1.0, 0.0, 0.0)); xe = XE21[s]
+    U = Vector(POSE.pt(xe, E_ENG[1], s * E_ENG[2])); L_ = Vector(POSE.pt(xe, E_INT[1], s * E_INT[2]))
+    d = (L_ - U); d = (d - X * d.dot(X)); Ld = d.length; d.normalize()
+    n = X.cross(d).normalized()
+    if n.x * s < 0:
+        n = -n                                                              # наружу
+    T = 0.009; o0 = U + n * (RT + 0.0005); leg = RT + 0.0065
+    bm = bmesh.new(); c = lambda a, b, r: [(a + r * math.cos(2 * math.pi * k / 16), b + r * math.sin(2 * math.pi * k / 16)) for k in range(16)]
+    yb = Ld + 0.004
+    pl = [(-0.022, -leg - 0.018), (0.022, -leg - 0.018), (0.022, leg + 0.012), (0.034, yb - 0.020), (0.034, yb + 0.016), (-0.034, yb + 0.016), (-0.034, yb - 0.020), (-0.022, leg + 0.012)]
+    _prism_uv(bm, o0, X, d, n, pl, T, [c(0.0, -leg, 0.0068), c(0.0, leg, 0.0068), c(-0.021, yb, 0.0056), c(0.021, yb, 0.0056)])
+    out = [_o(coll, M, "ca_bracket21@6219-11-8650@A1310-002002", bm, "black", STEEL)]
+    for a in (-0.021, 0.021):
+        out += R.bolt(coll, M, "A1310-002002", "01010-81035", "01643-31032", 0.010, 0.035, o0 + n * T + X * a + d * yb, n)
+    cl, legs = u_clip(coll, M, "A1310-002002", "07283-31087", "01597-01211", "01643-31232", U, X, -n, RT + 0.0005, T, 0.012)
+    out += cl
+    return out
+
+
+def pad21():
+    """Прилив патрубка 6219-11-6410 под болты 22 кронштейна 21: {борт: (центр, нормаль, направление двигателя назад, поперёк)} в осях двигателя (xe, ye, ze)."""
+    out = {}
+    for s in (1, -1):
+        dy, dz = E_INT[1] - E_ENG[1], s * (E_INT[2] - E_ENG[2]); L = math.hypot(dy, dz); dy, dz = dy / L, dz / L
+        ny, nz = -dz, dy
+        if nz * s < 0:
+            ny, nz = -ny, -nz
+        h = RT + 0.0005; yb = L + 0.004
+        out[s] = ((XE21[s], E_ENG[1] + ny * h + dy * yb, s * E_ENG[2] + nz * h + dz * yb), (0.0, ny, nz), (0.0, dy, dz))
     return out
 
 
 def build_engine_side(coll, M):
-    """A1310-002002: трубы 1 / 2 от компрессоров с соединителями 4, кольцами 5 и пробками 3 (машинные оси; в eng.blend переводятся T⁻¹).
-    Кронштейны 21 со скобами 16 (и 17, 18, 22, 23) НЕ построены: место по рис. 3 («a» — перед коллектора) с трассой труб не сходится."""
+    """A1310-002002: трубы 1 / 2 от компрессоров с соединителями 4, кольцами 5, пробками 3 и кронштейны 21 со скобами 16 (машинные оси; в
+    eng.blend переводятся обратной матрицей hd785_engine_pose.matrix)."""
     out = []
     P = {p[0]: p for p in routes()}
     for s in (1, -1):
@@ -388,4 +427,5 @@ def build_engine_side(coll, M):
         out += connector4(coll, M, o, d)
         nm, pn, fig, kind, pts, r = P["ca_eng_tube" + sd]
         out += eng_tube(coll, M, sd, pn, centerline(kind, pts))
+        out += bracket21(coll, M, s)
     return out

@@ -1,0 +1,7058 @@
+{
+ "машина": "Komatsu HD785-7, кабина K0200-367, монитор 7831-46-7056 (Km/h)",
+ "источники": "[М] SRU05900-01, [J26] CJA00230-07 — см. docs/measure/cab_interior_sources.md",
+ "проверка при ВКЛ.": "3 с: все лампы 2 с горят, 1 с погашены; верхняя строка KOMATSU, вторая HD785 ([М] стр. 288, 292)",
+ "зуммер": "569-06-61850; [М] — непрерывный, выдержка OMM — прерывистый: расхождение не решено",
+ "центральная лампа": "mon_lamp_08 — вместе с лампами, у которых в note «с центральной»",
+ "углы": "градусы от положения нуля шкалы вокруг оси узла (joints.axis)",
+ "signals": {
+  "gauge": [
+   {
+    "node": "int_gauge_tach",
+    "object": "int_mon_needle@7831-46-7056@K0200-367035",
+    "name": "Обороты двигателя",
+    "signal": "engine.rpm",
+    "unit": "об/мин",
+    "min": 0,
+    "max": 3400,
+    "scale": {
+     "точки (значение → градусы)": {
+      "0": 0,
+      "3400": 210.8
+     },
+     "между точками": "линейно"
+    },
+    "warn": 2550,
+    "buzzer": "да",
+    "source": "[М] стр. 285, 318; рисунок [J26] стр. 10",
+    "note": "красная зона шкалы 2500…3400 снята с фото; выше 2550 (на RH 2150) — лампа 8 и зуммер"
+   },
+   {
+    "node": "int_gauge_speed",
+    "object": "int_mon_needle@7831-46-7056@K0200-367035.001",
+    "name": "Скорость",
+    "signal": "vehicle.speed",
+    "unit": "км/ч",
+    "min": 0,
+    "max": 80,
+    "scale": {
+     "точки (значение → градусы)": {
+      "0": 0.0,
+      "10": 13.7,
+      "20": 42.1,
+      "30": 70.3,
+      "40": 98.2,
+      "50": 126.2,
+      "60": 154.1,
+      "70": 181.8,
+      "80": 210.0
+     },
+     "между точками": "линейно"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 285; рисунок [J26] стр. 10"
+   },
+   {
+    "node": "int_gauge_coolant",
+    "object": "int_mon_needle@7831-46-7056@K0200-367035.002",
+    "name": "Температура охлаждающей жидкости",
+    "signal": "engine.coolant_temp",
+    "unit": "°C",
+    "min": 50,
+    "max": 135,
+    "scale": {
+     "точки (значение → градусы)": {
+      "50": 0,
+      "102": 48,
+      "135": 72.0
+     },
+     "между точками": "линейно"
+    },
+    "warn": 102,
+    "buzzer": "да",
+    "source": "[М] стр. 285…287; фото [J26] стр. 8",
+    "note": "граница красной зоны на шкале снята с фото (+12° от горизонтали)"
+   },
+   {
+    "node": "int_gauge_tc_oil",
+    "object": "int_mon_needle@7831-46-7056@K0200-367035.003",
+    "name": "Температура масла гидротрансформатора",
+    "signal": "tm.torque_converter_oil_temp",
+    "unit": "°C",
+    "min": 50,
+    "max": 135,
+    "scale": {
+     "точки (значение → градусы)": {
+      "50": 0,
+      "120": 48,
+      "135": 72.0
+     },
+     "между точками": "линейно"
+    },
+    "warn": 120,
+    "buzzer": "да",
+    "source": "[М] стр. 285…287; фото [J26] стр. 8",
+    "note": "граница красной зоны на шкале снята с фото (+12° от горизонтали)"
+   },
+   {
+    "node": "int_gauge_retarder_oil",
+    "object": "int_mon_needle@7831-46-7056@K0200-367035.004",
+    "name": "Температура масла замедлителя",
+    "signal": "brake.retarder_oil_temp",
+    "unit": "°C",
+    "min": 50,
+    "max": 150,
+    "scale": {
+     "точки (значение → градусы)": {
+      "50": 0,
+      "120": 48,
+      "150": 72.0
+     },
+     "между точками": "линейно"
+    },
+    "warn": 120,
+    "buzzer": "да",
+    "source": "[М] стр. 285…287; фото [J26] стр. 8",
+    "note": "граница красной зоны на шкале снята с фото (+12° от горизонтали)"
+   },
+   {
+    "node": "int_gauge_fuel",
+    "object": "int_mon_needle@7831-46-7056@K0200-367035.005",
+    "name": "Уровень топлива",
+    "signal": "fuel.level",
+    "unit": "доля бака",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "точки (значение → градусы)": {
+      "0": 0,
+      "1": 72.0
+     },
+     "между точками": "линейно"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 285…287; фото [J26] стр. 8",
+    "note": "E слева внизу, F вверху; без красной зоны"
+   }
+  ],
+  "lamp": [
+   {
+    "node": "int_lamp_main_a",
+    "object": "int_lamp_lens@421-06-26250@K0200-366013",
+    "name": "Плафон салона 2 × 10 Вт",
+    "signal": "cab.dome_light",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 534",
+    "color": "белый"
+   },
+   {
+    "node": "int_lamp_main_b",
+    "object": "int_lamp_lens@421-06-26250@K0200-366013.001",
+    "name": "Плафон салона 2 × 10 Вт",
+    "signal": "cab.dome_light",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 534",
+    "color": "белый"
+   },
+   {
+    "node": "int_lamp_driver_a",
+    "object": "int_lamp_lens@56B-06-16790@K0200-366013",
+    "name": "Плафон водителя 2 × 5 Вт",
+    "signal": "cab.driver_light",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 534",
+    "color": "белый"
+   },
+   {
+    "node": "int_lamp_driver_b",
+    "object": "int_lamp_lens@56B-06-16790@K0200-366013.001",
+    "name": "Плафон водителя 2 × 5 Вт",
+    "signal": "cab.driver_light",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 534",
+    "color": "белый"
+   },
+   {
+    "node": "int_sw_side_lamp",
+    "object": "int_sw_lamp@23W-05-15850@K0200-348032",
+    "name": "Боковой рабочий свет: включено",
+    "signal": "switch.side_lamp",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 19",
+    "color": "оранжевый"
+   },
+   {
+    "node": "int_sw_defroster",
+    "object": "int_sw_lamp@23W-05-15850@K0200-366033",
+    "name": "Обогрев лобового стекла: включено",
+    "signal": "switch.defroster",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 600 поз. 17",
+    "color": "оранжевый"
+   },
+   {
+    "node": "int_sw_mirror_heat",
+    "object": "int_sw_lamp@23W-05-15850@K0200-366033.001",
+    "name": "Обогрев зеркал: включено",
+    "signal": "switch.mirror_heat",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 600 поз. 11",
+    "color": "оранжевый"
+   },
+   {
+    "node": "int_sw_beacon",
+    "object": "int_sw_lamp@23W-05-15850@K0200-348032.001",
+    "name": "Проблесковый маяк: включено",
+    "signal": "switch.beacon",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 22",
+    "color": "оранжевый"
+   },
+   {
+    "node": "int_sw_fog",
+    "object": "int_sw_lamp@23W-05-15850@K0200-348032.002",
+    "name": "Противотуманный свет: включено",
+    "signal": "switch.fog",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 20",
+    "color": "оранжевый"
+   },
+   {
+    "node": "int_sw_hazard",
+    "object": "int_sw_lamp@23W-05-15850@K0200-348032.003",
+    "name": "Аварийная сигнализация: включено",
+    "signal": "switch.hazard",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 4",
+    "color": "оранжевый"
+   },
+   {
+    "node": "int_sw_asr",
+    "object": "int_sw_lamp@23W-05-15850@K0200-348032.004",
+    "name": "Противобуксовочная ASR: включено",
+    "signal": "switch.asr",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 21",
+    "color": "оранжевый"
+   },
+   {
+    "node": "int_sw_arsc",
+    "object": "int_sw_lamp@23W-05-15850@K0200-348032.005",
+    "name": "Автозамедлитель ARSC: включено",
+    "signal": "switch.arsc",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 4",
+    "color": "оранжевый"
+   },
+   {
+    "node": "int_sw_aiss",
+    "object": "int_sw_lamp@23W-05-15850@K0200-348032.006",
+    "name": "AISS LOW: включено",
+    "signal": "switch.aiss",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 4",
+    "color": "оранжевый"
+   },
+   {
+    "node": "int_sw_emerg_steer",
+    "object": "int_sw_emerg_btn@568-95-11362@K0200-348032",
+    "name": "Аварийное рулевое: подсветка кнопки",
+    "signal": "steering.emergency_active",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 2",
+    "color": "красный"
+   },
+   {
+    "node": "mon_lamp_08",
+    "object": "int_mon_lamp_08@7831-46-7056@K0200-367035",
+    "name": "Лампа 8. Центральная предупреждающая",
+    "signal": "warn.central",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "да",
+    "source": "[М] стр. 284…292",
+    "color": "красный",
+    "note": "горит вместе с лампами, у которых указан центральный сигнал; мигает выше 2550 об/мин (RH 2150)"
+   },
+   {
+    "node": "mon_lamp_09",
+    "object": "int_mon_lamp_09@7831-46-7056@K0200-367035",
+    "name": "Лампа 9. Температура масла замедлителя",
+    "signal": "brake.retarder_oil_temp",
+    "unit": "°C",
+    "min": 0,
+    "max": 150,
+    "scale": {
+     "горит при": ">= 120"
+    },
+    "warn": 120,
+    "buzzer": "да",
+    "source": "[М] стр. 284…292",
+    "color": "красный",
+    "note": "с центральной"
+   },
+   {
+    "node": "mon_lamp_10",
+    "object": "int_mon_lamp_10@7831-46-7056@K0200-367035",
+    "name": "Лампа 10. Температура масла гидротрансформатора",
+    "signal": "tm.torque_converter_oil_temp",
+    "unit": "°C",
+    "min": 0,
+    "max": 150,
+    "scale": {
+     "горит при": ">= 120"
+    },
+    "warn": 120,
+    "buzzer": "да",
+    "source": "[М] стр. 284…292",
+    "color": "красный",
+    "note": "с центральной"
+   },
+   {
+    "node": "mon_lamp_11",
+    "object": "int_mon_lamp_11@7831-46-7056@K0200-367035",
+    "name": "Лампа 11. Температура охлаждающей жидкости",
+    "signal": "engine.coolant_temp",
+    "unit": "°C",
+    "min": 0,
+    "max": 150,
+    "scale": {
+     "горит при": ">= 102"
+    },
+    "warn": 102,
+    "buzzer": "да",
+    "source": "[М] стр. 284…292",
+    "color": "красный",
+    "note": "с центральной"
+   },
+   {
+    "node": "mon_lamp_12",
+    "object": "int_mon_lamp_12@7831-46-7056@K0200-367035",
+    "name": "Лампа 12. Низкий уровень топлива",
+    "signal": "fuel.sensor_resistance",
+    "unit": "Ом",
+    "min": 0,
+    "max": 100,
+    "scale": {
+     "горит при": ">= 76.2"
+    },
+    "warn": 76.2,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "красный",
+    "note": "горит при ≥ 76,2 Ом; без центральной"
+   },
+   {
+    "node": "mon_lamp_13",
+    "object": "int_mon_lamp_13@7831-46-7056@K0200-367035",
+    "name": "Лампа 13. Техобслуживание",
+    "signal": "maint.due",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "красный",
+    "note": "срок фильтра / масла, код E01"
+   },
+   {
+    "node": "mon_lamp_14",
+    "object": "int_mon_lamp_14@7831-46-7056@K0200-367035",
+    "name": "Лампа 14. Зарядка АКБ",
+    "signal": "elec.charge_fault",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "да",
+    "source": "[М] стр. 284…292",
+    "color": "красный",
+    "note": "с центральной"
+   },
+   {
+    "node": "mon_lamp_15",
+    "object": "int_mon_lamp_15@7831-46-7056@K0200-367035",
+    "name": "Лампа 15. Температура масла рулевого",
+    "signal": "steering.oil_overheat",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "да",
+    "source": "[М] стр. 284…292",
+    "color": "красный",
+    "note": "порог в [М] не дан; с центральной"
+   },
+   {
+    "node": "mon_lamp_16",
+    "object": "int_mon_lamp_16@7831-46-7056@K0200-367035",
+    "name": "Лампа 16. Давление масла двигателя",
+    "signal": "engine.oil_pressure_low",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "да",
+    "source": "[М] стр. 284…292",
+    "color": "красный",
+    "note": "с центральной"
+   },
+   {
+    "node": "mon_lamp_17",
+    "object": "int_mon_lamp_17@7831-46-7056@K0200-367035",
+    "name": "Лампа 17. Давление масла замедлителя",
+    "signal": "brake.retarder_oil_pressure_low",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "да",
+    "source": "[М] стр. 284…292",
+    "color": "красный",
+    "note": "зуммер — только при напряжении на клемме R генератора"
+   },
+   {
+    "node": "mon_lamp_18",
+    "object": "int_mon_lamp_18@7831-46-7056@K0200-367035",
+    "name": "Лампа 18. Стояночный тормоз",
+    "signal": "brake.parking_on",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "да",
+    "source": "[М] стр. 284…292",
+    "color": "красный",
+    "note": "зуммер и центральная — только если рычаг КПП не в N"
+   },
+   {
+    "node": "mon_lamp_19",
+    "object": "int_mon_lamp_19@7831-46-7056@K0200-367035",
+    "name": "Лампа 19. Неисправность монитора или опции",
+    "signal": "monitor.fault",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "по коду",
+    "source": "[М] стр. 284…292",
+    "color": "красный"
+   },
+   {
+    "node": "mon_lamp_20",
+    "object": "int_mon_lamp_20@7831-46-7056@K0200-367035",
+    "name": "Лампа 20. Неисправность двигателя",
+    "signal": "engine.fault",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "по коду",
+    "source": "[М] стр. 284…292",
+    "color": "красный"
+   },
+   {
+    "node": "mon_lamp_21",
+    "object": "int_mon_lamp_21@7831-46-7056@K0200-367035",
+    "name": "Лампа 21. Неисправность КПП",
+    "signal": "tm.fault",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "по коду",
+    "source": "[М] стр. 284…292",
+    "color": "красный"
+   },
+   {
+    "node": "mon_lamp_22",
+    "object": "int_mon_lamp_22@7831-46-7056@K0200-367035",
+    "name": "Лампа 22. Неисправность замедлителя",
+    "signal": "brake.retarder_fault",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "по коду",
+    "source": "[М] стр. 284…292",
+    "color": "красный",
+    "note": "в подписи [М] стр. 284 ошибочно «двигателя»"
+   },
+   {
+    "node": "mon_lamp_23",
+    "object": "int_mon_lamp_23@7831-46-7056@K0200-367035",
+    "name": "Лампа 23. Наклон (опция)",
+    "signal": "body.tilt_warning",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "да",
+    "source": "[М] стр. 284…292",
+    "color": "красный",
+    "note": "поднят кузов и большой крен"
+   },
+   {
+    "node": "mon_lamp_24",
+    "object": "int_mon_lamp_24@7831-46-7056@K0200-367035",
+    "name": "Лампа 24. Ремень безопасности",
+    "signal": "cab.seatbelt_unfastened",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "красный"
+   },
+   {
+    "node": "mon_lamp_25",
+    "object": "int_mon_lamp_25@7831-46-7056@K0200-367035",
+    "name": "Лампа 25. Кузов",
+    "signal": "body.not_seated",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "да",
+    "source": "[М] стр. 284…292",
+    "color": "красный",
+    "note": "зуммер — если рычаг КПП не в N"
+   },
+   {
+    "node": "mon_lamp_26",
+    "object": "int_mon_lamp_26@7831-46-7056@K0200-367035",
+    "name": "Лампа 26. Аварийное рулевое",
+    "signal": "steering.emergency_active",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "красный"
+   },
+   {
+    "node": "mon_lamp_27",
+    "object": "int_mon_lamp_27@7831-46-7056@K0200-367035",
+    "name": "Лампа 27. Поворот вправо",
+    "signal": "lights.turn_right",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный",
+    "note": "мигает"
+   },
+   {
+    "node": "mon_lamp_28",
+    "object": "int_mon_lamp_28@7831-46-7056@K0200-367035",
+    "name": "Лампа 28. Поворот влево",
+    "signal": "lights.turn_left",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный",
+    "note": "мигает"
+   },
+   {
+    "node": "mon_lamp_29",
+    "object": "int_mon_lamp_29@7831-46-7056@K0200-367035",
+    "name": "Лампа 29. Дальний свет",
+    "signal": "lights.high_beam",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "синий"
+   },
+   {
+    "node": "mon_lamp_32",
+    "object": "int_mon_lamp_32@7831-46-7056@K0200-367035",
+    "name": "Лампа 32. Замедлитель включён",
+    "signal": "brake.retarder_active",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "оранжевый"
+   },
+   {
+    "node": "mon_lamp_33",
+    "object": "int_mon_lamp_33@7831-46-7056@K0200-367035",
+    "name": "Лампа 33. Блокировка гидротрансформатора",
+    "signal": "tm.lockup",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный",
+    "note": "прямой привод"
+   },
+   {
+    "node": "mon_lamp_34",
+    "object": "int_mon_lamp_34@7831-46-7056@K0200-367035",
+    "name": "Лампа 34. Режим высокой мощности",
+    "signal": "engine.power_mode_high",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный"
+   },
+   {
+    "node": "mon_lamp_35",
+    "object": "int_mon_lamp_35@7831-46-7056@K0200-367035",
+    "name": "Лампа 35. Подвеска H (опция)",
+    "signal": "suspension.mode_hard",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный"
+   },
+   {
+    "node": "mon_lamp_36",
+    "object": "int_mon_lamp_36@7831-46-7056@K0200-367035",
+    "name": "Лампа 36. Подвеска M (опция)",
+    "signal": "suspension.mode_medium",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный"
+   },
+   {
+    "node": "mon_lamp_37",
+    "object": "int_mon_lamp_37@7831-46-7056@K0200-367035",
+    "name": "Лампа 37. Подвеска S (опция)",
+    "signal": "suspension.mode_soft",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный"
+   },
+   {
+    "node": "mon_lamp_38",
+    "object": "int_mon_lamp_38@7831-46-7056@K0200-367035",
+    "name": "Лампа 38. АБС (опция)",
+    "signal": "brake.abs_active",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "оранжевый"
+   },
+   {
+    "node": "mon_lamp_39",
+    "object": "int_mon_lamp_39@7831-46-7056@K0200-367035",
+    "name": "Лампа 39. ASR (опция)",
+    "signal": "tm.asr_active",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "оранжевый"
+   },
+   {
+    "node": "mon_lamp_40",
+    "object": "int_mon_lamp_40@7831-46-7056@K0200-367035",
+    "name": "Лампа 40. Предпусковой подогрев",
+    "signal": "engine.preheat",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "красный"
+   },
+   {
+    "node": "mon_lamp_41",
+    "object": "int_mon_lamp_41@7831-46-7056@K0200-367035",
+    "name": "Лампа 41. ARSC READY",
+    "signal": "brake.arsc_ready",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный"
+   },
+   {
+    "node": "mon_lamp_45",
+    "object": "int_mon_lamp_45@7831-46-7056@K0200-367035",
+    "name": "Лампа 45. Моторный тормоз (опция)",
+    "signal": "engine.exhaust_brake",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "оранжевый"
+   },
+   {
+    "node": "mon_lamp_46",
+    "object": "int_mon_lamp_46@7831-46-7056@K0200-367035",
+    "name": "Лампа 46. Ограничение скорости (опция)",
+    "signal": "vehicle.speed_limit_active",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": ">= 1"
+    },
+    "warn": 1,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "оранжевый"
+   },
+   {
+    "node": "mon_gear_R",
+    "object": "int_mon_gear_R@7831-46-7056@K0200-367035",
+    "name": "Лампа 30. Рычаг КПП: R",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "горит при": "R"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный",
+    "note": "мигает, если сработала блокировка пуска не в N"
+   },
+   {
+    "node": "mon_gear_N",
+    "object": "int_mon_gear_N@7831-46-7056@K0200-367035",
+    "name": "Лампа 30. Рычаг КПП: N",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "горит при": "N"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "оранжевый",
+    "note": "мигает, если сработала блокировка пуска не в N"
+   },
+   {
+    "node": "mon_gear_D",
+    "object": "int_mon_gear_D@7831-46-7056@K0200-367035",
+    "name": "Лампа 30. Рычаг КПП: D",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "горит при": "D"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный",
+    "note": "мигает, если сработала блокировка пуска не в N"
+   },
+   {
+    "node": "mon_gear_6",
+    "object": "int_mon_gear_6@7831-46-7056@K0200-367035",
+    "name": "Лампа 30. Рычаг КПП: 6",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "горит при": "6"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный",
+    "note": "мигает, если сработала блокировка пуска не в N"
+   },
+   {
+    "node": "mon_gear_5",
+    "object": "int_mon_gear_5@7831-46-7056@K0200-367035",
+    "name": "Лампа 30. Рычаг КПП: 5",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "горит при": "5"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный",
+    "note": "мигает, если сработала блокировка пуска не в N"
+   },
+   {
+    "node": "mon_gear_4",
+    "object": "int_mon_gear_4@7831-46-7056@K0200-367035",
+    "name": "Лампа 30. Рычаг КПП: 4",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "горит при": "4"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный",
+    "note": "мигает, если сработала блокировка пуска не в N"
+   },
+   {
+    "node": "mon_gear_3",
+    "object": "int_mon_gear_3@7831-46-7056@K0200-367035",
+    "name": "Лампа 30. Рычаг КПП: 3",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "горит при": "3"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный",
+    "note": "мигает, если сработала блокировка пуска не в N"
+   },
+   {
+    "node": "mon_gear_2",
+    "object": "int_mon_gear_2@7831-46-7056@K0200-367035",
+    "name": "Лампа 30. Рычаг КПП: 2",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "горит при": "2"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный",
+    "note": "мигает, если сработала блокировка пуска не в N"
+   },
+   {
+    "node": "mon_gear_L",
+    "object": "int_mon_gear_L@7831-46-7056@K0200-367035",
+    "name": "Лампа 30. Рычаг КПП: L",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "горит при": "L"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный",
+    "note": "мигает, если сработала блокировка пуска не в N"
+   },
+   {
+    "node": "mon_lamp_43",
+    "object": "int_mon_lamp_43@7831-46-7056@K0200-367035",
+    "name": "Лампа 43. Единица ARSC: км/ч",
+    "signal": "brake.arsc_unit",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": "km/h"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный"
+   },
+   {
+    "node": "mon_lamp_44",
+    "object": "int_mon_lamp_44@7831-46-7056@K0200-367035",
+    "name": "Лампа 44. Единица ARSC: миль/ч",
+    "signal": "brake.arsc_unit",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "горит при": "MPH"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "зелёный"
+   },
+   {
+    "node": "shift_letter_R",
+    "object": "int_shift_letter_R@569-06-86750@K0200-348043",
+    "name": "Кулиса КПП: подсветка R",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "ярко при": "R"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8",
+    "color": "красный",
+    "note": "фоновая подсветка — вместе с lights.position; лампа 569-44-65650"
+   },
+   {
+    "node": "shift_letter_N",
+    "object": "int_shift_letter_N@569-06-86750@K0200-348043",
+    "name": "Кулиса КПП: подсветка N",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "ярко при": "N"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8",
+    "color": "зелёный",
+    "note": "фоновая подсветка — вместе с lights.position; лампа 569-44-65650"
+   },
+   {
+    "node": "shift_letter_D",
+    "object": "int_shift_letter_D@569-06-86750@K0200-348043",
+    "name": "Кулиса КПП: подсветка D",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "ярко при": "D"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8",
+    "color": "зелёный",
+    "note": "фоновая подсветка — вместе с lights.position; лампа 569-44-65650"
+   },
+   {
+    "node": "shift_letter_6",
+    "object": "int_shift_letter_6@569-06-86750@K0200-348043",
+    "name": "Кулиса КПП: подсветка 6",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "ярко при": "6"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8",
+    "color": "зелёный",
+    "note": "фоновая подсветка — вместе с lights.position; лампа 569-44-65650"
+   },
+   {
+    "node": "shift_letter_5",
+    "object": "int_shift_letter_5@569-06-86750@K0200-348043",
+    "name": "Кулиса КПП: подсветка 5",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "ярко при": "5"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8",
+    "color": "зелёный",
+    "note": "фоновая подсветка — вместе с lights.position; лампа 569-44-65650"
+   },
+   {
+    "node": "shift_letter_4",
+    "object": "int_shift_letter_4@569-06-86750@K0200-348043",
+    "name": "Кулиса КПП: подсветка 4",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "ярко при": "4"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8",
+    "color": "зелёный",
+    "note": "фоновая подсветка — вместе с lights.position; лампа 569-44-65650"
+   },
+   {
+    "node": "shift_letter_3",
+    "object": "int_shift_letter_3@569-06-86750@K0200-348043",
+    "name": "Кулиса КПП: подсветка 3",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "ярко при": "3"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8",
+    "color": "зелёный",
+    "note": "фоновая подсветка — вместе с lights.position; лампа 569-44-65650"
+   },
+   {
+    "node": "shift_letter_2",
+    "object": "int_shift_letter_2@569-06-86750@K0200-348043",
+    "name": "Кулиса КПП: подсветка 2",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "ярко при": "2"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8",
+    "color": "зелёный",
+    "note": "фоновая подсветка — вместе с lights.position; лампа 569-44-65650"
+   },
+   {
+    "node": "shift_letter_L",
+    "object": "int_shift_letter_L@569-06-86750@K0200-348043",
+    "name": "Кулиса КПП: подсветка L",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "ярко при": "L"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8",
+    "color": "зелёный",
+    "note": "фоновая подсветка — вместе с lights.position; лампа 569-44-65650"
+   },
+   {
+    "node": "int_sw_autogrease",
+    "object": "int_grease_sw_btn@561-95-84370@K0200-367061",
+    "name": "Автосмазка: лампа цикла",
+    "signal": "chassis.autogrease_active",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 584 поз. 5",
+    "color": "зелёный"
+   }
+  ],
+  "backlight": [
+   {
+    "node": "int_sw_side_lamp",
+    "object": "int_sw_mark@23W-05-15850@K0200-348032",
+    "name": "Боковой рабочий свет: подсветка знака",
+    "signal": "lights.position",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 19",
+    "color": "зелёный"
+   },
+   {
+    "node": "int_sw_defroster",
+    "object": "int_sw_mark@23W-05-15850@K0200-366033",
+    "name": "Обогрев лобового стекла: подсветка знака",
+    "signal": "lights.position",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 600 поз. 17",
+    "color": "зелёный"
+   },
+   {
+    "node": "int_sw_mirror_heat",
+    "object": "int_sw_mark@23W-05-15850@K0200-366033.001",
+    "name": "Обогрев зеркал: подсветка знака",
+    "signal": "lights.position",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 600 поз. 11",
+    "color": "зелёный"
+   },
+   {
+    "node": "int_sw_lamp_test",
+    "object": "int_sw_mark@23W-05-15870@K0200-348032",
+    "name": "Проверка ламп: подсветка знака",
+    "signal": "lights.position",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 5",
+    "color": "зелёный"
+   },
+   {
+    "node": "int_sw_beacon",
+    "object": "int_sw_mark@23W-05-15850@K0200-348032.001",
+    "name": "Проблесковый маяк: подсветка знака",
+    "signal": "lights.position",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 22",
+    "color": "зелёный"
+   },
+   {
+    "node": "int_sw_fog",
+    "object": "int_sw_mark@23W-05-15850@K0200-348032.002",
+    "name": "Противотуманный свет: подсветка знака",
+    "signal": "lights.position",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 20",
+    "color": "зелёный"
+   },
+   {
+    "node": "int_sw_hazard",
+    "object": "int_sw_mark@23W-05-15850@K0200-348032.003",
+    "name": "Аварийная сигнализация: подсветка знака",
+    "signal": "lights.position",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 4",
+    "color": "зелёный"
+   },
+   {
+    "node": "int_sw_asr",
+    "object": "int_sw_mark@23W-05-15850@K0200-348032.004",
+    "name": "Противобуксовочная ASR: подсветка знака",
+    "signal": "lights.position",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 21",
+    "color": "зелёный"
+   },
+   {
+    "node": "int_sw_arsc",
+    "object": "int_sw_mark@23W-05-15850@K0200-348032.005",
+    "name": "Автозамедлитель ARSC: подсветка знака",
+    "signal": "lights.position",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 4",
+    "color": "зелёный"
+   },
+   {
+    "node": "int_sw_exh_brake",
+    "object": "int_sw_mark@(без номера)@K0200-348032",
+    "name": "Моторный тормоз: подсветка знака",
+    "signal": "lights.position",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "фото dash8, разъём EXH",
+    "color": "зелёный"
+   },
+   {
+    "node": "int_sw_exh_brake",
+    "object": "int_sw_mark@(без номера)@K0200-348032.001",
+    "name": "Моторный тормоз: подсветка знака",
+    "signal": "lights.position",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "фото dash8, разъём EXH",
+    "color": "зелёный"
+   },
+   {
+    "node": "int_sw_aiss",
+    "object": "int_sw_mark@23W-05-15850@K0200-348032.006",
+    "name": "AISS LOW: подсветка знака",
+    "signal": "lights.position",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 4",
+    "color": "зелёный"
+   },
+   {
+    "node": "int_sw_power",
+    "object": "int_sw_mark@23W-05-15870@K0200-348032.001",
+    "name": "Режим мощности: подсветка знака",
+    "signal": "lights.position",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 5",
+    "color": "зелёный"
+   }
+  ],
+  "segment": [
+   {
+    "node": "ac_temp_1",
+    "object": "int_ac_seg_temp@561-07-81142@K0200-348026",
+    "name": "Кондиционер: ступень температуры 1",
+    "signal": "hvac.temp_level",
+    "unit": "ступень",
+    "min": 1,
+    "max": 8,
+    "scale": {
+     "виден при": ">= 1"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_temp_2",
+    "object": "int_ac_seg_temp@561-07-81142@K0200-348026.001",
+    "name": "Кондиционер: ступень температуры 2",
+    "signal": "hvac.temp_level",
+    "unit": "ступень",
+    "min": 1,
+    "max": 8,
+    "scale": {
+     "виден при": ">= 2"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_temp_3",
+    "object": "int_ac_seg_temp@561-07-81142@K0200-348026.002",
+    "name": "Кондиционер: ступень температуры 3",
+    "signal": "hvac.temp_level",
+    "unit": "ступень",
+    "min": 1,
+    "max": 8,
+    "scale": {
+     "виден при": ">= 3"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_temp_4",
+    "object": "int_ac_seg_temp@561-07-81142@K0200-348026.003",
+    "name": "Кондиционер: ступень температуры 4",
+    "signal": "hvac.temp_level",
+    "unit": "ступень",
+    "min": 1,
+    "max": 8,
+    "scale": {
+     "виден при": ">= 4"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_temp_5",
+    "object": "int_ac_seg_temp@561-07-81142@K0200-348026.004",
+    "name": "Кондиционер: ступень температуры 5",
+    "signal": "hvac.temp_level",
+    "unit": "ступень",
+    "min": 1,
+    "max": 8,
+    "scale": {
+     "виден при": ">= 5"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_temp_6",
+    "object": "int_ac_seg_temp@561-07-81142@K0200-348026.005",
+    "name": "Кондиционер: ступень температуры 6",
+    "signal": "hvac.temp_level",
+    "unit": "ступень",
+    "min": 1,
+    "max": 8,
+    "scale": {
+     "виден при": ">= 6"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_temp_7",
+    "object": "int_ac_seg_temp@561-07-81142@K0200-348026.006",
+    "name": "Кондиционер: ступень температуры 7",
+    "signal": "hvac.temp_level",
+    "unit": "ступень",
+    "min": 1,
+    "max": 8,
+    "scale": {
+     "виден при": ">= 7"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_temp_8",
+    "object": "int_ac_seg_temp@561-07-81142@K0200-348026.007",
+    "name": "Кондиционер: ступень температуры 8",
+    "signal": "hvac.temp_level",
+    "unit": "ступень",
+    "min": 1,
+    "max": 8,
+    "scale": {
+     "виден при": ">= 8"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_fan_1",
+    "object": "int_ac_seg_fan@561-07-81142@K0200-348026",
+    "name": "Кондиционер: ступень вентилятора 1",
+    "signal": "hvac.fan_level",
+    "unit": "ступень",
+    "min": 0,
+    "max": 4,
+    "scale": {
+     "виден при": ">= 1",
+     "1": "LO",
+     "2": "M1",
+     "3": "M2",
+     "4": "HI"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_fan_2",
+    "object": "int_ac_seg_fan@561-07-81142@K0200-348026.001",
+    "name": "Кондиционер: ступень вентилятора 2",
+    "signal": "hvac.fan_level",
+    "unit": "ступень",
+    "min": 0,
+    "max": 4,
+    "scale": {
+     "виден при": ">= 2",
+     "1": "LO",
+     "2": "M1",
+     "3": "M2",
+     "4": "HI"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_fan_3",
+    "object": "int_ac_seg_fan@561-07-81142@K0200-348026.002",
+    "name": "Кондиционер: ступень вентилятора 3",
+    "signal": "hvac.fan_level",
+    "unit": "ступень",
+    "min": 0,
+    "max": 4,
+    "scale": {
+     "виден при": ">= 3",
+     "1": "LO",
+     "2": "M1",
+     "3": "M2",
+     "4": "HI"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_fan_4",
+    "object": "int_ac_seg_fan@561-07-81142@K0200-348026.003",
+    "name": "Кондиционер: ступень вентилятора 4",
+    "signal": "hvac.fan_level",
+    "unit": "ступень",
+    "min": 0,
+    "max": 4,
+    "scale": {
+     "виден при": ">= 4",
+     "1": "LO",
+     "2": "M1",
+     "3": "M2",
+     "4": "HI"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_icon_defrost",
+    "object": "int_ac_icon@561-07-81142@K0200-348026",
+    "name": "Кондиционер: дефростер",
+    "signal": "hvac.defrost",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_icon_face",
+    "object": "int_ac_icon@561-07-81142@K0200-348026.001",
+    "name": "Кондиционер: режим «лицо»",
+    "signal": "hvac.mode_face",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_icon_foot",
+    "object": "int_ac_icon@561-07-81142@K0200-348026.002",
+    "name": "Кондиционер: режим «ноги»",
+    "signal": "hvac.mode_foot",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_icon_recirc",
+    "object": "int_ac_icon@561-07-81142@K0200-348026.003",
+    "name": "Кондиционер: рециркуляция",
+    "signal": "hvac.recirculation",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "ac_icon_ac",
+    "object": "int_ac_icon@561-07-81142@K0200-348026.004",
+    "name": "Кондиционер: A/C",
+    "signal": "hvac.ac_on",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "mon_gear_1a",
+    "object": "int_mon_seg_gear@7831-46-7056@K0200-367035",
+    "name": "ЖК 31. Включённая передача: разряд 1, сегмент a",
+    "signal": "tm.gear_display",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "02356789E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_gear_1b",
+    "object": "int_mon_seg_gear@7831-46-7056@K0200-367035.001",
+    "name": "ЖК 31. Включённая передача: разряд 1, сегмент b",
+    "signal": "tm.gear_display",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "01234789"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_gear_1c",
+    "object": "int_mon_seg_gear@7831-46-7056@K0200-367035.002",
+    "name": "ЖК 31. Включённая передача: разряд 1, сегмент c",
+    "signal": "tm.gear_display",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "013456789"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_gear_1d",
+    "object": "int_mon_seg_gear@7831-46-7056@K0200-367035.003",
+    "name": "ЖК 31. Включённая передача: разряд 1, сегмент d",
+    "signal": "tm.gear_display",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "0235689E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_gear_1e",
+    "object": "int_mon_seg_gear@7831-46-7056@K0200-367035.004",
+    "name": "ЖК 31. Включённая передача: разряд 1, сегмент e",
+    "signal": "tm.gear_display",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "0268E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_gear_1f",
+    "object": "int_mon_seg_gear@7831-46-7056@K0200-367035.005",
+    "name": "ЖК 31. Включённая передача: разряд 1, сегмент f",
+    "signal": "tm.gear_display",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "045689E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_gear_1g",
+    "object": "int_mon_seg_gear@7831-46-7056@K0200-367035.006",
+    "name": "ЖК 31. Включённая передача: разряд 1, сегмент g",
+    "signal": "tm.gear_display",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "2345689E-"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_gear_2a",
+    "object": "int_mon_seg_gear@7831-46-7056@K0200-367035.007",
+    "name": "ЖК 31. Включённая передача: разряд 2, сегмент a",
+    "signal": "tm.gear_display",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "02356789E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_gear_2b",
+    "object": "int_mon_seg_gear@7831-46-7056@K0200-367035.008",
+    "name": "ЖК 31. Включённая передача: разряд 2, сегмент b",
+    "signal": "tm.gear_display",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "01234789"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_gear_2c",
+    "object": "int_mon_seg_gear@7831-46-7056@K0200-367035.009",
+    "name": "ЖК 31. Включённая передача: разряд 2, сегмент c",
+    "signal": "tm.gear_display",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "013456789"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_gear_2d",
+    "object": "int_mon_seg_gear@7831-46-7056@K0200-367035.010",
+    "name": "ЖК 31. Включённая передача: разряд 2, сегмент d",
+    "signal": "tm.gear_display",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "0235689E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_gear_2e",
+    "object": "int_mon_seg_gear@7831-46-7056@K0200-367035.011",
+    "name": "ЖК 31. Включённая передача: разряд 2, сегмент e",
+    "signal": "tm.gear_display",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "0268E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_gear_2f",
+    "object": "int_mon_seg_gear@7831-46-7056@K0200-367035.012",
+    "name": "ЖК 31. Включённая передача: разряд 2, сегмент f",
+    "signal": "tm.gear_display",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "045689E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_gear_2g",
+    "object": "int_mon_seg_gear@7831-46-7056@K0200-367035.013",
+    "name": "ЖК 31. Включённая передача: разряд 2, сегмент g",
+    "signal": "tm.gear_display",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "2345689E-"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_arsc_1a",
+    "object": "int_mon_seg_arsc@7831-46-7056@K0200-367035",
+    "name": "ЖК 42. Заданная скорость ARSC: разряд 1, сегмент a",
+    "signal": "brake.arsc_set_speed",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "02356789E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_arsc_1b",
+    "object": "int_mon_seg_arsc@7831-46-7056@K0200-367035.001",
+    "name": "ЖК 42. Заданная скорость ARSC: разряд 1, сегмент b",
+    "signal": "brake.arsc_set_speed",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "01234789"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_arsc_1c",
+    "object": "int_mon_seg_arsc@7831-46-7056@K0200-367035.002",
+    "name": "ЖК 42. Заданная скорость ARSC: разряд 1, сегмент c",
+    "signal": "brake.arsc_set_speed",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "013456789"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_arsc_1d",
+    "object": "int_mon_seg_arsc@7831-46-7056@K0200-367035.003",
+    "name": "ЖК 42. Заданная скорость ARSC: разряд 1, сегмент d",
+    "signal": "brake.arsc_set_speed",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "0235689E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_arsc_1e",
+    "object": "int_mon_seg_arsc@7831-46-7056@K0200-367035.004",
+    "name": "ЖК 42. Заданная скорость ARSC: разряд 1, сегмент e",
+    "signal": "brake.arsc_set_speed",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "0268E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_arsc_1f",
+    "object": "int_mon_seg_arsc@7831-46-7056@K0200-367035.005",
+    "name": "ЖК 42. Заданная скорость ARSC: разряд 1, сегмент f",
+    "signal": "brake.arsc_set_speed",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "045689E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_arsc_1g",
+    "object": "int_mon_seg_arsc@7831-46-7056@K0200-367035.006",
+    "name": "ЖК 42. Заданная скорость ARSC: разряд 1, сегмент g",
+    "signal": "brake.arsc_set_speed",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "2345689E-"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_arsc_2a",
+    "object": "int_mon_seg_arsc@7831-46-7056@K0200-367035.007",
+    "name": "ЖК 42. Заданная скорость ARSC: разряд 2, сегмент a",
+    "signal": "brake.arsc_set_speed",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "02356789E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_arsc_2b",
+    "object": "int_mon_seg_arsc@7831-46-7056@K0200-367035.008",
+    "name": "ЖК 42. Заданная скорость ARSC: разряд 2, сегмент b",
+    "signal": "brake.arsc_set_speed",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "01234789"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_arsc_2c",
+    "object": "int_mon_seg_arsc@7831-46-7056@K0200-367035.009",
+    "name": "ЖК 42. Заданная скорость ARSC: разряд 2, сегмент c",
+    "signal": "brake.arsc_set_speed",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "013456789"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_arsc_2d",
+    "object": "int_mon_seg_arsc@7831-46-7056@K0200-367035.010",
+    "name": "ЖК 42. Заданная скорость ARSC: разряд 2, сегмент d",
+    "signal": "brake.arsc_set_speed",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "0235689E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_arsc_2e",
+    "object": "int_mon_seg_arsc@7831-46-7056@K0200-367035.011",
+    "name": "ЖК 42. Заданная скорость ARSC: разряд 2, сегмент e",
+    "signal": "brake.arsc_set_speed",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "0268E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_arsc_2f",
+    "object": "int_mon_seg_arsc@7831-46-7056@K0200-367035.012",
+    "name": "ЖК 42. Заданная скорость ARSC: разряд 2, сегмент f",
+    "signal": "brake.arsc_set_speed",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "045689E"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   },
+   {
+    "node": "mon_arsc_2g",
+    "object": "int_mon_seg_arsc@7831-46-7056@K0200-367035.013",
+    "name": "ЖК 42. Заданная скорость ARSC: разряд 2, сегмент g",
+    "signal": "brake.arsc_set_speed",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {
+     "виден для знаков": "2345689E-"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292"
+   }
+  ],
+  "text": [
+   {
+    "node": "mon_text_1",
+    "object": "int_mon_text_1@7831-46-7056@K0200-367035",
+    "name": "ЖК 7, строка 1",
+    "signal": "monitor.line1",
+    "unit": "",
+    "min": 0,
+    "max": 16,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 288, 292",
+    "note": "для игры: заменить на динамическую надпись 16 знаков"
+   },
+   {
+    "node": "mon_text_2",
+    "object": "int_mon_text_2@7831-46-7056@K0200-367035",
+    "name": "ЖК 7, строка 2",
+    "signal": "monitor.line2",
+    "unit": "",
+    "min": 0,
+    "max": 16,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 288, 292",
+    "note": "для игры: заменить на динамическую надпись 16 знаков"
+   }
+  ],
+  "display": [
+   {
+    "node": "int_radio_lcd",
+    "object": "int_radio_lcd@56D-06-37130@K0200-348031",
+    "name": "Радио: часы / частота",
+    "signal": "radio.display_text",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   },
+   {
+    "node": "int_radio_lcd_text",
+    "object": "int_radio_lcd_text@56D-06-37130@K0200-348031",
+    "name": "Радио: строка",
+    "signal": "radio.display_text",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   },
+   {
+    "node": "int_rvm_screen",
+    "object": "int_rvm_screen@(без номера)@W3155-002001",
+    "name": "Монитор заднего вида: изображение камеры",
+    "signal": "camera.rear.image",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7; [М] стр. 275",
+    "note": "экран 152,4 × 91,4 мм (7″, 15:9); при выкл. — чёрный"
+   },
+   {
+    "node": "int_ac_lcd",
+    "object": "int_ac_lcd@561-07-81142@K0200-348026",
+    "name": "Кондиционер: ЖК",
+    "signal": "hvac.power",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272"
+   },
+   {
+    "node": "mon_lcd_gear",
+    "object": "int_mon_lcd_gear@7831-46-7056@K0200-367035",
+    "name": "ЖК 31. Включённая передача",
+    "signal": "tm.gear_display",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "янтарный",
+    "note": "F1…F7 — цифра, N, R; при аварийном выезде чередуется с «E-»; подсветка янтарная"
+   },
+   {
+    "node": "mon_lcd_arsc",
+    "object": "int_mon_lcd_arsc@7831-46-7056@K0200-367035",
+    "name": "ЖК 42. Заданная скорость ARSC",
+    "signal": "brake.arsc_set_speed",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 284…292",
+    "color": "серый",
+    "note": "10…55 км/ч; при отмене 0"
+   },
+   {
+    "node": "mon_lcd_char",
+    "object": "int_mon_lcd_char@7831-46-7056@K0200-367035",
+    "name": "ЖК 7. Символьный дисплей",
+    "signal": "monitor.lines",
+    "unit": "",
+    "min": 0,
+    "max": 0,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 288…292",
+    "note": "2 строки × 16 знаков; обычно: моточасы 0…65535,0 ч и пробег 0…999999,9 км; при неисправности — код действия (E03 / E02 / E01) и указание; клавиша «>» — код и контроллер; 3 с после ВКЛ. — KOMATSU / HD785"
+   }
+  ],
+  "input": [
+   {
+    "node": "int_lamp_main_sw",
+    "object": "int_lamp_switch@421-06-26210@K0200-366013",
+    "name": "Плафон салона 2 × 10 Вт: выключатель",
+    "signal": "cab.dome_light_switch",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "фото детали"
+   },
+   {
+    "node": "int_lamp_driver_sw",
+    "object": "int_lamp_switch@56B-06-16790@K0200-366013",
+    "name": "Плафон водителя 2 × 5 Вт: выключатель",
+    "signal": "cab.driver_light_switch",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "фото детали"
+   },
+   {
+    "node": "int_door_handle_L",
+    "object": "int_door_lever@421-56-11550@K0200-348003",
+    "name": "Ручка двери левой",
+    "signal": "cab.door_left_handle",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 524 / 527"
+   },
+   {
+    "node": "int_door_lock_L",
+    "object": "int_door_lock_knob@419-54-16880@K0200-348003",
+    "name": "Кнопка запирания левая",
+    "signal": "cab.door_left_locked",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 524 поз. 7"
+   },
+   {
+    "node": "int_door_handle_R",
+    "object": "int_door_lever@421-56-11730@K0200-348006",
+    "name": "Ручка двери правой",
+    "signal": "cab.door_right_handle",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 524 / 527"
+   },
+   {
+    "node": "int_door_lock_R",
+    "object": "int_door_lock_knob@419-54-16880@K0200-348006",
+    "name": "Кнопка запирания правая",
+    "signal": "cab.door_right_locked",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 524 поз. 7"
+   },
+   {
+    "node": "int_sw_rvm_bright",
+    "object": "int_rvm_rocker@(без номера)@K0200-348029",
+    "name": "Яркость монитора",
+    "signal": "camera.rear.brightness",
+    "unit": "",
+    "min": -1,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 275"
+   },
+   {
+    "node": "int_sw_rvm_mode",
+    "object": "int_rvm_rocker@(без номера)@K0200-348029.001",
+    "name": "Режим монитора",
+    "signal": "camera.rear.mode",
+    "unit": "",
+    "min": -1,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 275"
+   },
+   {
+    "node": "int_ignition",
+    "object": "int_ign_rotor@08086-40000@K0200-348032",
+    "name": "Замок зажигания",
+    "signal": "engine.key_position",
+    "unit": "",
+    "min": 0,
+    "max": 2,
+    "scale": {
+     "0": "OFF",
+     "1": "ON",
+     "2": "START"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 282; рис. 553 поз. 1"
+   },
+   {
+    "node": "int_lighter",
+    "object": "int_lighter_plug@20Y-06-23472@K0200-348032",
+    "name": "Прикуриватель",
+    "signal": "cab.lighter",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 553 поз. 12"
+   },
+   {
+    "node": "int_steering_wheel",
+    "object": "int_wheel@56B-40-13110@K0200-348036",
+    "name": "Угол руля",
+    "signal": "steering.wheel_angle",
+    "unit": "град",
+    "min": -612,
+    "max": 612,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 441, 421"
+   },
+   {
+    "node": "int_horn",
+    "object": "int_horn_button@56B-40-13150@K0200-348036",
+    "name": "Звуковой сигнал",
+    "signal": "cab.horn",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 559 поз. 19"
+   },
+   {
+    "node": "int_stalk_turn",
+    "object": "int_stalk_turn@56B-06-16711@K0200-348036",
+    "name": "Рычаг поворотов",
+    "signal": "lights.turn_lever",
+    "unit": "",
+    "min": -1,
+    "max": 1,
+    "scale": {
+     "-1": "L",
+     "0": "0",
+     "1": "R"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 559 поз. 5; фото детали"
+   },
+   {
+    "node": "int_stalk_light",
+    "object": "int_stalk_light@56B-06-16711@K0200-348036",
+    "name": "Включатель света",
+    "signal": "lights.position",
+    "unit": "",
+    "min": 0,
+    "max": 2,
+    "scale": {
+     "0": "OFF",
+     "1": "габариты",
+     "2": "фары"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "фото 56B-06-16711; 56B-06-16910"
+   },
+   {
+    "node": "int_stalk_pass",
+    "object": "int_stalk_pass@56B-06-16711@K0200-348036",
+    "name": "PASS / дальний свет",
+    "signal": "lights.beam_lever",
+    "unit": "",
+    "min": -1,
+    "max": 1,
+    "scale": {
+     "-1": "дальний",
+     "0": "ближний",
+     "1": "PASS"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "фото 561-06-86803"
+   },
+   {
+    "node": "int_stalk_wiper",
+    "object": "int_wiper_ring@569-06-86720@K0200-348036",
+    "name": "Стеклоочиститель",
+    "signal": "cab.wiper_mode",
+    "unit": "",
+    "min": 0,
+    "max": 3,
+    "scale": {
+     "0": "OFF",
+     "1": "INT",
+     "2": "LOW",
+     "3": "HI"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "фото 569-06-86720"
+   },
+   {
+    "node": "int_washer_btn",
+    "object": "int_washer_btn@569-06-86720@K0200-348036",
+    "name": "Омыватель",
+    "signal": "cab.washer",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "фото 569-06-86720"
+   },
+   {
+    "node": "int_retarder_lever",
+    "object": "int_retarder_lever@56B-06-16730@K0200-348036",
+    "name": "Рычаг замедлителя",
+    "signal": "brake.retarder_lever",
+    "unit": "%",
+    "min": 0,
+    "max": 100,
+    "scale": {
+     "град на 100 %": 78
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 346, 442"
+   },
+   {
+    "node": "int_arsc_lever",
+    "object": "int_arsc_lever@566-88-8H130@K0200-348036",
+    "name": "Уставка ARSC",
+    "signal": "brake.arsc_adjust",
+    "unit": "",
+    "min": -1,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 559 поз. 12"
+   },
+   {
+    "node": "int_arsc_set",
+    "object": "int_arsc_set@566-88-8H130@K0200-348036",
+    "name": "Запомнить скорость ARSC",
+    "signal": "brake.arsc_set",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 559 поз. 12"
+   },
+   {
+    "node": "int_pedal_secondary",
+    "object": "int_pedal_sec@561-43-86140@K0200-348021",
+    "name": "Педаль вспомогательного тормоза",
+    "signal": "brake.secondary_pedal",
+    "unit": "%",
+    "min": 0,
+    "max": 100,
+    "scale": {
+     "град на 100 %": 12.0
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 442",
+    "note": "294 Н"
+   },
+   {
+    "node": "int_pedal_service",
+    "object": "int_pedal_srv@561-43-86130@K0200-348021",
+    "name": "Педаль рабочего тормоза",
+    "signal": "brake.service_pedal",
+    "unit": "%",
+    "min": 0,
+    "max": 100,
+    "scale": {
+     "град на 100 %": 10.0
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 442",
+    "note": "234 Н, ход 40 мм"
+   },
+   {
+    "node": "int_pedal_accelerator",
+    "object": "int_pedal_acc@42C-54-22330@K0200-367019",
+    "name": "Акселератор",
+    "signal": "engine.throttle_pedal",
+    "unit": "%",
+    "min": 0,
+    "max": 100,
+    "scale": {
+     "град на 100 %": 10
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 439, 412"
+   },
+   {
+    "node": "int_shift_lever",
+    "object": "int_shift_lever@569-06-86740@K0200-348043",
+    "name": "Положение рычага КПП",
+    "signal": "tm.lever_position",
+    "unit": "",
+    "min": 0,
+    "max": 8,
+    "scale": {
+     "R": 7.02,
+     "N": 0.0,
+     "D": -7.02,
+     "6": -14.04,
+     "5": -21.06,
+     "4": -28.07,
+     "3": -35.09,
+     "2": -42.11,
+     "L": -49.13
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 314, 318, 439"
+   },
+   {
+    "node": "int_shift_button",
+    "object": "int_shift_button@(без номера) Button@K0200-348043",
+    "name": "Кнопка рычага КПП",
+    "signal": "tm.lever_button",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 567 поз. 27; выдержка OMM"
+   },
+   {
+    "node": "int_sw_park",
+    "object": "int_park_rocker@56B-06-16771@K0200-348043",
+    "name": "Стояночный тормоз",
+    "signal": "brake.parking_switch",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "0": "TRAVEL",
+     "1": "PARKING"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 567 поз. 39; [М] стр. 289"
+   },
+   {
+    "node": "int_sw_window_L",
+    "object": "int_pwin_rocker@426-56-21490@K0200-348043",
+    "name": "Стеклоподъёмник левый",
+    "signal": "cab.window_left_cmd",
+    "unit": "",
+    "min": -1,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 567 поз. 37"
+   },
+   {
+    "node": "int_dump_lever",
+    "object": "int_dump_shaft@702-16-02190@K0200-367043",
+    "name": "Рычаг подъёма кузова",
+    "signal": "body.hoist_lever",
+    "unit": "",
+    "min": 0,
+    "max": 3,
+    "scale": {
+     "RAISE": 15.6,
+     "HOLD": 0,
+     "FLOAT": -7.8,
+     "LOWER": -15.6
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 348…353, 444"
+   },
+   {
+    "node": "int_dump_lock",
+    "object": "int_dump_lock_knob@561-43-82270@K0200-348042",
+    "name": "Фиксатор рычага подъёма",
+    "signal": "body.hoist_lever_lock",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 566 поз. 7"
+   },
+   {
+    "node": "int_sw_heater",
+    "object": "int_heater_sw_knob@205-06-71321@K0200-367027",
+    "name": "Доп. отопитель",
+    "signal": "hvac.aux_heater_level",
+    "unit": "ступень",
+    "min": 0,
+    "max": 3,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 599 поз. 44"
+   },
+   {
+    "node": "int_seat_height_lever",
+    "object": "int_seat_height_lever@GJ1150901@K0200-367040",
+    "name": "Регулировка высоты сиденья",
+    "signal": "cab.seat_height_cmd",
+    "unit": "",
+    "min": -1,
+    "max": 1,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 603 поз. 17"
+   },
+   {
+    "node": "int_belt_tongue",
+    "object": "int_belt_tongue_cover@561-57-81120@K0200-367041",
+    "name": "Ремень безопасности",
+    "signal": "cab.seatbelt_unfastened",
+    "unit": "",
+    "min": 0,
+    "max": 1,
+    "scale": {
+     "0": "застёгнут",
+     "1": "нет"
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 604 поз. 15; [М] стр. 282"
+   },
+   {
+    "node": "int_sw_side_lamp",
+    "object": "int_sw_rocker@23W-05-15850@K0200-348032",
+    "name": "Боковые фонари",
+    "signal": "switch.side_lamp",
+    "unit": "",
+    "min": 0.0,
+    "max": 10.0,
+    "scale": {
+     "выкл.": 0,
+     "вкл.": 10
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8; рис. 553, 600"
+   },
+   {
+    "node": "int_sw_defroster",
+    "object": "int_sw_rocker@23W-05-15850@K0200-366033",
+    "name": "Обогрев лобового стекла",
+    "signal": "switch.defroster",
+    "unit": "",
+    "min": 0.0,
+    "max": 10.0,
+    "scale": {
+     "выкл.": 0,
+     "вкл.": 10
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 600"
+   },
+   {
+    "node": "int_sw_mirror_heat",
+    "object": "int_sw_rocker@23W-05-15850@K0200-366033.001",
+    "name": "Обогрев зеркал",
+    "signal": "switch.mirror_heat",
+    "unit": "",
+    "min": 0.0,
+    "max": 10.0,
+    "scale": {
+     "выкл.": 0,
+     "вкл.": 10
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 600"
+   },
+   {
+    "node": "int_sw_beacon",
+    "object": "int_sw_rocker@23W-05-15850@K0200-348032.001",
+    "name": "Проблесковый маяк",
+    "signal": "switch.beacon",
+    "unit": "",
+    "min": 0.0,
+    "max": 10.0,
+    "scale": {
+     "выкл.": 0,
+     "вкл.": 10
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8; рис. 553, 600"
+   },
+   {
+    "node": "int_sw_fog",
+    "object": "int_sw_rocker@23W-05-15850@K0200-348032.002",
+    "name": "Противотуманные фары",
+    "signal": "switch.fog",
+    "unit": "",
+    "min": 0.0,
+    "max": 10.0,
+    "scale": {
+     "выкл.": 0,
+     "вкл.": 10
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8; рис. 553, 600"
+   },
+   {
+    "node": "int_sw_hazard",
+    "object": "int_sw_rocker@23W-05-15850@K0200-348032.003",
+    "name": "Аварийная сигнализация",
+    "signal": "switch.hazard",
+    "unit": "",
+    "min": 0.0,
+    "max": 10.0,
+    "scale": {
+     "выкл.": 0,
+     "вкл.": 10
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8; рис. 553, 600"
+   },
+   {
+    "node": "int_sw_asr",
+    "object": "int_sw_rocker@23W-05-15850@K0200-348032.004",
+    "name": "ASR",
+    "signal": "switch.asr",
+    "unit": "",
+    "min": 0.0,
+    "max": 10.0,
+    "scale": {
+     "выкл.": 0,
+     "вкл.": 10
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8; рис. 553, 600"
+   },
+   {
+    "node": "int_sw_arsc",
+    "object": "int_sw_rocker@23W-05-15850@K0200-348032.005",
+    "name": "ARSC",
+    "signal": "switch.arsc",
+    "unit": "",
+    "min": 0.0,
+    "max": 10.0,
+    "scale": {
+     "выкл.": 0,
+     "вкл.": 10
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8; рис. 553, 600"
+   },
+   {
+    "node": "int_sw_aiss",
+    "object": "int_sw_rocker@23W-05-15850@K0200-348032.006",
+    "name": "AISS LOW",
+    "signal": "switch.aiss",
+    "unit": "",
+    "min": 0.0,
+    "max": 10.0,
+    "scale": {
+     "выкл.": 0,
+     "вкл.": 10
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8; рис. 553, 600"
+   },
+   {
+    "node": "int_sw_exh_brake",
+    "object": "int_sw_rocker@(без номера)@K0200-348032",
+    "name": "Моторный тормоз (назначение — ОЦЕНКА)",
+    "signal": "switch.exhaust_brake",
+    "unit": "",
+    "min": 0.0,
+    "max": 10.0,
+    "scale": {
+     "выкл.": 0,
+     "вкл.": 10
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8; рис. 553, 600"
+   },
+   {
+    "node": "int_sw_lamp_test",
+    "object": "int_sw_rocker@23W-05-15870@K0200-348032",
+    "name": "Проверка монитора",
+    "signal": "monitor.lamp_test",
+    "unit": "",
+    "min": 0.0,
+    "max": 4.0,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 4
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 282"
+   },
+   {
+    "node": "int_sw_mon1",
+    "object": "int_sw_rocker@23W-05-15860@K0200-348032",
+    "name": "Переключатель режимов 1: ◇ / ■",
+    "signal": "monitor.mode1",
+    "unit": "",
+    "min": -5.0,
+    "max": 5.0,
+    "scale": {
+     "■": -5,
+     "нейтр.": 0,
+     "◇": 5
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 282"
+   },
+   {
+    "node": "int_sw_mon2",
+    "object": "int_sw_rocker@23W-05-15860@K0200-348032.001",
+    "name": "Переключатель режимов 2: > / <",
+    "signal": "monitor.mode2",
+    "unit": "",
+    "min": -5.0,
+    "max": 5.0,
+    "scale": {
+     "<": -5,
+     "нейтр.": 0,
+     ">": 5
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 282"
+   },
+   {
+    "node": "int_sw_rheostat",
+    "object": "int_sw_rheostat_knob@569-06-61711@K0200-348032",
+    "name": "Яркость подсветки щитка",
+    "signal": "lights.panel_dimmer",
+    "unit": "",
+    "min": 0,
+    "max": 270,
+    "scale": {
+     "мин.": 0,
+     "макс.": 270
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8; рис. 553, 600"
+   },
+   {
+    "node": "int_sw_power",
+    "object": "int_sw_rocker@23W-05-15870@K0200-348032.001",
+    "name": "Режим мощности",
+    "signal": "engine.power_mode_button",
+    "unit": "",
+    "min": 0.0,
+    "max": 4.0,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 4
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8; рис. 553, 600"
+   },
+   {
+    "node": "int_sw_emerg_steer",
+    "object": "int_sw_emerg_btn@568-95-11362@K0200-348032",
+    "name": "Аварийное рулевое",
+    "signal": "steering.emergency_button",
+    "unit": "",
+    "min": 0,
+    "max": 0.004,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.004
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 8; рис. 553, 600"
+   },
+   {
+    "node": "int_sw_autogrease",
+    "object": "int_grease_sw_btn@561-95-84370@K0200-367061",
+    "name": "Автосмазка: внеочередной цикл",
+    "signal": "chassis.autogrease_button",
+    "unit": "",
+    "min": 0,
+    "max": 0.003,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.003
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 584 поз. 5"
+   },
+   {
+    "node": "int_belt_buckle",
+    "object": "int_belt_buckle_btn@561-57-81120@K0200-367041",
+    "name": "Кнопка замка ремня",
+    "signal": "cab.seatbelt_release",
+    "unit": "",
+    "min": 0,
+    "max": 0.004,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.004
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 604 поз. 15"
+   },
+   {
+    "node": "int_column_lock",
+    "object": "int_column_lever@569-40-83300@K0200-367036",
+    "name": "Рычаг фиксации колонки",
+    "signal": "cab.column_unlocked",
+    "unit": "",
+    "min": 0,
+    "max": 45,
+    "scale": {
+     "зафиксирован": 0,
+     "свободна": 45
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 558"
+   },
+   {
+    "node": "int_ac_main",
+    "object": "int_btn@561-07-81142@K0200-348026.004",
+    "name": "Кондиционер: общий выключатель",
+    "signal": "hvac.main_button",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272, 275"
+   },
+   {
+    "node": "int_ac_ac",
+    "object": "int_btn@561-07-81142@K0200-348026.003",
+    "name": "Кондиционер: A/C",
+    "signal": "hvac.ac_button",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272, 275"
+   },
+   {
+    "node": "int_ac_recirc",
+    "object": "int_btn@561-07-81142@K0200-348026.002",
+    "name": "Кондиционер: рециркуляция",
+    "signal": "hvac.recirc_button",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272, 275"
+   },
+   {
+    "node": "int_ac_mode",
+    "object": "int_btn@561-07-81142@K0200-348026.001",
+    "name": "Кондиционер: режим выдува",
+    "signal": "hvac.vent_mode_button",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272, 275"
+   },
+   {
+    "node": "int_ac_defrost",
+    "object": "int_btn@561-07-81142@K0200-348026",
+    "name": "Кондиционер: обдув стекла",
+    "signal": "hvac.defrost_button",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272, 275"
+   },
+   {
+    "node": "int_ac_fan_up",
+    "object": "int_btn@561-07-81142@K0200-348026.005",
+    "name": "Вентилятор ▲",
+    "signal": "hvac.fan_up",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272, 275"
+   },
+   {
+    "node": "int_ac_fan_dn",
+    "object": "int_btn@561-07-81142@K0200-348026.006",
+    "name": "Вентилятор ▼",
+    "signal": "hvac.fan_down",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272, 275"
+   },
+   {
+    "node": "int_ac_temp_up",
+    "object": "int_btn@561-07-81142@K0200-348026.008",
+    "name": "Температура ►",
+    "signal": "hvac.temp_up",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272, 275"
+   },
+   {
+    "node": "int_ac_temp_dn",
+    "object": "int_btn@561-07-81142@K0200-348026.007",
+    "name": "Температура ◄",
+    "signal": "hvac.temp_down",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[М] стр. 272, 275"
+   },
+   {
+    "node": "int_radio_power",
+    "object": "int_btn@56D-06-37130@K0200-348031.010",
+    "name": "Радио: питание",
+    "signal": "radio.power_button",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   },
+   {
+    "node": "int_radio_vol_up",
+    "object": "int_btn@56D-06-37130@K0200-348031.001",
+    "name": "Радио: громче",
+    "signal": "radio.volume_up",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   },
+   {
+    "node": "int_radio_vol_dn",
+    "object": "int_btn@56D-06-37130@K0200-348031",
+    "name": "Радио: тише",
+    "signal": "radio.volume_down",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   },
+   {
+    "node": "int_radio_tune_up",
+    "object": "int_btn@56D-06-37130@K0200-348031.009",
+    "name": "Радио: настройка +",
+    "signal": "radio.tune_up",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   },
+   {
+    "node": "int_radio_tune_dn",
+    "object": "int_btn@56D-06-37130@K0200-348031.008",
+    "name": "Радио: настройка −",
+    "signal": "radio.tune_down",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   },
+   {
+    "node": "int_radio_band",
+    "object": "int_btn@56D-06-37130@K0200-348031.011",
+    "name": "Радио: диапазон",
+    "signal": "radio.band_button",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   },
+   {
+    "node": "int_radio_disp",
+    "object": "int_btn@56D-06-37130@K0200-348031.012",
+    "name": "Радио: индикация",
+    "signal": "radio.display_button",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   },
+   {
+    "node": "int_radio_sound",
+    "object": "int_btn@56D-06-37130@K0200-348031.013",
+    "name": "Радио: тембр",
+    "signal": "radio.sound_button",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   },
+   {
+    "node": "int_radio_p1",
+    "object": "int_btn@56D-06-37130@K0200-348031.002",
+    "name": "Радио: программа 1",
+    "signal": "radio.preset_1",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   },
+   {
+    "node": "int_radio_p2",
+    "object": "int_btn@56D-06-37130@K0200-348031.003",
+    "name": "Радио: программа 2",
+    "signal": "radio.preset_2",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   },
+   {
+    "node": "int_radio_p3",
+    "object": "int_btn@56D-06-37130@K0200-348031.004",
+    "name": "Радио: программа 3",
+    "signal": "radio.preset_3",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   },
+   {
+    "node": "int_radio_p4",
+    "object": "int_btn@56D-06-37130@K0200-348031.005",
+    "name": "Радио: программа 4",
+    "signal": "radio.preset_4",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   },
+   {
+    "node": "int_radio_p5",
+    "object": "int_btn@56D-06-37130@K0200-348031.006",
+    "name": "Радио: программа 5",
+    "signal": "radio.preset_5",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   },
+   {
+    "node": "int_radio_p6",
+    "object": "int_btn@56D-06-37130@K0200-348031.007",
+    "name": "Радио: программа 6",
+    "signal": "radio.preset_6",
+    "unit": "",
+    "min": 0,
+    "max": 0.0012,
+    "scale": {
+     "отпущена": 0,
+     "нажата": 0.0012
+    },
+    "warn": null,
+    "buzzer": "нет",
+    "source": "[J26] стр. 7"
+   }
+  ],
+  "output": [
+   {
+    "node": "int_socket_cap",
+    "object": "int_socket12_cap@198-Z11-2640@K0200-348044",
+    "name": "Розетка 12 В",
+    "signal": "elec.socket_12v",
+    "unit": "В",
+    "min": 0,
+    "max": 12,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "рис. 568"
+   },
+   {
+    "node": "int_seat_susp",
+    "object": "int_seat_susp_upper@GJ1159679@K0200-367040",
+    "name": "Подвеска сиденья",
+    "signal": "cab.seat_suspension",
+    "unit": "м",
+    "min": -0.05,
+    "max": 0.05,
+    "scale": {},
+    "warn": null,
+    "buzzer": "нет",
+    "source": "GRAMMER ACTIMO XL 02/2023"
+   }
+  ]
+ },
+ "joints": [
+  {
+   "node": "int_lamp_main_sw",
+   "kind": "lin",
+   "pivot": [
+    1.735,
+    4.593,
+    3.47195
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 0.009,
+   "unit": "m",
+   "detents": {
+    "OFF": 0,
+    "ON": 0.009
+   },
+   "func": "Плафон салона 2 × 10 Вт: сдвинуть — ON / OFF; фиксируется. Ход 9 мм — ОЦЕНКА",
+   "parent": "",
+   "object": "int_lamp_switch@421-06-26210@K0200-366013"
+  },
+  {
+   "node": "int_lamp_driver_sw",
+   "kind": "lin",
+   "pivot": [
+    2.335,
+    4.593,
+    3.45
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 0.009,
+   "unit": "m",
+   "detents": {
+    "OFF": 0,
+    "ON": 0.009
+   },
+   "func": "Плафон водителя 2 × 5 Вт: сдвинуть — ON / OFF; фиксируется. Ход 9 мм — ОЦЕНКА",
+   "parent": "",
+   "object": "int_lamp_switch@56B-06-16790@K0200-366013"
+  },
+  {
+   "node": "int_visor_R",
+   "kind": "rot",
+   "pivot": [
+    1.5725,
+    4.553,
+    3.858
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 100,
+   "unit": "deg",
+   "detents": {
+    "убран": 0,
+    "опущен": 75
+   },
+   "func": "Солнцезащитный козырёк правый: опустить к стеклу 0…100°; держится трением в шарнирах",
+   "parent": "",
+   "object": "int_visor@56B-54-13391@K0200-366013"
+  },
+  {
+   "node": "int_visor_L",
+   "kind": "rot",
+   "pivot": [
+    2.2875,
+    4.553,
+    3.858
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 100,
+   "unit": "deg",
+   "detents": {
+    "убран": 0,
+    "опущен": 75
+   },
+   "func": "Солнцезащитный козырёк левый: опустить к стеклу 0…100°; держится трением в шарнирах",
+   "parent": "",
+   "object": "int_visor@56B-54-13391@K0200-366013.001"
+  },
+  {
+   "node": "int_fuse_lid_L",
+   "kind": "rot",
+   "pivot": [
+    2.29,
+    3.33,
+    2.5472
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 15,
+   "unit": "deg",
+   "detents": {
+    "закрыта": 0,
+    "снимается": 15
+   },
+   "func": "Крышка люка предохранителей и реле (левая): отвернуть две ручки 561-07-82790, наклонить на себя на 15°, вынуть язычок из щели и снять (в игре — убрать узел)",
+   "parent": "",
+   "object": "int_fuse_lid@561-06-86151@K0200-348045"
+  },
+  {
+   "node": "int_fuse_lid_L_knob1",
+   "kind": "rot",
+   "pivot": [
+    2.055,
+    3.608,
+    2.5488
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "min": 0,
+   "max": 1080,
+   "unit": "deg",
+   "detents": {
+    "затянута": 0,
+    "отвёрнута": 1080
+   },
+   "func": "Ручка крышки: 3 оборота — отвёрнута",
+   "parent": "int_fuse_lid_L",
+   "object": "int_fuse_lid_knob@561-07-82790@K0200-348045"
+  },
+  {
+   "node": "int_fuse_lid_L_knob2",
+   "kind": "rot",
+   "pivot": [
+    2.525,
+    3.608,
+    2.5488
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "min": 0,
+   "max": 1080,
+   "unit": "deg",
+   "detents": {
+    "затянута": 0,
+    "отвёрнута": 1080
+   },
+   "func": "Ручка крышки: 3 оборота — отвёрнута",
+   "parent": "int_fuse_lid_L",
+   "object": "int_fuse_lid_knob@561-07-82790@K0200-348045.001"
+  },
+  {
+   "node": "int_fuse_lid_R",
+   "kind": "rot",
+   "pivot": [
+    1.525,
+    3.47,
+    2.5472
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 15,
+   "unit": "deg",
+   "detents": {
+    "закрыта": 0,
+    "снимается": 15
+   },
+   "func": "Крышка люка контроллеров (правая): отвернуть две ручки 561-07-82790, наклонить на себя на 15°, вынуть язычок из щели и снять (в игре — убрать узел)",
+   "parent": "",
+   "object": "int_fuse_lid@561-06-86160@K0200-348045"
+  },
+  {
+   "node": "int_fuse_lid_R_knob1",
+   "kind": "rot",
+   "pivot": [
+    1.365,
+    3.668,
+    2.5488
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "min": 0,
+   "max": 1080,
+   "unit": "deg",
+   "detents": {
+    "затянута": 0,
+    "отвёрнута": 1080
+   },
+   "func": "Ручка крышки: 3 оборота — отвёрнута",
+   "parent": "int_fuse_lid_R",
+   "object": "int_fuse_lid_knob@561-07-82790@K0200-348045.002"
+  },
+  {
+   "node": "int_fuse_lid_R_knob2",
+   "kind": "rot",
+   "pivot": [
+    1.685,
+    3.668,
+    2.5488
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "min": 0,
+   "max": 1080,
+   "unit": "deg",
+   "detents": {
+    "затянута": 0,
+    "отвёрнута": 1080
+   },
+   "func": "Ручка крышки: 3 оборота — отвёрнута",
+   "parent": "int_fuse_lid_R",
+   "object": "int_fuse_lid_knob@561-07-82790@K0200-348045.003"
+  },
+  {
+   "node": "int_door_handle_L",
+   "kind": "rot",
+   "pivot": [
+    2.617,
+    3.65111,
+    3.77885
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 35,
+   "unit": "deg",
+   "detents": {
+    "отпущена": 0,
+    "открыть": 35
+   },
+   "func": "Внутренняя ручка двери левой: потянуть на себя — замок 427-56-11790 отпускает дверь (узел cab_door_L); возвратная. При запертой кнопке не действует. Угол 35° — ОЦЕНКА",
+   "parent": "cab_door_L",
+   "object": "int_door_lever@421-56-11550@K0200-348003"
+  },
+  {
+   "node": "int_door_lock_L",
+   "kind": "lin",
+   "pivot": [
+    2.642,
+    3.76677,
+    3.79
+   ],
+   "axis": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 0.016,
+   "unit": "m",
+   "detents": {
+    "отперто": 0,
+    "заперто": 0.016
+   },
+   "func": "Кнопка запирания двери: вниз — заперто, вверх — отперто; ход 16 мм — ОЦЕНКА",
+   "parent": "cab_door_L",
+   "object": "int_door_lock_knob@419-54-16880@K0200-348003"
+  },
+  {
+   "node": "int_door_shutter",
+   "kind": "lin",
+   "pivot": [
+    2.638,
+    3.265,
+    3.33
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "min": 0,
+   "max": 0.0075,
+   "unit": "m",
+   "detents": {
+    "открыта": 0,
+    "закрыта": 0.0075
+   },
+   "func": "Заслонка решётки обдува двери: сдвинуть движок — закрыто",
+   "parent": "cab_door_L",
+   "object": "int_door_shutter@566-54-24800@K0200-366004"
+  },
+  {
+   "node": "int_door_handle_R",
+   "kind": "rot",
+   "pivot": [
+    1.2406,
+    3.65111,
+    3.78179
+   ],
+   "axis": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 35,
+   "unit": "deg",
+   "detents": {
+    "отпущена": 0,
+    "открыть": 35
+   },
+   "func": "Внутренняя ручка двери правой: потянуть на себя — замок 427-56-11790 отпускает дверь (узел cab_door_R); возвратная. При запертой кнопке не действует. Угол 35° — ОЦЕНКА",
+   "parent": "cab_door_R",
+   "object": "int_door_lever@421-56-11730@K0200-348006"
+  },
+  {
+   "node": "int_door_lock_R",
+   "kind": "lin",
+   "pivot": [
+    1.2156,
+    3.76677,
+    3.79
+   ],
+   "axis": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 0.016,
+   "unit": "m",
+   "detents": {
+    "отперто": 0,
+    "заперто": 0.016
+   },
+   "func": "Кнопка запирания двери: вниз — заперто, вверх — отперто; ход 16 мм — ОЦЕНКА",
+   "parent": "cab_door_R",
+   "object": "int_door_lock_knob@419-54-16880@K0200-348006"
+  },
+  {
+   "node": "int_vent_L_1",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.79293,
+    3.98391
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_L@22U-979-2381@K0200-348029"
+  },
+  {
+   "node": "int_vent_L_2",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.79907,
+    3.9869
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_L@22U-979-2381@K0200-348029.001"
+  },
+  {
+   "node": "int_vent_L_3",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.80521,
+    3.9899
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_L@22U-979-2381@K0200-348029.002"
+  },
+  {
+   "node": "int_vent_L_4",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.81135,
+    3.99289
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_L@22U-979-2381@K0200-348029.003"
+  },
+  {
+   "node": "int_vent_L_5",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.8175,
+    3.99589
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_L@22U-979-2381@K0200-348029.004"
+  },
+  {
+   "node": "int_vent_L_6",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.82364,
+    3.99888
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_L@22U-979-2381@K0200-348029.005"
+  },
+  {
+   "node": "int_vent_Ca_1",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.79293,
+    3.98391
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_C@20Y-979-2161@K0200-348029"
+  },
+  {
+   "node": "int_vent_Ca_2",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.79907,
+    3.9869
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_C@20Y-979-2161@K0200-348029.001"
+  },
+  {
+   "node": "int_vent_Ca_3",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.80521,
+    3.9899
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_C@20Y-979-2161@K0200-348029.002"
+  },
+  {
+   "node": "int_vent_Ca_4",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.81135,
+    3.99289
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_C@20Y-979-2161@K0200-348029.003"
+  },
+  {
+   "node": "int_vent_Ca_5",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.8175,
+    3.99589
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_C@20Y-979-2161@K0200-348029.004"
+  },
+  {
+   "node": "int_vent_Ca_6",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.82364,
+    3.99888
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_C@20Y-979-2161@K0200-348029.005"
+  },
+  {
+   "node": "int_vent_Cb_1",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.79293,
+    3.98391
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_C@20Y-979-2161@K0200-348029.006"
+  },
+  {
+   "node": "int_vent_Cb_2",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.79907,
+    3.9869
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_C@20Y-979-2161@K0200-348029.007"
+  },
+  {
+   "node": "int_vent_Cb_3",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.80521,
+    3.9899
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_C@20Y-979-2161@K0200-348029.008"
+  },
+  {
+   "node": "int_vent_Cb_4",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.81135,
+    3.99289
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_C@20Y-979-2161@K0200-348029.009"
+  },
+  {
+   "node": "int_vent_Cb_5",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.8175,
+    3.99589
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_C@20Y-979-2161@K0200-348029.010"
+  },
+  {
+   "node": "int_vent_Cb_6",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.82364,
+    3.99888
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_C@20Y-979-2161@K0200-348029.011"
+  },
+  {
+   "node": "int_vent_R_1",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.79293,
+    3.98391
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_R@22U-979-2381@K0200-348029"
+  },
+  {
+   "node": "int_vent_R_2",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.79907,
+    3.9869
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_R@22U-979-2381@K0200-348029.001"
+  },
+  {
+   "node": "int_vent_R_3",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.80521,
+    3.9899
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_R@22U-979-2381@K0200-348029.002"
+  },
+  {
+   "node": "int_vent_R_4",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.81135,
+    3.99289
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_R@22U-979-2381@K0200-348029.003"
+  },
+  {
+   "node": "int_vent_R_5",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.8175,
+    3.99589
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_R@22U-979-2381@K0200-348029.004"
+  },
+  {
+   "node": "int_vent_R_6",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.82364,
+    3.99888
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -30,
+   "max": 30,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Ламель решётки обдува: наклон потока вверх-вниз; 6 ламелей окна поворачиваются вместе рычажком ламели 4",
+   "parent": "",
+   "object": "int_dash_louver_R@22U-979-2381@K0200-348029.005"
+  },
+  {
+   "node": "int_sw_side_lamp",
+   "kind": "rot",
+   "pivot": [
+    2.552,
+    3.75164,
+    3.93873
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": 0.0,
+   "max": 10.0,
+   "unit": "deg",
+   "detents": {
+    "выкл.": 0,
+    "вкл.": 10
+   },
+   "func": "Боковые фонари: фиксируется I / O",
+   "parent": "",
+   "object": "int_sw_rocker@23W-05-15850@K0200-348032"
+  },
+  {
+   "node": "int_sw_defroster",
+   "kind": "rot",
+   "pivot": [
+    2.5262,
+    3.75164,
+    3.93873
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": 0.0,
+   "max": 10.0,
+   "unit": "deg",
+   "detents": {
+    "выкл.": 0,
+    "вкл.": 10
+   },
+   "func": "Обогрев стекла через реле 569-06-65610: фиксируется. Место — ОЦЕНКА",
+   "parent": "",
+   "object": "int_sw_rocker@23W-05-15850@K0200-366033"
+  },
+  {
+   "node": "int_sw_mirror_heat",
+   "kind": "rot",
+   "pivot": [
+    2.5004,
+    3.75164,
+    3.93873
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": 0.0,
+   "max": 10.0,
+   "unit": "deg",
+   "detents": {
+    "выкл.": 0,
+    "вкл.": 10
+   },
+   "func": "Обогрев зеркал: фиксируется. Место — ОЦЕНКА",
+   "parent": "",
+   "object": "int_sw_rocker@23W-05-15850@K0200-366033.001"
+  },
+  {
+   "node": "int_sw_lamp_test",
+   "kind": "rot",
+   "pivot": [
+    2.4746,
+    3.75164,
+    3.93873
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0.0,
+   "max": 4.0,
+   "unit": "deg",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 4
+   },
+   "func": "Проверка монитора: пока нажата, лампы горят, стрелки проходят шкалу, внизу номер программы; возвратная",
+   "parent": "",
+   "object": "int_sw_rocker@23W-05-15870@K0200-348032"
+  },
+  {
+   "node": "int_sw_beacon",
+   "kind": "rot",
+   "pivot": [
+    2.552,
+    3.71029,
+    3.91857
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": 0.0,
+   "max": 10.0,
+   "unit": "deg",
+   "detents": {
+    "выкл.": 0,
+    "вкл.": 10
+   },
+   "func": "Проблесковый маяк: фиксируется",
+   "parent": "",
+   "object": "int_sw_rocker@23W-05-15850@K0200-348032.001"
+  },
+  {
+   "node": "int_sw_fog",
+   "kind": "rot",
+   "pivot": [
+    2.5262,
+    3.71029,
+    3.91857
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": 0.0,
+   "max": 10.0,
+   "unit": "deg",
+   "detents": {
+    "выкл.": 0,
+    "вкл.": 10
+   },
+   "func": "Противотуманные фары: работают при включённых габаритах (ОЦЕНКА); фиксируется",
+   "parent": "",
+   "object": "int_sw_rocker@23W-05-15850@K0200-348032.002"
+  },
+  {
+   "node": "int_sw_mon1",
+   "kind": "rot",
+   "pivot": [
+    2.5004,
+    3.71029,
+    3.91857
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": -5.0,
+   "max": 5.0,
+   "unit": "deg",
+   "detents": {
+    "■": -5,
+    "нейтр.": 0,
+    "◇": 5
+   },
+   "func": "Переключатель режимов 1 монитора: вверх — ◇ (вход в меню, выбор), вниз — ■ (сброс, отмена); обе стороны возвратные",
+   "parent": "",
+   "object": "int_sw_rocker@23W-05-15860@K0200-348032"
+  },
+  {
+   "node": "int_sw_mon2",
+   "kind": "rot",
+   "pivot": [
+    2.4746,
+    3.71029,
+    3.91857
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": -5.0,
+   "max": 5.0,
+   "unit": "deg",
+   "detents": {
+    "<": -5,
+    "нейтр.": 0,
+    ">": 5
+   },
+   "func": "Переключатель режимов 2 монитора: вверх — «>» (дальше, код неисправности), вниз — «<» (назад); обе стороны возвратные",
+   "parent": "",
+   "object": "int_sw_rocker@23W-05-15860@K0200-348032.001"
+  },
+  {
+   "node": "int_sw_rheostat",
+   "kind": "rot",
+   "pivot": [
+    2.439,
+    3.71204,
+    3.91497
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 270,
+   "unit": "deg",
+   "detents": {
+    "мин.": 0,
+    "макс.": 270
+   },
+   "func": "Яркость ночной подсветки щитка и знаков: по часовой — ярче. Угол 270° — ОЦЕНКА",
+   "parent": "",
+   "object": "int_sw_rheostat_knob@569-06-61711@K0200-348032"
+  },
+  {
+   "node": "int_sw_hazard",
+   "kind": "rot",
+   "pivot": [
+    2.0058,
+    3.75568,
+    3.94071
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": 0.0,
+   "max": 10.0,
+   "unit": "deg",
+   "detents": {
+    "выкл.": 0,
+    "вкл.": 10
+   },
+   "func": "Аварийная сигнализация: мигают все указатели поворота; фиксируется",
+   "parent": "",
+   "object": "int_sw_rocker@23W-05-15850@K0200-348032.003"
+  },
+  {
+   "node": "int_sw_asr",
+   "kind": "rot",
+   "pivot": [
+    2.0607,
+    3.71029,
+    3.91857
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": 0.0,
+   "max": 10.0,
+   "unit": "deg",
+   "detents": {
+    "выкл.": 0,
+    "вкл.": 10
+   },
+   "func": "ASR: 0 — выключена, 1 — включена (лампа 39); фиксируется",
+   "parent": "",
+   "object": "int_sw_rocker@23W-05-15850@K0200-348032.004"
+  },
+  {
+   "node": "int_sw_arsc",
+   "kind": "rot",
+   "pivot": [
+    2.0329,
+    3.71029,
+    3.91857
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": 0.0,
+   "max": 10.0,
+   "unit": "deg",
+   "detents": {
+    "выкл.": 0,
+    "вкл.": 10
+   },
+   "func": "ARSC: система включена — лампа 41 READY; скорость задаётся рычажком на колонке; фиксируется",
+   "parent": "",
+   "object": "int_sw_rocker@23W-05-15850@K0200-348032.005"
+  },
+  {
+   "node": "int_sw_exh_brake",
+   "kind": "rot",
+   "pivot": [
+    2.0051,
+    3.71029,
+    3.91857
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": 0.0,
+   "max": 10.0,
+   "unit": "deg",
+   "detents": {
+    "выкл.": 0,
+    "вкл.": 10
+   },
+   "func": "Моторный тормоз (выпуск): лампа 45. Назначение клавиши «O» на фото — ОЦЕНКА",
+   "parent": "",
+   "object": "int_sw_rocker@(без номера)@K0200-348032"
+  },
+  {
+   "node": "int_sw_aiss",
+   "kind": "rot",
+   "pivot": [
+    1.9495,
+    3.71029,
+    3.91857
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": 0.0,
+   "max": 10.0,
+   "unit": "deg",
+   "detents": {
+    "выкл.": 0,
+    "вкл.": 10
+   },
+   "func": "Холостой ход: выкл. — AUTO (обороты выбирает контроллер), вкл. — LOW; фиксируется",
+   "parent": "",
+   "object": "int_sw_rocker@23W-05-15850@K0200-348032.006"
+  },
+  {
+   "node": "int_sw_power",
+   "kind": "rot",
+   "pivot": [
+    1.9217,
+    3.71029,
+    3.91857
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0.0,
+   "max": 4.0,
+   "unit": "deg",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 4
+   },
+   "func": "Режим мощности: каждое нажатие меняет «мощный / экономичный»; при включении — экономичный; лампа 34; возвратная",
+   "parent": "",
+   "object": "int_sw_rocker@23W-05-15870@K0200-348032.001"
+  },
+  {
+   "node": "int_sw_emerg_steer",
+   "kind": "lin",
+   "pivot": [
+    1.948,
+    3.75743,
+    3.93711
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.004,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.004
+   },
+   "func": "Аварийное рулевое: нажать — насос аварийного рулевого работает (лампа 26, подсветка кнопки). Включается и сам ≈ через 1 с после снятия стояночного тормоза; ход 4 мм — ОЦЕНКА",
+   "parent": "",
+   "object": "int_sw_emerg_btn@568-95-11362@K0200-348032"
+  },
+  {
+   "node": "int_radio_vol_dn",
+   "kind": "lin",
+   "pivot": [
+    2.07964,
+    3.67117,
+    3.90116
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Громкость −: возвратная",
+   "parent": "",
+   "object": "int_btn@56D-06-37130@K0200-348031"
+  },
+  {
+   "node": "int_radio_vol_up",
+   "kind": "lin",
+   "pivot": [
+    2.06291,
+    3.67246,
+    3.90179
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Громкость +: возвратная",
+   "parent": "",
+   "object": "int_btn@56D-06-37130@K0200-348031.001"
+  },
+  {
+   "node": "int_radio_p1",
+   "kind": "lin",
+   "pivot": [
+    2.04187,
+    3.67117,
+    3.90116
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Программа 1: нажать — выбрать, держать — записать",
+   "parent": "",
+   "object": "int_btn@56D-06-37130@K0200-348031.002"
+  },
+  {
+   "node": "int_radio_p2",
+   "kind": "lin",
+   "pivot": [
+    2.0261,
+    3.67117,
+    3.90116
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Программа 2: нажать — выбрать, держать — записать",
+   "parent": "",
+   "object": "int_btn@56D-06-37130@K0200-348031.003"
+  },
+  {
+   "node": "int_radio_p3",
+   "kind": "lin",
+   "pivot": [
+    2.01097,
+    3.67117,
+    3.90116
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Программа 3: нажать — выбрать, держать — записать",
+   "parent": "",
+   "object": "int_btn@56D-06-37130@K0200-348031.004"
+  },
+  {
+   "node": "int_radio_p4",
+   "kind": "lin",
+   "pivot": [
+    1.99455,
+    3.67117,
+    3.90116
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Программа 4: нажать — выбрать, держать — записать",
+   "parent": "",
+   "object": "int_btn@56D-06-37130@K0200-348031.005"
+  },
+  {
+   "node": "int_radio_p5",
+   "kind": "lin",
+   "pivot": [
+    1.97878,
+    3.67117,
+    3.90116
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Программа 5: нажать — выбрать, держать — записать",
+   "parent": "",
+   "object": "int_btn@56D-06-37130@K0200-348031.006"
+  },
+  {
+   "node": "int_radio_p6",
+   "kind": "lin",
+   "pivot": [
+    1.963,
+    3.67117,
+    3.90116
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Программа 6: нажать — выбрать, держать — записать",
+   "parent": "",
+   "object": "int_btn@56D-06-37130@K0200-348031.007"
+  },
+  {
+   "node": "int_radio_tune_dn",
+   "kind": "lin",
+   "pivot": [
+    1.94173,
+    3.67117,
+    3.90116
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Настройка / часы −: возвратная",
+   "parent": "",
+   "object": "int_btn@56D-06-37130@K0200-348031.008"
+  },
+  {
+   "node": "int_radio_tune_up",
+   "kind": "lin",
+   "pivot": [
+    1.92381,
+    3.67117,
+    3.90116
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Настройка / часы +: возвратная",
+   "parent": "",
+   "object": "int_btn@56D-06-37130@K0200-348031.009"
+  },
+  {
+   "node": "int_radio_power",
+   "kind": "lin",
+   "pivot": [
+    2.07151,
+    3.65163,
+    3.89162
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Питание радио: вкл. / выкл.; возвратная",
+   "parent": "",
+   "object": "int_btn@56D-06-37130@K0200-348031.010"
+  },
+  {
+   "node": "int_radio_band",
+   "kind": "lin",
+   "pivot": [
+    1.98308,
+    3.6512,
+    3.89142
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Диапазон AM / FM, вход AUX; возвратная",
+   "parent": "",
+   "object": "int_btn@56D-06-37130@K0200-348031.011"
+  },
+  {
+   "node": "int_radio_disp",
+   "kind": "lin",
+   "pivot": [
+    1.96324,
+    3.6512,
+    3.89142
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Индикация часы / частота; с TIME ADJ — установка часов; возвратная",
+   "parent": "",
+   "object": "int_btn@56D-06-37130@K0200-348031.012"
+  },
+  {
+   "node": "int_radio_sound",
+   "kind": "lin",
+   "pivot": [
+    1.93337,
+    3.6512,
+    3.89142
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Тембр и баланс; держать — AUTO PRESET; возвратная",
+   "parent": "",
+   "object": "int_btn@56D-06-37130@K0200-348031.013"
+  },
+  {
+   "node": "int_sw_rvm_bright",
+   "kind": "rot",
+   "pivot": [
+    1.6368,
+    3.72827,
+    3.92734
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": -6,
+   "max": 6,
+   "unit": "deg",
+   "detents": {
+    "−": -6,
+    "нейтр.": 0,
+    "+": 6
+   },
+   "func": "Яркость монитора заднего вида: вверх — ярче, вниз — темнее; возвратная",
+   "parent": "",
+   "object": "int_rvm_rocker@(без номера)@K0200-348029"
+  },
+  {
+   "node": "int_sw_rvm_mode",
+   "kind": "rot",
+   "pivot": [
+    1.6368,
+    3.67209,
+    3.89994
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": -6,
+   "max": 6,
+   "unit": "deg",
+   "detents": {
+    "только R": -6,
+    "всегда": 6
+   },
+   "func": "Режим монитора заднего вида: вверх — изображение всегда, вниз — только на заднем ходу; фиксируется",
+   "parent": "",
+   "object": "int_rvm_rocker@(без номера)@K0200-348029.001"
+  },
+  {
+   "node": "int_ac_defrost",
+   "kind": "lin",
+   "pivot": [
+    1.78721,
+    3.59495,
+    3.87288
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Обдув стекла (дефростер): вкл. / выкл.; возвратная",
+   "parent": "",
+   "object": "int_btn@561-07-81142@K0200-348026"
+  },
+  {
+   "node": "int_ac_mode",
+   "kind": "lin",
+   "pivot": [
+    1.78721,
+    3.58172,
+    3.86643
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Режим выдува по кругу: лицо → лицо и ноги → ноги; возвратная",
+   "parent": "",
+   "object": "int_btn@561-07-81142@K0200-348026.001"
+  },
+  {
+   "node": "int_ac_recirc",
+   "kind": "lin",
+   "pivot": [
+    1.66507,
+    3.59495,
+    3.87288
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Рециркуляция / наружный воздух; возвратная",
+   "parent": "",
+   "object": "int_btn@561-07-81142@K0200-348026.002"
+  },
+  {
+   "node": "int_ac_ac",
+   "kind": "lin",
+   "pivot": [
+    1.66507,
+    3.58172,
+    3.86643
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Компрессор кондиционера A/C: вкл. / выкл.; возвратная",
+   "parent": "",
+   "object": "int_btn@561-07-81142@K0200-348026.003"
+  },
+  {
+   "node": "int_ac_main",
+   "kind": "lin",
+   "pivot": [
+    1.66554,
+    3.56876,
+    3.86011
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Общий выключатель кондиционера; возвратная",
+   "parent": "",
+   "object": "int_btn@561-07-81142@K0200-348026.004"
+  },
+  {
+   "node": "int_ac_fan_up",
+   "kind": "lin",
+   "pivot": [
+    1.67856,
+    3.5905,
+    3.87071
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Вентилятор ▲: LO → M1 → M2 → HI; возвратная",
+   "parent": "",
+   "object": "int_btn@561-07-81142@K0200-348026.005"
+  },
+  {
+   "node": "int_ac_fan_dn",
+   "kind": "lin",
+   "pivot": [
+    1.67856,
+    3.57406,
+    3.86269
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Вентилятор ▼: HI → M2 → M1 → LO; возвратная",
+   "parent": "",
+   "object": "int_btn@561-07-81142@K0200-348026.006"
+  },
+  {
+   "node": "int_ac_temp_dn",
+   "kind": "lin",
+   "pivot": [
+    1.74335,
+    3.56779,
+    3.85963
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Температура ◄ холоднее, 8 ступеней; возвратная",
+   "parent": "",
+   "object": "int_btn@561-07-81142@K0200-348026.007"
+  },
+  {
+   "node": "int_ac_temp_up",
+   "kind": "lin",
+   "pivot": [
+    1.72165,
+    3.56779,
+    3.85963
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.0012,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.0012
+   },
+   "func": "Температура ► теплее, 8 ступеней; возвратная",
+   "parent": "",
+   "object": "int_btn@561-07-81142@K0200-348026.008"
+  },
+  {
+   "node": "int_ashtray",
+   "kind": "lin",
+   "pivot": [
+    1.7325,
+    3.53552,
+    3.84279
+   ],
+   "axis": [
+    0.0,
+    0.43837,
+    -0.89879
+   ],
+   "min": 0,
+   "max": 0.05,
+   "unit": "m",
+   "detents": {
+    "закрыта": 0,
+    "открыта": 0.05
+   },
+   "func": "Пепельница: выдвинуть на себя; ход 50 мм — ОЦЕНКА",
+   "parent": "",
+   "object": "int_ashtray@YMGT169-00170A@K0200-348029"
+  },
+  {
+   "node": "int_ignition",
+   "kind": "rot",
+   "pivot": [
+    1.8915,
+    3.58185,
+    3.86482
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 90,
+   "unit": "deg",
+   "detents": {
+    "ВЫКЛ.": 0,
+    "ВКЛ.": 45,
+    "ПУСК": 90
+   },
+   "func": "Замок зажигания: ВЫКЛ. — ВКЛ. — ПУСК (возвратный в ВКЛ.). Пуск — только при рычаге КПП в N. Углы 0 / 45 / 90° и возврат — ОЦЕНКА; отдельное положение ACC не подтверждено",
+   "parent": "",
+   "object": "int_ign_rotor@08086-40000@K0200-348032"
+  },
+  {
+   "node": "int_lighter",
+   "kind": "lin",
+   "pivot": [
+    1.672,
+    3.47781,
+    3.83633
+   ],
+   "axis": [
+    -0.0,
+    -0.89879,
+    0.43837
+   ],
+   "min": 0,
+   "max": 0.007,
+   "unit": "m",
+   "detents": {
+    "ожидание": 0,
+    "нагрев": 0.007
+   },
+   "func": "Прикуриватель: вдавить — нагрев; через ≈ 15 с (ОЦЕНКА) выскакивает сам. Ход 7 мм — ОЦЕНКА",
+   "parent": "",
+   "object": "int_lighter_plug@20Y-06-23472@K0200-348032"
+  },
+  {
+   "node": "int_glove_lid",
+   "kind": "rot",
+   "pivot": [
+    1.885,
+    3.62115,
+    3.88121
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 60,
+   "unit": "deg",
+   "detents": {
+    "закрыта": 0,
+    "открыта": 60
+   },
+   "func": "Крышка бардачка: потянуть за щель — откидывается вниз на шипах нижней кромки (фото детали). Угол 60° — ОЦЕНКА",
+   "parent": "",
+   "object": "int_glove_lid@56B-54-15972@K0200-348029"
+  },
+  {
+   "node": "int_gauge_tach",
+   "kind": "rot",
+   "pivot": [
+    2.28443,
+    3.80048,
+    4.01596
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 210.8,
+   "unit": "deg",
+   "detents": {},
+   "func": "Тахометр: 0…3400 об/мин → 0…210,8°, линейно (6,2° на 100 об/мин); красная зона с 2500",
+   "parent": "",
+   "object": "int_mon_needle@7831-46-7056@K0200-367035"
+  },
+  {
+   "node": "int_gauge_speed",
+   "kind": "rot",
+   "pivot": [
+    2.17857,
+    3.80048,
+    4.01596
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 210.0,
+   "unit": "deg",
+   "detents": {},
+   "func": "Спидометр: 0…80 км/ч → 0…210°, шкала нелинейна до 10 км/ч",
+   "parent": "",
+   "object": "int_mon_needle@7831-46-7056@K0200-367035.001"
+  },
+  {
+   "node": "int_gauge_coolant",
+   "kind": "rot",
+   "pivot": [
+    2.36427,
+    3.80626,
+    4.01945
+   ],
+   "axis": [
+    0.0,
+    0.43837,
+    -0.89879
+   ],
+   "min": 0,
+   "max": 72.0,
+   "unit": "deg",
+   "detents": {},
+   "func": "Стрелка «Температура охлаждающей жидкости»: 50…135 °C → 0…72°; красная зона с 102",
+   "parent": "",
+   "object": "int_mon_needle@7831-46-7056@K0200-367035.002"
+  },
+  {
+   "node": "int_gauge_tc_oil",
+   "kind": "rot",
+   "pivot": [
+    2.3777,
+    3.76827,
+    4.00092
+   ],
+   "axis": [
+    0.0,
+    0.43837,
+    -0.89879
+   ],
+   "min": 0,
+   "max": 72.0,
+   "unit": "deg",
+   "detents": {},
+   "func": "Стрелка «Температура масла гидротрансформатора»: 50…135 °C → 0…72°; красная зона с 120",
+   "parent": "",
+   "object": "int_mon_needle@7831-46-7056@K0200-367035.003"
+  },
+  {
+   "node": "int_gauge_retarder_oil",
+   "kind": "rot",
+   "pivot": [
+    2.09913,
+    3.80626,
+    4.01945
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 72.0,
+   "unit": "deg",
+   "detents": {},
+   "func": "Стрелка «Температура масла замедлителя»: 50…150 °C → 0…72°; красная зона с 120",
+   "parent": "",
+   "object": "int_mon_needle@7831-46-7056@K0200-367035.004"
+  },
+  {
+   "node": "int_gauge_fuel",
+   "kind": "rot",
+   "pivot": [
+    2.07385,
+    3.76827,
+    4.00092
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 72.0,
+   "unit": "deg",
+   "detents": {},
+   "func": "Стрелка «Уровень топлива»: 0…1 доля бака → 0…72°",
+   "parent": "",
+   "object": "int_mon_needle@7831-46-7056@K0200-367035.005"
+  },
+  {
+   "node": "int_steering_wheel",
+   "kind": "rot",
+   "pivot": [
+    2.23,
+    3.841,
+    3.707
+   ],
+   "axis": [
+    -0.0,
+    -0.76041,
+    0.64945
+   ],
+   "min": -612,
+   "max": 612,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Рулевое колесо: 3,4 оборота от упора до упора (±612°); усилие 14,7…29,4 Н, люфт ≤ 150 мм по ободу, полный поворот ≤ 4 с; сам не возвращается ([М] стр. 441)",
+   "parent": "int_column_tele",
+   "object": "int_wheel@56B-40-13110@K0200-348036"
+  },
+  {
+   "node": "int_horn",
+   "kind": "lin",
+   "pivot": [
+    2.23,
+    3.841,
+    3.707
+   ],
+   "axis": [
+    -0.0,
+    -0.76041,
+    0.64945
+   ],
+   "min": 0,
+   "max": 0.003,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.003
+   },
+   "func": "Звуковой сигнал: нажать центр руля; возвратная. Ход 3 мм — ОЦЕНКА",
+   "parent": "int_steering_wheel",
+   "object": "int_horn_button@56B-40-13150@K0200-348036"
+  },
+  {
+   "node": "int_stalk_turn",
+   "kind": "rot",
+   "pivot": [
+    2.33,
+    3.77668,
+    3.76719
+   ],
+   "axis": [
+    -0.0,
+    -0.76041,
+    0.64945
+   ],
+   "min": -14,
+   "max": 14,
+   "unit": "deg",
+   "detents": {
+    "L": -14,
+    "0": 0,
+    "R": 14
+   },
+   "func": "Поворотники: вверх — R (правый), вниз — L (левый); фиксируется, возвращается при выравнивании руля. Угол ±14° — ОЦЕНКА",
+   "parent": "int_column_tele",
+   "object": "int_stalk_turn@56B-06-16711@K0200-348036"
+  },
+  {
+   "node": "int_stalk_light",
+   "kind": "rot",
+   "pivot": [
+    2.33,
+    3.77668,
+    3.76719
+   ],
+   "axis": [
+    0.98058,
+    0.14913,
+    -0.12737
+   ],
+   "min": 0,
+   "max": 60,
+   "unit": "deg",
+   "detents": {
+    "OFF": 0,
+    "габариты": 30,
+    "фары": 60
+   },
+   "func": "Свет: поворот конца рычага — OFF → габариты → фары; фиксируется. Шаг 30° — ОЦЕНКА",
+   "parent": "int_stalk_pass",
+   "object": "int_stalk_light@56B-06-16711@K0200-348036"
+  },
+  {
+   "node": "int_stalk_pass",
+   "kind": "rot",
+   "pivot": [
+    2.33,
+    3.77668,
+    3.76719
+   ],
+   "axis": [
+    0.0,
+    0.64945,
+    0.76041
+   ],
+   "min": -6,
+   "max": 8,
+   "unit": "deg",
+   "detents": {
+    "дальний": -6,
+    "0": 0,
+    "PASS": 8
+   },
+   "func": "PASS: рычаг на себя — мигнуть дальним (возвратный); от себя с фиксацией — дальний свет (по схеме [М] стр. 282 — ОЦЕНКА). Качается весь рычаг вместе с узлом int_stalk_turn",
+   "parent": "int_stalk_turn",
+   "object": "int_stalk_pass@56B-06-16711@K0200-348036"
+  },
+  {
+   "node": "int_stalk_wiper",
+   "kind": "rot",
+   "pivot": [
+    2.328,
+    3.74512,
+    3.82571
+   ],
+   "axis": [
+    0.98894,
+    0.1128,
+    -0.09634
+   ],
+   "min": 0,
+   "max": 90,
+   "unit": "deg",
+   "detents": {
+    "OFF": 0,
+    "INT": 30,
+    "LOW": 60,
+    "HI": 90
+   },
+   "func": "Стеклоочиститель: поворот кольца OFF — INT — LOW — HI; фиксируется. Шаг 30° — ОЦЕНКА",
+   "parent": "int_column_tele",
+   "object": "int_wiper_ring@569-06-86720@K0200-348036"
+  },
+  {
+   "node": "int_washer_btn",
+   "kind": "lin",
+   "pivot": [
+    2.328,
+    3.74512,
+    3.82571
+   ],
+   "axis": [
+    -0.98894,
+    -0.1128,
+    0.09634
+   ],
+   "min": 0,
+   "max": 0.004,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.004
+   },
+   "func": "Омыватель: нажать торец — подача воды, пока нажата; возвратная",
+   "parent": "int_stalk_wiper",
+   "object": "int_washer_btn@569-06-86720@K0200-348036"
+  },
+  {
+   "node": "int_retarder_lever",
+   "kind": "rot",
+   "pivot": [
+    2.172,
+    3.75002,
+    3.78602
+   ],
+   "axis": [
+    -0.0,
+    -0.76041,
+    0.64945
+   ],
+   "min": 0,
+   "max": 78,
+   "unit": "deg",
+   "detents": {
+    "0 %": 0,
+    "100 %": 78
+   },
+   "func": "Рычаг замедлителя ходит в прорези между половинами корпуса, в плоскости руля: 0° — вверху, выключен; 78° — внизу, полное торможение (какой конец «выключено» — ОЦЕНКА); сила пропорциональна углу; усилие 5,9…9,8 Н; лампа 32. Остаётся там, где оставлен, — ОЦЕНКА",
+   "parent": "int_column_tele",
+   "object": "int_retarder_lever@56B-06-16730@K0200-348036"
+  },
+  {
+   "node": "int_arsc_lever",
+   "kind": "rot",
+   "pivot": [
+    2.132,
+    3.73307,
+    3.71305
+   ],
+   "axis": [
+    0.0,
+    0.76041,
+    -0.64945
+   ],
+   "min": -8,
+   "max": 8,
+   "unit": "deg",
+   "detents": {
+    "−1": -8,
+    "0": 0,
+    "+1": 8
+   },
+   "func": "Рычажок ARSC: коротко вверх / вниз — ±1 км/ч к заданной скорости (10…55 км/ч); нажать торец — запомнить текущую. Возвратный. Назначение — ОЦЕНКА по разъёму ARC",
+   "parent": "int_column_tele",
+   "object": "int_arsc_lever@566-88-8H130@K0200-348036"
+  },
+  {
+   "node": "int_arsc_set",
+   "kind": "lin",
+   "pivot": [
+    2.065,
+    3.73307,
+    3.71305
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": 0,
+   "max": 0.002,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.002
+   },
+   "func": "Кнопка в торце рычажка: запомнить скорость ARSC; возвратная — ОЦЕНКА",
+   "parent": "int_arsc_lever",
+   "object": "int_arsc_set@566-88-8H130@K0200-348036"
+  },
+  {
+   "node": "int_column_tele",
+   "kind": "lin",
+   "pivot": [
+    2.23,
+    3.64177,
+    3.87716
+   ],
+   "axis": [
+    0.0,
+    0.76041,
+    -0.64945
+   ],
+   "min": -0.02,
+   "max": 0.03,
+   "unit": "m",
+   "detents": {
+    "среднее": 0
+   },
+   "func": "Вылет колонки: ±; фиксируется рычагом колонки. Ход −20…+30 мм — ОЦЕНКА, для -7 данных нет",
+   "parent": "int_column_tilt",
+   "object": "int_column_upper@569-40-83300@K0200-367036"
+  },
+  {
+   "node": "int_column_tilt",
+   "kind": "rot",
+   "pivot": [
+    2.23,
+    3.52163,
+    3.97977
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": -6,
+   "max": 8,
+   "unit": "deg",
+   "detents": {
+    "среднее": 0
+   },
+   "func": "Наклон колонки вокруг шарнира в кронштейне кузова; фиксируется рычагом колонки. Углы −6…+8° — ОЦЕНКА",
+   "parent": "",
+   "object": "int_column_tilt@569-40-83300@K0200-367036"
+  },
+  {
+   "node": "int_column_lock",
+   "kind": "rot",
+   "pivot": [
+    2.19,
+    3.61288,
+    3.90183
+   ],
+   "axis": [
+    1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": 0,
+   "max": 45,
+   "unit": "deg",
+   "detents": {
+    "зафиксирован": 0,
+    "свободна": 45
+   },
+   "func": "Рычаг наклона и вылета: на себя вверх — колонка свободна, вниз — зафиксирована; угол 45° — ОЦЕНКА",
+   "parent": "int_column_tilt",
+   "object": "int_column_lever@569-40-83300@K0200-367036"
+  },
+  {
+   "node": "int_pedal_secondary",
+   "kind": "rot",
+   "pivot": [
+    2.37732,
+    3.18163,
+    3.92196
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 12.0,
+   "unit": "deg",
+   "detents": {
+    "отпущена": 0,
+    "до упора": 12.0
+   },
+   "func": "Педаль вспомогательного (аварийного) тормоза: 294 ± 29,4 Н в 150 мм от опоры; пружина возвращает. Угол 12° — ОЦЕНКА",
+   "parent": "",
+   "object": "int_pedal_sec@561-43-86140@K0200-348021"
+  },
+  {
+   "node": "int_pedal_service",
+   "kind": "rot",
+   "pivot": [
+    2.06562,
+    3.18128,
+    3.91196
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 10.0,
+   "unit": "deg",
+   "detents": {
+    "отпущена": 0,
+    "до упора": 10.0
+   },
+   "func": "Педаль рабочего тормоза: 234 ± 29,4 Н, ход 40 ± 5 мм по верхней кромке (≈ 10°); пружина возвращает",
+   "parent": "",
+   "object": "int_pedal_srv@561-43-86130@K0200-348021"
+  },
+  {
+   "node": "int_pedal_accelerator",
+   "kind": "rot",
+   "pivot": [
+    1.94347,
+    3.1848,
+    3.92192
+   ],
+   "axis": [
+    0.98817,
+    0.10976,
+    0.10709
+   ],
+   "min": 0,
+   "max": 10.0,
+   "unit": "deg",
+   "detents": {
+    "отпущена": 0,
+    "полный ход": 10
+   },
+   "func": "Акселератор: начало 24,5…37,8 Н, полное нажатие 45,5…58,8 Н, ход 45 ± 5 мм по верху (≈ 10°); пружина возвращает",
+   "parent": "",
+   "object": "int_pedal_acc@42C-54-22330@K0200-367019"
+  },
+  {
+   "node": "int_acc_link",
+   "kind": "rot",
+   "pivot": [
+    1.9266,
+    3.25143,
+    4.00928
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": -40.8,
+   "max": 0.0,
+   "unit": "deg",
+   "detents": {
+    "отпущена": 0,
+    "полный ход": -40.8
+   },
+   "func": "Рычаг с роликом акселератора: ведомое звено — ролик катится по плите; угол = -4.08 × угол педали",
+   "parent": "int_pedal_accelerator",
+   "object": "int_acc_link@702-16-07022@K0200-367019"
+  },
+  {
+   "node": "int_console_lid",
+   "kind": "rot",
+   "pivot": [
+    1.811,
+    3.6225,
+    3.021
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 95,
+   "unit": "deg",
+   "detents": {
+    "закрыта": 0,
+    "открыта": 95
+   },
+   "func": "Крышка-подлокотник: поднять за накладку переднего края, поворот назад на двух петлях 56B-54-15750; удерживается магнитной защёлкой. Угол 95° — ОЦЕНКА",
+   "parent": "",
+   "object": "int_console_lid@56B-54-15631@K0200-348043"
+  },
+  {
+   "node": "int_shift_lever",
+   "kind": "rot",
+   "pivot": [
+    1.7895,
+    3.429,
+    3.604
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": -35.09,
+   "max": 7.02,
+   "unit": "deg",
+   "detents": {
+    "R": 7.02,
+    "N": 0.0,
+    "D": -7.02,
+    "6": -14.04,
+    "5": -21.06,
+    "4": -28.07,
+    "3": -35.09,
+    "2": -42.11,
+    "L": -49.13
+   },
+   "func": "Рычаг КПП спереди назад R N D 6 5 4 3 2 L; шаг 24,5 мм на рукоятке, усилие ≤ 29,4 Н, фиксируется. Пуск двигателя — только в N; кнопку жать при N→R и D→5; смена направления выше 4 км/ч — через N; R не включится, если кузов не опущен и рычаг подъёма не в FLOAT; при поднятом кузове — только F1",
+   "parent": "",
+   "object": "int_shift_lever@569-06-86740@K0200-348043"
+  },
+  {
+   "node": "int_shift_button",
+   "kind": "lin",
+   "pivot": [
+    1.818,
+    3.62527,
+    3.67313
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 0.006,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.006
+   },
+   "func": "Кнопка блокировки на рукоятке: нажать при N→R и D→5; возвратная. Ход 6 мм — ОЦЕНКА",
+   "parent": "int_shift_lever",
+   "object": "int_shift_button@(без номера) Button@K0200-348043"
+  },
+  {
+   "node": "int_sw_park",
+   "kind": "rot",
+   "pivot": [
+    1.8735,
+    3.48463,
+    3.57351
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -5,
+   "max": 5,
+   "unit": "deg",
+   "detents": {
+    "PARKING": -5,
+    "TRAVEL": 5
+   },
+   "func": "Стояночный тормоз: нажать переднюю, белую половину — PARKING, заднюю, красную — TRAVEL; фиксируется. Зуммер, если включён, а рычаг КПП не в N. Какая сторона что включает — ОЦЕНКА",
+   "parent": "",
+   "object": "int_park_rocker@56B-06-16771@K0200-348043"
+  },
+  {
+   "node": "int_sw_window_L",
+   "kind": "rot",
+   "pivot": [
+    1.775,
+    3.55249,
+    3.36293
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": -6,
+   "max": 6,
+   "unit": "deg",
+   "detents": {
+    "вниз": 6,
+    "нейтр.": 0,
+    "вверх": -6
+   },
+   "func": "Стеклоподъёмник левой двери: верх — закрыть, низ — открыть; возвратная (ОЦЕНКА). Двигает узел cab_window_L (0…0,585 м)",
+   "parent": "",
+   "object": "int_pwin_rocker@426-56-21490@K0200-348043"
+  },
+  {
+   "node": "int_socket_cap",
+   "kind": "rot",
+   "pivot": [
+    1.811,
+    3.24497,
+    3.68669
+   ],
+   "axis": [
+    -1.0,
+    -0.0,
+    -0.0
+   ],
+   "min": 0,
+   "max": 110,
+   "unit": "deg",
+   "detents": {
+    "закрыта": 0,
+    "открыта": 110
+   },
+   "func": "Крышка розетки 12 В: откинуть вверх; преобразователь 22U-06-22251 внутри консоли",
+   "parent": "",
+   "object": "int_socket12_cap@198-Z11-2640@K0200-348044"
+  },
+  {
+   "node": "int_aux_cap",
+   "kind": "rot",
+   "pivot": [
+    1.8974,
+    3.429,
+    3.5
+   ],
+   "axis": [
+    -0.0,
+    -0.0,
+    1.0
+   ],
+   "min": 0,
+   "max": 100,
+   "unit": "deg",
+   "detents": {
+    "закрыта": 0,
+    "открыта": 100
+   },
+   "func": "Крышка гнезда AUX: откинуть вверх",
+   "parent": "",
+   "object": "int_aux_cap@2A5-06-12131@K0200-348031"
+  },
+  {
+   "node": "int_dump_lever",
+   "kind": "rot",
+   "pivot": [
+    2.5205,
+    3.43978,
+    3.09446
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": -15.6,
+   "max": 15.6,
+   "unit": "deg",
+   "detents": {
+    "RAISE": 15.6,
+    "HOLD": 0,
+    "FLOAT": -7.8,
+    "LOWER": -15.6
+   },
+   "func": "Рычаг подъёма кузова сверху вниз: RAISE (подъём) — HOLD (удержание) — FLOAT (плавающее) — LOWER (опускание). RAISE держит магнит, отпускает в HOLD на заданном угле кузова; LOWER пружиной возвращается в FLOAT. После пуска — HOLD, пока рычаг не поставлен в HOLD; без двигателя не работает. HOLD–RAISE и HOLD–LOWER по 44,8 ± 1,9 мм, усилие ≤ 29,4 Н. Стоит в HOLD; место FLOAT на полпути HOLD–LOWER и направление (вверх — подъём) — ОЦЕНКА",
+   "parent": "",
+   "object": "int_dump_shaft@702-16-02190@K0200-367043"
+  },
+  {
+   "node": "int_dump_lock",
+   "kind": "lin",
+   "pivot": [
+    2.5675,
+    3.48078,
+    3.1576
+   ],
+   "axis": [
+    -0.0,
+    0.27564,
+    0.96126
+   ],
+   "min": 0,
+   "max": 0.008,
+   "unit": "m",
+   "detents": {
+    "заперт": 0,
+    "свободен": 0.008
+   },
+   "func": "Фиксатор рычага подъёма: оттянуть и повернуть — рычаг свободен, отпустить — палец запирает рычаг в HOLD; ход 8 мм — ОЦЕНКА",
+   "parent": "",
+   "object": "int_dump_lock_knob@561-43-82270@K0200-348042"
+  },
+  {
+   "node": "int_ac_lock",
+   "kind": "rot",
+   "pivot": [
+    1.6,
+    3.266,
+    3.9284
+   ],
+   "axis": [
+    -0.0,
+    -0.0,
+    1.0
+   ],
+   "min": 0,
+   "max": 90,
+   "unit": "deg",
+   "detents": {
+    "закрыт": 0,
+    "открыт": 90
+   },
+   "func": "Замок крышки фильтра и блока кондиционера: четверть оборота",
+   "parent": "",
+   "object": "int_ac_lock@425-07-31350@K0200-348026"
+  },
+  {
+   "node": "int_sw_heater",
+   "kind": "rot",
+   "pivot": [
+    2.4405,
+    3.66879,
+    3.89187
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 90,
+   "unit": "deg",
+   "detents": {
+    "0": 0,
+    "1": 30,
+    "2": 60,
+    "3": 90
+   },
+   "func": "Дополнительный отопитель: поворот — вентилятор выкл. / 1 / 2 / 3; число ступеней и углы — ОЦЕНКА",
+   "parent": "",
+   "object": "int_heater_sw_knob@205-06-71321@K0200-367027"
+  },
+  {
+   "node": "int_sw_autogrease",
+   "kind": "lin",
+   "pivot": [
+    2.3985,
+    3.66879,
+    3.89187
+   ],
+   "axis": [
+    -0.0,
+    -0.43837,
+    0.89879
+   ],
+   "min": 0,
+   "max": 0.003,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.003
+   },
+   "func": "Автосмазка: нажать — внеочередной цикл; лампа в кнопке — цикл идёт; возвратная (ОЦЕНКА)",
+   "parent": "",
+   "object": "int_grease_sw_btn@561-95-84370@K0200-367061"
+  },
+  {
+   "node": "int_grille_seat1_1",
+   "kind": "rot",
+   "pivot": [
+    2.076,
+    3.229,
+    3.3175
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": -45,
+   "max": 45,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Створка решётки отопителя: поворот потока влево-вправо; створки связаны тягой",
+   "parent": "",
+   "object": "int_louver5_seat@421-07-12512@K0200-367041"
+  },
+  {
+   "node": "int_grille_seat1_2",
+   "kind": "rot",
+   "pivot": [
+    2.104,
+    3.229,
+    3.3175
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": -45,
+   "max": 45,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Створка решётки отопителя: поворот потока влево-вправо; створки связаны тягой",
+   "parent": "",
+   "object": "int_louver5_seat@421-07-12512@K0200-367041.001"
+  },
+  {
+   "node": "int_grille_seat1_3",
+   "kind": "rot",
+   "pivot": [
+    2.132,
+    3.229,
+    3.3175
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": -45,
+   "max": 45,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Створка решётки отопителя: поворот потока влево-вправо; створки связаны тягой",
+   "parent": "",
+   "object": "int_louver5_seat@421-07-12512@K0200-367041.002"
+  },
+  {
+   "node": "int_grille_seat1_4",
+   "kind": "rot",
+   "pivot": [
+    2.16,
+    3.229,
+    3.3175
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": -45,
+   "max": 45,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Створка решётки отопителя: поворот потока влево-вправо; створки связаны тягой",
+   "parent": "",
+   "object": "int_louver5_seat@421-07-12512@K0200-367041.003"
+  },
+  {
+   "node": "int_grille_seat1_5",
+   "kind": "rot",
+   "pivot": [
+    2.188,
+    3.229,
+    3.3175
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": -45,
+   "max": 45,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Створка решётки отопителя: поворот потока влево-вправо; створки связаны тягой",
+   "parent": "",
+   "object": "int_louver5_seat@421-07-12512@K0200-367041.004"
+  },
+  {
+   "node": "int_grille_seat2_1",
+   "kind": "rot",
+   "pivot": [
+    2.262,
+    3.229,
+    3.3175
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": -45,
+   "max": 45,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Створка решётки отопителя: поворот потока влево-вправо; створки связаны тягой",
+   "parent": "",
+   "object": "int_louver5_seat@421-07-12512@K0200-367041.005"
+  },
+  {
+   "node": "int_grille_seat2_2",
+   "kind": "rot",
+   "pivot": [
+    2.29,
+    3.229,
+    3.3175
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": -45,
+   "max": 45,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Створка решётки отопителя: поворот потока влево-вправо; створки связаны тягой",
+   "parent": "",
+   "object": "int_louver5_seat@421-07-12512@K0200-367041.006"
+  },
+  {
+   "node": "int_grille_seat2_3",
+   "kind": "rot",
+   "pivot": [
+    2.318,
+    3.229,
+    3.3175
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": -45,
+   "max": 45,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Створка решётки отопителя: поворот потока влево-вправо; створки связаны тягой",
+   "parent": "",
+   "object": "int_louver5_seat@421-07-12512@K0200-367041.007"
+  },
+  {
+   "node": "int_grille_seat2_4",
+   "kind": "rot",
+   "pivot": [
+    2.346,
+    3.229,
+    3.3175
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": -45,
+   "max": 45,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Створка решётки отопителя: поворот потока влево-вправо; створки связаны тягой",
+   "parent": "",
+   "object": "int_louver5_seat@421-07-12512@K0200-367041.008"
+  },
+  {
+   "node": "int_grille_seat2_5",
+   "kind": "rot",
+   "pivot": [
+    2.374,
+    3.229,
+    3.3175
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": -45,
+   "max": 45,
+   "unit": "deg",
+   "detents": {
+    "прямо": 0
+   },
+   "func": "Створка решётки отопителя: поворот потока влево-вправо; створки связаны тягой",
+   "parent": "",
+   "object": "int_louver5_seat@421-07-12512@K0200-367041.009"
+  },
+  {
+   "node": "int_seat_susp",
+   "kind": "lin",
+   "pivot": [
+    2.225,
+    3.281,
+    3.12
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": -0.05,
+   "max": 0.05,
+   "unit": "m",
+   "detents": {
+    "среднее": 0
+   },
+   "func": "Ход пневмоподвески сиденья ±50 мм (ACTIMO XL); баллон GJ1137352, компрессор GJ1146520, масса водителя 50…130 кг — автоматически",
+   "parent": "",
+   "object": "int_seat_susp_upper@GJ1159679@K0200-367040"
+  },
+  {
+   "node": "int_seat_height_lever",
+   "kind": "rot",
+   "pivot": [
+    2.225,
+    3.447,
+    3.3675
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": -10,
+   "max": 10,
+   "unit": "deg",
+   "detents": {
+    "ниже": 10,
+    "нейтр.": 0,
+    "выше": -10
+   },
+   "func": "Ручка высоты: вверх — подать воздух (сиденье поднимается), вниз — стравить; возвратная",
+   "parent": "int_seat_susp",
+   "object": "int_seat_height_lever@GJ1150901@K0200-367040"
+  },
+  {
+   "node": "int_seat_damper_lever",
+   "kind": "rot",
+   "pivot": [
+    2.297,
+    3.443,
+    3.3675
+   ],
+   "axis": [
+    -0.0,
+    -0.0,
+    -1.0
+   ],
+   "min": 0,
+   "max": 90,
+   "unit": "deg",
+   "detents": {
+    "мягко": 0,
+    "2": 30,
+    "3": 60,
+    "жёстко": 90
+   },
+   "func": "Жёсткость амортизатора: 4 положения от мягкого к жёсткому (число — ОЦЕНКА)",
+   "parent": "int_seat_susp",
+   "object": "int_seat_damper_lever@GJ1150900@K0200-367040"
+  },
+  {
+   "node": "int_seat_height",
+   "kind": "lin",
+   "pivot": [
+    2.225,
+    3.281,
+    3.12
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": -0.04,
+   "max": 0.04,
+   "unit": "m",
+   "detents": {
+    "низ": -0.04,
+    "среднее": 0,
+    "верх": 0.04
+   },
+   "func": "Высота сиденья: 80 мм плавно, пневматикой (ACTIMO XL)",
+   "parent": "int_seat_susp",
+   "object": "int_seat_rail_lower@GJ1233212@K0200-367040"
+  },
+  {
+   "node": "int_seat_fore",
+   "kind": "lin",
+   "pivot": [
+    2.225,
+    3.281,
+    3.12
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "min": -0.09,
+   "max": 0.12,
+   "unit": "m",
+   "detents": {
+    "назад": -0.09,
+    "среднее": 0,
+    "вперёд": 0.12
+   },
+   "func": "Продольная регулировка 210 мм: 120 вперёд, 90 назад (ACTIMO XL); по выдержке OMM обычное сиденье — 180 мм (18 × 10)",
+   "parent": "int_seat_height",
+   "object": "int_seat_frame@GJ1236966@K0200-367040"
+  },
+  {
+   "node": "int_seat_slide_bar",
+   "kind": "rot",
+   "pivot": [
+    2.225,
+    3.482,
+    3.24
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": -4,
+   "max": 0,
+   "unit": "deg",
+   "detents": {
+    "отпущена": 0,
+    "поднята": -4
+   },
+   "func": "Скоба продольной регулировки: поднять — салазки свободны, отпустить — фиксируются; возвратная",
+   "parent": "int_seat_fore",
+   "object": "int_seat_slide_bar@GJ1233212@K0200-367040"
+  },
+  {
+   "node": "int_seat_cushion",
+   "kind": "rot",
+   "pivot": [
+    2.225,
+    3.516,
+    2.97
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": -6,
+   "max": 6,
+   "unit": "deg",
+   "detents": {
+    "среднее": 0
+   },
+   "func": "Наклон подушки (GRAMMER: есть, угол не указан; выдержка OMM — 13°); длина подушки меняется ручкой GJ1091397 на ± 30 мм — ОЦЕНКА",
+   "parent": "int_seat_fore",
+   "object": "int_seat_cushion@GJ1233216@K0200-367039"
+  },
+  {
+   "node": "int_seat_depth_lever",
+   "kind": "rot",
+   "pivot": [
+    2.265,
+    3.55091,
+    3.44184
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": -15,
+   "max": 0,
+   "unit": "deg",
+   "detents": {
+    "отпущена": 0,
+    "поднята": -15
+   },
+   "func": "Ручка длины подушки: поднять и сдвинуть подушку; возвратная",
+   "parent": "int_seat_cushion",
+   "object": "int_seat_front_lever@GJ1091397@K0200-367039"
+  },
+  {
+   "node": "int_seat_tilt_lever",
+   "kind": "rot",
+   "pivot": [
+    2.185,
+    3.55091,
+    3.44184
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": -15,
+   "max": 0,
+   "unit": "deg",
+   "detents": {
+    "отпущена": 0,
+    "поднята": -15
+   },
+   "func": "Ручка наклона подушки: поднять и нажать спереди или сзади; возвратная",
+   "parent": "int_seat_cushion",
+   "object": "int_seat_front_lever@GJ1091389@K0200-367039"
+  },
+  {
+   "node": "int_seat_back",
+   "kind": "rot",
+   "pivot": [
+    2.225,
+    3.652,
+    2.97
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": -40,
+   "max": 10,
+   "unit": "deg",
+   "detents": {
+    "рабочее": 0,
+    "назад": -40
+   },
+   "func": "Наклон спинки вокруг оси 371 мм над низом сиденья; назад до 40° (20 × 2° — выдержка OMM), вперёд 10° — ОЦЕНКА. В кабине назад до заднего стекла: ≈ 20° при среднем продольном положении, 40° — только при сиденье впереди",
+   "parent": "int_seat_fore",
+   "object": "int_seat_back@GJ1233215@K0200-367039"
+  },
+  {
+   "node": "int_seat_headrest",
+   "kind": "lin",
+   "pivot": [
+    2.225,
+    4.177,
+    2.885
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 0.06,
+   "unit": "m",
+   "detents": {
+    "низ": 0,
+    "верх": 0.06
+   },
+   "func": "Подголовник: вытянуть вверх до 60 мм (ОЦЕНКА), ступени защёлки",
+   "parent": "int_seat_back",
+   "object": "int_seat_headrest@GJ1233312@K0200-367039"
+  },
+  {
+   "node": "int_seat_arm_L",
+   "kind": "rot",
+   "pivot": [
+    2.5165,
+    3.763,
+    2.948
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 90,
+   "unit": "deg",
+   "detents": {
+    "рабочее": 0,
+    "поднят": 90
+   },
+   "func": "Подлокотник левый: откинуть вверх к спинке 0…90°; наклон регулируется колёсиком снизу",
+   "parent": "int_seat_back",
+   "object": "int_seat_armrest@GJ1305824@K0200-367039"
+  },
+  {
+   "node": "int_seat_arm_L_wheel",
+   "kind": "rot",
+   "pivot": [
+    2.5165,
+    3.7275,
+    3.13
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": -180,
+   "max": 180,
+   "unit": "deg",
+   "detents": {},
+   "func": "Колёсико наклона подлокотника",
+   "parent": "int_seat_arm_L",
+   "object": "int_seat_arm_wheel@GJ1305824@K0200-367039"
+  },
+  {
+   "node": "int_seat_arm_R",
+   "kind": "rot",
+   "pivot": [
+    1.9335,
+    3.763,
+    2.948
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 90,
+   "unit": "deg",
+   "detents": {
+    "рабочее": 0,
+    "поднят": 90
+   },
+   "func": "Подлокотник правый: откинуть вверх к спинке 0…90°; наклон регулируется колёсиком снизу",
+   "parent": "int_seat_back",
+   "object": "int_seat_armrest@GJ1305825@K0200-367039"
+  },
+  {
+   "node": "int_seat_arm_R_wheel",
+   "kind": "rot",
+   "pivot": [
+    1.9335,
+    3.7275,
+    3.13
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": -180,
+   "max": 180,
+   "unit": "deg",
+   "detents": {},
+   "func": "Колёсико наклона подлокотника",
+   "parent": "int_seat_arm_R",
+   "object": "int_seat_arm_wheel@GJ1305825@K0200-367039"
+  },
+  {
+   "node": "int_seat_recline_lever",
+   "kind": "rot",
+   "pivot": [
+    2.481,
+    3.633,
+    3.028
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": -25,
+   "max": 0,
+   "unit": "deg",
+   "detents": {
+    "отпущена": 0,
+    "поднята": -25
+   },
+   "func": "Ручка наклона спинки: поднять — спинка свободна, отпустить — фиксируется; возвратная",
+   "parent": "int_seat_fore",
+   "object": "int_seat_recline_lever@GJ1164814@K0200-367039"
+  },
+  {
+   "node": "int_seat_lumbar",
+   "kind": "rot",
+   "pivot": [
+    1.991,
+    3.751,
+    2.93
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 180,
+   "unit": "deg",
+   "detents": {
+    "0": 0,
+    "макс.": 180
+   },
+   "func": "Поясничный упор: поворот ручки прижимает ленты GJ140678 к спине; угол 180° — ОЦЕНКА",
+   "parent": "int_seat_back",
+   "object": "int_seat_lumbar_knob@GJ140679@K0200-367039"
+  },
+  {
+   "node": "int_belt_tongue",
+   "kind": "lin",
+   "pivot": [
+    2.497,
+    3.717,
+    2.858
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 0.52,
+   "unit": "m",
+   "detents": {
+    "убран": 0,
+    "застёгнут": 0.52
+   },
+   "func": "Язычок ремня: вытянуть поперёк колен к замку справа (≈ 0,52 м); в замке — лампа 24 гаснет",
+   "parent": "int_seat_fore",
+   "object": "int_belt_tongue_cover@561-57-81120@K0200-367041"
+  },
+  {
+   "node": "int_belt_buckle",
+   "kind": "lin",
+   "pivot": [
+    1.969,
+    3.628,
+    3.05
+   ],
+   "axis": [
+    -0.0,
+    -1.0,
+    -0.0
+   ],
+   "min": 0,
+   "max": 0.004,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.004
+   },
+   "func": "Кнопка замка ремня: нажать — язычок выходит; возвратная",
+   "parent": "int_seat_fore",
+   "object": "int_belt_buckle_btn@561-57-81120@K0200-367041"
+  },
+  {
+   "node": "int_assist_cushion",
+   "kind": "rot",
+   "pivot": [
+    1.4815,
+    3.45,
+    2.985
+   ],
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 28,
+   "unit": "deg",
+   "detents": {
+    "опущена": 0,
+    "поднята": 28
+   },
+   "func": "Подушка доп. сиденья: поднять за передний край — под ней ящик 561-07-87740 (рис. 570); угол 28° (до спинки) — ОЦЕНКА",
+   "parent": "",
+   "object": "int_assist_cushion@561-57-81300@K0200-348046"
+  },
+  {
+   "node": "int_assist_back",
+   "kind": "rot",
+   "pivot": [
+    1.4815,
+    3.535,
+    2.955
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 45,
+   "unit": "deg",
+   "detents": {
+    "рабочее": 0,
+    "наклонена": 45
+   },
+   "func": "Спинка доп. сиденья: наклоняется вперёд на кронштейнах по бокам (рис. 570) до катушки ремня; угол 45° — ОЦЕНКА",
+   "parent": "",
+   "object": "int_assist_back@561-57-81300@K0200-348046"
+  },
+  {
+   "node": "int_assist_belt_tongue",
+   "kind": "lin",
+   "pivot": [
+    1.34096,
+    3.67485,
+    3.09
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 0.42,
+   "unit": "m",
+   "detents": {
+    "убран": 0,
+    "застёгнут": 0.42
+   },
+   "func": "Язычок ремня доп. сиденья: вытянуть к замку слева",
+   "parent": "int_assist_cushion",
+   "object": "int_assist_belt_tongue_cover@09409-70000@K0200-348046"
+  },
+  {
+   "node": "int_assist_belt_buckle",
+   "kind": "lin",
+   "pivot": [
+    1.6655,
+    3.58061,
+    3.14545
+   ],
+   "axis": [
+    -0.0,
+    -0.24254,
+    -0.97014
+   ],
+   "min": 0,
+   "max": 0.004,
+   "unit": "m",
+   "detents": {
+    "отпущена": 0,
+    "нажата": 0.004
+   },
+   "func": "Кнопка замка ремня доп. сиденья; возвратная",
+   "parent": "int_assist_cushion",
+   "object": "int_assist_belt_btn@09409-70000@K0200-348046"
+  },
+  {
+   "node": "int_aid_buckle",
+   "kind": "lin",
+   "pivot": [
+    1.5565,
+    3.6078,
+    2.715
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": 0,
+   "max": 0.01,
+   "unit": "m",
+   "detents": {
+    "застёгнута": 0,
+    "разнята": 0.01
+   },
+   "func": "Пряжка ремня аптечки: нажать с боков и разнять",
+   "parent": "",
+   "object": "int_aid_buckle@566-98-42120@K0840-001001"
+  }
+ ]
+}

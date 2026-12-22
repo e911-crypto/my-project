@@ -8,7 +8,7 @@ from mathutils import Vector
 # реалистичные цвета по фото: docs/reference/hd785_1.jpg (жёлтый Komatsu, чёрные шины, жёлтые диски),
 # docs/reference/engine_photos/saa12v140e3_side_pump.jpg (двигатель тёмно-серый), komatsu.com R6219-71-1111 (ТНВД тёмно-серый)
 # замеры с фото заказчика IMG_1584 / 1585 / 1591 / 1612 (sRGB → линейные): диск (0,78 0,59 0,16), рама и низ (0,10 0,10 0,09), шина (0,17 0,18 0,21)
-YEL = (0.57, 0.31, 0.022); FRM = (0.016, 0.016, 0.015); EGR = (0.05, 0.053, 0.05); TGR = (0.06, 0.062, 0.06); BLK = (0.02, 0.02, 0.021)
+YEL = (0.62, 0.325, 0.010); FRM = (0.016, 0.016, 0.015); EGR = (0.05, 0.053, 0.05); TGR = (0.06, 0.062, 0.06); BLK = (0.02, 0.02, 0.021)
 ZN = (0.55, 0.55, 0.52); STL = (0.42, 0.43, 0.44)
 CHR = (0.80, 0.81, 0.82); BRZ = (0.60, 0.42, 0.18); DGR = (0.10, 0.10, 0.11); ALU = (0.62, 0.63, 0.63); RUST = (0.30, 0.20, 0.14); SOOT = (0.17, 0.155, 0.14)
 PAINT = {"chassis": FRM, "blk": EGR, "power_tx": TGR, "power_shafts": FRM, "wheels": YEL, "front_brakes_R": FRM, "front_brakes_L": FRM,
@@ -21,7 +21,14 @@ def S(c, rough=0.55, metal=0.0):
     return (c, rough, metal)
 
 
+def keep(o):
+    """Деталь со своими материалами (hd785_ext_lib: кабина, палуба, лестницы, надписи — жёлтый и чёрный на одной детали, стекло, зеркала)."""
+    return bool(o.get("own_paint"))
+
+
 def spec(o):
+    if keep(o):
+        return None
     cn = o.users_collection[0].name if o.users_collection else ""
     om = (o.data.materials[0].name.lower() if o.data.materials and o.data.materials[0] else "")
     t = o.name.split('@')[0].lower()
@@ -56,12 +63,13 @@ def spec(o):
         if t == "lamp_lens": m = S((0.80, 0.82, 0.83), 0.05)
         if t == "lens": m = S((0.85, 0.30, 0.02), 0.3)
         if t == "spacer": m = S(STL, 0.35, 0.8)
+    # полки рамы под подушки лестницы и наружный крепёж лестницы, палубы и кабины — по общим правилам (цинк)
     # палуба R.H. (фото 4_right, GEN00119 стр. 85): платформы жёлтые, поручни, бортики, воздухоочистители, задние опоры — чёрные,
     # брызговик — резина; крышки под платформой — жёлтые (ОЦЕНКА)
     if cn == "deck" and (t == "platform" or (t == "cover" and "561-54-" in o.name)): m = S(YEL)   # крышки очистителей 600-184-1611 — чёрные
     # насос автосмазки (фото 4_right: бак и крышка бака белые; на машине заказчика насос другой марки — цвет по фото): бак
     # 561-95-8A520 и крышка 561-95-8A510 — белые, голова насоса, кронштейны — чёрные
-    if cn == "greasepump" and ("@561-95-8A520@" in o.name or "@561-95-8A510@" in o.name): m = S((0.78, 0.78, 0.76), 0.5)
+    if cn == "greasepump" and ("@561-95-8A520@" in o.name or "@561-95-8A510@" in o.name): m = S((0.62, 0.63, 0.64), 0.28, 0.85)        # бак на машине заказчика — неокрашенная сталь (IMG_1612, IMG_2642; было — белый)
     # патроны фильтра масла 600-211-1341 (фото komatsu.com 600-211-1341_PB-JPG-01…08): корпус — глянцевая чёрная эмаль, крышка —
     # металл, печать (…_label) — свой материал с картинкой надписи
     if t == "of_cartridge20": m = S((0.008, 0.008, 0.009), 0.12)
@@ -103,9 +111,65 @@ def spec(o):
         if t == "letters": m = S((0.80, 0.80, 0.78), 0.4)
         if "561-54-81763" in o.name: m = S(DGR, 0.5)
         if t == "elbow" or "17A-03-42990" in o.name: m = S(ZN, 0.45, 0.6)
+    # ступицы (IMG_1619, IMG_2238, IMG_1584, 22.12.2026): крепёж крышек и бобышки окрашены вместе со ступицей; торцы шпилек и гайки передних
+    # колёс — оцинковка; сзади гайки обода и весь наружный крепёж редуктора — жёлтые
+    if cn.startswith("front_brakes") and "F4400-029001" in o.name and re.match(r"(болт|шайба|заглушка)", t) and xmax > 2.25: m = S(YEL)
+    if cn.startswith("front_brakes") and "561-27-71861" in o.name: m = S(ZN, 0.4, 0.6)
+    if cn == "chassis" and "F3500-0110" in o.name and xmax > 2.05 and min(-q.y for q in Pq) < -1.0: m = S(YEL)
+    if cn == "wheels" and t.startswith("wheel_nut") and min(-q.y for q in Pq) < -1.0: m = S(YEL)
+    # пальцы шарнира кузова и цилиндров подъёма с крепежом окрашены вместе с кузовом (IMG_1621: жёлтый палец над задним колесом; было — оцинковка)
+    if cn == "body" and re.search(r"561-74-61740|561-52-61211|421-70-11280|569-40-61710|01010-81430|01010-81635@T3120-008001|01643-31645@T3120-008001", o.name): m = S(YEL)
     if t.endswith("_label") and o.data.materials and o.data.materials[0]:
         return None
     return m
+
+
+def _math(nt, op, a, b=None, clamp=False):
+    n = nt.nodes.new("ShaderNodeMath"); n.operation = op; n.use_clamp = clamp
+    for i, v in ((0, a), (1, b)):
+        if v is None:
+            continue
+        if isinstance(v, (int, float)):
+            n.inputs[i].default_value = v
+        else:
+            nt.links.new(v, n.inputs[i])
+    return n.outputs[0]
+
+
+def rim_material(bpy, zc, yc=1.345):
+    """Диск переднего обода: посадочные «ушки» под гайки (r < 0,56) не окрашены — тёмный металл, дальше напылом жёлтая краска (IMG_2238, IMG_1584)."""
+    m = bpy.data.materials.new("rim_front"); m.use_nodes = True; nt = m.node_tree; p = nt.nodes["Principled BSDF"]
+    g = nt.nodes.new("ShaderNodeNewGeometry"); x = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(g.outputs["Position"], x.inputs[0])
+    dy = _math(nt, 'SUBTRACT', x.outputs[1], -zc); dz = _math(nt, 'SUBTRACT', x.outputs[2], yc)
+    r = _math(nt, 'SQRT', _math(nt, 'ADD', _math(nt, 'MULTIPLY', dy, dy), _math(nt, 'MULTIPLY', dz, dz)))
+    f = _math(nt, 'DIVIDE', _math(nt, 'SUBTRACT', r, 0.560), 0.050, True)
+    mx = nt.nodes.new("ShaderNodeMix"); mx.data_type = 'RGBA'; nt.links.new(f, mx.inputs[0]); mx.inputs[6].default_value = (0.045, 0.044, 0.042, 1); mx.inputs[7].default_value = (*YEL, 1)
+    nt.links.new(mx.outputs[2], p.inputs["Base Color"]); p.inputs["Roughness"].default_value = 0.5; return m
+
+
+def core_material(bpy, y0, y1, pitch, duty, light, dark, base):
+    """Сердцевина охладителя: вертикальные трубки шагом pitch и тёмные рёбра между ними на гранях, обращённых вперёд и назад (IMG_1612: ≈ 14 мм)."""
+    m = bpy.data.materials.new("core_fins"); m.use_nodes = True; nt = m.node_tree; p = nt.nodes["Principled BSDF"]
+    g = nt.nodes.new("ShaderNodeNewGeometry"); x = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(g.outputs["Position"], x.inputs[0])
+    n = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(g.outputs["True Normal"], n.inputs[0])   # 22.12.2026: по Normal (сглаженным) рисунок рёбер был только в овале посередине грани
+    st = _math(nt, 'LESS_THAN', _math(nt, 'FRACT', _math(nt, 'DIVIDE', _math(nt, 'ADD', x.outputs[0], 10.0), pitch)), duty)
+    inz = _math(nt, 'MULTIPLY', _math(nt, 'GREATER_THAN', x.outputs[2], y0), _math(nt, 'LESS_THAN', x.outputs[2], y1))
+    fr = _math(nt, 'MULTIPLY', inz, _math(nt, 'GREATER_THAN', _math(nt, 'ABSOLUTE', n.outputs[1]), 0.85))
+    a = nt.nodes.new("ShaderNodeMix"); a.data_type = 'RGBA'; nt.links.new(st, a.inputs[0]); a.inputs[6].default_value = (*dark, 1); a.inputs[7].default_value = (*light, 1)
+    b = nt.nodes.new("ShaderNodeMix"); b.data_type = 'RGBA'; nt.links.new(fr, b.inputs[0]); b.inputs[6].default_value = (*base, 1); nt.links.new(a.outputs[2], b.inputs[7])
+    nt.links.new(b.outputs[2], p.inputs["Base Color"]); p.inputs["Roughness"].default_value = 0.5; p.inputs["Metallic"].default_value = 0.35; return m
+
+
+def special(bpy, o):
+    """Материал с рисунком (узлы): обод переднего колеса, сердцевины охладителей. None — обычная краска."""
+    t = o.name.split('@')[0].lower(); q = [o.matrix_world @ Vector(b) for b in o.bound_box]
+    if t in ("wheel_rim", "wheel_band") and "561-30-91113" in o.name:
+        return rim_material(bpy, -0.5 * (min(v.y for v in q) + max(v.y for v in q)), 0.5 * (min(v.z for v in q) + max(v.z for v in q)))
+    if t == "aftercooler":
+        return core_material(bpy, 1.4005, 2.6705, 0.0137, 0.42, (0.27, 0.27, 0.24), (0.012, 0.012, 0.012), ALU)
+    if t in ("core", "condenser", "cooler_hyd"):
+        return core_material(bpy, 0.0, 9.0, 0.0105, 0.35, (0.10, 0.105, 0.11), (0.010, 0.010, 0.010), FRM)
+    return None
 
 
 def apply(bpy, objs):
@@ -130,7 +194,10 @@ def apply(bpy, objs):
         cnt[cn] = cnt.get(cn, 0) + 1
         if o.data.name in done:
             continue
-        s = spec(o)
-        m = o.data.materials[0] if s is None else mat(*s)
+        if keep(o):
+            done.add(o.data.name); continue
+        s = spec(o); m = special(bpy, o)
+        if m is None:
+            m = o.data.materials[0] if s is None else mat(*s)
         o.data.materials.clear(); o.data.materials.append(m); done.add(o.data.name)
     return cnt

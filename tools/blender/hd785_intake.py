@@ -27,6 +27,7 @@ import hd785_wheel as HW  # noqa: E402
 import hd785_frame as HF  # noqa: E402
 import hd785_block as HB  # noqa: E402
 import hd785_head as HH  # noqa: E402
+import hd785_exhaust_pipe as EP  # noqa: E402
 
 FIG = "A1310-002001"
 FIG2 = "A1310-002002"                    # соединения и датчики — детали, стоящие на самих коллекторах
@@ -47,6 +48,7 @@ T_HEAT = 0.016
 Y_CON0 = Y_SEAT + 0.002 + T_HEAT + 0.002
 Y_CON1 = Y_CON0 + 0.150
 D_S0, D_S1 = DL + 0.0185, DL + 0.0805 + W               # площадка по глубине
+OUT_E = (-0.560, 0.772, 0.527)          # торец выхода в осях двигателя: назад, вверх, вбок (hd785_chargeair.E_INT)
 TUBE_R, TUBE_Y, TUBE_D = 0.0475, Y_CON0 + 0.070, DL + 0.050 + W / 2
 # 22.12.2026: выход Ø103 (было Ø88) — на него надевается колено / рукав C0120-009003 (566-02-6E151 / 6E141, наружный Ø113 по
 # komatsu.com, внутренний 103); ось выше на 12 мм (было +0,058): рукав Ø113 иначе ложился на верх коллектора (зазор 0 у правого)
@@ -241,9 +243,24 @@ def _bank(coll, M, sgn):
     ym = (Y_CON0 + Y_CON1) / 2 + 0.030                                   # поясок и рёбра короба патрубка (рис. A1310, поз. 15)
     _add(con, lambda b: _bx(b, x0b - 0.004, x1b + 0.004, ym - 0.005, ym + 0.005, _D(DL + 0.082 + W), _D(DL + 0.018)))
     _add(con, lambda b: [_bx(b, xr - 0.004, xr + 0.004, Y_CON0 + 0.011, Y_CON1 - 0.001, _D(DL + 0.0815 + W), _D(DL + 0.0185)) for xr in (xm - 0.045, xm + 0.045)])
-    xt0, xt1 = xm + e * 0.020, xm + e * (HS + 0.200)
-    _add(con, lambda b: HB._solid_cyl(b, (min(xt0, xt1), TUBE_Y, _D(TUBE_D)), X, TUBE_R + 0.004, abs(xt1 - xt0), 40))   # круглый выход вперёд
-    _add(con, lambda b: HF._tube(b, (xt1 - e * 0.022, TUBE_Y, _D(TUBE_D)), X * e, TUBE_R + 0.0035, TUBE_R + 0.0075, 0.006, 40))  # буртик под шланг
+    # выход вперёд (22.12.2026): труба Ø103 продолжена к передку головок S-гибом наружу-вверх — торец OUT_E по CWH13058 (рукав / колено C0120)
+    # и фото двигателя (side_filters, side_pump); было: прямой отрезок 0,2 м, торец x −0,23 / −0,38 м вместо −0,56
+    xt0 = xm + e * 0.020
+    W2 = Mx @ _RB; Wi = W2.inverted()
+    def loc(p):                                                          # точка двигателя (назад, вверх, влево) -> местные (x, y, z)
+        q = Wi @ Vector((p[0], -p[2], p[1])); return Vector((q.x, q.z, -q.y))
+    def locv(p):
+        q = Wi.to_3x3() @ Vector((p[0], -p[2], p[1])); return Vector((q.x, q.z, -q.y))
+    pe, ae = loc((OUT_E[0], OUT_E[1], s * OUT_E[2])), locv((-1.0, 0.0, 0.0)).normalized()
+    p1 = Vector((xm + e * (HS + 0.140), TUBE_Y, _D(TUBE_D)))
+    path = EP.fillet([Vector((xt0, TUBE_Y, _D(TUBE_D))), p1, pe - ae * 0.100, pe], 0.22, 16, 0.012)
+    path_in = EP.fillet([Vector((xm + e * 0.030, TUBE_Y, _D(TUBE_D))), p1, pe - ae * 0.100, pe + ae * 0.002], 0.22, 16, 0.012)
+    _add(con, lambda b: EP.sweep_solid(b, path, EP.circle(TUBE_R + 0.004, 40)))
+    _add(con, lambda b: HF._tube(b, pe - ae * 0.022, ae, TUBE_R + 0.0035, TUBE_R + 0.0075, 0.006, 40))  # буртик под шланг
+    import hd785_chargeair as CA
+    pc21, pn21, pd21 = CA.pad21()[s]                                      # прилив под кронштейн 21 (болты 22)
+    c21, n21, d21, a21 = loc(pc21), locv(pn21).normalized(), locv(pd21).normalized(), locv((1.0, 0.0, 0.0)).normalized()
+    _add(con, lambda b: HF._prism_uv(b, c21 - n21 * 0.030, a21, d21, n21, [(-0.033, -0.014), (0.033, -0.014), (0.033, 0.014), (-0.033, 0.014)], 0.030))
     HB._weld(con)
     for xl in (HS + 0.060, HS + 0.125):                                           # приливы-ушки на трубе (рис. A1310, поз. 15)
         for k in (-1, 1):
@@ -251,7 +268,8 @@ def _bank(coll, M, sgn):
                                     _D(TUBE_D + k * (TUBE_R + 0.0012)), _D(TUBE_D + k * (TUBE_R + 0.016))))
     _add(con, lambda b: [HB._solid_cyl(b, (x, Y_CON0 + 0.010, _D(d)), Y, 0.010, Y_CON1 - Y_CON0 - 0.010, 16) for x, d in cb])       # бобышки длинных болтов
     _cut(con, lambda b: _bx(b, xm - (HS - 0.016), xm + HS - 0.016, Y_CON0 - 0.002, Y_CON1 - 0.007, _D(DL + 0.070 + W), _D(DL + 0.030)))
-    _cut(con, lambda b: HB._solid_cyl(b, (min(xm + e * 0.030, xt1 + e * 0.002), TUBE_Y, _D(TUBE_D)), X, TUBE_R, abs(xt1 + e * 0.002 - xm - e * 0.030), 40))
+    _cut(con, lambda b: EP.sweep_solid(b, path_in, EP.circle(TUBE_R, 40)))
+    HF._drill(con, [(c21 + a21 * k, -n21, 0.0051, 0.026) for k in (-0.021, 0.021)])
     for x, d in cb:
         HF._drill(con, [(Vector((x, Y_CON1, _D(d))), -Y, 0.0056, Y_CON1 - Y_CON0 + 0.004)])
     p20 = [(Vector((xm - e * (HS - 0.008), Y_CON0 + 0.050, _D(DL + 0.050 + W / 2))), X * e), (Vector((xm + e * 0.005, Y_CON1, _D(DL + 0.050 + W / 2))), -Y)]

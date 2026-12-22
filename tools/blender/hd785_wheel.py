@@ -67,7 +67,7 @@ TREAD_VOID = 0.18                          # ОЦЕНКА по фото [Ф]: д
 SERIAL_POS = {"F-L": 1, "F-R": 2, "RO-L": 3, "RI-L": 4, "RI-R": 5, "RO-R": 6}
 SERIAL_DATE = (26, 51)                     # год и неделя выпуска в номере: 21.12.2026 по формуле wear.gd ((месяц·30 + день) / 7 + 1)
 SERIAL_YZ = (0.0, 0.995)                   # [С] центр серийного номера (y, z) на радиусе 0,995 м: на боку, вне надписей марки (зенит — BRAND, надир — MARK)
-NLUG = 34                                  # [Ф1], [Ф2]: шаг 10…12° → 30…37, принято 34 (ОЦЕНКА ±3); было 36 [Ш]
+NLUG = 38                                  # 22.12.2026: шаг 9,57° по фото сзади IMG_1620 (камера, 2 шины, 17 канавок) и сбоку IMG_2238 (6 канавок) → 37,6; было 34
 NPAIR = 10                                 # [К]
 R_STUD, D_PAIR = 0.505, 0.07               # [Ф] задние колёса; разрез 9JY03187 при 785 пкс/м — 0,512 (21.12.2026, rear_hub_561-22-72715.md)
 # передние: вид спереди мануала 9JY03184 (652 пкс/м по закраине Ø1448), docs/measure/front_hub_561-27-71212.md
@@ -274,27 +274,37 @@ def _gk(u, j):
     return G_KEY[-1][j]
 
 
+# профиль плеча (22.12.2026, tyre_tread_VRLS.md «Версия 3»): беговая 0,63 м по фото сзади (камера c20: 0,632 / 0,623), дальше скошенная
+# боковая грань грунтозацепов до наружной боковины на r 1,06; было: беговая 0,72 м и почти прямой угол плеча
+TRD = 0.315                                     # полуширина беговой
+FLANK = ((0.2835, 0.0032), (0.2325, 0.0015), (0.172, 0.0105), (0.1145, 0.0245), (0.110, 0.0325), (0.0185, 0.0575), (0.011, 0.0625), (0.0075, 0.0745),
+         (0.004, 0.155))                        # (вниз от беговой, внутрь от боковины hw): подошва … ступенька 8 мм на 0,11 … кромка … коронка
+FLOOR = ((0.300, 0.0), (0.325, 0.022), (0.345, 0.072), (0.360, 0.117), (0.374, 0.142), (0.42, 0.157))   # дно канавки на плече: |x|, ниже дна беговой части
+
+
 def _tread_band(coll, M, R, TW, rt, d, wear):
     """Беговая часть шины одним телом (тело вращения) с вырезанными канавками — вместо отдельных грунтозацепов."""
-    hw = TW / 2
+    hs = TW / 2                                                  # полуширина по боковине
+    hw = TRD                                                     # полуширина беговой: доли u таблицы G_KEY отсчитаны от неё
     Rt = rt + d                                                  # беговая поверхность при износе
-    st, sw = G_STEP
-    half = [(rt - 0.03, hw - 0.08), (rt - 0.20, hw - 0.03), (rt - 0.17, hw), (Rt - st - 0.004, hw), (Rt - st, hw - sw),
-            (Rt - 0.05, hw - sw), (Rt - 0.025, hw - sw - 0.014), (Rt - 0.012, hw - 0.05), (Rt - 0.006, 0.20)]
+    R0 = rt + TREAD
+    half = [(rt - 0.03, 0.20), (R0 - 0.165, 0.268), (R0 - 0.245, 0.305), (R0 - 0.2835, 0.345)]
+    half += [(min(R0 - dn, Rt - 0.0005 * k), hs - dx) for k, (dn, dx) in zip(range(len(FLANK), 0, -1), FLANK)]
     prof = [(r, -x) for r, x in half] + [(Rt, 0.0)] + [(r, x) for r, x in reversed(half)]
     prof.append(prof[0])                                         # замкнутый контур — тело для булева выреза
-    band = revolve(coll, "wheel_tread", prof, (0, 0, 0), M["rubber"], seg=360, smooth=40)
+    band = revolve(coll, "wheel_tread", prof, (0, 0, 0), M["rubber"], seg=380, smooth=40)
     bms = [bmesh.new(), bmesh.new()]                             # канавки и сколы — разными вырезами (сколы смежны с канавками)
     bm = bms[0]
     def P(x, t, r, a0):
         a = a0 + t / R
         return bm.verts.new(Vector((x, -r * math.sin(a), r * math.cos(a))))
     def groove(a0, sd, st_):
-        """Канавка по станциям st_ = [(x, ось t, ширина по верху, ширина дна, радиус дна)]: сечение — стенки и U-дно."""
+        """Канавка по станциям st_ = [(x, ось t, ширина по верху, ширина дна, радиус дна)]: плоское дно, углы R 14 мм, стенки почти отвесные."""
         rings = []
         for x, c, wt, wb, rb in st_:
-            rr = min(wb / 2, 0.5 * (Rt - rb), wt / 2 - 0.002); rc = rb + rr      # при износе дно мельче радиуса U — радиус уменьшается
-            arc = [(c - rr * math.cos(math.pi * j / 8), rc - rr * math.sin(math.pi * j / 8)) for j in range(9)]
+            rr = min(0.014, wb / 2 - 0.002, 0.5 * (Rt - rb)); h = wb / 2 - rr; rc = rb + rr
+            arc = [(c - h - rr * math.cos(math.pi * j / 8), rc - rr * math.sin(math.pi * j / 8)) for j in range(5)]
+            arc += [(c + h + rr * math.sin(math.pi * j / 8), rc - rr * math.cos(math.pi * j / 8)) for j in range(5)]
             # стенка — от края дна до кромки (c ± wt/2, Rt), над беговой — вертикально (вырез выходит наружу на 0,05 м)
             pts = [(c - wt / 2, Rt + 0.05), (c - wt / 2, Rt)] + arc + [(c + wt / 2, Rt), (c + wt / 2, Rt + 0.05)]
             rings.append([P(sd * x, t, r, a0) for t, r in pts])
@@ -306,16 +316,18 @@ def _tread_band(coll, M, R, TW, rt, d, wear):
     pitch = 2 * math.pi * R / NLUG
     ui = G_KEY[0][0]
     def depth(u):
-        if u >= 1.0 - 0.005 / hw: return Rt - d
         f = G_TIPF + (1 - G_TIPF) * min(max((u - G_FULL + 0.03) / 0.03, 0.0), 1.0)   # площадка → полная глубина
         return Rt - d * f
-    us = sorted(set([round(ui + k * 0.02, 4) for k in range(int((1.0 - ui) / 0.02) + 1)] + [G_FULL - 0.03, G_FULL, 1.0 - 0.012 / hw, 1.0 - 0.004 / hw]))
-    us = [u for u in us if ui <= u <= 1.0 - 0.004 / hw]
+    uf = FLOOR[0][0] / hw
+    us = sorted(set([round(ui + k * 0.02, 4) for k in range(int((uf - ui) / 0.02) + 1)] + [G_FULL - 0.03, G_FULL]))
+    us = [u for u in us if ui <= u < uf - 0.004]
     c0, w0 = _gk(ui, 1) * pitch, _gk(ui, 2) * pitch
     stations = [(ui * hw - 0.010 + 0.0045 * k, c0, w0 * f, G_WB * w0 * f, depth(ui)) for k, f in ((0, 0.70), (1, 0.90), (2, 0.98))]   # конец почти прямоугольный, углы скруглены [Б]
     stations += [(u * hw, _gk(u, 1) * pitch, _gk(u, 2) * pitch, G_WB * _gk(u, 2) * pitch, depth(u)) for u in us]
-    ce, we = _gk(1.0, 1) * pitch, _gk(1.0, 2) * pitch
-    stations += [(hw + 0.03, ce, we, G_WB * we, Rt - G_END), (hw + 0.06, ce, we, G_WB * we, Rt - G_END)]
+    for x, dn in FLOOR:                                          # плечо: канавка выходит на боковину, расширяясь, дно спускается до r 1,13 [Ф2]
+        u = min(x / hw, 1.0); k = min(dn / 0.142, 1.0)
+        wt = (_gk(u, 2) + 0.03 * k) * pitch
+        stations.append((x, _gk(u, 1) * pitch, wt, (G_WB - 0.12 * k) * wt, Rt - d - dn))
     for i in range(NLUG):
         for sd in (-1, 1):
             a0 = 2 * math.pi * (i + (0.5 if sd > 0 else 0.0)) / NLUG
@@ -357,8 +369,8 @@ def _tire(coll, M, R, TW, wear=0.0, serial=None):
         p = 0.32 if c > 0 else 0.55          # плечи протектора — почти прямые, боковина к борту — скруглённая
         r_, x_ = rc + hh * sg(c, p), hw * sg(s, p)
         if r_ > rt - 0.22:                   # у плеча боковина утоплена под грунтозацепы: канавки видны вырезами по силуэту [Ф1], [Б]
-            k = min((r_ - (rt - 0.22)) / 0.05, 1.0)
-            x_ = math.copysign(min(abs(x_), hw - 0.045 * k), x_)      # плечевые блоки выступают над боковиной на 45 мм [Б], [Ф1]
+            k = min((r_ - (rt - 0.22)) / 0.05, 1.0); q = max(r_ - (rt - 0.17), 0.0) / 0.17
+            x_ = math.copysign(min(abs(x_), hw - 0.045 * k - 0.06 * q), x_)   # ниже дна канавок плеча (FLOOR); 22.12.2026 — скос к беговой
         pts.append((r_, x_))
     pts.append((ri, XF - 0.012))
     objs = [revolve(coll, "wheel_tire", pts, (0, 0, 0), M["rubber"], seg=72, smooth=50)]

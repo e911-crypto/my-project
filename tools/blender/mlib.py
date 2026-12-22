@@ -17,7 +17,13 @@ def reset():
 
 _MATS = {}
 def mat(name, color, rough=0.5, metal=0.0, emission=None, clearcoat=0.0):
-    if name in _MATS: return _MATS[name]
+    if name in _MATS:
+        try:
+            _MATS[name].name; return _MATS[name]
+        except ReferenceError:                       # материал из ранее открытого файла: после open_mainfile ссылка мертва
+            del _MATS[name]
+            if name in bpy.data.materials:
+                _MATS[name] = bpy.data.materials[name]; return _MATS[name]
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     bsdf = m.node_tree.nodes.get("Principled BSDF")

@@ -42,9 +42,13 @@ MASS_F, MASS_R = 45.0, 220.0           # кг в сборе: SRU05950-00 стр.
 
 import hd785_output_damper as _HDM  # noqa: E402
 import hd785_transmission as _HT  # noqa: E402
-Y_D = 1.70                                   # ось коленвала = ось переднего вала
-Z_E = 3.11 - _HDM.X_OUT                      # торец выходного фланца демпфера (z 1,988)
-Z_KI = _HT.unit_point(_HT.U_IN)[1]           # торец муфты ГТР (z 1,388)
+import hd785_engine_pose as _EP  # noqa: E402
+# 22.12.2026: двигатель наклонён на 5,07° параллельно ГТР + КПП (docs/measure/engine_pose.md). Торец фланца демпфера — точка двигателя
+# (X_OUT; 0), ось муфты — вдоль коленвала; муфта ГТР — вдоль оси узла. Было: обе муфты горизонтально на y 1,70.
+P_DMP = _EP.pt(_HDM.X_OUT, 0.0)              # торец выходного фланца демпфера: (0; 1,730; 1,986)
+F_DMP = _EP.vec(-1.0, 0.0)                   # ось муфты демпфера вперёд
+Y_KI, Z_KI = _HT.unit_point(_HT.U_IN)        # торец муфты ГТР
+F_TC = (0.0, math.sin(_HT.TILT), math.cos(_HT.TILT))   # ось узла вперёд
 Z_KO = _HT.unit_point(_HT.U_OUT)[1]          # торец фланца выхода КПП
 Y_KO = _HT.unit_point(_HT.U_OUT)[0]
 TILT = _HT.TILT                              # наклон узла ГТР+КПП (ось КПП назад-вниз)
@@ -531,12 +535,12 @@ def _relief_valve_bm():
 
 def _front(coll, M, objs):
     J = J_F
-    A = G(0, Y_D, Z_E - 0.023 * 1.0)          # центр крестовины у демпфера: торец муфты на −0,023 (к муфте)
-    Bc = G(0, Y_D, Z_KI + 0.023)
+    A = G(*P_DMP) - G(*F_DMP) * 0.023          # центр крестовины у демпфера: торец муфты на −0,023 (к муфте)
+    Bc = G(0, Y_KI, Z_KI) + G(*F_TC) * 0.023
     a_s = (Bc - A).normalized()
     L = (Bc - A).length
-    a_c0 = G(0, 0, 1).normalized()             # ось муфты демпфера: из вала к муфте (вперёд)
-    a_c1 = G(0, 0, -1).normalized()
+    a_c0 = G(*F_DMP).normalized()              # ось муфты демпфера: из вала к муфте (вперёд)
+    a_c1 = -G(*F_TC).normalized()
     _joint(coll, M, J, A, a_c0, a_s, +1, objs)
     _joint(coll, M, J, Bc, a_c1, -a_s, -1, objs)
     T = _place(_frame(a_s), A)
@@ -598,7 +602,7 @@ def coupling_cutters():
     """Вырезы в муфтах соседних узлов (полукруглые гнёзда наружных чашек и резьбовые отверстия болтов), Blender, по концам:
     'damper' — фланец вала 12 демпфера; 'tc_in' — муфта ГТР 561-13-79862; 'tx_out' — фланец КПП; 'axle' — муфта 561-22-71231."""
     out = {}
-    ends = [("damper", J_F, G(0, Y_D, Z_E - 0.023), G(0, 0, 1)), ("tc_in", J_F, G(0, Y_D, Z_KI + 0.023), G(0, 0, -1))]
+    ends = [("damper", J_F, G(*P_DMP) - G(*F_DMP) * 0.023, G(*F_DMP)), ("tc_in", J_F, G(0, Y_KI, Z_KI) + G(*F_TC) * 0.023, -G(*F_TC))]
     d_tx = G(0, -math.sin(TILT), -math.cos(TILT)).normalized()
     ends += [("tx_out", J_R, G(0, Y_KO, Z_KO) + d_tx * 0.030, -d_tx), ("axle", J_R, G(0, Y_PIN, Z_PIN) + G(0, 0, 1) * 0.030, G(0, 0, -1))]
     for key, J, C, a_c in ends:
