@@ -13,7 +13,7 @@ ZN = (0.55, 0.55, 0.52); STL = (0.42, 0.43, 0.44)
 CHR = (0.80, 0.81, 0.82); BRZ = (0.60, 0.42, 0.18); DGR = (0.10, 0.10, 0.11); ALU = (0.62, 0.63, 0.63); RUST = (0.30, 0.20, 0.14); SOOT = (0.17, 0.155, 0.14)
 PAINT = {"chassis": FRM, "blk": EGR, "power_tx": TGR, "power_shafts": FRM, "wheels": YEL, "front_brakes_R": FRM, "front_brakes_L": FRM,
          "body": YEL, "front_support": YEL,
-         "pto_pump_sh": TGR, "pto_pump_bc": TGR, "pto_pump_tc": TGR, "hyd_suction": FRM, "hyd_demand": FRM, "exhaust": STL, "body_exhaust": ALU}   # приёмник выпуска на кузове — термостойкая серебристая краска (GEN00119 процесс 0950)
+         "pto_pump_sh": TGR, "pto_pump_bc": TGR, "pto_pump_tc": TGR, "hyd_suction": FRM, "hyd_demand": FRM, "exhaust": STL, "body_exhaust": ALU, "cooling": FRM}   # приёмник выпуска на кузове — термостойкая серебристая краска (GEN00119 процесс 0950)
 # кузов жёлтый — фото заказчика 1_front…4_right; насосы на ГТР окрашены вместе с агрегатом (ОЦЕНКА: фото насосов на машине заказчика нет)
 
 
@@ -89,6 +89,14 @@ def spec(o):
     if cn == "hyd_demand":
         if re.search(r"_(head23|sflange25_\d)$", t): m = S(ZN, 0.45, 0.6)
         if re.search(r"_(spool2|spring6|poppet10|spring11|orifice1)$", t): m = S(STL, 0.35, 0.8)
+    # система охлаждения C0110 / облицовка M3110 (22.12.2026): облицовка, решётка, опоры, кожух, баки, сердцевины — чёрная эмаль
+    # (фото заказчика 1_front); охладители наддува 561-03-81660 — литой алюминий без окраски (фото детали FridayParts); буквы
+    # таблички KOMATSU — белые; поручень облицовки — тёмно-серый, как поручни палубы; пробки 17A-03-42990 и угольники — металл
+    if cn == "cooling":
+        if t == "aftercooler": m = S(ALU, 0.45, 0.8)
+        if t == "letters": m = S((0.80, 0.80, 0.78), 0.4)
+        if "561-54-81763" in o.name: m = S(DGR, 0.5)
+        if t == "elbow" or "17A-03-42990" in o.name: m = S(ZN, 0.45, 0.6)
     if t.endswith("_label") and o.data.materials and o.data.materials[0]:
         return None
     return m

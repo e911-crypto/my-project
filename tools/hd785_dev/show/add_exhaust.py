@@ -136,6 +136,20 @@ if not BS.get("exbox_moved"):
     assert nb == nb0 and 0 < v0 - v1 < 0.05
     bm.to_mesh(BS.data); bm.free(); BS.data.update(); BS["exbox_moved"] = 1
 
+# кузов: торец нижнего скоса короба верхнего пояса у передней кромки (оба борта) — в одной плоскости с лицом передней стойки,
+# тёмный треугольник на рендере (IMG_2640 / IMG_2641). Вершины торца скоса ниже лица пояса (y < 3,92) утапливаются на 4 мм назад
+# (как в hd785_body_build: body_relief_top). Отметка belt_front_fix.
+if not BS.get("belt_front_fix"):
+    zf_ = lambda y_: 1.00 + 0.94 * (y_ - 2.60) / 1.695
+    mw = BS.matrix_world; mi = mw.inverted(); moved = 0
+    for v in BS.data.vertices:
+        w = mw @ v.co; x_, y_, z_ = w.x, w.z, -w.y
+        if 2.578 < abs(x_) < 2.600 and 3.846 < y_ < 3.918 and abs(z_ - zf_(y_)) < 0.0035:
+            v.co = mi @ (w + Vector((0.0, 0.004, 0.0))); moved += 1
+    print("КУЗОВ: торец скоса пояса у передней кромки утоплен на 4 мм, вершин %d" % moved)
+    assert 4 <= moved <= 60
+    BS.data.update(); BS["belt_front_fix"] = 1
+
 old = bpy.data.collections.get("exhaust")
 if old:
     for o in list(old.objects):

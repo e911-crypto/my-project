@@ -1013,7 +1013,10 @@ def build_body(Bc, M):
     _zcr = _zr(_ycr) + 0.006
     _ztb = TAIL_Z + 0.006
     _post_in = lambda y: zf(y) - FRAME_W
-    xprism("body_relief_top", [(0.0, BAND_Y - BAND_CH), (P_FR, BAND_Y), (P_FR, 4.264), (0.0, 4.214)], lambda y: STEP_Z, zf)   # верх короба — под наклонной накладкой верха борта
+    # 22.12.2026 (заказчик, IMG_2640 / IMG_2641): нижний скос короба пояса у передней кромки лежал в одной плоскости с лицом передней
+    # стойки (y 3,854…3,926) — две грани в одной плоскости, на рендере тёмный треугольник. Торец скоса утоплен на 4 мм за лицо стойки.
+    xprism("body_relief_top", [(0.0, BAND_Y - BAND_CH), (P_FR, BAND_Y), (P_FR, 4.264), (0.0, 4.214)], lambda y: STEP_Z,
+           lambda y: zf(y) - (0.004 if y < BAND_Y - 1e-6 else 0.0))   # верх короба — под наклонной накладкой верха борта
     relief("body_relief_frame", [(zf(BAND_Y), BAND_Y), (_post_in(BAND_Y), BAND_Y), (_post_in(_yi), _yi), (zf(_yb), _yb)], proud=P_FR)
     relief("body_relief_low", [(zf(_yb), _yb), (_zcr, _ycr), (_ztb, Ey(_ztb))] + E_PTS[::-1][1:], proud=P_FR)
     _zap = (_B0 - 3.79) / _BS                             # вершина накладки 1 на линии нижнего пояса (z ≈ −3,48)
