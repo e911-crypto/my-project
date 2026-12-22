@@ -22,13 +22,19 @@ def coll(name):
         c = bpy.data.collections.new(name)
         (coll(SUBCOLL[name]).children if name in SUBCOLL else bpy.context.scene.collection.children).link(c)
     return c
+import json, re
+MF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "assets_src", "hd785_scene", "show_manifest.json")
+BASE = lambda nm: re.sub(r"\.\d{3}$", "", nm)
+CM = {}                                # имя детали → коллекция по снимку сцены: у частей 18–21, 27 (19.12) свойства coll нет (22.12.2026)
+if os.path.exists(MF):
+    CM = {BASE(r["name"]): r["coll"] for r in json.load(open(MF, encoding="utf-8"))["rows"]}
 n = 0
 for p in parts:
     with bpy.data.libraries.load(p, link=False) as (src, dst):
         dst.objects = list(src.objects)
     for o in dst.objects:
         if o is None: continue
-        coll(o.get("coll", "misc")).objects.link(o); o.hide_render = bool(o.get("hide", False)); o.hide_viewport = o.hide_render; n += 1
+        coll(o.get("coll") or CM.get(BASE(o.name), "misc")).objects.link(o); o.hide_render = bool(o.get("hide", False)); o.hide_viewport = o.hide_render; n += 1
 print("PARTS", len(parts), "objects", n)
 if os.path.exists(eng):
     with bpy.data.libraries.load(eng, link=False) as (src, dst):

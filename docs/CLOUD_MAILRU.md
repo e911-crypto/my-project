@@ -67,7 +67,7 @@ EXT_DIR=$S python3 tools/storage/mailru_webdav.py pull _full_models/truck/eng.bl
 
 ### Шаг 5. Что написать Claude на новом аккаунте
 > Прочитай CLAUDE.md, docs/HD785_HANDOFF.md и docs/CLOUD_MAILRU.md. Подключи Облако Mail.ru, скачай show.blend и eng.blend и продолжай
-> с раздела 5.16.
+> с раздела 5.17.
 
 ## 3. Место в Облаке
 - Почта и Облако делят одно пространство: 8,59 ГБ. Проект на 22.12.2026 занимает 3,8 ГБ.
