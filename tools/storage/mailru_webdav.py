@@ -8,6 +8,7 @@
   python3 tools/storage/mailru_webdav.py check                      — доступ к Облаку (PROPFIND корня)
   python3 tools/storage/mailru_webdav.py push <файлы или папки>     — выгрузить, сверить размер, записать в манифест
   python3 tools/storage/mailru_webdav.py pull [маска]               — скачать по манифесту, сверить sha256
+      EXT_DIR=$S python3 … pull _full_models/truck/                  — полные модели в $S/show/, $S/engine9/ (новая сессия)
   python3 tools/storage/mailru_webdav.py verify                     — сверить размеры в Облаке с манифестом
   python3 tools/storage/mailru_webdav.py push-ext <папка> <файлы>   — файлы вне репозитория (полные модели) в <папка>/
 
@@ -245,6 +246,8 @@ def pull(mask=""):
         if mask and mask not in rel:
             continue
         dst = e.get("local") or os.path.join(ROOT, rel)
+        if e.get("local") and os.environ.get("EXT_DIR"):    # новый аккаунт / новая сессия: своя папка черновиков
+            dst = os.path.join(os.environ["EXT_DIR"], os.path.basename(os.path.dirname(e["local"])), os.path.basename(e["local"]))
         if os.path.exists(dst) and sha256(dst) == e["sha256"]:
             continue
         os.makedirs(os.path.dirname(dst), exist_ok=True)
