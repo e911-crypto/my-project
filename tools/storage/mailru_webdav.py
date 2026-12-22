@@ -154,7 +154,7 @@ def _push_one(f, rel, size, h):
             ok = ok and rs == size and rh == h
             out = "API"
         elif size > CHUNK:                                # Облако Mail.ru не принимает по WebDAV длинную загрузку (show.blend 1,37 ГБ и кусок 900 МБ
-            ok, out, err, rs = _push_parts(f, rel, size)  # 20.12.2026: тело ушло, ответа нет) — кусками по CHUNK, сборка при pull
+            ok, out, err, rs = _push_parts(f, rel, size, h)  # 20.12.2026: тело ушло, ответа нет) — кусками по CHUNK, сборка при pull
         else:
             rc, out, err = curl("-Y", "1000", "-y", "120", "-T", f, "-o", "/dev/null", "-w", "%{http_code}", url(rel))
             rs = remote_size(rel)
@@ -168,14 +168,27 @@ def _push_one(f, rel, size, h):
 CHUNK = int(float(os.environ.get("MAILRU_CHUNK_MB", "200")) * 1e6)
 
 
-def part_names(rel, size):
-    return ["%s.part%03d" % (rel, i) for i in range((size + CHUNK - 1) // CHUNK)]
+def part_names(rel, size, h):
+    """Имя куска содержит начало sha256 всего файла: у каждой версии свои куски. 22.12.2026: имена были без версии, а кусок с тем же
+    размером (200 МБ) не выгружался повторно — у show.blend и show_oper.blend в Облаке остался первый кусок прежней версии."""
+    return ["%s.%s.part%03d" % (rel, h[:8], i) for i in range((size + CHUNK - 1) // CHUNK)]
 
 
-def _push_parts(f, rel, size):
-    """Файл > CHUNK — кусками <rel>.partNNN (временный кусок пишется рядом в TMPDIR и удаляется)."""
+def _drop_old(old, new):
+    """Удалить из Облака куски и целый файл прежней версии этого же файла — после сверки новой (раньше копились: 1,36 ГБ дублей)."""
+    keep = set(new.get("parts") or [])
+    names = list(old.get("parts") or [])
+    if new.get("parts") and old.get("remote"):            # новая версия — кусками, целый файл с тем же именем — прежняя версия
+        names.append(old["remote"][len(BASE) + 1:])
+    for nm in names:
+        if nm not in keep and remote_size(nm) >= 0:
+            print("  прежняя версия удалена: %s  код %s" % (nm, curl("-X", "DELETE", "-o", "/dev/null", "-w", "%{http_code}", url(nm))[1]), flush=True)
+
+
+def _push_parts(f, rel, size, h):
+    """Файл > CHUNK — кусками <rel>.<sha256[:8]>.partNNN (временный кусок пишется рядом в TMPDIR и удаляется)."""
     import tempfile
-    names = part_names(rel, size)
+    names = part_names(rel, size, h)
     with open(f, "rb") as src:
         for i, nm in enumerate(names):
             n = min(CHUNK, size - i * CHUNK)
@@ -224,16 +237,19 @@ def push(paths, ext_prefix=None):
     def job(t):
         f, rel, size, h = t
         ok, err = _push_one(f, rel, size, h)
+        old = m.get(rel, {})
         with _LOCK:
             if ok:
                 m[rel] = {"size": size, "sha256": h, "remote": BASE + "/" + rel.replace(os.sep, "/")}
                 if CLOUD != "yandex" and size > CHUNK:
-                    m[rel]["parts"] = part_names(rel, size)
+                    m[rel]["parts"] = part_names(rel, size, h)
                 if ext_prefix is not None:
                     m[rel]["local"] = f
                 save(m)
             else:
                 failed.append((rel, err.strip()[:200]))
+        if ok and old and CLOUD != "yandex":
+            _drop_old(old, m[rel])
     with ThreadPoolExecutor(max_workers=max(1, PAR)) as ex:
         list(ex.map(job, todo))
     if failed:

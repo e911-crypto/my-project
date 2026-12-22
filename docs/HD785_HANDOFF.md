@@ -12,8 +12,9 @@
 2. В новом аккаунте claude.ai: подключить GitHub — https://claude.ai/connect-github; если на репозитории не стоит
    Claude GitHub App — установить там же (или попросить владельца репозитория).
 3. Открыть https://claude.ai/code → новая сессия → выбрать репозиторий `e911-crypto/my-project`, ветку `claude/niyara-scripts`.
-4. Первое сообщение в сессии: «Прочитай CLAUDE.md и docs/HD785_HANDOFF.md, подготовь среду по разделам 2, 5.1 и 5.16
-   (полные модели — из облака) и продолжай с раздела 5.16».
+4. Первое сообщение в сессии: «Прочитай CLAUDE.md и docs/HD785_HANDOFF.md, собери модели из GitHub по разделу 5.16
+   (`S=<папка черновиков> bash tools/hd785_dev/rebuild_from_git.sh`) и продолжай с раздела 5.16».
+5. Вторая копия проекта и готовые модели лежат в Облаке Mail.ru. Подключение по шагам — `docs/CLOUD_MAILRU.md`.
 
 ## 2. Подготовка среды (рабочая папка сессии не переносится — всё восстанавливается из репозитория)
 
@@ -540,19 +541,22 @@ QA-скрипты:
 - Долг: кронштейны 21 (6219-11-8650) со скобами 16 на двигателе не построены (место по рис. 3 не сходится с трассами — ОЦЕНКА);
   место изоляторов охладителя (на задней стенке баков) — ОЦЕНКА; трассы труб двигателя — ОЦЕНКА.
 
-Восстановление рабочих файлов в новой сессии (рабочая папка не переносится):
+Восстановление рабочих файлов в новой сессии — ТОЛЬКО ИЗ GITHUB (указание заказчика 22.12.2026; рабочая папка не переносится):
 ```bash
 S=<папка черновиков сессии>
-# окружение — разделы 2 и 5.1; без scikit-image patch_chargeair.py падает:
-pip install --target $S/sk_site numpy scipy scikit-image
-export PYTHONPATH=$S/bpy_site:$S/mp_site:$S/sk_site
-# доступ к облакам: заказчик сохраняет пароли приложений (Mail.ru «WebDAV», Яндекс «Файлы») в Network secrets среды для
-# webdav.cloud.mail.ru и webdav.yandex.ru (логин + пароль, Basic). В чат пароли не писать. Проверка:
-python3 tools/storage/mailru_webdav.py check
-# полные модели (show.blend ≈ 0,4 ГБ, eng.blend ≈ 0,85 ГБ, show_oper.blend) — в $S/show/ и $S/engine9/:
-EXT_DIR=$S python3 tools/storage/mailru_webdav.py pull _full_models/truck/
-#   (или CLOUD=yandex …; без облаков — собрать заново: build_engine.py → patch_chargeair.py; load_scene.py → add_*.py, ниже)
+S=$S bash tools/hd785_dev/rebuild_from_git.sh     # ≈ 20–25 мин: LFS, пакеты, eng.blend, show.blend, сверка со снимком
 ```
+Скрипт ставит пакеты (bpy 5.3.1, numpy, pillow, scipy, scikit-image), собирает двигатель (`build_engine.py`, затем
+`patch_chargeair.py` — трубы A1310-002002 в `build_engine.py` не входят), собирает сцену из двигателя и частей
+`assets_src/hd785_scene/part_*.blend` (`load_scene.py`) и сравнивает её со снимком `assets_src/hd785_scene/show_manifest.json`
+(`scene_manifest.py` / `scene_manifest_diff.py`: имя, коллекция, число вершин и рамка каждой детали). Итог «СОВПАДАЕТ» — модель та же,
+что в прежней сессии. Строка «та же рамка, другая плотность сетки» — детали, которые в прежней сцене прошли оптимизацию 2
+(`opt_meshes.py`): форма в допуске 0,05 мм, на работу не влияет.
+Эксплуатационная копия: `VIS=assets_src/hd785_scene/oper_vis.json python3 tools/hd785_dev/show/make_operational.py $S/show/show.blend
+$S/show/show_oper.blend` (oper_vis.json — результат `qa/oper_visible.py` по полной модели 21.12; после новых наружных узлов —
+пересчитать, ≈ 1 ч).
+Данные хранятся ещё и в Облаке Mail.ru (папка `/my-project`): копия файлов проекта и готовые show.blend, eng.blend. Как подключить его на
+другом аккаунте по шагам и скачать модели без пересборки — `docs/CLOUD_MAILRU.md`.
 Порядок правки узла охлаждения (сцена уже содержит раму с `cooling_v1` — повторный запуск её не трогает):
 1. Трассы и детали — сначала «на бумаге»: `BLEND=$S/show/show.blend MOD=<модуль> FN=routes python3 tools/blender/qa/route_clearance.py` (оси с радиусом
    против всех деталей сцены); правка параметров модуля, пока конфликтов нет.
