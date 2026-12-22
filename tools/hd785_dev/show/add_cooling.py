@@ -83,11 +83,15 @@ if not fr.get("cooling_v1"):
         if rng(ax, 1.000, 1.012) and rng(ys, 1.345, 3.020) and rng(zs, 4.2687, 4.870, 0.002):           # внутренняя полка стойки
             for v in sub.verts:
                 v.co.x += s * (HF.POST_XI - 1.000)
-            sub = drill_shell(sub, [(Vector((s * (HF.POST_XI - 0.002), y, z)), Vector((s, 0, 0)), 0.0072, 0.016) for z, y in HF.BR12_HOLES])
+            sub = drill_shell(sub, [(Vector((s * (HF.POST_XI - 0.002), y, z)), Vector((s, 0, 0)), 0.0051, 0.016) for z, y in HF.BR12_HOLES])
             done["flange"] += 1
         elif rng(ax, 1.012, 1.438) and rng(ys, 1.3424, 3.020) and rng(zs, 4.4912, 4.870, 0.002):       # стенка стойки
             for v in sub.verts:
-                for a, b in ((1.012, HF.POST_XI + 0.012), (1.10, 1.25), (1.24, 1.39)):
+                # 22.12.2026: вершины у внутренней кромки стенки не только на |x| 1,012 (у верхнего угла от сверловки — 1,018 / 1,031):
+                # без сдвига грань торца стенки тянулась клином до |x| 1,02 в проход труб наддува (найдено проверкой трасс)
+                if abs(v.co.x) < 1.10 - 1e-4:
+                    v.co.x += s * (HF.POST_XI - 1.000); continue
+                for a, b in ((1.10, 1.25), (1.24, 1.39)):
                     if abs(abs(v.co.x) - a) < 1e-4:
                         v.co.x = s * b; break
             done["web"] += 1
@@ -101,7 +105,7 @@ if not fr.get("cooling_v1"):
     assert done == {"flange": 2, "web": 2, "cap": 2, "bumper": 3}, done
     HFS.post_caps(keep)
     z0, z1, y0, y1, hw = HF.BUMPER; W = HF.WALL; zm = HF.BUMPER_ZM
-    HF._box(keep, -HF.POST_XI, HF.POST_XI, y0, y1, zm, zm + W)
+    HF.bumper_rear_wall(keep, zm, W, y0, y1)
     for sx in (1, -1):
         HF._box(keep, *sorted((sx * HF.POST_XI, sx * hw)), y0, y1, z0, z0 + W)
         HF._box(keep, *sorted((sx * HF.POST_XI, sx * (HF.POST_XI + W))), y0, y1, z0 + W, zm + W)

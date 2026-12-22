@@ -29,6 +29,7 @@ Y_BUMP, N_SHIM = 1.345, 6                  # верх бампера; прокл
 Y_FT = Y_BUMP + 0.001 * N_SHIM             # низ лапы
 Y_LEG = Y_FT + 0.012                       # верх лапы (низ ног)
 Z_DECK, Y_DECK0 = 4.625, 2.95              # перед палубы 8A140 (z 4,62 при |x| ≥ 1,15, y 3,02…3,10) — вырез ноги
+Z_LEG_R = 4.88                             # задняя кромка боковины ноги: [С] стр. 19 — тёмная полоса боковины 152…183 пкс → z 4,90…4,98 (ОЦЕНКА ±0,02)
 
 
 def z_web(y):
@@ -52,7 +53,8 @@ def guard(coll, M):
     for s in (1, -1):
         bx(bm, s * XI, s * XO, Y_LEG, YG0, ZF - TG, ZF)                                     # передняя полоса ноги
         bx(bm, s * XI, s * (XI + TG), Y_LEG, YG0, 4.86, ZF - TG)                            # внутренняя стенка
-        prof = [(ZF - TG, Y_LEG), (z_web(Y_LEG) - 0.004, Y_LEG), (z_web(Y_DECK0), Y_DECK0), (Z_DECK, Y_DECK0), (Z_DECK, YG0), (ZF - TG, YG0)]
+        prof = [(ZF - TG, Y_LEG), (Z_LEG_R, Y_LEG), (Z_LEG_R, YG0), (ZF - TG, YG0)]          # 22.12.2026: была до передней грани стойки
+                                                                                     # рамы (z 4,49…4,87); по [С] боковина 8 см
         F._prism_zy(bm, prof, *sorted((s * (XO - TG), s * XO)))                             # наружная стенка
         F._prism_xz(bm, [(s * XI, 4.875), (s * XO, 4.875), (s * XO, ZF), (s * XI, ZF)][::s], Y_FT, Y_LEG,
                     [_circ(s * XF, z, 0.0085, 16)[::-1] for z in (4.895, 4.935)])           # лапа
