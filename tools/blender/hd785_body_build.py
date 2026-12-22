@@ -70,6 +70,7 @@ RX = (1.75 - 0.446, 1.75 + 0.446)                 # задняя колея 3500
 # чем по 2_left. Правое фото снято под углом к борту, масштаб по отверстиям (z −0,16…−2,38) на z −3,0 переносится неточно;
 # принято по 2_left и фото снизу (по ним сходится подгонка по маске). Прежние фаска у кормы и точка (−5,05; 3,95) сняты.
 TAIL_TOP = TAIL_Z + 0.06
+BEV_X = 0.175                                      # ширина внутреннего скоса борта у днища (рис. 687, IMG_1620, чертёж Komatsu)
 VD = 0.23                                          # глубина V-днища у передней стенки, м
 # 19.12.2026 (вечер): 0,40 → 0,23 у передней стенки и 0,25 → 0,20 у кормы. Источники: каталог T3110-094001, рис. 687 вид Y
 # (вид спереди в масштабе 339 пкс/м — масштаб сошёлся по кромке козырька 0,25 м и верху борта 4,298): низ стенки у борта 2,557,
@@ -209,7 +210,12 @@ def pad_gap(z):
 def sill_bot(z):
     """Низ балок кузова = верх лонжерона рамы v3 (hd785_frame_dims.rail_top) + пакет подушки. Балка мельче прежней: 0,27…0,35 м вместо 0,33…0,39 —
     ближе к рис. 687 вид Y (≈ 0,29 м у переднего торца). Было: линия по прежней раме, верх которой впереди был ниже настоящего на 0,115 м."""
-    k = math.sqrt(1.0 + (FD.rail_top(1.0) - FD.rail_top(0.0)) ** 2); return FD.rail_top(z) + pad_gap(z) * k
+    k = math.sqrt(1.0 + (FD.rail_top(1.0) - FD.rail_top(0.0)) ** 2); lin = lambda q: FD.rail_top(q) + pad_gap(q) * k
+    if z >= SILL_ZK: return lin(z)
+    # 22.12.2026 (заказчик, IMG_2672): за проушиной стопорения рамы под балкой уже нет — низ поднимается прямой к низу хвостового блока
+    y0, y1 = lin(SILL_ZK), under_y(SILL_X + SILL_W / 2, SILL_ZE) - TB_H + 0.002
+    return y0 + (y1 - y0) * (SILL_ZK - z) / (SILL_ZK - SILL_ZE)
+SILL_ZE = -4.88             # конец балки — 20 мм в хвостовой блок (перед блока −4,86); было −4,84: отвесный торец на 0,23 м ниже блока и щель 20 мм
 TH_SILL = 0.016
 # Шарнир — на балках (фото 3_rear: балки кузова опускаются к шарниру, кронштейн рамы входит между двумя щеками; фото снизу:
 # за круглыми пятнами в изломе балки уходят вниз к оси). Рама (hd785_frame.py, PIV_X 0,68): бобышка x 0,68…0,74, сальники 0,74…0,76, палец 0,66…0,77.
@@ -229,6 +235,8 @@ DUMP_ROT = math.radians(48.0) + math.atan2(3.88 - 2.60, 1.00 + 5.29)
 _ldz, _ldy = LOCK_FRAME[0] - PIV[2], LOCK_FRAME[1] - PIV[1]
 LOCK_Z = PIV[2] + _ldz * math.cos(DUMP_ROT) + _ldy * math.sin(DUMP_ROT)   # поворот назад (опускание): z' = z·cos + y·sin, y' = −z·sin + y·cos
 LOCK_Y = PIV[1] - _ldz * math.sin(DUMP_ROT) + _ldy * math.cos(DUMP_ROT)
+SILL_ZK = LOCK_Z - 0.14     # излом низа балки — задний край щеки стопорения (−3,376). Фото IMG_1619 (камера c19): низ наружной грани (z; y) −3,36; 3,00 / −3,68; 3,09 /
+                            # −4,02; 3,20 / −4,37; 3,32 / −4,83; 3,44 (уклон 0,31), конец — вровень с низом хвостового блока; так же на IMG_1621 и сзади на IMG_1620
 LOCK_RI, LOCK_RO = 0.031, 0.075                  # отверстие Ø62, бобышка R 75 (как на раме)
 # Балка кузова у шарнира прервана: «рог» рамы с бобышкой шарнира (x 0,67…0,89, верх y 2,965, z −2,30…−2,76) выше низа балки
 # (2,84) и входил в неё; нагрузку там несут две щеки по бокам рога (ОЦЕНКА формы: рис. 687 вид Y и фото 3_rear — балки
@@ -316,6 +324,31 @@ def v_prism(coll, name, sx, sts, w, material, bevel=0.01, flat_bot=False):
     _bm.ops.recalc_face_normals(bm, faces=bm.faces[:])
     obj = _mlib._mesh_obj(name, bm)
     return _mlib._finish(obj, coll, material, bevel)
+
+
+def side_solid(coll, name, pts, material, bevel=0.01):
+    """Тело, вытянутое поперёк машины: pts — контур в боковом виде, у каждой точки (z, y на ближнем торце, y на дальнем торце, x ближн., x дальн.).
+    Нужен там, где верх идёт по V-днищу (y разный на торцах) или торцы косые: одно тело вместо двух с общей плоскостью."""
+    import bmesh as _bm
+    import mlib as _mlib
+    bm = _bm.new()
+    a = [bm.verts.new(B(xa, ya, z)) for z, ya, yb, xa, xb in pts]; b = [bm.verts.new(B(xb, yb, z)) for z, ya, yb, xa, xb in pts]
+    bm.faces.new(a); bm.faces.new(b[::-1]); n = len(pts)
+    for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    _bm.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return _mlib._finish(_mlib._mesh_obj(name, bm), coll, material, bevel)
+
+
+def multi_solid(coll, name, rings, material, bevel=0.01):
+    """Тело по сечениям: rings — список колец из одинакового числа точек (x, y, z), соседние кольца соединяются, крайние закрываются."""
+    import bmesh as _bm
+    import mlib as _mlib
+    bm = _bm.new(); R_ = [[bm.verts.new(B(*q)) for q in r] for r in rings]; n = len(R_[0])
+    bm.faces.new(R_[0]); bm.faces.new(R_[-1][::-1])
+    for a, b in zip(R_[:-1], R_[1:]):
+        for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    _bm.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return _mlib._finish(_mlib._mesh_obj(name, bm), coll, material, bevel)
 
 
 # ---- семь поперечных блоков по низу бортов (фото 2_left_IMG_1621.jpg, увеличенная полоса под хайной) ----
@@ -452,7 +485,7 @@ def build_body(Bc, M):
     # Верх листа борта — на 0,06 м ниже верхней кромки (фото 3_rear, увеличение ×4: от наружного прутка верх стенки уходит
     # внутрь-вниз на 0,058 м за 0,115 м); было BODY_TOP − 0,004.
     RIM_Y = BODY_TOP - 0.060
-    SIDE_PTS = [(FRONT_RIM[0] - 0.026, RIM_Y), (TAIL_TOP, RIM_Y)] + E_PTS[:0:-1] + [(E_PTS[0][0] - 0.026, E_PTS[0][1])]   # передняя кромка на 4 мм впереди лиц
+    SIDE_PTS = [(FRONT_RIM[0] - 0.026, RIM_Y), (TAIL_TOP + 0.008, RIM_Y), (TAIL_Z + 0.008, E_PTS[-1][1])] + E_PTS[-2:0:-1] + [(E_PTS[0][0] - 0.026, E_PTS[0][1])]   # передняя кромка на 4 мм впереди лиц
     # балок и стойки (IMG_1584, увеличение ×8: тонкая линия шва); было на 30 мм впереди — «плавник» между стойкой и балками
     for sx in (-1, 1):
         profile(Bc, "body_sides", SIDE_PTS, TH_SIDE, sx * XS, Y, bevel=0.006)
@@ -562,13 +595,17 @@ def build_body(Bc, M):
     # один лист по всем станциям (раньше — отдельные куски с перекрытием торцов на стыках)
     _wz = lambda y: _w1[0] + (y - _w1[1]) * (_w2[0] - _w1[0]) / (_w2[1] - _w1[1])                     # лист стенки на высоте y
     Y_RT, Z_ST, CHK = 4.765, 2.205, 2.728                # корень козырька (рис. 687 вид Y: линия во всю ширину y 4,71; IMG_1584: 4,77), лицо ступеньки, внутренняя грань щеки
-    loft(Bc, "body_front", [[(-x, y, z), (x, y, z)] for (z, y, x) in (FWO[0], (_wz(4.262), 4.262, XO))], Y, thickness=TH_FRONT)
+    # низ листа — по V-днищу (22.12.2026, IMG_2676): прямая кромка y 2,59 у бортов выходила под днище на 40 мм клином
+    def _wfoot(x):
+        y = FWO[0][1]
+        for _ in range(30): y = floor_y(x, _wz(y)) + 0.012
+        return (x, y, _wz(y))
+    loft(Bc, "body_front", [[_wfoot(-XO), _wfoot(0.0), _wfoot(XO)], [(-XO, 4.262, _wz(4.262)), (0.0, 4.262, _wz(4.262)), (XO, 4.262, _wz(4.262))]], Y, thickness=TH_FRONT)
     # выше борта стенка идёт до наружных щёк (на IMG_1584 под щекой нет внутреннего листа), затем лист корня вперёд до z 2,205 и ступенька
     # вверх до листа козырька (0,15 м) — поперечный короб у перелома
     loft(Bc, "body_front", [[(-CHK, y, z), (CHK, y, z)] for (z, y) in ((_wz(4.262), 4.262), (_wz(Y_RT + 0.01), Y_RT + 0.01))], Y, thickness=TH_FRONT)
     profile(Bc, "body_front_root", [(_wz(Y_RT) - 0.004, Y_RT + 0.02), (_wz(Y_RT) - 0.004, Y_RT), (Z_ST, Y_RT), (Z_ST, CAN_IN + 0.004), (Z_ST - 0.02, CAN_IN + 0.004), (Z_ST - 0.02, Y_RT + 0.02)], 2 * CHK, 0.0, Y, bevel=0.003)
-    # треугольник V-днища у переднего торца: от хайн (y = F0 + VD) к оси (y = F0); без него — сквозной просвет спереди
-    slab_xy(Bc, "body_front_gable", [(-XS, F0[1] + VD), (XS, F0[1] + VD), (0.0, F0[1])], F0[0] - TH_FRONT / 2, TH_FRONT, Y, bevel=0.002)
+    # фронтон V-днища у переднего торца — в составе низа передка (body_front_box, 22.12.2026)
 
 
     # ---- внутренняя (грузовая) стенка: скат от перелома козырька через верх борта и далее вниз до днища ----
@@ -658,7 +695,11 @@ def build_body(Bc, M):
         bm = _bmc.new()
         _s0 = (SLOPE_RIM[0] - 0.012 * _d.normalized().x, BODY_TOP - 0.012 * _d.normalized().y)   # начало накладки — в наклонном верхе борта (перекрытие 0,09 по скату)
         q = [_s0, _kn, (_kn[0] + _m.x, _kn[1] + _m.y), (_s0[0] + _m.x, _s0[1] + _m.y)]
-        vs = [[bm.verts.new(B(sx * xx, yy, zz)) for (zz, yy) in q] for xx in (XS - TH_SIDE / 2, _CWE)]
+        # 22.12.2026 (заказчик, IMG_2680 / 2681): низ накладки был горизонтальным (y 4,28), а верх борта под ним наклонён внутрь до 4,232 —
+        # сзади над «ухом» хвоста зиял просвет 5 см. Низ у внутреннего края опущен по скосу верха борта.
+        _sl = Vector((_d.x, _d.y)).normalized() * (0.062 / _d.normalized().y)
+        qi = [(q[0][0] - _sl.x, q[0][1] - _sl.y), q[1], q[2], (q[3][0] - _sl.x, q[3][1] - _sl.y)]
+        vs = [[bm.verts.new(B(sx * xx, yy, zz)) for (zz, yy) in q_] for xx, q_ in ((XS - TH_SIDE / 2, qi), (_CWE, q))]
         bm.faces.new(vs[0][::-1]); bm.faces.new(vs[1])
         for k in range(4):
             bm.faces.new((vs[0][k], vs[0][(k + 1) % 4], vs[1][(k + 1) % 4], vs[1][k]))
@@ -809,21 +850,58 @@ def build_body(Bc, M):
         # борта): лист закрывает всё сечение — сверху по прутку и наклонному верху, изнутри по наклонной внутренней стенке
         # (body_side_bevel) до днища, снаружи вертикально (на 2 мм шире коробов).
         _yt = _zr(BODY_TOP)
-        pts = [(sx * (XS + 0.162), 4.272)] + [(sx * (XS + 0.136 + 0.0245 * math.cos(math.radians(a))), 4.2725 + 0.0245 * math.sin(math.radians(a))) for a in (20, 50, 80, 110)] + \
-              [(sx * (XS - 0.006), 4.234), (sx * (XS - 0.112), _yb_end + 0.01), (sx * (XS + 0.162), _yb_end + 0.01)]
-        vs = [[bm.verts.new(B(px, py, _zr(py) + d)) for (px, py) in pts] for d in (0.0, 0.012)]
-        bm.faces.new(vs[0]); bm.faces.new(vs[1][::-1])
-        for i in range(len(pts)):
-            j = (i + 1) % len(pts)
+        # 22.12.2026 (заказчик, IMG_2680 / 2681, сверка с IMG_1620): низ листа был горизонтальным и не доходил до V-днища (щель до 9 мм), внутренний угол —
+        # острый, задний край листа борта выступал из торца полосой. Стало: низ по днищу, у днища скругление R 50, по верху, внутренней кромке и
+        # скруглению — отбортовка 22 мм, сходящая на кромку днища (фото: светлая полоса от прутка до кромки днища; размеры полосы — ОЦЕНКА ± 6 мм).
+        _fl = lambda x: floor_y(x, TAIL_Z) + TH_BOT / 2                       # верх листа днища у хвоста
+        _K, _xb = Vector((XS - 0.006, 4.234)), XS - BEV_X - 0.002
+        _F = Vector((_xb, _fl(_xb))); _u1 = (_K - _F).normalized(); _u2 = Vector((-1.0, _fl(_xb - 0.5) * 2 - _fl(_xb) * 2)).normalized()
+        _R = 0.050; _ha = _u1.angle(_u2) / 2; _tl = _R / math.tan(_ha); _c = _F + (_u1 + _u2).normalized() * (_R / math.sin(_ha))
+        _a, _b = _F + _u1 * _tl - _c, _F + _u2 * _tl - _c; _w = _a.angle(_b)
+        _arc = [_c + (_a * math.sin((1 - k / 10) * _w) + _b * math.sin(k / 10 * _w)) / math.sin(_w) for k in range(11)]
+        rod = [(XS + 0.136 + 0.0245 * math.cos(math.radians(a)), 4.2725 + 0.0245 * math.sin(math.radians(a))) for a in (20, 50, 80, 110)]
+        _end = [(XS + 0.162, 4.272)] + rod + [tuple(_K)] + [tuple(p_) for p_ in _arc] + [(_arc[-1].x, _fl(_arc[-1].x) - 0.006), (XS, _fl(XS) - 0.006), (XS + 0.162, _fl(XS) - 0.006)]
+        vs = [[bm.verts.new(B(sx * px, py, _zr(py) + d)) for (px, py) in _end] for d in (0.002, 0.014)]
+        for ring in vs:
+            _bm2.ops.triangle_fill(bm, use_beauty=True, edges=[bm.edges.new((ring[i], ring[(i + 1) % len(ring)])) for i in range(len(ring))])
+        for i in range(len(_end)):
+            j = (i + 1) % len(_end)
             bm.faces.new((vs[0][i], vs[0][j], vs[1][j], vs[1][i]))
         _bm2.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        _ml2._finish(_ml2._mesh_obj("body_side_end", bm), Bc, Y, 0.003)
+        _ml2._finish(_ml2._mesh_obj("body_side_end", bm), Bc, Y, 0.0)
+        # отбортовка: путь по кромке, ширина 22 мм внутрь листа, выступ 8 мм назад, у днища сходит на нет
+        bm = _bm2.new(); _p = [Vector((XS + 0.118, 4.2885)), _K] + _arc; rows = []
+        for i, q_ in enumerate(_p):
+            t0 = (_p[i] - _p[i - 1]).normalized() if i else (_p[1] - _p[0]).normalized(); t1 = (_p[i + 1] - _p[i]).normalized() if i + 1 < len(_p) else t0
+            n_ = Vector((-(t0 + t1).y, (t0 + t1).x)).normalized(); n_ = n_ * (1.0 / max(0.5, n_.dot(Vector((-t0.y, t0.x)))))
+            f_ = 1.0 if i <= 2 else 1.0 - (i - 2) / (len(_p) - 3)                   # доля выступа
+            w_ = 0.022 - 0.006 * (1 - f_)
+            o_ = q_ + n_ * w_; rows.append([bm.verts.new(B(sx * r_.x, r_.y, _zr(r_.y) + d)) for r_, d in ((q_, 0.004), (q_, -0.008 * f_ + 0.0005 * (1 - f_)), (o_, -0.008 * f_ + 0.0005 * (1 - f_)), (o_, 0.004))])
+        bm.faces.new(rows[0]); bm.faces.new(rows[-1][::-1])
+        for r0, r1 in zip(rows[:-1], rows[1:]):
+            for k in range(4): bm.faces.new((r0[k], r0[(k + 1) % 4], r1[(k + 1) % 4], r1[k]))
+        _bm2.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        _ml2._finish(_ml2._mesh_obj("body_side_lip", bm), Bc, Y, 0.0025)
         # Скос борта к днищу изнутри: у хвоста внутренняя кромка «уха» уходит от листа борта на 0,11 м внутрь у днища (фото
         # 3_rear), высота скоса 0,28 м. Лист 9 мм вдоль всего борта от хвоста до передней стенки — протяжённость вперёд ОЦЕНКА
         # (чертёж Komatsu, вид сверху: линия вдоль борта на 0,385 м от наружной кромки — там скос шире, 0,22 м; каталог рис. 687
         # и фото IMG_2550 показывают излом у днища, размера не дают).
-        _bz = [TAIL_TOP + 0.02, -4.5, -3.5, -2.5, -1.5, -0.5, 0.45]
-        loft(Bc, "body_side_bevel", [[(sx * (XS - 0.002), 4.214, z), (sx * (XS - 0.110), floor_y(XS - 0.110, z) + 0.004, z)] for z in _bz], Y, thickness=TH_SIDE)   # от-под наклонного верха до днища: внутренняя стенка наклонна по всей высоте (3_rear)
+        # 22.12.2026 (заказчик, IMG_2684): скос шёл от верха борта и обрывался на z 0,45 перед передней стенкой — в углах уступ и тёмный карман.
+        # По рис. 687 (общий вид, 54 пкс/м; сплошная линия от верха хвоста к передней стенке и пунктир кромки днища) скос — полоса постоянной высоты
+        # 0,34 м над днищем и шириной 0,18…0,20 м до самой передней стенки, выше — отвесный лист борта; хвост на IMG_1620: 0,165 м; чертёж Komatsu,
+        # вид сверху: 0,22 м. Принято 0,175 м.
+        _bh = 4.214 - floor_y(XS - BEV_X, TAIL_Z)
+        def _bvl(z, front=False):
+            row = []
+            for k in range(7):
+                q = k / 6; zz = z
+                for _ in range(12):
+                    y0 = floor_y(XS - BEV_X, zz) + 0.004; y = y0 + _bh * (1 - q)
+                    zz = _hz(y) + 0.004 if front else z                  # передний торец — по скату передней стенки
+                row.append((sx * (XS - 0.002 - (BEV_X - 0.002) * q), y, zz))
+            return row
+        _hz = lambda y: INNER_KNEE[0] + (y - INNER_KNEE[1] + 0.05) * (INNER_KNEE[0] - _sS[0]) / (INNER_KNEE[1] - 0.05 - _sS[1])      # ось листа внутренней стенки ниже излома
+        loft(Bc, "body_side_bevel", [_bvl(z) for z in (TAIL_TOP + 0.02, -4.5, -3.5, -2.5, -1.5, -0.5, 0.0)] + [_bvl(0.0, True)], Y, thickness=TH_SIDE)
 
     # Косынки в углах бортов у хвоста (body_tail_gusset, поставлены 19.12.2026 по догадке) УДАЛЕНЫ в тот же день: заказчик
     # (IMG_2557) — «лишний наружный угловой элемент». Проверка назначения: на фото 3_rear в углу борта и днища отдельной косынки
@@ -929,7 +1007,36 @@ def build_body(Bc, M):
                 _j = (_i + 1) % 4
                 _bm.faces.new((_a[_i], _a[_j], _b2[_j], _b2[_i]))
         _bmt.ops.recalc_face_normals(_bm, faces=_bm.faces[:])
-        _mlt._finish(_mlt._mesh_obj("body_relief_tail", _bm), Bc, Y, 0.006)
+        _rt = _mlt._finish(_mlt._mesh_obj("body_relief_tail", _bm), Bc, Y, 0.006)
+    # 22.12.2026 (IMG_1619 и IMG_1621, оба борта): на ступени пояса — отвесная полоса-торец, выступает за лица поясов (на фото светлая кромка и
+    # тень впереди неё) и заходит вниз за линию нижнего пояса. Вынос 18 мм — ОЦЕНКА по тени (3 пкс).
+    xprism("body_relief_lip", [(P_FR - 0.010, band_c(STEP_Z) - 0.014), (P_FR + 0.018, band_c(STEP_Z) - 0.014), (P_FR + 0.018, 4.262), (P_FR - 0.010, 4.262)], lambda y: STEP_Z - 0.012, lambda y: STEP_Z)
+    # ---- обогрев кузова газом, выход (заказчик 22.12.2026: «оттуда выходят отработанные газы, которые греют кузов изнутри — нужно сделать отверстие») ----
+    # Правый борт: от приёмника канал идёт вдоль передней стенки вниз (рис. 687 вид Y: x −2,575…−2,22, y 3,457…2,864), дальше — по пустотелому нижнему
+    # поясу вдоль кромки днища (внутренняя стенка канала — лист борта, его и греет газ) → хвостовой короб → окно в его лице под ковшом 561-84-82220.
+    # Место выхода — IMG_1619 и заказчик; путь от передней стенки до хвоста в источниках не показан — ОЦЕНКА (стенка короба 9 мм). Стык канала передней
+    # стенки с нижним поясом (внутри, у стойки борта) ещё не прорезан — долг.
+    def _vol(o):
+        _b = _bmt.new(); _b.from_mesh(o.data); v = _b.calc_volume(signed=False); _b.free(); return v
+    def _cutter(name, rings):
+        _b = _bmt.new(); R_ = [[_b.verts.new(B(-(_X0 + dx), y, z)) for dx, y, z in r] for r in rings]; n_ = len(R_[0])
+        _b.faces.new(R_[0]); _b.faces.new(R_[-1][::-1])
+        for p_, q_ in zip(R_[:-1], R_[1:]):
+            for i_ in range(n_): _b.faces.new((p_[i_], p_[(i_ + 1) % n_], q_[(i_ + 1) % n_], q_[i_]))
+        _bmt.ops.recalc_face_normals(_b, faces=_b.faces[:]); return _mlt._finish(_mlt._mesh_obj(name, _b), Bc, Y, 0.0)
+    _w = 0.009; _pi = P_FR - _w; _hw, _hh = 0.215, (3.935, 4.176)                              # окно под ковшом: полуширина по z, низ и верх
+    _right = lambda pre: [o for o in Bc.objects if o.name.startswith(pre) and sum((o.matrix_world @ v.co).x for v in o.data.vertices) < 0]
+    _st = lambda z: [(-0.02, band_c(z) + _w * 1.2, z), (_pi, band_c(z) + _w * 1.2, z), (_pi, 4.262 - _w * 1.3, z), (-0.02, 4.206 - _w * 1.3, z)]
+    _sl = lambda z: [(-0.02, Ey(z) + _w * 1.4, z), (_pi, Ey(z) + _w * 1.4, z), (_pi, band_c(z) - _w * 1.2, z), (-0.02, band_c(z) - _w * 1.2, z)]        # нижний пояс
+    _sj = lambda z: [(0.012, band_c(z) - 0.035, z), (_pi - 0.012, band_c(z) - 0.035, z), (_pi - 0.012, band_c(z) + 0.035, z), (0.012, band_c(z) + 0.035, z)]   # проход между поясами
+    _zz = lambda a, b, n: [a + (b - a) * k / n for k in range(n + 1)]
+    for pre, cs in (("body_relief_low", [_cutter("ch1", [_sl(z) for z in _zz(0.55, TAIL_Z + 0.12, 24)]), _cutter("ch5", [_sj(z) for z in _zz(-4.20, -4.80, 4)])]),
+                    ("body_relief_tail", [_cutter("ch2", [_st(z) for z in _zz(STEP_Z - 0.012, -4.95, 8)]), _cutter("ch5", [_sj(z) for z in _zz(-4.20, -4.80, 4)]),
+                                          _cutter("ch3", [[(P_FR - 0.05, _hh[0], z), (P_FR + 0.05, _hh[0], z), (P_FR + 0.05, _hh[1], z), (P_FR - 0.05, _hh[1], z)] for z in (-3.835 + _hw, -3.835 - _hw)])])):
+        ob, = _right(pre); v0 = _vol(ob)
+        for c_ in cs: cut(ob, c_)
+        v1 = _vol(ob); log("канал газа, %s: объём %.4f -> %.4f м3" % (pre, v0, v1)); assert 0.05 * v0 < v1 < v0
+        for _p in ob.data.polygons: _p.use_smooth = False
     # накладка на правом борту за ступенью (фото 4_right: z −4,22…−3,56; y 3,98…4,264, клин низа до 3,846 посередине; на левом
     # борту её нет — фото 2_left). Сидит на листе борта, верх — под верхней полкой. Вынос 0,07 м — ОЦЕНКА.
     # 22.12.2026: накладка 561-84-82220 — короб с двумя скатами, строится в hd785_exterior.tail_pad (IMG_1619); плоская плита здесь удалена
@@ -985,19 +1092,18 @@ def build_body(Bc, M):
     FW_XS = XS - 0.006                                  # балки — до листов бортов (торцы закрыты стойками борта)
     FW_BEAMS = [(4.298, 4.21, 3.81, 3.75), (3.52, 3.46, 3.15, 3.15), (2.94, 2.85, 2.557, 2.557)]   # (стенка-верх, лицо-верх, лицо-низ, стенка-низ)
     for wt, ft, fb, wb in FW_BEAMS:
+        if wt == 2.94: continue                          # нижняя балка C — вместе с низом передка одним телом, ниже
         profile(Bc, "body_front_box", [Ww(wt), Wf(ft), Wf(fb), Ww(wb)], 2 * FW_XS, 0.0, Y, bevel=0.008)
-    FW_LOW_TOP, FW_LOW_FACE = 2.557, F0[1] - 0.03       # нижний треугольник по V: от низа балки C до оси днища
+    # Низ передка: балка C (верх 2,94 / 2,85), клин под ней до V-днища и углы у бортов — ОДНО тело (22.12.2026, заказчик, IMG_2674 / IMG_2676). На рис. 687
+    # (вид Y) балка C лежит в одной плоскости с торцом пояса борта, угол закрыт; на IMG_1619 и IMG_1584 низ передка переходит в днище без ступени. Было: балка C с плоским
+    # низом 2,557 + отдельный клин + фронтон днища, торцы не сходились — под поясом борта висела полоса, в углу излом из шести граней.
+    # Нижняя кромка на лице: у борта — низ пояса борта, по оси V — F0 − 0,03; сзади тело входит в днище на 30 мм, низ — по нижней грани днища.
     import bmesh as _bml
     import mlib as _mll
-    _XG = XS - 0.02
-    bm = _bml.new()
-    _fa = [bm.verts.new(B(x, y, W(y, FW_OUT)[0])) for x, y in ((-_XG, FW_LOW_TOP + 0.018), (_XG, FW_LOW_TOP + 0.018), (0.0, FW_LOW_FACE))]
-    _fb = [bm.verts.new(B(x, W(y)[1], W(y)[0])) for x, y in ((-_XG, FW_LOW_TOP), (_XG, FW_LOW_TOP), (0.0, FW_LOW_FACE))]
-    bm.faces.new(_fa); bm.faces.new(_fb[::-1])
-    for i in range(3):
-        bm.faces.new((_fa[i], _fa[(i + 1) % 3], _fb[(i + 1) % 3], _fb[i]))
-    _bml.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    _mll._finish(_mll._mesh_obj("body_front_box", bm), Bc, Y, 0.008)
+    FW_LOW_FACE = F0[1] - 0.03
+    _yb0 = FRONT_BOT[1] + 0.001; _zr0 = F0[0] - 0.03
+    _low = lambda x: _yb0 + (FW_LOW_FACE - _yb0) * (1 - abs(x) / XS)
+    multi_solid(Bc, "body_front_box", [[(x, y_, z_) for z_, y_ in (Ww(2.94), Wf(2.85), Wf(_low(x)), (_zr0, floor_y(x, _zr0) + 0.003))] for x in (-FW_XS, 0.0, FW_XS)], Y, 0.006)
     # канал выпуска 561-83-88200 у правого борта (рис. 687 вид Y: x −2,575…−2,22, от короба выхлопа вниз до балки C, y 3,457…2,864; IMG_2656 —
     # на фото у стойки гладкая грань вровень с балками, просвет между балками B и C начинается за ней)
     profile(Bc, "body_front_box", [Ww(3.50), Wf(3.50, FW_OUT + 0.003), Wf(2.855, FW_OUT + 0.003), Ww(2.855)], FW_XS - 2.22, -(FW_XS + 2.22) / 2, Y, bevel=0.005)
@@ -1043,11 +1149,16 @@ def build_body(Bc, M):
         _hx, _hy, _hz, _hex = hc_at(sx)                  # вилка ГЦ этой стороны (до морфинга, см. HC_PRE)
         # низ балки — горизонтальный поперёк (полка коробчатой балки), на уровне оси SILL_X; было — по наклону V-днища
         # (±13 мм по краям): плоская подушка каталога ложилась бы клином
-        for za_, zb_ in ((SILL_Z0, SILL_GAP[0]), (SILL_GAP[1], SILL_Z1)):          # балка — два участка, разрыв у шарнира (SILL_GAP)
-            _dn = 0.010 if za_ == SILL_Z0 else 0.0                                   # у переднего участка низ — полка 22 мм с ушами (ниже), короб входит в неё на 12 мм
-            v_prism(Bc, "body_sill_box", sx, [(za_, SILL_X, 0.0, floor_y(SILL_X, za_) - sill_bot(za_) - _dn), (zb_, SILL_X, 0.0, floor_y(SILL_X, zb_) - sill_bot(zb_) - _dn)], SILL_W, Y, 0.012, flat_bot=True)
-        # нос балки (рис. 687 виды Y, Z; GEN00119 стр. 132): выступает перед стенкой, верх y 2,543, передняя грань по уклону стенки, снизу скос z 0,96 → 0,844
-        profile(Bc, "body_sill_box", [(0.80, sill_bot(0.80) + 0.010), (0.80, 2.50), (0.975, 2.543), (1.030, 2.543), (0.960, 2.420), (SILL_Z0, sill_bot(SILL_Z0) + 0.010)], SILL_W, sx * SILL_X, Y, bevel=0.008)
+        # Передний участок вместе с носом — ОДНО тело (22.12.2026, заказчик, IMG_2674: чёрная щель на балке): нос отдельным телом z 0,80…1,03 лежал боковыми гранями в
+        # одной плоскости с коробом (до z 0,844). Нос (рис. 687 виды Y, Z; GEN00119 стр. 132): верх y 2,543, передняя грань по уклону стенки, снизу скос z 0,96 → 0,844;
+        # проверка по виду Z (113 пкс/м по рёбрам): ребро скоса z 0,98 (в осях днища), у модели совпадает до 5 мм. Низ — на полке 22 мм с ушами (входит в неё на 12 мм)
+        _xi, _xo = sx * (SILL_X - SILL_W / 2), sx * (SILL_X + SILL_W / 2); _z1 = SILL_GAP[0]
+        _ft = lambda z: (floor_y(abs(_xi), z), floor_y(abs(_xo), z)); _fl = lambda y: (y, y)
+        _pf = [(_z1,) + _fl(sill_bot(_z1) + 0.010), (_z1,) + _ft(_z1), (0.76,) + _ft(0.76), (0.80,) + _fl(2.50), (0.975,) + _fl(2.543), (1.030,) + _fl(2.543),
+               (0.960,) + _fl(2.420), (SILL_Z0,) + _fl(sill_bot(SILL_Z0) + 0.010)]
+        side_solid(Bc, "body_sill_box", [q_ + (_xi, _xo) for q_ in _pf], Y, 0.010)
+        # Задний участок — с изломом низа у проушины стопорения, конец в хвостовом блоке
+        v_prism(Bc, "body_sill_box", sx, [(q_, SILL_X, 0.0, floor_y(SILL_X, q_) - sill_bot(q_)) for q_ in (SILL_GAP[1], SILL_ZK, SILL_ZE)], SILL_W, Y, 0.012, flat_bot=True)
         # нижняя полка балки с ушами под болты подушек (рис. 687 вид Z)
         import bmesh as _bmf
         import mlib as _mlf

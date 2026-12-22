@@ -185,20 +185,12 @@ def _cylinder_side(coll, M, sx):
                                            (R_BARREL + 0.0022, 0.615)]))
     bm = bmesh.new(); box(bm, -0.010, 0.010, 0.600, 0.615, R_BARREL + 0.0035, R_BARREL + 0.016); HRB._bool(o, bm, "UNION")   # замок хомута
     # --- 25 сферические втулки 561-50-82311, 26 стопорные кольца 04071-00140, 27 O-ring 07000-52090 — в обеих проушинах
-    HB = FD.EYE_BEARING_W / 2                                      # внутреннее кольцо 83 мм — [204] F-F (было 112 мм без источника)
-    for s_e in (0.0, L_EYE):
-        c = P(0, s_e, 0)
-        bm = bmesh.new()
-        HF._rev(bm, c, XA, [(R_PIN + 0.0002, -HB), (0.056, -HB), (0.056, -0.035)]
-                + [(0.0645 * math.cos(a), 0.0645 * math.sin(a)) for a in [math.radians(-28 + 7 * k) for k in range(9)]][::1]
-                + [(0.056, 0.035), (0.056, HB), (R_PIN + 0.0002, HB)], 48)
-        HF._rev(bm, c, XA, [(0.0655, -0.035), (EYE_R, -0.035), (EYE_R, 0.035), (0.0655, 0.035)], 48)
-        emit("bushing", "561-50-82311", bm)
+    import hd785_rear_rod as RR                                    # та же втулка, что в тягах моста ([204] C-C, F-F): шар ±41,5, наружное кольцо ±32, кольца 07000-52090 в канавках шара
+    for s_e in (0.0, L_EYE):                                       # (было: наружное кольцо ±35, кольца 07000-52090 снаружи шара — входили во втулку рамы на 0,8 мм)
+        c = P(0, s_e, 0); emit("bushing", "561-50-82311", RR.to_blender(RR.bushing(c, XA, R_PIN, False)))
         for sg in (1, -1):
-            bm = bmesh.new(); HF._rev(bm, c, XA, [(0.0625, sg * 0.035), (EYE_R, sg * 0.035), (EYE_R, sg * 0.038), (0.0625, sg * 0.038)][::sg], 48)
-            emit("ring, snap", "04071-00140", bm)
-            bm = bmesh.new(); HF._oring(bm, c + XA * (sg * (HB + 0.0019)), XA, 2 * 0.04525, 0.00155)
-            emit("o-ring", "07000-52090", bm, "rubber", RUBBER)
+            emit("ring, snap", "04071-00140", RR.to_blender(RR._turn(c, XA * sg, [(0.0625, RR.RING[0]), (EYE_R - 0.0001, RR.RING[0]), (EYE_R - 0.0001, RR.RING[1]), (0.0625, RR.RING[1])])))
+            emit("o-ring", "07000-52090", RR.to_blender(RR.oring(c, XA, sg, R_PIN)), "rubber", RUBBER)
 
     def turned(base, prof, seg=24):
         bm = bmesh.new(); HF._rev(bm, base, RE, prof, seg); return bm

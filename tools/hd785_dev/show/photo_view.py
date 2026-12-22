@@ -4,6 +4,7 @@ src,out=sys.argv[-2:]
 bpy.ops.wm.open_mainfile(filepath=src)
 scn=bpy.context.scene
 scn.render.engine='CYCLES'; scn.cycles.device='CPU'; scn.cycles.samples=int(os.environ.get("SPP","40")); scn.cycles.use_denoising=True
+scn.render.use_persistent_data=True; scn.cycles.debug_use_compact_bvh=True; scn.cycles.debug_use_spatial_splits=False   # память: 17 тыс. деталей; геометрия между видами не перестраивается (22.12.2026)
 scn.cycles.max_bounces=4; scn.cycles.use_adaptive_sampling=True; scn.cycles.adaptive_threshold=0.05
 w=bpy.data.worlds.new("w"); scn.world=w; w.use_nodes=True
 nt=w.node_tree; bg=nt.nodes["Background"]; sky=nt.nodes.new("ShaderNodeTexSky")
@@ -84,12 +85,13 @@ V={"front_left":((-9.5,-12.5,4.2),(0,-0.6,1.5)),"rear_right":((9.5,12.0,4.6),(0,
    "susp_fork":((2.05,5.3,2.25),(0.78,2.62,2.20)),"susp_fork_rear":((0.50,6.4,1.85),(0.74,2.6,2.02))}   # крупные планы баков (борт: x < 0 — правый)
 # Восемь кадров для показа (указание заказчика 19.12.2026, CLAUDE.md «Кадры для показа»): самосвал целиком в каждом кадре, каждый —
 # отдельным файлом. Строгие виды — ортогональная камера (третий элемент — ширина кадра в метрах); 3/4 — перспектива.
-# Габарит машины: длина 10,29, ширина 6,885 (по зеркалам), высота 5,05 м; середина по длине z ≈ −0,24 (Blender Y +0,24).
+# Габарит машины: длина 10,29, ширина 6,885 (по зеркалам), высота 5,05 м; с наклонным трапом J3240 и его зеркалом
+# машина стоит на z −5,30…+6,27 (по чертежу Komatsu 10,29 м — вариант без трапа): середина z +0,48 (Blender Y −0,48); 22.12.2026 — было +0,24, зеркало трапа обрезалось.
 STD=("std_front","std_rear","std_left","std_right","std_q_front","std_q_rear","std_top","std_bottom")
 V.update({"std_front":((0,-40,2.55),(0,0,2.55),9.6),"std_rear":((0,40,2.55),(0,0,2.55),9.6),
-          "std_left":((40,0.24,2.55),(0,0.24,2.55),12.2),"std_right":((-40,0.24,2.55),(0,0.24,2.55),12.2),
+          "std_left":((40,-0.48,2.55),(0,-0.48,2.55),12.5),"std_right":((-40,-0.48,2.55),(0,-0.48,2.55),12.5),
           "std_q_front":((13.5,-15.5,6.2),(0,0.2,2.1)),"std_q_rear":((-13.5,16.5,6.6),(0,0.3,2.1)),
-          "std_top":((0,0.24,40),(0,0.24,0),12.2),"std_bottom":((0,0.24,-40),(0,0.24,0),12.2)})
+          "std_top":((0,-0.48,40),(0,-0.48,0),12.5),"std_bottom":((0,-0.48,-40),(0,-0.48,0),12.5)})
 # STD_FIT=1 — кадры подгоняются по габариту сцены (поднятый кузов: высота до 10 м); центр и масштаб — по рамке lo…hi с полями 6 %
 if os.environ.get("STD_FIT"):
     _asp = scn.render.resolution_x / scn.render.resolution_y; _c = (lo + hi) / 2; _e = hi - lo; _m = 1.12

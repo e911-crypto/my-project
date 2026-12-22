@@ -632,7 +632,7 @@ def instruments(coll, M):
 
 
 def platform_mounts(coll, M):
-    """Болты бака 36 / 37 (6 × М10×95) и проставки 27 / 30 с хомутами 25 / 26 / 33 на платформе 8A140; кронштейн 12 жгута на 8A151."""
+    """Болты бака 36 / 37 (6 × М10×95, сквозь палубу 80 мм — в резьбу втулок у её низа, hd785_deck.gp_post) и проставки 27 / 30 с хомутами 25 / 26 / 33 на платформе 8A140; кронштейн 12 жгута на 8A151."""
     out = []
     for k in range(6):
         u, v = polar(30 + 60 * k)
@@ -677,9 +677,14 @@ def standoff(coll, M, x, z, kind, hose):
     return out
 
 
+def tank_bolts():
+    """Оси 6 болтов М10×95 бака (x, z)."""
+    return [XZ(*polar(30 + 60 * k)) for k in range(6)]
+
+
 def platform_nuts():
     """Приварные гайки М10 под верхним листом платформ (для hd785_deck): болты бака и проставок."""
-    P = [XZ(*polar(30 + 60 * k)) for k in range(6)] + [(x, z) for x, z in STAND_HOSE] + [(x, z) for x, z, k in STAND_HARN] + [(BR12[0], BR12[1] - 0.012)]
+    P = tank_bolts() + [(x, z) for x, z in STAND_HOSE] + [(x, z) for x, z, k in STAND_HARN] + [(BR12[0], BR12[1] - 0.012)]
     return [p for p in P if p[0] > DK.XJ], [p for p in P if p[0] <= DK.XJ]
 
 

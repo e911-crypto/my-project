@@ -245,14 +245,14 @@ def bead(bm, pts, leg, pitch=0.0055, amp=0.10, seg=12):
 
 
 # ------------------------------ булева разность готовых сеток ------------------------------
-def bool_bm(bm, cutter, op='DIFFERENCE'):
+def bool_bm(bm, cutter, op='DIFFERENCE', self_=True):
     """EXACT-булева операция над двумя bmesh (bm меняется на месте)."""
     import bpy
     me1, me2 = bpy.data.meshes.new("sdf_a"), bpy.data.meshes.new("sdf_b")
     bm.to_mesh(me1); cutter.to_mesh(me2)
     o1, o2 = bpy.data.objects.new("sdf_a", me1), bpy.data.objects.new("sdf_b", me2)
     bpy.context.scene.collection.objects.link(o1); bpy.context.scene.collection.objects.link(o2)
-    m = o1.modifiers.new("b", 'BOOLEAN'); m.operation = op; m.solver = 'EXACT'; m.use_self = True; m.object = o2
+    m = o1.modifiers.new("b", 'BOOLEAN'); m.operation = op; m.solver = 'EXACT'; m.use_self = self_; m.object = o2
     new = bpy.data.meshes.new_from_object(o1.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     bm.clear(); bm.from_mesh(new)
     for o in (o1, o2):

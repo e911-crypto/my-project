@@ -56,6 +56,7 @@ def pose_angles(thL):
 KNUCKLE_PN = ('561-40-81311', '561-40-81170', '01011-63620', '01643-33690', '561-40-81510', '561-40-81150', '01010-61650',
               '01643-31645', '07000-B2105', '561-40-61531', '561-40-61330', '561-40-61631', '01010-81425', '569-40-61710')
 PIPE_FIGS = {'L': ('F4400-029024', 'F4400-029025A', 'F4400-029026'), 'R': ('F4400-029011', 'F4400-029012A', 'F4400-029013')}
+BRAKE_FIGS = {'L': ('F4400-029014', 'F4400-029015', 'F4400-029016', 'F4400-029017'), 'R': ('F4400-029001', 'F4400-029002', 'F4400-029003', 'F4400-029004')}      # тормоз и ступица — и вне своих коллекций
 def groups():
     """KN — всё, что поворачивается со шкворнем (корпус стойки, рычаг, тормоз, ступица, колесо, трубки); LEV — рычаг трапеции; TIE, BAR, ROD — тяги, гильзы, штоки; остальное неподвижно."""
     g = {k: [] for k in ('KN_L', 'KN_R', 'LEV', 'TIE_L', 'TIE_R', 'BAR_L', 'BAR_R', 'ROD_L', 'ROD_R')}
@@ -63,7 +64,7 @@ def groups():
         if o.type != 'MESH' or not len(o.data.vertices): continue
         n = o.name; q = n.split('@'); pn = q[1] if len(q) > 1 else ''; c = G(ctr(o)); s = 'L' if c.x > 0 else 'R'; sf = HSF.SIDE[s]
         cols = [cc.name for cc in o.users_collection]
-        if 'front_brakes_' + s in cols or any('@' + k in n for k in PIPE_FIGS[s]):
+        if 'front_brakes_' + s in cols or any('@' + k in n for k in PIPE_FIGS[s] + BRAKE_FIGS[s]):
             if q[0] not in ('шланг', 'спираль защитная'): g['KN_' + s].append(o)
             continue
         if 'wheels' in cols:

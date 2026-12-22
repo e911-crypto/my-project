@@ -556,7 +556,8 @@ def _prism_uv(bm, o, eu, ev, ew, poly, h, holes=()):
 def rod_axes(sx):
     """Верхняя штанга борта sx: (направление от моста к раме в плане, ось пальцев) — пальцы горизонтальные, поперёк штанги
     ([М] стр. 204: на виде сбоку проушины видны кольцами, разрезы C–C и D–D — палец в горизонтальной плоскости)."""
-    d = Vector((sx * (ROD_F[0] - ROD_A[0]), 0.0, ROD_F[2] - ROD_A[2])).normalized()
+    import hd785_frame_dims as FD                # точки рамы v3 (45° в плане, [204C]); прежние ROD_F / ROD_A этого модуля — старая рама
+    d = Vector((sx * (FD.ROD_F[0] - FD.ROD_A[0]), 0.0, FD.ROD_F[2] - FD.ROD_A[2])).normalized()
     n = Vector((d.z, 0.0, -d.x)) * sx          # наружный конец пальца — к борту и назад
     return d, n
 
@@ -791,21 +792,21 @@ def _shell_zy(bm, poly, x0, x1, t=WALL, holes=(), holes0=(), holes1=()):
     _prism_zy(bm, poly, x0 + t, x1 - t, [_offset_zy(poly, t)[::-1]])
 
 
-def pin_parts(base, a, L, flag_dir, bolt_num, bolt_L):
+def pin_parts(base, a, L, flag_dir, bolt_num, bolt_L, ub=0.085):
     """Палец 561-52-81211 Ø90 от base вдоль a длиной L; на base-торце — приварной флажок 9 мм (в сторону flag_dir) со
     стопорным болтом M14 (шайба 569-40-61710), головка болта — со стороны флажка. Возвращает [(номер, сетка)]."""
     out = []
     base, a, f = Vector(base), Vector(a).normalized(), Vector(flag_dir).normalized()
     w = a.cross(f)
     bm = bmesh.new(); _cyl(bm, base, a, R_PIN, L, 40)
-    ring = [base + f * u + w * v for u, v in ((0.030, -0.028), (0.062, -0.028), (0.062, 0.028), (0.030, 0.028))]   # шейка флажка
+    ring = [base + f * u + w * v for u, v in ((0.030, -0.028), (ub - 0.023, -0.028), (ub - 0.023, 0.028), (0.030, 0.028))]   # шейка флажка
     va = [bm.verts.new(_bl(q)) for q in ring]; vb = [bm.verts.new(_bl(q + a * 0.009)) for q in ring]
     bm.faces.new(va[::-1]); bm.faces.new(vb)
     for i in range(4):
         bm.faces.new((va[i], va[(i + 1) % 4], vb[(i + 1) % 4], vb[i]))
-    _tube(bm, base + f * 0.085, a, 0.0075, 0.030, 0.009, 24)                                                         # ушко с отверстием Ø15
+    _tube(bm, base + f * ub, a, 0.0075, 0.030, 0.009, 24)                                                         # ушко с отверстием Ø15
     out.append(("561-52-81211", bm))
-    hb = base + f * 0.085
+    hb = base + f * ub
     bm = bmesh.new(); _washer(bm, hb - a * 0.0025, a, 0.014, 0.0025); out.append(("569-40-61710", bm))
     bm = bmesh.new(); _bolt(bm, hb - a * 0.0025, -a, 0.014, bolt_L + 0.0025); out.append((bolt_num, bm))
     return out
@@ -1139,28 +1140,13 @@ def build_frame(coll, M):
         # (б) верхняя тяга 561-52-81120: рамный шарнир ROD_F — мостовой ROD_A; пальцы горизонтальные, поперёк тяги
         F_, A_ = Vector((sx * ROD_F[0], ROD_F[1], ROD_F[2])), Vector((sx * ROD_A[0], ROD_A[1], ROD_A[2]))
         d, n = rod_axes(sx)
-        Lr = (A_ - F_).length
-        dr = (F_ - A_).normalized()
-        up = n.cross(dr)
-        if up.y < 0:
-            up = -up
-        # поковка: проушины Ø210 × 100 со скруглёнными кромками, стержень 70 мм с галтелями к проушинам R 30 мм, неглубокие карманы
-        # (было, замечание заказчика 18.12.2026, IMG_2425: плоская призма с прямыми гранями между двумя кольцами). Размеры — ОЦЕНКА.
-        import hd785_sdf as SD
-        prof = [(0.06, 0.075), (0.19, 0.047), (Lr / 2, 0.042), (Lr - 0.19, 0.047), (Lr - 0.06, 0.075)]
-        pk = [(0.20, 0.030), (Lr / 2, 0.026), (Lr - 0.20, 0.030)]
-        bm = SD.forged_rod(A_, F_, n, 0.105, 0.05, 0.060, prof, 0.035, (pk, 0.015))
-        for v in bm.verts:                                # поковка построена в машинных осях → в оси Blender
-            v.co = _bl(v.co)
-        obj(F3, "561-52-81120", bm)
+        import hd785_rear_rod as RR                       # ровная поковка 85 мм по стр. 204 и рис. 443 (было: двутавр с карманами, проушины 100 мм — ОЦЕНКА)
+        obj(F3, "561-52-81120", RR.to_blender(RR.rod(A_, F_, n, True)))
         for c, frame_end in ((F_, True), (A_, False)):
-            bm = bmesh.new(); _tube(bm, c - n * 0.0425, n, R_PIN, 0.060, 0.085, 40); obj(F3, "561-50-82311", bm)
+            obj(F3, "561-50-82311", RR.to_blender(RR.bushing(c, n)))
             for sg in (1, -1):
-                bm = bmesh.new(); _oring(bm, c + n * (sg * 0.046), n, 0.0904); obj(F3, "07000-52090", bm, "rubber", RUBBER)
-                s0 = 0.050 if sg > 0 else -0.065
-                bm = bmesh.new(); _tube(bm, c + n * s0, n, 0.0605, 0.074, 0.015, 32); obj(F3, "561-52-81141", bm, "rubber", RUBBER)
-                if frame_end:
-                    bm = bmesh.new(); _tube(bm, c + n * s0, n, R_PIN, 0.060, 0.015, 40); obj(F3, "561-52-81150", bm)
+                obj(F3, "07000-52090", RR.to_blender(RR.oring(c, n, sg)), "rubber", RUBBER); obj(F3, "561-52-81141", RR.to_blender(RR.boot(c, n, sg)), "rubber", RUBBER)
+                if frame_end: obj(F3, "561-52-81150", RR.to_blender(RR.spacer(c, n, sg)))
         pin(F_ + n * 0.104, -n, 0.204, (0, -1, 0), "01010-81430", 0.030)   # палец снаружи, флажок вниз на наружной щеке
         # (в) верхний палец цилиндра задней подвески: втулки 561-52-8A180 в щёках, болт 01010-81425 на внутренней щеке
         x, y, z = SUSP_T

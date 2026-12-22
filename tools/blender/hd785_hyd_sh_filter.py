@@ -24,6 +24,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import bpy  # noqa: E402,F401 — раньше bmesh (hd785_sdf), иначе «solve» из командной строки не запускается
 import hd785_sdf as SD  # noqa: E402
 import hd785_pto_pumps as PP  # noqa: E402
 import hd785_hose as HS  # noqa: E402

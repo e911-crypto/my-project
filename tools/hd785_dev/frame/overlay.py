@@ -23,7 +23,8 @@ def scan(U,V,org,ru,rv,d,far=12.):
     return H,N
 def edges(H,N,dz=0.012,cs=0.88):
     S=np.where(np.isnan(H),50.,H); e=np.zeros(H.shape,bool); e[:,1:]|=np.abs(np.diff(S,axis=1))>dz; e[1:]|=np.abs(np.diff(S,axis=0))>dz
-    e[:,1:]|=(np.einsum('ijk,ijk->ij',N[:,1:],N[:,:-1])<cs); e[1:]|=(np.einsum('ijk,ijk->ij',N[1:],N[:-1])<cs); return e
+    m=~np.isnan(H)                                                  # нормали сравнивать только там, где оба пиксела на модели: у фона нормаль нулевая, и весь фон закрашивался (22.12.2026)
+    e[:,1:]|=(np.einsum('ijk,ijk->ij',N[:,1:],N[:,:-1])<cs)&m[:,1:]&m[:,:-1]; e[1:]|=(np.einsum('ijk,ijk->ij',N[1:],N[:-1])<cs)&m[1:]&m[:-1]; return e
 from scipy.ndimage import distance_transform_edt as EDT, binary_dilation as DIL
 def fit(bg,H,ppm,tag):
     """силуэт модели → ближайшая чёрная точка листа, мм (в плотных местах листа совпадение может быть случайным)"""

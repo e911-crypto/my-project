@@ -75,7 +75,7 @@ def build_one(coll, M, side):
     t_p1 = t_p0 + PIST_W
     before = set(coll.objects)
     # ---------------- 1: цилиндр 707-11-11E21 — проушина днища + гильза + бобышки портов (одна деталь)
-    eye = pin_eye(coll, M, O, Y, loc(Y), HST.R_CYL_BASE, '04065-01104')          # втулка 4, кольца 5 ×2, 6 ×2
+    eye = pin_eye(coll, M, O, Y, loc(Y), HST.R_CYL_BASE, '04065-01104', lug=loc(Z))          # серповидный упор — вперёд, в паз коробки (F-F); втулка 4, кольца 5 ×2, 6 ×2
     barrel = _rev(coll, 'tmp', [(0, 0.076), (RO, 0.076), (RO, T_END), (BORE, T_END), (BORE, T_BOT), (0, T_BOT)], O, X, ST, 32)
     # бобышки портов — на ЗАДНЕЙ стороне гильзы (рис. 390 / 391, 9JY03190, 9JY03222); до 22.12.2026 стояли спереди
     Rl = Matrix.Rotation(math.radians(-90.0 * sx), 4, 'X')

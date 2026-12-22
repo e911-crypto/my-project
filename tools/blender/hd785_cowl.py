@@ -202,6 +202,6 @@ def handrail(coll, M):
 
 
 def build_cowl(coll, M):
-    X.mats(M); n0 = len(coll.objects)
+    M = dict(X.mats(M)); M["ext_yellow"] = M["yellow"]; n0 = len(coll.objects)       # одна жёлтая краска с палубой и опорой
     guard(coll, M); grille(coll, M); fasteners(coll, M); boards(coll, M); handrail(coll, M)
     return list(coll.objects)[n0:]

@@ -76,26 +76,36 @@ def mudguards(coll, M):
 
 
 def box_lh(coll, M):
-    """Узкий ящичек y 1,75…2,22 у левой стойки (IMG_1612). R.H. «ящик под башмаки» оказался рубильником массы W3132-009001 — см. hd785_guards.switch_box."""
-    bm = bmesh.new(); X.plate(bm, (0, 1.750, 0), EX, EZ, EY, rpoly([(1.4515, 4.560), (1.655, 4.560), (1.655, 4.690), (1.4515, 4.690)], 0.008, 3), 0.470, r=0.004, nr=3)
+    """Узкий ящичек y 1,75…2,22 у левой стойки: снаружи стойки, грани вдоль неё (IMG_1612: x 1,559…1,662 на глубине лица стойки; IMG_1585: параллелограмм, глубина ≈ 0,47 высоты ⇒ 0,20 ± 0,03).
+    Было x 1,4515…1,655 при z 4,56…4,69 — внутри стойки рамы v3 (наружная стенка 1,570). R.H. «ящик под башмаки» оказался рубильником массы W3132-009001 — см. hd785_guards.switch_box."""
+    import hd785_frame_dims as D
+    f = D.post_front_z; x0 = D.POST_XO + 0.0085; bm = bmesh.new()
+    X.plate(bm, (x0, 0, 0), EZ, EY, EX, rpoly([(f(1.750) - 0.012, 1.750), (f(2.220) - 0.012, 2.220), (f(2.220) - 0.212, 2.220), (f(1.750) - 0.212, 1.750)], 0.008, 3), 1.672 - x0, r=0.004, nr=3)
     return [X.obj(coll, M, "box_lh", "(без номера) box, L.H.", "(ящичек L.H.)", bm, "ext_black", 1100.0)]
 
 
 def tail_pad(coll, M):
-    """Короб 561-84-82220 (рис. 687 поз. 12) на лице верхнего пояса у хвоста справа: наружная грань — прямоугольник, снизу два ската к листу клином
-    (IMG_1619, камера c19: z −4,206…−3,55, верх 4,28, низ грани 4,00, клин 3,876 у z −3,88). Было: плоская плита с V-низом 0,07 м."""
-    d = 0.034; xs = -2.7405; bm = bmesh.new(); f = lambda x, y, z: bm.verts.new(_bl(V((x, y, z)))); za, zb, zm = -4.200, -3.550, -3.880; yt, yb, yv = 4.266, 4.000, 3.876
-    o = [f(xs - d, yt, za), f(xs - d, yt, zb), f(xs - d, yb, zb), f(xs - d, yb, zm), f(xs - d, yb, za)]; i = [f(xs, yt, za - 0.004), f(xs, yt, zb + 0.004), f(xs, yb - 0.030, zb + 0.004), f(xs, yv, zm), f(xs, yb - 0.030, za - 0.004)]
-    bm.faces.new(o); bm.faces.new(i[::-1])
-    for k in range(5):
-        bm.faces.new((o[k], o[(k + 1) % 5], i[(k + 1) % 5], i[k]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); X.bevel_edges(bm, lambda p, q: min(abs(p[0]), abs(q[0])) > abs(xs) + d - 0.001 and abs(p[1] - q[1]) + abs(p[2] - q[2]) > 0.05 and not (abs(p[1] - yb) < 1e-4 and abs(q[1] - yb) < 1e-4 and False), 0.008, 4)
-    return [X.obj(coll, M, "tail_pad", "561-84-82220", "T3110-094001", bm, "ext_yellow", 900.0)]
+    """Ковш выхода газа 561-84-82220 (рис. 687 поз. 12) на лице верхнего пояса у хвоста справа. 22.12.2026 (заказчик, IMG_2682 / IMG_2685): был сплошной
+    брусок с V-низом — за деталь принята ТЕНЬ на борту. По IMG_1619 (камера c19, привязка к ступени пояса) и рис. 687: гнутый лист, лицо в плане
+    наклонено — спереди вынос 24 мм, у хвоста 0,160 м (луч нижнего угла на IMG_1619 — 0,165, рис. 687 — 0,15; по тени — замечание заказчика IMG_2686; сначала было 0,127), верх и низ закрыты, задний торец открыт — отсюда выходит газ, греющий кузов (подтвердил заказчик 22.12.2026; на фото у задней кромки копоть). z −3,55…−4,125,
+    y 3,906…4,201; вынос ± 0,015 м, толщина листа 6 мм — ОЦЕНКА."""
+    x0, y0, y1, zf, zp, zr, d0, d1, t = 2.7375, 3.906, 4.201, -3.550, -4.071, -4.125, 0.026, 0.160, 0.006; n = 6; R = 0.014
+    b = -0.008; zrb = zr - (0.0 - b) * (zp - zr) / d1                                                # тыл заведён в стенку борта на 8 мм
+    P = [(zf, b), (zf, d0 - R)] + [(zf - R + R * math.cos(q), d0 - R + R * math.sin(q)) for q in (math.pi / 2 * k / n for k in range(1, n + 1))] + [(zp, d1), (zrb, b)]
+    bm = bmesh.new(); X.plate(bm, V((-x0, y1, 0)), EZ, -EX, -EY, P, y1 - y0, r=0.010, nr=4)
+    u = V((d1 - d0, 0, zp - zf)).normalized(); e = 0.20
+    Q = [(zf - t, -0.05), (zf - t, d0 - t), (zp + u.z * e, d1 - t + u.x * e), (zp + u.z * e, -0.05)]
+    cb = bmesh.new(); X.plate(cb, V((-x0, y1 - t, 0)), EZ, -EX, -EY, Q, y1 - y0 - 2 * t, r=0.0)
+    import hd785_sdf as SD
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bmesh.ops.recalc_face_normals(cb, faces=cb.faces[:]); SD.bool_bm(bm, cb, "DIFFERENCE"); cb.free()
+    vol = bm.calc_volume(signed=False); assert 0.0012 < vol < 0.0020, vol                                # лист 6 мм: лицо 0,17 + верх и низ 0,10 + перед 0,01 м2
+    xs = -(x0 + 0.003); X.tube(bm, [V((xs, y0, zr + 0.004)), V((xs, y0, zf)), V((xs, y1, zf)), V((xs, y1, zr + 0.004))], 0.0045, 0.006, 8)      # угловой шов к борту
+    return [X.obj(coll, M, "tail_pad", "561-84-82220", "T3110-094001", bm, "ext_yellow", 7850.0)]
 
 
 # ================================================================ бампер (патч рамы)
 BHW = D.BUMPER_HW                                                     # полуширина 1,595: ширина машины 3190 мм [Г9] (22.12.2026; было 1,575)
-BY0, BY1, BZ = 1.050, 1.345, 5.000                                    # низ, верх, лицо (чертёж габаритов и IMG_1612; было 1,45 и низ 1,10)
+BY0, BY1, BZ = 1.050, 1.345, 5.012                                    # низ, верх, лицо (чертёж габаритов и IMG_1612; было 1,45 и низ 1,10)
 BWIN = (1.166, 1.536, 1.078, 1.224)                                   # окна-ступени (IMG_1612; было 1,02…1,32 × 0,11)
 
 
@@ -106,18 +116,18 @@ def bumper(bm, zm=None, z0=4.500, xi=None):
     """Бамперная балка: гнутая полоса (верх — лицо — низ, R 22), боковые коробы под стойками, окна-ступени с карманом. Задняя грань середины и
     внутренний край стоек — из hd785_frame (BUMPER_ZM, POST_XI): 22.12.2026 было 4,85 и 1,20 — под прежнее место радиатора."""
     import hd785_frame as F
-    t = 0.012; zm = F.BUMPER_ZM + t if zm is None else zm; xi = F.POST_XI if xi is None else xi; Q = path2([(zm, BY1), (BZ, BY1), (BZ, BY0), (zm, BY0)], 0.022, 6); S = Q[-1][0]
-    top = lambda z: z - zm; sy = lambda y: (BZ - zm - 0.022) + 0.022 * math.pi / 2 + (BY1 - 0.022 - y); low = lambda z: S - (z - zm)
+    t = 0.012; zm = F.BUMPER_ZM + t if zm is None else zm; xi = F.POST_XI if xi is None else xi; YT, ZF = BY1 - t, BZ - t; Q = path2([(zm, YT), (ZF, YT), (ZF, BY0 + t), (zm, BY0 + t)], 0.022, 6); S = Q[-1][0]     # линия гиба — внутренняя грань: толщина у X.bent наружу
+    top = lambda z: z - zm; sy = lambda y: (ZF - zm - 0.022) + 0.022 * math.pi / 2 + (YT - 0.022 - y); low = lambda z: S - (z - zm)
     wins = [rpoly([(sy(BWIN[3]), a), (sy(BWIN[2]), a), (sy(BWIN[2]), b), (sy(BWIN[3]), b)], 0.022, 5) for a, b in ((BWIN[0], BWIN[1]), (-BWIN[1], -BWIN[0]))]
     foot = [circ(top(z), s * 1.058, 0.0072, 14) for s in (-1, 1) for z in (4.895, 4.935)] + [circ(top(z), x, 0.0052, 14) for x, z in F.WINDBREAK]
     stp = [circ(low(4.955), x, 0.0052, 12) for x in (-1.52, -1.23)] + [circ(sy(y), x, 0.0070, 14) for x, y in CLR_B]
-    X.bent(bm, rect(0, -BHW + 0.002, S, BHW - 0.002), wins + foot + stp, -t if False else t, [(s, a, b, w) for s, a, b, w in Q], lambda a, b, v: V((v, b, a)), r=0.0015)
+    xw = BHW - t + 0.0004; X.bent(bm, rect(0, -xw, S, xw), wins + foot + stp, t, [(s, a, b, w) for s, a, b, w in Q], lambda a, b, v: V((v, b, a)), r=0.0015)
     for s in (1, -1):
-        xa, xb = sorted((s * xi, s * BHW))
-        c = rpoly([(z0, BY0), (BZ, BY0), (BZ, BY1), (z0, BY1)], [0.004, 0.022, 0.022, 0.004], 6)
+        xa, xb = sorted((s * xi, s * xw))
+        c = rpoly([(z0, BY0), (BZ, BY0), (BZ, BY1), (z0, BY1)], [0.002, 0.034, 0.034, 0.002], 6)
         X.plate(bm, (s * BHW - (t if s > 0 else 0), 0, 0), EZ, EY, EX, c, t, r=0.002)
         F._box(bm, xa + (0 if s < 0 else 0), xb, BY0 + 0.0004, BY0 + t, z0 + t, zm); F._box(bm, xa, xb, BY1 - t, BY1 - 0.0004, z0 + t, zm)
-        F._box(bm, xa, xb, BY0, BY1, z0, z0 + t); F._box(bm, *sorted((s * xi, s * (xi + t))), BY0 + t, BY1 - t, z0 + t, zm + t)
+        F._box(bm, xa, xb, BY0 + 0.0004, BY1 - 0.0004, z0, z0 + t); F._box(bm, *sorted((s * (xi + 0.0004), s * (xi + t))), BY0 + t - 0.0004, BY1 - t + 0.0004, z0 + t, zm + t)
         w0, w1 = sorted((s * BWIN[0], s * BWIN[1])); d = 0.110             # карман окна
         F._box(bm, w0 - 0.006, w1 + 0.006, BWIN[2] - 0.006, BWIN[3] + 0.006, BZ - t - d, BZ - t - d + 0.006)
         F._box(bm, w0 - 0.006, w1 + 0.006, BWIN[2] - 0.006, BWIN[2], BZ - t - d + 0.006, BZ - t); F._box(bm, w0 - 0.006, w1 + 0.006, BWIN[3], BWIN[3] + 0.006, BZ - t - d + 0.006, BZ - t)
@@ -126,7 +136,7 @@ def bumper(bm, zm=None, z0=4.500, xi=None):
             if x * s > 0:
                 for z in (4.850, 4.955):
                     FST.nut(bm, V((x, BY0 + t, z)), EY, 0.012, 0.010, conv=_bl)
-    F._box(bm, -xi, xi, BY0 + t, BY1 - t, zm - t, zm)                    # задняя стенка между стойками
+    F._box(bm, -xi, xi, BY0 + 0.0004, BY1 - 0.0004, zm - t, zm + 0.0004)                    # задняя стенка между стойками
     for x, z in F.WINDBREAK:                                             # бобышки M12 под пластину 17 радиатора
         F._tube(bm, (x, BY1 - 0.0004, z), EY, 0.0051, 0.0150, F.Y_WB - BY1 + 0.0004, 24)
     for x, y in CLR_B:
@@ -191,7 +201,7 @@ def bumper_only(coll, M):
 
 
 def build_exterior(coll, M):
-    X.mats(M); n0 = len(coll.objects)
+    M = dict(X.mats(M)); M["ext_yellow"] = M["yellow"]; n0 = len(coll.objects)       # одна жёлтая краска с палубой и опорой
     stripe(coll, M); mudguards(coll, M); box_lh(coll, M); tail_pad(coll, M); front_details(coll, M)
     return list(coll.objects)[n0:]
 
@@ -214,7 +224,9 @@ def patch_head(fr):
         if abs(min(ys) - 2.44) < 0.002 and abs(max(ys) - 2.86) < 0.002 and abs(max(zs) - 4.80) < 0.002 and abs(min(zs) - 4.28) < 0.002:
             kill += isl; n += 1
     bmesh.ops.delete(bm, geom=kill, context='VERTS')
-    wz = lambda y: 4.87 - (y - 1.345) * (4.87 - 4.486) / (3.10 - 1.345) - 0.0125
+    if not n:                                                              # рама v3: таких блоков нет — ничего не добавлять
+        bm.free(); return 0
+    wz = lambda y: D.post_front_z(y) - 0.0125
     head = [(4.31, 2.44), (4.28, 2.64), (4.28, 2.86), (wz(2.86), 2.86), (wz(2.44), 2.44)]; nb = bmesh.new()
     for s in (1, -1):
         xq = sorted((s * 1.2275, s * 1.4375)); F._prism_zy(nb, F._ccw(head), xq[0], xq[1], [F._circ(4.43, 2.70, 0.030, 24)[::-1]])

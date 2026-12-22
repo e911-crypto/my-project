@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, bmesh
 from mathutils import Vector
 import hd785_frame as F
+import hd785_frame_dims as D
 import hd785_fastener as FST
 from hd785_frame import _bl, _circ, _prism_uv, _rev
 from hd785_exhaust_pipe import fillet, sweep_solid, circle, tube
@@ -33,8 +34,8 @@ Z_LEG_R = 4.88                             # задняя кромка боко�
 
 
 def z_web(y):
-    """Передняя грань стенки стойки рамы (hd785_frame: (4,87; 1,345) → (4,486; 3,10))."""
-    return 4.87 + (y - 1.345) * (4.486 - 4.87) / (3.10 - 1.345)
+    """Лицо стойки рамы v3 (было (4,87; 1,345) → (4,486; 3,10) старой рамы)."""
+    return D.post_front_z(y)
 
 
 def bx(bm, x0, x1, y0, y1, z0, z1):
