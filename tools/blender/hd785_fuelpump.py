@@ -127,7 +127,7 @@ def build_fuel_pumps(coll, M):
         sp = SPEC[key]; F = Frame(key); X = Vector((1, 0, 0)); L = sp["L"]
         HW._fig(FIG_D)
         G = SD.Grid(F.O, F.E, np.array([sp["nose"] - 4.0, -92.0, -92.0]) / 1000.0, np.array([L + 3.0, 92.0, 92.0]) / 1000.0, 0.0015)
-        _obj(coll, M, "fuel_drive_housing", sp["housing"], G.mesh(housing_field(G.P * 1000.0, key) / 1000.0), "steel", RHO_CI)
+        _obj(coll, M, "fuel_drive_housing", sp["housing"], G.mesh_fn(lambda q: housing_field(q, key), 1e3), "steel", RHO_CI)
         # ---- вал, втулки, шестерня, гайка с шайбой, упорная пластина, муфта
         g0, g1 = sp["gear_a"]
         bm = bmesh.new()

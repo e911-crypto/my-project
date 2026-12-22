@@ -188,7 +188,7 @@ def build_cyl_tubes(coll, M):
                 S0, a0 = Pe, ae
             else:                                                                                                    # бобышка у головки t 0,60: торец ORFS смотрит к днищу
                 S0, a0 = P1 + A * 0.555 + B * (H_TB + 0.012), -A
-            e = H.swivel(q.add("hyd_zinc"), S0, a0, 6); pts = [S0 + a0 * (e - 0.012), S0 + a0 * (e + 0.004)]
+            e = H.swivel(q.add("hyd_zinc"), S0, a0, 6); pts = [S0 + a0 * 0.0003, S0 + a0 * (e + 0.004)]
             w = (ax - S0).dot(a0); c = V(S0) + a0 * w; pts += [c, Pf - U * 0.011]
             H.pipe(q.add("hyd_tube"), H.polyline([pts[0], pts[2], pts[3]] if (pts[2] - pts[1]).length > 0.03 else pts, 0.034, 8), ro, ri)
             sd = B; ld = A.cross(U).normalized()                                                                       # фланец: длинный шаг — поперёк цилиндра

@@ -229,7 +229,7 @@ def build(coll, M):
 
     def sdf(lo, hi, step, fn):
         G = SD.Grid((0.0, 0.0, 0.0), E, (np.array(lo, float) - 0.0371) / 1e3, np.array(hi, float) / 1e3, step / 1e3)
-        return G.mesh(fn(G.P * 1e3) / 1e3)
+        return G.mesh_fn(fn, 1e3)
 
     def rev(bm, c, a, prof, seg=32, closed=True):
         HPI._rev(bm, B(*c), D(*a), prof, seg, closed)
@@ -323,7 +323,7 @@ def build_clamps(coll, M):
 
     def sdf(lo, hi, fn, step=0.6):
         G = SD.Grid((0.0, 0.0, 0.0), E, (np.array(lo, float) - 2.0371) / 1e3, (np.array(hi, float) + 2.0) / 1e3, step / 1e3)
-        return G.mesh(fn(G.P * 1e3) / 1e3)
+        return G.mesh_fn(fn, 1e3)
 
     s = -1
     HW._fig(FIG[s])

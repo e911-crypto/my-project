@@ -15,6 +15,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hd785_ext_lib as X  # noqa: E402
+import hd785_fastener as FST  # noqa: E402
 from hd785_frame import _bl  # noqa: E402
 
 V = Vector
@@ -33,7 +34,7 @@ DO = V((1.885, 3.708, 3.913))
 
 # материалы: имя: (цвет линейный, шероховатость, металличность, свечение)
 COL = {
-    "int_plastic": ((0.088, 0.108, 0.135), 0.55, 0.0, 0), "int_plastic_dk": ((0.040, 0.048, 0.058), 0.55, 0.0, 0), "int_black": ((0.012, 0.012, 0.013), 0.45, 0.0, 0),
+    "int_plastic": ((0.080, 0.098, 0.122), 0.70, 0.0, 0), "int_plastic_dk": ((0.040, 0.048, 0.058), 0.70, 0.0, 0), "int_plastic_top": ((0.080, 0.098, 0.122), 0.46, 0.0, 0), "int_beige": ((0.235, 0.190, 0.125), 0.75, 0.0, 0), "int_black": ((0.012, 0.012, 0.013), 0.45, 0.0, 0),
     "int_gloss": ((0.010, 0.010, 0.011), 0.18, 0.0, 0), "int_pillar": ((0.014, 0.015, 0.016), 0.30, 0.0, 0), "int_mat": ((0.016, 0.016, 0.017), 0.80, 0.0, 0),
     "int_felt": ((0.33, 0.30, 0.25), 0.95, 0.0, 0), "int_fabric": ((0.042, 0.043, 0.047), 0.95, 0.0, 0), "int_fabric2": ((0.105, 0.092, 0.082), 0.95, 0.0, 0),
     "int_piping": ((0.008, 0.008, 0.009), 0.7, 0.0, 0), "int_steel_dk": ((0.030, 0.034, 0.040), 0.5, 0.1, 0), "int_chrome": ((0.62, 0.62, 0.63), 0.14, 1.0, 0),
@@ -119,8 +120,8 @@ def smooth(pts, n=6, closed=True):
     return out
 
 
-def cut(bm, cutter):
-    """Вырез (EXACT без самопересечений — быстрее общего X.boolean); проверка: объём не упал больше чем в 10 раз и не вырос."""
+def cut(bm, cutter, least=0.10):
+    """Вырез (EXACT без самопересечений — быстрее общего X.boolean); проверка: осталось не меньше доли least объёма и он не вырос."""
     for q in (bm, cutter):
         bmesh.ops.recalc_face_normals(q, faces=q.faces[:])
     v0 = abs(bm.calc_volume()); a, b = bpy.data.meshes.new("cut_a"), bpy.data.meshes.new("cut_b"); bm.to_mesh(a); cutter.to_mesh(b); cutter.free()
@@ -132,7 +133,7 @@ def cut(bm, cutter):
     for e in (a, b, r):
         bpy.data.meshes.remove(e)
     v1 = abs(bm.calc_volume())
-    if not 0.10 * v0 < v1 < 1.0001 * v0:
+    if not least * v0 < v1 < 1.0001 * v0:
         raise RuntimeError("вырез испортил тело: %.6f -> %.6f" % (v0, v1))
     return bm
 
@@ -393,22 +394,27 @@ _SCR = {}
 
 
 def screw(coll, M, fig, pn, d, L, p, n, head="button", mat="int_black", wpn=None):
-    """Винт M d × L с шайбой: p — опорная поверхность, n — наружу. head: button — полукруглая с шестигранником, hex — 6-гранная, pan — крест."""
-    k = (pn, d, L, head, mat, wpn); n = _bl(n).normalized(); wt = 0.0016 if wpn else 0.0
-    if k not in _SCR or _SCR[k].name not in bpy.data.meshes:
-        bm = bmesh.new(); R = 0.95 * d
-        if wpn:
-            X.rev(bm, (0, 0, 0), (0, 1, 0), [(0.0, 0.0), (1.05 * d, 0.0), (1.05 * d, wt), (0.0, wt)], 20)
+    """Винт M d × L с резьбой: p — опорная поверхность, n — наружу. head: button — полукруглая с шестигранником, hex — 6-гранная, pan — крест.
+    wpn — номер шайбы: она ставится под головку отдельной деталью. Возвращает [винт] или [винт, шайба]."""
+    n = _bl(n).normalized(); wt = 0.0016 if wpn else 0.0; out = []
+
+    def part(tag, num, key, make):
+        if key not in _SCR or _SCR[key].name not in bpy.data.meshes:
+            bm = bmesh.new(); make(bm); o = X.obj(coll, M, tag, num, fig, bm, mat); _SCR[key] = o.data; _SCR[(key, "m")] = o["mass"]; bpy.data.objects.remove(o)
+        o = bpy.data.objects.new("%s@%s@%s" % (tag, num, fig), _SCR[key]); o["mass"] = _SCR[(key, "m")]; o["own_paint"] = 1; coll.objects.link(o)
+        o.matrix_basis = Matrix.Translation(_bl(p)) @ V((0, 0, 1)).rotation_difference(n).to_matrix().to_4x4(); out.append(o)
+
+    def body(bm):
+        R = 0.95 * d
         if head == "hex":
-            X.plate(bm, (0, wt, 0), EX, EZ, EY, X.circ(0, 0, 0.97 * d, 6), 0.65 * d, r=0.0004); X.rev(bm, (0, -L + wt, 0), (0, 1, 0), [(0.0, 0.0), (d / 2 - 0.0005, 0.0), (d / 2, 0.0006), (d / 2, L), (0.0, L)], 12)
+            X.plate(bm, (0, wt, 0), EX, EZ, EY, X.circ(0, 0, 0.97 * d, 6), 0.65 * d, r=0.0004)
         else:
-            q = 0.55 * d; s = 0.30 * d
-            X.rev(bm, (0, wt, 0), (0, 1, 0), [(0.0, 0.0), (R, 0.0), (R * 0.97, 0.22 * d), (R * 0.80, 0.42 * d), (R * 0.55, q), (s, q), (s, 0.18 * d), (0.0, 0.18 * d)], 20)
-            X.rev(bm, (0, -L + wt, 0), (0, 1, 0), [(0.0, 0.0), (d / 2 - 0.0005, 0.0), (d / 2, 0.0006), (d / 2, L), (0.0, L)], 12)
-        o = X.obj(coll, M, "screw", pn, fig, bm, mat); _SCR[k] = o.data; ms = o["mass"]; _SCR[(k, "m")] = ms; bpy.data.objects.remove(o)
-    o = bpy.data.objects.new("screw@%s@%s" % (pn, fig), _SCR[k]); o["mass"] = _SCR[(k, "m")]; o["own_paint"] = 1; coll.objects.link(o)
-    o.matrix_basis = Matrix.Translation(_bl(p)) @ V((0, 0, 1)).rotation_difference(n).to_matrix().to_4x4()
-    return o
+            q = 0.55 * d; w = 0.30 * d; X.rev(bm, (0, wt, 0), (0, 1, 0), [(0.0, 0.0), (R, 0.0), (R * 0.97, 0.22 * d), (R * 0.80, 0.42 * d), (R * 0.55, q), (w, q), (w, 0.18 * d), (0.0, 0.18 * d)], 20)
+        FST.stud(bm, (0, -L + wt, 0), (0, 1, 0), d, L + 0.0002, 12 if d < 0.009 else 14, X._bl)
+    part("screw", pn, ("s", pn, d, L, head, mat, bool(wpn)), body)
+    if wpn:
+        part("washer", wpn, ("w", wpn, d, mat), lambda bm: X.plate(bm, (0, 0.00002, 0), EX, EZ, EY, X.circ(0, 0, 1.05 * d, 20), wt - 0.00004, [X.circ(0, 0, 0.53 * d, 16)], 0.0002)); out[1]["with"] = out[0].name
+    return out
 
 
 # ------------------------------------------------------------------ сигналы для игры
@@ -430,6 +436,12 @@ def sig(o, lamp, signal, unit="", lo=0.0, hi=1.0, scale=None, warn=None, buzzer=
 
 def J(o, node, kind=None, pivot=None, axis=None, lo=0.0, hi=0.0, func="", parent=None, detents=None, unit=None):
     return X.joint(o, node, kind, pivot, axis, lo, hi, func, parent, detents, unit)
+
+
+def drive(o, master, table, note=""):
+    """Ведомый узел: положение по положению ведущего master — таблица [[ведущий, ведомый], …], между точками линейно. Для игры и проверок."""
+    o["drive"] = json.dumps({"node": o["node"], "from": master, "table": [[round(a, 4), round(b, 4)] for a, b in table], "note": note}, ensure_ascii=False)
+    return o
 
 
 def heal(bm):
@@ -458,4 +470,4 @@ class Kit:
         o = X.obj(s.c, s.M, "int_" + tag, pn or "(без номера)", fig or s.fig, bm, mat, rho, smooth); s.out.append(o); return o
 
     def screw(s, pn, d, L, p, n, head="button", mat="int_black", wpn=None, fig=None):
-        o = screw(s.c, s.M, fig or s.fig, pn, d, L, p, n, head, mat, wpn); s.out.append(o); return o
+        o = screw(s.c, s.M, fig or s.fig, pn, d, L, p, n, head, mat, wpn); s.out.extend(o); return o[0]

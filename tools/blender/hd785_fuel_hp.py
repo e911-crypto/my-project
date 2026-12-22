@@ -246,7 +246,7 @@ def build_injection(coll, M):
             # ---- прижим, шайба, болт
             O = np.array(_W(M4, 0, 0, 0)); E = np.array([list(_dirW(M4, (1, 0, 0))), list(up), list(_dirW(M4, (0, 0, 1)))]).T
             G = SD.Grid(O, E, np.array([-16.0, 120.0, -14.0]) / 1000.0, np.array([58.0, 172.0, 14.0]) / 1000.0, 0.001)
-            bm = G.mesh(_holder_field(G.P * 1000.0) / 1000.0)
+            bm = G.mesh_fn(_holder_field, 1e3)
             _obj(coll, M, "injector_holder", "6217-71-1161", bm)
             pb = _W(M4, CLAMP_X, 0.170, 0.0)
             bm = bmesh.new(); FST.ring_washer(bm, pb, up, 0.0055, 0.0100, 0.003)

@@ -89,7 +89,7 @@ class Frame:
 
     def mesh(self, lo, hi, step, fn):
         G = SD.Grid(self.O, self.E, (np.array(lo, float) - 0.0371) / 1000.0, np.array(hi, float) / 1000.0, step / 1000.0)
-        return G.mesh(fn(G.P * 1000.0) / 1000.0)
+        return G.mesh_fn(fn, 1e3)
 
 
 def _hull_pad():

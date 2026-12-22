@@ -1,0 +1,1816 @@
+{
+ "meta": {
+  "machine": "HD785-7",
+  "written": "22.12.2026",
+  "generator": "tools/hd785_dev/hyd_circuit.py",
+  "units": {
+   "pressure": "МПа",
+   "flow": "л/мин",
+   "volume": "л",
+   "len": "мм",
+   "disp": "см³/об"
+  },
+  "sources": {
+   "[М]": "docs/reference/hd785_manual/HD785-7_shop_manual.pdf, страницы PDF",
+   "[К]": "data/catalog_hd785.json",
+   "[W]": "data/hd785_hoses.json (komatsu.com)",
+   "[Т]": "docs/measure"
+  },
+  "format": "[a, b] — номинал ± допуск, [a, +b, −c] — несимметричный допуск; relief_check — давление проверки при оборотах двигателя; est — принято (ОЦЕНКА); НЕТ ДАННЫХ — в источниках не найдено",
+  "drive": {
+   "engine_rated_rpm": 1900,
+   "engine_high_idle_rpm": 2250,
+   "engine_low_idle_rpm": 650,
+   "pto_teeth": {
+    "вход": 96,
+    "насосы P_STR, P_BRC": 108,
+    "насос P_TC": 91
+   },
+   "check": "2 × 180 см³ × 1900 × 96/108 = 608 л/мин теоретически, по [М] 74 — 580; 2 × 100 × 1900 × 96/91 = 401, по [М] — 380"
+  },
+  "oil": {
+   "fluid": "масло силовой передачи (T/M) или гидравлическое — [М] 76",
+   "work_temp_C": [
+    50,
+    80
+   ],
+   "density_kg_m3": {
+    "value": 870,
+    "est": true
+   },
+   "bulk_modulus_MPa": {
+    "value": 1500,
+    "est": true
+   }
+  }
+ },
+ "nodes": [
+  {
+   "id": "P_STR",
+   "circuit": "steering_hoist",
+   "name": "Насос рулевого и подъёма SAR(4)180+180+(1)6",
+   "part": "705-56-44091",
+   "group": "F3300-008033…035",
+   "ports": {
+    "S": "всасывание ×2",
+    "P1": "секция 1",
+    "P2": "секция 2",
+    "P3": "секция (1)6 — управление"
+   },
+   "source": "[М] 74, 244; [Т] tc_internals (зубья 96 / 108)",
+   "disp_cm3_rev": [
+    180,
+    180,
+    6
+   ],
+   "drive_ratio": 0.8889,
+   "flow_nominal_lpm": 580,
+   "flow_nominal_engine_rpm": 1900,
+   "vol_eff": 0.954,
+   "note": "объёмный КПД — из расхода [М] 74 и передачи 96/108; назначение секции (1)6 — см. схему [М] 1896"
+  },
+  {
+   "id": "P_BRC",
+   "circuit": "brake_cooling",
+   "name": "Насос охлаждения задних тормозов SAR(4)180+180",
+   "part": "705-52-42220",
+   "group": "F3300-008027 / 028",
+   "ports": {
+    "S": "всасывание",
+    "P": "напор"
+   },
+   "source": "[М] 74, 75, 246",
+   "disp_cm3_rev": [
+    180,
+    180
+   ],
+   "drive_ratio": 0.8889,
+   "flow_nominal_lpm": 580,
+   "flow_nominal_engine_rpm": 1900,
+   "note": "[М] 246 озаглавлена «SAR(4)180+100», таблица масс [М] 75 — SAR180+180, расход 580 л/мин отвечает 180+180: расхождение источника"
+  },
+  {
+   "id": "P_TC",
+   "circuit": "transmission",
+   "name": "Насос ГТР, КПП (охлаждение передних тормозов) и тормозов SDR(30)100+100+SA(1)25",
+   "part": "705-95-07100",
+   "group": "F3300-008030 / 031",
+   "ports": {
+    "S": "всасывание",
+    "P1": "ГТР",
+    "P2": "КПП",
+    "P3": "тормоза (SA(1)25)"
+   },
+   "source": "[М] 74, 247; зубья 96 / 91",
+   "disp_cm3_rev": [
+    100,
+    100,
+    25
+   ],
+   "drive_ratio": 1.0549,
+   "flow_nominal_lpm": 380,
+   "flow_nominal_engine_rpm": 1900,
+   "vol_eff": 0.948
+  },
+  {
+   "id": "T_HYD",
+   "circuit": "steering_hoist",
+   "name": "Гидробак",
+   "part": "561-84-8A561",
+   "group": "H0100-011001B / 002",
+   "ports": {
+    "S": "всасывание насоса",
+    "R": "слив через фильтр НД"
+   },
+   "source": "[М] 77, 220",
+   "volume_l": 270,
+   "refill_l": 175,
+   "note": "[М] 220 — вместимость 156 л (уровень); [М] 77 — номинал 270, при замене 175"
+  },
+  {
+   "id": "F_HP1",
+   "circuit": "steering_hoist",
+   "name": "Фильтр ВД секции 1",
+   "part": "581-91-19110",
+   "group": "H3410-036007",
+   "ports": {
+    "in": "",
+    "out": ""
+   },
+   "source": "[М] 210; рис. 396",
+   "mesh": "НЕТ ДАННЫХ"
+  },
+  {
+   "id": "F_HP2",
+   "circuit": "steering_hoist",
+   "name": "Фильтр ВД секции 2",
+   "part": "581-91-19110",
+   "group": "H3410-036007",
+   "ports": {
+    "in": "",
+    "out": ""
+   },
+   "source": "[М] 210; рис. 396",
+   "mesh": "НЕТ ДАННЫХ"
+  },
+  {
+   "id": "PS_HP",
+   "circuit": "steering_hoist",
+   "name": "Реле давления на блоке фильтра (аварийное рулевое)",
+   "part": "561-06-8A610",
+   "group": "H3410-036007",
+   "ports": {
+    "p": ""
+   },
+   "source": "[М] 1896",
+   "switch": {
+    "closes_below": [
+     0.59,
+     0.07
+    ],
+    "opens_above": [
+     0.81,
+     0.07
+    ]
+   }
+  },
+  {
+   "id": "V_DEM",
+   "circuit": "steering_hoist",
+   "name": "Распределительный клапан рулевого (demand)",
+   "part": "702-21-02700",
+   "group": "H0100-011007…010",
+   "ports": {
+    "A": "насос",
+    "B": "насос",
+    "C": "клапан подъёма",
+    "D": "аварийный насос",
+    "E": "клапан руления",
+    "F": "слив",
+    "G": "LS"
+   },
+   "source": "[М] 227–234, 442, 1896",
+   "relief": 20.6,
+   "relief_check": {
+    "1900": [
+     20.2,
+     21.1
+    ],
+    "650": [
+     18.1,
+     19.1
+    ]
+   },
+   "mass_kg": 66
+  },
+  {
+   "id": "V_STR",
+   "circuit": "steering_hoist",
+   "name": "Клапан рулевого управления (гидроруль)",
+   "part": "(кабина K0200)",
+   "group": "K0200-296",
+   "ports": {
+    "P": "от E",
+    "T": "бак",
+    "L": "",
+    "R": "",
+    "LS": ""
+   },
+   "source": "[М] 221–224",
+   "disp_cm3_rev": "НЕТ ДАННЫХ",
+   "turns_lock": 3.4,
+   "mass_kg": 24
+  },
+  {
+   "id": "V_XOV",
+   "circuit": "steering_hoist",
+   "name": "Уравнительный предохранительный клапан",
+   "part": "561-60-82100",
+   "group": "H3410-036005",
+   "ports": {
+    "PA": "от клапана руления",
+    "PB": "от клапана руления",
+    "A1": "",
+    "A2": "",
+    "B1": "",
+    "B2": ""
+   },
+   "source": "[М] 225",
+   "relief": "НЕТ ДАННЫХ",
+   "relief_valve": "706-73-85600 ×2 (A → B и B → A)",
+   "torque_Nm": [
+    93,
+    123
+   ],
+   "built": "hd785_hyd_crossover"
+  },
+  {
+   "id": "C_STR_L",
+   "circuit": "steering_hoist",
+   "name": "Цилиндр поворота левый",
+   "part": "707-00-0J752",
+   "group": "H3410-036001 / 003",
+   "ports": {
+    "B": "поршневая",
+    "R": "штоковая"
+   },
+   "source": "[М] 74, 226",
+   "bore_mm": 110,
+   "rod_mm": 70,
+   "stroke_mm": 475,
+   "count": 1,
+   "mass_kg": 85,
+   "note": "масса [М] 75 — 85 кг; в мануале снятия — 45 кг"
+  },
+  {
+   "id": "C_HST_L",
+   "circuit": "steering_hoist",
+   "name": "Цилиндр подъёма левый",
+   "part": "T3130-005001A",
+   "group": "T3130",
+   "ports": {
+    "BOT": "поршневая",
+    "HEAD": "штоковая"
+   },
+   "source": "[М] 74",
+   "stages": [
+    {
+     "bore_mm": 215,
+     "stroke_mm": 1045,
+     "double_acting": false
+    },
+    {
+     "bore_mm": 180,
+     "stroke_mm": 1040,
+     "double_acting": true,
+     "rod_mm": 130
+    }
+   ],
+   "mass_kg": 340
+  },
+  {
+   "id": "C_STR_R",
+   "circuit": "steering_hoist",
+   "name": "Цилиндр поворота правый",
+   "part": "707-00-0J752",
+   "group": "H3410-036001 / 003",
+   "ports": {
+    "B": "поршневая",
+    "R": "штоковая"
+   },
+   "source": "[М] 74, 226",
+   "bore_mm": 110,
+   "rod_mm": 70,
+   "stroke_mm": 475,
+   "count": 1,
+   "mass_kg": 85,
+   "note": "масса [М] 75 — 85 кг; в мануале снятия — 45 кг"
+  },
+  {
+   "id": "C_HST_R",
+   "circuit": "steering_hoist",
+   "name": "Цилиндр подъёма правый",
+   "part": "T3130-005003A",
+   "group": "T3130",
+   "ports": {
+    "BOT": "поршневая",
+    "HEAD": "штоковая"
+   },
+   "source": "[М] 74",
+   "stages": [
+    {
+     "bore_mm": 215,
+     "stroke_mm": 1045,
+     "double_acting": false
+    },
+    {
+     "bore_mm": 180,
+     "stroke_mm": 1040,
+     "double_acting": true,
+     "rod_mm": 130
+    }
+   ],
+   "mass_kg": 340
+  },
+  {
+   "id": "V_HST",
+   "circuit": "steering_hoist",
+   "name": "Клапан подъёма",
+   "part": "701-37-27000",
+   "group": "H0100-011003…006",
+   "ports": {
+    "P": "от V_DEM.C",
+    "A": "штоковая",
+    "B": "поршневая",
+    "T": "бак",
+    "PA": "управление",
+    "PB": "управление"
+   },
+   "source": "[М] 236–241, 444",
+   "relief": [
+    18.6,
+    21.1
+   ],
+   "relief_check": {
+    "1900": [
+     18.6,
+     21.1
+    ],
+    "650": [
+     18.1,
+     19.1
+    ]
+   },
+   "raise_time_s": [
+    13,
+    1.5
+   ],
+   "lower_time_s": [
+    14,
+    1.5
+   ],
+   "drift_mm_5min": 85,
+   "mass_kg": 63
+  },
+  {
+   "id": "V_EPC",
+   "circuit": "steering_hoist",
+   "name": "Клапан управления разгрузкой (EPC)",
+   "part": "56B-43-12402",
+   "group": "H3410-036013",
+   "ports": {
+    "A": "PA — подъём",
+    "B": "PB — опускание",
+    "P1": "",
+    "P2": "",
+    "T1": "",
+    "T2": ""
+   },
+   "source": "[М] 242–243, 444",
+   "relief": 3.4,
+   "relief_check": {
+    "2250": [
+     3.4,
+     0.49
+    ],
+    "650": [
+     2.6,
+     0.49
+    ]
+   },
+   "reducing": 2.5
+  },
+  {
+   "id": "F_LP",
+   "circuit": "steering_hoist",
+   "name": "Фильтр НД рулевого и подъёма (в баке)",
+   "part": "561-84-8A561 / элемент поз. 1",
+   "group": "H0100-011001B",
+   "ports": {
+    "in": "",
+    "out": ""
+   },
+   "source": "[М] 220, 1896",
+   "bypass_dp": 0.12
+  },
+  {
+   "id": "T_BRK",
+   "circuit": "brakes",
+   "name": "Бачок тормозной системы",
+   "part": "561-43-84113",
+   "group": "H3540-029009",
+   "ports": {
+    "R": "",
+    "S": ""
+   },
+   "source": "[М] 77",
+   "volume_l": 36,
+   "refill_l": 36
+  },
+  {
+   "id": "F_BRK",
+   "circuit": "brakes",
+   "name": "Фильтр тормозной системы",
+   "part": "569-43-83911 (элемент 569-43-83920)",
+   "group": "H3540-029001",
+   "ports": {
+    "in": "",
+    "out": ""
+   },
+   "source": "рис. 422",
+   "mesh": "НЕТ ДАННЫХ"
+  },
+  {
+   "id": "V_CHG",
+   "circuit": "brakes",
+   "name": "Загрузочный клапан аккумуляторов",
+   "part": "561-43-8A221",
+   "group": "H3530-011004",
+   "ports": {
+    "P": "от насоса",
+    "ACC": "к аккумулятору",
+    "PP": "давление аккумулятора",
+    "T": "бачок"
+   },
+   "source": "[М] 170–174, 1897",
+   "cut_in": 11.8,
+   "cut_out": 20.6,
+   "relief": 22.6,
+   "charge_flow_lpm": {
+    "at_30_lpm": [
+     20,
+     3
+    ]
+   },
+   "built": "hd785_hyd_accum"
+  },
+  {
+   "id": "ACC_P1",
+   "circuit": "brakes",
+   "name": "Аккумулятор стояночного тормоза 1 (правая сторона)",
+   "part": "721-32-10C71",
+   "group": "H3530-011002",
+   "ports": {
+    "O": "масло"
+   },
+   "source": "[М] 165, 175, 442",
+   "built": "hd785_hyd_accum",
+   "gas": "азот",
+   "precharge": [
+    6.2,
+    0.2
+   ],
+   "precharge_temp_C": [
+    20,
+    5
+   ],
+   "gas_volume_l": 4.0,
+   "bore_mm": 100,
+   "precharge_schematic": 6.9,
+   "note": "6,2 ± 0,2 — [М] 175 и таблица нормативов 442; на схеме [М] 1897 — 6,9: принято 6,2"
+  },
+  {
+   "id": "ACC_P2",
+   "circuit": "brakes",
+   "name": "Аккумулятор стояночного тормоза 2 (правая сторона)",
+   "part": "721-32-10C71",
+   "group": "H3530-011002",
+   "ports": {
+    "O": "масло"
+   },
+   "source": "[М] 165, 175, 442",
+   "built": "hd785_hyd_accum",
+   "gas": "азот",
+   "precharge": [
+    6.2,
+    0.2
+   ],
+   "precharge_temp_C": [
+    20,
+    5
+   ],
+   "gas_volume_l": 4.0,
+   "bore_mm": 100,
+   "precharge_schematic": 6.9,
+   "note": "6,2 ± 0,2 — [М] 175 и таблица нормативов 442; на схеме [М] 1897 — 6,9: принято 6,2"
+  },
+  {
+   "id": "ACC_R",
+   "circuit": "brakes",
+   "name": "Аккумулятор заднего тормоза (левая сторона, задний)",
+   "part": "721-32-10C71",
+   "group": "H3530-011007",
+   "ports": {
+    "O": "масло"
+   },
+   "source": "[М] 165, 175, 442",
+   "built": "hd785_hyd_accum",
+   "gas": "азот",
+   "precharge": [
+    6.2,
+    0.2
+   ],
+   "precharge_temp_C": [
+    20,
+    5
+   ],
+   "gas_volume_l": 4.0,
+   "bore_mm": 100,
+   "precharge_schematic": 6.9,
+   "note": "6,2 ± 0,2 — [М] 175 и таблица нормативов 442; на схеме [М] 1897 — 6,9: принято 6,2"
+  },
+  {
+   "id": "ACC_F",
+   "circuit": "brakes",
+   "name": "Аккумулятор переднего тормоза (левая сторона, передний)",
+   "part": "721-32-10C71",
+   "group": "H3530-011007",
+   "ports": {
+    "O": "масло"
+   },
+   "source": "[М] 165, 175, 442",
+   "built": "hd785_hyd_accum",
+   "gas": "азот",
+   "precharge": [
+    6.2,
+    0.2
+   ],
+   "precharge_temp_C": [
+    20,
+    5
+   ],
+   "gas_volume_l": 4.0,
+   "bore_mm": 100,
+   "precharge_schematic": 6.9,
+   "note": "6,2 ± 0,2 — [М] 175 и таблица нормативов 442; на схеме [М] 1897 — 6,9: принято 6,2"
+  },
+  {
+   "id": "CV_P1",
+   "circuit": "brakes",
+   "name": "Обратный клапан у ACC_P1",
+   "part": "56B-43-17340",
+   "group": "H3530-011003 / 008",
+   "ports": {
+    "in": "",
+    "out": "ACC_P1.O"
+   },
+   "source": "[М] 165 (поз. 12), рис. 416 / 420",
+   "crack": "НЕТ ДАННЫХ",
+   "built": "hd785_hyd_accum"
+  },
+  {
+   "id": "CV_P2",
+   "circuit": "brakes",
+   "name": "Обратный клапан у ACC_P2",
+   "part": "56B-43-17340",
+   "group": "H3530-011003 / 008",
+   "ports": {
+    "in": "",
+    "out": "ACC_P2.O"
+   },
+   "source": "[М] 165 (поз. 12), рис. 416 / 420",
+   "crack": "НЕТ ДАННЫХ",
+   "built": "hd785_hyd_accum"
+  },
+  {
+   "id": "CV_R",
+   "circuit": "brakes",
+   "name": "Обратный клапан у ACC_R",
+   "part": "56B-43-17340",
+   "group": "H3530-011003 / 008",
+   "ports": {
+    "in": "",
+    "out": "ACC_R.O"
+   },
+   "source": "[М] 165 (поз. 12), рис. 416 / 420",
+   "crack": "НЕТ ДАННЫХ",
+   "built": "hd785_hyd_accum"
+  },
+  {
+   "id": "CV_F",
+   "circuit": "brakes",
+   "name": "Обратный клапан у ACC_F",
+   "part": "56B-43-17340",
+   "group": "H3530-011003 / 008",
+   "ports": {
+    "in": "",
+    "out": "ACC_F.O"
+   },
+   "source": "[М] 165 (поз. 12), рис. 416 / 420",
+   "crack": "НЕТ ДАННЫХ",
+   "built": "hd785_hyd_accum"
+  },
+  {
+   "id": "V_BRK",
+   "circuit": "brakes",
+   "name": "Тормозной клапан (педаль), двухконтурный",
+   "part": "(кабина K0200-296021)",
+   "group": "K0200-296021",
+   "ports": {
+    "PF": "",
+    "PR": "",
+    "A": "задний",
+    "B": "передний",
+    "C": "бачок"
+   },
+   "source": "[М] 166–168, 443",
+   "out_pressure": {
+    "front": [
+     6.4,
+     0.69,
+     -0.59
+    ],
+    "rear": [
+     9.8,
+     0.69
+    ]
+   },
+   "pedal_force_N": [
+    294,
+    29.4
+   ]
+  },
+  {
+   "id": "V_SEC",
+   "circuit": "brakes",
+   "name": "Клапан вспомогательного тормоза",
+   "part": "(кабина K0200-296021)",
+   "group": "K0200-296021",
+   "ports": {
+    "P": "",
+    "PP": "давление отпуска стояночного",
+    "A": "",
+    "B": "",
+    "C": "бачок"
+   },
+   "source": "[М] 169"
+  },
+  {
+   "id": "V_PRK",
+   "circuit": "brakes",
+   "name": "Электромагнитный клапан стояночного тормоза",
+   "part": "561-43-8A882",
+   "group": "H3540-029007E",
+   "ports": {
+    "P": "",
+    "A": "",
+    "T": ""
+   },
+   "source": "[М] 187, 1897",
+   "release_pressure": [
+    9.85,
+    0.98,
+    -0.49
+   ],
+   "note": "обесточен — тормоз включён"
+  },
+  {
+   "id": "PS_PRK",
+   "circuit": "brakes",
+   "name": "Реле давления стояночного / вспомогательного тормоза",
+   "part": "561-06-8A920",
+   "group": "H3540-029007E",
+   "ports": {
+    "p": ""
+   },
+   "source": "[М] 1897",
+   "switch": {
+    "closes_below": [
+     4.41,
+     0.49
+    ],
+    "opens_above": [
+     5.39,
+     0.49
+    ]
+   }
+  },
+  {
+   "id": "V_RET",
+   "circuit": "brakes",
+   "name": "Распределительный клапан замедлителя (пропорциональный) ×2",
+   "part": "569-43-83171",
+   "group": "H3540-029013",
+   "ports": {
+    "P": "",
+    "A": "",
+    "T": ""
+   },
+   "source": "[М] 188, 1897",
+   "out_pressure": [
+    0.0,
+    6.4
+   ]
+  },
+  {
+   "id": "PS_RET",
+   "circuit": "brakes",
+   "name": "Реле давления замедлителя",
+   "part": "418-43-37681",
+   "group": "H3540-029013",
+   "ports": {
+    "p": ""
+   },
+   "source": "[М] 1897",
+   "switch": {
+    "closes_below": [
+     0.392,
+     0.049
+    ],
+    "opens_above": [
+     0.59,
+     0.098
+    ]
+   }
+  },
+  {
+   "id": "PS_LOW",
+   "circuit": "brakes",
+   "name": "Низкое давление аккумуляторов",
+   "part": "(датчики K0200-296023)",
+   "group": "K0200-296023",
+   "ports": {
+    "p": ""
+   },
+   "source": "[М] 1897",
+   "warn_below": 8.8
+  },
+  {
+   "id": "SA_F",
+   "circuit": "brakes",
+   "name": "Регулятор зазора передний (на тормозе, ×2)",
+   "part": "НЕТ ДАННЫХ",
+   "group": "F4400-029011 / 024",
+   "ports": {
+    "A": "вход",
+    "B": "выход"
+   },
+   "source": "[М] 177–180",
+   "piston_mm": 55,
+   "piston_pressure_kPa": [
+    9.8,
+    19.6
+   ],
+   "check_open": [
+    1.74,
+    0.05
+   ],
+   "check_close": [
+    1.09,
+    0.05
+   ],
+   "spring": {
+    "k_N_mm": 0.45,
+    "F_N": 54.9,
+    "L_mm": 76.3
+   }
+  },
+  {
+   "id": "SA_R",
+   "circuit": "brakes",
+   "name": "Регулятор зазора задний",
+   "part": "НЕТ ДАННЫХ",
+   "group": "F3500-011019",
+   "ports": {
+    "A": "вход",
+    "B": "выход"
+   },
+   "source": "[М] 177–180",
+   "piston_mm": 55,
+   "piston_pressure_kPa": [
+    9.8,
+    19.6
+   ],
+   "check_open": [
+    1.74,
+    0.05
+   ],
+   "check_close": [
+    1.09,
+    0.05
+   ],
+   "spring": {
+    "k_N_mm": 0.45,
+    "F_N": 45.6,
+    "L_mm": 97
+   }
+  },
+  {
+   "id": "B_F",
+   "circuit": "brakes",
+   "name": "Передние тормоза: рабочий и стояночный",
+   "part": "F4400-029002…004",
+   "group": "F4400",
+   "ports": {
+    "SVC": "",
+    "PRK": ""
+   },
+   "source": "[М] 181–183"
+  },
+  {
+   "id": "B_R",
+   "circuit": "brakes",
+   "name": "Задние тормоза: рабочий и стояночный",
+   "part": "F3500-011007",
+   "group": "F3500",
+   "ports": {
+    "SVC": "",
+    "PRK": ""
+   },
+   "source": "[М] 184–186"
+  },
+  {
+   "id": "MAN_P",
+   "circuit": "brakes",
+   "name": "Блок раздачи стояночного контура",
+   "part": "561-43-84530",
+   "group": "H3530-011004",
+   "ports": {
+    "1": "от ACC_P1",
+    "2…5": "к клапанам"
+   },
+   "source": "рис. 417",
+   "built": "hd785_hyd_accum"
+  },
+  {
+   "id": "V_BCV",
+   "circuit": "brake_cooling",
+   "name": "Распределительный клапан масла охлаждения тормозов (BCV) ×2",
+   "part": "561-60-69900",
+   "group": "H0125-004 / 002",
+   "ports": {
+    "P": "от насоса",
+    "Q2": "к тормозу",
+    "BY": "к поддону"
+   },
+   "source": "[М] 96–97, 1895",
+   "pilot_relief": 0.882,
+   "note": "тормоз включён — соленоид обесточен, весь поток в тормоз"
+  },
+  {
+   "id": "CL_BRK",
+   "circuit": "brake_cooling",
+   "name": "Маслоохладитель тормозов и ГТР",
+   "part": "C0110-019009",
+   "group": "C0110",
+   "ports": {
+    "in": "",
+    "out": ""
+   },
+   "source": "[М] 1895",
+   "dp_sensor": 0.319
+  },
+  {
+   "id": "PAN_TM",
+   "circuit": "transmission",
+   "name": "Поддон коробки передач",
+   "part": "F3300-008043",
+   "group": "F3300-008043",
+   "ports": {
+    "S": "",
+    "R": ""
+   },
+   "source": "[М] 77",
+   "volume_l": 368,
+   "refill_l": 205,
+   "strainer_mesh": 100
+  },
+  {
+   "id": "F_TM",
+   "circuit": "transmission",
+   "name": "Фильтры масла КПП / охлаждения тормозов (гидробак поз. 5)",
+   "part": "561-60-81510 / 81511",
+   "group": "H0100-011002",
+   "ports": {
+    "in": "",
+    "out": ""
+   },
+   "source": "[М] 220, 1895",
+   "bypass_dp": 0.15,
+   "clog_switch": [
+    0.29,
+    0.05
+   ]
+  },
+  {
+   "id": "TC_REL",
+   "circuit": "transmission",
+   "name": "Предохранительный клапан ГТР",
+   "part": "НЕТ ДАННЫХ",
+   "group": "F3300",
+   "ports": {
+    "in": ""
+   },
+   "source": "[М] 1895",
+   "relief": [
+    0.89,
+    0.05
+   ],
+   "outlet_pressure": [
+    0.44,
+    0.59
+   ]
+  },
+  {
+   "id": "TM_REL",
+   "circuit": "transmission",
+   "name": "Главный клапан давления КПП",
+   "part": "НЕТ ДАННЫХ",
+   "group": "F3300",
+   "ports": {
+    "in": ""
+   },
+   "source": "[М] 440, 1895",
+   "main": {
+    "N,F1-F3,R": [
+     3.53,
+     0.2
+    ],
+    "F4-F7": [
+     2.16,
+     0.2
+    ]
+   },
+   "clutches": {
+    "HI,4": [
+     1.61,
+     0.2
+    ],
+    "3": [
+     2.01,
+     0.2
+    ],
+    "2": [
+     3.29,
+     0.25
+    ],
+    "1,R": [
+     3.43,
+     0.2
+    ],
+    "lockup": [
+     1.52,
+     0.2
+    ]
+   }
+  },
+  {
+   "id": "V_COLD",
+   "circuit": "transmission",
+   "name": "Клапан холодного слива ×2",
+   "part": "561-84-63310",
+   "group": "H3310-002004",
+   "ports": {
+    "in": "",
+    "out": ""
+   },
+   "source": "рис. 389",
+   "relief": "НЕТ ДАННЫХ"
+  }
+ ],
+ "lines": [
+  {
+   "id": "L_SUC",
+   "circuit": "steering_hoist",
+   "from": "T_HYD.S",
+   "to": "P_STR.S",
+   "parts": [
+    "561-61-81110",
+    "07260-19932",
+    "561-61-81130",
+    "561-61-81160"
+   ],
+   "group": "H3410-036012, H0100-011013, F3300-008044",
+   "inner_d_mm": 93.6,
+   "hose_len_mm": 320.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": "всасывание",
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "Medium Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "L_P1",
+   "circuit": "steering_hoist",
+   "from": "P_STR.P1",
+   "to": "F_HP1.in",
+   "parts": [
+    "561-87-81920"
+   ],
+   "group": "H3410-036007",
+   "inner_d_mm": 38.1,
+   "hose_len_mm": 1150.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": false,
+   "note": "в модели рукав укорочен до 703 мм (указание 21.12)"
+  },
+  {
+   "id": "L_P2",
+   "circuit": "steering_hoist",
+   "from": "P_STR.P2",
+   "to": "F_HP2.in",
+   "parts": [
+    "561-87-81912"
+   ],
+   "group": "H3410-036007",
+   "inner_d_mm": 38.1,
+   "hose_len_mm": 1260.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": false,
+   "note": "в модели 880 мм"
+  },
+  {
+   "id": "L_F1",
+   "circuit": "steering_hoist",
+   "from": "F_HP1.out",
+   "to": "V_DEM.A",
+   "parts": [
+    "07088-014A7",
+    "561-87-85131"
+   ],
+   "group": "H0100-011017",
+   "inner_d_mm": 38.1,
+   "hose_len_mm": 750.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "L_F2",
+   "circuit": "steering_hoist",
+   "from": "F_HP2.out",
+   "to": "V_DEM.B",
+   "parts": [
+    "07088-01408",
+    "561-87-85140"
+   ],
+   "group": "H0100-011017",
+   "inner_d_mm": 38.1,
+   "hose_len_mm": 800.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": true,
+   "note": "какой фильтр к какому порту — ОЦЕНКА"
+  },
+  {
+   "id": "L_DE",
+   "circuit": "steering_hoist",
+   "from": "V_DEM.E",
+   "to": "V_STR.P",
+   "parts": [
+    "02766-00606",
+    "561-61-84122"
+   ],
+   "group": "H0100-011018, H3410-036017 / 018",
+   "inner_d_mm": 19.1,
+   "hose_len_mm": 600.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "L_STR_T",
+   "circuit": "steering_hoist",
+   "from": "V_STR.T",
+   "to": "T_HYD.R",
+   "parts": [
+    "561-61-84152"
+   ],
+   "group": "H3410-036017 / 018",
+   "inner_d_mm": "НЕТ ДАННЫХ",
+   "hose_len_mm": null,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": "слив",
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": null,
+   "est": true
+  },
+  {
+   "id": "L_LS",
+   "circuit": "steering_hoist",
+   "from": "V_STR.LS",
+   "to": "V_DEM.G",
+   "parts": [
+    "02765-004A4",
+    "561-61-84180"
+   ],
+   "group": "H0100-011018, H3410-036017",
+   "inner_d_mm": 12.7,
+   "hose_len_mm": 450.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "L_XA",
+   "circuit": "steering_hoist",
+   "from": "V_STR.L",
+   "to": "V_XOV.PA",
+   "parts": [
+    "561-61-8A350"
+   ],
+   "group": "H3410-036017",
+   "inner_d_mm": "НЕТ ДАННЫХ",
+   "hose_len_mm": null,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": null,
+   "est": true
+  },
+  {
+   "id": "L_XB",
+   "circuit": "steering_hoist",
+   "from": "V_STR.R",
+   "to": "V_XOV.PB",
+   "parts": [
+    "561-61-8A370"
+   ],
+   "group": "H3410-036017",
+   "inner_d_mm": "НЕТ ДАННЫХ",
+   "hose_len_mm": null,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": null,
+   "est": true
+  },
+  {
+   "id": "L_XA2",
+   "circuit": "steering_hoist",
+   "from": "V_XOV.A2",
+   "to": "C_STR_L.B",
+   "parts": [
+    "07088-40606"
+   ],
+   "group": "H3410-036006",
+   "inner_d_mm": 19.1,
+   "hose_len_mm": 600.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": false,
+   "built": "hd785_hyd_crossover",
+   "note": "привязка полостей к каналам — ОЦЕНКА: перекрёстная, чтобы цилиндры поворачивали в одну сторону"
+  },
+  {
+   "id": "L_XB2",
+   "circuit": "steering_hoist",
+   "from": "V_XOV.B2",
+   "to": "C_STR_L.R",
+   "parts": [
+    "07088-406A7"
+   ],
+   "group": "H3410-036006",
+   "inner_d_mm": 19.1,
+   "hose_len_mm": 750.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": false,
+   "built": "hd785_hyd_crossover",
+   "note": "привязка полостей к каналам — ОЦЕНКА: перекрёстная, чтобы цилиндры поворачивали в одну сторону"
+  },
+  {
+   "id": "L_XA1",
+   "circuit": "steering_hoist",
+   "from": "V_XOV.A1",
+   "to": "C_STR_R.R",
+   "parts": [
+    "07088-40606"
+   ],
+   "group": "H3410-036006",
+   "inner_d_mm": 19.1,
+   "hose_len_mm": 600.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": false,
+   "built": "hd785_hyd_crossover",
+   "note": "привязка полостей к каналам — ОЦЕНКА: перекрёстная, чтобы цилиндры поворачивали в одну сторону"
+  },
+  {
+   "id": "L_XB1",
+   "circuit": "steering_hoist",
+   "from": "V_XOV.B1",
+   "to": "C_STR_R.B",
+   "parts": [
+    "07088-40607"
+   ],
+   "group": "H3410-036006",
+   "inner_d_mm": 19.1,
+   "hose_len_mm": 700.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": false,
+   "built": "hd785_hyd_crossover",
+   "note": "привязка полостей к каналам — ОЦЕНКА: перекрёстная, чтобы цилиндры поворачивали в одну сторону"
+  },
+  {
+   "id": "L_DC",
+   "circuit": "steering_hoist",
+   "from": "V_DEM.C",
+   "to": "V_HST.P",
+   "parts": [],
+   "group": "H0100-011019",
+   "inner_d_mm": 50.0,
+   "hose_len_mm": null,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": null,
+   "est": true
+  },
+  {
+   "id": "L_HB",
+   "circuit": "steering_hoist",
+   "from": "V_HST.B",
+   "to": "C_HST_L.BOT, C_HST_R.BOT",
+   "parts": [
+    "561-87-8A220"
+   ],
+   "group": "H3410-036008A, H0100-011020",
+   "inner_d_mm": "НЕТ ДАННЫХ",
+   "hose_len_mm": null,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": null,
+   "est": true
+  },
+  {
+   "id": "L_HA",
+   "circuit": "steering_hoist",
+   "from": "V_HST.A",
+   "to": "C_HST_L.HEAD, C_HST_R.HEAD",
+   "parts": [
+    "561-87-8A210",
+    "02765-00619"
+   ],
+   "group": "H3410-036008A, H0100-011020",
+   "inner_d_mm": 19.1,
+   "hose_len_mm": 1900.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "L_EA",
+   "circuit": "steering_hoist",
+   "from": "V_EPC.A",
+   "to": "V_HST.PA",
+   "parts": [
+    "02765-00231"
+   ],
+   "group": "H0100-011028",
+   "inner_d_mm": 6.3,
+   "hose_len_mm": 3100.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 3.4,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "L_EB",
+   "circuit": "steering_hoist",
+   "from": "V_EPC.B",
+   "to": "V_HST.PB",
+   "parts": [
+    "02765-00235"
+   ],
+   "group": "H0100-011028",
+   "inner_d_mm": 6.3,
+   "hose_len_mm": 3500.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 3.4,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "L_HT",
+   "circuit": "steering_hoist",
+   "from": "V_HST.T",
+   "to": "F_LP.in",
+   "parts": [],
+   "group": "H0100-011021A",
+   "inner_d_mm": 50.0,
+   "hose_len_mm": null,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": "слив",
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": null,
+   "est": true
+  },
+  {
+   "id": "B_1",
+   "circuit": "brakes",
+   "from": "P_TC.P3",
+   "to": "F_BRK.in",
+   "parts": [
+    "02765-00526"
+   ],
+   "group": "H3540-029001",
+   "inner_d_mm": 15.9,
+   "hose_len_mm": 2600.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 22.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "B_2",
+   "circuit": "brakes",
+   "from": "F_BRK.out",
+   "to": "V_CHG.P",
+   "parts": [
+    "02767-00512"
+   ],
+   "group": "H3530-011005",
+   "inner_d_mm": 15.9,
+   "hose_len_mm": 1200.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 22.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "B_3",
+   "circuit": "brakes",
+   "from": "V_CHG.T",
+   "to": "T_BRK.R",
+   "parts": [
+    "02767-00529"
+   ],
+   "group": "H3530-011005",
+   "inner_d_mm": 15.9,
+   "hose_len_mm": 2900.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": "слив",
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "B_4",
+   "circuit": "brakes",
+   "from": "V_CHG.ACC",
+   "to": "ACC_P2.O",
+   "parts": [
+    "02766-00311"
+   ],
+   "group": "H3530-011005",
+   "inner_d_mm": 9.5,
+   "hose_len_mm": 1100.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": false,
+   "built": "hd785_hyd_accum"
+  },
+  {
+   "id": "B_5",
+   "circuit": "brakes",
+   "from": "ACC_P2.O",
+   "to": "V_CHG.PP",
+   "parts": [
+    "02767-00308"
+   ],
+   "group": "H3530-011005",
+   "inner_d_mm": 9.5,
+   "hose_len_mm": 800.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": false,
+   "built": "hd785_hyd_accum"
+  },
+  {
+   "id": "B_6",
+   "circuit": "brakes",
+   "from": "CV_P1.in",
+   "to": "CV_P2.in",
+   "parts": [
+    "561-43-94560"
+   ],
+   "group": "H3530-011005",
+   "inner_d_mm": 8.4,
+   "hose_len_mm": null,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": null,
+   "est": true,
+   "built": "hd785_hyd_accum"
+  },
+  {
+   "id": "B_7",
+   "circuit": "brakes",
+   "from": "ACC_P1.O",
+   "to": "MAN_P",
+   "parts": [
+    "02766-00513"
+   ],
+   "group": "H3530-011005",
+   "inner_d_mm": 15.9,
+   "hose_len_mm": 1300.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": false,
+   "built": "hd785_hyd_accum"
+  },
+  {
+   "id": "B_8",
+   "circuit": "brakes",
+   "from": "MAN_P",
+   "to": "CV_R.in, CV_F.in",
+   "parts": [
+    "561-43-94440"
+   ],
+   "group": "H3530-011008, H3540-029003",
+   "inner_d_mm": 8.4,
+   "hose_len_mm": null,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": null,
+   "est": true,
+   "note": "линия между сторонами — трубки H3540, не построены"
+  },
+  {
+   "id": "B_9",
+   "circuit": "brakes",
+   "from": "ACC_R.O",
+   "to": "V_BRK.PR",
+   "parts": [
+    "02766-00617"
+   ],
+   "group": "H3530-011009",
+   "inner_d_mm": 19.1,
+   "hose_len_mm": 1700.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "B_10",
+   "circuit": "brakes",
+   "from": "ACC_F.O",
+   "to": "V_BRK.PF",
+   "parts": [
+    "02766-00615"
+   ],
+   "group": "H3530-011009",
+   "inner_d_mm": 19.1,
+   "hose_len_mm": 1500.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 20.6,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "B_11",
+   "circuit": "brakes",
+   "from": "V_BRK.B",
+   "to": "SA_F.A",
+   "parts": [
+    "561-43-83320",
+    "561-43-83332"
+   ],
+   "group": "H3540-029003 / 016 / 017",
+   "inner_d_mm": "НЕТ ДАННЫХ",
+   "hose_len_mm": null,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 6.4,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": null,
+   "est": true
+  },
+  {
+   "id": "B_12",
+   "circuit": "brakes",
+   "from": "SA_F.B",
+   "to": "B_F.SVC",
+   "parts": [],
+   "group": "F4400-029011 / 024",
+   "inner_d_mm": "НЕТ ДАННЫХ",
+   "hose_len_mm": null,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 6.4,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": null,
+   "est": true
+  },
+  {
+   "id": "B_13",
+   "circuit": "brakes",
+   "from": "V_BRK.A",
+   "to": "SA_R.A",
+   "parts": [
+    "561-43-83361",
+    "02766-00511"
+   ],
+   "group": "H3540-029003 / 015A",
+   "inner_d_mm": 15.9,
+   "hose_len_mm": 1100.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 9.8,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "B_14",
+   "circuit": "brakes",
+   "from": "SA_R.B",
+   "to": "B_R.SVC",
+   "parts": [],
+   "group": "F3500-011019",
+   "inner_d_mm": "НЕТ ДАННЫХ",
+   "hose_len_mm": null,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 9.8,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": null,
+   "est": true
+  },
+  {
+   "id": "B_15",
+   "circuit": "brakes",
+   "from": "V_PRK.A",
+   "to": "B_F.PRK, B_R.PRK",
+   "parts": [
+    "02766-006A3",
+    "561-43-8B150"
+   ],
+   "group": "H3540-029008B",
+   "inner_d_mm": 19.1,
+   "hose_len_mm": 350.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 9.85,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "High Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "C_1",
+   "circuit": "brake_cooling",
+   "from": "P_BRC.P",
+   "to": "V_BCV.P",
+   "parts": [
+    "561-61-85813"
+   ],
+   "group": "H3510-006001",
+   "inner_d_mm": "НЕТ ДАННЫХ",
+   "hose_len_mm": null,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 0.882,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": null,
+   "est": true
+  },
+  {
+   "id": "C_2",
+   "circuit": "brake_cooling",
+   "from": "V_BCV.Q2",
+   "to": "B_R (охлаждение)",
+   "parts": [
+    "07298-01223",
+    "07298-01221"
+   ],
+   "group": "H3510-006002",
+   "inner_d_mm": 31.8,
+   "hose_len_mm": 4400.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 0.882,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "Medium Pressure",
+    "Medium Pressure"
+   ],
+   "est": false
+  },
+  {
+   "id": "C_3",
+   "circuit": "brake_cooling",
+   "from": "CL_BRK.out",
+   "to": "B_F (охлаждение)",
+   "parts": [
+    "561-61-8A760"
+   ],
+   "group": "H3510-006003 / 004",
+   "inner_d_mm": 31.8,
+   "hose_len_mm": 1800.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 0.59,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "Medium Pressure"
+   ],
+   "est": false,
+   "note": "4 рукава по 1800 мм параллельно"
+  },
+  {
+   "id": "C_4",
+   "circuit": "brake_cooling",
+   "from": "B_R / B_F (слив)",
+   "to": "F_TM.in",
+   "parts": [
+    "561-61-85262",
+    "07260-28728"
+   ],
+   "group": "H3510-006007",
+   "inner_d_mm": 88.5,
+   "hose_len_mm": 280.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": 0.319,
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "Medium Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "C_5",
+   "circuit": "transmission",
+   "from": "P_TC.P1",
+   "to": "F_TM",
+   "parts": [
+    "561-61-84661",
+    "07296-020A7"
+   ],
+   "group": "F3300-008045",
+   "inner_d_mm": 50.8,
+   "hose_len_mm": 750.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": "НЕТ ДАННЫХ",
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "Medium Pressure"
+   ],
+   "est": true
+  },
+  {
+   "id": "C_6",
+   "circuit": "transmission",
+   "from": "V_COLD.out",
+   "to": "PAN_TM.R",
+   "parts": [
+    "07297-01412",
+    "561-84-82730"
+   ],
+   "group": "F3300-008050, H3310-002004",
+   "inner_d_mm": 38.1,
+   "hose_len_mm": 1200.0,
+   "tube_len_mm": "НЕТ ДАННЫХ",
+   "circuit_pressure_max": "НЕТ ДАННЫХ",
+   "rated_pressure": "НЕТ ДАННЫХ",
+   "hose_class": [
+    "Medium Pressure"
+   ],
+   "est": true
+  }
+ ],
+ "failures": [
+  {
+   "node": "ACC_*",
+   "mode": "утечка азота",
+   "effect": "precharge падает → меньше запас: число торможений при заглушённом двигателе; клапан V_CHG чаще включается",
+   "check": "зарядка 6,2 ± 0,2 МПа при 20 ± 5 °C ([М] 442)"
+  },
+  {
+   "node": "CV_*",
+   "mode": "негерметичность обратного клапана",
+   "effect": "аккумулятор разряжается в сторону насоса и соседних контуров при остановке двигателя"
+  },
+  {
+   "node": "V_CHG",
+   "mode": "заедание золотника 3 открытым",
+   "effect": "насос постоянно на слив, давление аккумуляторов не растёт выше утечки, сигнал низкого давления < 8,8 МПа"
+  },
+  {
+   "node": "V_CHG",
+   "mode": "сломана пружина 5C регулятора",
+   "effect": "включение и отключение ниже 11,8 / 20,6 МПа"
+  },
+  {
+   "node": "V_PRK",
+   "mode": "обрыв питания соленоида",
+   "effect": "давление отпуска 9,85 МПа сбрасывается — стояночный тормоз включается пружинами"
+  },
+  {
+   "node": "V_XOV",
+   "mode": "негерметичность клапана 706-73-85600",
+   "effect": "полости L и R сообщаются: увод колёс, увеличенный ход руля"
+  },
+  {
+   "node": "F_LP",
+   "mode": "засорение",
+   "effect": "перепад > 0,12 МПа — открыт перепускной клапан, неочищенное масло"
+  },
+  {
+   "node": "P_STR",
+   "mode": "отказ насоса / остановка двигателя",
+   "effect": "PS_HP < 0,59 МПа — включается аварийный насос рулевого через порт D"
+  }
+ ]
+}

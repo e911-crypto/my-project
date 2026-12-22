@@ -69,7 +69,7 @@ class PF:
 
     def mesh(self, lo, hi, step, fn):
         G = self.grid(lo, hi, step)
-        return G.mesh(fn(G.P * 1000.0) / 1000.0)
+        return G.mesh_fn(fn, 1e3)
 
 
 # ------------------------------ сеточные помощники ------------------------------

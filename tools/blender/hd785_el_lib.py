@@ -247,7 +247,7 @@ def lug(coll, M, fig, pn, p, n, d, hole, sq, t=0.0, tag="cable_lug"):
     """Наконечник кольцевой: p — центр отверстия на опорной плоскости, n — вверх от неё, d — к кабелю. Возвращает (объект, точка входа жилы, касательная)."""
     dc, di = AWG[sq]; n = V(n).normalized(); d = V(d); d = (d - n * d.dot(n)).normalized(); e = n.cross(d); t = t or max(0.0012, 0.16 * dc)
     w = max(hole * 1.05 + 0.006, dc * 1.35); rb = dc / 2 + 0.0002; ro = rb + t * 0.9; Lp = w / 2 + 0.002; Lb = max(0.010, 1.6 * dc); bm = new()
-    X.plate(bm, V(p), d, e, n, X.rpoly([(-w / 2, -w / 2), (Lp + 0.004, -w / 2), (Lp + 0.004, w / 2), (-w / 2, w / 2)], [w * 0.36, 0.001, 0.001, w * 0.36], 6), t, [X.circ(0, 0, hole / 2 + 0.0004, 20)], r=0.0004)
+    X.plate(bm, V(p), d, e, n, X.rpoly([(-w / 2, -w / 2), (w * 0.18, -w / 2), (w * 0.50, -0.30 * dc), (Lp + 0.004, -0.30 * dc), (Lp + 0.004, 0.30 * dc), (w * 0.50, 0.30 * dc), (w * 0.18, w / 2), (-w / 2, w / 2)], [w * 0.36, 0.001, 0.001, 0.0005, 0.0005, 0.001, 0.001, w * 0.36], 6), t, [X.circ(0, 0, hole / 2 + 0.0004, 20)], r=0.0004)
     q = V(p) + d * (Lp + 0.0005) + n * ro; turn(bm, q, d, [(0, 0), (ro, 0), (ro, Lb), (rb, Lb), (rb, 0.0035), (0, 0.0035)], 20)
     o = obj(coll, M, tag, pn, fig, bm, "el_tin", 8600.0)
     return o, q + d * 0.004, d, Lb - 0.004
@@ -273,7 +273,7 @@ def lug_off(sq):
 def boot(coll, M, fig, pn, p, n, d, r, h, sq, L, color="el_red", tag="terminal_cap", wall=0.0016, z0=0.0002, d2=None, up=0.0):
     """Резиновый колпачок клеммы: стакан r × h над болтом (p — центр наконечника, n — вверх) с окном под ствол наконечника и патрубком по кабелю сечения sq.
     d2 — направление второго кабеля на той же клемме (второе окно), up — подъём верхнего наконечника стопки."""
-    p, n, d = V(p), V(n).normalized(), V(d); d = (d - n * d.dot(n)).normalized(); e = n.cross(d); bm = new(); off = lug_off(sq); rt = max(AWG[sq][1] / 2, off) + 0.0003 + wall; zb = min(off + rt + up, h - 0.45 * r)
+    p, n, d = V(p), V(n).normalized(), V(d); d = (d - n * d.dot(n)).normalized(); e = n.cross(d); bm = new(); off = lug_off(sq); rt = max(AWG[sq][1] / 2, math.hypot(off, 0.30 * AWG[sq][0])) + 0.0003 + wall; zb = min(off + rt + up, h - 0.45 * r)
     ph = math.asin(min(0.97, rt / r)); N = 26; arcs = [(ph, 2 * math.pi - ph)]
     if d2 is not None:
         q = math.atan2(V(d2).dot(e), V(d2).dot(d)) % (2 * math.pi); arcs = [(ph, q - ph), (q + ph, 2 * math.pi - ph)]
@@ -283,7 +283,7 @@ def boot(coll, M, fig, pn, p, n, d, r, h, sq, L, color="el_red", tag="terminal_c
         an = [t0 + (t1 - t0) * k / N for k in range(N + 1)]; pol = [(r * math.cos(t), r * math.sin(t)) for t in an] + [((r - wall) * math.cos(t), (r - wall) * math.sin(t)) for t in an[::-1]]
         X.plate(bm, p + n * z0, d, e, n, pol, zb - z0 + 0.0002, r=0.0)
     turn(bm, p + n * zb, n, [(r - wall, 0), (r, 0), (r, h - zb - 0.35 * r), (r * 0.82, h - zb - 0.10 * r), (r * 0.45, h - zb), (0, h - zb + 0.0005), (0, h - zb - wall), (r * 0.40, h - zb - wall), (r * 0.72, h - zb - 0.10 * r - wall), (r - wall, h - zb - 0.42 * r)], 26)
-    q = p + n * (off + up); x0 = r * math.cos(ph) - 0.0006; pipe(bm, q + d * x0, d, rt, rt - wall, r - x0 + L, 22, 0.0004)
+    q = p + n * (off + up); x0 = max(r * math.cos(ph) - 0.0006, 0.68 * lug_off(sq) + 0.0058); pipe(bm, q + d * x0, d, rt, rt - wall, r - x0 + L, 22, 0.0004)
     return obj(coll, M, tag, pn, fig, bm, color, 1150.0)
 
 
@@ -294,14 +294,16 @@ TCL = 0.0012
 def clip_c(p, n, t, r, side=1, g=0.0):
     """Центр кабеля в хомуте 04434: p — отверстие лапки на плоскости (нормаль n), t — вдоль кабеля, r — радиус петли, side — сторона петли."""
     n, t = V(n).normalized(), V(t).normalized(); e = n.cross(t).normalized() * side
-    return V(p) + e * (r + TCL + 0.0085 + g) + n * (r + TCL)
+    return V(p) + e * (r + TCL + 0.0112 + g) + n * (r + TCL)
 
 
 def clip(coll, M, fig, pn, p, n, t, r, side=1, bolt=("01010-81016", "01643-31032"), d=0.010, L=0.016, w=0.0, mat="ext_zinc", lining=True, g=0.0):
     """Хомут 04434 (лента с резиновой обкладкой) с болтом: лапка на плоскости p, петля вокруг кабеля; возвращает (объекты, центр кабеля)."""
     n, t = V(n).normalized(), V(t).normalized(); e = n.cross(t).normalized() * side; w = w or (0.016 if d > 0.009 else 0.012); c = clip_c(p, n, t, r, side, g); ts = TCL; out = []; bm = new()
-    lt = r + ts + 0.0085 + g
-    X.plate(bm, V(p), t, -e, n, X.rpoly(X.rect(-w / 2, -lt + 0.0004, w / 2, 0.0095), [0.0004, 0.0004, 0.004, 0.004], 4), 2 * ts, [X.circ(0, 0, d / 2 + 0.0005, 16)], r=0.0003)
+    lt = r + ts + 0.0112 + g
+    x = math.sqrt(2 * r * ts - ts * ts)                                   # верхний слой лапки кончается у петли
+    for z0, l1 in ((0.0, lt), (ts - 0.0001, lt - x - 0.0003)):
+        X.plate(bm, V(p) + n * z0, t, -e, n, X.rpoly(X.rect(-w / 2, -l1, w / 2, 0.0095), [0.0004, 0.0004, 0.004, 0.004], 4), ts, [X.circ(0, 0, d / 2 + 0.0005, 16)], r=0.0002)
     N = 28; a0 = -math.pi / 2; pts = []
     for ro, rev in ((r + ts, False), (r, True)):
         L_ = [(ro * math.cos(a0 + 2 * math.pi * k / N), ro * math.sin(a0 + 2 * math.pi * k / N)) for k in range(N)]; pts.append(L_)
@@ -372,6 +374,15 @@ def connector(coll, M, fig, pn, p, a, up, n=2, male=True, color="el_grey", tag="
     return [o, s], p + a * 0.0375
 
 
+def dt_clip(coll, M, fig, pn, p, n, t, hole=0.0105, w=0.0130, L=0.036, tag="connector_clip"):
+    """Пластина-держатель разъёма DT 08193: лапка с отверстием (p — центр, n — от опоры), язык вдоль t заходит в паз корпуса разъёма, на конце — усы."""
+    n, t = V(n).normalized(), V(t).normalized(); e = n.cross(t); bm = new(); k = hole / 2 + 0.0055
+    X.plate(bm, V(p), t, e, n, X.rpoly([(-k, -k), (k, -k), (k + 0.003, -w / 2), (k + L, -w / 2), (k + L, w / 2), (k + 0.003, w / 2), (k, k), (-k, k)], [0.003, 0.002, 0.001, 0.002, 0.002, 0.001, 0.002, 0.003], 4), 0.0010, [X.circ(0, 0, hole / 2 + 0.0003, 24)], r=0.0002)
+    for s in (-1, 1):
+        X.plate(bm, V(p) + t * (k + L - 0.010) + e * (s * (w / 2 - 0.0009)) + n * 0.0009, t, n, e * s, X.rpoly([(0, 0), (0.0070, 0), (0.0055, 0.0016), (0.0010, 0.0016)], 0.0003, 2), 0.0008, r=0.0)
+    return obj(coll, M, tag, pn, fig, bm, "el_zincw")
+
+
 def ring_term(coll, M, fig, pn, p, n, d, hole, tag="ring_terminal"):
     """Кольцевая клемма тонкого провода (1,25…2 мм²): возвращает объект и точку выхода провода."""
     n = V(n).normalized(); d = V(d); d = (d - n * d.dot(n)).normalized(); e = n.cross(d); w = hole + 0.0045; bm = new()
@@ -409,8 +420,8 @@ def bearing(coll, M, fig, pn, p, a, bore, od, B, nb=8, tag="bearing", seal=False
         q = 2 * math.pi * k / nb; c0 = p + a * (B / 2) + (u * math.cos(q) + v * math.sin(q)) * rm; turn(bm, c0 - a * rb, a, [(rb * math.sin(math.pi * j / 8), rb * (1 - math.cos(math.pi * j / 8))) for j in range(9)], 14)
     out.append(obj(coll, M, tag + "_balls", pn, fig, bm, "el_steel")); bm = new()
     for s in (0, 1):                                                     # сепаратор: два штампованных кольца у шариков
-        turn(bm, p + a * (B / 2 + (rb * 0.80 if s else -rb * 0.80 - 0.0006)), a, [(rm - 0.28 * rb, 0), (rm + 0.28 * rb, 0), (rm + 0.28 * rb, 0.0006), (rm - 0.28 * rb, 0.0006)], seg)
-    if (B / 2) > rb * 0.80 + 0.0008:
+        turn(bm, p + a * (B / 2 + (rb + 0.0001 if s else -rb - 0.0007)), a, [(rm - 0.28 * rb, 0), (rm + 0.28 * rb, 0), (rm + 0.28 * rb, 0.0006), (rm - 0.28 * rb, 0.0006)], seg)
+    if (B / 2) > rb + 0.0008:
         out.append(obj(coll, M, tag + "_cage", pn, fig, bm, "el_brass", 7850.0))
     else:
         bm.free()
@@ -418,11 +429,24 @@ def bearing(coll, M, fig, pn, p, a, bore, od, B, nb=8, tag="bearing", seal=False
         bm = new()
         for s in (0, 1):
             turn(bm, p + a * (B - 0.0012 if s else 0.0004), a, [(r1 + 0.0002, 0), (r2 - 0.0002, 0), (r2 - 0.0002, 0.0008), (r1 + 0.0002, 0.0008)], seg)
-        if rb * 0.80 + 0.0008 < B / 2 - 0.0014:
+        if rb + 0.0008 < B / 2 - 0.0014:
             out.append(obj(coll, M, tag + "_shield", pn, fig, bm, "el_steel"))
         else:
             bm.free()
     return out
+
+
+def pan(bm, base, a, d, L):
+    """Винт с полукруглой головкой и крестовым шлицем (JIS B 1111): base — опорная плоскость головки, a — наружу, стержень L в сторону −a."""
+    a = V(a).normalized(); base = V(base); r, k = {0.004: (3.5, 2.6), 0.005: (4.5, 3.3), 0.006: (5.25, 3.9), 0.008: (7.0, 5.2)}.get(d, (d * 875, d * 650)); r, k = r * 0.001, k * 0.001
+    h = new(); turn(h, base, a, [(0, 0), (r, 0), (r, k * 0.38), (r * 0.93, k * 0.66), (r * 0.72, k * 0.90), (r * 0.42, k), (0, k)], 28); u, v = basis(a); u, v = u * math.cos(0.11) + v * math.sin(0.11), v * math.cos(0.11) - u * math.sin(0.11); w, c = d * 0.09, d * 0.45
+    pl = [(-w, -c), (w, -c), (w, -w), (c, -w), (c, w), (w, w), (w, c), (-w, c), (-w, w), (-c, w), (-c, -w), (-w, -w)]; cu = new(); X.plate(cu, base + a * k * 0.40, u, v, a, pl, k * 0.8, r=0.0); X.boolean(h, cu); join(bm, h)
+    FST.stud(bm, base + a * 0.0002, -a, d, L + 0.0002, conv=_bl); return bm
+
+
+def join(bm, other):
+    """Добавить сетку other к bm (отдельные оболочки одной детали) и освободить её."""
+    me = bpy.data.meshes.new("_j"); other.to_mesh(me); other.free(); bm.from_mesh(me); bpy.data.meshes.remove(me); return bm
 
 
 def check(coll, lim=1e-7):

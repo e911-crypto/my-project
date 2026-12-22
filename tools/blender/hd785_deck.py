@@ -16,6 +16,7 @@ import bpy, bmesh
 from mathutils import Vector, Quaternion
 import hd785_frame as F
 import hd785_fastener as FST
+import hd785_frame_dims as FD                 # стыки рамы v3
 from hd785_frame import _bl, _prism_zy, _prism_uv, _prism_xz, _circ, _rev
 from hd785_front_support import box, rev, bolt_w, hexa
 
@@ -24,16 +25,19 @@ G444, G01, G02, G03, G04, G05, G06, G07, G08 = ("J3210-009001", "L3100-086001", 
                                                 "L3100-086005", "L3100-086006", "L3100-086007", "L3100-086008")
 
 # ---- задние опоры  [«Задняя опора L.H. 8A780», «Задняя опора R.H. 81795», «Задние вязкие опоры кабины»] ----
-ZC, YC, FLW = 1.9975, 2.987, 0.43           # центр и сторона фланцев поперечины рамы ([Р]); 21.12.2026: было 2,1755 — короб
+ZC, YC, FLW = FD.FL_ZC, FD.FL_YC, 2 * FD.FL_HALF   # рама v3 (22.12.2026): 2,027; 2,925; было 1,9975; 2,987
+                                            # прежняя запись:           # центр и сторона фланцев поперечины рамы ([Р]); 21.12.2026: было 2,1755 — короб
                                             # поперечины был 0,82 м по z (фланцы съехали вперёд на 0,178); по мануалу [М] стр. 159
                                             # фланец z 1,77…2,23 (patch_topcross.py, docs/measure/exhaust_J3510.md)
 BZ = (ZC - 0.15, ZC + 0.15)                 # ширина балок по z — внутри кольца болтов фланца
-RL = dict(x0=0.915, x1=0.961, xe=2.70, y0=2.84, y1=3.14, t=0.012, tt=0.025)   # фланец 46 мм: конец болта М24×75 вровень с тылом
+RL = dict(x0=FD.FL_L_X, x1=FD.FL_L_X + 0.046, xe=2.70, y0=2.80, ye=2.945, y1=3.14, t=0.012, tt=0.025)   # y0 / ye — низ балки у фланца и у конца: рис. 444, балка сужается наружу (было 2,84 постоянно)
+#    # фланец 46 мм: конец болта М24×75 вровень с тылом
                                                                                  # фланца рамы (за ним стенка портала 22 мм — проверка 20.12.2026)
-SLOT_ZC, SLOT_XC, SLOT_L, SLOT_W = 1.9775, -1.7275, 1.125, 0.19   # прорезь опоры R.H. под трубу выпуска (x −1,165…−2,29: у фланца открыта —
+SLOT_ZC, SLOT_XC, SLOT_L, SLOT_W = 1.9775, -1.965, 0.660, 0.19   # рис. 444: 0,6 длины швеллера; было x −1,7275, длина 1,125 при фланце на −1,155
+#    # прорезь опоры R.H. под трубу выпуска (x −1,165…−2,29: у фланца открыта —
                                                                  # верх трубы Ø203 выходит в прорезь сразу за фланцем) — ОЦЕНКА по рис. 444
 EXH_PLATE_BOLTS = [(-2.135, 1.866), (-1.985, 1.866), (-1.795, 1.866), (-1.645, 1.866)]   # = hd785_exhaust_pipe.PLATE_BOLTS
-RR = dict(x0=-1.155, x1=-1.175, xe=-2.70, y1=3.02, yb0=2.78, yb1=2.90, t=0.010)
+RR = dict(x0=FD.FL_R_X, x1=FD.FL_R_X - 0.020, xe=-2.70, y1=3.02, yb0=2.78, yb1=2.90, t=0.010)
 CAB_MX = (1.225, 2.55)
 # ---- платформы  [«Палуба», «Платформа 8A151», «Платформа 8A140», «Рёбра платформ»] ----
 DECK_B, DECK_T, TS, LIP = 3.02, 3.10, 0.006, 0.040
@@ -236,12 +240,14 @@ def rear_supports(coll, M):
     for mx in CAB_MX:
         hp += [_circ(mx, ZC, 0.066, 32)[::-1]] + [_circ(mx + dx, ZC + dz, 0.00875, 12)[::-1] for dx in (-0.055, 0.055) for dz in (-0.055, 0.055)]
     _prism_xz(bm, [(x1, z0), (x1, z1), (xe, z1), (xe, z0)], y1 - tt, y1, hp)
-    _prism_xz(bm, [(x1, z0), (x1, z1), (xe, z1), (xe, z0)], y0, y0 + t)
-    box(bm, x1, xe, y0 + t, y1 - tt, z0, z0 + t)
-    box(bm, x1, xe, y0 + t, y1 - tt, z1 - t, z1)
-    box(bm, xe - t, xe, y0 + t, y1 - tt, z0 + t, z1 - t)
+    ye = RL["ye"]; yb = lambda x: y0 + (ye - y0) * (x - x1) / (xe - x1)              # низ балки: наклон по рис. 444
+    side = lambda za, zb, q: _prism_uv(bm, (0, 0, za), (1, 0, 0), (0, 1, 0), (0, 0, 1), q, zb - za)
+    side(z0, z1, [(x1, yb(x1)), (xe, yb(xe)), (xe, yb(xe) + t), (x1, yb(x1) + t)])
+    for za in (z0, z1 - t):
+        side(za, za + t, [(x1, yb(x1) + t), (xe, yb(xe) + t), (xe, y1 - tt), (x1, y1 - tt)])
+    box(bm, xe - t, xe, yb(xe) + t, y1 - tt, z0 + t, z1 - t)
     for xg in (1.60, 2.05):                                                   # диафрагмы между опорами кабины — ОЦЕНКА
-        box(bm, xg, xg + 0.010, y0 + t, y1 - tt, z0 + t, z1 - t)
+        box(bm, xg, xg + 0.010, yb(xg + 0.010) + t, y1 - tt, z0 + t, z1 - t)
     for xs, s in ((1.45, -1), (2.00, -1), (1.75, 1), (2.30, 1), (2.62, 1)):  # 5 скоб по рис. 444: 2 спереди, 3 сзади
         side_tab(bm, xs, y1 - 0.06, z0 if s < 0 else z1, s)
     out.append(F._obj(coll, M, "support@561-46-8A780@%s" % G444, bm, "black", STEEL, True))
@@ -264,9 +270,9 @@ def rear_supports(coll, M):
     Lc = abs(xe - x1)
     for zw in (z0, z1 - t):
         _prism_uv(bm, (x1, y1 - t, zw), (-1, 0, 0), (0, -1, 0), (0, 0, 1),
-                  [(0, 0), (Lc, 0), (Lc, y1 - t - RR["yb1"]), (0.30, y1 - t - RR["yb0"]), (0, y1 - t - RR["yb0"])], t)
+                  [(0, 0), (Lc, 0), (Lc, y1 - t - RR["yb1"]), (0.22, y1 - t - RR["yb0"]), (0, y1 - t - RR["yb0"])], t)
     box(bm, xe, xe + t, RR["yb1"], y1 - t, z0 + t, z1 - t)
-    for xs in (-1.55, -2.35):
+    for xs in (-1.90, -2.45):
         for zz, s in ((z0, -1), (z1, 1)):
             side_tab(bm, xs, y1 - 0.06, zz, s)
     for x, z in pts_m20:
@@ -405,6 +411,9 @@ def platform_inner(coll, M):
         wnut(bm, (x, DECK_T - TS, z), (0, -1, 0), 0.010, 0.008)
     for z in JOINT_Z:
         wnut(bm, (XJ + 0.006, JOINT_Y, z), (1, 0, 0), 0.012, 0.010)
+    import hd785_reservoir as RS                                           # бобышки M10 клипс рукавов бачка на внутреннем борту (рис. 193 поз. 16) — места ОЦЕНКА
+    for y, z in ((RS.C1B.y - 0.030, RS.C1B.z), (RS.C2.y + 0.0212, RS.C2.z + 0.0212), (RS.C22.y, RS.C22.z + 0.030)):
+        RS.weld_boss(bm, Vector((RS.X_PL, y, z)), Vector((1, 0, 0)), RS.BOSS_H)
     return F._obj(coll, M, "platform@561-98-8A140@%s" % G01, bm, "yellow", STEEL, True)
 
 

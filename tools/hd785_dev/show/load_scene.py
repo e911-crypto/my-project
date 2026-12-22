@@ -39,7 +39,9 @@ print("PARTS", len(parts), "objects", n)
 if os.path.exists(eng):
     with bpy.data.libraries.load(eng, link=False) as (src, dst):
         dst.objects = list(src.objects)
-    T = Matrix.Translation((0, -3.11, 1.7)) @ Matrix.Rotation(math.pi / 2, 4, 'Z')
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'blender'))
+    import hd785_engine_pose
+    T = hd785_engine_pose.matrix()               # место и наклон двигателя (22.12.2026, docs/measure/engine_pose.md)
     k = 0
     for o in dst.objects:
         if o is None or o.type != 'MESH': continue

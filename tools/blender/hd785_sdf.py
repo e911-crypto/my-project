@@ -26,9 +26,38 @@ class Grid:
         self.hi = np.asarray(hi, float) + 2 * step
         self.step = step
         self.n = np.ceil((self.hi - self.lo) / step).astype(int) + 1
-        ax = [self.lo[i] + step * np.arange(self.n[i]) for i in range(3)]
-        U, V, W = np.meshgrid(*ax, indexing='ij')
-        self.P = np.stack([U.ravel(), V.ravel(), W.ravel()], 1)    # локальные точки (N, 3)
+        self.ax = [self.lo[i] + step * np.arange(self.n[i]) for i in range(3)]
+        self._P = None
+
+    @property
+    def P(self):
+        """Все локальные точки сетки (N, 3) — создаются только по требованию (для больших сеток — гигабайты)."""
+        if self._P is None:
+            U, V, W = np.meshgrid(*self.ax, indexing='ij'); self._P = np.stack([U.ravel(), V.ravel(), W.ravel()], 1)
+        return self._P
+
+    def eval_fn(self, fn, k=1.0, B=8, safe=1.4, batch=600000):
+        """Поле fn(точки × k) / k по блокам B³: блок считается, только если поверхность может через него проходить (|поле| в центре меньше
+        полудиагонали блока × safe: поле расстояний меняется не быстрее 1 на единицу длины; safe — запас на сглаживания). Остальные блоки — знак
+        центра. Точки поверхности те же, что при полном расчёте; память — на пачку блоков, а не на всю сетку (22.12.2026)."""
+        n = self.n; vol = np.empty(tuple(n), np.float32); st = [np.arange(0, n[i], B) for i in range(3)]; hd = 0.5 * B * self.step * math.sqrt(3.0) * safe
+        ix = np.stack(np.meshgrid(*st, indexing='ij'), -1).reshape(-1, 3); hi = np.minimum(ix + B, n)
+        C = np.stack([0.5 * (self.ax[i][ix[:, i]] + self.ax[i][hi[:, i] - 1]) for i in range(3)], 1)
+        F = np.concatenate([np.asarray(fn(C[q:q + batch] * k), float) for q in range(0, len(C), batch)]) / k; near = np.abs(F) < hd
+        for (a, b, c), (d, e, f), v in zip(ix[~near], hi[~near], F[~near]):
+            vol[a:d, b:e, c:f] = v
+        I = np.nonzero(near)[0]; q = 0
+        while q < len(I):
+            blk = I[q:q + max(1, batch // B ** 3)]; q += len(blk); P = []
+            for i in blk:
+                (a, b, c), (d, e, f) = ix[i], hi[i]; U, V, W = np.meshgrid(self.ax[0][a:d], self.ax[1][b:e], self.ax[2][c:f], indexing='ij'); P.append(np.stack([U.ravel(), V.ravel(), W.ravel()], 1))
+            R = np.asarray(fn(np.concatenate(P) * k), float) / k; o = 0
+            for i, p in zip(blk, P):
+                (a, b, c), (d, e, f) = ix[i], hi[i]; vol[a:d, b:e, c:f] = R[o:o + len(p)].reshape(d - a, e - b, f - c); o += len(p)
+        return vol
+
+    def mesh_fn(self, fn, k=1.0, bm=None):
+        return self.mesh(self.eval_fn(fn, k), bm)
 
     def world(self, L):
         return self.O + L @ self.E.T

@@ -10,7 +10,7 @@ from mathutils import Matrix
 
 import hd785_cabin_base as B
 import hd785_ext_lib as X
-from hd785_cabin_base import EX, EY, EZ, Fr, J, Kit, PLA, RUB, STL, V, YF, pl, rc, rr, sig, sym, text
+from hd785_cabin_base import EX, EY, EZ, Fr, J, Kit, PLA, RUB, STL, V, XWL, XWR, YF, pl, rc, rr, sig, sym, text
 from hd785_cabin_dash import knob_ribbed, ring_rev
 
 GC, GW, GP, GP2, GB = "K0200-367036", "K0200-348036", "K0200-367019", "K0200-366020", "K0200-348021"
@@ -56,10 +56,12 @@ def housing(k):
     bm = bmesh.new(); B.loft(bm, [S(0.018, -0.0480), S(0.011, -0.0484), S(0.005, -0.0505), S(0.0016, -0.0550), S(0.0, -0.0620), S(0.0, -0.1110), S(0.0012, -0.1125)])
     c = bmesh.new(); X.rev(c, f.at(0.0003, 0.0002, -0.0900), f.n, [(0.0, 0.0), (0.0595, 0.0), (0.0595, 0.060), (0.0, 0.060)], 48); B.cut(bm, c)
     c = bmesh.new(); pl(c, f, rr(0.0880, -0.084, 0.130, -0.047, 0.002), 0.022, r=0.0, w=-0.0970); B.cut(bm, c)
-    c = bmesh.new(); pl(c, f, rr(-0.135, -0.0130, -0.0660, 0.0210, 0.002), 0.030, r=0.0, w=-0.1010); B.cut(bm, c)
+    c = bmesh.new(); pl(c, f, rr(-0.135, -0.0155, -0.0660, 0.0235, 0.002), 0.036, r=0.0, w=-0.1040); B.cut(bm, c)
     J(k("stalk_case_front", pn, bm, "int_plastic", 900), TELE)
     bm = bmesh.new(); B.loft(bm, [S(0.0012, -0.1135), S(0.0, -0.1150), S(0.0, -0.1500), S(0.006, -0.1780), S(0.012, -0.1860), S(0.020, -0.1885)])
     c = bmesh.new(); pl(c, f, rr(0.0840, -0.062, 0.130, 0.052, 0.003), 0.013, r=0.0, w=-0.1270); B.cut(bm, c)
+    for p, a, r in ((f.at(0, 0, -0.200), f.n, 0.0195), (WF.at(-0.098, 0.028, -0.150) - (WF.u * -1.0 + WF.n * 0.15).normalized() * 0.002, (WF.u * -1.0 + WF.n * 0.15).normalized(), 0.0160)):      # проход вала и гнездо переключателя стеклоочистителя
+        c = bmesh.new(); X.rev(c, p, a, [(0.0, 0.0), (r, 0.0), (r, 0.10), (0.0, 0.10)], 28); B.cut(bm, c)
     J(k("stalk_case_rear", pn, bm, "int_plastic", 900), TELE)
     bm = bmesh.new(); pl(bm, f, rr(0.0842, -0.0615, 0.0856, 0.0515, 0.0), 0.0125, r=0.0, w=-0.1268); J(k("stalk_slot", pn, bm, "int_black"), TELE)
     bm = bmesh.new(); g = f.sub(-0.0985, 0.0, -0.04802)         # надписи R / L / PASS на левом крае передней половины (фото col.png)
@@ -73,7 +75,7 @@ def housing(k):
 
 def stalk_turn(k):
     """56B-06-16711 — свет и поворотники (фото stalks.png: стержень Ø 10,7, раструб, цилиндр Ø 18 × 45 с поворотным концом)."""
-    k.fig = GW; pn = "56B-06-16711"; O = WF.at(-0.100, 0.004, -0.088); d = (WF.u * -1.0 + WF.n * 0.20).normalized(); g = Fr(O, WF.v, d.cross(WF.v) * -1.0 if False else WF.v.cross(d) * -1.0)
+    k.fig = GW; pn = "56B-06-16711"; O = WF.at(-0.100, 0.004, -0.088); d = (WF.u * -1.0 + WF.n * 0.20).normalized(); g = Fr(O, WF.v, WF.v.cross(d) * -1.0)
     ax = d; bm = bmesh.new(); X.rev(bm, O, ax, [(0.0, 0.0), (0.0058, 0.0), (0.0054, 0.045), (0.0058, 0.056), (0.0090, 0.078), (0.0095, 0.100), (0.0, 0.100)], 28); B.loft(bm, [[O + ax * s + WF.v * a + WF.n * b for a, b in B.sq(w, w, 5, 16)] for s, w in ((-0.030, 0.020), (0.012, 0.020), (0.018, 0.014))])
     o = k("stalk_turn", pn, bm, "int_gloss"); J(o, "int_stalk_turn", "rot", O, WF.n * -1.0, -14, 14, "Поворотники: вверх — R (правый), вниз — L (левый); фиксируется, возвращается при выравнивании руля. Угол ±14° — ОЦЕНКА", TELE, {"L": -14, "0": 0, "R": 14})
     sig(o, "Рычаг поворотов", "lights.turn_lever", "", -1, 1, {"-1": "L", "0": "0", "1": "R"}, src="рис. 559 поз. 5; фото детали", kind="input")
@@ -100,14 +102,14 @@ def stalk_turn(k):
 
 def stalk_wiper(k):
     """569-06-86720 — стеклоочиститель и омыватель: чёрный барабан слева сзади корпуса (фото knob.png)."""
-    k.fig = GW; pn = "569-06-86720"; O = WF.at(-0.098, 0.028, -0.150); ax = (WF.u * -1.0 + WF.n * 0.15).normalized(); vv = (WF.v - ax * ax.dot(WF.v)).normalized(); f = Fr(O, ax.cross(vv) * -1.0, vv) if False else Fr(O, vv, ax.cross(vv))
+    k.fig = GW; pn = "569-06-86720"; O = WF.at(-0.098, 0.028, -0.150); ax = (WF.u * -1.0 + WF.n * 0.15).normalized(); vv = (WF.v - ax * ax.dot(WF.v)).normalized()
     f = Fr(O, vv.cross(ax), vv)                                  # n = ax
     bm = bmesh.new(); X.rev(bm, O, ax, [(0.0, 0.0), (0.0130, 0.0), (0.0130, 0.024), (0.0155, 0.026), (0.0155, 0.030), (0.0, 0.030)], 32); pl(bm, f, X.rpoly([(-0.012, -0.022), (0.012, -0.022), (0.014, -0.006), (-0.014, -0.006)], 0.003), 0.016, r=0.001, w=0.004); J(k("wiper_body", pn, bm, "int_black"), TELE)
     bm = bmesh.new(); knob_ribbed(bm, f, 0.0160, 0.0120, 24, 0.0300); knob_ribbed(bm, f, 0.0160, 0.0120, 24, 0.0540); X.rev(bm, O + ax * 0.0420, ax, [(0.0, 0.0), (0.0157, 0.0), (0.0157, 0.0125), (0.0, 0.0125)], 32); o = k("wiper_ring", pn, bm, "int_gloss")
     J(o, "int_stalk_wiper", "rot", O, ax, 0, 90, "Стеклоочиститель: поворот кольца OFF — INT — LOW — HI; фиксируется. Шаг 30° — ОЦЕНКА", TELE, {"OFF": 0, "INT": 30, "LOW": 60, "HI": 90}); sig(o, "Стеклоочиститель", "cab.wiper_mode", "", 0, 3, {"0": "OFF", "1": "INT", "2": "LOW", "3": "HI"}, src="фото 569-06-86720", kind="input")
     bm = bmesh.new()
     for i, s in enumerate(("OFF", "INT", "LOW", "HI")):
-        a = math.radians(28 - 30 * i); n = f.u * math.sin(a) + f.v * math.cos(a) if False else (WF.n * math.cos(a) + WF.v * math.sin(a)); n = (n - ax * n.dot(ax)).normalized(); text(bm, Fr(O + ax * 0.0483 + n * 0.01572, -ax, n.cross(-ax)), s, 0.0028)
+        a = math.radians(28 - 30 * i); n = WF.n * math.cos(a) + WF.v * math.sin(a); n = (n - ax * n.dot(ax)).normalized(); text(bm, Fr(O + ax * 0.0483 + n * 0.01572, -ax, n.cross(-ax)), s, 0.0028)
     J(k("wiper_marks", pn, bm, "int_mark"), "int_stalk_wiper")
     bm = bmesh.new(); X.rev(bm, O + ax * 0.0655, ax, [(0.0, 0.0), (0.0125, 0.0), (0.0125, 0.0055), (0.0112, 0.0070), (0.0, 0.0072)], 32); o = k("washer_btn", pn, bm, "int_black"); J(o, "int_washer_btn", "lin", O, -ax, 0, 0.004, "Омыватель: нажать торец — подача воды, пока нажата; возвратная", "int_stalk_wiper", {"отпущена": 0, "нажата": 0.004}); sig(o, "Омыватель", "cab.washer", "", 0, 1, src="фото 569-06-86720", kind="input")
     bm = bmesh.new(); sym(bm, f.sub(0, 0, 0.0728), "wash", 0.0135); J(k("washer_mark", pn, bm, "int_mark"), "int_washer_btn")
@@ -150,9 +152,11 @@ def column(k):
     # кронштейн кузова с двумя бобышками (рис. 558, штриховой «Cab Body»)
     bm = bmesh.new()
     for s in (-1, 1):
-        x = W0.x + s * 0.0445 - 0.003; X.plate(bm, (x, 0, 0), EZ, EY, EX, X.rpoly([(PIV.z - 0.030, PIV.y - 0.030), (4.293, PIV.y - 0.075), (4.256, PIV.y + 0.060), (PIV.z + 0.040, PIV.y + 0.050), (PIV.z - 0.030, PIV.y + 0.030)], 0.012), 0.006, r=0.001); X.rev(bm, (W0.x + (0.0410 if s > 0 else -0.0535), PIV.y, PIV.z), EX, [(0.0, 0.0), (0.0130, 0.0), (0.0130, 0.0125), (0.0, 0.0125)], 20)
-    P = X.path2([(PIV.z - 0.045, PIV.y - 0.060), (PIV.z - 0.020, PIV.y - 0.085), (4.293, PIV.y - 0.085)], 0.01, 4); X.bent(bm, [(0, -0.085), (P[-1][0], -0.085), (P[-1][0], 0.085), (0, 0.085)], [[(0.115 + a, b) for a, b in X.circ(0, 0, 0.030, 24)]], 0.004, P, lambda z, y, u: V((W0.x + u, y, z)), 0.0006)
+        x = W0.x + s * 0.0445 - 0.003; X.plate(bm, (x, 0, 0), EZ, EY, EX, X.rpoly([(PIV.z - 0.030, PIV.y - 0.030), (4.262, PIV.y - 0.075), (4.252, 3.5705), (PIV.z + 0.040, PIV.y + 0.050), (PIV.z - 0.030, PIV.y + 0.030)], 0.012), 0.006, r=0.001); X.rev(bm, (W0.x + (0.0410 if s > 0 else -0.0535), PIV.y, PIV.z), EX, [(0.0, 0.0), (0.0130, 0.0), (0.0130, 0.0125), (0.0, 0.0125)], 20)
+    P = X.path2([(PIV.z - 0.045, PIV.y - 0.060), (PIV.z - 0.020, PIV.y - 0.085), (4.262, PIV.y - 0.085)], 0.01, 4); X.bent(bm, [(0, -0.085), (P[-1][0], -0.085), (P[-1][0], 0.085), (0, 0.085)], [[(0.080 + a, b) for a, b in X.circ(0, 0, 0.030, 24)]], 0.004, P, lambda z, y, u: V((W0.x + u, y, z)), 0.0006)
     k("column_bracket", "(без номера) Cab Body", bm, "int_steel_dk", STL)
+    # поперечная балка кузова под лобовым стеклом (рис. 542, 543: труба от стойки к стойке) — к ней приварен кронштейн колонки
+    bm = bmesh.new(); X.plate(bm, (XWR - 0.001, 0, 0), EZ, EY, EX, X.rpoly([(4.2240, 3.5700), (4.2530, 3.5700), (4.2530, 3.6110), (4.2240, 3.6110)], 0.005), XWL - XWR + 0.002, [X.rpoly([(4.2270, 3.5730), (4.2500, 3.5730), (4.2500, 3.6080), (4.2270, 3.6080)], 0.003)], 0.0004); k("front_beam", "(без номера) Cab Body", bm, "int_steel_dk", STL)
     for s in (-1, 1):
         k.screw("01436-01025", 0.010, 0.025, (W0.x + s * 0.0535, PIV.y, PIV.z), (s, 0, 0), "hex", "int_zinc", "01643-31032")
     # кожух 56E-40-23360: гнутый лист П-образный вокруг узла наклона, открыт вперёд; кронштейн 56E-40-23351
@@ -194,6 +198,9 @@ def treadle(k, f, L, W_, T, pn, mat, tag, ribs, letter=None, round_top=True):
 
 
 letter_y = lambda L: L * 0.635
+# порты клапанов педалей (рис. 542, 0,40 пкс/мм): место от оси корпуса на уровне пола, направление, резьба; srv — рабочий 561-43-86130, sec — вспомогательный 561-43-86140
+VALVE_PORTS = {"srv": [((0.0, -0.0760, -0.0385), (0, 0, -1), 0.020), ((0.0, -0.1320, -0.0385), (0, 0, -1), 0.020), ((0.0345, -0.0760, 0.0060), (1, 0, 0), 0.020), ((0.0345, -0.1320, 0.0060), (1, 0, 0), 0.020), ((-0.0345, -0.0340, 0.0060), (-1, 0, 0), 0.024)],
+               "sec": [((0.0, -0.0340, -0.0385), (0, 0, -1), 0.020), ((0.0, -0.1350, -0.0430), (0, 0, -1), 0.020), ((-0.0400, -0.1370, 0.0060), (-1, 0, 0), 0.020)]}
 
 
 def brake(k, pn, node, x0, z0, top, W_, mat, tag, L, func, travel, bolts, ribs, letter, sg, nm, ld):
@@ -203,7 +210,7 @@ def brake(k, pn, node, x0, z0, top, W_, mat, tag, L, func, travel, bolts, ribs, 
     bm = bmesh.new(); pl(bm, f, rc(0, L * 0.46, W_ * 0.78, L * 0.80, 0.006), 0.0045, r=0.0006, w=-0.0050)
     for s in (-1, 1):
         X.plate(bm, f.at(s * W_ * 0.34 - 0.002, 0, 0), f.v, f.n, f.u, X.rpoly([(-0.004, -0.004), (L * 0.62, -0.004), (L * 0.55, -0.020), (0.028, -0.026), (-0.004, -0.022)], 0.006), 0.004, [X.circ(0.012, -0.012, 0.0042, 14)], 0.0005)
-    X.rev(bm, f.at(-W_ * 0.50, 0.012, -0.012), f.u, [(0.0, 0.0), (0.0062, 0.0), (0.0062, 0.003), (0.0042, 0.003), (0.0042, W_ - 0.003), (0.0062, W_ - 0.003), (0.0062, W_), (0.0, W_)], 18); J(k("pedal_frame_" + tag, pn, bm, "int_zinc", STL), node)
+    wp = W_ + 0.007; X.rev(bm, f.at(-wp * 0.50, 0.012, -0.012), f.u, [(0.0, 0.0), (0.0062, 0.0), (0.0062, 0.003), (0.0042, 0.003), (0.0042, wp - 0.003), (0.0062, wp - 0.003), (0.0062, wp), (0.0, wp)], 18); J(k("pedal_frame_" + tag, pn, bm, "int_zinc", STL), node)
     c = V((x0, YF, z0 + 0.075)); hp = c + EY * 0.0; bm = bmesh.new(); y1 = f.at(0, 0, -0.008) ; t = (hp.z - h.z) / d.z; ty = h.y + d.y * t - 0.014 - 0.010
     prof = [(0.0, 0.004)] + [(0.0215 - 0.0040 * (i % 2) - 0.0006 * i, 0.006 + (ty - YF - 0.016) * i / 9.0) for i in range(10)] + [(0.0100, ty - YF - 0.004), (0.0090, ty - YF), (0.0, ty - YF)]
     X.rev(bm, hp, EY, prof, 28); k("pedal_boot_" + tag, pn, bm, "int_black", RUB)
@@ -211,11 +218,15 @@ def brake(k, pn, node, x0, z0, top, W_, mat, tag, L, func, travel, bolts, ribs, 
     bm = bmesh.new(); pw, pz0, pz1 = 0.108, z0 - 0.030, z0 + 0.125; pq = X.rpoly([(x0 - pw / 2, pz0), (x0 + pw / 2, pz0), (x0 + pw / 2, pz1), (x0 - pw / 2, pz1)], 0.014); bs = [(x0 + a, z0 + b) for a, b in bolts]
     X.plate(bm, (0, YF + 0.0002, 0), EX, EZ, EY, pq, 0.010, [X.circ(a, b, 0.0055, 14) for a, b in bs] , 0.0015)
     for s in (-1, 1):
-        X.plate(bm, (x0 + s * W_ * 0.40 - 0.004, 0, 0), EZ, EY, EX, X.rpoly([(piv.z - 0.014, YF + 0.008), (piv.z + 0.020, YF + 0.008), (piv.z + 0.010, piv.y + 0.010), (piv.z - 0.010, piv.y + 0.010)], 0.006), 0.0075, [X.circ(piv.z, piv.y, 0.0044, 16)], 0.0008)
+        X.plate(bm, (x0 + s * (W_ * 0.40 + 0.0030) - 0.00375, 0, 0), EZ, EY, EX, X.rpoly([(piv.z - 0.014, YF + 0.008), (piv.z + 0.020, YF + 0.008), (piv.z + 0.010, piv.y + 0.010), (piv.z - 0.010, piv.y + 0.010)], 0.006), 0.0075, [X.circ(piv.z, piv.y, 0.0044, 16)], 0.0008)
     k("pedal_base_" + tag, pn, bm, "int_zinc" if mat == "int_red" else "int_steel_dk", STL)
-    bm = bmesh.new(); B.loft(bm, [[V((c.x + a, YF - y, c.z + b)) for a, b in B.sq(wd, h2, 7, 28)] for y, wd, h2 in ((0.0005, 0.070, 0.078), (0.085, 0.070, 0.078), (0.087, 0.060, 0.066), (0.120, 0.060, 0.066))]); X.rev(bm, (c.x, YF - 0.119, c.z), -EY, [(0.0, 0.0), (0.0230, 0.0), (0.0230, 0.018), (0.0160, 0.021), (0.0160, 0.032), (0.0, 0.033)], 28)
-    for a in (0.030, 0.070):
-        X.rev(bm, (c.x - 0.0345, YF - a, c.z), -EX, [(0.0, 0.0), (0.0135, 0.0), (0.0135, 0.008), (0.0, 0.008)], 20)
+    LV = [(0.0005, 0.070, 0.078), (0.1500, 0.070, 0.078)] if tag == "srv" else [(0.0005, 0.070, 0.078), (0.1170, 0.070, 0.078), (0.1180, 0.081, 0.087), (0.1560, 0.081, 0.087)]
+    bm = bmesh.new(); B.loft(bm, [[V((c.x + a, YF - y, c.z + b)) for a, b in B.sq(wd, h2, 7, 28)] for y, wd, h2 in LV]); hb = LV[-1][0]; ct = bmesh.new()
+    for p, n, dp in VALVE_PORTS[tag]:                       # отверстия портов — до приливов
+        X.rev(ct, V((c.x, YF, c.z)) + V(p) - V(n) * 0.0055, n, [(0.0, 0.0), (dp / 2 + 0.0002, 0.0), (dp / 2 + 0.0002, 0.0075), (0.0, 0.0075)], 22)
+    B.cut(bm, ct); X.rev(bm, (c.x, YF - hb + 0.001, c.z), -EY, [(0.0, 0.0), (0.0255, 0.0), (0.0255, 0.018), (0.0180, 0.021), (0.0180, 0.032), (0.0, 0.033)], 28)
+    for p, n, dp in VALVE_PORTS[tag]:                       # приливы с цековкой под кольцо (рис. 542); штуцеры — hd785_cabin_floor
+        q = V((c.x, YF, c.z)) + V(p); u = V(n).orthogonal().normalized(); w = V(n).cross(u); X.plate(bm, q - V(n) * 0.0002, u, w, n, X.circ(0, 0, dp / 2 + 0.0050, 24), 0.0045, [X.circ(0, 0, dp / 2 + 0.0002, 22)], 0.0003); X.plate(bm, q + V(n) * 0.0042, u, w, n, X.circ(0, 0, dp / 2 + 0.0050, 24), 0.0018, [X.circ(0, 0, dp / 2 + 0.0020, 22)], 0.0003)
     k("pedal_valve_" + tag, pn, bm, "int_zinc", STL * 0.8)
     for a, b in bs:
         k.screw("01010-81025", 0.010, 0.025, (a, YF + 0.0104, b), EY, "hex", "int_zinc", "01643-31032")
@@ -247,12 +258,12 @@ def pedals(k):
     # ведомое звено: ось в щёках педали, ролик всё время на плите — угол при полном нажатии находится из касания
     R = Matrix.Rotation(math.radians(10.0), 3, -f.u); a2, r2 = piv + R @ (a - piv), piv + R @ (r0 - piv); gap = lambda q: (a2 + Matrix.Rotation(math.radians(q), 3, EX) @ (r2 - a2) - bf.O).dot(bf.n) - (r0 - bf.O).dot(bf.n)
     qs = min((abs(gap(q / 10.0)), abs(q), q / 10.0) for q in range(-600, 601))[2]
-    J(o, "int_acc_link", "rot", a, EX, min(0.0, qs), max(0.0, qs), "Рычаг с роликом акселератора: ведомое звено — ролик катится по плите; угол = %.2f × угол педали" % (qs / 10.0), "int_pedal_accelerator", {"отпущена": 0, "полный ход": qs})
+    J(o, "int_acc_link", "rot", a, EX, min(0.0, qs), max(0.0, qs), "Рычаг с роликом акселератора: ведомое звено — ролик катится по плите; угол = %.2f × угол педали" % (qs / 10.0), "int_pedal_accelerator", {"отпущена": 0, "полный ход": qs}); B.drive(o, "int_pedal_accelerator", [[0.0, 0.0], [10.0, qs]], "ролик катится по плите основания")
     sc = V((bf.O.x - 0.0494, a.y - 0.0255, a.z + 0.0095)); bm = bmesh.new()
     lo, hi = bf.at(0, 0.100, -0.020), bf.at(0, 0.165, -0.020)       # лапа датчика — к боковой полке швеллера
     X.plate(bm, (sc.x - 0.0002, 0, 0), EZ, EY, EX, X.rpoly([(lo.z, lo.y), (hi.z, hi.y), (sc.z + 0.017, sc.y - 0.004), (sc.z + 0.008, sc.y + 0.017), (sc.z - 0.012, sc.y + 0.014), (sc.z - 0.018, sc.y - 0.006)], 0.004), 0.0032, r=0.0004)
     X.rev(bm, sc, -EX, [(0.0, 0.0), (0.0200, 0.0), (0.0200, 0.012), (0.0180, 0.015), (0.0110, 0.016), (0.0110, 0.022), (0.0, 0.022)], 32); X.tube(bm, [a + V((-0.045, -0.020, 0.005)), a + V((-0.046, -0.060, 0.030)), V((a.x - 0.044, YF + 0.012, a.z + 0.070)), V((a.x - 0.040, YF + 0.010, 4.215))], 0.0045, 0.025, 12); k("acc_sensor", pn, bm, "int_black", 1800)
-    bm = bmesh.new(); P = X.path2([(-0.046, -0.0215), (-0.046, 0.0), (0.046, 0.0), (0.046, -0.0215)], 0.005, 4); g = bf.sub(0, 0.080, -0.0031); X.bent(bm, [(0, -0.075), (P[-1][0], -0.075), (P[-1][0], 0.115), (0, 0.115)], [], 0.0030, [(s, -x, y, w) for s, x, y, w in P] if False else P, lambda x, w, b: g.at(x, b, w), 0.0005); k("acc_channel", "(без номера) Cab Body", bm, "int_steel_dk", STL)
+    bm = bmesh.new(); P = X.path2([(-0.046, -0.0215), (-0.046, 0.0), (0.046, 0.0), (0.046, -0.0215)], 0.005, 4); g = bf.sub(0, 0.080, -0.0031); X.bent(bm, [(0, -0.075), (P[-1][0], -0.075), (P[-1][0], 0.115), (0, 0.115)], [], 0.0030, P, lambda x, w, b: g.at(x, b, w), 0.0005); k("acc_channel", "(без номера) Cab Body", bm, "int_steel_dk", STL)
     k.fig = GP2
     for x, b in ((-0.028, 0.055), (0.028, 0.055), (-0.028, 0.115), (0.028, 0.115)):
         k.screw("01010-80820", 0.008, 0.020, bf.at(x, b, 0.0042), bf.n, "hex", "int_zinc", "01643-30823")

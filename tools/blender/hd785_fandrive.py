@@ -26,12 +26,17 @@ XC = sum(BX) / len(BX)                             # средняя плоско
 AX = (HTH.Y0 * 1000.0 + HTH.FAN_C, 0.0)            # ось вентилятора (y, z) = (433, 0): фото side_filters, fan_drive_A5060.md «Высота оси»
 R_CR, R_TP, R_FN = 91.0, 77.0, 199.0               # расчётные радиусы шкивов
 TP = (200.0, -328.0)                               # ось натяжного шкива (y, z): ремень 2032,5 при оси вентилятора 433 (петля-треугольник, рис. 113) — ОЦЕНКА
-X_HF = HTH.X_F * 1000.0 - HTH.L_A                  # наружный торец корпуса термостатов −809,5
+X_HF = HTH.X_F * 1000.0 - HTH.L_A                  # передние полки корпуса термостатов −757,5 (22.12.2026: корпус переобмерен, было −809,5)
 # ---- вал-кронштейн 1 6215-61-3610
 BR_T = 25.0                                        # плита
 BR_X = (X_HF - BR_T, X_HF)
-SH_R, SH_X = 32.5, (BR_X[0] - 157.0, BR_X[0])      # вал Ø65 (подшипник 6313) — до торца с держателем 5
-BOSS_R, BOSS_X = 55.0, (BR_X[0] - 14.0, BR_X[0])  # прилив вала на плите (под манжету 7)
+# Концы вала и прилива заданы местом, а не толщиной плиты: плоскости ремней (шкив коленвала) и вентилятора (кольцо кожуха радиатора) не сдвигаются,
+# когда меняется глубина корпуса термостатов. Длина прилива 66 — по остатку; рис. 114 в масштабе подшипника 6313 даёт 102 — ОЦЕНКА, расхождение в
+# docs/measure/thermostat_A1730.md («НЕ СХОДИТСЯ»).
+SH_R, SH_X = 32.5, (-991.5, BR_X[0])              # вал Ø65 (подшипник 6313) — до торца с держателем 5
+BOSS_R, BOSS_X = 55.0, (-848.5, BR_X[0])          # заплечик вала под манжету 7
+BIG_R, BIG_X = 77.5, (-840.0, BR_X[0])            # прилив Ø155 на плите (рис. 114: 111 пкс при Ø140 подшипника = 100 пкс)
+GR_X = -812.0                                     # маслёнка 9 и пробка 8 на приливе
 # ---- корпус 2, подшипники 3, проставка 4
 BRG = ((BOSS_X[0] - 6.0 - 33.0, BOSS_X[0] - 6.0), (SH_X[0] + 5.0, SH_X[0] + 38.0))   # подшипники 6313 (x0, x1), B = 33
 C2 = {"bore": 70.0, "body": 100.0, "thick": 122.0, "fl": 131.0, "rfl": 170.0}
@@ -144,7 +149,7 @@ def build(coll, M):
 
     def sdf(lo, hi, step, fn):
         G = SD.Grid((0.0, 0.0, 0.0), E, (np.array(lo, float) - 0.0371) / 1e3, np.array(hi, float) / 1e3, step / 1e3)
-        return G.mesh(fn(G.P * 1e3) / 1e3)
+        return G.mesh_fn(fn, 1e3)
 
     def rev(c, prof, seg=64, closed=True):
         bm = bmesh.new(); HPI._rev(bm, B(*c), HF._bl(XN), prof, seg, closed); return bm
@@ -165,24 +170,27 @@ def build(coll, M):
 
     def bracket_f(P):
         x, y, z = P[:, 0], P[:, 1], P[:, 2]
-        y0 = HTH.Y0 * 1000.0                                                    # рис. 114: плита-«домик» 280 × 156, шпиль с отверстием Ø42 под строповку
-        plate = SD.extrude(SD.poly2d(np.c_[z, y], [(-140.0, y0 + 8.0), (140.0, y0 + 8.0), (140.0, y0 + 170.0), (28.0, y0 + 313.0), (-28.0, y0 + 313.0), (-140.0, y0 + 170.0)]), x, BR_X[0], BR_X[1], 3.0)
+        y0 = HTH.Y0 * 1000.0                                                    # рис. 114: плита-«домик» 312 × 368 по полкам корпуса, верх R 30 с отверстием Ø40
+        out = SD.hull_circles([(0.0, y0 + 338.0, 30.0)] + [(sz * 154.0, y0 + h, 2.0) for sz in (1, -1) for h in (4.0, 181.0)], 40)
+        plate = SD.extrude(SD.poly2d(np.c_[z, y], out), x, BR_X[0], BR_X[1], 2.0)
         ry = np.hypot(y - AX[0], z - AX[1])
         boss = np.maximum(ry - BOSS_R, np.maximum(BOSS_X[0] - x, x - BOSS_X[1] - 1.0))
         shaft = np.maximum(ry - SH_R, np.maximum(SH_X[0] - x, x - BOSS_X[0] + 1.0))
-        d = SD.smin(SD.smin(plate, boss, 6.0), shaft, 2.0)
+        big = np.maximum(ry - BIG_R, np.maximum(BIG_X[0] - x, x - BIG_X[1] - 1.0))
+        d = SD.smin(SD.smin(SD.smin(plate, big, 8.0), boss, 2.0), shaft, 2.0)
         cut = [np.maximum(np.hypot(y - (HTH.Y0 * 1e3 + c), z + b) - 6.6, np.maximum(BR_X[0] - 1.0 - x, x - BR_X[1] - 1.0)) for b, c in HTH.BR15]
-        cut.append(np.maximum(np.hypot(y - (y0 + 275.0), z) - 21.0, np.maximum(BR_X[0] - 1.0 - x, x - BR_X[1] - 1.0)))          # ушко (рым)
+        cut.append(np.maximum(np.hypot(y - (y0 + 310.0), z) - 20.0, np.maximum(BR_X[0] - 1.0 - x, x - BR_X[1] - 1.0)))          # ушко (рым)
         cut += [np.maximum(np.hypot(y - AX[0], z - AX[1] - s * 18.0) - 6.0, np.maximum(SH_X[0] - 1.0 - x, x - SH_X[0] - 28.0)) for s in (1, -1)]   # резьба M14 болтов 6
-        cut.append(np.maximum(np.hypot(x - (BOSS_X[0] + 7.0), z) - 3.4, np.maximum(AX[0] - 4.0 - y, y - AX[0] - BOSS_R - 1.0)))   # канал смазки от маслёнки 9
-        cut.append(np.maximum(np.hypot(y - AX[0], z - AX[1]) - 3.0, np.maximum(BRG[0][0] + 10.0 - x, x - (BOSS_X[0] + 7.0))))   # осевой канал к подшипникам
-        return np.maximum(d, -np.min(cut, 0))
-    ob("bracket1", "6215-61-3610", sdf((SH_X[0] - 3, HTH.Y0 * 1e3 + 3.0, -155), (BR_X[1] + 2, HTH.Y0 * 1e3 + 320.0, 155), 1.5, bracket_f), "steel", RHO_CI)
+        cut.append(np.maximum(np.hypot(x - GR_X, z) - 3.4, np.maximum(AX[0] - 4.0 - y, y - AX[0] - BIG_R - 1.0)))   # канал смазки от маслёнки 9
+        cut.append(np.maximum(np.hypot(y - AX[0], z - AX[1]) - 3.0, np.maximum(BRG[0][0] + 10.0 - x, x - GR_X)))   # осевой канал к подшипникам
+        cut.append(np.maximum(np.hypot(x - GR_X, y - AX[0]) - 2.9, np.maximum(-(BIG_R + 1.0) - (z - AX[1]), z - AX[1] + BIG_R - 13.0)))   # гнездо пробки 8
+        return np.maximum(d, -HTH._mn(*cut))
+    ob("bracket1", "6215-61-3610", sdf((SH_X[0] - 3, HTH.Y0 * 1e3 + 0.5, -158), (BR_X[1] + 2, HTH.Y0 * 1e3 + 370.0, 158), 1.6, bracket_f), "steel", RHO_CI)
     for p in br15:                                                             # болты 15 M12 × 40 с шайбой (25 плита + 2,5 шайба + 12,5 в резьбе)
         bolt("bolt15", "01010-81240", (BR_X[0] - 2.5, p.y * 1e3, p.z * 1e3), (-1, 0, 0), 0.012, 0.040)
         washer("washer15", "01643-31232", (BR_X[0], p.y * 1e3, p.z * 1e3), (-1, 0, 0), 0.0065, 0.0115, 0.0025)
-    bm = bmesh.new(); FST.hex_plug(bm, V3(BOSS_X[0] + 7.0, AX[0] + BOSS_R - 2.0, AX[1]), Vector((0, 1, 0)), 0.0055, 0.014, conv=HF._bl); ob("grease9", "07020-00000", bm, "zinc")
-    bm = bmesh.new(); FST.hex_plug(bm, V3(BOSS_X[0] + 7.0, AX[0], AX[1] - BOSS_R + 2.0), Vector((0, 0, -1)), 0.0045, 0.012, conv=HF._bl); ob("plug8", "07043-00211", bm, "zinc")
+    bm = bmesh.new(); FST.hex_plug(bm, V3(GR_X, AX[0] + BIG_R - 2.0, AX[1]), Vector((0, 1, 0)), 0.0055, 0.014, conv=HF._bl); ob("grease9", "07020-00000", bm, "zinc")
+    bm = bmesh.new(); FST.hex_plug(bm, V3(GR_X, AX[0], AX[1] - BIG_R + 2.0), Vector((0, 0, -1)), 0.0045, 0.012, conv=HF._bl); ob("plug8", "07043-00211", bm, "zinc")
     # подшипники 6313 (65 × 140 × 33): наружное, внутреннее кольца и 8 шариков Ø 23,8
     for x0, x1 in BRG:
         xm = (x0 + x1) / 2
@@ -216,7 +224,8 @@ def build(coll, M):
         d = SD.smin(d, np.maximum(lobed(P), np.maximum(C2_FL[0] - x, x - C2_FL[1])), 4.0)
         d = SD.smin(d, seg(C2["rfl"], C2_RFL[0], C2_RFL[1]), 5.0)
         cut = [np.maximum(ry - C2["bore"], np.maximum(BRG[1][0] - 0.5 - x, x - BRG[0][1] - 0.5)),
-               np.maximum(ry - (BOSS_R + 1.0), np.maximum(C2_X[1] - 8.0 - x, x - C2_X[1] - 2.0)),                 # гнездо манжеты 7
+               np.maximum(ry - (BOSS_R + 1.0), np.maximum(C2_X[1] - 8.0 - x, x - C2_X[1] - 2.0)),                 # проход вала
+               np.maximum(ry - (C2["body"] - 21.95), np.maximum(BOSS_X[0] - 5.05 - x, x - C2_X[1] - 2.0)),            # гнездо манжеты 7 (22.12.2026: не было — манжета сидела в металле)
                np.maximum(ry - 46.0, np.maximum(C2_FL[0] - 2.0 - x, x - BRG[1][0] + 0.5))]                        # передний торец: держатель 5
         for py, pz in ring(B2_R, 6):
             cut.append(np.maximum(np.hypot(y - py, z - pz) - 5.1, np.maximum(C2_FL[0] - 2.0 - x, x - C2_FL[0] - 75.0)))   # резьба болтов 2

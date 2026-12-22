@@ -49,7 +49,7 @@ E_ENG = (-0.580, 0.910, 0.633)                                # передний
 Y_TOP = YAT + INS - EL_L - EL_R                               # ось верхней трубы у радиатора: 2,711 (по чертежу 2,690)
 Z_T1, Z_T2 = 4.106, 3.840                                     # верхняя труба: начало и конец S-гиба (690 и 780 пкс)
 P9 = (_v0(0.0, 2.0815, 4.7975), _v0(0.0, 2.160, 4.210), _v0(0.808, 2.408, 3.750))      # нижняя труба: колено у радиатора, перегибы (620…655 и 800 пкс)
-T9 = math.radians(50.0)                                       # наклон входа колена C0120 в поперечной плоскости (внутрь и вверх)
+T9 = math.radians(62.0)                                       # наклон входа колена C0120 в поперечной плоскости (внутрь и вверх) — ОЦЕНКА; 50° — труба R.H. садилась на головку фильтра масла (6,6 мм), 62° — зазор ≈ 15 мм
 S1 = 0.180                                                    # прямой участок трубы от торца патрубка компрессора до первого гиба
 R_BEND = 0.15
 Z_BR = {"top": 4.318, "bot": 4.347}                           # середина пары скоб 6 (верх 607 / 630, низ 600 / 618 пкс)
@@ -359,9 +359,9 @@ def build_machine(coll, M):
         sd = "L" if s > 0 else "R"
         # колено 2 на верхнем патрубке охладителя: валик патрубка 0,042 от торца, валик трубы — у выхода
         nm, pn, fig, kind, pts, r = P["ca_elbow_ac" + sd]
-        out += hose_set(coll, M, "elbow", pn, fig, kind, pts, lambda L: (INS - 0.018, L - (INS - BEAD_T)), Vector((s, 0.3, 0)), "C0110-019007")
+        out += hose_set(coll, M, "elbow", pn, fig, kind, pts, lambda L: (INS - 0.018, L - (INS - BEAD_T)), Vector((s, 0.62, 0)), "C0110-019007")
         nm, pn, fig, kind, pts, r = P["ca_hose_ac" + sd]
-        out += hose_set(coll, M, "hose", pn, fig, kind, pts, lambda L: (INS - 0.018, L - (INS - BEAD_T)), Vector((s, 0, -0.3)), "C0110-019007")
+        out += hose_set(coll, M, "hose", pn, fig, kind, pts, lambda L: (INS - 0.018, L - (INS - BEAD_T)), Vector((s, 0, -0.62)), "C0110-019007")
         nm, pn, fig, kind, pts, r = P["ca_hose_en" + sd]                       # на трубе двигателя заход 70 мм
         out += hose_set(coll, M, "hose", pn, fig, kind, pts, lambda L: (0.070 - BEAD_T, L - (INS - BEAD_T)), UP, "C0120-009003")
         nm, pn, fig, kind, pts, r = P["ca_elbow_in" + sd]                      # у патрубка впуска валик 16…22 мм от торца; вход колена — на трубе

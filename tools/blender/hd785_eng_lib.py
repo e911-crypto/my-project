@@ -109,15 +109,40 @@ def cut(bm, holes, seg=32, op="DIFFERENCE"):
     сумму вырезов + 1 %."""
     if not holes:
         return bm
-    k = bmesh.new(); s = 0.0
-    for h in holes:
-        p, a, r, L = V(h[0]), nrm(h[1]), h[2], h[3]
-        rev(k, p - a * 1.0, a, [(0, 0), (r, 0), (r, L + 1.0), (0, L + 1.0)], seg, False, rot(perp(a), a, 3.7)); s += math.pi * r * r * L
-    bmesh.ops.recalc_face_normals(k, faces=k.faces[:]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    v0 = abs(vol(bm)); SD.bool_bm(bm, k, op); k.free(); v1 = abs(vol(bm))
-    if op == "DIFFERENCE" and (v1 < v0 - s * 1.05 - 0.01 * v0 or v1 > v0):
-        raise RuntimeError("булево испортило тело: %.0f -> %.0f мм³ (вырезы %.0f)" % (v0, v1, s))
-    return bm
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); v0 = abs(vol(bm)); src = bm.copy(); n0 = open_edges(bm)
+    for t, ph in enumerate((3.7, 11.3, 18.1, 24.7, 31.9, 40.3)):                              # вырожденное касание рёбер лечится поворотом граней резца
+        k = bmesh.new(); s = 0.0
+        for h in holes:
+            p, a, r, L = V(h[0]), nrm(h[1]), h[2] * (1.0 + 2e-4 * t), h[3]
+            rev(k, p - a * 1.0, a, [(0, 0), (r, 0), (r, L + 1.0), (0, L + 1.0)], seg, False, rot(perp(a), a, ph)); s += math.pi * r * r * L
+        bmesh.ops.recalc_face_normals(k, faces=k.faces[:])
+        if t:
+            _reset(bm, src)
+        SD.bool_bm(bm, k, op); k.free(); v1 = abs(vol(bm))
+        bad = op == "DIFFERENCE" and (v1 < v0 - s * 1.05 - 0.01 * v0 or v1 > v0)
+        if not bad and open_edges(bm) <= n0:
+            src.free(); return bm
+    src.free()
+    raise RuntimeError("булево не дало замкнутого тела: %.0f -> %.0f мм³ (вырезы %.0f), открытых рёбер %d" % (v0, v1, s, open_edges(bm)))
+
+
+def open_edges(bm):
+    """Число незамкнутых рёбер; перед счётом убираются осколки EXACT-булева (совпавшие до 0,3 мкм вершины, вырожденные грани)."""
+    n = sum(not e.is_manifold for e in bm.edges)
+    for d in (3e-7, 1e-6, 3e-6):
+        if not n:
+            break
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=d); bmesh.ops.dissolve_degenerate(bm, dist=d, edges=bm.edges[:])
+        for e in [e for e in bm.edges if not e.link_faces]:
+            bm.edges.remove(e)
+        for v in [v for v in bm.verts if not v.link_faces]:
+            bm.verts.remove(v)
+        n = sum(not e.is_manifold for e in bm.edges)
+    return n
+
+
+def _reset(bm, src):
+    me = bpy.data.meshes.new("src"); src.to_mesh(me); bm.clear(); bm.from_mesh(me); bpy.data.meshes.remove(me)
 
 
 def boolean(bm, other, op="UNION"):
@@ -127,6 +152,23 @@ def boolean(bm, other, op="UNION"):
     if not lo <= v1 <= hi:
         raise RuntimeError("булево %s: %.0f, %.0f -> %.0f мм³" % (op, v0, vo, v1))
     return bm
+
+
+def cut_rev(bm, c, a, prof, seg=48, closed=True, op="DIFFERENCE", tries=8):
+    """Булево с телом вращения: если остаются незамкнутые рёбра — повтор с другим поворотом граней тела (совпадения с рёбрами заготовки)."""
+    src = bm.copy(); u0 = perp(a)
+    for i in range(tries):
+        o = bmesh.new(); rev(o, c, a, prof, seg, closed, rot(u0, a, 360.0 / seg * i * 0.137)); boolean(bm, o, op)
+        if open_edges(bm) == 0:
+            src.free(); return bm
+        _reset(bm, src)
+    raise RuntimeError("cut_rev: незамкнутые рёбра после %d попыток" % tries)
+
+
+def slice_(bm, p, n):
+    """Срез плоскостью (точка p, мм; нормаль n): остаётся сторона +n, срез закрывается (кольцевое сечение — с отверстием)."""
+    g = list(bm.verts) + list(bm.edges) + list(bm.faces); bmesh.ops.bisect_plane(bm, geom=g, dist=1e-7, plane_co=bl(p), plane_no=db(n), clear_inner=True)
+    e = [q for q in bm.edges if q.is_boundary]; bmesh.ops.triangle_fill(bm, use_beauty=True, edges=e); bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces)); return bm
 
 
 def plate(bm, o, eu, ev, en, poly, t, holes=(), r=0.4):
@@ -213,30 +255,49 @@ def sdf(lo, hi, step, fn, O=(0, 0, 0), E=None):
     """Тело из поля расстояний fn(P) (мм) в местных осях (O; столбцы E в осях двигателя); сетка сдвинута, чтобы узлы не лежали на плоскостях."""
     E = np.eye(3) if E is None else np.array(E, float)
     G = SD.Grid(V(O) @ E3.T / 1e3, E3 @ E, (V(lo) - 0.0371) / 1e3, V(hi) / 1e3, step / 1e3)
-    return G.mesh(fn(G.P * 1e3) / 1e3)
+    return G.mesh_fn(fn, 1e3)                                       # поле считается блоками только у поверхности (без полного массива точек)
+
+
+def fcyl(P, p, a, r, h0, h1):
+    """Поле цилиндра радиуса r вдоль оси a через точку p от h0 до h1 (мм) — для расточек в литых деталях (вычитать в поле, не булевым)."""
+    q = P - V(p); a = nrm(a); t = q @ a; return np.maximum(np.linalg.norm(q - t[:, None] * a, axis=1) - r, np.maximum(h0 - t, t - h1))
+
+
+def fsub(P, d, holes):
+    """Вычесть из поля d отверстия [(точка, ось внутрь, r, глубина)]; точки и оси — в системе поля."""
+    for p, a, r, L in holes:
+        d = np.maximum(d, -fcyl(P, p, a, r, -3.0, L))
+    return d
 
 
 JB = {10: dict(ro=8.5, T=10.0, L=22.0, w=(5.2, 8.0, 1.2), g=7.0), 12: dict(ro=9.75, T=11.0, L=26.0, w=(6.2, 9.0, 1.5), g=8.0),
       14: dict(ro=11.0, T=13.0, L=30.0, w=(7.2, 10.5, 1.5), g=9.1), 16: dict(ro=13.0, T=15.0, L=34.0, w=(8.2, 12.5, 1.5), g=10.6),
-      20: dict(ro=16.0, T=20.0, L=44.0, w=(10.3, 15.5, 2.0), g=13.0), 6: dict(ro=6.0, T=7.0, L=15.0, w=(3.2, 5.6, 1.0), g=4.6)}
+      8: dict(ro=9.0, T=11.0, L=22.4, w=(4.3, 8.8, 1.2), g=6.3), 20: dict(ro=16.0, T=20.0, L=44.0, w=(10.3, 15.5, 2.0), g=13.0), 6: dict(ro=6.0, T=7.0, L=15.0, w=(3.2, 5.6, 1.0), g=4.6)}
 
 
 def eye(bm, c, a, dr, d, ro, neck=7.0):
-    """Ухо банджо под болт d на трубку радиуса ro, выходящую вдоль dr: кольцо с внутренней канавкой, горловина, гнездо трубки.
-    Возвращает точку начала трубки (внутри гнезда)."""
-    j = JB[d]; c, a, dr = V(c), nrm(a), nrm(dr); ri = d / 2 + 0.25; T = j["T"]; g = j["g"]; h = ro * 0.68 + 0.4; e = 0.5
+    """Ухо банджо под болт d на трубку радиуса ro, выходящую вдоль dr (или на несколько трубок — список направлений): кольцо с внутренней канавкой,
+    горловины, гнёзда трубок. Возвращает точку начала трубки внутри гнезда (или список)."""
+    many = isinstance(dr, (list, tuple)) and not np.isscalar(dr[0]); D = [nrm(q) for q in (dr if many else [dr])]
+    j = JB[d]; c, a = V(c), nrm(a); ri = d / 2 + 0.25; T = j["T"]; g = j["g"]; h = ro * 0.68 + 0.4; e = 0.5
     k = bmesh.new(); rev(k, c - a * T / 2, a, [(ri, 0), (j["ro"] - e, 0), (j["ro"], e), (j["ro"], T - e), (j["ro"] - e, T), (ri, T), (ri, T / 2 + h), (g, T / 2 + h),
                                               (g, T / 2 - h), (ri, T / 2 - h)], 36, True, rot(perp(a), a, 7.3))
     rn = min(ro + 1.8, T / 2 - e - 0.25); s0 = math.sqrt(j["ro"] ** 2 - rn ** 2) - 0.12
-    m = bmesh.new(); rev(m, c, dr, [(0, s0), (rn, s0), (rn, j["ro"] + neck * 0.5), (ro + (rn - ro) * 0.6, j["ro"] + neck), (0, j["ro"] + neck)], 28, False, rot(perp(dr), dr, 5.1))
-    boolean(k, m, "UNION"); cut(k, [(c + dr * (j["ro"] + neck + 0.5), -dr, ro + 0.02, j["ro"] + neck + 0.5 - g - 0.4)], 28)
-    cut(k, [(c + dr * (g + 1.0), -dr, ro * 0.68, 2.2)], 20)
+    for q in D:
+        src = k.copy()
+        for t, ph in enumerate((5.1, 9.7, 13.3, 2.3, 7.9)):
+            if t:
+                _reset(k, src)
+            m = bmesh.new(); rev(m, c, q, [(0, s0), (rn, s0), (rn, j["ro"] + neck * 0.5), (ro + (rn - ro) * 0.6, j["ro"] + neck), (0, j["ro"] + neck)], 28, False, rot(perp(q), q, ph))
+            boolean(k, m, "UNION")
+            if not open_edges(k):
+                break
+        src.free()
+    for q in D:
+        cut(k, [(c + q * (j["ro"] + neck + 0.5), -q, ro + 0.02, j["ro"] + neck + 0.5 - g - 0.4)], 28); cut(k, [(c + q * (g + 1.0), -q, ro * 0.68, 2.2)], 20)
     me = bpy.data.meshes.new("eye"); k.to_mesh(me); k.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
-    return c + dr * (g + 0.5)
-
-
-def ring_groove(prof):
-    return prof
+    st = [c + q * (g + 0.5) for q in D]
+    return st if many else st[0]
 
 
 class K:
@@ -252,14 +313,22 @@ class K:
         return o
 
     # ---------------- крепёж
-    def need(s, host, p, a, r, depth, note=""):
-        REQ.append(dict(fig=s.fig, host=host, p=[round(float(q), 2) for q in p], a=[round(float(q), 4) for q in nrm(a)], r=r, depth=round(float(depth), 1), note=note))
+    def need(s, host, p, a, r, depth, note="", boss=None):
+        """boss = (радиус, глубина): сначала прилив-цилиндр от точки p внутрь на глубину, затем отверстие (hd785_eng_req.apply)."""
+        q = dict(fig=s.fig, host=host, p=[round(float(q), 2) for q in p], a=[round(float(q), 4) for q in nrm(a)], r=r, depth=round(float(depth), 1), note=note)
+        if boss:
+            q["boss"] = [float(b) for b in boss]
+        REQ.append(q)
+
+    def shift(s, host, near, vec, note=""):
+        """Сдвиг уже построенной детали: host — часть имени, near — точка рядом с её серединой, vec — на сколько (мм)."""
+        REQ.append(dict(fig=s.fig, host=host, p=[round(float(q), 2) for q in near], a=[0.0, 0.0, 0.0], r=0.0, depth=0.0, note=note, move=[round(float(q), 3) for q in vec]))
 
     def washer(s, pn, p, a, ro=None):
         k, d, t = parse(pn); bm = bmesh.new(); FST.ring_washer(bm, mv(p), dv(nrm(a)), (d / 2 + 0.6) / 1e3, (ro or d) / 1e3, t / 1e3, conv=HF._bl)
         s.ob("washer", pn, bm, "zinc"); return t
 
-    def bolt(s, pn, p, a, w=None, into=None, grip=0.0, spin=0.0, cap=None):
+    def bolt(s, pn, p, a, w=None, into=None, grip=0.0, spin=0.0, cap=None, boss=None):
         """p — опорная плоскость под шайбой (шайбами) / фланцем, a — наружу. into — имя детали двигателя, в которую входит резьба; grip — расстояние
         от p до поверхности этой детали (мм): записывается заявка на резьбовое отверстие. Возвращает точку конца стержня."""
         kind, d, L = parse(pn); a = nrm(a); p = V(p); t = 0.0
@@ -275,7 +344,7 @@ class K:
             sock_bolt(bm, b, a, d, L)
         s.ob("bolt", pn, bm, "zinc")
         if into:
-            s.need(into, b - a * (t + grip), -a, TAP[d], L - t - grip + 3.0, "резьба M%d под %s" % (d, pn))
+            s.need(into, b - a * (t + grip), -a, TAP[d], L - t - grip + 3.0, "резьба M%d под %s" % (d, pn), boss)
             s.log.append((pn, d, L - t - grip))
         return b - a * L
 
@@ -314,18 +383,21 @@ class K:
                     pts = [st] + pts if i == 0 else pts + [st]
         P = fillet(pts, R); pipe(bm, P, ro, ri, seg); s.ob(tag, pn, bm, mat); return P
 
-    def banjo(s, pn, wpn, c, a, d, n=1, host=None, gap=0.0):
+    def banjo(s, pn, wpn, c, a, d, n=1, host=None, gap=0.0, T=None):
         """Болт-штуцер с шайбами: c — центр уха (или середина стопки n ушей), a — наружу (к головке). Каналы: осевой и поперечный."""
-        j = JB[d]; ri, ro, tw = j["w"]; a = nrm(a); c = V(c); H = n * j["T"] + (n - 1) * tw
+        j = dict(JB[d]); j.update(dict(T=T, L=JB[d]["L"] + T - JB[d]["T"]) if T else {}); ri, ro, tw = j["w"]; a = nrm(a); c = V(c); H = n * j["T"] + (n - 1) * tw
         z = -H / 2 - tw
         for i in range(n + 1):
             bm = bmesh.new(); FST.ring_washer(bm, mv(c + a * (z + i * (j["T"] + tw))), dv(a), ri / 1e3, ro / 1e3, tw / 1e3, conv=HF._bl); s.ob("seal_washer", wpn, bm, "bronze", CU)
-        base = c + a * (H / 2 + tw); L = j["L"] + (n - 1) * (j["T"] + tw); bm = bmesh.new(); FST.bolt(bm, mv(base), dv(a), d / 1e3, L / 1e3, conv=HF._bl)
-        q = perp(a); hol = [(base - a * L, a, d * 0.25, L - (j["T"] / 2 + tw) + 2.0)]
-        for i in range(n):
-            hol.append((c + a * (-H / 2 + j["T"] / 2 + i * (j["T"] + tw)) + q * d * 0.6, -q, d * 0.17, d * 1.2))
-        for h in hol:
-            cut(bm, [h], 16)
+        base = c + a * (H / 2 + tw); L = j["L"] + (n - 1) * (j["T"] + tw); D = d / 1e3
+        # головка; гладкий стержень внутри ушей с осевым каналом и поперечными отверстиями; полый резьбовой конец (канал — без булева по виткам)
+        Ls = H + 2 * tw + 0.6; rs, rb = d * 0.45, d * 0.25; bm = bmesh.new(); dp = tw + j["T"] / 2 - d * 0.2          # канал не доходит до головки
+        rev(bm, base - a * Ls, a, [(rb, 0), (rs, 0), (rs, Ls - 0.01), (0, Ls - 0.01), (0, Ls - dp), (rb, Ls - dp)], 28, False)
+        for f_ in [e for e in bm.edges if e.is_boundary][:1]:                                  # замкнуть кольцо у нижнего торца стержня
+            bmesh.ops.bridge_loops(bm, edges=[e for e in bm.edges if e.is_boundary])
+        q = perp(a); cut(bm, [(c + a * (-H / 2 + j["T"] / 2 + i * (j["T"] + tw)) + q * d * 0.6, -q, d * 0.17, d * 1.2) for i in range(n)], 14)
+        FST.hex_body(bm, mv(base), dv(a), D, 0.7 * D, conv=HF._bl)
+        FST.threaded_sleeve(bm, mv(base - a * L), dv(a), (L - Ls - 0.02) / 1e3, D, FST.pitch(D), rb / 1e3, external=True, n=24, conv=HF._bl)
         s.ob("joint_bolt", pn, bm, "zinc")
         if host:
             s.need(host, c - a * (H / 2 + tw), -a, TAP[d], L - H - 2 * tw + 3.0, "резьба M%d под %s и канал" % (d, pn))
@@ -347,17 +419,21 @@ class K:
             s.ob("cushion", cp, bm, "rubber", RB)
         return V(c) + e * L + n * (-R + th + 0.02), V(c) + e * L - n * (R + th)
 
-    def half(s, pn, c, t, n, r, offs=(0.0,), h=9.0, W=None, Lt=16.0, bolt=0.0, d=6, lip=0.8, mat="black", rho=PL, mid=None):
+    def half(s, pn, c, t, n, r, offs=(0.0,), h=9.0, W=None, Lt=16.0, bolt=0.0, d=6, lip=0.8, mat="black", rho=PL, mid=None, nuts=False):
         """Половина хомута: c — середина между половинами на оси болта, t — вдоль трубок, n — от плоскости стыка внутрь этой половины;
-        offs — смещения трубок от болта поперёк (вдоль u = n × t), r — радиус трубки; lip — зазор между половинами; отверстие d под болт."""
-        t, n = nrm(t), nrm(n); u = np.cross(n, t); pr = []; W = W or (min(offs + (0.0,)) - r - 3.0, max(offs + (0.0,)) + r + 3.0); g = lip / 2
+        offs — смещения трубок от болта поперёк (вдоль u = n × t), r — радиус трубки; lip — зазор между половинами; отверстие d под болт
+        (bolt — смещение болта или несколько); nuts — гайки, залитые в половину снаружи (в каталоге отдельно не показаны — ОЦЕНКА)."""
+        t, n = nrm(t), nrm(n); u = np.cross(n, t); bs = bolt if isinstance(bolt, (tuple, list)) else (bolt,); W = W or (min(offs + (0.0,)) - r - 3.0, max(offs + (0.0,)) + r + 3.0); g = lip / 2
         pts = [(W[0], g)]
         for o in sorted(offs):
             a0 = math.asin(g / r); m = 10
             pts += [(o - (r + 0.02) * math.cos(a0 + (math.pi - 2 * a0) * k / m), (r + 0.02) * math.sin(a0 + (math.pi - 2 * a0) * k / m)) for k in range(m + 1)]
         pts += [(W[1], g), (W[1], h - 1.0), (W[1] - 1.0, h), (W[0] + 1.0, h), (W[0], h - 1.0)]
         bm = bmesh.new(); plate(bm, V(c) - t * Lt / 2, u, n, t, pts, Lt, r=0.0)
-        cut(bm, [(V(c) + u * bolt - n * 0.5, n, d / 2 + 0.4, h + 2.0)], 20)
+        cut(bm, [(V(c) + u * b - n * 0.5, n, d / 2 + 0.4, h + 2.0) for b in bs], 20)
+        if nuts:
+            for b in bs:
+                FST.nut(bm, mv(V(c) + u * b + n * (h + 0.02)), dv(n), d / 1e3, 0.8 * d / 1e3, conv=HF._bl)
         return s.ob("clamp", pn, bm, mat, rho)
 
 
@@ -379,9 +455,35 @@ def sock_bolt(bm, b, a, d, L):
     FST._end_cap(M, h1, mv(b + a * d * 0.5), "hb", False)
 
 
+def drop(coll, *pats):
+    """Убрать из коллекции детали прежних построек, которые этот узел заменяет: каждая строка pats — части имени через «|» (все должны входить)."""
+    n = 0
+    for o in list(coll.objects):
+        if any(all(q in o.name for q in p.split("|")) for p in pats):
+            bpy.data.objects.remove(o, do_unlink=True); n += 1
+    purge(); return n
+
+
+def plug(k, pn, opn, p, a, d=16, L=11.0, mat="zinc"):
+    """Резьбовая пробка с шестигранной головкой и буртом, кольцо в фаске гнезда (6215-81-9510 и подобные): p — плоскость под буртом, a — наружу."""
+    a = nrm(a); p = V(p); bm = bmesh.new(); R = 0.75 * d; FST.stud(bm, mv(p - a * L), dv(a), d / 1e3, (L - 0.02) / 1e3, conv=HF._bl)
+    rev(bm, p, a, [(0, 0), (R - 0.4, 0), (R, 0.4), (R, 2.6), (R - 0.4, 3.0), (0, 3.0)], 40, False); FST.hex_body(bm, mv(p + a * 3.02), dv(a), d / 1.5e3, 0.5 * d / 1e3, conv=HF._bl)
+    k.ob("plug", pn, bm, mat); k.oring(opn, p - a * 1.0, a, d / 2 + 1.05, 0.95)
+
+
+def purge():
+    """Убрать сетки без пользователей (остаются после булевых операций): вызывать между шагами длинной сборки — память машины общая."""
+    k = [m for m in bpy.data.meshes if m.users == 0]
+    for m in k:
+        bpy.data.meshes.remove(m)
+    return len(k)
+
+
 def write_req(path, title):
     """Заявки на отверстия — таблицей в конец docs/measure/eng_requests.md."""
     L = ["", "## %s" % title, "", "| рисунок | деталь двигателя | точка входа (x; y; z), мм | ось внутрь | r | глубина | что |", "|---|---|---|---|---|---|---|"]
     for q in REQ:
-        L.append("| %s | %s | %s | %s | %.2f | %.1f | %s |" % (q["fig"], q["host"], "; ".join("%.1f" % c for c in q["p"]), "; ".join("%.3f" % c for c in q["a"]), q["r"], q["depth"], q["note"]))
+        if "move" in q:
+            L.append("| %s | %s | %s | сдвиг %s | — | — | %s |" % (q["fig"], q["host"], "; ".join("%.1f" % c for c in q["p"]), "; ".join("%.2f" % c for c in q["move"]), q["note"])); continue
+        L.append("| %s | %s | %s | %s | %.2f | %.1f | %s |" % (q["fig"], q["host"], "; ".join("%.1f" % c for c in q["p"]), "; ".join("%.3f" % c for c in q["a"]), q["r"], q["depth"], q["note"] + (" + прилив Ø%.0f × %.0f" % (2 * q["boss"][0], q["boss"][1]) if "boss" in q else "")))
     open(path, "a", encoding="utf-8").write("\n".join(L) + "\n")

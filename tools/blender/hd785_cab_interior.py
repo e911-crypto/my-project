@@ -1,18 +1,17 @@
 """Komatsu HD785-7 — салон кабины K0200-367 (последний тип): сборка всех частей, 22.12.2026.
 
-Точка входа — build_interior(coll, M). Части: hd785_cabin_trim (пол, потолок, задняя стенка, двери), hd785_cabin_dash (панель), hd785_cabin_monitor (щиток),
-hd785_cabin_column (руль, колонка, педали), hd785_cabin_console (консоль, рычаг подъёма, блок A/C), hd785_cabin_seats (сиденья, аптечка); общая — hd785_cabin_base.
+Точка входа — build_interior(coll, M). Части: hd785_cabin_trim (обшивки, потолок, задняя стенка), hd785_cabin_dash (панель), hd785_cabin_monitor (щиток),
+hd785_cabin_column (руль, колонка, педали с клапанами), hd785_cabin_console (консоль, рычаг подъёма, пульт A/C), hd785_cabin_seats (сиденья, аптечка),
+hd785_cabin_doors (замки, стеклоподъёмник, газовые упоры, стеклоочиститель), hd785_cabin_hvac (кондиционер, вентилятор под полом, фильтры, отопитель),
+hd785_cabin_floor (штуцеры и рукава тормозов, реле, предохранители, контроллеры); общая — hd785_cabin_base.
 Старые модули hd785_cab_dash / _controls / _fit (вариант 296) не используются и не изменялись.
 
 Таблица размеров — docs/measure/cab_interior.md; источники — docs/measure/cab_interior_sources.md и docs/reference/hd785_cab_interior/.
-Кинематика — X.joint (узлы «int_…»; детали дверей — в узлах cab_door_L / cab_door_R оболочки). Сигналы щитка, ламп, дисплеев и органов — свойства
-o["signal"], o["lamp"] и файл data/hd785_cab_signals.json: `python3 hd785_cab_interior.py signals`.
+Кинематика — X.joint (узлы «int_…»; двери, стёкла, рычаг щётки — узлы оболочки cab_door_L / cab_door_R / cab_window_… / cab_wiper). Ведомые звенья — свойства
+o["drive"] / o["drives"]: таблица «положение ведущего → положение ведомого». Сигналы щитка, ламп, дисплеев и органов — o["signal"], o["lamp"] и файл
+data/hd785_cab_signals.json: `python3 hd785_cab_interior.py signals`.
 
-ВАЖНО для сборки с hd785_cab_shell (файл не изменён, найдено 22.12.2026):
-1) корпус оболочки внутри сплошной (объём 3,65 м³): полость вырезается первой и остаётся отдельной поверхностью, следующий E.boolean пересчитывает
-   нормали и «заливает» её. Полость вырезать последней — после проёмов;
-2) пол полости — 3,262, а лист пола по рис. 708 (виды W и Y) и по фото — 3,134…3,136: в hull() низ полости опустить до y 3,134.
-Без этих двух правок салон не виден и низ педалей, консоли и сидений утоплен.
+Ставится вместе с hd785_cab_shell: пол (y 3,136), полые двери, отверстия под клапаны педалей, воздуховоды, рукава и вал щётки вырезаны в оболочке.
 """
 import json
 import os
@@ -23,11 +22,15 @@ import hd785_cabin_base as B  # noqa: E402
 import hd785_cabin_column as COL  # noqa: E402
 import hd785_cabin_console as CON  # noqa: E402
 import hd785_cabin_dash as DSH  # noqa: E402
+import hd785_cabin_doors as DOR  # noqa: E402
+import hd785_cabin_floor as FLR  # noqa: E402
+import hd785_cabin_hvac as HVC  # noqa: E402
 import hd785_cabin_monitor as MON  # noqa: E402
 import hd785_cabin_seats as SEA  # noqa: E402
+import hd785_cabin_small as SML  # noqa: E402
 import hd785_cabin_trim as TRM  # noqa: E402
 
-PARTS = [("trim", TRM.build), ("dash", DSH.build), ("monitor", MON.build), ("column", COL.build), ("console", CON.build), ("seats", SEA.build)]
+PARTS = [("trim", TRM.build), ("dash", DSH.build), ("monitor", MON.build), ("column", COL.build), ("console", CON.build), ("seats", SEA.build), ("doors", DOR.build), ("hvac", HVC.build), ("floor", FLR.build), ("small", SML.build)]
 SIGNALS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "hd785_cab_signals.json")
 
 
@@ -70,6 +73,13 @@ def build_interior(coll, M):
     for tag, fn in PARTS:
         for o in fn(coll, M):
             o["cab_part"] = tag; out.append(o)
+    by = {o.name: o for o in out}
+    for o in out:                                           # шайба движется вместе со своим винтом
+        if o.get("with"):
+            q = by[o["with"]]
+            for a in ("node", "node_parent"):
+                if q.get(a):
+                    o[a] = q[a]
     inputs(out)
     return out
 
@@ -80,6 +90,12 @@ def signals(objs):
     for o in objs:
         if o.get("joint"):
             j = json.loads(o["joint"]); j["object"] = o.name; J.append(j)
+    DR = []
+    for o in objs:                                          # ведомые звенья: свои (drive) и чужие (drives — рычаг щётки оболочки от кривошипа)
+        if o.get("drive"):
+            DR.append(json.loads(o["drive"]))
+        if o.get("drives"):
+            DR.append(dict(json.loads(o["drives"]), **{"from": json.loads(o["joint"])["node"]}))
     kinds = {}
     for r in B.SIG:
         kinds.setdefault(r["kind"], []).append({k: v for k, v in r.items() if k != "kind"})
@@ -87,7 +103,7 @@ def signals(objs):
     return {"машина": "Komatsu HD785-7, кабина K0200-367, монитор 7831-46-7056 (Km/h)", "источники": "[М] SRU05900-01, [J26] CJA00230-07 — см. docs/measure/cab_interior_sources.md",
             "проверка при ВКЛ.": "3 с: все лампы 2 с горят, 1 с погашены; верхняя строка KOMATSU, вторая HD785 ([М] стр. 288, 292)",
             "зуммер": "569-06-61850; [М] — непрерывный, выдержка OMM — прерывистый: расхождение не решено", "центральная лампа": "mon_lamp_08 — вместе с лампами, у которых в note «с центральной»",
-            "углы": "градусы от положения нуля шкалы вокруг оси узла (joints.axis)", "signals": {k: kinds[k] for k in order if k in kinds}, "joints": J}
+            "углы": "градусы от положения нуля шкалы вокруг оси узла (joints.axis)", "signals": {k: kinds[k] for k in order if k in kinds}, "joints": J, "drives": DR}
 
 
 if __name__ == "__main__":
@@ -99,4 +115,4 @@ if __name__ == "__main__":
     if "signals" in sys.argv:
         with open(SIGNALS, "w", encoding="utf-8") as fh:
             json.dump(d, fh, ensure_ascii=False, indent=1)
-    print("деталей %d, узлов %d, сигналов %d (%s)" % (len(O), len(d["joints"]), len(B.SIG), ", ".join("%s %d" % (k, len(v)) for k, v in d["signals"].items())))
+    print("деталей %d, узлов %d, ведомых %d, сигналов %d (%s)" % (len(O), len(d["joints"]), len(d["drives"]), len(B.SIG), ", ".join("%s %d" % (k, len(v)) for k, v in d["signals"].items())))

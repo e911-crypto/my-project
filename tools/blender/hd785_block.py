@@ -44,10 +44,14 @@ X_HALF = (5 * PITCH + STAGGER) / 2 + 0.135          # полудлина бло�
 MAIN_X = [(j - 3) * PITCH for j in range(7)]        # 7 коренных опор
 BULK_T = 0.042                       # толщина перегородки (ОЦЕНКА)
 R_SADDLE = 0.065                     # постель коренной шейки Ø130 (ОЦЕНКА)
-Y_BOT, Y_RAIL = -0.145, -0.115       # низ блока и верх фланца поддона
-Z_WALL, Z_RAIL = 0.265, 0.290        # полуширина картера и фланца
+# 22.12.2026: картер блока сужен и опущен по шести листам каталога (docs/measure/eng_block_width.md): стенка 0,265 → 0,205, фланец поддона
+# 0,290 → 0,232, низ −0,145 → −0,178. Всё навесное на стенке берёт место отсюда, а не из чисел
+Y_BOT, Y_RAIL = -0.178, -0.148       # низ блока и верх фланца поддона
+Z_WALL, Z_RAIL = 0.205, 0.232        # полуширина картера и фланца
+Z_CAV = Z_WALL - 0.022               # полуширина полости коленвала: стенка 22 мм под резьбы навесного (размах шатуна 0,166 — qa)
 CAM_L, CAM_OFF, CAM_R = 0.330, 0.120, 0.034         # ось распредвала: под наружной кромкой плоскости ряда (рис. A2410-001001), ОЦЕНКА ±15 мм
-Y_GAL, Y_BAND = 0.200, 0.168         # низ вертикальной стенки галереи распредвала и переход к стенке картера
+Y_GAL, Y_BAND = 0.200, 0.120         # низ вертикальной стенки галереи распредвала и начало расширения стенки картера
+BAND = [(Z_WALL, 0.090), (0.209, Y_BAND), (0.234, 0.165)]     # контур расширения (|z|, y), рис. 22, вид Z
 CAP_HW, CAP_H = 0.125, 0.145         # крышка коренной: полуширина и высота кармана
 RHO_CI, RHO_ST, RHO_RB = 7200.0, 7850.0, 1150.0
 BLOCK_FILL = 0.80                    # доля металла в отливке (рубашка охлаждения и каналы не моделируются), ОЦЕНКА
@@ -117,9 +121,11 @@ def _weld(o, d=3e-6):
 def side_z(y):
     """Полуширина отливки блока на высоте y (боковая стенка ниже плоскости ряда)."""
     d = (L_DECK * SA, L_DECK * CA); oz = d[0] + BANK_W / 2 * CA
-    if y <= Y_BAND: return Z_WALL
+    P = BAND + [(oz, Y_GAL)]
+    if y <= P[0][1]: return Z_WALL
     if y >= Y_GAL: return oz
-    return Z_WALL + (oz - Z_WALL) * (y - Y_BAND) / (Y_GAL - Y_BAND)
+    for (z0, y0), (z1, y1) in zip(P[:-1], P[1:]):
+        if y <= y1: return z0 + (z1 - z0) * (y - y0) / (y1 - y0)
 
 
 def _section():
@@ -127,8 +133,8 @@ def _section():
     d = (L_DECK * SA, L_DECK * CA)
     inner = (d[0] - BANK_W / 2 * CA, d[1] + BANK_W / 2 * SA)
     outer = (d[0] + BANK_W / 2 * CA, d[1] - BANK_W / 2 * SA)
-    band = (Z_WALL, Y_BAND)                         # стенка галереи распредвала вертикальна от кромки плоскости ряда до Y_GAL
-    right = [(0.0, Y_BOT), (Z_RAIL, Y_BOT), (Z_RAIL, Y_RAIL), (Z_WALL, Y_RAIL), band, (outer[0], Y_GAL), outer, inner, (inner[0] - 0.012, inner[1] - 0.012)]
+    band = BAND[1]                                  # стенка галереи распредвала вертикальна от кромки плоскости ряда до Y_GAL
+    right = [(0.0, Y_BOT), (Z_RAIL, Y_BOT), (Z_RAIL, Y_RAIL), (Z_WALL, Y_RAIL), *BAND, (outer[0], Y_GAL), outer, inner, (inner[0] - 0.012, inner[1] - 0.012)]
     left = [(-z, y) for z, y in right[1:]][::-1]
     return right[1:] + left, band, outer, inner
 
@@ -284,8 +290,8 @@ def _small():
         out.append(("plug_expansion", "6210-81-9210", Vector((sx * X_HALF, 0.36 if sx < 0 else 0.25, 0.0)), X * sx, "cup", 0.0197))
     for s in (1, -1):                                 # поз. 10: пробки на переднем торце; поз. 12, 13: штифты торцов
         out.append(("plug", "07046-44016", Vector((-X_HALF, 0.215, s * 0.20)), -X, "flush", 0.010))
-        out.append(("pin_dowel", "04020-01434", Vector((X_HALF, -0.06, s * 0.24)), X, "pin", 0.007))
-        out.append(("pin_dowel", "6127-21-1160", Vector((-X_HALF, -0.06, s * 0.24)), -X, "pin", 0.006))
+        out.append(("pin_dowel", "04020-01434", Vector((X_HALF, 0.004, s * 0.172)), X, "pin", 0.007))
+        out.append(("pin_dowel", "6127-21-1160", Vector((-X_HALF, -0.06, s * 0.19)), -X, "pin", 0.006))
         out.append(("plug", "07046-42516", Vector((0.30 if s > 0 else -0.42, 0.12, Z_WALL)), Vector((0, 0, 1)), "flush", 0.008))   # поз. 18 (x −0,30 → −0,42:
     out.append(("plug", "07046-42010", Vector((-0.455, 0.12, Z_WALL)), Vector((0, 0, 1)), "flush", 0.007))    # поз. 17 (x 0,06 → −0,455)  место под крышкой
                                                                                                                 # маслоохладителя, ОЦЕНКА)
@@ -309,7 +315,7 @@ def _casting(coll, M):
             HF._box(bm, x - RIB_HW, x + RIB_HW, Y_RAIL - 0.005, band[1] + 0.020, min(sz * (Z_WALL - 0.01), sz * (Z_WALL + RIB_H)), max(sz * (Z_WALL - 0.01), sz * (Z_WALL + RIB_H)))
     _boolean(blk, bm, "UNION")
     # 1) полость картера: шесть отсеков между перегородками (верх — свод под рядами)
-    cav = [(-0.20, Y_BOT - 0.01), (0.20, Y_BOT - 0.01), (0.20, 0.02), (0.10, 0.20), (-0.10, 0.20), (-0.20, 0.02)]
+    cav = [(-Z_CAV, Y_BOT - 0.01), (Z_CAV, Y_BOT - 0.01), (Z_CAV, 0.02), (0.10, 0.20), (-0.10, 0.20), (-Z_CAV, 0.02)]
     bm = bmesh.new()
     for j in range(6):
         HF._prism_zy(bm, cav, MAIN_X[j] + BULK_T / 2, MAIN_X[j + 1] - BULK_T / 2)
@@ -378,7 +384,7 @@ def _casting(coll, M):
     import hd785_oilcooler as HOC                     # обработанные площадки под крышки маслоохладителей (рис. 18, 70): рёбра на них срезаны
     bm = bmesh.new()
     for x0, x1, y0, y1, s in HOC.block_pads():
-        HF._box(bm, x0, x1, y0, y1, *sorted((s * 0.2649, s * 0.330)))
+        HF._box(bm, x0, x1, y0, y1, *sorted((s * (Z_WALL - 0.0001), s * 0.330)))
     _boolean(blk, bm)
     bm = bmesh.new()
     for p, a, r, L in HOP.block_channels():          # литой канал: выход насоса → вход клапана (ОЦЕНКА)

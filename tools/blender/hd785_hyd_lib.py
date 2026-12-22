@@ -184,7 +184,8 @@ class Part:
 COL = {"hyd_hose": ((0.014, 0.014, 0.015), 0.62, 0.0), "hyd_tube": ((0.017, 0.017, 0.018), 0.40, 0.0), "hyd_zinc": ((0.50, 0.49, 0.44), 0.40, 0.7),
        "hyd_steel": ((0.40, 0.41, 0.42), 0.32, 0.85), "hyd_cast": ((0.020, 0.020, 0.021), 0.48, 0.0), "hyd_rubber": ((0.012, 0.012, 0.012), 0.8, 0.0),
        "hyd_plastic": ((0.62, 0.62, 0.60), 0.5, 0.0), "hyd_wire": ((0.30, 0.31, 0.31), 0.45, 0.7), "hyd_label": ((0.80, 0.80, 0.77), 0.5, 0.0),
-       "hyd_red": ((0.55, 0.02, 0.015), 0.4, 0.0), "hyd_blue": ((0.02, 0.05, 0.38), 0.4, 0.0), "hyd_yellow": ((0.62, 0.325, 0.010), 0.42, 0.0)}
+       "hyd_red": ((0.55, 0.02, 0.015), 0.4, 0.0), "hyd_blue": ((0.02, 0.05, 0.38), 0.4, 0.0), "hyd_yellow": ((0.62, 0.325, 0.010), 0.42, 0.0),
+       "hyd_rexroth": ((0.012, 0.085, 0.250), 0.42, 0.0), "hyd_orange": ((0.78, 0.13, 0.010), 0.45, 0.0)}
 
 
 def mats(M):
@@ -349,17 +350,22 @@ class End:
         return L0 if not self.ang else L
 
 
-def solve_hose(key, A, dA, B, dB, L, code, clamps=(), n_ds=0.012):
+def solve_hose(key, A, dA, B, dB, L, code, clamps=(), n_ds=None, via=None, phi=None, clear=0.005, phi_key=""):
     """Форма рукава (упругий стержень, hd785_hose) с хомутами; результат хранится в data/hyd_hoses.json по ключу и хэшу условий."""
-    ID, OD, mbr = HOSE[code]; sp = HS.Spec("R2", {2: 4, 3: 6, 4: 8, 5: 10, 6: 12, 10: 16, 12: 20, 14: 24}[code])
+    ID, OD, mbr = HOSE[code]; n_ds = n_ds or max(0.012, 0.7e-3 * OD); sp = HS.Spec("R2", {2: 4, 3: 6, 4: 8, 5: 10, 6: 12, 10: 16, 12: 20, 14: 24}[code])
     sp.ID, sp.OD, sp.mbr = ID / 1e3, OD / 1e3, mbr / 1e3
     b = lambda q: np.array(_bl(q)[:])
-    cond = json.dumps([[round(float(c), 5) for c in q] for q in (A, dA, B, dB)] + [round(L, 5), code] + [[round(s, 4)] + [round(float(c), 5) for c in p] + ([round(float(c), 4) for c in d] if d is not None else []) for s, p, d in clamps])
+    cond = json.dumps([[round(float(c), 5) for c in q] for q in (A, dA, B, dB)] + [round(L, 5), code] + [[round(s, 4)] + [round(float(c), 5) for c in p] + ([round(float(c), 4) for c in d] if d is not None else []) for s, p, d in clamps] + [[round(float(c), 4) for c in q] for q in (via or [])] + ([phi_key, clear] if phi else []))
     h = hashlib.md5(cond.encode()).hexdigest(); S = json.load(open(STATE)) if os.path.exists(STATE) else {}
     if S.get(key, {}).get("h") == h:
         return np.array(S[key]["pts"]), S[key]["rep"], sp
     cl = [(s, b(p), b(d) if d is not None else None) for s, p, d in clamps]
-    Xp, rep = HS.solve(b(A), b(dA), b(B), b(dB), L, sp, clamps=cl, ds=n_ds, iters=6000, straight=1.5 * sp.OD)
+    X0 = None
+    if via:                                                      # начальная форма — плавная линия через заданные точки (хомуты, низ петли)
+        from scipy.interpolate import PchipInterpolator
+        st = 1.5 * sp.OD; Q = np.array([b(A), b(A) + b(dA) * st] + [b(p) for p in via] + [b(B) + b(dB) * st, b(B)]); t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]
+        X0 = PchipInterpolator(t, Q, axis=0)(np.linspace(0, t[-1], max(12, int(math.ceil(L / n_ds))) + 1))
+    Xp, rep = HS.solve(b(A), b(dA), b(B), b(dB), L, sp, clamps=cl, ds=n_ds, iters=5000, straight=1.5 * sp.OD, X_init=X0, sdf=(lambda Q: phi(np.stack([Q[:, 0], Q[:, 2], -Q[:, 1]], 1))) if phi else None, clear=clear)
     e = np.diff(Xp, axis=0); ln = np.linalg.norm(e, axis=1); t = e / ln[:, None]; an = np.arccos(np.clip(np.sum(t[:-1] * t[1:], 1), -1, 1)); an3 = (an[:-2] + an[1:-1] + an[2:]) / 3   # радиус — по трём узлам
     rep = {"R_min_mm": round(1000 * float(np.mean(ln)) / max(float(an3.max()), 1e-9), 1), "MBR_SAE_mm": mbr, "len_mm": round(1000 * float(ln.sum()), 1), "need_mm": round(1000 * L, 1)}
     S[key] = {"h": h, "rep": rep, "pts": [[round(float(c), 6) for c in p] for p in Xp]}; json.dump(S, open(STATE, "w"), ensure_ascii=False)
@@ -367,10 +373,10 @@ def solve_hose(key, A, dA, B, dB, L, code, clamps=(), n_ds=0.012):
     return Xp, rep, sp
 
 
-def hose(coll, M, fig, pn, key, A, B, code, Ltot, clamps=(), ringpn=None):
+def hose(coll, M, fig, pn, key, A, B, code, Ltot, clamps=(), ringpn=None, via=None, phi=None, phi_key=""):
     """Рукав в сборе между концами A и B (End). Ltot — длина по каталогу (м). Возвращает (объекты, точки оси в машинных осях, отчёт)."""
     pa, da = A.start(code); pb, db = B.start(code); L = Ltot - A.len(code) - B.len(code)
-    Xb, rep, sp = solve_hose(key, pa, da, pb, db, L, code, clamps); k = 1e-3; ID, OD, mbr = HOSE[code]
+    Xb, rep, sp = solve_hose(key, pa, da, pb, db, L, code, clamps, via=via, phi=phi, phi_key=phi_key); k = 1e-3; ID, OD, mbr = HOSE[code]
     from scipy.interpolate import CubicSpline
     sc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Xb, axis=0), axis=1))]; cs = CubicSpline(sc, Xb, axis=0); Xs = cs(np.linspace(0, sc[-1], max(8, int(sc[-1] / 0.010))))
     b = lambda q: np.array(_bl(q)[:]); lf = FER[code]

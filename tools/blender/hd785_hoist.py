@@ -46,14 +46,16 @@ from mathutils import Vector, Matrix  # noqa: E402
 from mlib import B  # noqa: E402
 import mlib as ML  # noqa: E402
 import hd785_sdf as SD  # noqa: E402
+import hd785_frame_dims as FD  # noqa: E402  стыки рамы v3
 import hd785_fastener as HF  # noqa: E402
 import hd785_fastener_fix as HFX  # noqa: E402
 
 STEEL, RUBBER, BRONZE, PTFE = 7850.0, 1150.0, 8800.0, 1400.0
 FIG = {1: "T3130-005001A", -1: "T3130-005003A"}
 REL = {1: "T3130-005002A", -1: "T3130-005004A"}
-BOT = (1.2, 0.985, -0.32)            # палец проушины штока (рама) [т: место — нижний палец]
-TOP = (1.035, 2.465, -0.673)         # палец проушины гильзы (кузов, опущен) [т: место — верхний палец]
+BOT = FD.HOIST_BOT       # рама v3: (1,03; 0,985; −0,29), было (1,20; 0,985; −0,32)
+#              # палец проушины штока (рама) [т: место — нижний палец]
+TOP = (FD.HOIST_TOP_X, 2.465, -0.673)         # палец проушины гильзы (кузов, опущен) [т: место — верхний палец]
 L0 = 1.530                           # [т: ось пальца гильзы]
 STROKE = (1.045, 1.040)              # [М] ходы 1-й и 2-й ступеней
 

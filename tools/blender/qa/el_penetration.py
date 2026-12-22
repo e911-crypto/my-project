@@ -1,6 +1,6 @@
 """Пересечения деталей узла по точкам (22.12.2026): для пар с пересекающимися рамками вершины одной детали проверяются внутри другой
 по сумме знаков пересечений луча (верно и для перекрывающихся оболочек одной детали), глубина — расстояние до поверхности.
-Запуск: python3 el_penetration.py файл.blend [глубина_мм=0.3] ; SKIP=regex — исключить детали, PAIR=regex — только пары с именем, NPT — точек на деталь.
+Запуск: python3 el_penetration.py файл.blend [глубина_мм=0.3] ; SKIP=regex — исключить детали, PAIR=regex — только пары с именем, NPT — точек на деталь; CROSS=приставка — только пары «узел × детали сцены с этой приставкой»; POSE="звено=значение,…" — проверить узел в заданном положении звеньев.
 Резьбовые пары (болт/шпилька в гайке, бобышке с резьбой) дают глубину ≤ высоты профиля и печатаются отдельно."""
 import os
 import re
@@ -11,8 +11,12 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 LIM = float(sys.argv[2]) / 1000 if len(sys.argv) > 2 else 0.0003
+CROSS = os.environ.get("CROSS")
 SKIP, PAIR, NPT = os.environ.get("SKIP"), os.environ.get("PAIR"), int(os.environ.get("NPT", "1500"))
 bpy.ops.wm.open_mainfile(filepath=sys.argv[1])
+if os.environ.get("POSE"):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")); import hd785_ext_lib as X
+    X.pose([o for o in bpy.data.objects if o.type == "MESH"], {k: float(v) for k, v in (q.split("=") for q in os.environ["POSE"].split(","))}); bpy.context.view_layer.update()
 O = [o for o in bpy.data.objects if o.type == "MESH" and not (SKIP and re.search(SKIP, o.name))]
 D = []
 for o in O:
@@ -49,6 +53,8 @@ for i, a in enumerate(D):
         if b[3].x > a[4].x:
             break
         if any(a[3][k] > b[4][k] or b[3][k] > a[4][k] for k in (1, 2)):
+            continue
+        if CROSS and a[0].startswith(CROSS) == b[0].startswith(CROSS):
             continue
         if PAIR and not (re.search(PAIR, a[0]) or re.search(PAIR, b[0])):
             continue

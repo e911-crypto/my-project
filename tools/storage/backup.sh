@@ -14,7 +14,8 @@ BR=$(git rev-parse --abbrev-ref HEAD)
 DIR=${BUNDLE_DIR:-$HOME/.cache/my-project-bundles}
 mkdir -p "$DIR"
 BASE_HEAD=b89064bcd254a55a2dfd26b90b6d8c0dd4ad738f        # голова базового пакета _git/my-project.bundle (20.12.2026)
-if [ -n "$(git status --porcelain --untracked-files=no -- . ':!tools/storage/*_manifest.json')" ]; then
+# DIRTY_OK=1 — рабочие файлы правятся параллельно: в дерево уходит их текущий вид, в пакет истории — коммит HEAD
+if [ "${DIRTY_OK:-0}" != 1 ] && [ -n "$(git status --porcelain --untracked-files=no -- . ':!tools/storage/*_manifest.json')" ]; then
     echo "есть незакоммиченные изменения в отслеживаемых файлах — сначала коммит и пуш" >&2; exit 1
 fi
 LAST=$(python3 - <<'EOF'

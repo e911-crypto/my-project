@@ -40,7 +40,8 @@ print("INTAKE built", len(c.objects) - n0)
 R.HOLES.clear()
 objs = CA.build_engine_side(c, M)
 R.drill_all(objs)
-T = Matrix.Translation((0, -3.11, 1.7)) @ Matrix.Rotation(math.pi / 2, 4, 'Z'); Ti = T.inverted()
+import hd785_engine_pose as EP  # noqa: E402
+T = EP.matrix(); Ti = T.inverted()                                    # 22.12.2026: место двигателя — hd785_engine_pose
 for o in objs:
     o.data.transform(Ti); o.matrix_world = Matrix.Identity(4)
 print("CHARGE AIR engine side", len(objs), "кг %.1f" % sum(o.get("mass", 0.0) for o in objs))

@@ -1,9 +1,10 @@
 """Карданные валы HD785-7: передний F3210-001001 (рис. 248) и задний F3240-001001 (рис. 249).
 Размеры — docs/measure/drive_shafts.md (чертежи мануала 9JY04416 / 9JY04417, схема 9JY03181, моменты затяжки).
 
-Шарниры — «крыльчатого» типа (wing bearing): чашка игольчатого подшипника заодно с крылом на два болта, крыло прижато к торцу
-вилки, болты параллельны оси вала; на торце вилки — полукруглое гнездо под чашку. Пара чашек каждой крестовины крепится к валу
-(внутренние, ось — поперёк машины), другая пара — к муфте соседнего узла (наружные: фланец демпфера, муфта ГТР, фланец КПП, муфта моста).
+Шарниры — «крыльчатого» типа (wing bearing; передний — серия 11C, задний — 14C): чашка игольчатого подшипника — блок с плоской
+привалочной гранью и шпонкой, лежит на площадке проушины, наружным пояском — в буртике проушины, крепится двумя болтами вдоль оси вала.
+Пара чашек каждой крестовины крепится к валу (внутренние, ось — поперёк машины), другая пара — к муфте соседнего узла (наружные: вал
+демпфера 561-01-71140, муфта ГТР 561-13-79862, выходной вал КПП, муфта моста 561-22-71231). Муфты и проушины вилок — hd785_couplings.
 
 Состав (номера — каталог):
   F3210: вилка 561-20-71200 (поковка: две вилки и труба с перегородкой, окна облегчения); крестовина в сборе 561-20-71100 ×2
@@ -14,9 +15,9 @@
          швы; клапан 42C-20-12680 в донышке вилки; ниппели стакана 426-20-21540 ×2; уплотнение 42C-20-12670; винты 42C-20-12690 ×8
          (C 337–400 Нм); болты 01050-61895 М18×95 (D 343–427 Нм).
 
-Места: передний вал — от торца выходного фланца демпфера (hd785_output_damper.X_OUT → z 1,988) до торца муфты ГТР 561-13-79862
-(hd785_transmission.unit_point(U_IN)); задний — от фланца выхода КПП (unit_point(U_OUT)) до муфты моста 561-22-71231 (z −1,255).
-Расхождение длин с чертежами (передний +0,217 м, задний ≈ +0,12 м) — в таблице размеров; удлиняется труба, не детали шарниров.
+Места: от площадок фланца демпфера (hd785_output_damper.X_PAD) до площадок муфты ГТР (hd785_transmission.U_PAD_IN); задний — от площадок
+выходного вала КПП (U_PAD_OUT) до муфты моста (z −1,255). Центр крестовины — 34,4 / 49,5 мм от площадок. Расхождение длин с чертежами
+(передний +0,23 м, задний +0,12 м) — в таблице размеров; удлиняется труба, не детали шарниров.
 
 Кинематика: в каждом шарнире крестовина и наружные чашки ориентированы по оси муфты, внутренние чашки и вилки — по оси вала
 (излом — поворот вокруг поперечной оси внутренних цапф). Обе вилки вала в одной плоскости (равные углы — равномерное вращение).
@@ -45,24 +46,18 @@ import hd785_transmission as _HT  # noqa: E402
 import hd785_engine_pose as _EP  # noqa: E402
 # 22.12.2026: двигатель наклонён на 5,07° параллельно ГТР + КПП (docs/measure/engine_pose.md). Торец фланца демпфера — точка двигателя
 # (X_OUT; 0), ось муфты — вдоль коленвала; муфта ГТР — вдоль оси узла. Было: обе муфты горизонтально на y 1,70.
-P_DMP = _EP.pt(_HDM.X_OUT, 0.0)              # торец выходного фланца демпфера: (0; 1,730; 1,986)
+# Привалочные плоскости площадок (к ним прижаты чашки) — «Муфты» таблицы; до 22.12.2026 за них принимались крайние торцы деталей.
+P_DMP = _EP.pt(_HDM.X_PAD, 0.0)              # площадки фланца вала 561-01-71140 (на 10,1 мм дальше прежней плоскости U_OUT)
 F_DMP = _EP.vec(-1.0, 0.0)                   # ось муфты демпфера вперёд
-Y_KI, Z_KI = _HT.unit_point(_HT.U_IN)        # торец муфты ГТР
+Y_KI, Z_KI = _HT.unit_point(_HT.U_PAD_IN)    # площадки муфты ГТР 561-13-79862
 F_TC = (0.0, math.sin(_HT.TILT), math.cos(_HT.TILT))   # ось узла вперёд
-Z_KO = _HT.unit_point(_HT.U_OUT)[1]          # торец фланца выхода КПП
-Y_KO = _HT.unit_point(_HT.U_OUT)[0]
+Y_KO, Z_KO = _HT.unit_point(_HT.U_PAD_OUT)   # площадки фланца выходного вала КПП
 TILT = _HT.TILT                              # наклон узла ГТР+КПП (ось КПП назад-вниз)
-Z_PIN, Y_PIN = -1.255, 1.345                 # торец муфты моста 561-22-71231 (hd785_differential: z 0,845 от оси моста z −2,10)
+Z_PIN, Y_PIN = -1.255, 1.345                 # площадки муфты моста 561-22-71231 (hd785_differential.Z_PAD = 0,845 от оси моста z −2,10)
 
-# ---- шарниры: таблица размеров, разделы «Передний вал» и «Задний вал» ----
-J_F = dict(name="F", r_end=0.116, r_in=0.0714, rc=0.041, bore=0.035, tr=0.029, cup_bot=0.006, nd=0.006, nn=32,
-           ww=0.051, wr=0.094, rr=0.0185, out_s=(-0.023, 0.022), in_s=(-0.017, 0.035), face_c=-0.023, face_y=0.035,
-           body=(0.034, 0.034, 0.030, 0.010), sh_r=0.034, d_out=0.020, L_out=0.085, d_in=0.020, L_in=0.080,
-           pn_sp="561-20-71100", pn_nip="426-20-14540", pn_bo="01010-62085", pn_bi="562-20-31801", fig=FIG_F)
-J_R = dict(name="R", r_end=0.178, r_in=0.115, rc=0.057, bore=0.048, tr=0.040, cup_bot=0.009, nd=0.008, nn=34,
-           ww=0.071, wr=0.139, rr=0.026, out_s=(-0.030, 0.035), in_s=(-0.008, 0.0575), face_c=-0.030, face_y=0.0575,
-           body=(0.050, 0.050, 0.044, 0.014), sh_r=0.048, d_out=0.018, L_out=0.095, d_in=0.018, L_in=0.095,
-           pn_sp="42C-20-12621", pn_nip="56B-20-15940", pn_bo="01050-61895", pn_bi="42C-20-12690", fig=FIG_R)
+# ---- шарниры: таблица размеров, «Шарниры» (версия 2, 22.12.2026) — в hd785_couplings, общие с муфтами
+from hd785_couplings import J_F, J_R  # noqa: E402
+import hd785_couplings as K  # noqa: E402
 
 
 def G(x, y, z):
@@ -71,10 +66,11 @@ def G(x, y, z):
 
 
 def _frame(a, u=Vector((1, 0, 0))):
-    """Матрица 4×4 со столбцами (u, v, a): локальные (x — поперёк, y — «вверх», s — по оси)."""
+    """Матрица 4×4 со столбцами (u, v, a): локальные (x — поперёк, y, s — по оси), правая тройка. Было v = u × a — зеркальная матрица:
+    нормали внутрь и левая резьба у всех деталей валов (исправлено 22.12.2026)."""
     a = Vector(a).normalized()
     u = (u - a * u.dot(a)).normalized()
-    v = u.cross(a)
+    v = a.cross(u)
     M = Matrix.Identity(4)
     for i in range(3):
         M[i][0], M[i][1], M[i][2] = u[i], v[i], a[i]
@@ -198,104 +194,109 @@ def _bool(bm, cutter_bm, op='DIFFERENCE'):
     return bm
 
 
-# ------------------------------ детали шарнира (локальные: x — ось цапфы (радиально), y — крыло, s — ось вала) ------------------------------
-def _cap_bm(J, s_rng):
-    """Чашка подшипника заодно с крылом на два болта. Локально: ось чашки — +x (наружу), крыло — вдоль y, ось вала — s (z)."""
-    step = 0.0013 if J["name"] == "F" else 0.0018
-    rc, r0, r1, ww, wr, rr = J["rc"], J["r_in"], J["r_end"], J["ww"], J["wr"], J["rr"]
-    s0, s1 = s_rng
-    lo = (r0 - 0.004, -(ww + rr + 0.004), min(-rc, s0) - 0.004)
-    hi = (r1 + 0.004, ww + rr + 0.004, max(rc, s1) + 0.004)
-    g = SD.Grid((0, 0, 0), np.eye(3), lo, hi, step)
-    P = g.P
-    cup = SD.cyl(P, (0, 0, 0), 0, rc, r0, r1, r=0.0035)
-    poly = SD.hull_circles([(wr, ww, rr), (wr, -ww, rr), (wr, 0.0, rr + 0.004)], n=32)   # (x, y) крыла
-    wing = SD.extrude(SD.poly2d(P[:, [0, 1]], poly), P[:, 2], s0, s1, r=0.003)
-    wing = np.maximum(wing, (r0 + 0.0005) - P[:, 0])         # крыло не ниже начала чашки (не заходит на заплечик цапфы)
-    F = SD.smin(cup, wing, 0.007)
-    # галтель чашки с крылом — только между плоскостями крыла: за плоскостями (торец вилки / муфты) — только сама чашка
-    F = np.maximum(F, np.minimum(P[:, 2] - s1, cup))
-    F = np.maximum(F, np.minimum(s0 - P[:, 2], cup))
-    bm = g.mesh(F)
-    cut = bmesh.new()
-    _cyl(cut, (r0 - 0.01, 0, 0), (1, 0, 0), J["bore"], 0.0, (r1 - J["cup_bot"]) - (r0 - 0.01), n=48)    # расточка под иглы
-    for y in (ww, -ww):
-        _cyl(cut, (wr, y, s0 - 0.01), (0, 0, 1), J["d_out"] / 2 + 0.001, 0.0, (s1 - s0) + 0.02, n=24)     # отверстия под болты
-    return _bool(bm, cut)
+# ------------------------------ детали шарнира (оси чашки: x — вдоль цапфы наружу, y — вдоль крыла, s — к середине вала; привалочная грань s = −face) ------------------------------
+def _cap_bm(J):
+    """Чашка подшипника с крылом (фото 561-20-71100, 42C-20-12621; 9JY04416 / 04417): блок с плоской привалочной гранью и шпонкой поперёк неё,
+    поясок под буртик проушины, цилиндрический прилив над цапфой, полки со снятием под головки болтов, два сквозных отверстия."""
+    f, hw, rf = J["face"], J["hw"], J["r_for"]; step = 0.0013 if J["name"] == "F" else 0.0018
+
+    def fn(P):
+        x, ay, s_ = P[:, 0], np.abs(P[:, 1]), P[:, 2]; rad = np.hypot(x, P[:, 1])
+        d2 = np.maximum(K.corner(ay - hw, J["r_in"] - x, J["corner"]) if J["corner"] else np.maximum(np.maximum(ay - hw, J["r_in"] - x), (ay - hw + J["r_in"] + J["cham"] - x) / math.sqrt(2)), -x)
+        top = rad - (rf - 0.22 * np.maximum(s_ - 0.6 * J["dome"], 0.0))                              # наружная поверхность: к тылу — на конус
+        wing = SD.smax(SD.extrude(d2, s_, -f, J["shelf"], r=0.0012), top, 0.0025)
+        dome = SD.cyl(P, (0, 0, 0), 0, J["dome"], J["r_in"], rf + 0.02, r=0.0020); dome = SD.smax(np.maximum(dome, -f - s_), top, 0.0040)
+        return np.maximum(SD.smin(wing, dome, 0.008), np.maximum(top, J["r_in"] - x))                   # галтель не выходит за наружную поверхность и торец чашки
+    E = (J["r_in"] - 0.003, -hw - 0.003, -f - 0.003), (rf + 0.003, hw + 0.003, J["dome"] + 0.003)
+    bm = K.lighten(K.grid_mesh(fn, *E, step)); b = rf + 0.01
+    K.cut(bm, K.box(0.0, b, -b, b, -f - 0.02, -f))                                                       # привалочная грань
+    K.cut(bm, K.trim([(J["r_pil"], -f - 0.02), (J["r_pil"], -f + J["l_pil"]), (J["r_pil"] + 0.0006, -f + J["l_pil"] + 0.0006)], b))    # поясок в буртике проушины
+    kh, kw, rl = J["key_h"], J["key_hw"], J["rel_hw"]
+    for sg in (1, -1):                                                                                   # поднутрения по бокам шпонки (фото: полоса шире шпонки) — глубина 0,6 мм ОЦЕНКА
+        y0, y1 = sorted((sg * (kw - 0.0005), sg * rl)); K.cut(bm, K.box(0.0, b, y0, y1, -f - 0.01, -f + 0.0006))
+    c = 0.0019; T = Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))                    # (y, s) → призма вдоль x
+    key = K.prism([(-kw, -f + 0.004), (-kw, -f - kh + c), (-kw + c, -f - kh), (kw - c, -f - kh), (kw, -f - kh + c), (kw, -f + 0.004)][::-1], J["r_in"], J["r_pil"] - 0.0020, T=T)
+    K.cut(bm, key, 'UNION')
+    for sg in (1, -1):
+        spot = K.lathe([(0, J["shelf"] - 0.0001), (J["spot"] - 0.002, J["shelf"] - 0.0001), (J["spot"], J["shelf"] + 0.0019), (J["spot"], 0.2), (0, 0.2)], 64, a0=0.03)
+        hole = K.lathe([(0, -0.2), (J["d_out"] / 2 + 0.00025, -0.2), (J["d_out"] / 2 + 0.00025, J["shelf"] - 0.0015), (J["d_out"] / 2 + 0.0015, J["shelf"] + 0.0005), (0, J["shelf"] + 0.0005)], 40, a0=0.05)
+        for q in (spot, hole):
+            q.transform(Matrix.Translation((J["wr"], sg * J["ww"], 0))); K.cut(bm, q)
+    X = Matrix.Rotation(math.pi / 2, 4, 'Y')                                                             # (r, вдоль x)
+    e = J["r_pil"] - J["cup_bot"]
+    K.cut(bm, _turned(K.lathe([(0, J["r_in"] - 0.01), (J["bore"] + 0.0010, J["r_in"] - 0.01), (J["bore"] + 0.0010, J["r_in"] + 0.0002), (J["bore"], J["r_in"] + 0.0012), (J["bore"], e), (0, e)], 96, a0=0.017), X))   # расточка под иглы
+    return bm
+
+
+def _turned(bm, T):
+    bm.transform(T)
+    return bm
 
 
 def _cross_bm(J):
-    """Крестовина: тело-куб с галтелями, 4 цапфы с заплечиками, каналы смазки, прилив ниппеля по диагонали."""
-    bx, by, bs, br = J["body"]
-    tr, sh = J["tr"], J["sh_r"]
-    t_end = J["r_end"] - J["cup_bot"] - 0.002
-    step = 0.0012 if J["name"] == "F" else 0.0016
-    E = t_end + 0.004
-    g = SD.Grid((0, 0, 0), np.eye(3), (-E, -E, -bs - 0.004), (E, E, bs + 0.004), step)
-    P = g.P
-    F = SD.box(P, (0, 0, 0), (bx, by, bs), r=br)
-    for ax in (0, 1):
-        F = SD.smin(F, SD.cyl(P, (0, 0, 0), ax, tr, -t_end, t_end, r=0.0015), 0.004)
-        F = SD.smin(F, SD.cyl(P, (0, 0, 0), ax, sh, -(J["r_in"] - 0.002), J["r_in"] - 0.002, r=0.002), 0.006)
-    # приливы ниппелей по диагонали (+x+y и −x−y)
-    dg = np.array([1.0, 1.0, 0.0]) / math.sqrt(2)
-    rb = 0.009 if J["name"] == "F" else 0.012
-    Rb = ((bx - br) * math.sqrt(2) + br) + 0.016 - rb                     # торец прилива — на 16 мм дальше угла тела
-    for sg in (1, -1):
-        q = P @ dg * sg                                                     # координата вдоль диагонали
-        rad = np.linalg.norm(P - np.outer(P @ dg, dg), axis=1)
-        boss = SD.extrude(rad - rb, q, 0.0, Rb + rb, r=0.0015)              # цилиндрический прилив с плоским торцом
-        F = SD.smin(F, boss, 0.006)
-    # каналы смазки вычитаются в SDF (сходятся в центре — точное булево по 3 цилиндрам давало незамкнутые рёбра)
-    rch = 0.0035 if J["name"] == "F" else 0.0045
-    for ax in (0, 1):
-        F = np.maximum(F, -SD.cyl(P, (0, 0, 0), ax, rch, -(t_end - 0.004), t_end - 0.004))     # осевые каналы цапф (до торца — закрыты)
-    for sg in (1, -1):
-        F = np.maximum(F, -SD.capsule(P, (0, 0, 0), dg * sg * (Rb + rb + 0.004), 0.0039))       # подвод от ниппеля (М8)
-    bm = g.mesh(F)
-    # выход каналов в торцы цапф (смазка игл): сверление Ø 4 на 4 мм от торца
-    cut = bmesh.new()
-    for ax in ((1, 0, 0), (0, 1, 0)):
-        for sg in (1, -1):
-            _cyl(cut, (0, 0, 0), Vector(ax) * sg, 0.002, t_end - 0.006, t_end + 0.002, n=12)
-    return _bool(bm, cut), Rb + rb
+    """Крестовина (9JY04416 / 04417, фото): диск с выемками с обеих сторон, приливы цапф, цапфы с каналами смазки, гнёзда ниппелей.
+    Возвращает сетку и посадки ниппелей [(точка, направление)] в осях крестовины."""
+    F_ = J["name"] == "F"; R, h, sh, (rr, rd) = J["body_r"], J["body_h"], J["seal"][0], J["rec"]
+    t_end = J["r_pil"] - J["cup_bot"] - 0.0021; tr = J["tr"]; r_sh = J["seal"][1]; step = 0.0014 if F_ else 0.0019; q45 = 1 / math.sqrt(2)
+    if F_:                                                                                              # ниппели — на ободе диска по диагонали (вид с торца)
+        nip = [(Vector((sg * q45, sg * q45, 0)) * (R + 0.0015), Vector((sg * q45, sg * q45, 0))) for sg in (1, -1)]
+    else:                                                                                               # в выемке со стороны вала, наклонены наружу (вид с торца, фото)
+        nip = [(Vector((sg * q45 * 0.014, sg * q45 * 0.014, h - rd + 0.003)), Vector((sg * q45, sg * q45, 1.0)).normalized()) for sg in (1, -1)]
+
+    def fn(P):
+        ax, ay, s_ = np.abs(P[:, 0]), np.abs(P[:, 1]), P[:, 2]; rad = np.hypot(P[:, 0], P[:, 1])
+        disc = SD.extrude(rad - R, s_, -h, h, r=0.0025 if F_ else 0.0045)
+        if J["sq"]:                                                                                     # срез диска у пыльников
+            disc = SD.smax(disc, np.maximum(ax, ay) - J["sq"], 0.004)
+        Fz = disc
+        for i in (0, 1):
+            c = SD.cyl(np.abs(P), (0, 0, 0), i, sh, r_sh - (0.0195 if F_ else 0.030), r_sh - 0.0003, r=0.0012)
+            ball = np.linalg.norm(np.abs(P) - np.eye(3)[i] * (r_sh - (0.0195 if F_ else 0.030)), axis=1) - sh * 0.97       # прилив цапфы скруглён к середине
+            Fz = SD.smin(Fz, np.minimum(c, np.maximum(ball, rad - r_sh)), 0.004)
+        cup = SD.smax(rad - rr + (h - np.abs(s_)) * 0.9, h - rd - np.abs(s_), 0.005)                    # выемка-конус глубиной rd
+        return np.maximum(SD.smax(Fz, -cup, 0.003), np.maximum(ax, ay) - (r_sh - 0.0003))               # торцы приливов под пыльник — плоские
+    e = max(R, r_sh) + 0.003; hh = max(h, sh) + 0.003
+    bm = K.lighten(K.grid_mesh(fn, (-e, -e, -hh), (e, e, hh), step))
+    lub = 0.0035 if F_ else 0.0045
+    for i in range(2):                                                                                   # две цапфы-оси насквозь; канал смазки — сквозной, с выходом в торцы
+        T = Matrix.Rotation(math.pi / 2, 4, 'Y') if i == 0 else Matrix.Rotation(-math.pi / 2, 4, 'X')
+        K.cut(bm, _turned(K.lathe([(0, -t_end), (tr - 0.0012, -t_end), (tr, -t_end + 0.0012), (tr, -r_sh + 0.0015), (tr + 0.0015, -r_sh + 0.0002), (tr + 0.0015, r_sh - 0.0002), (tr, r_sh - 0.0015), (tr, t_end - 0.0012), (tr - 0.0012, t_end), (0, t_end)], 96, a0=0.013), T), 'UNION')
+    for i in range(2):
+        T = Matrix.Rotation(math.pi / 2, 4, 'Y') if i == 0 else Matrix.Rotation(-math.pi / 2, 4, 'X')
+        K.cut(bm, _turned(K.lathe([(0, -t_end - 0.01), (lub, -t_end - 0.01), (lub, t_end + 0.01), (0, t_end + 0.01)], 24, a0=0.07 + 0.09 * i), T))
+    for p, d in nip:                                                                                     # гнездо ниппеля: цековка под шестигранник и канал к середине
+        z = Vector(d); T = _place(_frame(z, Vector((0, 0, 1)) if abs(z.z) < 0.9 else Vector((1, 0, 0))), p)
+        deep = p.length + 0.001 if F_ else 0.030
+        K.cut(bm, _turned(K.lathe([(0, -deep), (0.0020, -deep), (0.0020, -0.0100), (0.00385, -0.0080), (0.00385, -0.0014), (0.0082, -0.0014), (0.0082, 0.03), (0, 0.03)], 32, a0=0.041), T))
+    return bm, [(p - Vector(d) * 0.0014, d) for p, d in nip]
 
 
 def _needles_bm(J):
-    """Комплект игл одной чашки (локально, ось чашки +x)."""
-    bm = bmesh.new()
-    rp = J["tr"] + J["nd"] / 2
-    x0 = J["r_in"] + 0.008
-    x1 = J["r_end"] - J["cup_bot"] - 0.003
+    """Комплект игл одной чашки (ось чашки +x): от уплотнения до упорной шайбы."""
+    bm = bmesh.new(); rp = J["tr"] + J["nd"] / 2; x0 = J["r_in"] + 0.0085; x1 = J["r_pil"] - J["cup_bot"] - 0.0030
     for k in range(J["nn"]):
         a = 2 * math.pi * k / J["nn"]
-        c = Vector((0, rp * math.cos(a), rp * math.sin(a)))
-        _cyl(bm, c + Vector((x0, 0, 0)), (1, 0, 0), J["nd"] / 2 * 0.97, 0.0, x1 - x0, n=10)
+        _cyl(bm, Vector((x0, rp * math.cos(a), rp * math.sin(a))), (1, 0, 0), J["nd"] / 2 * 0.985, 0.0, x1 - x0, n=12)
     return bm
 
 
 def _washer_bm(J):
-    bm = bmesh.new()
-    x = J["r_end"] - J["cup_bot"]
-    return _lathe(bm, [(0, x - 0.002), (J["bore"] - 0.0005, x - 0.002), (J["bore"] - 0.0005, x - 0.0001), (0, x - 0.0001)],
-                  n=48, T=Matrix.Rotation(math.pi / 2, 4, 'Y'))
+    bm = bmesh.new(); x = J["r_pil"] - J["cup_bot"]
+    return _lathe(bm, [(0, x - 0.0020), (J["bore"] - 0.0004, x - 0.0020), (J["bore"] - 0.0004, x - 0.0001), (0, x - 0.0001)], n=48, T=Matrix.Rotation(math.pi / 2, 4, 'Y'))
 
 
 def _seal_bm(J):
-    """Уплотнение чашки: кольцо с губкой между цапфой и расточкой у устья чашки."""
-    bm = bmesh.new()
-    x0 = J["r_in"] + 0.0005
-    tr, bo = J["tr"], J["bore"]
-    prof = [(tr + 0.0002, x0 + 0.0015), (bo - 0.0002, x0), (bo - 0.0002, x0 + 0.0065), (tr + 0.0025, x0 + 0.0075), (tr + 0.0002, x0 + 0.005)]
-    # лежит вдоль локальной s → повернуть так, чтобы ось была +x
-    return _lathe(bm, prof, n=48, T=Matrix.Rotation(math.pi / 2, 4, 'Y'))
+    """Пыльник чашки (светлое кольцо на фото): наружный Ø — по чертежу, между приливом крестовины и торцом чашки; губка внутри расточки по цапфе."""
+    R, r0, r1 = J["seal"]; tr, bo = J["tr"], J["bore"]; ri = J["r_in"]
+    prof = [(tr + 0.0018, r0), (R - 0.0010, r0), (R, r0 + 0.0010), (R, r1 - 0.0004), (R - 0.0010, r1), (bo - 0.0002, r1), (bo - 0.0002, ri + 0.0070), (tr + 0.0024, ri + 0.0070), (tr + 0.0002, ri + 0.0045), (tr + 0.0018, ri + 0.0025)]
+    return _lathe(bmesh.new(), prof, n=72, T=Matrix.Rotation(math.pi / 2, 4, 'Y'))
 
 
 def _nipple_bm():
     """Пресс-маслёнка: шестигранник 11, шейка, шаровая головка Ø 6,5; ось +s от торца прилива, хвостовик М8 — в отверстии."""
     bm = bmesh.new()
     HF.hex_body(bm, Vector((0, 0, 0)), Vector((0, 0, 1)), 0.0073, 0.0065)
-    _lathe(bm, [(0, -0.007), (0.0038, -0.007), (0.0038, 0.0001), (0.0, 0.0001)], n=20)              # хвостовик М8 (в прилив)
+    _lathe(bm, [(0, -0.006), (0.0038, -0.006), (0.0038, 0.0001), (0.0, 0.0001)], n=20)              # хвостовик М8 (в прилив)
     _lathe(bm, [(0, 0.0064), (0.0030, 0.0064), (0.0026, 0.0105), (0.0030, 0.0118), (0.00325, 0.0135), (0.0030, 0.0152),
                 (0.0020, 0.0163), (0, 0.0165)], n=24)
     return bm
@@ -307,161 +308,90 @@ def _xform(bm, T):
 
 
 # ------------------------------ шарнир в сборе ------------------------------
+_CACHE = {}
+
+
+def _parts(J):
+    """Сетки деталей шарнира (строятся один раз на тип): чашка, крестовина с посадками ниппелей, иглы, шайба, пыльник, болты."""
+    if J["name"] not in _CACHE:
+        cap = _cap_bm(J); K.info("чашка " + J["pn_sp"], cap); cr, nip = _cross_bm(J); K.info("крестовина " + J["pn_sp"], cr)
+        bo, bi = [], []
+        for y in (J["ww"], -J["ww"]):
+            for L, out, d, n in ((bo, "out", J["d_out"], J["L_out"]), (bi, "in", J["d_in"], J["L_in"])):
+                b = bmesh.new(); HF.bolt(b, Vector((J["wr"], y, J["shelf"])), Vector((0, 0, 1)), d, n); L.append(b)      # головка на полке, стержень к привалочной грани
+        _CACHE[J["name"]] = (cap, cr, nip, _needles_bm(J), _washer_bm(J), _seal_bm(J), bo, bi)
+    return _CACHE[J["name"]]
+
+
 def _joint(coll, M, J, C, a_c, a_s, sgn, objs):
     """Шарнир с центром C (Blender), осью муфты a_c (наружу от вала → к муфте), осью вала a_s (от шарнира к середине вала).
-    sgn = +1: локальная s крестовины направлена к середине вала. Возвращает матрицы (крестовина/наружные, вал/внутренние)."""
-    J_ = J
+    Возвращает матрицы (крестовина / наружные чашки, вал / внутренние чашки)."""
     # рамка муфты: s — от муфты к валу (−a_c); рамка вала: s — a_s; поперечная ось u — общая (ось внутренних цапф)
     Tc = _place(_frame(-a_c), C)
     Ts = _place(_frame(a_s), C)
-    fig = J["fig"]
-    # крестовина
-    bm, Rn = _cross_bm(J)
-    _xform(bm, Tc)
-    objs.append(_mark(_obj(coll, "spider", bm, M["steel"], 50), "spider_cross", J["pn_sp"], fig, RHO_ST))
-    # ниппели крестовины по диагонали
-    for sg in (1, -1):
-        d = Vector((sg, sg, 0)).normalized()
-        R = Matrix.Identity(4)
-        z = d; x = Vector((0, 0, 1)).cross(z).normalized(); y = z.cross(x)
-        for i in range(3):
-            R[i][0], R[i][1], R[i][2] = x[i], y[i], z[i]
-        R[0][3], R[1][3], R[2][3] = d * Rn
-        bmn = _nipple_bm(); _xform(bmn, Tc @ R)
-        objs.append(_mark(_obj(coll, "nipple", bmn, M["steel"], 30), "nipple", J["pn_nip"], fig, RHO_ST))
-    # чашки: наружные — ось ±y рамки муфты (крыло вдоль x), внутренние — ось ±x рамки вала (крыло вдоль y)
-    cap_o, cap_i = _cap_bm(J, J["out_s"]), _cap_bm(J, J["in_s"])
-    ndl, wsh, sel = _needles_bm(J), _washer_bm(J), _seal_bm(J)
-    Rz = lambda ang: Matrix.Rotation(ang, 4, 'Z')
-    sets = [("outer", Tc, Rz(math.pi / 2), cap_o), ("outer", Tc, Rz(-math.pi / 2), cap_o),
-            ("inner", Ts, Rz(0.0), cap_i), ("inner", Ts, Rz(math.pi), cap_i)]
-    for kind, T0, Rk, cap in sets:
-        T = T0 @ Rk
-        b = cap.copy(); _xform(b, T)
-        objs.append(_mark(_obj(coll, "cap", b, M["steel"], 45), "bearing_cap_%s" % kind, J["pn_sp"], fig, RHO_ST))
-        b = ndl.copy(); _xform(b, T)
-        objs.append(_mark(_obj(coll, "needles", b, M["steel"], 60), "needle_set", J["pn_sp"], fig, RHO_ST))
-        b = wsh.copy(); _xform(b, T)
-        objs.append(_mark(_obj(coll, "washer", b, M["steel"], 30), "thrust_washer", J["pn_sp"], fig, RHO_ST))
-        b = sel.copy(); _xform(b, T)
-        objs.append(_mark(_obj(coll, "seal", b, M["rubber"], 30), "cup_seal", J["pn_sp"], fig, RHO_RB))
-        # болты крыла: наружные — головки со стороны вала (s1), стержень в муфту; внутренние — головки к муфте (s0), стержень в вилку
-        for y in (J["ww"], -J["ww"]):
-            bb = bmesh.new()
-            if kind == "outer":
-                HF.bolt(bb, Vector((J["wr"], y, J["out_s"][1])), Vector((0, 0, 1)), J["d_out"], J["L_out"])
-                pn = J["pn_bo"]
-            else:
-                HF.bolt(bb, Vector((J["wr"], y, J["in_s"][0])), Vector((0, 0, -1)), J["d_in"], J["L_in"])
-                pn = J["pn_bi"]
-            _xform(bb, T)
-            note = None
-            if J["name"] == "R" and kind == "outer" and sgn < 0:
-                note = "каталог F3240 поз. 8 — 01050-61895 ×4; болты второго конца — номер НЕТ ДАННЫХ"
-            objs.append(_mark(_obj(coll, "bolt", bb, M["steel"], 30), "bolt_%s" % kind, pn, fig, RHO_ST, note))
-    for b in (cap_o, cap_i, ndl, wsh, sel):
-        b.free()
+    fig = J["fig"]; cap, cr, nip, ndl, wsh, sel, bo, bi = _parts(J)
+
+    def put(tag, bm, T, mat, pn, rho=RHO_ST, smooth=35, note=None):
+        b = bm.copy(); b.transform(T)
+        objs.append(_mark(_obj(coll, tag, b, mat, smooth), tag, pn, fig, rho, note))
+    put("spider_cross", cr, Tc, M["steel"], J["pn_sp"])
+    for p, d in nip:
+        n = _nipple_bm(); z = Vector(d).normalized(); T = _place(_frame(z, Vector((0, 0, 1)) if abs(z.z) < 0.9 else Vector((1, 0, 0))), p)
+        put("nipple", n, Tc @ T, M["steel"], J["pn_nip"], smooth=30); n.free()
+    for kind, T0, bolts, pn in (("outer", Tc, bo, J["pn_bo"]), ("inner", Ts, bi, J["pn_bi"])):
+        for Rk in K.pair(kind == "inner"):
+            T = T0 @ Rk
+            put("bearing_cap_%s" % kind, cap, T, M["steel"], J["pn_sp"])
+            put("needle_set", ndl, T, M["steel"], J["pn_sp"], smooth=60)
+            put("thrust_washer", wsh, T, M["steel"], J["pn_sp"], smooth=30)
+            put("cup_seal", sel, T, M["rubber"], J["pn_sp"], RHO_RB, 30)
+            for b in bolts:
+                note = "каталог F3240 поз. 8 — 01050-61895 ×4; болты второго конца — номер НЕТ ДАННЫХ" if J["name"] == "R" and kind == "outer" and sgn < 0 else None
+                put("bolt_%s" % kind, b, T, M["steel"], pn, smooth=30, note=note)
     return Tc, Ts
 
 
-# ------------------------------ вилка: проушины под внутренние чашки (общая часть поля) ------------------------------
-def _lug_field(P, J, s_face, sdir, depth, hub_R):
-    """Проушины вилки у торца s_face (тело уходит в сторону sdir = ±1): два прилива под крылья внутренних чашек (±x) и ступица."""
-    wr, ww, rr = J["wr"], J["ww"], J["rr"]
-    s0, s1 = sorted((s_face + sdir * 0.0004, s_face + sdir * depth))     # торец проушины — плоскость прилегания крыла
-    F = None
-    for sx in (1, -1):
-        poly = SD.hull_circles([(sx * wr, ww, rr + 0.003), (sx * wr, -ww, rr + 0.003), (sx * (J["r_in"] - 0.004), 0.0, ww * 0.95)], n=32)
-        f = SD.extrude(SD.poly2d(P[:, [0, 1]], poly), P[:, 2], s0, s1, r=0.005)
-        # поковка: тыльные кромки проушины сняты уклоном 45° (снаружи по x и по концам крыла по y), скруглены
-        back = sdir * (P[:, 2] - s_face) - depth
-        f = SD.smax(f, back + (sx * P[:, 0] - (wr + 0.004)), 0.006)
-        f = SD.smax(f, back + (np.abs(P[:, 1]) - (ww + 0.004)), 0.006)
-        F = f if F is None else np.minimum(F, f)
-    if hub_R is None:
-        return F
-    hub = SD.cyl(P, (0, 0, 0), 2, hub_R, s0, s1, r=0.004)
-    return SD.smin(F, hub, 0.012)
-
-
-def _yoke_cuts(J, s_face, sdir, Lc=0.2):
-    """Гнёзда чашек (полукруглые, ось x) и резьбовые отверстия под болты внутренних чашек у торца s_face."""
-    cut = bmesh.new()
-    _cyl(cut, (-0.3, 0, s_face - sdir * J["face_y"]), (1, 0, 0), J["rc"] + (0.0005 if J["name"] == "F" else 0.003), 0.0, 0.6, n=64)
-    r_min = J["d_in"] / 2 - 0.6134 * HF.pitch(J["d_in"])
-    for sx in (1, -1):
-        for y in (J["ww"], -J["ww"]):
-            _cyl(cut, (sx * J["wr"], y, s_face - sdir * 0.002), (0, 0, sdir), r_min, 0.0, J["L_in"] - (J["in_s"][1] - J["in_s"][0]) + 0.006, n=20)
-    return cut
+# ------------------------------ вилки ------------------------------
+def _head_T(s_face, sdir):
+    """Оси головки вилки (hd785_couplings: проушины ±y, s = 0 — площадки, s > 0 — к крестовине) → рамка вала: площадки на s_face, тело — в сторону sdir."""
+    T = K.HEAD.copy() if sdir > 0 else Matrix.Rotation(math.pi, 4, 'X') @ K.HEAD
+    T[2][3] = s_face
+    return T
 
 
 def _front_yoke(L):
-    """Вилка 561-20-71200 в рамке вала (s = 0 — центр крестовины у демпфера, s = L — у ГТР). Поковка: проушины, шейки R 0,071,
-    труба R 0,079 с внутренними полостями R 0,0625 и перегородкой 19 мм посередине, окна облегчения."""
-    J = J_F
-    fy = J["face_y"]
-    st = 0.0026
-    g = SD.Grid((0, 0, 0), np.eye(3), (-0.125, -0.095, fy - 0.004), (0.125, 0.095, L - fy + 0.004), st)
-    P = g.P
-    F = None
-    for s_face, sd in ((fy, 1), (L - fy, -1)):
-        f = _lug_field(P, J, s_face, sd, 0.045, 0.068)
-        F = f if F is None else np.minimum(F, f)
-    body = SD.cyl(P, (0, 0, 0), 2, 0.071, fy + 0.02, L - fy - 0.02, r=0.004)
-    body = SD.smin(body, SD.cyl(P, (0, 0, 0), 2, 0.079, fy + 0.075, L - fy - 0.075, r=0.004), 0.03)
-    F = SD.smin(F, body, 0.018)
-    # полости от торцов до перегородки (Ø 125), устья — под тело крестовины
-    for s0, s1 in ((fy - 0.01, L / 2 - 0.0095), (L / 2 + 0.0095, L - fy + 0.01)):
-        F = SD.smax(F, -SD.cyl(P, (0, 0, 0), 2, 0.0625, s0, s1, r=0.006), 0.004)
-    bm = g.mesh(F)
-    cut = _yoke_cuts(J, fy, 1)
-    _merge(cut, _yoke_cuts(J, L - fy, -1))
-    # окна облегчения 31 × 19 мм (продолговатые): по 2 у каждого конца, под −40° и 140°
-    stad = [(0.006 + 0.0095 * math.cos(t), 0.0095 * math.sin(t)) for t in np.linspace(-math.pi / 2, math.pi / 2, 9)] + \
-           [(-0.006 + 0.0095 * math.cos(t), 0.0095 * math.sin(t)) for t in np.linspace(math.pi / 2, 3 * math.pi / 2, 9)]
-    for sc in (0.0825, L - 0.0825):
-        for ang in (math.radians(-40), math.radians(140)):
-            d = Vector((math.cos(ang), math.sin(ang), 0))
-            u = d.cross(Vector((0, 0, 1)))           # правая тройка (s, u, d): иначе призма вывернута и булево её игнорирует
-            bx = bmesh.new()
-            _prism(bx, stad, 0.05, 0.10)              # локальные: x → s, y → u, z → d
-            R = Matrix.Identity(4)
+    """Вилка 561-20-71200 в рамке вала (s = 0 — центр крестовины у демпфера, s = L — у ГТР): две кованые половины с проушинами и чашей
+    (стенка 16 мм у дна, 13 мм у хвостовика) сварены трубой Ø142 × 7 на хвостовиках R 64; окна 28 × 18 мм в шейках (9JY04416)."""
+    f = J_F["face"]; half = K.yoke_front_half(); K.info("половина вилки 71200", half); bm = bmesh.new()
+    for sf, sd in ((f, 1), (L - f, -1)):
+        h = half.copy(); h.transform(_head_T(sf, sd)); K.merge(bm, h)
+    half.free(); s0, s1 = f + 0.0868, L - f - 0.0868
+    K.cut(bm, K.lathe([(0.0639, s0), (0.0711, s0), (0.0711, s1), (0.0639, s1)], 128, a0=0.009), 'UNION')
+    for s in (s0 - 0.0010, s1 + 0.0010):                                                                # стыковые швы: валик R 71,5 (на чертеже — V-разделка с усилением)
+        w = K.lathe([(0.0669 + 0.0058 * math.cos(t), s + 0.0075 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 20, endpoint=False)], 128, a0=0.031); K.cut(bm, w, 'UNION')
+    stad = [(0.0052 + 0.0090 * math.cos(t), 0.0090 * math.sin(t)) for t in np.linspace(-math.pi / 2, math.pi / 2, 9)] + [(-0.0052 + 0.0090 * math.cos(t), 0.0090 * math.sin(t)) for t in np.linspace(math.pi / 2, 3 * math.pi / 2, 9)]
+    for sc in (f + 0.0376, L - f - 0.0376):
+        for ang in (math.radians(-52), math.radians(128)):                                              # y ±44 мм при R 72 — под углом 52° от оси проушин (x)
+            d = Vector((math.cos(ang), math.sin(ang), 0)); u = d.cross(Vector((0, 0, 1))); Q = Matrix.Identity(4)
             for i in range(3):
-                R[i][0], R[i][1], R[i][2] = (0, 0, 1)[i], u[i], d[i]
-            R[2][3] = sc
-            bx.transform(R)
-            _merge(cut, bx)
-    return _bool(bm, cut)
+                Q[i][0], Q[i][1], Q[i][2] = (0, 0, 1)[i], u[i], d[i]
+            Q[2][3] = sc; K.cut(bm, K.prism(stad, 0.040, 0.10, T=Q))
+    return bm
 
 
 def _rear_slip_yoke():
-    """Скользящая вилка заднего вала (рамка вала, s = 0 — центр крестовины у КПП): проушины, ступица R 0,114, донышко с клапаном,
-    шлицевой стакан R 0,0975 до s 0,405 с 30 внутренними шлицами."""
-    J = J_R
-    fy = J["face_y"]
-    st = 0.003
-    g = SD.Grid((0, 0, 0), np.eye(3), (-0.175, -0.13, fy - 0.004), (0.175, 0.13, 0.41), st)
-    P = g.P
-    F = _lug_field(P, J, fy, 1, 0.060, None)       # у торца — только проушины: зазор качания наружных чашек (излом до 12°)
-    hub = SD.cyl(P, (0, 0, 0), 2, 0.114, 0.097, 0.17, r=0.006)
-    plug = SD.cyl(P, (0, 0, 0), 2, 0.072, 0.085, 0.12, r=0.004)          # донышко с клапаном
-    sleeve = SD.cyl(P, (0, 0, 0), 2, 0.0975, 0.15, 0.405, r=0.004)
-    F = SD.smin(F, SD.smin(SD.smin(hub, plug, 0.008), sleeve, 0.04), 0.015)
-    # приливы ниппелей стакана (±x, s 0,30)
+    """Скользящая вилка заднего вала (рамка вала, s = 0 — центр крестовины у КПП): проушины, ступица R 115,6, донышко с клапаном,
+    шлицевой стакан R 97,5 до s 0,405 с 30 внутренними шлицами, приливы ниппелей ±x на s 0,30."""
+    f = J_R["face"]; bm = K.yoke_rear_head("slip"); bm.transform(_head_T(f, 1))
+    X = Matrix.Rotation(math.pi / 2, 4, 'Y')
     for sx in (1, -1):
-        x0, x1 = sorted((sx * 0.085, sx * 0.114))
-        F = SD.smin(F, SD.cyl(P, (0, 0, 0.30), 0, 0.010, x0, x1, r=0.0015), 0.005)
-    bm = g.mesh(F)
-    cut = _yoke_cuts(J, fy, 1)
-    # внутренние шлицы: зубья стакана там, где у вала впадины; вырез — «вал» с зазором 2 мм по радиусу
-    sp = bmesh.new()
-    _prism(sp, _toothed(30, 0.0735, 0.0795, 0.40), 0.105, 0.42)
-    _merge(cut, sp)
-    # отверстие клапана в донышке (М16) и каналы ниппелей (Ø 6 в шлицевую полость)
-    _cyl(cut, (0, 0, 0.080), (0, 0, 1), 0.0068, 0.0, 0.03, n=20)
+        b = K.lathe([(0, 0.0850), (0.0100, 0.0850), (0.0100, 0.1125), (0.0085, 0.1140), (0, 0.1140)], 32, a0=0.02); b.transform(Matrix.Translation((0, 0, 0.30)) @ (X if sx > 0 else Matrix.Rotation(-math.pi / 2, 4, 'Y'))); K.cut(bm, b, 'UNION')
+    # внутренние шлицы: зубья стакана там, где у вала впадины; вырез — «вал» с зазором 2 мм по радиусу; за донышком — от s 0,115
+    K.cut(bm, K.prism(_toothed(30, 0.0735, 0.0795, 0.40), 0.115, 0.42))
+    K.cut(bm, K.lathe([(0, 0.080), (0.0068, 0.080), (0.0068, 0.13), (0, 0.13)], 20, a0=0.04))            # клапан 42C-20-12680 (М16) в донышке
     for sx in (1, -1):
-        _cyl(cut, (sx * 0.06, 0, 0.30), (sx, 0, 0), 0.0039, 0.0, 0.056, n=16)
-    return _bool(bm, cut)
+        c = K.lathe([(0, 0.0600), (0.0039, 0.0600), (0.0039, 0.12), (0, 0.12)], 16, a0=0.05); c.transform(Matrix.Translation((0, 0, 0.30)) @ (X if sx > 0 else Matrix.Rotation(-math.pi / 2, 4, 'Y'))); K.cut(bm, c)
+    return bm
 
 
 def _rear_stub(L):
@@ -501,21 +431,9 @@ def _rear_tube(L):
 
 
 def _rear_end_yoke(L):
-    """Вилка у моста: от трубы (L − 0,185) конусом к ступице R 0,114 и проушинам у торца L − 0,0575."""
-    J = J_R
-    fy = J["face_y"]
-    sf = L - fy
-    st = 0.003
-    g = SD.Grid((0, 0, 0), np.eye(3), (-0.175, -0.13, L - 0.19), (0.175, 0.13, sf + 0.004), st)
-    P = g.P
-    F = _lug_field(P, J, sf, -1, 0.060, None)
-    hub = SD.cyl(P, (0, 0, 0), 2, 0.114, L - 0.15, L - 0.097, r=0.006)
-    cone = SD.cyl(P, (0, 0, 0), 2, 0.1125, L - 0.185, L - 0.12, r=0.002)
-    F = SD.smin(F, SD.smin(hub, cone, 0.03), 0.015)
-    F = SD.smax(F, -SD.cyl(P, (0, 0, 0), 2, 0.0985, L - 0.20, L - 0.13, r=0.004), 0.004)     # полость, продолжение трубы
-    F = np.maximum(F, (L - 0.185) - P[:, 2])                                                   # ровный торец под шов
-    bm = g.mesh(F)
-    return _bool(bm, _yoke_cuts(J, sf, -1))
+    """Вилка у моста: от трубы (торец под шов L − 0,185) конусом к ступице R 115,6 и проушинам у торца L − 0,0495."""
+    bm = K.yoke_rear_head("end"); bm.transform(_head_T(L - J_R["face"], -1))
+    return bm
 
 
 def _ring_bead(bm, R, s, leg, T):
@@ -535,8 +453,8 @@ def _relief_valve_bm():
 
 def _front(coll, M, objs):
     J = J_F
-    A = G(*P_DMP) - G(*F_DMP) * 0.023          # центр крестовины у демпфера: торец муфты на −0,023 (к муфте)
-    Bc = G(0, Y_KI, Z_KI) + G(*F_TC) * 0.023
+    A = G(*P_DMP) - G(*F_DMP) * J["face"]      # центр крестовины у демпфера: 34,4 мм от плоскости площадок к валу
+    Bc = G(0, Y_KI, Z_KI) + G(*F_TC) * J["face"]
     a_s = (Bc - A).normalized()
     L = (Bc - A).length
     a_c0 = G(*F_DMP).normalized()              # ось муфты демпфера: из вала к муфте (вперёд)
@@ -546,7 +464,7 @@ def _front(coll, M, objs):
     T = _place(_frame(a_s), A)
     bm = _front_yoke(L); bm.transform(T)
     objs.append(_mark(_obj(coll, "yoke", bm, M["steel"], 40), "Yoke", "561-20-71200", FIG_F, RHO_ST,
-                      "длина трубы +0,217 м к чертежу 9JY04416 — место ГТР/двигателя, см. drive_shafts.md"))
+                      "труба длиннее чертежа 9JY04416 на %.3f м — место ГТР / двигателя, см. drive_shafts.md" % (L - 0.3012)))
     return L
 
 
@@ -554,10 +472,10 @@ def _rear(coll, M, objs):
     J = J_R
     d_tx = G(0, -math.sin(TILT), -math.cos(TILT)).normalized()    # ось КПП назад (к валу)
     P0 = G(0, Y_KO, Z_KO)
-    A = P0 + d_tx * 0.030                       # торец муфты — на −0,030 от центра крестовины
+    A = P0 + d_tx * J["face"]                   # центр крестовины — 49,5 мм от плоскости площадок вала КПП
     P1 = G(0, Y_PIN, Z_PIN)
     d_ax = G(0, 0, 1)                            # ось шестерни моста — вперёд (к валу)
-    Bc = P1 + d_ax * 0.030
+    Bc = P1 + d_ax * J["face"]
     a_s = (Bc - A).normalized()
     L = (Bc - A).length
     _joint(coll, M, J, A, -d_tx, a_s, +1, objs)
@@ -571,7 +489,7 @@ def _rear(coll, M, objs):
     objs.append(_mark(_obj(coll, "stub", bm, M["steel"], 40), "spline_stub", note_y, fig, RHO_ST))
     bm = _rear_tube(L); bm.transform(T)
     objs.append(_mark(_obj(coll, "tube", bm, M["steel"], 40), "shaft_tube", note_y, fig, RHO_ST,
-                      "труба длиннее чертежа 9JY04417 на %.3f м — место КПП/моста" % (L - 0.932)))
+                      "труба длиннее чертежа 9JY04417 на %.3f м — место КПП/моста" % (L - 0.898)))
     bm = _rear_end_yoke(L); bm.transform(T)
     objs.append(_mark(_obj(coll, "end_yoke", bm, M["steel"], 40), "end_yoke", note_y, fig, RHO_ST))
     # кольцевые сварные швы: раструб–труба (s 0,47) и труба–вилка (L − 0,185), катет 8 мм
@@ -583,7 +501,7 @@ def _rear(coll, M, objs):
     _lathe(bm, [(0.0707, 0.4055), (0.0985, 0.4055), (0.0985, 0.4195), (0.0790, 0.4195), (0.0707, 0.4135)], n=96, T=T)
     objs.append(_mark(_obj(coll, "seal", bm, M["rubber"], 40), "seal", "42C-20-12670", fig, RHO_RB))
     # клапан 42C-20-12680 в донышке (головка к крестовине)
-    bm = _relief_valve_bm(); bm.transform(T @ Matrix.Translation((0, 0, 0.085)))
+    bm = _relief_valve_bm(); bm.transform(T @ Matrix.Translation((0, 0, 0.0891)))
     objs.append(_mark(_obj(coll, "valve", bm, M["steel"], 30), "relief_valve", "42C-20-12680", fig, RHO_ST))
     # ниппели стакана 426-20-21540 ×2 (±x, s 0,30)
     for sx in (1, -1):
@@ -596,27 +514,6 @@ def _rear(coll, M, objs):
         bm = _nipple_bm(); bm.transform(T @ R)
         objs.append(_mark(_obj(coll, "nipple", bm, M["steel"], 30), "nipple_sleeve", "426-20-21540", fig, RHO_ST))
     return L
-
-
-def coupling_cutters():
-    """Вырезы в муфтах соседних узлов (полукруглые гнёзда наружных чашек и резьбовые отверстия болтов), Blender, по концам:
-    'damper' — фланец вала 12 демпфера; 'tc_in' — муфта ГТР 561-13-79862; 'tx_out' — фланец КПП; 'axle' — муфта 561-22-71231."""
-    out = {}
-    ends = [("damper", J_F, G(*P_DMP) - G(*F_DMP) * 0.023, G(*F_DMP)), ("tc_in", J_F, G(0, Y_KI, Z_KI) + G(*F_TC) * 0.023, -G(*F_TC))]
-    d_tx = G(0, -math.sin(TILT), -math.cos(TILT)).normalized()
-    ends += [("tx_out", J_R, G(0, Y_KO, Z_KO) + d_tx * 0.030, -d_tx), ("axle", J_R, G(0, Y_PIN, Z_PIN) + G(0, 0, 1) * 0.030, G(0, 0, -1))]
-    for key, J, C, a_c in ends:
-        T = _place(_frame(-a_c), C)          # s — от муфты к валу
-        cut = bmesh.new()
-        _cyl(cut, (0, -0.3, 0), (0, 1, 0), J["rc"] + 0.0005, 0.0, 0.6, n=64)          # гнёзда наружных чашек (ось y)
-        r_min = J["d_out"] / 2 - 0.6134 * HF.pitch(J["d_out"])
-        for sy in (1, -1):
-            for x in (J["ww"], -J["ww"]):
-                _cyl(cut, (x, sy * J["wr"], J["out_s"][0] + 0.002), (0, 0, -1), r_min, 0.0,
-                     J["L_out"] - (J["out_s"][1] - J["out_s"][0]) + 0.006, n=20)
-        cut.transform(T)
-        out[key] = cut
-    return out
 
 
 def _clear(coll):

@@ -6,7 +6,7 @@
 (сдвиг (0, −3,11, 1,7), поворот 90° вокруг Z). В конце печатается число деталей и масса блока цилиндров — проверка, что
 отливка блока не пустая (20.12.2026 сцена несколько часов жила с пустым блоком).
 """
-import bpy, sys, math
+import bpy, os, sys, math
 from mathutils import Matrix
 show, eng = sys.argv[-2:]
 bpy.ops.wm.open_mainfile(filepath=show); bpy.context.preferences.filepaths.save_version = 0
@@ -17,7 +17,9 @@ for o in old:
 print("REMOVED", len(old))
 with bpy.data.libraries.load(eng, link=False) as (src, dst):
     dst.objects = list(src.objects)
-T = Matrix.Translation((0, -3.11, 1.7)) @ Matrix.Rotation(math.pi / 2, 4, 'Z')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'blender'))
+import hd785_engine_pose
+T = hd785_engine_pose.matrix()               # место и наклон двигателя (22.12.2026, docs/measure/engine_pose.md)
 k = 0; blk_mass = None
 for o in dst.objects:
     if o is None or o.type != 'MESH':

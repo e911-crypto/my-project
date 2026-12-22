@@ -14,6 +14,7 @@ import math
 import os
 import sys
 
+import bmesh
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -253,31 +254,25 @@ def seat(L):
     return PL_Z[1] - (L - PL_T)
 
 
-def mpad_f(P):
-    """Приливы правого впускного коллектора 6219-11-4210 под болты 19 / 20 (часть отливки коллектора) — ОЦЕНКА формы."""
-    d = None
-    for (x0, x1), (y0, y1) in MPAD:
-        b = _box(P, (x0, y0, PL_Z[0]), (x1, y1, PL_Z[0] + MP_D), 4.0)
-        d = b if d is None else np.minimum(d, b)
-    return d
-
-
 def patch_manifold(o):
-    """Приливы под болты 19 / 20 на коллекторе o (объединение EXACT) и резьбовые отверстия M10 (сверло Ø8,5 × 24)."""
+    """Приливы под болты 19 / 20 на коллекторе o (часть отливки 6219-11-4210, форма — ОЦЕНКА: бруски со скруглением R 4) и резьбовые отверстия M10
+    (сверло Ø8,5 × 24). 22.12.2026: бруски строятся гранями, а не сеткой поля расстояний (было 178 тыс. граней и 191 незамкнутое ребро)."""
     import bpy
     from mathutils import Vector
     import hd785_frame as HF
-    E = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float).T
-    lo = np.array([min(a[0][0] for a in MPAD) - 6, min(a[1][0] for a in MPAD) - 6, PL_Z[0] - 6]) - 0.0371
-    hi = np.array([max(a[0][1] for a in MPAD) + 6, max(a[1][1] for a in MPAD) + 6, PL_Z[0] + MP_D + 6])
-    G = SD.Grid((0.0, 0.0, 0.0), E, lo / 1e3, hi / 1e3, 1.0 / 1e3)
-    bm = G.mesh(mpad_f(G.P * 1e3) / 1e3)
-    me = bpy.data.meshes.new("mpad"); bm.to_mesh(me); bm.free()
-    t = bpy.data.objects.new("mpad", me); bpy.context.scene.collection.objects.link(t)
-    m = o.modifiers.new("mpad", "BOOLEAN"); m.operation = "UNION"; m.solver = "EXACT"; m.object = t
-    new = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    o.modifiers.remove(m); old = o.data; o.data = new; bpy.data.meshes.remove(old)
-    bpy.data.objects.remove(t, do_unlink=True); bpy.data.meshes.remove(me)
+    bm = bmesh.new(); bm.from_mesh(o.data); v0 = abs(bm.calc_volume()); add = 0.0
+    for (x0, x1), (y0, y1) in MPAD:
+        q = bmesh.new(); bmesh.ops.create_cube(q, size=1.0); s = (x1 - x0, MP_D, y1 - y0); c = ((x0 + x1) / 2, -(PL_Z[0] + MP_D / 2), (y0 + y1) / 2)
+        for v in q.verts:
+            v.co = Vector([(c[k] + v.co[k] * s[k]) / 1e3 for k in range(3)])
+        bmesh.ops.bevel(q, geom=q.edges[:], offset=0.004, segments=4, profile=0.5, affect="EDGES"); q.transform(o.matrix_basis.inverted()); add += abs(q.calc_volume()); SD.bool_bm(bm, q, "UNION"); q.free()
+    for d in (3e-7, 1e-6, 3e-6):                                          # осколки EXACT-булева
+        if all(e.is_manifold for e in bm.edges):
+            break
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=d); bmesh.ops.dissolve_degenerate(bm, dist=d, edges=bm.edges[:])
+    n = sum(not e.is_manifold for e in bm.edges); v1 = abs(bm.calc_volume())
+    assert n == 0 and v0 < v1 < v0 + add, "приливы коллектора: незамкнутых рёбер %d, объём %.1f -> %.1f см³" % (n, v0 * 1e6, v1 * 1e6)
+    bm.to_mesh(o.data); bm.free(); o.data.update()
     HF._drill(o, [(Vector((bx / 1e3, by / 1e3, PL_Z[0] / 1e3)), (0, 0, 1), 0.00425, 0.024) for bx, by in B19 + B20])
     o["mpad"] = 1
 
@@ -501,7 +496,7 @@ def build(coll, M):
 
     def sdf(lo, hi, step, fn):
         G = SD.Grid((0.0, 0.0, 0.0), E, (np.array(lo, float) - 0.0371) / 1e3, np.array(hi, float) / 1e3, step / 1e3)   # сдвиг: узлы сетки не на плоскостях
-        return G.mesh(fn(G.P * 1e3) / 1e3)
+        return G.mesh_fn(fn, 1e3)
 
     def rev(bm, c, a, prof, seg=40, closed=False):
         HPI._rev(bm, B(*c), D(*a), prof, seg, closed)
