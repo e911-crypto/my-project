@@ -195,7 +195,7 @@ def mount_bolts(coll, M):
 
 
 # ------------------------------------------------------------------ зеркала
-def mirror_unit(coll, M, fig, c, nm, pn="561-54-8A610", w=0.300, h=0.460, bracket="561-54-8A150", cover="569-54-87140"):
+def mirror_unit(coll, M, fig, c, nm, pn="561-54-8A610", w=0.300, h=0.460, bracket="561-54-8A150", cover="569-54-87140", Hc=0.405):
     """Зеркало 561-54-8A610 (стекло 581-06-16431, корпус 581-06-16442) в кожухе 569-54-87140 с планкой 561-54-8A150: c — центр, nm — куда смотрит стекло."""
     c, n = V(c), V(nm).normalized(); u = EY.cross(n).normalized(); v = n.cross(u).normalized(); out = []
     if v.y < 0:
@@ -223,17 +223,17 @@ def mirror_unit(coll, M, fig, c, nm, pn="561-54-8A610", w=0.300, h=0.460, bracke
     bm = bmesh.new(); X.rev(bm, ax - v * H, v, [(0.0, 0.0), (0.0068, 0.0), (0.0078, 0.0015), (0.0078, 2 * H - 0.0015), (0.0068, 2 * H), (0.0, 2 * H)], 20)
     out.append(X.obj(coll, M, "mirror_axis", pn, fig, bm, "ext_black"))
     # кожух 87140: лента 180 мм вокруг верха и боков (рис. 622 поз. 6), толщина 2 мм
-    W, Hc, D = w + 0.055, 0.405, 0.150; yb = h / 2 + 0.014 - Hc           # кожух короче зеркала: низ зеркала виден под планкой (IMG_1612)
+    W, D = w + 0.055, 0.150; yb = h / 2 + 0.014 - Hc           # кожух короче зеркала: низ зеркала виден под планкой (IMG_1612)
     P = path2([(-W / 2, yb), (-W / 2, yb + Hc), (W / 2, yb + Hc), (W / 2, yb)], 0.075, 8); S = P[-1][0]
     bm = bmesh.new(); X.bent(bm, X.rect(0, -0.105, S, D - 0.105), [circ(S / 2, -0.060, 0.009, 14), circ(0.022, -0.060, 0.0055, 12), circ(S - 0.022, -0.060, 0.0055, 12)], 0.002, P,
                              lambda a, b, q: c + u * a + v * b + n * q, r=0.0)
     out.append(X.obj(coll, M, "mirror_cover", cover, fig, bm, "ext_black"))
     # планка 8A150 снизу: корытце между концами кожуха
-    P = path2([(-0.022, 0.030), (-0.022, 0.0), (0.022, 0.0), (0.022, 0.030)], 0.004, 3); S2 = P[-1][0]; L2 = W - 0.006
+    P = path2([(-0.0165, 0.030), (-0.0165, 0.0), (0.0165, 0.0), (0.0165, 0.030)], 0.004, 3); S2 = P[-1][0]; L2 = W - 0.006
     bm = bmesh.new(); o0 = c + v * (yb + 0.006) - n * 0.060
     X.bent(bm, X.rect(0, -L2 / 2, S2, L2 / 2), [circ(S2 / 2, 0, 0.009, 14)], 0.003, P, lambda a, b, q: o0 + n * a + v * b + u * q, r=0.0)
     for s in (-1, 1):
-        X.plate(bm, o0 + u * (s * L2 / 2 + (0.004 if s < 0 else 0.0)), n, v, -u, X.rect(-0.02, 0.0, 0.02, 0.032), 0.004, [circ(0.0, 0.016, 0.0055, 12)], r=0.0)
+        X.plate(bm, o0 + u * (s * L2 / 2 + (0.004 if s < 0 else 0.0)), n, v, -u, X.rect(-0.0160, 0.0, 0.0160, 0.032), 0.004, [circ(0.0, 0.016, 0.0055, 12)], r=0.0)
         FST.nut(bm, o0 + u * (s * (L2 / 2 - 0.0038)) + v * 0.016, u * -s, 0.010, 0.008, conv=_bl)      # приварная гайка М10 под болт кожуха: было — болт в сплошном торце без резьбы (22.12.2026)
     out.append(X.obj(coll, M, "mirror_plate", bracket, fig, bm, "ext_black"))
     for s in (-1, 1):
@@ -275,7 +275,7 @@ def u_clip(coll, M, fig, c, d, e, pn, reach, r=RR, dr=0.005, seat=None):
     return out
 
 
-def round_mirror(coll, M, fig, c, nm, stay_pts, brace, clips, stay_pn="561-54-8A890", pn="569-54-8C330", R=0.145):
+def round_mirror(coll, M, fig, c, nm, stay_pts, brace, clips, stay_pn="561-54-8A890", pn="569-54-8C330", R=0.145, br=0.008):
     """Круглое зеркало обзора под машиной 569-54-8C330 Ø290: выпуклое стекло, чаша, шарнир; стойка — труба Ø22 с раскосом, 2 U-скобы 07283-32236."""
     c, n = V(c), V(nm).normalized(); out = []; bm = bmesh.new()
     f = 0.030; Rs = (R * R + f * f) / (2 * f)                        # сфера стекла
@@ -289,7 +289,7 @@ def round_mirror(coll, M, fig, c, nm, stay_pts, brace, clips, stay_pn="561-54-8A
     out.append(X.obj(coll, M, "mirror_round_body", pn, fig, bm, "ext_black", 1100.0))
     bm = bmesh.new(); X.tube(bm, stay_pts, 0.011, 0.05, 14)
     if brace:
-        X.tube(bm, brace, 0.008, 0.03, 12)
+        X.tube(bm, brace, br, 0.03, 12)
     out.append(X.obj(coll, M, "mirror_stay", stay_pn, fig, bm, "ext_black"))
     for cc, d, e in clips:
         out += u_clip(coll, M, fig, V(cc), V(d), V(e), "07283-32236", RR + 0.026, dr=0.005)

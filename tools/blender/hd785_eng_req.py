@@ -16,7 +16,7 @@ def _eng(o):
 
 
 def _hosts(coll, reqs):
-    """Для каждой заявки — деталь: имя содержит host, точка внутри габарита (с запасом 3 мм); из нескольких — с наименьшим габаритом."""
+    """Для каждой заявки — деталь: имя содержит host, точка внутри габарита (запас 3 мм, у заявки с приливом — длина прилива); из нескольких — с наименьшим габаритом."""
     out = collections.defaultdict(list); box, miss = {}, []
     for q in reqs:
         c = []; p = V(q["p"])
@@ -24,7 +24,7 @@ def _hosts(coll, reqs):
             if q["host"] in o.name:
                 if o.name not in box:
                     box[o.name] = _eng(o)
-                lo, hi = box[o.name]; e = 12.0 if "move" in q else 3.0
+                lo, hi = box[o.name]; e = max(12.0 if "move" in q else 3.0, float(q["boss"][1]) if q.get("boss") else 0.0)      # прилив наращивает деталь: точка может быть дальше от неё на его длину
                 if ((p >= lo - e) & (p <= hi + e)).all():
                     c.append((np.prod(hi - lo + 1.0), o.name))
         if c:

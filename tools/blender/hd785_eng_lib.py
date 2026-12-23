@@ -58,7 +58,7 @@ def parse(pn):
     if h in ("01010", "01011", "01018", "01020"):
         return "hex", int(c[:2]), int(c[2:]) + (100 if h == "01011" else 0)
     if h in ("01435", "01436", "01437"):
-        return "fl", int(c[:2]), int(c[2:])
+        return "fl", int(c[:2]), int(c[2:]) + (100 if h == "01436" else 0)            # 01436-010LL: 100 + LL (рис. 67, 71); 01437-012LL — просто LL (рис. 66: 45, 80)
     if h == "01252":
         return "sock", int(c[:2]), int(c[2:])
     if h in ("01580", "01582", "01597"):

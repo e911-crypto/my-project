@@ -25,22 +25,25 @@ import hd785_frame as HF  # noqa: E402
 import hd785_wheel as HW  # noqa: E402
 import hd785_block as HB  # noqa: E402
 
-FIG = "A2110-009001"
+FIG = "A2110-010001"                             # исполнение заказчика (холодный район): подогреватели вместо пробок, блок 14 со сливом
 RHO = 7850.0
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 Y0 = HB.Y_BOT                                   # нижняя плоскость блока
 Y_G5, Y_PL, Y_G6, Y_FL = Y0 - 0.001, Y0 - 0.009, Y0 - 0.010, Y0 - 0.018      # низ прокладки 5, плиты, прокладки 6, фланца
-PX0, PX1, PZ = -0.746, HB.X_HALF, HB.Z_RAIL         # плита: от передней крышки до заднего торца блока
+PX0, PX1, PZ = -0.741, HB.X_HALF, HB.Z_RAIL         # плита: от передней крышки до заднего торца блока
 FX0, FX1, FZ = PX0, PX0 + 0.68 * (PX1 - PX0), PZ     # фланец поддона: спереди заподлицо с плитой, длина 0,68 плиты (рис. 43)
-WX0, WX1, WZ, T = -0.717, FX1 - 0.012, 0.204, 0.006     # стенки поддона (передняя — перед насосом и за кронштейном 561-01-81211)
+WX0, WX1, WZ, T = -0.717, FX1 - 0.028, 0.204, 0.006     # стенки поддона (передняя — перед насосом и за кронштейном 561-01-81211; задний фланец 28 мм, как боковые)
 Y_DEEP, Y_SH, Y_END = -0.724, Y_FL - 0.246, Y_FL - 0.030     # дно; перелом; задний край под фланцем (было: дно −0,515)
 X_D1, X_S0 = -0.176, -0.099                      # конец глубокой части, начало мелкой (рис. 43: скос в задней трети)
 PROF = [(WX0, Y_FL + 0.003), (WX0, Y_DEEP), (X_D1, Y_DEEP - 0.0003), (X_S0, Y_SH), (WX1, Y_END), (WX1, Y_FL + 0.0033)]
 PROF_IN = [(WX0 + T, Y0 + 0.02), (WX0 + T, Y_DEEP + T), (X_D1 - 0.0050, Y_DEEP + T - 0.0003), (X_S0 - 0.0045, Y_SH + T * 1.3), (WX1 - T, Y_END + T * 1.3), (WX1 - T, Y0 + 0.0203)]
 _NS = 16
-B9 = ([(FX0 + 0.0215 + (FX1 - FX0 - 0.043) * k / (_NS - 1), s * (FZ - 0.0145)) for s in (1, -1) for k in range(_NS)]
-      + [(FX0 + 0.0175, sz * z) for sz in (1, -1) for z in (0.140, 0.180)]
-      + [(FX1 - 0.0175, sz * z) for sz in (1, -1) for z in (0.120, 0.165)])     # задний торец фланца — под картером
+B9 = ([(FX0 + 0.0215 + (FX1 - FX0 - 0.043) * k / (_NS - 1), FZ - 0.0145) for k in range(_NS)]
+      + [(FX0 + 0.0215, 0.0145 - FZ)] + [(-0.616 + (FX1 - 0.0215 + 0.616) * k / (_NS - 2), 0.0145 - FZ) for k in range(_NS - 1)]      # справа болт на x −0,660 попадал
+      # в корпус маслонасоса (x −0,691…−0,627): ряд начинается за ним, число то же — ОЦЕНКА шага
+
+      + [(FX0 + 0.0135, sz * z) for sz in (1, -1) for z in (0.140, 0.180)]
+      + [(FX1 - 0.0145, sz * z) for sz in (1, -1) for z in (0.085, 0.178)])     # задний торец фланца — под картером
 # коленвала: болты в резьбу плиты 5121 (в блоке там нет металла), z 0,205 — в проёме прокладки 5811 с зазором 5 мм (ОЦЕНКА)
 OPEN5811 = (-0.690, 0.592, HB.Z_CAV - 0.002)                # проём прокладки 5811 под картером коленвала (x0, x1, полуширина)
 _in_open = lambda x, z, r=0.0: OPEN5811[0] - r < x < OPEN5811[1] + r and abs(z) < OPEN5811[2] + r
@@ -48,7 +51,7 @@ B7 = [(FX1 + 0.020 + 0.048 * j, s * (PZ - 0.0145)) for s in (1, -1) for j in ran
 BARS = [("6215-21-5130", -0.058, 0.058), ("6215-21-5140", -0.118, -0.062), ("6215-21-5140", 0.062, 0.118)]
 BAR_X, BAR_H = (0.261, 0.309), 0.012           # между крышками №5 (до 0,211) и №6 (от 0,359), ОЦЕНКА
 B7_BAR = [(0.285, z) for z in (-0.090, -0.035, 0.035, 0.090)]
-B10 = [(-0.190, 0.160), (0.190, 0.160)]
+B10 = [(-0.700, -0.065), (-0.700, 0.073)]       # рис. 45: два язычка у переднего края (снято −0,693; −0,065 / +0,073); стояли на x ±0,190 — ошибка
 WINDOWS = [(-0.500, 0.0), (-0.240, -0.020), (0.020, 0.0015)]   # 3-е окно на 1,5 мм в сторону: прямые кромки окон 1 и 3 не на одной линии (EXACT, ОЦЕНКА)
 # стр. 328: по два гнезда на КАЖДОЙ боковой стенке (на рис. 43 правые показаны штрихом, пробки разнесены вправо наружу); было: два на передней стенке, два на правой
 PLUGS = [(s, -0.633, y) for s in (1, -1) for y in (-0.543, -0.657)]    # (борт, x, y)
@@ -60,7 +63,7 @@ DIP = (-0.323, WZ - T - 0.012)                             # направляю�
 def block_holes():
     """Резьбовые отверстия в нижней плоскости блока: (точка, радиус, глубина), ось вверх."""
     out = [(Vector((x, Y0, z)), 0.0052, 0.020) for x, z in B9 + B7]
-    return out + [(Vector((x, Y0, z)), 0.0052, 0.014) for x, z in B10]
+    return [q for q in out if q[0].x > -HB.X_HALF]               # впереди торца блока — картер шестерён (hd785_gearcase.pan_taps)
 
 
 def _circ(c, r, n=12, ph=0.0):
@@ -106,7 +109,7 @@ def build_pan(coll, M):
     ob("pan_gasket_upper", "6215-21-5811", g5, HB._vol(g5) * 1200)
     # плита 6215-21-5121
     bm = bmesh.new(); _slab(bm, Y_G5, Y_G5 - Y_PL, _rect(PX0, PX1, -PZ, PZ), hl(B9 + B7 + B7_BAR + B10, 0.0055) + [_obround(c, 0.240, 0.120) for c in WINDOWS]
-                            + [_circ(c, 0.018, 20, ph) for c, ph in (((-0.165, -0.130), 0.05), ((0.165, -0.130), 0.13))])
+                            + [_circ(c, 0.018, 20, ph) for c, ph in (((-0.199, 0.174), 0.05), ((-0.206, -0.172), 0.13))])
     pl = new("pan_under_plate", bm, "steel", False); HB._boolean(pl, HOP.env_bm("outer", 3.0)); HB._boolean(pl, HOP.valve_env_bm(3.0)); D("plate", pl)
     ob("pan_under_plate", "6215-21-5121", pl)
     # прокладка 6215-21-5820 (плита — поддон)
@@ -122,19 +125,18 @@ def build_pan(coll, M):
     pan = new("pan", bm, "steel", False); D("body", pan)
     def weld(b):                                            # фланец, бобышки пробок, площадка клапана
         HF._box(b, FX0, FX1, Y_FL, Y_G6, -FZ, FZ)
-        for s, x, y in PLUGS: HB._solid_cyl(b, (x, y, s * (WZ - 0.002)), Z * s, 0.024, 0.020, 24)
+        for s, x, y in PLUGS: HB._solid_cyl(b, (x, y, s * (WZ - 0.002)), Z * s, 0.0275, 0.020, 28)
         HF._prism_uv(b, (VALVE[0], VALVE[1], WZ - 0.002), X, Y, Z, _obround((0, 0), 0.100, 0.050)[::-1], 0.020)
     add(pan, weld); D("weld", pan)
     cut(pan, lambda b: HF._prism_uv(b, (0, 0, -WZ + T), X, Y, Z, HF._ccw(PROF_IN), 2 * (WZ - T))); D("cavity", pan)
     add(pan, lambda b: HF._tube(b, (DIP[0], Y_FL - 0.008, DIP[1]), -Y, 0.010, 0.013, 0.270, 20)); D("tube", pan)     # направляющая труба щупа
     holes = [(Vector((x, Y_G6, z)), -Y, 0.0055, 0.0085) for x, z in B9]
-    holes += [(Vector((x, y, s * (WZ + 0.018))), -Z * s, 0.0105, 0.026) for s, x, y in PLUGS]
+    holes += [(Vector((x, y, s * (WZ + 0.018))), -Z * s, 0.0159, 0.026) for s, x, y in PLUGS]      # резьба R1 под подогреватели 600-815-9640 (рис. 54)
     holes += [(Vector((WX0, COVER[0], COVER[1] + d)), X, 0.0052, 0.008) for d in (-0.030, 0.030)] + [(Vector((WX0, COVER[0], COVER[1])), X, 0.0075, 0.008)]
     vz = WZ + 0.018
     holes += [(Vector((VALVE[0], VALVE[1], vz)), -Z, 0.0110, 0.026), (Vector((VALVE[0], VALVE[1], vz)), -Z, 0.0178, 0.0032)]
     holes += [(Vector((VALVE[0] + d, VALVE[1], vz)), -Z, 0.0052, 0.015) for d in (-0.035, 0.035)]
-    holes += [(Vector((VALVE[0] + 0.019, VALVE[1] + 0.017, vz)), -Z, 0.0026, 0.0072)]
-    HF._drill(pan, holes[:-5]); HF._drill(pan, holes[-5:-4] + holes[-3:]); HF._drill(pan, holes[-4:-3]); D("holes", pan)
+    HF._drill(pan, holes[:-4]); HF._drill(pan, holes[-4:-3] + holes[-2:]); HF._drill(pan, holes[-3:-2]); D("holes", pan)
     ob("pan", "6215-21-5210", pan)
     # крепёж
     for x, z in B9:
@@ -148,10 +150,6 @@ def build_pan(coll, M):
     for x, z in B10:
         bm = bmesh.new(); HF._rev(bm, (x, Y_PL, z), -Y, [(HF.TINY, 0), (0.011, 0), (0.011, 0.002), (HF.TINY, 0.002)], 20); HF._bolt(bm, (x, Y_PL - 0.0015, z), -Y, 0.010, 0.0215)
         ob("pan_flange_bolt", "01435-01020", new("pan_flange_bolt", bm))
-    # пробки 02720-41616
-    plug = lambda b, p, a: HF._rev(b, Vector(p), a, [(HF.TINY, -0.016), (0.0104, -0.016), (0.0104, 0.0), (0.0150, 0.0), (0.0150, 0.010), (HF.TINY, 0.010)], 6)
-    for s, x, y in PLUGS:
-        bm = bmesh.new(); plug(bm, (x, y, s * (WZ + 0.018)), Z * s); ob("pan_plug", "02720-41616", new("pan_plug", bm))
     # крышка 6215-21-5160 + 2 болта 01010-81025 + 2 шайбы
     bm = bmesh.new(); HF._prism_zy(bm, HF._ccw([(COVER[1] - 0.045, COVER[0] - 0.018), (COVER[1] + 0.045, COVER[0] - 0.0183), (COVER[1] + 0.0453, COVER[0] + 0.018), (COVER[1] - 0.045, COVER[0] + 0.0183)]),
                                WX0 - 0.004, WX0, [[(COVER[1] + d + q[0], COVER[0] + q[1]) for q in _circ((0, 0), 0.0055)] for d in (-0.030, 0.030)])
@@ -161,7 +159,8 @@ def build_pan(coll, M):
         ob("pan_cover_washer", "01643-31032", new("pan_cover_washer", bm))
         bm = bmesh.new(); HF._bolt(bm, (WX0 - 0.006, COVER[0], COVER[1] + d), -X, 0.010, 0.025)
         ob("pan_cover_bolt", "01010-81025", new("pan_cover_bolt", bm))
-    # клапан слива 6693-22-5600
+    # блок 14 и клапан слива 6693-22-5600 (сдвинут наружу на толщину блока)
+    drain_block(coll, M, vz * 1e3); vz += T14
     V = lambda dz, dx=0.0, dy=0.0: Vector((VALVE[0] + dx, VALVE[1] + dy, vz + dz))
     bm = bmesh.new(); HF._prism_uv(bm, V(0.0), X, Y, Z, _obround((0, 0), 0.100, 0.050)[::-1], 0.012,
                                    [_circ((0, 0), 0.0090, 20)[::-1]] + [_circ((d, 0), 0.0055)[::-1] for d in (-0.035, 0.035)])
@@ -180,6 +179,46 @@ def build_pan(coll, M):
     for d in (-0.035, 0.035):
         bm = bmesh.new(); HF._tube(bm, V(0.012, d), Z, 0.0053, 0.0100, 0.002, 16)
         ob("pan_valve_washer", "01643-31032", new("pan_valve_washer", bm))
-        bm = bmesh.new(); HF._bolt(bm, V(0.014, d), Z, 0.010, 0.025)
-        ob("pan_valve_bolt", "01010-81025", new("pan_valve_bolt", bm))
+        bm = bmesh.new(); HF._bolt(bm, V(0.014, d), Z, 0.010, 0.060)
+        ob("pan_valve_bolt", "01010-81060", new("pan_valve_bolt", bm))
     return coll
+
+
+T14 = 0.032                                      # толщина блока 14: болт 20 M10 × 60 = 2 + 12 + 32 + 14 в резьбе
+
+
+def drain_block(coll, M, zf):
+    """Блок 14 6219-51-5250 на площадке слива и линия 22…27 под 45° вверх-назад (рис. 45). Размеры линии — ОЦЕНКА по рисунку; мм."""
+    import numpy as np
+    import hd785_eng_lib as L
+    V3, k = L.V, L.K(coll, M, FIG, "pan_"); X3, Y3, Z3 = V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1)
+    c = V3(VALVE[0] * 1e3, VALVE[1] * 1e3, zf); T = T14 * 1e3; d = L.nrm(V3(1, 1, 0)); o = c + Z3 * (0.5 * T + 2.5); R = 0.5 * T + 3.0; A = 66.0
+
+    def f(P):
+        q = P - c; h = np.maximum(np.abs(q[:, 0]) - 25.0, 0); ov = np.hypot(h, q[:, 1]) - 25.0
+        F = L.SD.extrude(ov, q[:, 2], 0.0, T, 1.5); lug = L.fcyl(P, o, d, R, 0.0, A)
+        F = np.maximum(L.SD.smin(F, lug, 5.0), -q[:, 2])                                          # прилив не ниже привалочной плоскости
+        cav = [L.fcyl(P, c, Z3, 11.0, -1, T + 9), L.fcyl(P, o, d, 11.0, 0, A + 1), L.fcyl(P, o, d, 14.2, A - 18.0, A + 1),
+               np.maximum(L.fcyl(P, c, Z3, 17.8, T - 3.2, T + 9), -1e9), L.fcyl(P, c + X3 * 19 + Y3 * 17, Z3, 2.6, T - 7.2, T + 9)]
+        cav += [L.fcyl(P, c + X3 * s, Z3, 5.5, -1, T + 9) for s in (-35.0, 35.0)] + [L.fcyl(P, c + X3 * s, Z3, 10.6, T, T + 30) for s in (-35.0, 35.0)]
+        face = L.fcyl(P, c, Z3, 60.0, T, T + 30)                                                   # лицо под корпус клапана — плоское
+        lugz = L.fcyl(P, o, d, R + 9.0, 44.0, A + 9)
+        return np.maximum(F, -np.minimum(np.min(cav, 0), np.maximum(face, -lugz)))
+    k.ob("block14", "6219-51-5250", L.sdf(c + V3(-54, -28, -1), c + V3(66, 68, T + 8), 1.0, f))
+    k.oring("07000-73028", c - Z3 * 1.5, Z3, 28.6 / 2 + 1.4, 1.5)
+    p = o + d * A
+    # соединитель 22: резьба в блок, шестигранник, резьба в кран
+    bm = bmesh.new(); L.rev(bm, p, d, [(9.0, -16.0), (13.6, -16.0), (13.6, 0.0), (9.0, 0.0)], 36); L.rev(bm, p + d * 14.05, d, [(9.0, 0), (13.6, 0), (13.6, 15.0), (9.0, 15.0)], 36)
+    L.FST.hex_body(bm, L.mv(p + d * 0.02), L.dv(d), 0.036 / 1.5, 0.014, bore=0.0090, conv=HF._bl); k.ob("connector22", "56D-61-11370", bm)
+    for q in (p + d * 0.9, p + d * 14.9, p + d * 82.9): k.oring("07002-22034", q, d, 15.4, 0.95)
+    # кран 24: корпус, шток, рычаг
+    q = p + d * 15.8; n = L.nrm(np.cross(d, Z3)); bm = bmesh.new(); W = 52.0
+    L.rev(bm, q, d, [(14.0, 0), (20.0, 0), (21.5, 1.5), (21.5, 13.0), (24.0, 16.0), (24.0, 36.0), (21.5, 39.0), (21.5, W - 1.5), (20.0, W), (14.0, W), (14.0, W - 15.5), (9.0, W - 16.5), (9.0, 16.5), (14.0, 15.5)], 40)
+    k.ob("ballvalve24", "561-04-82121", bm)
+    m = q + d * 26.0; bm = bmesh.new(); L.rev(bm, m + Z3 * 23.0, Z3, [(0, 0), (8.0, 0), (8.0, 6.0), (5.0, 6.5), (5.0, 15.0), (0, 15.0)], 28, False); k.ob("ballvalve24_stem", "561-04-82121", bm)
+    bm = bmesh.new(); L.strip(bm, [(-12.0, 0.0), (18.0, 0.0), (28.0, 7.0), (92.0, 7.0)], 6.0, 16.0, 3.0, m + Z3 * 30.0, -d, Z3, np.cross(Z3, -d), holes=[(12.0, 0.0, 5.05)], ends=(7.0, 7.0)); k.ob("ballvalve24_lever", "561-04-82121", bm, "red")
+    # ниппель 25 и заглушка 26 с кольцом 27
+    u = q + d * (W + 0.05); bm = bmesh.new(); L.rev(bm, u, d, [(9.0, -14.0), (13.6, -14.0), (13.6, 0.0), (9.0, 0.0)], 36)
+    L.FST.hex_body(bm, L.mv(u + d * 0.02), L.dv(d), 0.036 / 1.5, 0.012, bore=0.0090, conv=HF._bl); L.rev(bm, u + d * 12.05, d, [(9.0, 0), (13.0, 0), (13.0, 14.0), (9.0, 14.0)], 36); k.ob("nipple25", "56B-43-17370", bm)
+    w = u + d * 26.2; bm = bmesh.new(); L.rev(bm, w, d, [(0, -12.5), (18.0, -12.5), (18.0, 4.0), (16.5, 6.0), (0, 6.0)], 6, False); L.cut(bm, [(w - d * 13.0, d, 13.5, 13.6)]); k.ob("cap26", "02789-00628", bm)
+    k.oring("02896-21018", u + d * 25.2, d, 10.9, 0.9)

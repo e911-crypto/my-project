@@ -25,9 +25,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mlib import *  # noqa: F401,F403,E402
 import hd785_wheel as HW  # noqa: E402
 import hd785_frame as HF  # noqa: E402
+import hd785_engine_plate as EPL  # noqa: E402
 import hd785_block as HB  # noqa: E402
 import hd785_head as HH  # noqa: E402
 import hd785_exhaust_pipe as EP  # noqa: E402
+import hd785_exhaust as HE  # noqa: E402
 
 FIG = "A1310-002001"
 FIG2 = "A1310-002002"                    # соединения и датчики — детали, стоящие на самих коллекторах
@@ -52,7 +54,14 @@ T_HEAT = 0.016
 Y_CON0 = Y_SEAT + 0.002 + T_HEAT + 0.002
 Y_CON1 = Y_CON0 + 0.150
 D_S0, D_S1 = DL + 0.0185, DL + 0.0805 + W               # площадка по глубине
-OUT_E = (-0.560, 0.772, 0.527)          # торец выхода в осях двигателя: назад, вверх, вбок (hd785_chargeair.E_INT)
+OUT_E = (-0.600, 0.822, 0.4904)         # торец выхода в осях двигателя: назад (среднее двух рядов), вверх, вбок; hd785_chargeair.E_INT берёт отсюда
+DX_ROW = 0.005                          # ряды сдвинуты вдоль двигателя: у патрубка L.H. всё на 5 мм ближе к передку, у R.H. — на 5 мм к корме
+# 23.12.2026: мануал стр. 328 (C4H15020, виды слева и справа): труба патрубка Ø103 прямая, ось y 822, торцы x −605 (L.H.) и −595 (R.H.), пары бобышек x −195 / −372
+# (L.H.) и −184 (R.H.); |z| 490 — по плите 12 (554) и бобышкам рис. 2 (67 от оси). Было (−0,560; 0,772; 0,527) — из старой сцены
+Y_AX = 0.822                            # ось трубы патрубка (стр. 328; центр болтов 19 плиты 12 — 824)
+PADS = ((1, 0.848), (0, 0.8265), (-1, 0.762))   # площадки стоек: передняя (рис. 2: +200 от прокладки), средняя и задняя — по балкам 17 / 12 экрана A1570; средняя на 0,5 ниже: верх даёт заявка экрана
+B19X, B19Y, Z_PL = (-0.184, -0.362, -0.449), (0.863, 0.785), 0.554       # болты 19 (R.H.) и привалочная плоскость плиты 6219-11-8620
+B22_L, B22_Y, B22_T = -0.372, (0.844, 0.785), 0.0155      # болты 22 кронштейна 21 на патрубке L.H.: средняя пара бобышек (рис. 3 «а», стр. 328: x −372, y 841 / 785), вход 15,5 мм
 TUBE_R, TUBE_Y, TUBE_D = 0.0475, Y_CON0 + 0.070, DL + 0.050 + W / 2
 # 22.12.2026: выход Ø103 (было Ø88) — на него надевается колено / рукав C0120-009003 (566-02-6E151 / 6E141, наружный Ø113 по
 # komatsu.com, внутренний 103); ось выше на 12 мм (было +0,058): рукав Ø113 иначе ложился на верх коллектора (зазор 0 у правого)
@@ -101,6 +110,7 @@ def _add(o, fn, rot=None):
     HB._boolean(o, bm, "UNION")
 
 
+STEP_CON = 0.0020                       # шаг поля патрубка
 TILT = HB.ALPHA                         # короб стоит вертикально: довёрнут относительно ряда на угол развала (рис. A1310-002002)
 _PIV = Vector((0.0, YC, ZF + DC))        # ось доворота — центр гиба колена
 _R = Matrix.Translation(_PIV) @ Matrix.Rotation(-TILT, 4, "X") @ Matrix.Translation(-_PIV)       # в местных осях ряда
@@ -119,6 +129,91 @@ def _ra(a):
 def _rot2(pts):
     c, sn = math.cos(TILT), math.sin(TILT)
     return [(DC + (d - DC) * c - (y - YC) * sn, YC + (d - DC) * sn + (y - YC) * c) for d, y in pts]
+
+
+def _con_field(s, xm_e, yc0, zc):
+    """Поле патрубка 6219-11-6410 в осях (a — вперёд от середины площадки, y — вверх, w — наружу от оси короба), мм. Форма — рис. 2, 3 (изометрия, k 3,339 / 2,693) и мануал стр. 328."""
+    import numpy as np
+    from scipy.interpolate import PchipInterpolator as PI
+    import hd785_sdf as SD
+    assert abs(xm_e + s * DX_ROW) < 0.0012, xm_e                             # деталь одна на оба борта: размеры a считаются от середины её площадки
+    ao, yo, wo = -OUT_E[0] * 1000, OUT_E[1] * 1000, (OUT_E[2] - zc) * 1000; ya, y0, RO, RI = Y_AX * 1000, yc0 * 1000, 51.5, 47.5
+    K = np.array([-104, -80, -55, -25, 0, 22, 40, 70, 97, 125, 150, 185, 220], float)
+    prof = {"T": [742, 748, 766, 798, 817, 822, 831, 840, 846, 857, 866, ya + RO, ya + RO], "B": [y0] * 9 + [y0 + 26, y0 + 68, ya - RO, ya - RO],
+            "H": [46] * 9 + [48, 50, RO, RO], "r": [14, 14, 16, 18, 20, 20, 22, 25, 28, 38, 46, RO - 0.05, RO - 0.05]}
+    f = {k: PI(K, v) for k, v in prof.items()}; df = {k: PI(K, v).derivative() for k, v in prof.items()}
+
+    def sect(P, o):                                                     # тело короба и раструба (o — отступ внутрь стенки)
+        a = np.clip(P[:, 0], -104, 220); T, B, H, r = (f[k](a) for k in "TBHr"); T, B, H, r = T - o, B + o, H - o, np.maximum(r - o, 3.0)
+        g = np.sqrt(1 + np.maximum(df["T"](a), df["B"](a)) ** 2)
+        q0, q1 = np.abs(P[:, 2]) - (H - r), np.abs(P[:, 1] - (T + B) / 2) - ((T - B) / 2 - r)
+        return (np.hypot(np.maximum(q0, 0), np.maximum(q1, 0)) + np.minimum(np.maximum(q0, q1), 0) - r) / g
+    a0 = ao - 126.0 if abs(wo) > 1 or abs(yo - ya) > 1 else ao - 60          # прямой участок до болтов 19, дальше — к торцу
+    q = np.linspace(0, 1, 41); sm = q * q * (3 - 2 * q)
+    path = np.array([(150.0, ya, 0.0)] + [(a0 + (ao - a0) * u, ya + (yo - ya) * v, wo * v) for u, v in zip(q, sm)] + [(ao + 80, yo, wo)])
+
+    def axis_d(P):
+        d = np.full(len(P), 1e9)
+        for A, B in zip(path[:-1], path[1:]):
+            u = B - A; t_ = np.clip(((P - A) @ u) / (u @ u), 0, 1); d = np.minimum(d, np.sum((P - A - t_[:, None] * u) ** 2, 1))
+        return np.sqrt(d)
+
+    def cw(P, a, y, R, w0, w1): return SD.cyl(P, (a, y, 0), 2, R, w0, w1, 1.0)
+    hs = [(k * (HS - 0.008) * 1000, yp * 1000, z) for k, yp in PADS for z in (-44.0, 44.0)]
+    st = [((DX_ROW - x) * 1000, y * 1000) for x in B19X for y in B19Y]; wp = (Z_PL - zc) * 1000
+    a22 = (-DX_ROW - B22_L) * 1000; q22 = [(a22, y * 1000) for y in B22_Y]   # резьбы под болты 22 — на стороне +z (у L.H. наружу)
+    sd = float(s)                                                       # сторона +z двигателя: ребро бобышек и пробки 20 (деталь одна на оба борта, без зеркала)
+    plugs = [(a, y0 + 44.0) for a in (-46.0, 46.0)]
+
+    def fn(P):
+        ax = axis_d(P); a, y, w = P[:, 0], P[:, 1], P[:, 2]
+        body = SD.smax(sect(P, 0.0), np.maximum(-104 - a, a - 200), 6.0)
+        pipe = np.maximum(ax - RO, np.maximum(150 - a, a - ao)); d = np.minimum(body, pipe)
+        d = SD.smin(d, SD.extrude(SD.poly2d(P[:, [0, 2]], FQ), y, y0, y0 + 12.0, 1.0), 5.0)
+        for (pa, py, pz) in hs: d = SD.smin(d, SD.cyl(P, (pa, 0, pz), 1, 12.5, y0 + 1.0, py, 0.8), 4.0)
+        d = np.minimum(d, np.hypot(np.hypot(y - yo, w - wo) - (RO + 1.0), a - (ao - 19.0)) - 4.0)           # буртик под рукав
+        for i, (qa, qy) in enumerate(st):                               # поперечные бобышки болтов 19 — с обеих сторон трубы
+            d = SD.smin(d, cw(P, qa, qy, 12.0, -63.5, wp), 4.0)
+        for qa in {q_[0] for q_ in st}:
+            d = SD.smin(d, SD.box(P, (qa, (B19Y[0] + B19Y[1]) * 500, sd * 28.0), (4.5, (B19Y[0] - B19Y[1]) * 500, 28.0), 2.0), 4.0)
+            d = SD.smin(d, SD.box(P, (qa, (B19Y[0] + B19Y[1]) * 500, 0.0), (4.0, (B19Y[0] - B19Y[1]) * 500 + 4, 36.0), 2.0), 4.0)
+        qa = st[-1][0]; ic = int(np.argmin(np.abs(path[:, 0] - qa))); d = SD.smin(d, SD.cyl(P, (qa, 0, path[ic][2]), 1, 10.0, path[ic][1] - RO - 12, path[ic][1] - 30, 1.0), 4.0)     # короткий прилив снизу
+        d = SD.smin(d, cw(P, a22, q22[0][1], 10.5, min(sd * 36.0, sd * wp), max(sd * 36.0, sd * wp)), 3.0)
+        for pa, py in plugs: d = SD.smin(d, cw(P, pa, py, 9.0, min(0, sd * 51.0), max(0, sd * 51.0)), 3.0)
+        # полость, окна, отверстия
+        cav = np.maximum(sect(P, 6.0), np.maximum(-90 - a, a - 200))
+        for (pa, py, pz) in hs: cav = SD.smax(cav, -SD.cyl(P, (pa, 0, pz), 1, 12.0, y0 - 5, py, 0.5), 3.0)
+        win_ = SD.extrude(np.minimum(SD.poly2d(P[:, [0, 2]], WQ), SD.poly2d(P[:, [0, 2]] * [-1, 1], WQ)), y, y0 - 5.0, y0 + 14.0)
+        bore = np.maximum(ax - RI, 178 - a); cav = np.minimum(np.minimum(cav, win_), bore)
+        d = np.maximum(d, -cav)
+        for (pa, py, pz) in hs:
+            if py != 826.5: d = np.maximum(d, -SD.cyl(P, (pa, 0, pz), 1, 5.6, y0 - 5, py + 5))
+        for qa, qy in st: d = np.maximum(d, -cw(P, qa, qy, 4.25, wp - 14.0, wp + 5))
+        for qa, qy in q22: e_ = sorted((sd * (wp - B22_T * 1000 - 0.4), sd * (wp + 5))); d = np.maximum(d, -cw(P, qa, qy, 4.25, *e_))
+        for pa, py in plugs: d = np.maximum(d, -cw(P, pa, py, 4.6, min(sd * 43.5, sd * 60), max(sd * 43.5, sd * 60)))
+        return np.maximum(d, y0 - y)
+    fq = [(-105, 51), (-83, 51), (-76, 46), (-19, 46), (-12, 51), (12, 51), (19, 46), (76, 46), (83, 51), (105, 51)]; FQ = fq + [(-a, -q_) for a, q_ in fq]
+    WQ = [(-1, 32), (4, 32), (13, 40), (81, 40), (89, 33), (89, -33), (81, -40), (13, -40), (4, -32), (-1, -32)]
+    lo = (-106, y0 - 1, -66); hi = (ao + 2, max(ya + RO, 863 + 12) + 3, max(wo + 57, 68))
+    return fn, lo, hi, plugs
+
+
+def _connector(coll, M, s, W2, xm, zm):
+    """Патрубок 6219-11-6410 одной отливкой; W2 — матрица осей короба (Blender), xm, zm — середина площадки в местных осях."""
+    import numpy as np
+    import hd785_sdf as SD
+    Wi = W2.inverted(); c = W2 @ Vector((xm, -zm, Y_CON0)); xm_e, yc0, zc = c.x, c.z, -c.y * s
+    fn, lo, hi, plugs = _con_field(s, xm_e, yc0, zc)
+    O = Wi @ Vector((xm_e, -s * zc, 0.0)); R3 = Wi.to_3x3(); E = np.array([list(R3 @ Vector(v)) for v in ((-1, 0, 0), (0, 0, 1), (0, -s, 0))]).T
+    g = SD.Grid(list(O), E, [q / 1000 for q in lo], [q / 1000 for q in hi], STEP_CON)
+    bm = g.mesh_fn(fn, 1000.0)
+    con = HF._obj(coll, M, "intake_connector", bm, "steel_light", RHO_AL, True)
+    con["mass"] = float(HB._vol(con) * RHO_AL); HW._mark(con, "intake_connector", "6219-11-6410", con["mass"])
+    def loc(a, y, w):
+        q = Wi @ Vector((xm_e - a / 1000, -s * (zc + w / 1000), y / 1000)); return Vector((q.x, q.z, -q.y))
+    nz = (R3 @ Vector((0, -1, 0)))                                       # +z двигателя
+    p20 = [(loc(a, y, s * 51.0), -Vector((nz.x, nz.z, -nz.y)).normalized()) for a, y in plugs]
+    return con, p20
 
 
 def _bank(coll, M, sgn):
@@ -172,16 +267,22 @@ def _bank(coll, M, sgn):
     _add(man, lambda b: [HB._solid_cyl(b, (bx, by, _D(0.010)), Z, 0.011, face - 0.010, 20) for bx, by, face, L in bolts])           # бобышки болтов
     _add(man, lambda b: _bx(b, xm - HS, xm + HS, YT - 0.003, Y_SEAT, _D(D_S1), _D(D_S0)), _RB)                             # площадка подогревателя
     _cut(man, lambda b: [_bx(b, xm + k * 0.004, xm + k * (HS - 0.016), YT - 0.010, Y_SEAT + 0.002, _D(DL + 0.070 + W), _D(DL + 0.030)) for k in (-1, 1)], _RB)
+    if sgn > 0:                                                         # площадка шильдика двигателя на наружной стенке левого коллектора (рис. 145, IMG_1781)
+        fp = EPL.frame_on(xa, YT, _D(DL + 0.083 + W + EPL.PAD_H))
+        _add(man, lambda b: EPL.pad(b, fp, YL0 + 0.003 - YT), _RB)
+        HF._drill(man, [(_rp(fp.at(x, y, 0)), _ra(-Z), 0.0015, 0.0064) for x, y in EPL.HOLES])
     for bx, by, face, L in bolts:
         HF._drill(man, [(Vector((bx, by, _D(face))), -Z, 0.0056, face + 0.004)])
-    cb = [(xm - e * (HS - 0.008), DL + 0.026), (xm - e * (HS - 0.008), DL + 0.074 + W)]             # болты 6162-13-6530 (поз. 18)
-    HF._drill(man, [(_rp((x, Y_SEAT, _D(d))), _ra(-Y), 0.0052, 0.011) for x, d in cb])
+    DZ = (D_S0 + D_S1) / 2                                              # ось короба патрубка
+    cbf, cbr = [[(xm + k * e * (HS - 0.008), DZ + q) for q in (-0.044, 0.044)] for k in (1, -1)]     # болты 6162-13-6530 (поз. 18) — передняя пара; задняя — под балку 12 экрана
+    cb = cbf + cbr
+    HF._drill(man, [(_rp((x, Y_SEAT, _D(d))), _ra(-Y), 0.00425, 0.032) for x, d in cb])
     # пробки: передний торец и наружная стенка у заднего конца (поз. 13), низ короба (поз. 11); у правого сзади — окно под пластину (поз. 8)
     p13 = [(Vector((x_front, 0.170, _D(DL + 0.050 + W / 2))), X if x_front == xa else -X), (Vector((x_rear + e * 0.075, 0.151, _D(DL + 0.083 + W))), -Z)]
     for p, a in p13:
         HF._drill(man, [(_rp(p), _ra(a), 0.0108, 0.009)])
     p11 = (Vector((xs[1] + s * HB.PITCH / 2, YL0, _D(DL + 0.050 + W / 2))), Y)
-    HF._drill(man, [(_rp(p11[0]), _ra(p11[1]), 0.0086, 0.008)])
+    HF._drill(man, [(_rp(p11[0]), _ra(p11[1]), 0.00705, 0.013)])
     ax_r = -X if x_rear == xb else X                                     # ось внутрь от заднего торца
     pb = [(dy, DL + dd) for dy in (0.127, 0.177) for dd in (0.038, 0.100)]    # болты площадки заднего торца (прокладка 6216-11-8220 — одна на оба)
     _cut(man, lambda b: _bx(b, x_rear, x_rear + ax_r.x * 0.013, 0.137, 0.167, _D(DL + 0.088), _D(DL + 0.050)), _RB)
@@ -215,8 +316,9 @@ def _bank(coll, M, sgn):
     for p, a in p13:
         bm = bmesh.new(); HF._bolt(bm, p - a * 0.0024, -a, 0.020, 0.0089); P("intake_plug", "6215-81-9520", bm)
         bm = bmesh.new(); HF._oring(bm, p - a * 0.0012, -a, 0.0206, 0.0011); P("intake_plug_oring", "6215-81-9720", bm, "rubber", RHO_RB)
-    bm = bmesh.new(); HF._bolt(bm, p11[0] - p11[1] * 0.0022, -p11[1], 0.016, 0.0095); P("intake_plug_s", "6215-81-9510", bm)
-    bm = bmesh.new(); HF._oring(bm, p11[0] - p11[1] * 0.0011, -p11[1], 0.0164, 0.0011); P("intake_plug_s_oring", "6215-81-9710", bm, "rubber", RHO_RB)
+    import hd785_geartrain as HG
+    bm = HG.plug14(p11[0] - p11[1] * 0.0002, p11[1]); P("intake_plug_s", "6215-81-9510", bm)
+    bm = bmesh.new(); HF._oring(bm, p11[0] - p11[1] * 0.0012, -p11[1], 0.0142, 0.0010); P("intake_plug_s_oring", "6215-81-9710", bm, "rubber", RHO_RB)
     # ---------- пластина заднего торца правого коллектора (поз. 8–10)
     ex = -ax_r                                                           # наружу от торца
     yz = [(0.119, DL + 0.030), (0.185, DL + 0.030), (0.185, DL + 0.108), (0.119, DL + 0.108)]
@@ -229,8 +331,10 @@ def _bank(coll, M, sgn):
         for dy, dd in pb:
             bm = bmesh.new(); HF._bolt(bm, (x_rear + ex.x * 0.0075, dy, _D(dd)), ex, 0.010, 0.025); P("intake_plate_bolt", "01010-81025", bm)
     # ---------- подогреватель, прокладки, патрубок
-    frame = _rect(xm - HS, xm + HS, D_S0, D_S1)
-    win = [_rect(xm - (HS - 0.016), xm - 0.004, DL + 0.030, DL + 0.070 + W)[::-1], _rect(xm + 0.004, xm + HS - 0.016, DL + 0.030, DL + 0.070 + W)[::-1]]
+    fq = [(-105, 51), (-83, 51), (-76, 46), (-19, 46), (-12, 51), (12, 51), (19, 46), (76, 46), (83, 51), (105, 51)]                       # рамка с 6 ушками, между ними вогнута (рис. 2, 3)
+    frame = [(xm + a / 1000, DZ + q / 1000) for a, q in fq + [(-a, -q) for a, q in fq]]
+    wq = [(4, 32), (13, 40), (81, 40), (89, 33), (89, -33), (81, -40), (13, -40), (4, -32)]                                                # окна: углы срезаны у средних и крайних болтов
+    win = [HF._ccw([(xm + k * a / 1000, DZ + q / 1000) for a, q in wq])[::-1] for k in (-1, 1)]
     bh = [[(x + 0.0056 * math.cos(2 * math.pi * k / 12), d - 0.0056 * math.sin(2 * math.pi * k / 12)) for k in range(12)] for x, d in cb]
     def fr(y0, y1, extra=()):
         bm = bmesh.new(); _yslab(bm, y0, y1, frame, win + bh + list(extra)); return bm
@@ -240,52 +344,14 @@ def _bank(coll, M, sgn):
                                 _D(DL + 0.0705 + W), _D(DL + 0.0295)) for k in (-0.076, -0.058, -0.040, -0.022, 0.022, 0.040, 0.058, 0.076)])                            # ленточные нагревательные элементы в окне
     ht["mass"] = float(HB._vol(ht) * RHO_ST); HW._mark(ht, "air_heater", "600-815-4280", ht["mass"]); out.append(ht)
     P("heater_gasket", "6211-11-4821", fr(Y_CON0 - 0.002, Y_CON0), "black", RHO_RB, False)
-    bm = bmesh.new(); _yslab(bm, Y_CON0, Y_CON0 + 0.012, frame)                                        # фланец патрубка
-    con = HF._obj(coll, M, "intake_connector", bm, "steel_light", RHO_AL, False)
-    x0b, x1b = xm - (HS - 0.008), xm + HS - 0.008
-    _add(con, lambda b: _bx(b, x0b, x1b, Y_CON0 + 0.010, Y_CON1, _D(DL + 0.078 + W), _D(DL + 0.022)))             # короб над подогревателем
-    ym = (Y_CON0 + Y_CON1) / 2 + 0.030                                   # поясок и рёбра короба патрубка (рис. A1310, поз. 15)
-    _add(con, lambda b: _bx(b, x0b - 0.004, x1b + 0.004, ym - 0.005, ym + 0.005, _D(DL + 0.082 + W), _D(DL + 0.018)))
-    _add(con, lambda b: [_bx(b, xr - 0.004, xr + 0.004, Y_CON0 + 0.011, Y_CON1 - 0.001, _D(DL + 0.0815 + W), _D(DL + 0.0185)) for xr in (xm - 0.045, xm + 0.045)])
-    # выход вперёд (22.12.2026): труба Ø103 продолжена к передку головок S-гибом наружу-вверх — торец OUT_E по CWH13058 (рукав / колено C0120)
-    # и фото двигателя (side_filters, side_pump); было: прямой отрезок 0,2 м, торец x −0,23 / −0,38 м вместо −0,56
-    xt0 = xm + e * 0.020
-    W2 = Mx @ _RB; Wi = W2.inverted()
-    def loc(p):                                                          # точка двигателя (назад, вверх, влево) -> местные (x, y, z)
-        q = Wi @ Vector((p[0], -p[2], p[1])); return Vector((q.x, q.z, -q.y))
-    def locv(p):
-        q = Wi.to_3x3() @ Vector((p[0], -p[2], p[1])); return Vector((q.x, q.z, -q.y))
-    pe, ae = loc((OUT_E[0], OUT_E[1], s * OUT_E[2])), locv((-1.0, 0.0, 0.0)).normalized()
-    p1 = Vector((xm + e * (HS + 0.140), TUBE_Y, _D(TUBE_D)))
-    path = EP.fillet([Vector((xt0, TUBE_Y, _D(TUBE_D))), p1, pe - ae * 0.100, pe], 0.22, 16, 0.012)
-    path_in = EP.fillet([Vector((xm + e * 0.030, TUBE_Y, _D(TUBE_D))), p1, pe - ae * 0.100, pe + ae * 0.002], 0.22, 16, 0.012)
-    _add(con, lambda b: EP.sweep_solid(b, path, EP.circle(TUBE_R + 0.004, 40)))
-    _add(con, lambda b: HF._tube(b, pe - ae * 0.022, ae, TUBE_R + 0.0035, TUBE_R + 0.0075, 0.006, 40))  # буртик под шланг
-    import hd785_chargeair as CA
-    pc21, pn21, pd21 = CA.pad21()[s]                                      # прилив под кронштейн 21 (болты 22)
-    c21, n21, d21, a21 = loc(pc21), locv(pn21).normalized(), locv(pd21).normalized(), locv((1.0, 0.0, 0.0)).normalized()
-    _add(con, lambda b: HF._prism_uv(b, c21 - n21 * 0.030, a21, d21, n21, [(-0.033, -0.014), (0.033, -0.014), (0.033, 0.014), (-0.033, 0.014)], 0.030))
-    HB._weld(con)
-    for xl in (HS + 0.060, HS + 0.125):                                           # приливы-ушки на трубе (рис. A1310, поз. 15)
-        for k in (-1, 1):
-            _add(con, lambda b: _bx(b, xm + e * xl - 0.005, xm + e * xl + 0.005, TUBE_Y - 0.0085, TUBE_Y + 0.0085,
-                                    _D(TUBE_D + k * (TUBE_R + 0.0012)), _D(TUBE_D + k * (TUBE_R + 0.016))))
-    _add(con, lambda b: [HB._solid_cyl(b, (x, Y_CON0 + 0.010, _D(d)), Y, 0.010, Y_CON1 - Y_CON0 - 0.010, 16) for x, d in cb])       # бобышки длинных болтов
-    _cut(con, lambda b: _bx(b, xm - (HS - 0.016), xm + HS - 0.016, Y_CON0 - 0.002, Y_CON1 - 0.007, _D(DL + 0.070 + W), _D(DL + 0.030)))
-    _cut(con, lambda b: EP.sweep_solid(b, path_in, EP.circle(TUBE_R, 40)))
-    HF._drill(con, [(c21 + a21 * k, -n21, 0.0051, 0.026) for k in (-0.021, 0.021)])
-    for x, d in cb:
-        HF._drill(con, [(Vector((x, Y_CON1, _D(d))), -Y, 0.0056, Y_CON1 - Y_CON0 + 0.004)])
-    p20 = [(Vector((xm - e * (HS - 0.008), Y_CON0 + 0.050, _D(DL + 0.050 + W / 2))), X * e), (Vector((xm + e * 0.005, Y_CON1, _D(DL + 0.050 + W / 2))), -Y)]
-    for p, a in p20:
-        HF._drill(con, [(p, a, 0.0050, 0.006)])
-    HB._weld(con)
-    con["mass"] = float(HB._vol(con) * RHO_AL); HW._mark(con, "intake_connector", "6219-11-6410", con["mass"]); out.append(con)
+    con, p20 = _connector(coll, M, s, Mx @ _RB, xm, _D(DZ))
+    out.append(con)
     for p, a in p20:
         bm = bmesh.new(); HF._bolt(bm, p, -a, 0.009, 0.0055); P("connector_plug", "07042-70108", bm)
-    for x, d in cb:
-        bm = bmesh.new(); HF._tube(bm, (x, Y_CON1, _D(d)), Y, 0.0054, 0.010, 0.002, 16); P("connector_washer", "01643-31032", bm, "zinc")
-        bm = bmesh.new(); HF._bolt(bm, (x, Y_CON1 + 0.002, _D(d)), Y, 0.010, Y_CON1 + 0.002 - (Y_SEAT - 0.010)); P("connector_bolt", "6162-13-6530", bm)
+    yf = PADS[0][1] - (Mx @ _RB @ Vector((xm, -_D(DZ), 0.0))).z          # высота передней площадки в местных осях
+    for x, d in cbf:
+        bm = bmesh.new(); HF._tube(bm, (x, yf, _D(d)), Y, 0.0054, 0.010, 0.002, 16); P("connector_washer", "01643-31032", bm, "zinc")
+        bm = bmesh.new(); HF._bolt(bm, (x, yf + 0.002, _D(d)), Y, 0.010, 0.240); P("connector_bolt", "6162-13-6530", bm)
     # ---------- рис. A1310-002002: кронштейн 6219-11-8610, у левого — блок датчиков 6219-81-8880 с датчиками давления и температуры
     HW._fig(FIG2)
     a0, a1 = DL + 0.040 + W, DL + 0.0825 + W                          # полка у наружной кромки короба — со стороны головки мешает крышка (ОЦЕНКА)
@@ -336,6 +402,8 @@ def _bank(coll, M, sgn):
         _add(st, lambda b: HF._prism_uv(b, p35 + ex * 0.0022, Y, Z if ex.x > 0 else -Z, ex, HF._ccw(hx6), 0.0110))
         HB._weld(st); st["mass"] = float(HB._vol(st) * 8500.0); HW._mark(st, "temperature_sensor", "6560-61-7300", st["mass"]); out.append(st)
         bm = bmesh.new(); HF._oring(bm, p35 + ex * 0.0011, ex, 0.0144, 0.0011); P("temperature_sensor_oring", "6735-21-1930", bm, "rubber", RHO_RB)
+    if sgn > 0:
+        out += EPL.build_name(coll, M, fp)
     HW._fig(FIG)
     for i, o in enumerate(out):
         o.matrix_world = Mx @ _RB if i >= n_log else Mx

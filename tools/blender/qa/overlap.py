@@ -18,7 +18,7 @@ t0 = time.time(); bpy.ops.wm.open_mainfile(filepath=os.environ["BLEND"]); random
 
 def pick(s):
     c, _, r = s.partition("/"); c = set(c.split(",")) if c else None; r = re.compile(r) if r else None
-    return [o for o in bpy.data.objects if o.type == 'MESH' and len(o.data.polygons) and (not c or any(k.name in c for k in o.users_collection)) and (not r or r.search(o.name))]
+    return [o for o in bpy.data.objects if o.type == 'MESH' and len(o.data.polygons) and not (o.get('hide') is True or (o.hide_render and any(k.name in ('wheel_front', 'wheel_outer', 'wheel_inner') for k in o.users_collection))) and (not c or any(k.name in c for k in o.users_collection)) and (not r or r.search(o.name))]
 
 
 skip = re.compile(os.environ["SKIP"]) if os.environ.get("SKIP") else None; dmin = float(os.environ.get("DEPTH", "0.5")) / 1000; NP = int(os.environ.get("NP", "400"))
@@ -74,7 +74,7 @@ for i, a in enumerate(A):
         else:
             S = tuple((s, t, d, set(random.sample(range(len(world(s))), min(6, len(world(s)))))) for s, t, d in ((a, tb, b), (b, ta, a)))
         for s, t, d, I in S:
-            I = list(I); I = I if len(I) <= NP else random.sample(I, NP); lo, hi = box(d)
+            c0, w0 = cnt, worst; I = list(I); I = I if len(I) <= NP else random.sample(I, NP); lo, hi = box(d)
             for k in I:
                 p = world(s)[k]
                 if (p < lo).any() or (p > hi).any():
@@ -82,6 +82,8 @@ for i, a in enumerate(A):
                 q = Vector(p); near = t.find_nearest(q)[3]
                 if near > dmin and inside(t, q):
                     cnt += 1; worst = max(worst, near)
+            if not ov and cnt - c0 < 0.7 * len(I):          # треугольники не пересекаются: деталь либо целиком внутри, либо снаружи — 1–2 вершины ложные
+                cnt, worst = c0, w0
         if cnt:
             res.append((worst, cnt, a.name, b.name))
 for w, c, a, b in sorted(res, reverse=True)[:int(os.environ.get("TOP", "80"))]:

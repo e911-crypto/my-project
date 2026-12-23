@@ -250,7 +250,7 @@ def seam(bm, pts, r=0.0022, n=8):
 
 # ------------------------------------------------------------------ надписи и знаки
 _FONT = {}
-_FP = ("/usr/share/fonts/truetype/freefont/", "/usr/share/fonts/truetype/dejavu/")
+_FP = ("/usr/share/fonts/truetype/freefont/", "/usr/share/fonts/truetype/dejavu/", "/usr/share/fonts/truetype/liberation/")
 
 
 def font(name):

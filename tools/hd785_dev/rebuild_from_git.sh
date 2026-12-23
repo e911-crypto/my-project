@@ -23,7 +23,7 @@ git lfs pull
 PY=python3
 [ -d "$S/bpy_site/bpy" ] || $PY -m pip install -q --target "$S/bpy_site" bpy==5.3.1
 [ -d "$S/mp_site/PIL" ] || $PY -m pip install -q --target "$S/mp_site" numpy pillow
-[ -d "$S/sk_site/skimage" ] || $PY -m pip install -q --target "$S/sk_site" numpy scipy scikit-image
+[ -d "$S/sk_site/skimage" ] || $PY -m pip install -q --target "$S/sk_site" numpy scipy scikit-image shapely
 export PYTHONPATH="$S/bpy_site:$S/mp_site:$S/sk_site"
 ENG=-                                   # по умолчанию двигатель — готовая часть 44_engine из репозитория (22.12.2026)
 if [ "${ENGINE:-part}" = build ]; then    # ENGINE=build — собрать двигатель модулями (после окончания переделки шага 199, docs/measure/eng_state.md)

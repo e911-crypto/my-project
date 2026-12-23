@@ -270,7 +270,7 @@ HCX, HCY, HCZ = HC_PRE[1]
 # гильза цилиндра 707-18-21020 входила в наружную щеку вилки на 12…17 мм (4376 + 12977 вершин внутри щеки и кольца) — у проушины
 # гильзы со стороны +x ступица до x 1,178 (hd785_hoist), а внутренняя грань щеки стояла на 1,145; изнутри гильза доходит до 0,922
 # при щеке 0,925. Стало: просвет вилки 0,918…1,190 (0,272 м): зазор до гильзы 4 мм изнутри и 12 мм снаружи. Было 0,925…1,145.
-HC_IN, HC_OUT = 0.137, 0.155
+HC_IN, HC_OUT = 0.149, 0.155                     # 22.12.2026: внутренняя щека на 12 мм ближе к оси — донышко гильзы Ø245 (x 0,908) входило в её кольцо на 6,3 мм; было 0,137
 HC_EYE_X = (HCX - HC_IN, HCX + HC_OUT)   # |x| внутренних (ближних к оси машины) граней щёк: щека = [x0, x0 + HC_T]
 
 
@@ -281,6 +281,7 @@ def hc_at(sx):
 
 # кольцо щеки R 0,11 (было 0,15): при пальце на y 2,58 кольцо R 0,15 выходило бы над днищем (низ днища 2,72); стенка вокруг
 # пальца Ø80 — 70 мм (ОЦЕНКА; на фото кольца закрыты проушиной гильзы)
+HC_BR = 0.088                                # радиус стопорного болта 81430 планки пальца — ОЦЕНКА
 HC_T, HC_RI, HC_RO = 0.02, 0.0405, 0.11     # отверстие кольца — под палец Ø80 (мануал SRU05914-00 стр. 13; было r 0,05)
 LUG_X = (SILL_X - SILL_W / 2 + 0.015, SILL_X + SILL_W / 2 - 0.040)   # щёки проушины у конца балки: кольца (шире щёк на 10 мм) — в пределах ширины балки
 LUG_T, LUG_Z0, LUG_Z1 = 0.025, -5.00, -4.62     # фото: отверстие на z ≈ −4,85, на 0,15 м ниже днища
@@ -377,6 +378,17 @@ RIB_GAP = 0.004          # зазор у других деталей (касан
 def under_y(x, z):
     """Нижняя поверхность низа на поперечной координате x: один V от оси до нижней кромки борта."""
     return floor_y(x, z)
+
+
+def _bolt_hole(objs, y, z, xa, xb, r):
+    """Отверстие под болт вдоль x в деталях objs (координаты машины); объём каждой проверяется: снято не больше самого отверстия."""
+    import bmesh as _b
+    import mlib as _ml
+    for o in objs:
+        b = _b.new(); b.from_mesh(o.data); _b.ops.remove_doubles(b, verts=b.verts[:], dist=1e-6); b.normal_update(); v0 = abs(b.calc_volume()); b.to_mesh(o.data); b.free()
+        c = cyl(o.users_collection[0], "cutter", r, abs(xb - xa) + 0.002, ((xa + xb) / 2, y, z), o.data.materials[0], 'x', 32, 0.0)
+        _ml.cut(o, c); b = _b.new(); b.from_mesh(o.data); v1 = abs(b.calc_volume()); b.free()
+        if not (1e-9 < v0 - v1 < 1.02 * math.pi * r * r * (abs(xb - xa) + 0.002)): raise RuntimeError("отверстие под болт %s: объём %.7f → %.7f" % (o.name, v0, v1))
 
 
 def rib_cuts():
@@ -539,6 +551,9 @@ def build_body(Bc, M):
             for sx in (-1, 1):                               # две круглые бобышки по сторонам оси (Ø ≈ 0,20 м на рисунке)
                 _c = Vector(B(sx * 0.115, under_y(0.115, zc) - RIB_H - 0.010 - 0.006, zc))
                 _d = cyl(Bc, "pl8_boss", 0.10, 0.012, (sx * 0.115, under_y(0.115, zc) - RIB_H - 0.016, zc), Y, 'y', 32, 0.002)
+                # бобышка — по местной плоскости накладки (V поперёк, подъём хвоста вдоль); была горизонтальной — край в ребре на 11,6 мм
+                _nx, _nz8 = (under_y(0.165, zc) - under_y(0.065, zc)) / 0.1 * sx, (under_y(0.115, zc + 0.05) - under_y(0.115, zc - 0.05)) / 0.1
+                _d.matrix_world = Matrix.Translation(_c) @ Vector((0, 0, 1)).rotation_difference(Vector((-_nx, _nz8, 1.0)).normalized()).to_matrix().to_4x4()
                 _pl8.append(_d)
             _o8 = join(Bc, "plate@561-83-89490@T3110-094001", _pl8); _o8["mass"] = float((0.12 * 0.44 * 0.010 + 2 * math.pi * 0.01 * 0.012) * RHO)
 
@@ -896,12 +911,12 @@ def build_body(Bc, M):
             for k in range(7):
                 q = k / 6; zz = z
                 for _ in range(12):
-                    y0 = floor_y(XS - BEV_X, zz) + 0.004; y = y0 + _bh * (1 - q)
-                    zz = _hz(y) + 0.004 if front else z                  # передний торец — по скату передней стенки
+                    zz = TAIL_Z if zz is None else zz; y0 = floor_y(XS - BEV_X, zz) + 0.004; y = y0 + _bh * (1 - q)
+                    zz = _hz(y) + 0.004 if front else _zr(y) + 0.008 if z is None else z     # передний торец — по скату передней стенки, задний — внутри наклонной торцевой плиты (было: отвесно, щель до 60 мм)
                 row.append((sx * (XS - 0.002 - (BEV_X - 0.002) * q), y, zz))
             return row
         _hz = lambda y: INNER_KNEE[0] + (y - INNER_KNEE[1] + 0.05) * (INNER_KNEE[0] - _sS[0]) / (INNER_KNEE[1] - 0.05 - _sS[1])      # ось листа внутренней стенки ниже излома
-        loft(Bc, "body_side_bevel", [_bvl(z) for z in (TAIL_TOP + 0.02, -4.5, -3.5, -2.5, -1.5, -0.5, 0.0)] + [_bvl(0.0, True)], Y, thickness=TH_SIDE)
+        loft(Bc, "body_side_bevel", [_bvl(z) for z in (None, -4.5, -3.5, -2.5, -1.5, -0.5, 0.0)] + [_bvl(0.0, True)], Y, thickness=TH_SIDE)
 
     # Косынки в углах бортов у хвоста (body_tail_gusset, поставлены 19.12.2026 по догадке) УДАЛЕНЫ в тот же день: заказчик
     # (IMG_2557) — «лишний наружный угловой элемент». Проверка назначения: на фото 3_rear в углу борта и днища отдельной косынки
@@ -1030,7 +1045,7 @@ def build_body(Bc, M):
     _sl = lambda z: [(-0.02, Ey(z) + _w * 1.4, z), (_pi, Ey(z) + _w * 1.4, z), (_pi, band_c(z) - _w * 1.2, z), (-0.02, band_c(z) - _w * 1.2, z)]        # нижний пояс
     _sj = lambda z: [(0.012, band_c(z) - 0.035, z), (_pi - 0.012, band_c(z) - 0.035, z), (_pi - 0.012, band_c(z) + 0.035, z), (0.012, band_c(z) + 0.035, z)]   # проход между поясами
     _zz = lambda a, b, n: [a + (b - a) * k / n for k in range(n + 1)]
-    for pre, cs in (("body_relief_low", [_cutter("ch1", [_sl(z) for z in _zz(0.55, TAIL_Z + 0.12, 24)]), _cutter("ch5", [_sj(z) for z in _zz(-4.20, -4.80, 4)])]),
+    for pre, cs in (("body_relief_low", [_cutter("ch1", [_sl(z) for z in _zz(0.965, TAIL_Z + 0.12, 26)]), _cutter("ch5", [_sj(z) for z in _zz(-4.20, -4.80, 4)])]),
                     ("body_relief_tail", [_cutter("ch2", [_st(z) for z in _zz(STEP_Z - 0.012, -4.95, 8)]), _cutter("ch5", [_sj(z) for z in _zz(-4.20, -4.80, 4)]),
                                           _cutter("ch3", [[(P_FR - 0.05, _hh[0], z), (P_FR + 0.05, _hh[0], z), (P_FR + 0.05, _hh[1], z), (P_FR - 0.05, _hh[1], z)] for z in (-3.835 + _hw, -3.835 - _hw)])])):
         ob, = _right(pre); v0 = _vol(ob)
@@ -1107,6 +1122,23 @@ def build_body(Bc, M):
     # канал выпуска 561-83-88200 у правого борта (рис. 687 вид Y: x −2,575…−2,22, от короба выхлопа вниз до балки C, y 3,457…2,864; IMG_2656 —
     # на фото у стойки гладкая грань вровень с балками, просвет между балками B и C начинается за ней)
     profile(Bc, "body_front_box", [Ww(3.50), Wf(3.50, FW_OUT + 0.003), Wf(2.855, FW_OUT + 0.003), Ww(2.855)], FW_XS - 2.22, -(FW_XS + 2.22) / 2, Y, bevel=0.005)
+    # стык канала передней стенки с нижним поясом (22.12.2026): канал у стенки пустотелый и сверху открыт в короб приёмника; окно в листе борта → полая
+    # передняя стойка → проход вниз в нижний пояс. Путь внутри — ОЦЕНКА (на рис. 687 виден только сам канал), стенки 9…12 мм.
+    _dw = FW_BACK / _nz; _yy = lambda y0, y1, n: [y0 + (y1 - y0) * k / n for k in range(n + 1)]
+    _rq = lambda y, da, db, za, zb: [(da, y, za), (db, y, za), (db, y, zb), (da, y, zb)]
+    _in = lambda x: x - _X0                                                          # x (по модулю) → вынос от листа борта
+    # дно канала — скос верха балки C (2,94 у стенки → 2,85 на лице)
+    _c_can = lambda: _cutter("ch6", [[(_in(x), yw, zf(yw) - _dw + 0.012) for x, yw in ((2.232, y + d), (2.561, y + d))] + [(_in(x), y, zf(y) - 0.010) for x in (2.561, 2.232)]
+                                     for y, d in [(2.866 + (3.560 - 2.866) * k / 6, 0.090 * (1 - k / 6)) for k in range(7)]])
+    _c_win = lambda: _cutter("ch7", [_rq(y, _in(2.552), 0.030, zf(y) - 0.300, zf(y) - 0.070) for y in _yy(3.020, 3.360, 3)])
+    _c_post = lambda: _cutter("ch8", [_rq(y, -0.02, _pi, _post_in(y) + 0.012, zf(y) - 0.012) for y in _yy(2.985, 3.420, 4)])
+    _c_down = lambda: _cutter("ch9", [_rq(y, 0.014, _pi - 0.014, 0.835, 0.955) for y in (2.880, 3.010)])
+    _touch = lambda o: (lambda V: min(v.x for v in V) < -2.40 and max(v.y for v in V) > -1.60 and min(v.z for v in V) < 3.45 and max(v.z for v in V) > 2.96)([o.matrix_world @ v.co for v in o.data.vertices])
+    for pre, mk in (("body_front_box", (_c_can, _c_win)), ("body_sides", (_c_win,)), ("body_relief_frame", (_c_win, _c_post, _c_down)), ("body_relief_low", (_c_down,))):
+        for ob in [o for o in Bc.objects if o.name.startswith(pre) and _touch(o)]:
+            for m_ in mk:
+                v0 = _vol(ob); cut(ob, m_()); v1 = _vol(ob); log("стык канала газа, %s: объём %.4f -> %.4f м3" % (ob.name, v0, v1)); assert 0.10 * v0 < v1 <= v0 + 1e-6
+            for _p in ob.data.polygons: _p.use_smooth = False
     # упоры передних опор кузова (рис. 687 вид Y; GEN00119 стр. 132 рис. 1): наклонены на 15° наружу книзу, стоят на подушках 561-74-61521 рамы. До 22.12.2026 —
     # «клинья» x ±0,72 без наклона, ни на что не опирались (назначение не выяснялось)
     _PT = BM.POST_TOP; _PO, _PI = BM.POST_OUT, BM.POST_IN; _zt = zf(_PT[2]) + 0.002; _ym = (_PO[1] + _PI[1]) / 2; _kz = (BM.POST_Z - _zt) / (_PT[2] - _ym)
@@ -1163,10 +1195,12 @@ def build_body(Bc, M):
         import bmesh as _bmf
         import mlib as _mlf
         import hd785_frame as _HF
-        _bm = _bmf.new(); _z1 = SILL_GAP[0]; _q = lambda u, z, h: B(sx * SILL_X + u, sill_bot(z) + h, z)
+        _cs1 = BM._cs(); _bm = _bmf.new(); _z1 = SILL_GAP[0]; _q = lambda u, z, h: B(sx * SILL_X + u, sill_bot(z) + h, z)
         from mathutils.geometry import tessellate_polygon as _tess
         _rg = [BM.flange_outline(_z1, SILL_Z0)] + [_HF._circ(u, z, 0.0068, 16) for u, z in BM.flange_holes()]
-        _pp = [p for r in _rg for p in r]; _lo = [_bm.verts.new(_q(u, z, 0.0)) for u, z in _pp]; _hi = [_bm.verts.new(_q(u, z, BM.FLANGE_T)) for u, z in _pp]
+        _nz = BM.nu_z(); _nh = len(_rg[0])                     # отверстия — вдоль болта, по нормали к лонжерону: на высоте полки они впереди низа подушки на 8…12 мм (было — отвесно: болты в металле на 5,7 мм)
+        _pp = [p for r in _rg for p in r]; _dz = [0.0 if k < _nh else 1.0 for k in range(len(_pp))]; _g = BM.pad_gap(-0.6)
+        _lo = [_bm.verts.new(_q(u, z + d * _nz * _g, 0.0)) for (u, z), d in zip(_pp, _dz)]; _hi = [_bm.verts.new(_q(u, z + d * _nz * (_g + BM.FLANGE_T * _cs1), BM.FLANGE_T)) for (u, z), d in zip(_pp, _dz)]
         for i, j, k in _tess([[Vector((u, z, 0.0)) for u, z in r] for r in _rg]):
             _bm.faces.new((_lo[i], _lo[j], _lo[k])); _bm.faces.new((_hi[k], _hi[j], _hi[i]))
         _st = 0
@@ -1205,9 +1239,9 @@ def build_body(Bc, M):
             _ol = [(_pts[k_].x, _pts[k_].y) for k_ in convex_hull_2d(_pts)]
             # щека на 2 мм шире в сторону балки (вварена в неё; у наружной щеки — по боковой грани балки идёт шов)
             _xin = x0 - 0.002 if x0 + EYE_T > SILL_X + SILL_W / 2 else x0
-            WL.plate_with_hole(Bc, "body_sill_eye", _ol, sx * (_xin + x0 + EYE_T) / 2, x0 + EYE_T - _xin, Y, hole=(P[2], P[1], EYE_RI + 0.003))
+            _epl = WL.plate_with_hole(Bc, "body_sill_eye", _ol, sx * (_xin + x0 + EYE_T) / 2, x0 + EYE_T - _xin, Y, hole=(P[2], P[1], EYE_RI + 0.003))
             xa, xb = sorted((sx * (x0 - 0.006), sx * (x0 + EYE_T + 0.006)))   # кольцо на 6 мм толще щеки с каждой стороны (без совпадающих граней, и после морфинга)
-            revolve(Bc, "body_sill_eye_ring", [(EYE_RI, xa), (EYE_RO, xa), (EYE_RO, xb), (EYE_RI, xb), (EYE_RI, xa)], (0.0, P[1], P[2]), Y, seg=32)
+            _erg = revolve(Bc, "body_sill_eye_ring", [(EYE_RI, xa), (EYE_RO, xa), (EYE_RO, xb), (EYE_RI, xb), (EYE_RI, xa)], (0.0, P[1], P[2]), Y, seg=32)
             if x0 == EYE_X[1]:
                 # Палец шарнира кузова — каталог T3120-008001, рис. 695 поз. 18–21: Pin 561-74-61740 ×2 (палец с планкой-флажком),
                 # стопорный болт 01010-81635 (M16×35) с шайбами 421-70-11280 и 01643-31645 — по одному на сторону (заказчик,
@@ -1219,6 +1253,9 @@ def build_body(Bc, M):
                 _hp = [revolve(Bc, "hp_rod", [(1e-4, sx * _pxi), (0.0449, sx * _pxi), (0.0449, sx * _pxo), (1e-4, sx * _pxo)], (0.0, P[1], P[2]), ST, seg=40),
                        revolve(Bc, "hp_head", [(1e-4, sx * _pxo), (0.065, sx * _pxo), (0.065, sx * (_pxo + 0.014)), (1e-4, sx * (_pxo + 0.014))], (0.0, P[1], P[2]), ST, seg=40),
                        box(Bc, "hp_flag", (0.014, 0.090, 0.050), (sx * (_pxo + 0.007), P[1] + 0.085, P[2]), ST, bevel=0.002)]
+                _hxe = sx * (_pxo + 0.014)
+                _bolt_hole([_hp[2]], P[1] + 0.105, P[2], _hxe, sx * (_pxo - 0.001), 0.009)                 # флажок — проходное Ø18
+                _bolt_hole([_epl, _erg], P[1] + 0.105, P[2], _hxe, sx * (_pxo + 0.014 + 0.007 - 0.0365), 0.0069)      # резьба М16 в кольце и щеке (до 22.12.2026 болт сидел в сплошном металле)
                 _hpo = join(Bc, "pin@561-74-61740@T3120-008001", _hp)
                 _hbx = sx * (_pxo + 0.014)
                 _w1 = revolve(Bc, "washer@421-70-11280@T3120-008001", [(0.0085, _hbx), (0.020, _hbx), (0.020, _hbx + sx * 0.004), (0.0085, _hbx + sx * 0.004), (0.0085, _hbx)], (0.0, P[1] + 0.105, P[2]), ST, seg=24)
@@ -1258,12 +1295,12 @@ def build_body(Bc, M):
                         _pts += [Vector((_zq - _s * 0.03 + _s * 0.03 * math.cos(math.radians(t)), _yb + 0.03 - 0.03 * math.sin(math.radians(t))))
                                  for t in range(0, 91, 15)]
                     _ol = [(_pts[k_].x, _pts[k_].y) for k_ in convex_hull_2d(_pts)]
-            WL.plate_with_hole(Bc, "body_hoist_eye", _ol, sx * xp, HC_T, Y, hole=(_hz, _hy, HC_RI + 0.003))
+            _hpl = WL.plate_with_hole(Bc, "body_hoist_eye", _ol, sx * xp, HC_T, Y, hole=(_hz, _hy, HC_RI + 0.003))
             # кольцо выступает только наружу от просвета вилки (в просвет — 1 мм): раньше +10 мм в обе стороны, внутреннее кольцо
             # (до x 0,928) задевало гильзу цилиндра (0,922) — найдено проверкой по оболочкам 19.12.2026
             _in = x0 < _hx
             xa, xb = sorted((sx * (x0 - (0.010 if _in else 0.001)), sx * (x0 + HC_T + (0.001 if _in else 0.010))))
-            revolve(Bc, "body_hoist_eye_ring", [(HC_RI, xa), (HC_RO, xa), (HC_RO, xb), (HC_RI, xb), (HC_RI, xa)], (0.0, _hy, _hz), Y, seg=32)
+            _hrg = revolve(Bc, "body_hoist_eye_ring", [(HC_RI, xa), (HC_RO, xa), (HC_RO, xb), (HC_RI, xb), (HC_RI, xa)], (0.0, _hy, _hz), Y, seg=32)
         # Палец верхней опоры гидроцилиндра подъёма — каталог T3120-002001 поз. 28 Pin 561-52-61211 ×2, стопорный болт поз. 29
         # 01010-81430 (M14×30) ×2 с шайбой поз. 30 569-40-61710 ×2 (рисунок 694: палец входит в вилку кузова и проушину гильзы
         # цилиндра снизу, стопорится болтом через планку головки). Ø80 — мануал SRU05914-00 стр. 13 (опорный палец 80).
@@ -1274,12 +1311,14 @@ def build_body(Bc, M):
         _xi, _xo = _hex[0] - 0.009, _hex[1] + HC_T + 0.010         # торец на 1 мм внутри кольца — без совпадающих плоскостей
         _pin = [revolve(Bc, "pin_rod", [(1e-4, sx * _xi), (0.0399, sx * _xi), (0.0399, sx * _xo), (1e-4, sx * _xo)], (0.0, _hy, _hz), ST, seg=32),
                 revolve(Bc, "pin_head", [(1e-4, sx * _xo), (0.065, sx * _xo), (0.065, sx * (_xo + 0.012)), (1e-4, sx * (_xo + 0.012))], (0.0, _hy, _hz), ST, seg=32),
-                box(Bc, "pin_tab", (0.012, 0.085, 0.040), (sx * (_xo + 0.006), _hy + 0.0775, _hz), ST, bevel=0.002)]
+                box(Bc, "pin_tab", (0.012, 0.073, 0.040), (sx * (_xo + 0.006), _hy + 0.0715, _hz), ST, bevel=0.002)]
+        _bolt_hole([_pin[2]], _hy + HC_BR, _hz, sx * (_xo + 0.012), sx * (_xo - 0.001), 0.0078)                    # планка — проходное Ø15,6
+        _bolt_hole([_hpl, _hrg], _hy + HC_BR, _hz, sx * (_xo + 0.012), sx * (_xo + 0.012 + 0.003 - 0.0315), 0.0060)  # резьба М14 в кольце и щеке; болт на R 0,088 (было 0,100 — край кольца 3 мм, без отверстий)
         _po = join(Bc, "pin@561-52-61211@T3120-002001", _pin)
         _bx = sx * (_xo + 0.012)
-        _ws = revolve(Bc, "washer@569-40-61710@T3120-002001", [(0.0075, _bx), (0.014, _bx), (0.014, _bx + sx * 0.003), (0.0075, _bx + sx * 0.003), (0.0075, _bx)], (0.0, _hy + 0.10, _hz), ST, seg=20)
-        _bh = revolve(Bc, "bolt_head", [(1e-4, _bx + sx * 0.003), (0.0121, _bx + sx * 0.003), (0.0121, _bx + sx * 0.0128), (1e-4, _bx + sx * 0.0128)], (0.0, _hy + 0.10, _hz), ST, seg=6)
-        _bs = revolve(Bc, "bolt_shank", [(1e-4, _bx + sx * 0.003), (0.007, _bx + sx * 0.003), (0.007, _bx + sx * (0.003 - 0.030)), (1e-4, _bx + sx * (0.003 - 0.030))], (0.0, _hy + 0.10, _hz), ST, seg=12)
+        _ws = revolve(Bc, "washer@569-40-61710@T3120-002001", [(0.0075, _bx), (0.014, _bx), (0.014, _bx + sx * 0.003), (0.0075, _bx + sx * 0.003), (0.0075, _bx)], (0.0, _hy + HC_BR, _hz), ST, seg=20)
+        _bh = revolve(Bc, "bolt_head", [(1e-4, _bx + sx * 0.003), (0.0121, _bx + sx * 0.003), (0.0121, _bx + sx * 0.0128), (1e-4, _bx + sx * 0.0128)], (0.0, _hy + HC_BR, _hz), ST, seg=6)
+        _bs = revolve(Bc, "bolt_shank", [(1e-4, _bx + sx * 0.003), (0.007, _bx + sx * 0.003), (0.007, _bx + sx * (0.003 - 0.030)), (1e-4, _bx + sx * (0.003 - 0.030))], (0.0, _hy + HC_BR, _hz), ST, seg=12)
         _bt = join(Bc, "bolt@01010-81430@T3120-002001", [_bh, _bs])
         for _o in (_po, _ws, _bt):
             import bmesh as _bmp

@@ -117,7 +117,7 @@ for k in views:
     if len(V[k])>2: cam.data.type='ORTHO'; cam.data.ortho_scale=V[k][2]
     else: cam.data.type='PERSP'; cam.data.lens=globals().get('LENS', {}).get(k, 52)
     g.hide_render=(k=="std_bottom" or k.startswith("under"))                                    # снизу грунт не показывается (и свои виды under*)
-    back=Vector((-d.x,-d.y,0)).normalized(); side=Vector((-back.y,back.x,0))                       # солнце со стороны камеры, сбоку и сверху: кадр не против света
+    back=Vector((-d.x,-d.y,0)).normalized(); side=Vector((-back.y,back.x,0))*float(os.environ.get('SUNSIDE','1'))   # SUNSIDE=-1 — солнце с другого бока; солнце со стороны камеры, сбоку и сверху: кадр не против света
     if abs(d.z)>0.99: back=Vector((0.0,-0.5,-d.z)).normalized(); side=Vector((0.6,0,0))        # сверху / снизу: свет со стороны камеры, чуть сбоку
     sl.rotation_euler=((back*0.55+side*0.55+Vector((0,0,0.62))) if abs(d.z)<=0.99 else (back+side*0.5)).normalized().to_track_quat('Z','Y').to_euler()
     scn.render.filepath=out+"/photo_%s.png"%k; bpy.ops.render.render(write_still=True); print("DONE",k,flush=True)

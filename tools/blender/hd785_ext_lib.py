@@ -37,11 +37,11 @@ EX, EY, EZ = V((1, 0, 0)), V((0, 1, 0)), V((0, 0, 1))
 COL = {  # имя: (цвет линейный, шероховатость, металличность) — палитра paint_lib по фото заказчика
     "ext_yellow": ((0.62, 0.325, 0.010), 0.42, 0.0), "ext_black": ((0.016, 0.016, 0.015), 0.42, 0.0), "ext_rail": ((0.018, 0.020, 0.023), 0.38, 0.0),
     "ext_rubber": ((0.012, 0.012, 0.012), 0.75, 0.0), "ext_grey": ((0.10, 0.10, 0.11), 0.5, 0.0), "ext_steel": ((0.42, 0.43, 0.44), 0.35, 0.8),
-    "ext_zinc": ((0.55, 0.55, 0.52), 0.45, 0.6), "ext_mirror": ((0.82, 0.84, 0.85), 0.03, 1.0), "ext_blue": ((0.018, 0.040, 0.32), 0.4, 0.0),
+    "ext_brass": ((0.23, 0.13, 0.045), 0.45, 0.7), "ext_plate_mark": ((0.56, 0.54, 0.50), 0.42, 0.35), "ext_label_black": ((0.010, 0.010, 0.011), 0.24, 0.0), "ext_zinc": ((0.55, 0.55, 0.52), 0.45, 0.6), "ext_mirror": ((0.82, 0.84, 0.85), 0.03, 1.0), "ext_blue": ((0.018, 0.040, 0.32), 0.4, 0.0),
     "ext_white": ((0.80, 0.80, 0.78), 0.4, 0.0), "ext_glass": ((0.010, 0.022, 0.024), 0.03, 0.0), "ext_frit": ((0.006, 0.006, 0.007), 0.06, 0.0),
     "ext_fabric": ((0.035, 0.035, 0.040), 0.9, 0.0), "ext_trim": ((0.13, 0.13, 0.125), 0.7, 0.0), "ext_red": ((0.45, 0.012, 0.010), 0.35, 0.0), "ext_red_orange": ((0.50, 0.040, 0.014), 0.18, 0.0),
     "ext_amber": ((0.85, 0.30, 0.02), 0.25, 0.0), "ext_label": ((0.75, 0.74, 0.70), 0.5, 0.0),
-    "ext_amber_lens": ((0.90, 0.22, 0.012), 0.10, 0.0), "ext_led": ((0.72, 0.75, 0.78), 0.08, 0.35), "ext_lamp_yellow": ((0.72, 0.58, 0.16), 0.12, 0.25),
+    "ext_amber_lens": ((0.90, 0.22, 0.012), 0.10, 0.0), "ext_amber_globe": ((0.95, 0.34, 0.015), 0.12, 0.0), "ext_led": ((0.72, 0.75, 0.78), 0.08, 0.35), "ext_lamp_yellow": ((0.72, 0.58, 0.16), 0.12, 0.25),
 }
 
 
@@ -57,6 +57,9 @@ def mats(M):
             p.inputs["Base Color"].default_value = (*c, 1.0); p.inputs["Roughness"].default_value = r; p.inputs["Metallic"].default_value = m
             if n == "ext_amber_lens":
                 p.inputs["Transmission Weight"].default_value = 0.55; p.inputs["IOR"].default_value = 1.35; p.inputs["Emission Color"].default_value = (0.9, 0.16, 0.0, 1.0); p.inputs["Emission Strength"].default_value = 0.10
+            if n == "ext_amber_globe":                              # тонкий прозрачный колпак маяка: цветная прозрачность + блик (виден отражатель)
+                nt = mt.node_tree; tr = nt.nodes.new("ShaderNodeBsdfTransparent"); tr.inputs[0].default_value = (1.0, 0.62, 0.17, 1.0); mx = nt.nodes.new("ShaderNodeMixShader"); mx.inputs[0].default_value = 0.16
+                nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(p.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], next(q for q in nt.nodes if q.type == "OUTPUT_MATERIAL").inputs[0])
             if n == "ext_glass":
                 p.inputs["Alpha"].default_value = 0.42            # тонированное стекло: для игры — прозрачность, в photo_view — своё стекло
         M[n] = mt

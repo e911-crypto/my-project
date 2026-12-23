@@ -1,4 +1,4 @@
-"""Привод вентилятора SAA12V140E-3 (HD785-7): A5060-003001 (рис. 114), вентилятор A5030-001001 (рис. 112), ремни A5050-003001
+"""Привод вентилятора SAA12V140E-3 (HD785-7): A5060-003001 (рис. 114), вентилятор A5030-001001 (рис. 112), ремни A5050-004001
 (рис. 113), натяжной шкив A5080-004001 (рис. 116). Таблица: docs/measure/fan_drive_A5060.md.
 
 Оси — машинные мм двигателя (x вдоль коленвала, перёд = −x; y вверх от оси коленвала; z вбок, правый ряд — −z).
@@ -18,14 +18,15 @@ import hd785_sdf as SD  # noqa: E402
 import hd785_damper as HD  # noqa: E402
 import hd785_thermostat as HTH  # noqa: E402
 import hd785_fan as HFN  # noqa: E402
+import hd785_fan_tension as HFT  # noqa: E402
 
-FIG_D, FIG_F, FIG_B, FIG_T = "A5060-003001", "A5030-001001", "A5050-003001", "A5080-004001"
+FIG_D, FIG_F, FIG_B, FIG_T = "A5060-003001", "A5030-001001", "A5050-004001", "A5080-004001"
 RHO_ST, RHO_CI, RHO_RB, RHO_PP, RHO_PA = 7850.0, 7200.0, 1200.0, 1150.0, 1360.0   # PA66-GF30 — перо вентилятора
 BX = [x * 1000.0 for x in HD.BELT_X]               # плоскости ремней (мм)
 XC = sum(BX) / len(BX)                             # средняя плоскость −916
 AX = (HTH.Y0 * 1000.0 + HTH.FAN_C, 0.0)            # ось вентилятора (y, z) = (433, 0): фото side_filters, fan_drive_A5060.md «Высота оси»
 R_CR, R_TP, R_FN = 91.0, 77.0, 199.0               # расчётные радиусы шкивов
-TP = (200.0, -328.0)                               # ось натяжного шкива (y, z): ремень 2032,5 при оси вентилятора 433 (петля-треугольник, рис. 113) — ОЦЕНКА
+TP = (148.5, -235.3)                               # ось натяжного шкива (y, z): ремень 2032,5 при оси вентилятора 433 (петля-треугольник, рис. 113) — ОЦЕНКА
 X_HF = HTH.X_F * 1000.0 - HTH.L_A                  # передние полки корпуса термостатов −757,5 (22.12.2026: корпус переобмерен, было −809,5)
 # ---- вал-кронштейн 1 6215-61-3610
 BR_T = 25.0                                        # плита
@@ -33,8 +34,9 @@ BR_X = (X_HF - BR_T, X_HF)
 # Концы вала и прилива заданы местом, а не толщиной плиты: плоскости ремней (шкив коленвала) и вентилятора (кольцо кожуха радиатора) не сдвигаются,
 # когда меняется глубина корпуса термостатов. Длина прилива 66 — по остатку; рис. 114 в масштабе подшипника 6313 даёт 102 — ОЦЕНКА, расхождение в
 # docs/measure/thermostat_A1730.md («НЕ СХОДИТСЯ»).
-SH_R, SH_X = 32.5, (-991.5, BR_X[0])              # вал Ø65 (подшипник 6313) — до торца с держателем 5
-BOSS_R, BOSS_X = 55.0, (-848.5, BR_X[0])          # заплечик вала под манжету 7
+DX_F = -41.0                                       # 23.12.2026: середина ступицы вентилятора x −1133,6 (кольцо кожуха); прилив 66 → 107 мм (рис. 114 даёт 102)
+SH_R, SH_X = 32.5, (-991.5 + DX_F, BR_X[0])              # вал Ø65 (подшипник 6313) — до торца с держателем 5
+BOSS_R, BOSS_X = 55.0, (-861.0, BR_X[0])          # заплечик вала под манжету 7
 BIG_R, BIG_X = 77.5, (-840.0, BR_X[0])            # прилив Ø155 на плите (рис. 114: 111 пкс при Ø140 подшипника = 100 пкс)
 GR_X = -812.0                                     # маслёнка 9 и пробка 8 на приливе
 # ---- корпус 2, подшипники 3, проставка 4
@@ -56,11 +58,11 @@ FAN_HUB = (SP10[0] - HFN.T_SP, SP10[0])            # пластина ступи
 FAN_R = 730.0                                      # Т1 (22.12.2026: было 780) радиус габарита вентилятора (план пера hd785_fan; ОЦЕНКА ±10 %)
 FAN_AX = (-79.0, 62.0)                             # осевой размах лопастей от середины ступицы (чертёж qa/fan_drawing.py)
 # ---- натяжной шкив (рис. 116)
-FC_X = -746.0                                      # торец передней крышки 6219-21-3210 в зоне натяжного шкива (лучи по модели: x −746 при y 0…400, z −450…0); было −796 — плита вала 21 и кронштейн 32 висели в 50 мм
-PIV = (278.0, -224.0)                              # ось вала 21 / рычага 1 (y, z): рычаг 130 мм (рис. 116: 117 пкс при Ø шкива 3 135 пкс) — ОЦЕНКА
+FC_X = HFT.X_F                                      # торец передней крышки 6219-21-3210 в зоне натяжного шкива (лучи по модели: x −746 при y 0…400, z −450…0); было −796 — плита вала 21 и кронштейн 32 висели в 50 мм
+PIV = HFT.PIV                              # ось вала 21 / рычага 1 (y, z): рычаг 130 мм (рис. 116: 117 пкс при Ø шкива 3 135 пкс) — ОЦЕНКА
 SH21_PL = (FC_X - 25.0, FC_X)                       # плита вала 21 на передней крышке (болты 22 M12 × 160 ×2, 24 M12 × 45 ×2)
 LEV_X = (BX[0] + 14.0, BX[0] + 34.0)                # рычаг 1 за плоскостью ремней
-BR32 = (18.0, -304.0)                              # кронштейн 32 тяги 26 на передней крышке (y, z) — ОЦЕНКА (вслед за рычагом)
+BR32 = HFT.TAB                              # кронштейн 32 тяги 26 на передней крышке (y, z) — ОЦЕНКА (вслед за рычагом)
 
 
 def belt_path(n_arc=40):
@@ -85,6 +87,12 @@ def belt_path(n_arc=40):
 def belt_length():
     p = [q for q, _ in belt_path(400)]
     return sum(math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) for i in range(len(p)))
+
+
+def _set_tp(p): global TP; TP = p
+
+
+TP, TP_ANG = HFT.solve(belt_length, 2032.5, _set_tp)                          # натяжной шкив: по длине ремня 6215-61-3250 и рис. 116
 
 
 def pulley_prof(R_top, xs, x0, x1, r_web0, web):
@@ -116,7 +124,7 @@ def env_m(P):
     d = np.minimum(d, np.maximum(rt - (R_TP + 6.0), np.maximum(PUL_RIM[0] - x, x - PUL_RIM[1])))     # натяжной шкив
     d = np.minimum(d, SD.capsule(P, (LEV_X[1] - 10.0, PIV[0], PIV[1]), (LEV_X[1] - 10.0, TP[0], TP[1]), 28.0))   # рычаг 1
     d = np.minimum(d, SD.box(P, ((SH21_PL[0] + SH21_PL[1]) / 2, PIV[0], PIV[1]), (12.5, 55.0, 55.0), 3.0))   # плита вала 21
-    d = np.minimum(d, SD.capsule(P, (LEV_X[1] - 10.0, PIV[0] - 60.0, PIV[1] - 30.0), (FC_X - 30.0, BR32[0], BR32[1]), 12.0))   # тяга 26
+    d = np.minimum(d, SD.capsule(P, (HFT.X_ROD, *HFT.eye(TP_ANG)), (HFT.X_ROD, BR32[0], BR32[1]), 14.0))   # тяга 26
     d = np.minimum(d, SD.box(P, (FC_X - 20.0, BR32[0], BR32[1]), (20.0, 35.0, 35.0), 3.0))           # кронштейн 32
     for (py, pz), _ in belt_path(16)[::2]:                                                           # ремни (огибающая 5 шт.)
         d = np.minimum(d, SD.box(P, (XC, py, pz), (40.0, 10.0, 10.0), 0.0))
@@ -169,23 +177,23 @@ def build(coll, M):
     _, br15 = HTH.fan_mount()
 
     def bracket_f(P):
-        x, y, z = P[:, 0], P[:, 1], P[:, 2]
+        x, y, z = P[:, 0], P[:, 1], P[:, 2]; zc = HTH.Z0 * 1000.0                 # плита — по полкам корпуса термостатов (его середина на z 4,5), вал — по оси ремней
         y0 = HTH.Y0 * 1000.0                                                    # рис. 114: плита-«домик» 312 × 368 по полкам корпуса, верх R 30 с отверстием Ø40
         out = SD.hull_circles([(0.0, y0 + 338.0, 30.0)] + [(sz * 154.0, y0 + h, 2.0) for sz in (1, -1) for h in (4.0, 181.0)], 40)
-        plate = SD.extrude(SD.poly2d(np.c_[z, y], out), x, BR_X[0], BR_X[1], 2.0)
+        plate = SD.extrude(SD.poly2d(np.c_[z - zc, y], out), x, BR_X[0], BR_X[1], 2.0)
         ry = np.hypot(y - AX[0], z - AX[1])
         boss = np.maximum(ry - BOSS_R, np.maximum(BOSS_X[0] - x, x - BOSS_X[1] - 1.0))
         shaft = np.maximum(ry - SH_R, np.maximum(SH_X[0] - x, x - BOSS_X[0] + 1.0))
         big = np.maximum(ry - BIG_R, np.maximum(BIG_X[0] - x, x - BIG_X[1] - 1.0))
         d = SD.smin(SD.smin(SD.smin(plate, big, 8.0), boss, 2.0), shaft, 2.0)
-        cut = [np.maximum(np.hypot(y - (HTH.Y0 * 1e3 + c), z + b) - 6.6, np.maximum(BR_X[0] - 1.0 - x, x - BR_X[1] - 1.0)) for b, c in HTH.BR15]
-        cut.append(np.maximum(np.hypot(y - (y0 + 310.0), z) - 20.0, np.maximum(BR_X[0] - 1.0 - x, x - BR_X[1] - 1.0)))          # ушко (рым)
+        cut = [np.maximum(np.hypot(y - (HTH.Y0 * 1e3 + c), z - zc + b) - 6.6, np.maximum(BR_X[0] - 1.0 - x, x - BR_X[1] - 1.0)) for b, c in HTH.BR15]
+        cut.append(np.maximum(np.hypot(y - (y0 + 310.0), z - zc) - 20.0, np.maximum(BR_X[0] - 1.0 - x, x - BR_X[1] - 1.0)))          # ушко (рым)
         cut += [np.maximum(np.hypot(y - AX[0], z - AX[1] - s * 18.0) - 6.0, np.maximum(SH_X[0] - 1.0 - x, x - SH_X[0] - 28.0)) for s in (1, -1)]   # резьба M14 болтов 6
         cut.append(np.maximum(np.hypot(x - GR_X, z) - 3.4, np.maximum(AX[0] - 4.0 - y, y - AX[0] - BIG_R - 1.0)))   # канал смазки от маслёнки 9
         cut.append(np.maximum(np.hypot(y - AX[0], z - AX[1]) - 3.0, np.maximum(BRG[0][0] + 10.0 - x, x - GR_X)))   # осевой канал к подшипникам
         cut.append(np.maximum(np.hypot(x - GR_X, y - AX[0]) - 2.9, np.maximum(-(BIG_R + 1.0) - (z - AX[1]), z - AX[1] + BIG_R - 13.0)))   # гнездо пробки 8
         return np.maximum(d, -HTH._mn(*cut))
-    ob("bracket1", "6215-61-3610", sdf((SH_X[0] - 3, HTH.Y0 * 1e3 + 0.5, -158), (BR_X[1] + 2, HTH.Y0 * 1e3 + 370.0, 158), 1.6, bracket_f), "steel", RHO_CI)
+    ob("bracket1", "6215-61-3610", sdf((SH_X[0] - 3, HTH.Y0 * 1e3 + 0.5, -158), (BR_X[1] + 2, HTH.Y0 * 1e3 + 370.0, 163), 1.6, bracket_f), "steel", RHO_CI)
     for p in br15:                                                             # болты 15 M12 × 40 с шайбой (25 плита + 2,5 шайба + 12,5 в резьбе)
         bolt("bolt15", "01010-81240", (BR_X[0] - 2.5, p.y * 1e3, p.z * 1e3), (-1, 0, 0), 0.012, 0.040)
         washer("washer15", "01643-31232", (BR_X[0], p.y * 1e3, p.z * 1e3), (-1, 0, 0), 0.0065, 0.0115, 0.0025)
@@ -194,15 +202,18 @@ def build(coll, M):
     # подшипники 6313 (65 × 140 × 33): наружное, внутреннее кольца и 8 шариков Ø 23,8
     for x0, x1 in BRG:
         xm = (x0 + x1) / 2
-        ob("bearing3", "06340-06313", rev((x1, *AX), [(56.0, 0), (70.0, 0), (70.0, x1 - x0), (56.0, x1 - x0)]))
-        ob("bearing3_inner", "06340-06313", rev((x1, *AX), [(SH_R, 0), (44.0, 0), (44.0, x1 - x0), (SH_R, x1 - x0)]))
+        # дорожки R 12,3 (0,517 Ø шарика), заплечики Ø88,4 / Ø116,6 (ISO 6313)
+        w = x1 - x0; R_G, R_P = 12.3, 51.25
+        arc = lambda rs, sg: [(R_P + sg * math.sqrt(R_G ** 2 - (tt - w / 2) ** 2), tt) for tt in np.linspace(w / 2 - math.sqrt(R_G ** 2 - (rs - R_P) ** 2), w / 2 + math.sqrt(R_G ** 2 - (rs - R_P) ** 2), 13)]
+        ob("bearing3", "06340-06313", rev((x1, *AX), [(58.3, 0)] + [(69.0, 0), (69.98, 1.0), (69.98, w - 1.0), (69.0, w)] + [(58.3, w)] + arc(58.3, 1)[::-1]))
+        ob("bearing3_inner", "06340-06313", rev((x1, *AX), [(SH_R + 1.0, 0), (44.2, 0)] + arc(44.2, -1) + [(44.2, w), (SH_R + 1.0, w), (SH_R + 0.02, w - 1.0), (SH_R + 0.02, 1.0)]))
         for k in range(8):
             a = 2 * math.pi * k / 8
-            bm = bmesh.new(); HPI._rev(bm, B(xm, AX[0] + 50.0 * math.cos(a), AX[1] + 50.0 * math.sin(a)), HF._bl(XN), [(0.1, -11.9), (8.4, -8.4), (11.9, 0), (8.4, 8.4), (0.1, 11.9)], 20, False)
+            bm = bmesh.new(); HPI._rev(bm, B(xm, AX[0] + R_P * math.cos(a), AX[1] + R_P * math.sin(a)), HF._bl(XN), [(max(0.05, 11.9 * math.sin(q)), -11.9 * math.cos(q)) for q in np.linspace(0, math.pi, 15)], 24, False)
             ob("bearing3_ball", "06340-06313", bm)
     ob("spacer4", "6215-61-3330", rev((BRG[0][0], *AX), [(SH_R, 0), (40.0, 0), (40.0, BRG[0][0] - BRG[1][1]), (SH_R, BRG[0][0] - BRG[1][1])]))
     hx0 = SH_X[0]
-    ob("holder5", "04080-06515", rev((hx0, *AX), [(0.5, 0), (46.0, 0), (46.0, 8.0), (0.5, 8.0)]))
+    HF._drill(ob("holder5", "04080-06515", rev((hx0, *AX), [(0.5, 0), (46.0, 0), (46.0, 8.0), (0.5, 8.0)])), [(V3(hx0 - 8.0, AX[0], AX[1] + s * 18.0), (1, 0, 0), 0.0075, 0.0086) for s in (1, -1)])
     for s in (1, -1):
         bolt("bolt6", "01010-61435", (hx0 - 8.0, AX[0], AX[1] + s * 18.0), (-1, 0, 0), 0.014, 0.035)
     ob("seal7", "07012-00110", rev((BOSS_X[0] + 1.0, *AX), [(BOSS_R, 0), (C2["body"] - 22.0, 0), (C2["body"] - 22.0, 6.0), (BOSS_R, 6.0)]), "rubber", RHO_RB)
@@ -226,20 +237,21 @@ def build(coll, M):
         cut = [np.maximum(ry - C2["bore"], np.maximum(BRG[1][0] - 0.5 - x, x - BRG[0][1] - 0.5)),
                np.maximum(ry - (BOSS_R + 1.0), np.maximum(C2_X[1] - 8.0 - x, x - C2_X[1] - 2.0)),                 # проход вала
                np.maximum(ry - (C2["body"] - 21.95), np.maximum(BOSS_X[0] - 5.05 - x, x - C2_X[1] - 2.0)),            # гнездо манжеты 7 (22.12.2026: не было — манжета сидела в металле)
+               np.maximum(C2["body"] + 0.05 - ry, np.maximum(PUL_WEB[0] - 4.0 - x, x - PUL_WEB[1] - 1.0)),             # посадка диска шкива 13 и прокладки 12 (была галтель)
                np.maximum(ry - 46.0, np.maximum(C2_FL[0] - 2.0 - x, x - BRG[1][0] + 0.5))]                        # передний торец: держатель 5
         for py, pz in ring(B2_R, 6):
             cut.append(np.maximum(np.hypot(y - py, z - pz) - 5.1, np.maximum(C2_FL[0] - 2.0 - x, x - C2_FL[0] - 75.0)))   # резьба болтов 2
         for py, pz in ring(B14_R, 6, math.pi / 6):
-            cut.append(np.maximum(np.hypot(y - py, z - pz) - 5.1, np.maximum(C2_RFL[0] - 1.0 - x, x - C2_RFL[1] + 2.0)))  # резьба болтов 14
+            cut.append(np.maximum(np.hypot(y - py, z - pz) - 5.1, np.maximum(C2_RFL[0] - 1.0 - x, x - C2_RFL[1] - 2.0)))  # резьба болтов 14 насквозь: болт 35 мм выходит за фланец 12 мм
         cut.append(np.maximum(np.hypot(x - (C2_RFL[1] + 8.0), z) - 4.0, np.maximum(AX[0] + 40.0 - y, y - AX[0] - C2["body"] - 2.0)))   # клапан 11
         return np.maximum(d, -np.min(cut, 0))
     ob("case2", "6215-61-3320", sdf((C2_FL[0] - 2, AX[0] - C2["rfl"] - 2, -C2["rfl"] - 2), (C2_X[1] + 2, AX[0] + C2["rfl"] + 2, C2["rfl"] + 2), 1.5, case_f), "steel", RHO_CI)
     bm = bmesh.new(); FST.hex_plug(bm, V3(C2_RFL[1] + 8.0, AX[0] + C2["body"] - 6.0, AX[1]), Vector((0, 1, 0)), 0.0055, 0.016, conv=HF._bl); ob("relief11", "07029-00000", bm, "zinc")
     # шкив 13: обод с 5 ручьями, диск на заднем фланце корпуса 2; прокладка 12; болты 14
-    prof = pulley_prof(R_FN + 6.0, BX, PUL_RIM[0], PUL_RIM[1], C2["bore"] + 25.0, PUL_WEB)
+    prof = pulley_prof(R_FN + 6.0, BX, PUL_RIM[0], PUL_RIM[1], C2["body"] + 0.4, PUL_WEB)
     bm = bmesh.new(); HPI._rev(bm, B(PUL_RIM[1], *AX), HF._bl(XN), prof, 96, True); pul = ob("pulley13", "6219-61-3710", bm, "steel", RHO_CI)
     HF._drill(pul, [(V3(PUL_WEB[0], py, pz), (1, 0, 0), 0.0066, 0.014) for py, pz in ring(B14_R, 6, math.pi / 6)])
-    ob("gasket12", "6165-61-3271", rev((PUL_WEB[1] + 1.0, *AX), [(C2["bore"] + 25.0, 0), (C2["rfl"] - 2.0, 0), (C2["rfl"] - 2.0, 1.0), (C2["bore"] + 25.0, 1.0)]), "rubber", RHO_RB)
+    ob("gasket12", "6165-61-3271", rev((PUL_WEB[1] + 1.0, *AX), [(C2["body"] + 1.0, 0.05), (C2["rfl"] - 2.0, 0.05), (C2["rfl"] - 2.0, 0.95), (C2["body"] + 1.0, 0.95)]), "rubber", RHO_RB)
     for py, pz in ring(B14_R, 6, math.pi / 6):
         bolt("bolt14", "01010-81235", (PUL_WEB[0] - 2.5, py, pz), (-1, 0, 0), 0.012, 0.035)
         washer("washer14", "01643-31232", (PUL_WEB[0], py, pz), (-1, 0, 0), 0.0065, 0.0115, 0.0025)
@@ -342,7 +354,7 @@ def build(coll, M):
     for py, pz in ring(B2_R, 6):
         washer("washer3", "01643-31232", (FAN_HUB[0], py, pz), (-1, 0, 0), 0.0065, 0.0115, 0.0025)
         bolt("bolt2", "01011-81215", (FAN_HUB[0] - 2.5, py, pz), (-1, 0, 0), 0.012, 0.115)
-    # ======== A5050: ремни 6215-61-3690 ×5 (профиль A 13 × 8: наружу от расчётной линии 3, внутрь 5)
+    # ======== A5050: ремни 6215-61-3250 ×5 (профиль A 13 × 8: наружу от расчётной линии 3, внутрь 5)
     HW._fig(FIG_B)
     path = belt_path(48)
     for xb in BX:
@@ -356,64 +368,10 @@ def build(coll, M):
                 bm.faces.new((a_[k], a_[(k + 1) % 4], b_[(k + 1) % 4], b_[k]))
         bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        ob("vbelt", "6215-61-3690", bm, "rubber", RHO_RB)
+        ob("vbelt", "6215-61-3250", bm, "rubber", RHO_RB)
     # ======== A5080: натяжной шкив (вал 21 с плитой, рычаг 1 на игольчатых подшипниках 16, шкив 3 на подшипниках 6308, тяга 26)
     HW._fig(FIG_T)
     t_prof = pulley_prof(R_TP + 6.0, BX, PUL_RIM[0], PUL_RIM[1], 45.0, (BX[2] - 6.0, BX[2] + 6.0))
     bm = bmesh.new(); HPI._rev(bm, B(PUL_RIM[1], *TP), HF._bl(XN), t_prof, 64, True); ob("tp_pulley3", "6215-61-4750", bm, "steel")
-    for x0 in (PUL_RIM[1] - 30.0, PUL_RIM[0] + 7.0):                          # подшипники 6308 (40 × 90 × 23)
-        ob("tp_bearing4", "06330-06308", rev((x0, *TP), [(20.0, 0), (45.0, 0), (45.0, 23.0), (20.0, 23.0)]))
-    ob("tp_cover10", "6215-61-4720", rev((PUL_RIM[0] + 7.0, *TP), [(0.5, 0), (47.0, 0), (47.0, 10.0), (0.5, 10.0)]))
-    bm = bmesh.new(); FST.hex_plug(bm, V3(PUL_RIM[0] - 3.0, *TP), Vector((-1, 0, 0)), 0.0055, 0.014, conv=HF._bl); ob("tp_grease14", "07020-00000", bm, "zinc")
-
-    def lever_f(P):
-        x, y, z = P[:, 0], P[:, 1], P[:, 2]
-        arm = SD.capsule(P, ((LEV_X[0] + LEV_X[1]) / 2, PIV[0], PIV[1]), ((LEV_X[0] + LEV_X[1]) / 2, TP[0], TP[1]), 26.0)
-        arm = np.maximum(arm, np.maximum(LEV_X[0] - x, x - LEV_X[1]))
-        hubp = np.maximum(np.hypot(y - PIV[0], z - PIV[1]) - 42.0, np.maximum(LEV_X[0] - 6.0 - x, x - SH21_PL[0] + 2.0))
-        hubt = np.maximum(np.hypot(y - TP[0], z - TP[1]) - 22.0, np.maximum(PUL_RIM[0] + 2.0 - x, x - LEV_X[1]))   # ось шкива 3 (Ø40)
-        tail = SD.capsule(P, ((LEV_X[0] + LEV_X[1]) / 2, PIV[0], PIV[1]), ((LEV_X[0] + LEV_X[1]) / 2, PIV[0] - 60.0, PIV[1] - 30.0), 16.0)
-        tail = np.maximum(tail, np.maximum(LEV_X[0] - x, x - LEV_X[1]))
-        d = SD.smin(SD.smin(SD.smin(arm, hubp, 8.0), hubt, 6.0), tail, 6.0)
-        cut = [np.maximum(np.hypot(y - PIV[0], z - PIV[1]) - 30.0, np.maximum(LEV_X[0] - 8.0 - x, x - SH21_PL[0] + 4.0)),     # втулка на вал 21
-               np.maximum(np.hypot(y - (PIV[0] - 60.0), z - (PIV[1] - 30.0)) - 6.5, np.maximum(LEV_X[0] - 1.0 - x, x - LEV_X[1] - 1.0))]   # палец тяги
-        return np.maximum(d, -np.min(cut, 0))
-    ob("tp_lever1", "6215-61-4740", sdf((PUL_RIM[0], min(TP[0], PIV[0]) - 90, min(TP[1], PIV[1]) - 50), (SH21_PL[0], max(TP[0], PIV[0]) + 50, max(TP[1], PIV[1]) + 50), 1.5, lever_f), "steel", RHO_CI)
-    for x0 in (LEV_X[0] - 6.0, SH21_PL[0] - 22.0):                             # игольчатые подшипники 16 и обойма 17
-        ob("tp_needle16", "6127-61-3910", rev((x0 + 16.0, *PIV), [(25.0, 0), (30.0, 0), (30.0, 16.0), (25.0, 16.0)]))
-    ob("tp_race17", "6127-61-3920", rev((SH21_PL[0] - 2.0, *PIV), [(20.0, 0), (25.0, 0), (25.0, SH21_PL[0] - 2.0 - (LEV_X[0] - 6.0)), (20.0, SH21_PL[0] - 2.0 - (LEV_X[0] - 6.0))]))
-
-    def sh21_f(P):
-        x, y, z = P[:, 0], P[:, 1], P[:, 2]
-        pl = SD.box(P, ((SH21_PL[0] + SH21_PL[1]) / 2, PIV[0], PIV[1]), (12.5, 55.0, 55.0), 4.0)
-        st = np.maximum(np.hypot(y - PIV[0], z - PIV[1]) - 20.0, np.maximum(LEV_X[0] - 10.0 - x, x - SH21_PL[0] + 1.0))
-        d = SD.smin(pl, st, 3.0)
-        cut = [np.maximum(np.hypot(y - (PIV[0] + sy * 38.0), z - (PIV[1] + sz * 38.0)) - 6.6, np.maximum(SH21_PL[0] - 1.0 - x, x - SH21_PL[1] - 1.0)) for sy in (1, -1) for sz in (1, -1)]
-        return np.maximum(d, -np.min(cut, 0))
-    ob("tp_shaft21", "6219-61-3820", sdf((LEV_X[0] - 12, PIV[0] - 60, PIV[1] - 60), (SH21_PL[1] + 1, PIV[0] + 60, PIV[1] + 60), 1.2, sh21_f), "steel")
-    for (sy, sz), (pn, L) in zip([(1, 1), (-1, -1), (1, -1), (-1, 1)], [("01011-81260", 0.160), ("01011-81260", 0.160), ("01010-81245", 0.045), ("01010-81245", 0.045)]):
-        p = (SH21_PL[0] - 2.5, PIV[0] + sy * 38.0, PIV[1] + sz * 38.0)
-        washer("tp_washer23", "01643-31232", (SH21_PL[0], p[1], p[2]), (-1, 0, 0), 0.0065, 0.0115, 0.0025)
-        bolt("tp_bolt22" if L > 0.1 else "tp_bolt24", pn, p, (-1, 0, 0), 0.012, L)
-    ob("tp_plate20", "6215-61-3840", rev((LEV_X[0] - 6.0, *PIV), [(0.5, 0), (34.0, 0), (34.0, 6.0), (0.5, 6.0)]))
-    for s in (1, -1):
-        bolt("tp_bolt19", "01435-01020", (LEV_X[0] - 12.0, PIV[0], PIV[1] + s * 12.0), (-1, 0, 0), 0.010, 0.020)
-    # тяга 26 с пружиной 15 к кронштейну 32
-    pa = Vector(((LEV_X[0] + LEV_X[1]) / 2, PIV[0] - 60.0, PIV[1] - 30.0)); pb = Vector((FC_X - 30.0, BR32[0], BR32[1]))
-    bm = bmesh.new(); HF._rev(bm, V3(*pa), HF._bl((pb - pa).normalized()), [(0.0001, 0), (0.008, 0), (0.008, (pb - pa).length / 1e3 + 0.025), (0.0001, (pb - pa).length / 1e3 + 0.025)], 20)
-    ob("tp_rod26", "6219-81-2210", bm)
-    mid = pa + (pb - pa) * 0.55
-    bm = bmesh.new(); HPI._helix(bm, HF._bl(V3(*mid)), HF._bl((pb - pa).normalized()), 0.016, 0.0028, 0.090, 9.0); ob("tp_spring15", "6215-61-3480", bm)
-    for k, t in enumerate((0.0, 0.012)):
-        bm = bmesh.new(); FST.nut(bm, V3(*(pb + (pb - pa).normalized() * (8.0 + t * 1000.0))), (pb - pa).normalized(), 0.024, conv=HF._bl); ob("tp_nut29", "01580-02419", bm, "zinc")
-
-    def br32_f(P):
-        d = SD.box(P, (FC_X - 20.0, BR32[0], BR32[1]), (20.0, 35.0, 35.0), 4.0)
-        d = np.maximum(d, -SD.box(P, (FC_X - 26.0, BR32[0] + 8.0, BR32[1]), (16.0, 20.0, 40.0), 2.0))
-        cut = [np.maximum(np.hypot(P[:, 1] - BR32[0] + 20.0, P[:, 2] - BR32[1] - sz * 22.0) - 6.6, np.maximum(FC_X - 40.0 - P[:, 0], P[:, 0] - FC_X - 1.0)) for sz in (1, -1)]
-        cut.append(SD.capsule(P, tuple(pa), tuple(pb + (pb - pa).normalized() * 30.0), 9.0))
-        return np.maximum(d, -np.min(cut, 0))
-    ob("tp_bracket32", "6219-81-2230", sdf((FC_X - 42, BR32[0] - 38, BR32[1] - 38), (FC_X + 1, BR32[0] + 38, BR32[1] + 38), 1.2, br32_f), "steel")
-    for sz, (pn, L) in zip((1, -1), (("01010-81245", 0.045), ("01011-81205", 0.105))):
-        bolt("tp_bolt33", pn, (FC_X - 42.5, BR32[0] - 20.0, BR32[1] + sz * 22.0), (-1, 0, 0), 0.012, L)
+    HFT.build(ob, sdf, rev, bolt, washer, TP, TP_ANG, PUL_RIM, (AX, R_FN + 6.0))
     return coll

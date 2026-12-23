@@ -39,17 +39,17 @@ import hd785_engine_geom as G  # noqa: E402
 FIG = "A2350-001001"
 RHO_ST, RHO_AL, RHO_BZ = 7850.0, 2700.0, 8800.0
 R_CRANK = HCR.R_CRANK
-H_COMP = 0.095                      # от оси пальца до днища
+H_COMP = 0.085                      # от оси пальца до днища (ОЦЕНКА: при 95 мм бобышки поршня в нижней точке задевали противовес R 184)
 L_ROD = G.L_DECK - R_CRANK - H_COMP - 0.0005
 H_SKIRT = 0.055                     # от оси пальца до низа юбки
 R_PISTON = 0.0694                   # гильза Ø140, зазор
 R_RING = 0.0697
 R_GROOVE = 0.0637
-GROOVES = ((0.050, 0.054), (0.063, 0.066), (0.075, 0.078))    # маслосъёмное, второе, верхнее (от оси пальца)
+GROOVES = ((0.040, 0.044), (0.053, 0.056), (0.065, 0.068))    # маслосъёмное, второе, верхнее (от оси пальца)
 R_PP, R_PP_IN, L_PP = 0.026, 0.012, 0.112                     # палец Ø52
 R_BE = HCR.R_PIN + 0.003            # расточка нижней головки (вкладыш 3 мм)
 R_SE, R_SE_OUT = 0.0301, 0.042      # расточка и наружный радиус верхней головки
-W_BE, W_SE, W_SH = 0.052, 0.040, 0.030                        # ширина нижней и верхней головок, стержня
+W_BE, W_SE, W_SH = 0.0425, 0.040, 0.030                        # ширина нижней и верхней головок, стержня
 BOLT_Z, BOLT_X, BOLT_D = 0.064, 0.013, 0.012
 CAP_SEAT = 0.040                    # опорная плоскость головок болтов ниже разъёма
 GAP = 0.0001
@@ -65,6 +65,15 @@ def piston_s(j, sgn):
 
 def _new(coll, M, tag, bm, mat="steel", rho=RHO_ST, smooth=True):
     return HF._obj(coll, M, tag, bm, mat, rho, smooth)
+
+
+def _close(o):
+    """Закрыть щели длиной в сотые доли мм на стыке вырезов юбки (слияние вершин ближе 0,02 мм и заделка контура)."""
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=2e-5)
+    e = [q for q in bm.edges if q.is_boundary]
+    if e:
+        bmesh.ops.holes_fill(bm, edges=e, sides=0)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.to_mesh(o.data); bm.free()
 
 
 def _cut(o, fn):
@@ -88,7 +97,7 @@ def _templates(coll, M):
     шатунной шейки (шатун)."""
     T = {}
     # --- поршень
-    prof = [(HF.TINY, 0.060), (0.050, 0.060), (0.058, 0.045), (0.058, -H_SKIRT), (R_PISTON, -H_SKIRT)]
+    prof = [(HF.TINY, 0.050), (0.050, 0.050), (0.058, 0.035), (0.058, -H_SKIRT), (R_PISTON, -H_SKIRT)]
     for g0, g1 in GROOVES:
         prof += [(R_PISTON, g0), (R_GROOVE, g0), (R_GROOVE, g1), (R_PISTON, g1)]
     prof += [(R_PISTON, H_COMP - 0.002), (R_PISTON - 0.002, H_COMP), (0.046, H_COMP), (0.044, H_COMP - 0.016), (0.030, H_COMP - 0.019), (HF.TINY, H_COMP - 0.009)]
@@ -97,15 +106,19 @@ def _templates(coll, M):
     _add(p, lambda b: [HF._cyl(b, (sx * 0.021, 0, 0), X * sx, 0.037, 0.0405, 40) for sx in (1, -1)])                # бобышки пальца
     _cut(p, lambda b: HB._solid_cyl(b, (-0.09, 0, 0), X, R_PP + 0.0001, 0.18, 48))                                   # отверстие пальца
     _cut(p, lambda b: [HF._tube(b, (sx * 0.0565, 0, 0), X * sx, R_PP - 0.001, R_PP + 0.0016, 0.0022, 48) for sx in (1, -1)])   # канавки стопорных колец
-    def cuts(b):
-        for sx in (1, -1):
-            HF._box(b, min(sx * 0.062, sx * 0.09), max(sx * 0.062, sx * 0.09), -0.040, 0.040, -0.046, 0.046)          # плоские выборки у пальца
-        for sz in (1, -1):
-            HF._box(b, -0.022, 0.022, -H_SKIRT - 0.01, -0.018, min(sz * 0.048, sz * 0.09), max(sz * 0.048, sz * 0.09))  # вырезы юбки над форсункой
+    # каждая выборка — отдельным вычитанием: пересекающиеся коробки в одном резце давали пустую сетку поршня (23.12.2026)
+    for sx in (1, -1):
+        _cut(p, lambda b: HF._box(b, min(sx * 0.062, sx * 0.09), max(sx * 0.062, sx * 0.09), -0.040, 0.040, -0.046, 0.046))      # плоские выборки у пальца
+    for sz in (1, -1):
+        _cut(p, lambda b: HF._box(b, -0.0221, 0.0221, -H_SKIRT - 0.01, -0.018, min(sz * 0.048, sz * 0.09), max(sz * 0.048, sz * 0.09)))   # вырезы юбки над форсункой
+        _cut(p, lambda b: HF._box(b, 0.0215 if sz > 0 else -0.091, 0.091 if sz > 0 else -0.0215, -H_SKIRT - 0.012, -0.0365, -0.0905, 0.0907))   # юбка у щёк коленвала: противовес R 184 + 3 мм в нижней точке
+    def pockets(b):
         for k in range(4):                                                                                           # выточки под клапаны
             a = math.radians(45 + 90 * k)
             HB._solid_cyl(b, (0.052 * math.cos(a), H_COMP - 0.0015, 0.052 * math.sin(a)), Y, 0.015, 0.01, 24)
-    _cut(p, cuts)
+    _cut(p, pockets); _close(p)
+    if len(p.data.vertices) < 500 or HB._vol(p) < 3e-4:
+        raise RuntimeError("поршень: сетка пуста после вырезов (%d вершин, %.1f см³)" % (len(p.data.vertices), HB._vol(p) * 1e6))
     T["piston"] = (p, "6219-31-2110", "P")
     # --- кольца
     (o0, o1), (s0, s1), (t0, t1) = GROOVES

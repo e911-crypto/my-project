@@ -55,12 +55,15 @@ for f in z["figs"]:
         no, pn, nm = r[0].strip(), r[2].strip(), r[3]
         m = re.match(r"\d+", str(r[4])); q = int(m.group()) if m else 0
         if not pn or pn.startswith("("): continue
+        sr = re.match(r"(\d+)-(\d*)$", str(r[5]).strip()) if f["no"][0] == "A" else None      # серия двигателя: позиции других серий не считаются
+        if sr and not (int(sr[1]) <= VAR.get("_esn", 0) and (not sr[2] or VAR["_esn"] <= int(sr[2]))) and VAR.get("_esn"): continue
+        if no in VAR.get("_skip", {}).get(f["no"], []): continue
         if no: pos.append([no, {pn: q}, nm])
         elif pos and not nm.startswith("•") and nm.split(",")[0].strip("• ") == pos[-1][2].split(",")[0].strip("• "): pos[-1][1][pn] = q
     h = collections.Counter(have.get(f["no"], {})); P = []
     for pn, k in have.get(VAR["_same"].get(f["no"], ""), {}).items(): h[pn] = max(h[pn], k)
     for no, var, nm in pos:
-        pn = max(var, key=lambda k: h.get(k, 0)); P.append([no, pn, nm, max(var.values()), h.get(pn, 0)])
+        pn = max(var, key=lambda k: h.get(k, 0)); P.append([no, pn, nm, max(var.values()), h.get(pn, 0) or h.get(VAR.get("_asm", {}).get(pn, ""), 0)])
     n = sum(1 for p in P if p[4]); use = applies(f["no"])
     st = "пусто" if not P else "нет" if n == 0 else "полный" if n == len(P) and all(p[4] >= p[3] for p in P) else "частично"
     rows.append(dict(no=f["no"], t=f["t"], v=f["v"], use=use, st=st, n=n, of=len(P), src=where.get(f["no"], ""), pos=P))

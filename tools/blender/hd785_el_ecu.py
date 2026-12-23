@@ -22,7 +22,7 @@ from hd785_ext_lib import circ, rect, rpoly  # noqa: E402
 from hd785_frame import _bl  # noqa: E402
 
 G = "A4710-010001"
-XB = 636.5                                                             # задний торец блока (hd785_block.X_HALF), мм, оси двигателя
+XB = 631.5                                                             # задний торец блока (hd785_block.X_HALF), мм, оси двигателя
 TF, LA, TP = 12.0, 130.0, 6.0                                          # фланец кронштейна, длина пальцев, плита 17 / 18
 SA, CA = math.sin(math.radians(25)), math.cos(math.radians(25))         # наклон рядов
 SIDE = {  # центр плиты (y, z); фланец кронштейна (z, y); отверстия к блоку (z, y); пальцы (z, y) — рис. 141, ±15 мм
@@ -83,7 +83,7 @@ def ecu(coll, M, F, sd):
     for a in (-4, 4):
         for b in (-4, 4):
             E.cyl(pc, F.p(s0 + 32.8, u + a, v + b), F.a, 0.0012, 0.0130, 8)
-    obj(coll, M, "ecu_header", pn, G, bm, "el_blk", 1400.0); obj(coll, M, "ecu_pins", pn, G, pc, "el_tin", 8500.0)
+    import hd785_piston; hd785_piston._close(obj(coll, M, "ecu_header", pn, G, bm, "el_blk", 1400.0)); obj(coll, M, "ecu_pins", pn, G, pc, "el_tin", 8500.0)
     bm = new(); pn_(bm, F, s0 + 27.6, rpoly(rect(-30, -79, 86, -52), 1, 2), 0.3, r=0.0); obj(coll, M, "ecu_label", pn, G, bm, "el_zincw", 1400.0)
 
 

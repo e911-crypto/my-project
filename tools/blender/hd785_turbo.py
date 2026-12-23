@@ -83,20 +83,37 @@ def center_housing(p, q, t):
     r, th = _pol(p, q)
     rp = _prof(t, [(-55.0, 60.0), (-50.0, 46.0), (-42.0, 40.0), (-8.0, 40.0), (-0.3, 47.0), (0.0, 59.6), (8.0, 59.6)])
     body = np.maximum(r - rp, slab(t, -55.0, 8.0))
-    body = smin(body, np.maximum(rrect(p, t + 25.0, 26.0, 15.0, 5.0), slab(q, -49.0, 49.0)), 4.0)   # приливы масла: подвод сверху, слив снизу
+    # середина корпуса — короб между двумя боковыми площадками с водяными отверстиями; форма по фото 6505-67-5910_03/04/05/07
+    ap, aq = np.abs(p), np.abs(q)
+    web = np.maximum(rrect(ap, aq, 44.0, 50.0, 12.0), slab(t, -44.0, -14.0))
+    side = np.maximum(slab(ap, 37.0, SIDE_P), np.maximum(np.maximum(aq - PORT_Q, slab(t, -54.0, -12.0)), (aq * 0.5 + t * 0.866) - 15.5))
+    body = smin(body, web, 6.0); body = smin(body, side, 5.0)
+    body = smin(body, np.maximum(rrect(p, t + 25.0, 27.0, 15.0, 5.0), slab(q, -PORT_Q, PORT_Q)), 5.0)   # приливы масла: подвод сверху, слив снизу
+    body = np.maximum(body, np.maximum(ap - SIDE_P, aq - PORT_Q))
     body = np.maximum(body, 12.5 - r)                                                                # расточка под подшипник
     body = np.maximum(body, -np.maximum(r - 31.0, t + 42.0))                                         # гнездо упорного подшипника и вставки
     for sg, rr_ in ((1, 6.0), (-1, 11.0)):                                                           # каналы подвода (Ø12) и слива (Ø22)
-        body = np.maximum(body, -np.maximum(np.hypot(p, t + 25.0) - rr_, slab(sg * q, 12.0, 52.0)))
+        body = np.maximum(body, -np.maximum(np.hypot(p, t + 25.0) - rr_, slab(sg * q, 12.0, PORT_Q + 3.0)))
         pb = PORT_B[sg]
         for pp_ in (-pb, pb):                                                                        # резьба М10 под болты фланцев A1530-003003 (поз. 24, 32)
-            body = np.maximum(body, -np.maximum(np.hypot(p - pp_, t + 25.0) - 4.25, slab(sg * q, 49.0 - 16.0, 52.0)))
+            body = np.maximum(body, -np.maximum(np.hypot(p - pp_, t + 25.0) - 4.25, slab(sg * q, PORT_Q - 16.0, PORT_Q + 3.0)))
+    # водяная рубашка: 4 отверстия Ø16, два стояка и кольцо у турбины (внутренняя форма — ОЦЕНКА); 8 резьб М10 под болты соединителей и заглушек
+    wj = np.maximum(np.hypot(aq - W_PORT[0], t - W_PORT[1]) - 8.0, slab(ap, 24.0, SIDE_P + 3.0))
+    wj = np.minimum(wj, np.maximum(slab(ap, 24.0, 33.0), np.maximum(aq - W_PORT[0], slab(t, -33.0, -22.0))))
+    wj = np.minimum(wj, np.maximum(slab(ap, 24.0, 33.0), np.maximum(aq - 6.0, slab(t, -30.0, -5.0))))
+    wj = np.minimum(wj, np.maximum(np.maximum(23.0 - r, r - 33.0), slab(t, -11.0, -5.0)))
+    body = np.maximum(body, -wj)
+    for bq, bt in W_BOLT:
+        body = np.maximum(body, -np.maximum(np.hypot(aq - bq, t - bt) - 4.25, slab(ap, SIDE_P - 16.0, SIDE_P + 3.0)))
     return body
 
 
 PORT_B = {1: 18.0, -1: 21.0}   # болты фланцев подвода / слива от оси канала поперёк оси ротора — ОЦЕНКА (бобышка 52 × 30;
 #                                у слива шире: головки болтов 32 не должны заходить на трубку слива Ø22)
-PORT_Q, PORT_T = 49.0, -25.0   # торцы бобышек подвода (+q) и слива (−q), середина по оси ротора
+SIDE_P = 48.0                   # боковые площадки: половина ширины корпуса (фото 05: 97 мм при диске Ø193)
+W_PORT = (31.1, -27.5)          # водяные отверстия Ø16: |q|, t; по два на борт
+W_BOLT = ((10.2, -22.2), (52.0, -32.8))     # болты М10 каждого отверстия, шаг 43 (фото 6162-63-8570 и 5910_04), ±3 мм
+PORT_Q, PORT_T = 62.0, -25.0   # торцы бобышек подвода (+q) и слива (−q), середина по оси ротора
 
 
 def back_plate(p, q, t):
@@ -227,7 +244,7 @@ PARTS = [
     ("plate_a", "6505-11-0520 (18)", _plate(0), "steel", (-78, 78, -78, 78, -6, 1)),
     ("plate_b", "6505-11-0520 (18)", _plate(1), "steel", (-78, 78, -78, 78, -6, 1)),
     ("bolts", "01020-01016 (19) ×8", bolts19, "zinc", (-78, 78, -78, 78, -12, 13)),
-    ("housing_center", "поз. 14", center_housing, "cast_iron2", (-62, 62, -62, 62, -58, 9)),
+    ("housing_center", "поз. 14", center_housing, "cast_iron2", (-66, 66, -66, 66, -58, 9)),
     ("plate_back", "поз. 2", back_plate, "steel", (-88, 88, -88, 88, -67, -53)),
     ("shield_heat", "поз. 9", heat_shield, "steel_dark", (-54, 54, -54, 54, 7, 31)),
     ("rotor", "поз. 1", rotor, "inconel", (-54, 54, -54, 54, T_NUT - 15, 91)),
@@ -281,9 +298,10 @@ GASKET_T = 0.0015
 # компрессором вперёд (входы с красными заглушками смотрят на демпфер), турбина сзади; выходной патрубок компрессора — наружу
 # от развала со своей стороны, с подъёмом. На фото оба патрубка уходят от верхне-наружной части улитки вверх-наружу (≈30–45°);
 # у одинаковых корпусов один патрубок касается улитки сверху, другой — сбоку: подъём R.H. 30°, L.H. 60° — ОЦЕНКА по фото.
-OUT_ELEV = {1: 30.0, -1: 60.0}
-FIG = {1: "A1530-003001", -1: "A1530-003002"}
-ASSY = {1: "6505-67-5030", -1: "6505-67-5040"}
+OUT_ELEV = {1: 47.0, -1: 8.0}          # подъём выходного патрубка компрессора наружу: L.H. 47°, R.H. 8° — по рис. A1530-003004 (эллипс и силуэт патрубка), ±10°
+FIG = {1: "A1530-003002", -1: "A1530-003001"}        # s = +1 (+z) — L.H.; оба узла из одинаковых корпусов, не зеркальных
+ASSY = {1: "6505-67-5040", -1: "6505-67-5030"}
+OUT_FACE = {1: ((-0.1349, 0.8249, 0.2997), 47.0), -1: ((-0.1349, 0.9203, -0.2738), 8.0)}   # центр торца выходного патрубка компрессора (оси двигателя, м), подъём наружу, ° — снято с готовой сетки 23.12.2026
 TURBO_OIL = {}            # sgn → {"inlet"/"drain": {c, n, ew, ea}} — торцы бобышек масла в осях двигателя (для hd785_turbo_oil)
 
 
@@ -312,11 +330,6 @@ def build_turbos(coll, M, h_big=1.25, h_small=0.6):
         if (R3 @ HF._bl(Qv.cross(Pv)))[0] < 0:              # Tv в мире по +X → компрессор назад: развернуть на 180° вокруг нормали
             Qv = -Qv
         Tv = Qv.cross(Pv)
-        # ОТРАЖЕНИЕ (ОЦЕНКА): при одинаковых корпусах 5030/5040 и компрессоре вперёд обе оси уходят на +y (R.H. — за середину
-        # развала, L.H. — над крышками), а на фото IMG_2401 турбины стоят симметрично. Причина — ряды модели двигателя отражены
-        # относительно правила Komatsu (R.H. — справа, если смотреть с маховика): у модели R.H. слева. До переделки блока
-        # турбокомпрессор ставится отражённым (q → −q), чтобы вид совпал с фото.
-        Qv = -Qv
         O2 = O + nu * GASKET_T
         # поворот корпуса компрессора на хомуте: выходной патрубок (−p у _clock) — наружу от развала с подъёмом OUT_ELEV
         side = 1.0 if (Mx @ HF._bl(O))[1] > 0 else -1.0
@@ -335,7 +348,7 @@ def build_turbos(coll, M, h_big=1.25, h_small=0.6):
 
         def emit(tag, pn, vt, fc, mat, rho, smooth=True):
             me = bpy.data.meshes.new(tag)
-            me.from_pydata([tuple(HF._bl(W(v))) for v in vt], [], [tuple(int(i) for i in f[::-1]) for f in fc])   # отражение → обратный обход
+            me.from_pydata([tuple(HF._bl(W(v))) for v in vt], [], [tuple(int(i) for i in f) for f in fc])
             me.materials.append(M[mat])
             for poly in me.polygons:
                 poly.use_smooth = smooth
@@ -345,6 +358,13 @@ def build_turbos(coll, M, h_big=1.25, h_small=0.6):
             HW._mark(o, tag, pn, o["mass"]); o.matrix_world = Mx; out.append(o)
             return o
         for lab, pn, fn, mat, box in PARTS:
+            if lab == "bolts":                                                   # поз. 19: 8 отдельных болтов М10 × 16 с резьбой через пластины 18
+                import hd785_fastener as FST
+                for ang in C.B_HOLES:
+                    q = (C.RBC_B * math.cos(math.radians(ang)), C.RBC_B * math.sin(math.radians(ang)), -PL_T); b = bmesh.new()
+                    FST.bolt(b, W(q), W((q[0], q[1], q[2] - 1.0)) - W(q), 0.010, 0.016, conv=HF._bl)
+                    o = HF._obj(coll, M, "turbo_bolt19", b, "zinc", 7850.0, False); HW._mark(o, "turbo_bolt19", "01020-01016", o["mass"]); o.matrix_world = Mx; out.append(o)
+                continue
             if lab not in cache:
                 big = lab.startswith("housing_")
                 cache[lab] = mesh(lab, h_big if big else h_small)

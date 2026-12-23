@@ -69,7 +69,7 @@ def vent_front(s):
     f = head_fr(s)[0]; g = 1.0 if s > 0 else -1.0; h2 = H_E + JB[10]["T"] + 1.2; c = f(X_E, h2, Z_E); th = math.radians(35.0)
     q = f(X_E - g * 18.9, h2, Z_LN); w = f(-g * 95.0, h2, Z_LN); y = TH.Y0 * 1e3 + TH.C_CASE[1] - 1.0; xb = TH.X_F * 1e3 - 13.5
     if s > 0:                                                                                # над левым краем кожуха к болту 7 на фланце патрубка 8A210
-        zb = -TH.B_END + 14.0 + SP16 + 1.6; P = [q, w, V(-600.0, y + 13.0, 158.0), V(xb + 24.0, y + 10.0, zb), V(xb - 14.0, y + 10.0, zb), V(xb - 14.0, y + 48.0, zb)]
+        zb = TH.Z0 * 1e3 - TH.B_END + 14.0 + SP16 + 1.6; P = [q, w, V(-600.0, y + 13.0, 158.0), V(xb + 24.0, y + 10.0, zb), V(xb - 14.0, y + 10.0, zb), V(xb - 14.0, y + 48.0, zb)]
     else:                                                                                    # к заднему болту 1 кожуха («a»)
         P = [q, w, V(-616.0, y + 12.0, -160.0), V(xb + 14.0, y + VT + RV + 0.02, -192.0), V(xb + 14.0, y + 48.0, -192.0)]
     return c, P, xb, y
@@ -100,12 +100,12 @@ def vents(coll, M):
         pipe(bm, path, RV, RVI, 16); e, d = path[-1], nrm(path[-1] - path[-2])
         rev(bm, e - d * 26.0, d, [(RV + 0.02, 0), (4.4, 0), (5.0, 1.0), (5.0, 21.0), (5.5, 22.0), (5.5, 24.0), (4.6, 28.0), (RV + 0.02, 28.0)], 28)      # напаянный ниппель Ø10 под рукав
         if s > 0:
-            z0 = -TH.B_END + 14.0; yh = TH.Y0 * 1e3 + TH.END_C + TH.BP_E[1]; h_ = P[3][1] - RV + 0.3 - (yh - 11.0)
+            z0 = TH.Z0 * 1e3 - TH.B_END + 14.0; yh = TH.Y0 * 1e3 + TH.END_C + TH.BP_E[1]; h_ = P[3][1] - RV + 0.3 - (yh - 11.0)
             plate(bm, V(xb - 11.0, yh - 11.0, z0 + SP16), V(1, 0, 0), V(0, 1, 0), V(0, 0, 1), rpoly([(0, 0), (22, 0), (22, h_), (0, h_)], [9, 9, 1, 1]), 3.2, [(11.0, 11.0, 5.6)])
             k.ob("vent_front", "6219-11-6530", bm); k.spacer("417-823-1460", V(xb, yh, z0 + 0.02), V(0, 0, 1), 5.5, 10.0, SP16 - 0.04)
             k.bolt("01010-81035", V(xb, yh, z0 + SP16 + 3.2), V(0, 0, 1), "01643-31032")
         else:
-            plate(bm, V(xb, y + 0.01, -170.5), V(1, 0, 0), V(0, 0, -1), V(0, 1, 0), rpoly([(-11, -11), (11, -11), (11, 25.0), (-11, 25.0)], [9, 9, 2, 2]), VT - 0.02, [(0.0, 0.0, 5.6)])
+            plate(bm, V(xb, y + 0.01, TH.Z0 * 1e3 - 170.5), V(1, 0, 0), V(0, 0, -1), V(0, 1, 0), rpoly([(-11, -11), (11, -11), (11, 25.0), (-11, 25.0)], [9, 9, 2, 2]), VT - 0.02, [(0.0, 0.0, 5.6)])
             k.ob("vent_front", "6219-61-6580", bm)
         # ---- рукав 12 / 13 от ниппеля до трубки 33 / 32: внутренний Ø 10, наружный Ø 17 — ОЦЕНКА
         H = hose_line(s, e, d); bm = bmesh.new(); hpth = fillet(H, 34.0); pipe(bm, hpth, 8.5, 5.6, 24); k.ob("vent_hose", "6219-61-6710" if s < 0 else "6219-61-6730", bm, "rubber", RB)
@@ -141,22 +141,22 @@ VENT_HOSE_END = {n: (tuple((_n34(s)[0] + _n34(s)[1] * 27.0) / 1e3), tuple(_n34(s
 def junction(coll, M):
     k = K(coll, M, FIG_T, "ew_"); Y_, X_, Z_ = V(0, 1, 0), V(1, 0, 0), V(0, 0, 1); yb = TH.Y0 * 1e3 + TH.C_CASE[1] + 1.0 + TH.TUBE_O["t"]; tb = 11.8
     # ---- кронштейн 27: основание на фланцах отводов, две стенки с перемычкой, верхняя полка (отливка)
-    yt = JY - 6.0
+    yt = JY - 6.0; Z0_ = TH.Z0 * 1e3; XB = TH.X_F * 1e3 - 12.5; ZB = (Z0_ - 37.0, Z0_ + 37.0)              # болты 28 — в гнёздах болтов 4 кожуха термостатов (BOLT4: a 12,5; b ±37)
     def fb(P):
         x, y, z = P[:, 0], P[:, 1], P[:, 2]; bx = lambda lo, hi, r=1.5: SD.box(P, (V(lo) + V(hi)) / 2, (V(hi) - V(lo)) / 2, r)
-        base = bx((JX - 11.0, yb, -49.0), (JX + 13.5, yb + tb, 49.0), 3.0); top = bx((JD[0], yt, -JW), (JD[1], JY, JW), 2.0)
-        h = np.clip((y - yb) / (yt - yb), 0, 1); wz = 26.0 + 4.0 * h                                  # задняя стенка и два боковых ребра
+        base = bx((JX - 11.0, yb, Z0_ - 49.0), (JX + 15.0, yb + tb, Z0_ + 49.0), 3.0); top = bx((JD[0], yt, -JW), (JD[1], JY, JW), 2.0)
+        h = np.clip((y - yb) / (yt - yb), 0, 1); wz = 26.0 + 4.0 * h; z = P[:, 2] - Z0_ * (1.0 - h)                                  # задняя стенка и два боковых ребра
         web = np.maximum(np.maximum(np.abs(z) - wz, np.abs(x - (JX + 9.5)) - 3.5), np.maximum(yb + 2.0 - y, y - JY + 1.0))
         rib = np.maximum(np.maximum(np.abs(np.abs(z) - wz + 3.0) - 3.0, np.maximum(JX - 9.0 - 10.0 * h - x, x - JX - 12.0)), np.maximum(yb + 2.0 - y, y - JY + 1.0))
-        d = SD.smin(SD.smin(base, np.minimum(web, rib), 5.0), top, 4.0); d = np.maximum(d, np.maximum(yb - y, y - JY))
-        for zz in (-37.0, 37.0):
-            d = np.maximum(d, -np.maximum(np.hypot(x - JX, z - zz) - 5.6, np.abs(y - yb - 10.0) - 30.0)); d = np.maximum(d, -np.maximum(np.hypot(x - JX, z - zz) - 11.5, np.maximum(yb + tb - y, y - yt + 14.0)))
+        d = SD.smin(SD.smin(base, np.minimum(web, rib), 5.0), top, 4.0); d = np.maximum(d, np.maximum(yb - y, y - JY)); z = P[:, 2]
+        for zz in ZB:
+            d = np.maximum(d, -np.maximum(np.hypot(x - XB, z - zz) - 5.6, np.abs(y - yb - 10.0) - 30.0)); d = np.maximum(d, -np.maximum(np.hypot(x - XB, z - zz) - 11.5, np.maximum(yb + tb - y, y - yt + 14.0)))
         for xx in (JD[0] + 6.5, JD[1] - 9.5):
             d = np.maximum(d, -np.maximum(np.hypot(x - xx, z) - 3.4, np.abs(y - JY) - 30.0))                # резьба М8 болтов 31 в полке и приливе
         return d
-    k.ob("vent_bracket", "6219-61-8360", sdf((JD[0] - 4, yb - 3, -53), (JD[1] + 4, JY + 3, 53), 1.0, fb), "steel", CI)
-    for zz in (-37.0, 37.0):
-        k.bolt("01011-81045", V(JX, yb + tb, zz), Y_, "01643-31032")
+    k.ob("vent_bracket", "6219-61-8360", sdf((JD[0] - 4, yb - 3, -53), (JD[1] + 4, JY + 3, 57), 1.0, fb), "steel", CI)
+    for zz in ZB:
+        k.bolt("01011-81045", V(XB, yb + tb, zz), Y_, "01643-31032")
     # ---- блок 30: поперечный канал со штуцерами 19 по бокам и два задних гнезда под болты-штуцеры 35
     bm = bmesh.new(); plate(bm, V(JD[0], JY + 0.02, 0.0), X_, Z_, Y_, rpoly([(0, -JW), (JD[1] - JD[0], -JW), (JD[1] - JD[0], JW), (0, JW)], 3.0), JH, r=1.0)
     for s in (1, -1):

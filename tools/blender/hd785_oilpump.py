@@ -35,48 +35,54 @@ RHO_CI, RHO_ST, RHO_BR, RHO_RB = 7200.0, 7850.0, 8800.0, 1150.0
 HULL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "oilpump_6219-51-1000_hull.npz")
 
 # ---------------- установка на двигатель [Т40…Т44] (ОЦЕНКА: фото двигателя в сборе нет) ----------------
-XC = -0.6265                                   # задняя плоскость крышки 8 (Blender X): в выточке торца блока глубиной 10 мм [Т40]
-TH = math.radians(-45.0)                       # направление на ось насоса от оси коленвала
-AL = math.radians(210.0)                       # поворот насоса вокруг своей оси
-A_DRIVE = 0.126                                # межосевое шестерня коленвала z36 — шестерня 5 z27, m 4: (36 + 27)·4/2
-YD, ZD = A_DRIVE * math.sin(TH), -A_DRIVE * math.cos(TH)
+KS = 3.75 / 4.0                                # масштаб литья: шестерня 5 z 27 — модуль 3,75 вместо 4 (все размеры с фото были отложены от m 4)
+D_REC = 0.004                                  # выточка торца блока под ушки насоса (ОЦЕНКА: торец вала должен не доставать до передней крышки; отверстия ушек сходятся ±8 мм)
+XC = HG.X_GK + 0.001 + D_REC + 0.010 * KS              # начало системы насоса: опорные торцы ушек (w 10) — на торце блока
+AL = math.radians(-70.0)                       # поворот насоса: отверстия ушек по рис. 66 и 81 (z; y): C (−206;−175), B (−229;−29), A (−149;−34), ±6 мм
+YD, ZD = -HG.opump_c()[1], HG.opump_c()[0]     # ось привода — от правой большой промежуточной (hd785_geartrain)
 CA, SA = math.cos(AL), math.sin(AL)
 O = np.array([XC, YD, ZD])
 E = np.array([[0.0, -CA, SA], [0.0, SA, CA], [-1.0, 0.0, 0.0]]).T      # столбцы: оси u, v, w в Blender
 
 # ---------------- размеры [Т…], мм ----------------
-Z_G, M_G = 12, 4.4                             # [Т10] шестерни насоса z12, m 4,4 (ОЦЕНКА по межосевому 52,8 и подаче)
-RP = Z_G * M_G / 2                             # 26,4
+Z_G, M_G = 12, 4.0                             # [Т10] z12, m 4,0 × KS 0,9375 = 3,75 (как шестерни двигателя); фото 03: край корпуса 82,5 = 48 + 28,6 + стенка 6; было m 4,4 — камера без стенки, головка болта B в шестерне
+RP = Z_G * M_G / 2                             # 24
 W_CH0, W_CH1 = 14.0, 64.5                      # [Т11] камера шестерён: стык крышка/корпус — передняя стенка
 W_G0, W_G1 = 14.25, 64.25                      # [Т12] торцы шестерён (зазор 0,25)
-R_CH = 31.4                                    # [Т13] расточка камеры (вершина зуба 30,8)
+R_CH = 28.6                                    # [Т13] расточка камеры (вершина зуба 28,0)
 ANG_D = (17.0, 181.0)                          # [Т14] ведомые: углы по торцам осей на фото 01 (Pd1, Pd2)
 GC = [(0.0, 0.0)] + [(2 * RP * math.cos(math.radians(a)), 2 * RP * math.sin(math.radians(a))) for a in ANG_D]
 R_SH4, R_SH10 = 14.0, 11.0                     # [Т15] ведущий вал Ø28, оси Ø22 (ОЦЕНКА)
 R_BU = 17.0                                    # [Т16] наружный радиус втулок 2, 9; втулки 7 — внутри шестерён: R 11…14
 W_SH4 = (-3.0, 120.0)                          # [Т17] ведущий вал: торец в камере выхода — торец ступицы шестерни 5
+W_SH10N = 67.0                                 # конец оси 10 под ободом промежуточной (корпус там кончается на w 69,5), ОЦЕНКА
 W_SH10 = (3.0, 79.0)                           # [Т18] оси 10: запрессованы в крышку (w 3…14), конец в глухом отверстии корпуса
 W_BU2, W_BU9 = (66.0, 88.0), (0.5, 13.5)       # [Т19] втулки 2 (корпус) и 9 (крышка)
 W_FRONT = 89.0                                 # [Т20] передний торец корпуса
-G5_N, G5_M = 27, 4.0                           # [Т21] шестерня 5: z27, Ø116 по вершинам
+G5_N, G5_M = HG.N_OP, 4.0                           # [Т21] шестерня 5: z27, Ø116 по вершинам
 W_G5 = (89.5, 110.5, 120.0)                    # [Т22] венец 89,5…110,5, ступица до 120 (торец вала)
 R_HUB5 = 24.0                                  # [Т23] ступица шестерни 5 (ОЦЕНКА)
 LUGS = {"A": (-68.0, 71.5), "B": (-93.5, -8.3), "C": (62.9, -39.4)}    # [Т30] ушки крепления
 W_LUG0, W_LUG_AB, W_LUG_C = 10.0, 38.0, 78.0  # [Т31] опорные торцы ушек; передние торцы A/B; площадка головки C
 R_LUG, R_LUG_H = 14.0, 6.75                    # [Т32] ушко Ø28, отверстие Ø13,5 под M12
-CB = [(6.8, 56.6), (102.0, 21.5), (-78.6, 27.9), (37.4, -30.3), (-23.8, -42.3)]   # [Т33] болты 12 крышки (№3 отодвинут на 3,2 мм от оси ведомой 2: стенка 3 мм до камеры, ОЦЕНКА)
+CB = [(6.8, 56.6), (102.0, 21.5), (-76.5, 25.5), (37.4, -30.3), (-23.8, -42.3)]   # [Т33] болты 12 крышки (№3 отодвинут на 3,2 мм от оси ведомой 2: стенка 3 мм до камеры, ОЦЕНКА)
 R_CB_H, R_CB_T, CB_DEPTH = 5.5, 4.25, 20.0     # отверстие Ø11 в крышке, Ø8,5 под резьбу M10 в корпусе, глубина
 PORT = (172.0, 30.0)                           # [Т34] всасывающий фланец: центр, Ø80
 R_PORT, W_PORT = 40.0, 5.8                     # [Т35] плоскость фланца w 5,8
-EARS = [(207.0, 92.0), (146.0, -26.7)]         # [Т36] резьбовые отверстия фланца (M10 ОЦЕНКА)
-R_BOSS, W_BOSS = 33.25, -33.0                  # [Т37] выходной прилив крышки Ø66,5, торец w −33 (фото −36 ±2; −33 — зазор 0,5 до шайбы болта крышки №1, ОЦЕНКА)
-R_RING_O, R_RING_I, W_RING = 27.75, 22.0, (-33.0, -6.0)     # [Т38] кольцо 11: Ø55,5/Ø44, заподлицо с торцом прилива (фото 09), длина 30 — ОЦЕНКА
+EARS = [(207.0, 92.0), (146.0, -26.7)]         # [Т36] резьбовые отверстия фланца (M12, рис. 54)
+R_BOSS, W_BOSS = 33.25 / KS, -33.0                  # [Т37] выходной прилив крышки Ø66,5, торец w −33 (фото −36 ±2; −33 — зазор 0,5 до шайбы болта крышки №1, ОЦЕНКА)
+R_RING_O, R_RING_I, W_RING = 27.75 / KS, 22.0 / KS, (-33.0, -6.0)     # [Т38] кольцо 11: Ø55,5/Ø44, заподлицо с торцом прилива (фото 09), длина 30 — ОЦЕНКА
 W_OR = -29.0                                   # [Т39] кольцо 07000-E3050 в канавке кольца 11
 WALL = 8.0                                     # стенка литья у полостей (ОЦЕНКА)
 
 
 def L2W(p):
     """Точка насоса (u, v, w) в метрах → Blender."""
+    return Vector(O + E @ (np.asarray(p, float) * KS))
+
+
+def L2W0(p):
+    """То же без масштаба KS — для стандартного крепежа (точка уже умножена на KS)."""
     return Vector(O + E @ np.asarray(p, float))
 
 
@@ -192,6 +198,15 @@ def cover2d(P):
     return d
 
 
+W_IDL = 69.5                                   # передний торец корпуса у ушек A, B — на ≈16 мм ниже торца у шестерни 5 (фото 10): там проходит обод большой промежуточной
+
+
+def _idler_cut(P):
+    """Место обода большой промежуточной (R 144,4 + 2,6 мм) перед стенкой корпуса w 69,5."""
+    q = np.linalg.inv(E * KS) @ (np.array([XC, -HG.idler_c(-1)[1], HG.idler_c(-1)[0]]) - O)
+    return np.maximum(np.hypot(P[:, 0] - q[0], P[:, 1] - q[1]) - 0.147 / KS, W_IDL / 1000.0 - P[:, 2])
+
+
 def case_solid(P, H=None):
     """Тело корпуса 1 без полостей (для огибающей и для case_field)."""
     w = P[:, 2]
@@ -208,7 +223,13 @@ def case_solid(P, H=None):
     F = np.maximum(F, -np.maximum(C2 - 0.0005, w - W_CH0 / 1000))      # ушко B над камерой: ниже стыка w 14 там крышка
     fl = SD.poly2d(P[:, :2] * 1000.0, SD.hull_circles([(PORT[0], PORT[1], R_PORT + 8.0)] + [(e[0], e[1], 11.0) for e in EARS], 32)) / 1000.0
     F = SD.smin(F, _ext(fl, P, W_PORT, W_PORT + 10.0, 1.5), 0.004)          # плоская плита фланца всасывания 10 мм [Т35]
-    return F
+    return np.maximum(F, -_idler_cut(P))
+
+
+def _wsh(c):
+    """Конец оси 10 (w, мм) у ведомой шестерни с центром c."""
+    q = np.linalg.inv(E * KS) @ (np.array([XC, -HG.idler_c(-1)[1], HG.idler_c(-1)[0]]) - O) * 1e3
+    return W_SH10N if math.hypot(c[0] - q[0], c[1] - q[1]) < 147.0 / KS + R_SH10 + 6.5 else W_SH10[1]
 
 
 def case_field(P):
@@ -220,7 +241,7 @@ def case_field(P):
     cav.append(_ext(chamber2d(P), P, W_CH0 - 1, W_CH1))                            # камера шестерён [Т11, Т13]
     cav.append(_cyl_w(P, GC[0], R_BU, W_CH1 - 1, W_FRONT + 1))                     # расточка втулки 2
     for c in GC[1:]:
-        cav.append(_cyl_w(P, c, R_SH10 + 0.3, W_CH1 - 1, W_SH10[1] + 1.0))          # глухие отверстия осей 10
+        cav.append(_cyl_w(P, c, R_SH10 + 0.3, W_CH1 - 1, _wsh(c) + 0.7))          # глухие отверстия осей 10
     for k, c in LUGS.items():
         cav.append(_cyl_w(P, c, R_LUG_H, W_LUG0 - 1, W_FRONT + 2))
     cav.append(_cyl_w(P, LUGS["C"], 12.0, W_LUG_C, W_FRONT + 2))                   # цековка под головку болта 14
@@ -230,11 +251,11 @@ def case_field(P):
     for b in CB:
         cav.append(_cyl_w(P, b, R_CB_T, W_CH0 - 1, W_CH0 + CB_DEPTH))              # резьба M10 болтов крышки
     for e in EARS:
-        cav.append(_cyl_w(P, e, 4.25, W_PORT - 1, W_PORT + 18))                    # резьба M10 фланца трубы (ОЦЕНКА)
+        cav.append(_cyl_w(P, e, 5.1 / KS, W_PORT - 1, W_PORT + 27))               # резьба M12 фланца трубы: болты 01010-81235 (рис. 54)
     inner = H + WALL / 1000                                           # отступ стенки литья от наружной поверхности
     keep = [_cyl_w(P, GC[0], R_BU + 5, 0, 200), *[_cyl_w(P, c, R_SH10 + 5.3, 0, 200) for c in GC[1:]],
             *[_cyl_w(P, c, R_LUG_H + 5, 0, 200) for c in LUGS.values()], *[_cyl_w(P, b, R_CB_T + 5, 0, W_CH0 + CB_DEPTH + 5) for b in CB],     # бобышки резьбы — по глубине, не колонной
-            *[_cyl_w(P, e, 4.25 + 5, 0, 200) for e in EARS], _cyl_w(P, LUGS["C"], 17.0, 0, 200), *[_cyl_w(P, LUGS[k], 13.0 + 5.0, 0, 200) for k in ("A", "B")],
+            *[_cyl_w(P, e, 5.1 / KS + 5, 0, 200) for e in EARS], _cyl_w(P, LUGS["C"], 17.0, 0, 200), *[_cyl_w(P, LUGS[k], 13.0 + 5.0, 0, 200) for k in ("A", "B")],
             _ext(chamber2d(P, 6.0), P, 0, W_CH1 + 5.5)]
     keep = np.min(keep, 0)
     # всасывание (ОЦЕНКА, разреза нет): купол над шестернями + плита в передней стенке + окна к впадинам на стороне выхода зубьев из зацепления
@@ -319,8 +340,9 @@ def env_field(P, c_mm=3.0, w_min=-1e3):
 def block_cut_field(P):
     """Выточка в переднем торце блока: крышка 8 (w 0…10) с зазором 0,5 мм, головки болтов 12 (карманы Ø22 на 10 мм),
     посадочная расточка прилива Ø66,5 по посадке до торца прилива w −33 [Т40, Т37], фланец всасывания (w 5,8…10,5) [Т35]."""
-    F = _ext(cover2d(P), P, -0.5, 10.5, 0.0) - 0.0005
-    F = np.minimum(F, np.maximum(case_solid(P) - 0.0005, np.maximum(P[:, 2] - 0.0105, -0.0005 - P[:, 2])))   # фланец всасывания (w 5,8…) в выточке [Т35]
+    F = _ext(cover2d(P), P, -0.5, 10.5, 0.0) - 0.0024
+    seat = np.min([_cyl_w(P, c, R_LUG + 5.0, -60.0, W_LUG0) for c in LUGS.values()], 0)          # опорные площадки ушек w 10
+    F = np.minimum(F, np.maximum(np.maximum(case_solid(P) - 0.002, np.maximum(P[:, 2] - 0.0105 - D_REC / KS, -0.0005 - P[:, 2])), -seat))   # фланец всасывания (w 5,8…) в выточке [Т35]
     F = np.minimum(F, _cyl_w(P, GC[0], R_BOSS, W_BOSS, 0.5))
     for b in CB:
         F = np.minimum(F, _cyl_w(P, b, 11.0, -10.0, 0.5))
@@ -365,7 +387,7 @@ def lug_tap_holes():
 
 
 def _grid(lo, hi, step):
-    return SD.Grid(O, E, mm(*lo), mm(*hi), step / 1000.0)
+    return SD.Grid(O, E * KS, mm(*lo), mm(*hi), step / 1000.0)
 
 
 def _sdf_part(coll, M, tag, pn, field, lo, hi, step, mat, rho):
@@ -378,15 +400,15 @@ def _sdf_part(coll, M, tag, pn, field, lo, hi, step, mat, rho):
 def _gear(coll, M, tag, pn, N, m, c_uv, ph, w0, w1, r_in):
     cy_m = to_machine(*c_uv)
     p = L2W(mm(c_uv[0], c_uv[1], 0))
-    o = HW._ring_prism(coll, M, tag, pn, HW._gear_profile(N, N * m / 2000.0, m / 1000.0, phase=ph), HW._circle(r_in / 1000.0, 64),
-                       XC - w1 / 1000.0, XC - w0 / 1000.0, cy=p.y, cz=p.z, mat=M["steel"])
+    o = HW._ring_prism(coll, M, tag, pn, HW._gear_profile(N, N * m * KS / 2000.0, m * KS / 1000.0, phase=ph), HW._circle(r_in * KS / 1000.0, 64),
+                       XC - w1 * KS / 1000.0, XC - w0 * KS / 1000.0, cy=p.y, cz=p.z, mat=M["steel"])
     return o
 
 
 def phases():
     """Фазы зацепления: шестерня 5 — с шестернёй коленвала (фаза 0, центр 0); ведомые — с ведущей 3 (фаза 0)."""
     c5 = to_machine(*GC[0])
-    ph5 = HG._phase((0.0, 0.0), 36, 0.0, c5, G5_N)
+    ph5 = HG.phases()["op"]
     ph6 = [HG._phase(c5, Z_G, 0.0, to_machine(*c), Z_G) for c in GC[1:]]
     return ph5, ph6
 
@@ -402,7 +424,9 @@ def build_pump(coll, M):
     _gear(coll, M, "oilpump_gear_drive", "PML154-09500", Z_G, M_G, GC[0], 0.0, W_G0, W_G1, R_SH4)
     for c, ph in zip(GC[1:], ph6):
         _gear(coll, M, "oilpump_gear_driven", "PML156-07700", Z_G, M_G, c, ph, W_G0, W_G1, R_SH4)
-    g5 = _gear(coll, M, "oilpump_drive_gear", "PML124-06600", G5_N, G5_M, GC[0], ph5, W_G5[0], W_G5[1], R_SH4)
+    xf, xb = (XC * 1e3 - W_G5[1] * KS, XC * 1e3 - W_G5[0] * KS); r4 = R_SH4 * KS
+    g5 = _obj(coll, M, "oilpump_drive_gear", "PML124-06600", HG.HE.gear(G5_N, HG.HAND["op"], ph5, HG.XR, xf, xb, tuple(q * 1e3 for q in to_machine(*GC[0])),
+              [(42.0, xf), (40.5, xf + 2.5), (24.0, xf + 2.5), (24.0, xf + 0.5), (r4 + 1.0, xf + 0.5), (r4, xf + 1.5), (r4, xb - 1.0), (r4 + 1.0, xb), (42.0, xb)]), "steel", RHO_ST)
     bm = bmesh.new()
     _ring_body(bm, mm(0, 0, 0), A, R_SH4 / 1000, R_HUB5 / 1000, W_G5[1] / 1000 - 0.0004, W_G5[2] / 1000, 0.0008)
     from hd785_block import _boolean, _vol
@@ -415,7 +439,7 @@ def build_pump(coll, M):
     for c in GC[1:]:
         bm = bmesh.new()
         _rev(bm, mm(*c, 0), A, [(1e-4, W_SH10[0] / 1000), (R_SH10 / 1000 - 0.0006, W_SH10[0] / 1000), (R_SH10 / 1000, W_SH10[0] / 1000 + 0.0006),
-                                (R_SH10 / 1000, W_SH10[1] / 1000 - 0.0006), (R_SH10 / 1000 - 0.0006, W_SH10[1] / 1000), (1e-4, W_SH10[1] / 1000)], 40)
+                                (R_SH10 / 1000, _wsh(c) / 1000 - 0.0006), (R_SH10 / 1000 - 0.0006, _wsh(c) / 1000), (1e-4, _wsh(c) / 1000)], 40)
         _obj(coll, M, "oilpump_shaft_driven", "PML152-07400", bm, "steel_light", RHO_ST)
         bm = bmesh.new(); _ring_body(bm, mm(*c, 0), A, R_SH10 / 1000, R_SH4 / 1000, W_G0 / 1000, W_G1 / 1000, 0.0003)
         _obj(coll, M, "oilpump_bushing_driven", "PML156-07700", bm, "bronze", RHO_BR)
@@ -424,46 +448,50 @@ def build_pump(coll, M):
         _obj(coll, M, tag, pn, bm, "bronze", RHO_BR)
     # ---- кольцо 11 с канавкой, O-ring 15
     bm = bmesh.new()
-    r0, r1 = R_RING_I / 1000, R_RING_O / 1000; t0, t1 = W_RING[0] / 1000, W_RING[1] / 1000; g0, g1, rg = (W_OR - 2.0) / 1000, (W_OR + 2.0) / 1000, 0.0248
+    r0, r1 = R_RING_I / 1000, R_RING_O / 1000; t0, t1 = W_RING[0] / 1000, W_RING[1] / 1000; g0, g1, rg = (W_OR - 2.0) / 1000, (W_OR + 2.0) / 1000, 0.0248 / KS
     prof = [(r0 + 0.0005, t0), (r1 - 0.0008, t0), (r1, t0 + 0.0008), (r1, g0), (rg, g0), (rg, g1), (r1, g1), (r1, t1 - 0.0005), (r1 - 0.0005, t1),
             (r0 + 0.0005, t1), (r0, t1 - 0.0005), (r0, t0 + 0.0005)]
     _rev_closed(bm, mm(0, 0, 0), A, prof, 64)
     _obj(coll, M, "oilpump_ring", "PML152-07400", bm, "steel_light", RHO_ST)
     bm = bmesh.new()
-    cs = 0.0016; Rc = rg + cs
+    cs = 0.0016 / KS; Rc = rg + cs
     _rev_closed(bm, mm(0, 0, 0), A, [(Rc + cs * math.cos(2 * math.pi * i / 16), W_OR / 1000 + cs * math.sin(2 * math.pi * i / 16)) for i in range(16)], 48)
     _obj(coll, M, "oilpump_oring", "07000-E3050", bm, "rubber", RHO_RB)
     # ---- болты
-    conv = lambda p: L2W(p)
+    conv = L2W0
     for b in CB:                                                   # 12: M10 × 27 с фланцем, головкой к блоку (−w) [Т33]
-        bm = bmesh.new(); FST.bolt(bm, mm(*b, -1.5), Vector((0, 0, -1)), 0.010, 0.0285, conv=conv)
-        _flange(bm, mm(*b, 0), Vector((0, 0, -1)), 0.010)
+        bm = bmesh.new(); FST.bolt(bm, mm(*b, 0) * KS - mm(0, 0, 1.5), Vector((0, 0, -1)), 0.010, 0.0285, conv=conv)
+        _flange(bm, mm(*b, 0), Vector((0, 0, -1)), 0.010 / KS)
         _obj(coll, M, "oilpump_cover_bolt", "PMMF140227", bm, "steel", RHO_ST)
     for k, c in LUGS.items():                                     # 13: M12 × 45 (A, B), 14: M12 × 80 (C) — головкой вперёд [Т31]
         w_h, L, pn = (W_LUG_AB, 0.045, "01437-01245") if k != "C" else (W_LUG_C, 0.080, "01437-01280")
-        bm = bmesh.new(); FST.bolt(bm, mm(*c, w_h + 1.8), Vector((0, 0, 1)), 0.012, L + 0.0018, conv=conv)
-        _flange(bm, mm(*c, w_h), Vector((0, 0, 1)), 0.012)
+        bm = bmesh.new(); FST.bolt(bm, mm(*c, w_h) * KS + mm(0, 0, 1.8), Vector((0, 0, 1)), 0.012, L + 0.0018, conv=conv)
+        _flange(bm, mm(*c, w_h), Vector((0, 0, 1)), 0.012 / KS)
         _obj(coll, M, "oilpump_bolt", pn, bm, "steel", RHO_ST)
     build_valve(coll, M)
     return case, cover
 
 
 # ======================= клапан 6219-51-2700 (поз. 16…22) =======================
-# Система клапана (a, b, c), мм [Т50]: a — по оси расточки от торца ушка к пробке 17, b — поперёк (к переднему торцу блока),
-# c — вниз от привалочной плоскости (c = 0 — плоскость прокладки 20 к низу блока). Установка — ОЦЕНКА [Т58]: ось поперёк двигателя,
-# под передней стенкой блока на стороне, свободной от насоса; вход — литой канал блока от расточки выхода насоса [Т59].
-V_X, V_Z0, V_Y = -0.583, -0.168, HB.Y_BOT - 0.0008        # [Т58] центр по b, начало a, плоскость c = 0: низ блока − прокладка 0,8 (машинные)
+# Система клапана (a, b, c), мм [Т50]: a — по оси расточки от передней кромки коробки к пробке 17, b — поперёк (к оси двигателя),
+# c — вниз от привалочной плоскости (c = 0 — плоскость прокладки 20 к низу блока).
+# 23.12.2026: форма и место перестроены по рис. 66 и фото 2700_01…04 (было: сплошное «седло», болты почти в одну линию): корпус — открытая
+# вверх коробка с тремя болтами треугольником под приливом блока R.H. у кармана насоса; масло идёт из выхода насоса прямо в коробку.
+# Место: рис. 66 (k 0,715; болт 22 на x + z = −716), поперёк — между трубой всасывания и стенкой поддона, ±10 — ОЦЕНКА [Т58].
+V_X, V_Z0, V_Y = -0.601, -0.165, HB.Y_BOT - 0.0008
 OV = np.array([V_X, -V_Z0, V_Y])                                              # Blender: X = x, Y = −z, Z = y
-EV = np.array([[0.0, -1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, -1.0]]).T      # столбцы: a → машинная +z, b → −x, c → −y
-VR_CYL, VA_CYL, VC_AX = 31.5, (92.0, 196.0), 42.0     # [Т51] цилиндр Ø63, ось на 42 мм ниже плоскости (фото 2700_01)
-VA_SAD, VB_SAD = (18.0, 116.0), 30.0                  # [Т52] седло: длина до a 116 (вход Ø12 на a 104 закрыт стенкой 6 мм), полуширина 30
-VT_SAD = (30.0, 75.0)                                 # [Т52] толщина седла у ушка и у цилиндра (скос по фото 01)
-V_EARS = [(8.0, 0.0), (88.0, 36.0)]                   # [Т53] ушки под болты 21 (M10 × 30), толщина 12
-V_H3 = (62.0, 18.0, 40.0)                             # [Т53] болт 22 (M10 × 60) сквозь седло, цековка Ø20 до c 40
+EV = np.array([[1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]]).T      # столбцы: a → назад, b → к оси двигателя (+z), c → вниз
+VR_CYL, VA_CYL, VC_AX = 30.5, (82.0, 196.0), 33.0     # [Т51] цилиндр Ø61…63, ось на 33 мм ниже плоскости (фото 2700_01 с поправкой на наклон 33°; рис. 66 — 30…33)
+V_EARS = [(16.0, 19.0), (90.5, 29.0)]                 # [Т53] болты 21 (M10 × 30): передний и задний углы со стороны коленвала (рис. 66, фото 04)
+V_H3 = (69.0, -20.0, 46.0)                            # [Т53] болт 22 (M10 × 60) у стенки поддона, цековка Ø21 до c 46
+VC_EAR = 17.0                                         # опорная плоскость болтов 21
+V_PLAN = [(69.0, -20.0, 11.5), (90.5, 29.0, 14.0), (16.0, 19.0, 13.0), (9.0, -22.5, 9.0)]      # контур привалочной плоскости (окружности углов)
+VC_TOP, VC_LOW = 64.0, 24.0                           # высота коробки у болта 22 и у ушек
 VR_BORE, VA_BORE = 20.0, (100.0, 186.0)               # [Т54] расточка клапана Ø40
 VR_THR, VA_THR = 24.0, (186.0, 196.0)                 # [Т54] резьба пробки M48 (ОЦЕНКА)
-V_IN = (104.0, 20.0, 6.0)                             # [Т55] вход Ø12 из канала блока в кольцевую проточку R 24 (a 100…108)
+VR_SEAT = 14.4                                        # [Т55] проход из коробки к клапану по его носку Ø28
 V_DRAIN = (150.0, 7.0)                                # [Т55] слив Ø14 вниз в поддон (открывается при ходе клапана > 30 мм)
+V_PORT = (44.0, -11.0, 12.0)                          # проход масла из прилива блока в коробку (a, b, r)
 
 
 def V2W(p):
@@ -485,39 +513,48 @@ def _vcyl(P, axis, c, R, h0, h1, r=0.0):
     return SD.cyl(P, cc, axis, R / 1000, h0 / 1000, h1 / 1000, r / 1000)
 
 
+def _vplan(P, g=0.0):
+    """Поле контура привалочной плоскости (м), g — отступ внутрь, мм."""
+    c = V_PLAN + [(98.0, -8.0, 9.0)]
+    poly = HF._ccw(SD.hull_circles(c, 32)); return SD.poly2d(P[:, :2] * 1000.0, poly) / 1000.0 + g / 1000.0
+
+
+def _vslope(P, g=0.0):
+    """Скосы коробки (фото 01, 04): к переднему торцу и к ушкам; положительно — ниже (снаружи) скоса."""
+    a, b, c = (P[:, k] * 1000.0 for k in range(3))
+    f1 = (c - (VC_TOP - 0.68 * (57.0 - a))) / math.hypot(1, 0.68); f2 = (c - (VC_TOP - 1.35 * (b + 6.0))) / math.hypot(1, 1.35)
+    return SD.smax(SD.smax(f1, f2, 4.0), c - VC_TOP, 3.0) / 1000.0 + g / 1000.0
+
+
 def valve_solid(P):
-    a, c = P[:, 0] * 1000, P[:, 2] * 1000
-    sad = _vbox(P, VA_SAD[0], VA_SAD[1], -VB_SAD, VB_SAD, 0.0, 80.0, 3.0)
-    k = (VT_SAD[1] - VT_SAD[0]) / 80.0
-    sad = np.maximum(sad, (P[:, 2] - (VT_SAD[0] + k * (P[:, 0] * 1000 - 20.0)) / 1000) / math.hypot(1, k))   # скос седла
-    F = SD.smin(sad, _vcyl(P, 0, (0.0, VC_AX), VR_CYL, VA_CYL[0], VA_CYL[1], 2.0), 0.006)
-    for ea, eb in V_EARS:                                                                    # ушки толщиной 12
-        ear = np.minimum(_vcyl(P, 2, (ea, eb), 11.0, 0.0, 12.0, 1.0), _vbox(P, min(ea, 20.0) - 1, max(ea, 20.0) + (8 if eb else 0), min(eb, 0) - 11, max(eb, 0) + (0 if eb else 11), 0.0, 12.0, 1.0))
-        F = SD.smin(F, ear, 0.004)
-    return np.maximum(F, -P[:, 2])          # привалочная плоскость c = 0 — обработанная, скругления smin не выходят за неё
+    c = P[:, 2]
+    plan = _vplan(P)
+    base = SD.smax(plan, c - VC_LOW / 1000.0, 0.003)
+    box = SD.smax(SD.smax(plan, _vslope(P), 0.004), P[:, 0] - 0.104, 0.003)
+    F = SD.smin(base, box, 0.004)
+    F = SD.smin(F, _vcyl(P, 0, (0.0, VC_AX), VR_CYL, VA_CYL[0], VA_CYL[1], 1.5), 0.004)
+    return np.maximum(F, -c)                # привалочная плоскость c = 0 — обработанная, скругления smin не выходят за неё
+
+
+def _vpocket(P):
+    """Полость коробки: стенка 7,5, колонны болтов остаются."""
+    q = SD.smax(SD.smax(_vplan(P, 7.5), _vslope(P, 7.5), 0.004), P[:, 0] - 0.090, 0.002)
+    for (a, b), r in [(e, 11.5) for e in V_EARS] + [(V_H3[:2], 14.5)]:
+        q = SD.smax(q, -_vcyl(P, 2, (a, b), r, -20.0, 90.0), 0.003)
+    return q
 
 
 def valve_field(P):
     F = valve_solid(P)
-    cav = [_vcyl(P, 0, (0.0, VC_AX), VR_BORE, VA_BORE[0], VA_BORE[1] + 0.5),
+    cav = [_vpocket(P),
+           _vcyl(P, 0, (0.0, VC_AX), VR_BORE, VA_BORE[0], VA_BORE[1] + 0.5),
            _vcyl(P, 0, (0.0, VC_AX), VR_THR, VA_THR[0] - 0.5, VA_THR[1] + 1.0),
-           _vcyl(P, 0, (0.0, VC_AX), 24.0, VA_BORE[0], VA_BORE[0] + 8.0),
-           _vcyl(P, 2, V_IN[:2], V_IN[2], -1.0, VC_AX - 10.0),
-           _vcyl(P, 2, (V_DRAIN[0], 0.0), V_DRAIN[1], VC_AX, VC_AX + VR_CYL + 2.0)]
+           _vcyl(P, 0, (0.0, VC_AX), VR_SEAT, 76.0, VA_BORE[0] + 1.0),
+           _vcyl(P, 2, (V_DRAIN[0], 0.0), V_DRAIN[1], VC_AX, VC_AX + VR_CYL + 3.0)]
     for ea, eb in V_EARS:
-        cav.append(_vcyl(P, 2, (ea, eb), 5.5, -1.0, 13.0))
-    cav.append(_vcyl(P, 2, V_H3[:2], 5.5, -1.0, 90.0))
-    cav.append(_vcyl(P, 2, V_H3[:2], 10.0, V_H3[2], 90.0))
+        cav += [_vcyl(P, 2, (ea, eb), 5.5, -1.0, 40.0), _vcyl(P, 2, (ea, eb), 10.8, VC_EAR, 90.0)]
+    cav += [_vcyl(P, 2, V_H3[:2], 5.5, -1.0, 90.0), _vcyl(P, 2, V_H3[:2], 10.8, V_H3[2], 90.0)]
     return np.maximum(F, -np.min(cav, 0))
-
-
-def gasket20_field(P):
-    plan = np.minimum(_vbox(P, VA_SAD[0], VA_SAD[1], -VB_SAD, VB_SAD, -0.8, 0.0, 0.0),
-                      np.min([_vcyl(P, 2, e, 11.0, -0.8, 0.0) for e in V_EARS], 0))
-    plan = np.minimum(plan, _vbox(P, 7.0, 21.0, -11.0, 11.0, -0.8, 0.0))
-    plan = np.minimum(plan, _vbox(P, 79.0, 96.0, 20.0, 36.0, -0.8, 0.0))
-    cav = [_vcyl(P, 2, e, 5.5, -2, 1) for e in V_EARS] + [_vcyl(P, 2, V_H3[:2], 5.5, -2, 1), _vcyl(P, 2, V_IN[:2], V_IN[2], -2, 1)]
-    return np.maximum(plan, -np.min(cav, 0))
 
 
 def valve_env_bm(c_mm=3.0):
@@ -528,7 +565,7 @@ def valve_env_bm(c_mm=3.0):
         P = G.P
         F = valve_solid(P)
         for ea, eb in V_EARS:
-            F = np.minimum(F, _vcyl(P, 2, (ea, eb), 10.0, 12.0, 22.0))
+            F = np.minimum(F, _vcyl(P, 2, (ea, eb), 10.0, VC_EAR, VC_EAR + 10.0))
         F = np.minimum(F, _vcyl(P, 0, (0.0, VC_AX), 28.5, VA_CYL[1] - 1, 211.0))
         bm = G.mesh(F - c_mm / 1000.0)
         _ENV[key] = ([tuple(v.co) for v in bm.verts], [[v.index for v in f.verts] for f in bm.faces])
@@ -541,21 +578,19 @@ def valve_env_bm(c_mm=3.0):
 
 
 def _gasket20_bm(t=0.0008, st=0.25):
-    """Прокладка 20: наружный контур привалочной плоскости (изолиния поля в плоскости) + круглые отверстия, призма 0,8 мм."""
+    """Прокладка 20 (рис. 66): рамка по контуру коробки с окном полости и тремя отверстиями, призма 0,8 мм."""
     from skimage.measure import find_contours
-    A, B = np.meshgrid(np.arange(-8, 124, st), np.arange(-16, 52, st), indexing="ij")
-    P = np.stack([A.ravel(), B.ravel(), np.full(A.size, -0.4)], 1) / 1000.0
-    plan = np.minimum(_vbox(P, VA_SAD[0], VA_SAD[1], -VB_SAD, VB_SAD, -0.8, 0.0, 0.0), np.min([_vcyl(P, 2, e, 11.0, -0.8, 0.0) for e in V_EARS], 0))
-    plan = np.minimum(plan, np.minimum(_vbox(P, 7.0, 21.0, -11.0, 11.0, -0.8, 0.0), _vbox(P, 79.0, 96.0, 20.0, 36.0, -0.8, 0.0)))
-    c = max(find_contours(plan.reshape(A.shape), 0.0), key=len)
-    if np.allclose(c[0], c[-1]):
-        c = c[:-1]
-    outer = [(-8 + q[0] * st, -16 + q[1] * st) for q in c[::3]]
-    outer = [(q[0] / 1000, q[1] / 1000) for q in HF._ccw(outer)]
+    A, B = np.meshgrid(np.arange(-8, 116, st), np.arange(-44, 52, st), indexing="ij")
+    P = np.stack([A.ravel(), B.ravel(), np.full(A.size, 0.4)], 1) / 1000.0
+
+    def iso(f):
+        c = max(find_contours(f.reshape(A.shape), 0.0), key=len); c = c[:-1] if np.allclose(c[0], c[-1]) else c
+        return HF._ccw([((-8 + q[0] * st) / 1000, (-44 + q[1] * st) / 1000) for q in c[::3]])
+    outer = iso(_vplan(P)); inner = iso(_vpocket(P) + 0.0005)[::-1]
     circ = lambda cc, r, n=20: [((cc[0] + r * math.cos(-2 * math.pi * k / n)) / 1000, (cc[1] + r * math.sin(-2 * math.pi * k / n)) / 1000) for k in range(n)]
-    holes = [circ(e, 5.5) for e in V_EARS] + [circ(V_H3[:2], 5.5), circ(V_IN[:2], V_IN[2])]
+    holes = [circ(e, 5.5) for e in V_EARS] + [circ(V_H3[:2], 5.5), inner]
     bm = bmesh.new()
-    HF._prism_uv(bm, (V_X, V_Y, V_Z0), (0, 0, 1), (-1, 0, 0), (0, 1, 0), outer, t, holes)
+    HF._prism_uv(bm, (V_X, V_Y, V_Z0), (1, 0, 0), (0, 0, 1), (0, -1, 0), outer, -t, holes)
     return bm
 
 
@@ -565,13 +600,18 @@ def valve_tap_holes():
 
 
 def block_channels():
-    """Литой канал блока (ОЦЕНКА [Т59]): от нижней части расточки выхода насоса поперёк двигателя к входу клапана, R 6.
+    """Литой канал блока (ОЦЕНКА [Т59]): от расточки выхода насоса назад внутрь прилива и вниз в коробку клапана.
     (начало, ось, r, длина) — машинные координаты для hd785_block._solid_cyl."""
-    pin = v_machine(V_IN[0], V_IN[1], 0.0)
-    pa = L2W(mm(0, 0, 0)); zc = -pa.y
-    y_h = HB.Y_BOT + 0.027
-    return [(Vector((pin.x, y_h, zc)), Vector((0, 0, -1)), 0.006, zc - pin.z + 0.006),
-            (Vector((pin.x, V_Y - 0.002, pin.z)), Vector((0, 1, 0)), 0.006, y_h - V_Y + 0.008)]
+    q = v_machine(V_PORT[0], V_PORT[1], 0.0); pa = L2W(mm(0, 0, W_BOSS + 2.0)); x0, y0, z0 = pa.x, pa.z, -pa.y; r = V_PORT[2] / 1000
+    return [(Vector((x0, y0, z0 + 0.004)), Vector((1, 0, 0)), r, q.x - x0 + r), (Vector((q.x, V_Y - 0.002, q.z)), Vector((0, 1, 0)), r, y0 - V_Y + 0.004),
+            (Vector((q.x, y0, min(z0, q.z))), Vector((0, 0, 1)), r, abs(z0 - q.z) + 0.002)]
+
+
+def block_pad():
+    """Прилив блока под клапан и канал (рис. 66: короб у кармана насоса, x −594…−491, внутренний край z −138): список коробок
+    ((x0, x1), (y0, y1), (z0, z1)) и радиус свободного круга коленвала — вычитается в hd785_block. У крышки коренного №1 край z −128,5."""
+    y = (HB.Y_BOT, -0.070)
+    return [((-0.600, -0.570), y, (-0.2125, -0.1285)), ((-0.572, -0.488), y, (-0.2125, -0.120))], 0.1925
 
 
 def _vrev(bm, c, prof, seg=48):
@@ -595,7 +635,7 @@ def build_valve(coll, M):
     # 18 клапан: носок Ø28 к входу, поясок Ø40, стакан под пружину, 4 боковых отверстия [Т56]
     ax = (0.0, VC_AX)
     bm = bmesh.new()
-    _vrev(bm, ax, [(0.1, 101.0), (13.0, 101.0), (14.0, 102.0), (14.0, 112.0), (19.4, 113.0), (19.9, 114.0), (19.9, 179.0), (19.4, 180.0),
+    _vrev(bm, ax, [(0.1, 93.0), (13.0, 93.0), (14.0, 94.0), (14.0, 112.0), (19.4, 113.0), (19.9, 114.0), (19.9, 179.0), (19.4, 180.0),
                    (15.0, 180.0), (15.0, 126.0), (0.1, 126.0)], 64)
     pl = _obj(coll, M, "oilpump_valve_plunger", "6219-51-2730", bm, "steel", RHO_ST)
     bmh = bmesh.new()
@@ -638,8 +678,8 @@ def build_valve(coll, M):
     _boolean(pg, bmh); pg["mass"] = _vol(pg) * RHO_ST
     # болты 21 (M10 × 30) ×2 через ушки, 22 (M10 × 60) через седло — головкой вниз, фланцевые [Т53]
     for (ea, eb) in V_EARS:
-        bm = bmesh.new(); FST.bolt(bm, mm(ea, eb, 13.5), Vector((0, 0, 1)), 0.010, 0.0315, conv=V2W)
-        _vflange(bm, mm(ea, eb, 12.0), 0.010)
+        bm = bmesh.new(); FST.bolt(bm, mm(ea, eb, VC_EAR + 1.5), Vector((0, 0, 1)), 0.010, 0.0315, conv=V2W)
+        _vflange(bm, mm(ea, eb, VC_EAR), 0.010)
         _obj(coll, M, "oilpump_valve_bolt", "01437-01030", bm, "steel", RHO_ST)
     bm = bmesh.new(); FST.bolt(bm, mm(V_H3[0], V_H3[1], V_H3[2] + 1.5), Vector((0, 0, 1)), 0.010, 0.0615, conv=V2W)
     _vflange(bm, mm(V_H3[0], V_H3[1], V_H3[2]), 0.010)

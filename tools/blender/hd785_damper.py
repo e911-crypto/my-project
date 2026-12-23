@@ -27,14 +27,14 @@ X_FLOOR, X_FRONT = XN - 0.105, XN - 0.185        # дно чашки и пере
 R_HUB, R_DRUM, R_CUP = 0.050, 0.095, 0.062
 WEB_T = 0.012
 R_D_IN, R_D_REC, R_D_OUT = 0.052, 0.115, 0.190
-D_X0, D_X1 = X_DR - 0.023, X_DR + 0.032          # наружное кольцо демпфера
+D_X0, D_X1 = X_DR - 0.017, X_DR + 0.038          # наружное кольцо демпфера; 23.12.2026: на 6 мм назад (было −0,023/+0,032) — ремень 1 касался торца; по CAD оно ещё дальше (engine_pose.md, −26 ± 8)
 PCD_D, N_D = 0.078, 12
-DOWEL_A = math.radians(30)
+DOWEL_A = HC.DOWEL_A
 
 
 def nose_dowel():
     """Отверстие под штифт шкива в торце носка: (точка, радиус, глубина)."""
-    return Vector((XN, HC.NOSE_PCD_R * math.cos(DOWEL_A), HC.NOSE_PCD_R * math.sin(DOWEL_A))), 0.0051, 0.0125
+    return Vector((XN, HC.DOWEL_R * math.cos(DOWEL_A), HC.DOWEL_R * math.sin(DOWEL_A))), 0.0051, 0.0125
 
 
 def _pc(r, k, n, ph=0.0):
@@ -42,7 +42,7 @@ def _pc(r, k, n, ph=0.0):
     return r * math.cos(a), r * math.sin(a)
 
 
-# ручьи ремней вентилятора 6215-61-3690 (5 шт., профиль A — ОЦЕНКА по ширине барабана): шаг 15, угол 38°, ширина по верху 13,2, глубина 12;
+# ручьи ремней вентилятора 6215-61-3250 (5 шт., профиль A — ОЦЕНКА по ширине барабана): шаг 15, угол 38°, ширина по верху 13,2, глубина 12;
 # расчётный Ø шкива 182 (Shop Manual 12V140E-3: Crankshaft pulley 182). 20.12.2026 было 8 мелких канавок 7 мм — не под клиновые ремни.
 BELT_X = (-0.886, -0.901, -0.916, -0.931, -0.946)
 V_TOP, V_BOT, V_DEPTH = 0.0066, 0.0025, 0.012
@@ -75,16 +75,16 @@ def build_pulley(coll, M):
     prof += [(R_DRUM, L), (R_CUP, L), (R_CUP, XN - X_FLOOR), (HF.TINY, XN - X_FLOOR)]
     bm = bmesh.new(); HF._rev(bm, (XN, 0, 0), -X, prof, 64)
     pul = new("crank_pulley", bm)
-    holes = [(Vector((X_FLOOR, *_pc(HC.NOSE_PCD_R, k, 6))), X, HC.NOSE_BOLT_R + 0.0005, XN - X_FLOOR + 0.002) for k in range(6)]
+    holes = [(Vector((X_FLOOR, *_pc(HC.NOSE_PCD_R, k, 6, HC.NOSE_PH))), X, 0.0106, XN - X_FLOOR + 0.002) for k in range(6)]
     holes += [(Vector((X_DR, *_pc(PCD_D, k, N_D))), -X, 0.0062, 0.026) for k in range(N_D)]
     holes += [(Vector((X_DR, *_pc(PCD_D, 0, N_D, math.pi / N_D))), -X, 0.0051, 0.0125)]
     p, r, d = nose_dowel(); holes += [(p, -X, r, d)]
     HF._drill(pul, holes)
     ob("crank_pulley", "6215-31-1530", pul)
     for k in range(6):
-        y, z = _pc(HC.NOSE_PCD_R, k, 6)
-        bm = bmesh.new(); HF._rev(bm, (X_FLOOR, y, z), -X, [(HF.TINY, 0), (0.0140, 0), (0.0140, 0.003), (HF.TINY, 0.003)], 20)
-        HF._bolt(bm, (X_FLOOR - 0.0025, y, z), -X, 0.014, XN - X_FLOOR + 0.030 - 0.0025)
+        y, z = _pc(HC.NOSE_PCD_R, k, 6, HC.NOSE_PH)
+        bm = bmesh.new(); HF._rev(bm, (X_FLOOR, y, z), -X, [(HF.TINY, 0), (0.0175, 0), (0.0175, 0.003), (HF.TINY, 0.003)], 24)
+        HF._bolt(bm, (X_FLOOR - 0.0025, y, z), -X, 0.020, XN - X_FLOOR + 0.040 - 0.0025)      # М20 — рис. 62
         ob("crank_pulley_bolt", "6162-33-5321", new("crank_pulley_bolt", bm))
     p, r, d = nose_dowel()
     bm = bmesh.new(); HF._cyl(bm, p - X * 0.012, X, 0.0050, 0.024, 12)

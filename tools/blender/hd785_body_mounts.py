@@ -120,6 +120,11 @@ def _cs():
     s = FD.rail_top(1.0) - FD.rail_top(0.0); return 1 / math.sqrt(1 + s * s)
 
 
+def nu_z():
+    """z-составляющая нормали к верху лонжерона (вверх-вперёд)."""
+    return -(FD.rail_top(1.0) - FD.rail_top(0.0)) * _cs()
+
+
 def flange_holes():
     return [(sx * PAD_HW, zc + s * PAD_PITCH / 2 * _cs()) for zc in PAD_Z for s in (-1, 1) for sx in (-1, 1)]
 
