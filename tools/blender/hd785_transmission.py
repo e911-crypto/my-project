@@ -291,21 +291,10 @@ def build_dc(coll, M):
 # Наружные корпуса — hd785_tx_housing.py (по видам 9JB03529 / 9JB03517, таблица docs/measure/tc_transmission_unit.md).
 # Узел: u (X модуля) — назад от переднего торца корпуса КПП, v — вверх от оси, w — влево.
 DXT = -1.049                   # сдвиг внутренних деталей ГТР версии 1 (их X) в картер версии 2: X 0,729 → u −0,32
-Z_CF, TILT = 0.78, math.radians(5.07)            # торец корпуса КПП на машине (z по оси) и наклон оси — т.2
+from hd785_tx_pose import TILT, Y_CF, Z_CF, unit_matrix, unit_point  # noqa: E402,F401 — место агрегата задано только там
 U_IN, U_OUT = -0.61, 1.01                       # передний торец муфты входа ГТР, задний торец фланца выхода КПП — т.5, т.3 (крайние торцы — буртики)
 # привалочные плоскости площадок под чашки крестовин карданных валов (docs/measure/drive_shafts.md, «Муфты»): на высоту буртика внутрь
 U_PAD_IN, U_PAD_OUT = -0.6038, U_OUT - 0.0092   # = hd785_tc_internals.U_PAD; разрез 9JB03518 при верном масштабе даёт крайний торец u −0,6103
-Y_CF = 1.70 - (-U_IN) * math.sin(TILT)         # ось у торца КПП: вход ГТР на высоте оси вала двигателя y 1,70 — т.2
-
-
-def unit_point(u, v=0.0):
-    """Точка узла (u, v, w = 0) → машина (y, z) Godot."""
-    return (Y_CF + v * math.cos(TILT) - u * math.sin(TILT), Z_CF - u * math.cos(TILT) - v * math.sin(TILT))
-
-
-def unit_matrix():
-    """Матрица модуль → мир Blender (как add_power): модуль B(x, y, z) → поворот наклона → поворот 90° → перенос."""
-    return Matrix.Translation((0.0, -Z_CF, Y_CF)) @ Matrix.Rotation(math.pi / 2, 4, 'Z') @ Matrix.Rotation(TILT, 4, 'Y')
 
 
 PINS_J = (("04020-01024", 34.4), ("04020-01434", 146.9), ("566-15-11260", 259.4))   # штифты стыка ГТР — КПП (R 0,28): между

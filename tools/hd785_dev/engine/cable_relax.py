@@ -13,7 +13,7 @@ from scipy.interpolate import CubicSpline
 from scipy.optimize import minimize
 
 GAP, DS, KEY = float(os.environ.get("GAP", 2.0)), 3.0, os.environ["KEY"]; D = json.load(open(sys.argv[1])); bpy.ops.wm.open_mainfile(filepath=os.environ["BLEND"])
-OWN = r"clip|tie_|connector@|clamp@|sensor@|heater11|plug@|grommet|spacer"; CAB = r"^(hs|hm|hi|xs|bb|fs)_.*(cable|harness@|harness_cable|conduit|sensor_harness)"
+OWN = r"clip|tie_|connector@|clamp@|sensor@|heater11|plug@|grommet|spacer|sensor_boot"; CAB = r"^(hs|hm|hi|xs|bb|fs)_.*(cable|harness@|harness_cable|conduit|sensor_harness)"
 B = []
 for o in bpy.data.objects:
     if o.type != "MESH" or not len(o.data.polygons) or re.search(CAB, o.name) or re.search(OWN, o.name) and not re.search(r"^(of_|wp_|er_)", o.name): continue

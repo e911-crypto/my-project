@@ -306,3 +306,32 @@ def forged_rod(A, Fp, n, eye_ro, eye_hw, bore_r, prof, web_hw, pocket=None, step
     for c in (A, Fp):
         bool_bm(bm, _cyl_bm(c, n, bore_r, 2 * eye_hw + 0.02), 'DIFFERENCE')
     return bm
+
+
+def slim(bm, err=0.05e-3, log=None):
+    """Разгрузка сетки поля расстояний: слияние рёбер с отклонением формы ≤ err (м), 0,05 мм — допуск заказчика от 21.12.2026. Возвращает новую сетку;
+    если она незамкнута или объём ушёл больше чем на 0,02 % — исходную. Нужна до булевых операций: EXACT на сетке 1,3 млн граней берёт 10 ГБ."""
+    import bmesh
+    try:
+        import meshoptimizer as MO
+    except ImportError:
+        print("разгрузка: нет пакета meshoptimizer, сетка без изменений"); return bm
+    bm.verts.index_update()
+    X = np.array([v.co[:] for v in bm.verts], np.float32); F = np.array([[l.vert.index for l in q] for f in bm.faces for q in ([f.loops] if len(f.verts) == 3 else [[f.loops[0], f.loops[i], f.loops[i + 1]] for i in range(1, len(f.verts) - 1)])], np.uint32)
+    def vol(A, G):
+        P = A[G].astype(float); return float(np.einsum('ij,ij->i', P[:, 0], np.cross(P[:, 1], P[:, 2])).sum() / 6.0)
+    ext = float((X.max(0) - X.min(0)).max()); out = np.zeros(F.size, np.uint32); er = np.zeros(1, np.float32)
+    n = MO.simplify(out, F.reshape(-1).copy(), X, target_index_count=3000, target_error=err / ext, result_error=er)
+    G = out[:n].reshape(-1, 3); use = np.unique(G); mp = np.full(len(X), -1, np.int64); mp[use] = np.arange(len(use)); nb = bmesh.new()
+    vs = [nb.verts.new(tuple(map(float, X[i]))) for i in use]
+    for a, b, c in mp[G]:
+        try:
+            nb.faces.new((vs[a], vs[b], vs[c]))
+        except ValueError:
+            pass
+    bad = sum(len(e.link_faces) != 2 for e in nb.edges); dv = vol(X, G) / vol(X, F) - 1
+    if log:
+        print("разгрузка", log, len(F), "→", len(nb.faces), "ошибка %.3f мм" % (float(er[0]) * ext * 1e3), "незамкнутых", bad, "объём %+.4f %%" % (dv * 100))
+    if bad or abs(dv) > 2e-4:
+        nb.free(); return bm
+    return nb

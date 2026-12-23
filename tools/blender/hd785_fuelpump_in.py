@@ -145,6 +145,14 @@ def _torus(bm, c, a, R, r, seg=48, n=12):
     _rev(bm, c, a, [(R + r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n)) for i in range(n)], seg, True)
 
 
+def _trochoid(ro, e, z, gap):
+    """Внутренний ротор r(θ) на z лепестков к наружному с отверстием ro(θ) (z + 1 впадин, центр смещён на +e по второй оси): огибающая за полный цикл минус зазор gap, мм."""
+    TH = np.linspace(0, 2 * np.pi, 720, endpoint=False); q = np.linspace(0, 2 * np.pi, 7200, endpoint=False); rq = np.array([ro(k) for k in q]); best = np.full(720, 99.0)
+    for a in np.linspace(0, 2 * np.pi * (z + 1), 720 * (z + 1), endpoint=False):
+        b = a * z / (z + 1); x = rq * np.cos(q + b); y = rq * np.sin(q + b) + e; t = (np.arctan2(y, x) - a) % (2 * np.pi); np.minimum.at(best, (t / (2 * np.pi) * 720 + 0.5).astype(int) % 720, np.hypot(x, y))
+    best -= gap; return lambda th: float(np.interp(th % (2 * math.pi), np.append(TH, 2 * np.pi), np.append(best, best[0])))
+
+
 def _loft(bm, P, st, n=120, inner=None, c=(0.0, 0.0), ci=None):
     """Тело вдоль оси u: st = [(u, r | r(θ))], центр сечения c = (v, w); inner — радиус или r(θ) сквозного отверстия (центр ci)."""
     TH = [2 * math.pi * k / n for k in range(n)]
@@ -509,8 +517,7 @@ def build(coll, M, key, F, L, rot):
     ob("feed_plate_a", "ND094241-0040", P.mesh((129, -28, -28), (135, 28, 28), 0.5, lambda Q: plate_f(Q, 130.1, 134.0, False)), "steel")
     ob("feed_case", "ND094231-0060", P.mesh((133, -28, -28), (147, 28, 28), 0.5, case_f), "steel")
     ob("feed_plate_b", "ND094244-0040", P.mesh((145, -28, -28), (151, 28, 28), 0.5, lambda Q: plate_f(Q, 146.05, 150.0, True)), "steel")
-    ri = lambda th: 10.0 + 2.9 * math.cos(4 * (th - math.pi / 2))
-    ro = lambda th: 10.0 + 1.5 * math.cos(5 * (th - math.pi / 2)) + 0.15
+    ro = lambda th: 10.15 + E_ROT * math.cos(5 * (th + math.pi / 2)); ri = _trochoid(ro, E_ROT, 4, 0.05)      # лепестки внутреннего 7,1…10,1 (высота 2e); было 7,1…12,9 — роторы входили друг в друга на 5,8 мм
     bm = bmesh.new(); _loft(bm, P, [(134.1, ri), (145.95, ri)], 160, inner=lambda th: 7.9 if (abs(6.02 * math.cos(th)) < 1.56 and math.sin(th) > 0) else 6.02)
     ob("feed_rotor", "ND094230-0080", bm, "steel")                       # 23.12.2026: пара разделена — наружный ротор крутится вокруг своей оси (4/5 оборотов), одной деталью он бил в корпус на 1,15 мм
     bm = bmesh.new(); _loft(bm, P, [(134.1, 17.5), (145.95, 17.5)], 160, inner=ro, c=(0.0, E_ROT)); ob("feed_rotor_outer", "(наружный ротор, в сборе ND094230-0080)", bm, "steel")

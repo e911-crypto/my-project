@@ -84,7 +84,8 @@ class Kin:
 
 def depth(A, B, Ma, Mb, tree):
     """Наибольшая глубина вершин A внутри B, мм, и место в осях двигателя."""
-    T = np.linalg.inv(Mb) @ Ma; W = A[3] @ T[:3, :3].T + T[:3, 3]; lo, hi = B[5], B[6]; w = np.nonzero(((W > lo) & (W < hi)).all(1))[0]; best, at = 0.0, None
+    # центры граней тоже: у призм равной ширины (роторы, шестерни) все вершины лежат на торцах соседа и дают глубину 0 (23.12.2026: роторы входили на 5,8 мм, проверка молчала)
+    Q = np.concatenate([A[3], A[3][A[4]].mean(1)]) if len(A[4]) else A[3]; T = np.linalg.inv(Mb) @ Ma; W = Q @ T[:3, :3].T + T[:3, 3]; lo, hi = B[5], B[6]; w = np.nonzero(((W > lo) & (W < hi)).all(1))[0]; best, at = 0.0, None
     for i in w[:: max(1, len(w) // 6000)]:
         p, n, _, d = tree.find_nearest(W[i].tolist())
         if p is not None and d > best:

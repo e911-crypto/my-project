@@ -23,14 +23,11 @@ sys.path.insert(0, HERE)
 import hd785_sdf as SD  # noqa: E402
 import hd785_tx_housing as HTX  # noqa: E402
 import hd785_tc_internals as TCI  # noqa: E402
+import hd785_tx_pose as TXP  # noqa: E402
 
 # ----------------------------------------------------------------- установка
-# Матрица коллекции power_tx (локальные оси ГТР (u, −w, v) → мир), снята со сцены show.blend 20.12.2026 (pto_case@561-13-71010):
-# столбцы u: (0; 0,9961; −0,0884), −w: (−1; 0; 0), v: (0; 0,0884; 0,9961), перенос (0; −0,78; 1,6461) — наклон агрегата 5,07°.
-COL_U = np.array([0.0, 0.9961, -0.0884])
-COL_NW = np.array([-1.0, 0.0, 0.0])
-COL_V = np.array([0.0, 0.0884, 0.9961])
-T0 = np.array([0.0, -0.78, 1.6461])
+# Матрица коллекции power_tx (локальные оси ГТР (u, −w, v) → мир) — из hd785_tx_pose (до 23.12.2026 те же числа были записаны здесь ещё раз)
+COL_U, COL_NW, COL_V, T0 = (np.array(k) for k in (TXP.COL_U, TXP.COL_NW, TXP.COL_V, TXP.ORG))
 U_FACE = TCI.U_PAD0                           # −0,520: торец площадки насоса на крышке лепестка (Т1)
 
 
