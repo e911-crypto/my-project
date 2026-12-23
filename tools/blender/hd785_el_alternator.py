@@ -250,18 +250,21 @@ def build_one(coll, M):
 GD = "A6030-002001"
 # Все размеры — по фото изготовителя 6266-21-3400 (виды 01, 03, 08, 10) и 6219-81-6280 (01, 10): docs/measure/el_alternator.md, «Привод». v — к середине двигателя, u — вверх.
 HU, HV = 51.0, 55.0                                                    # отверстия М12 фланца: 102 × 110 мм (масштаб — поясок Ø100 и кольцо 07000-72016)
-EAR = (-54.7, -106.7)                                                  # торец уха с пробкой 8: наружу и чуть ниже нижнего наружного отверстия
+EAR = (-52.6, -100.9)                                                  # торец уха с пробкой 8: наружу и чуть ниже нижнего наружного отверстия
 OIL = (-51.5, -89.4)                                                   # гнездо кольца 10 (Ø20,6) на задней плоскости уха — подвод масла из крышки
 R_DP, S_DP = 90.0, (-117.75, -89.75)                                    # шкив 14: Ø180, 2 ручья через 28 мм (отверстия Ø9 на фото = 25 пкс)
 S_HUB = -121.0                                                         # передняя плоскость ступицы 3 (под шкив)
 
 
-def helgear(bm, F, s0, L, z, mn, beta, bore, n=8, hand=-1):
+PH_ALT = math.radians(12.95)                                            # фаза шестерни 6215-21-3441 по сечениям шестерни распредвала R.H. (qa: probe/altph.py; просвет ±0,15°)
+
+
+def helgear(bm, F, s0, L, z, mn, beta, bore, n=8, hand=-1, ph=0.0):
     """Косозубая шестерня: профиль торцевого сечения поворачивается вдоль оси; hand −1 — левый наклон. Возвращает радиус вершин, мм."""
     mt = mn / math.cos(math.radians(beta)); g = gear(z, mt, mn / mt, 1.25 * mn / mt, 0.48); r = z * mt / 2; tw = L * math.tan(math.radians(beta)) / r * hand; N = len(g); O, I = [], []
     for j in range(n + 1):
-        a = tw * j / n; ca, sa = math.cos(a), math.sin(a); O.append([bm.verts.new(_bl(F.p(s0 + L * j / n, u * ca - v * sa, u * sa + v * ca))) for u, v in g])
-    for s_, a in ((s0, 0.0), (s0 + L, tw)):
+        a = ph + tw * j / n; ca, sa = math.cos(a), math.sin(a); O.append([bm.verts.new(_bl(F.p(s0 + L * j / n, u * ca - v * sa, u * sa + v * ca))) for u, v in g])
+    for s_, a in ((s0, ph), (s0 + L, ph + tw)):
         I.append([bm.verts.new(_bl(F.p(s_, bore * math.cos(math.atan2(v, u) + a), bore * math.sin(math.atan2(v, u) + a)))) for u, v in g])
     for k in range(N):
         l = (k + 1) % N
@@ -323,7 +326,7 @@ def drive_unit(coll, M, F):
     for a, b in b6:
         E.cyl(cu, F.p(S_HUB - 1.0, a, b), F.a, 0.00375, 0.0180, 16)
     X.boolean(bm, cu); FST.hex_body(bm, F.p(S_HUB - 7.9), -A, 0.0160, 0.0165, conv=_bl); sh.append(add("alt_drive_hub", "6215-21-3430", bm, "el_steel"))
-    bm = new(); helgear(bm, F, 44.0, 30.0, 19, 3.5, 20.0, 16.52); sh.append(add("alt_drive_gear", "6215-21-3441", bm, "el_steel"))
+    bm = new(); helgear(bm, F, 44.0, 30.0, 19, 3.5, 21.04, 16.52, ph=PH_ALT); sh.append(add("alt_drive_gear", "6215-21-3441", bm, "el_steel"))
     bm = new(); E.turn(bm, F.p(3.25), A, [((48.75 + 1.40 * math.cos(q)) * MM, 1.45 * math.sin(q) * MM) for q in [2 * math.pi * j / 12 for j in range(12)]], 72, F.u); add("alt_drive_oring9", "07000-72100", bm, "ext_rubber", 1200.0)
     # шкив 14: диск на ступице, стакан открыт назад над шейкой корпуса, 2 ручья под ремень 19 мм
     R = R_DP; gr = lambda s0: [(R, s0 - 9.75), (R - 15.0, s0 - 4.9), (R - 15.0, s0 + 4.9), (R, s0 + 9.75)]; f0 = S_HUB - 8.0

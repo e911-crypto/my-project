@@ -11,16 +11,17 @@ from mathutils import Matrix
 show, eng = sys.argv[-2:]
 bpy.ops.wm.open_mainfile(filepath=show); bpy.context.preferences.filepaths.save_version = 0
 C = bpy.data.collections["blk"]
-old = list(C.objects)
-for o in old:
-    bpy.data.objects.remove(o, do_unlink=True)
-print("REMOVED", len(old))
+old = list(C.objects); N_OLD = len(old)
+bpy.data.batch_remove(old)          # по одной 4579 деталей удалялись 2 минуты
+print("REMOVED", N_OLD)
 with bpy.data.libraries.load(eng, link=False) as (src, dst):
     dst.objects = list(src.objects)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'blender'))
 import hd785_engine_pose
 T = hd785_engine_pose.matrix()               # место и наклон двигателя (22.12.2026, docs/measure/engine_pose.md)
 k = 0; blk_mass = None
+PAR = [p for p in [bpy.context.scene.collection] + list(bpy.data.collections) if C.name in p.children]
+for p in PAR: p.children.unlink(C)               # пока группа вне сцены, привязка деталей не пересчитывает всю сцену каждый раз
 for o in dst.objects:
     if o is None or o.type != 'MESH':
         continue
@@ -28,12 +29,11 @@ for o in dst.objects:
     C.objects.link(o); o["coll"] = "blk"; o["hide"] = False; k += 1
     if o.name.startswith("cylinder_block"):
         blk_mass = o.get("mass")
+for p in PAR: p.children.link(C)
 print("ENGINE", k, "cylinder_block mass", blk_mass)
 if not blk_mass or blk_mass < 500:
     raise SystemExit("блок цилиндров пустой или лёгкий — сцену не сохраняю")
-for m in list(bpy.data.meshes):
-    if m.users == 0:
-        bpy.data.meshes.remove(m)
+bpy.data.batch_remove([m for m in bpy.data.meshes if m.users == 0])
 def _blk_collapse_check(objs):
     """Проверка установки двигателя: две одинаковые детали (одно обозначение) в одной точке — признак схлопнутой матрицы."""
     import numpy as _np, collections as _c
@@ -50,4 +50,4 @@ def _blk_collapse_check(objs):
     if dup:
         raise SystemExit("детали двигателя схлопнулись в одну точку — сцену не сохраняю")
 _blk_collapse_check(list(bpy.data.collections["blk"].objects))
-bpy.ops.wm.save_as_mainfile(filepath=show); print("SAVED", show)
+show = os.environ.get("OUT", show); bpy.ops.wm.save_as_mainfile(filepath=show, compress=True); print("SAVED", show)          # OUT — записать в другой файл, исходный не трогать

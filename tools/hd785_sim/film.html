@@ -1,0 +1,238 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#dfe4e8}</style>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+// Съёмка пробного запуска ДВС: движение всех звеньев от одного угла коленвала (таблица kin из модулей модели), потоки — по flows.json, числа — из расчёта.
+import * as THREE from 'three';
+const Q = new URLSearchParams(location.search), W = +Q.get('w') || 1280, H = +Q.get('h') || 720;
+const get = async (u, t) => { const r = await fetch(u); return r.ok ? r[t]() : null; };
+const rnd = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+rnd.setSize(W, H, false); document.body.appendChild(rnd.domElement); rnd.toneMapping = THREE.NoToneMapping; rnd.outputColorSpace = THREE.LinearSRGBColorSpace; rnd.localClippingEnabled = true; rnd.autoClear = false;
+rnd.shadowMap.enabled = true; rnd.shadowMap.type = THREE.PCFSoftShadowMap; rnd.shadowMap.autoUpdate = false;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, W / H, .05, 40); cam.up.set(0, 0, 1);
+const M4 = () => new THREE.Matrix4(), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = V3(1, 0, 0);
+
+// ---------- студийный свет: мягкие панели + ключевой источник с тенью
+function studio() {
+  const s = new THREE.Scene(), box = (c, i, p, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...k), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: 2 })); m.position.set(...p); s.add(m); };
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.ShaderMaterial({ side: 1, vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;void main(){float h=p.z;vec3 c=mix(vec3(.34,.34,.35),vec3(.80,.86,.95),smoothstep(-.25,.7,h));gl_FragColor=vec4(c,1.);}' })));
+  box('#ffffff', 7, [0, 0, 9], [9, 5, .1]); box('#fff4e4', 6, [-6, 8, 5], [6, .1, 4]); box('#eaf2ff', 5, [5, -9, 4], [7, .1, 4]); box('#ffffff', 4, [-10, -2, 3], [.1, 5, 4]); box('#ffffff', 3, [10, 1, 3], [.1, 5, 4]);
+  const g = new THREE.PMREMGenerator(rnd), t = g.fromScene(s, .02).texture; return t;
+}
+scene.environment = studio(); scene.environmentIntensity = .72;
+const key = new THREE.DirectionalLight('#fff6ea', 2.1); key.castShadow = true; key.shadow.mapSize.set(4096, 4096); key.shadow.bias = -.0006; key.shadow.normalBias = .004; const sc = key.shadow.camera; sc.left = sc.bottom = -1.9; sc.right = sc.top = 1.9; sc.near = 1; sc.far = 12; scene.add(key, key.target);
+
+// ---------- модель
+const J = await get('/data/model.json', 'json'), P = new Float32Array(await get('/data/model.bin', 'arrayBuffer')), N = new Int8Array(await get('/data/normal.bin', 'arrayBuffer')), K = await get('/data_kin.json', 'json'), FL = await get('/flows.json', 'json');
+const aP = new THREE.BufferAttribute(P, 3), aN = new THREE.BufferAttribute(N, 4, true), engine = new THREE.Group(); scene.add(engine); engine.matrixAutoUpdate = false;
+// окраска: завод (эмаль) и учебная (по материалу) — правила те же, что в unit_shots.py
+const C = {}, col = (n, c, m, r) => C[n] = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...c), metalness: m, roughness: r, side: 2 });
+col('paint', [.060, .066, .070], 0, .40); col('white', [.46, .46, .45], 0, .5); col('black', [.014, .014, .016], 0, .30); col('blue', [.012, .055, .20], 0, .3); col('yellow', [.44, .30, .012], 0, .45); col('red', [.42, .05, .05], 0, .45); col('nylon', [.33, .315, .235], 0, .45); col('rubber', [.022, .022, .025], 0, .62); col('corr', [.075, .078, .085], 0, .55); col('plate', [.62, .62, .60], .9, .3);
+col('steel', [.56, .58, .61], .92, .30); col('steelb', [.42, .47, .55], .9, .34); col('alu', [.50, .51, .53], .75, .46); col('bronze', [.62, .40, .17], .9, .34); col('gear', [.50, .52, .56], .92, .28); col('cam', [.46, .52, .60], .92, .26); col('iron', [.20, .21, .22], .3, .55); col('hot', [.26, .20, .165], .35, .6); col('copper', [.60, .29, .13], .85, .38); col('floor', [.27, .285, .30], 0, .7); col('stand', [.62, .42, .05], .1, .45);
+const NAT = [[/nameplate_stripe/, 'red'], [/nameplate_mark|cartridge20_label|filter_label|_logo|ecu_label|switch_label|valve_label/, 'white'], [/nameplate_screw/, 'plate'], [/nameplate/, 'plate'], [/coolant_filter(_plate)?$/, 'blue'], [/cartridge/, 'black'], [/warning_plate_yellow/, 'yellow'], [/warning_plate_red/, 'red'], [/warning_plate_text|emission_label$/, 'black'], [/warning_plate|emission_label_mark/, 'white'],
+  [/fitting|_nut$|ferrule|elbow|lug$|clip|seal_washer|starter_clutch|connector8/, 'paint'], [/fan_blade|fan_insert/, 'nylon'], [/rivet|flywheel_ring|fw_|flywheel$|clutch/, 'steel'], [/conduit|corrug/, 'corr'], [/hose|belt$|vbelt|rubber|cable|cushion|grommet|sheath|harness|band$|terminal_cap|connector_E|_conn|connector$|oring|seal/, 'rubber'], [/./, 'paint']];
+const TECH = [[/^(piston)$/, 'alu'], [/ring_|snap/, 'steelb'], [/bushing|metal|thrust|bearing/, 'bronze'], [/gear|pinion/, 'gear'], [/camshaft|cam_|follower/, 'cam'], [/spring(?!_seat)/, 'steelb'], [/turbo_(rotor)/, 'hot'], [/turbo_impeller|wp_impeller|housing_blower/, 'alu'], [/field_|winding|coil/, 'copper'], [/exhaust|housing_turbine|out_connector/, 'hot'], [/block|head_body|main_cap|liner/, 'iron'], [/fan_blade|fan_insert/, 'nylon'], [/hose|belt|oring|seal|rubber/, 'rubber'], [/head_cover|intake|gearcase|pan$|frontcover|housing|cover|case/, 'iron'], [/./, 'steel']];
+const pick = (R, l) => R.find(r => r[0].test(l))[1], nodes = {}, parts = [];
+for (const q of J) {
+  if (!nodes[q.node]) { nodes[q.node] = new THREE.Group(); nodes[q.node].matrixAutoUpdate = false; engine.add(nodes[q.node]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', aP); g.setAttribute('normal', aN); g.setDrawRange(q.off, q.n);
+  const b = new THREE.Box3(), v = V3(); for (let i = q.off * 3, e = i + q.n * 3; i < e; i += 9) b.expandByPoint(v.set(P[i], P[i + 1], P[i + 2])); g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere());
+  const m = new THREE.Mesh(g, C.paint); m.userData = { ...q, nat: pick(NAT, q.lab), tech: pick(TECH, q.lab), size: b.getSize(V3()).length(), box: b }; m.castShadow = m.receiveShadow = true; nodes[q.node].add(m); parts.push(m);
+}
+
+for (const q of await get('/data/printed.json', 'json')) {                       // детали с печатной этикеткой (патроны фильтров)
+  if (!nodes[q.node]) { nodes[q.node] = new THREE.Group(); nodes[q.node].matrixAutoUpdate = false; engine.add(nodes[q.node]); }
+  const g = new THREE.BufferGeometry(), a = (k, v, n) => g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(v), n)); a('position', q.P, 3); a('normal', q.N, 3); a('uv', q.uv, 2); g.computeBoundingBox(); g.computeBoundingSphere();
+  if (!C['tex_' + q.tex]) { const t = await new THREE.TextureLoader().loadAsync('/data/' + q.tex); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; C['tex_' + q.tex] = new THREE.MeshStandardMaterial({ map: t, roughness: .4, side: 0, transparent: true, alphaTest: .02, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }); }
+  const m = new THREE.Mesh(g, C.paint); m.userData = { ...q, P: 0, N: 0, uv: 0, off: 0, n: 0, nat: 'tex_' + q.tex, tech: 'tex_' + q.tex, box: g.boundingBox, size: 1 }; m.receiveShadow = true; nodes[q.node].add(m); parts.push(m);
+}
+for (const k of ['white', 'red', 'yellow', 'plate']) Object.assign(C[k], { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+
+// ---------- кинематика: матрица каждого звена относительно положения модели (угол 0)
+const rotX = (y, z, a) => M4().makeTranslation(0, y, z).multiply(M4().makeRotationX(a)).multiply(M4().makeTranslation(0, -y, -z)), about = (o, ax, a) => M4().makeTranslation(...o).multiply(M4().makeRotationAxis(V3(...ax).normalize(), a)).multiply(M4().makeTranslation(-o[0], -o[1], -o[2]));
+const T2 = 2 * Math.PI, D2 = Math.PI / 180, deck = K.deck.map(m => M4().set(...m.flat())), deckI = deck.map(m => m.clone().invert()), cyl = {}; K.cyl.forEach((c, i) => cyl[c.join(':')] = i);
+function table(kind, A) { const t = K['cam_' + kind]; let u = ((A / T2 % 1) + 1) % 1 * 720; const i = Math.floor(u), f = u - i, a = t[i % 720], b = t[(i + 1) % 720]; return a.map((x, j) => x + (b[j] - x) * f); }
+function pistonS(c, th) { const s = K.cyl[c][0], f = K.pin[c] + th - s * K.alpha; return K.R * Math.cos(f) + Math.sqrt(K.L ** 2 - (K.R * Math.sin(f)) ** 2); }
+function rodM(c, th) { const s = K.cyl[c][0], p = K.pin[c] + th, S = pistonS(c, th), by = Math.cos(p) * K.R, bz = Math.sin(p) * K.R, y = S * Math.cos(s * K.alpha) - by, z = S * Math.sin(s * K.alpha) - bz; return M4().makeTranslation(0, -bz, by).multiply(M4().makeRotationX(Math.atan2(z, y))); }
+function vt(c, kind, th) {                       // рычаг, штанга, коромысло, клапан — в осях двигателя
+  const q = table(kind, K.lobe0[c][kind === 'in' ? 0 : 1] + th / 2), j = kind === 'in' ? 0 : 1, wrap = m => deck[c].clone().multiply(m).multiply(deckI[c]), B = V3(q[2], q[3], q[4]), T = V3(q[5], q[6], q[7]), r = new THREE.Quaternion().setFromUnitVectors(V3(0, 0, 1), T.sub(B).normalize()), b0 = K.rod_b0[j];
+  return { L: wrap(about(K.lever_p, [1, 0, 0], q[0])), K: wrap(about(K.rock_o, K.rock_ax, q[1])), U: wrap(M4().compose(B, r, V3(1, 1, 1)).multiply(M4().makeTranslation(-b0[0], -b0[1], -b0[2]))), V: wrap(M4().makeTranslation(0, 0, -q[8])), lift: q[8] };
+}
+const ang = (turn) => turn * D2, gear = {}; K.gear_names.forEach((n, i) => gear[n] = { y: K.gear_axis[i][0], z: K.gear_axis[i][1], r: K.gear_rate[i] });
+const EX = { op_a: [.1675, -.149, -1], op_b: [.2107, -.071, -1], fan: [0, .4877, 182 / 398], tens: [.2185, .1044, 182 / 154], alt: [.2815, .660, 48 / 19 * .5 * 180 / 108], altd: [.389, .2179, 48 / 19 * .5], turbo_R: [.1587, .8055, 0], turbo_L: [-.1396, .7965, 0] };
+const base = {}, spring = {};
+for (let c = 0; c < 12; c++) for (const k of ['in', 'ex']) { base[c + k] = vt(c, k, 0); for (const m of ['L', 'K', 'U', 'V']) base[c + k][m].invert(); }
+for (const n in nodes) if (n[0] === 'S' && n[1] === ':') { const [, s, i] = n.split(':'), c = cyl[s + ':' + i]; let a = 9, b = -9; const v = V3(); for (const m of nodes[n].children) for (let j = m.userData.off, e = j + m.userData.n; j < e; j += 7) { v.set(P[3 * j], P[3 * j + 1], P[3 * j + 2]).applyMatrix4(deckI[c]); a = Math.min(a, v.z); b = Math.max(b, v.z); } spring[n] = [a, b]; }
+const hooks = []; let shaft = { turbo_R: 0, turbo_L: 0, alt: 0, altd: 0, starter: 0 };
+let pinK = 0; const PINX = { pin_a: [-.300, .076], pin_b: [-.290, -.109] };       // шестерни стартеров: выход к венцу, 11 зубьев против 144
+function pose(turn) {
+  const th = ang(turn), set = (n, m) => { if (nodes[n]) nodes[n].matrix.copy(m); };
+  set('crank', M4().makeRotationX(th)); for (const n in gear) set(n, rotX(gear[n].y, gear[n].z, gear[n].r * th));
+  for (const n in EX) { const [y, z, r] = EX[n]; set(n, rotX(y, z, n.startsWith('op_') ? -gear.op.r * th : r ? r * th : shaft[n])); }
+  for (const n in PINX) set(n, M4().makeTranslation(.060 * pinK, 0, 0).multiply(rotX(PINX[n][0], PINX[n][1], pinK > .5 ? -144 / 11 * th : 0)));
+  for (let c = 0; c < 12; c++) {
+    const [s, i] = K.cyl[c], t = ':' + s + ':' + i, d = pistonS(c, th) - pistonS(c, 0); set('piston' + t, M4().makeTranslation(0, -s * Math.sin(K.alpha) * d, Math.cos(K.alpha) * d)); set('rod' + t, rodM(c, th).multiply(rodM(c, 0).invert()));
+    for (const k of ['in', 'ex']) { const q = vt(c, k, th), b = base[c + k]; for (const m of ['L', 'K', 'U', 'V']) set(m + t + ':' + k, q[m].clone().multiply(b[m]));
+      const n = 'S' + t + ':' + k, [a, e] = spring[n], h = e - a, f = (h + b.lift - q.lift) / h; set(n, deck[c].clone().multiply(M4().makeTranslation(0, 0, a)).multiply(M4().makeScale(1, 1, f)).multiply(M4().makeTranslation(0, 0, -a)).multiply(deckI[c])); }
+  }
+}
+
+// ---------- «стекло» для корпусов: видны край и блик, внутренности — насквозь
+const ghostU = { clippingPlanes: [] };
+const ghost = (c, a, rim) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: 2, clipping: true, uniforms: { c: { value: new THREE.Color().setRGB(...c) }, a: { value: a }, rim: { value: rim } },
+  vertexShader: '#include <clipping_planes_pars_vertex>\nvarying vec3 n,v;void main(){vec4 mvPosition=modelViewMatrix*vec4(position,1.);\n#include <clipping_planes_vertex>\nn=normalMatrix*normal;v=-mvPosition.xyz;gl_Position=projectionMatrix*mvPosition;}',
+  fragmentShader: '#include <clipping_planes_pars_fragment>\nuniform vec3 c;uniform float a,rim;varying vec3 n,v;void main(){\n#include <clipping_planes_fragment>\nfloat f=1.-abs(dot(normalize(n),normalize(v)));float k=a+rim*f*f*f;gl_FragColor=vec4(mix(c,c*.45,f),k);}' });
+const G = { ghost: ghost([.42, .50, .58], .035, .34), ghost2: ghost([.35, .42, .50], .012, .12), glass: ghost([.50, .60, .70], .06, .55) };
+// срез: у замкнутой детали за секущей плоскостью видны задние грани — они закрашены ровным цветом среза
+const cutMat = {}; function cut(name) { if (!cutMat[name]) { const m = C[name].clone(); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif(!gl_FrontFacing) gl_FragColor=vec4(mix(diffuseColor.rgb,vec3(.42,.30,.19),.8)*.62,1.);'); }; cutMat[name] = m; } return cutMat[name]; }
+
+// ---------- процесс в цилиндре: объёмный расчёт луча (струя топлива, пары, очаги самовоспламенения, диффузионное пламя с сажей, отработавшие газы)
+// Моменты, давление, температура, скорость горения и подача — из расчёта цикла; форма струй и завихрение (8 отверстий, угол 146°, вихрь 1,3) — ОЦЕНКА
+const BORE = .069, SWIRL = 1.3, noise = 'float h(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}float ns(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}float fb(vec3 p){return .55*ns(p)+.3*ns(p*2.1+3.)+.15*ns(p*4.3+7.);}';
+const bowlP = (() => { const [s, i] = K.cyl[0], v = V3(), H = {}; let zc = -9; for (const m of nodes['piston:' + s + ':' + i].children) if (m.userData.lab === 'piston') for (let j = m.userData.off, e = j + m.userData.n; j < e; j++) { v.set(P[3 * j], P[3 * j + 1], P[3 * j + 2]).applyMatrix4(deckI[0]); const r = Math.hypot(v.x, v.y); zc = Math.max(zc, v.z); if (r < .064) { const b = Math.round(r / .003); H[b] = Math.max(H[b] ?? -9, v.z); } }
+  const A = []; let z = 0; for (let b = 0; b < 24; b++) { if (H[b] !== undefined && H[b] - zc > -.045) z = H[b] - zc; A.push(b * .003 > .058 ? 0 : z); } for (let b = 0; b < 24; b++) if (H[b] === undefined && b < 19) { let q = b; while (q < 23 && H[q] === undefined) q++; A[b] = A[q]; } console.log('камера сгорания: глубина', (-Math.min(...A) * 1e3).toFixed(1), 'мм'); return A; })();
+const n3 = (() => { const N = 48, D = new Uint8Array(N * N * N), R = [4, 8, 16].map(m => { const a = new Float32Array(m * m * m); let q = 12345 + m; for (let i = 0; i < a.length; i++) { q = (q * 1103515245 + 12345) & 0x7fffffff; a[i] = (q >> 8) % 65536 / 65535; } return [m, a]; }), sm = x => x * x * (3 - 2 * x);
+  let lo = 9, hi = -9; const F = new Float32Array(N * N * N); for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let v = 0, w = .55; for (const [m, a] of R) { const X = x / N * m, Y = y / N * m, Zz = z / N * m, x0 = X | 0, y0 = Y | 0, z0 = Zz | 0, u = sm(X - x0), k = sm(Y - y0), l = sm(Zz - z0), g = (i, j, q) => a[(i % m) + m * ((j % m) + m * (q % m))]; const L = (p, q, t) => p + (q - p) * t; v += w * L(L(L(g(x0, y0, z0), g(x0 + 1, y0, z0), u), L(g(x0, y0 + 1, z0), g(x0 + 1, y0 + 1, z0), u), k), L(L(g(x0, y0, z0 + 1), g(x0 + 1, y0, z0 + 1), u), L(g(x0, y0 + 1, z0 + 1), g(x0 + 1, y0 + 1, z0 + 1), u), k), l); w *= .55; } F[x + N * (y + N * z)] = v; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  for (let i = 0; i < F.length; i++) D[i] = 255 * (F[i] - lo) / (hi - lo); const t = new THREE.Data3DTexture(D, N, N, N); t.format = THREE.RedFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; })();
+const volS = new THREE.Scene(), vols = [], fireL = new THREE.PointLight(0xffa040, 0, .5, 1.6); let volClip = []; engine.add(fireL); volS.matrixWorldAutoUpdate = false;
+const RAY = 'uniform highp sampler3D n3;uniform sampler2D d;uniform vec2 res;uniform float nr,fr;uniform vec3 co,fw;varying vec3 lp;float dl(){float z=texture2D(d,gl_FragCoord.xy/res).r;return nr*fr/(fr-z*(fr-nr));}float jt(){return fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));}vec3 fire(float T){vec3 a=vec3(.10,.008,.0),b=vec3(.95,.16,.012),c=vec3(2.6,.85,.10),e=vec3(4.6,2.35,.55),g=vec3(6.5,4.6,2.1);return T<900.?a*max(0.,(T-650.)/250.):T<1300.?mix(a,b,(T-900.)/400.):T<1800.?mix(b,c,(T-1300.)/500.):T<2300.?mix(c,e,(T-1800.)/500.):mix(e,g,clamp((T-2300.)/500.,0.,1.));}\n';
+const volU = () => ({ n3: { value: n3 }, d: { value: null }, res: { value: new THREE.Vector2(W, H) }, nr: { value: .05 }, fr: { value: 40 }, co: { value: V3() }, fw: { value: V3() } });
+const volG = new THREE.CylinderGeometry(BORE * 1.02, BORE * 1.02, 1, 32, 1).rotateX(Math.PI / 2).translate(0, 0, -.5);
+const volM = () => new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+  uniforms: { ...volU(), h: { value: .1 }, T: { value: 300 }, burn: { value: 0 }, inj: { value: 0 }, soot: { value: 0 }, L: { value: 0 }, ph: { value: 0 }, soc: { value: 0 }, tail: { value: 0 }, xb: { value: 0 }, inn: { value: 0 }, exh: { value: 0 }, seed: { value: 0 }, N: { value: 40 }, cp: { value: [0, 0, 0, 0].map(() => new THREE.Vector4(0, 0, 0, 1)) }, bw: { value: bowlP } },
+  vertexShader: 'uniform float h;varying vec3 lp;void main(){lp=vec3(position.xy,position.z*(h+.0200));gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(lp,1.);}',
+  fragmentShader: RAY + `uniform float h,T,burn,inj,soot,L,ph,soc,tail,xb,inn,exh,seed,N,bw[24];uniform vec4 cp[4];
+void smp(vec3 p,out float ex,out vec3 col){ex=0.;col=vec3(0.);float r=length(p.xy),dz=p.z+h;
+ if(dz<0.){float q=r/.003;int i=int(q);if(i>22)return;float b=mix(bw[i],bw[i+1],fract(q));if(dz<b)return;}
+ float sw=ph*.0174533*${SWIRL.toFixed(2)},cs=cos(sw),sn=sin(sw);vec3 q=vec3(cs*p.x+sn*p.y,cs*p.y-sn*p.x,p.z);float n=texture(n3,q*9.+vec3(seed*.37,0.,-ph*.012)).r,m=texture(n3,q*31.+vec3(0.,seed*.61,-ph*.035)).r;
+ float s0=r,az=atan(p.y,p.x)-5.5*r+3.14159265*4.,ky=floor(az/.78539816),a=az-(ky+.5)*.78539816,pr=r*cos(a),pt=r*sin(a),pz=p.z+.0045,s=pr*.956-pz*.292,w=pr*.292+pz*.956,rho=sqrt(w*w+pt*pt),R=.0005+.115*max(s,0.),k=mod(ky,8.);
+ float E=0.;vec3 C=vec3(0.);
+ // струя: у распылителя сплошная жидкость, дальше туман и пары
+ float ig=smoothstep(0.,1.3,ph-soc-1.5*fract(sin(k*12.9898+seed*7.1)*43758.5453));
+ if(L>.0008&&s>0.&&s<L+.004){float en=smoothstep(L+.002,L-.005,s)*smoothstep(tail-.003,tail+.002,s),g=en*exp(-1.7*rho*rho/(R*R)),br=mix(1.,smoothstep(.28,.62,.5*m+.35*n+.32*(1.-rho/(1.6*R))),smoothstep(.003,.016,s));float lq=g*br*(5200.*exp(-s/.011)+420.*exp(-s/.030)),vp=g*br*70.*(1.-.85*ig);E+=lq+vp;C+=lq*vec3(.98,.90,.68)*(.55+.55*smoothstep(-R,R,w))+vp*vec3(.74,.70,.60)*.75;}
+ // очаги самовоспламенения на краю струй, затем пламя вокруг паров
+ float act=clamp(burn*1.7,0.,1.);
+ if(act>.004||xb>.01){float Rf=R*(1.2+.6*ig)+.0022,sh=exp(-7.*(rho/Rf-.6)*(rho/Rf-.6)),al=smoothstep(.010,.019,s)*smoothstep(max(L,.03)+.012*ig,max(L,.03)-.004,s),fj=ig*sh*al*smoothstep(.22,.55,.55*m+.45*n);float c0=.58*n+.42*m+.16*(1.-r/.069)-.10*smoothstep(0.,.05,-p.z-.02),cl=smoothstep(0.,.20,c0-(.98-.78*min(xb*1.25,1.)))*smoothstep(.02,.16,xb),fl=max(fj,cl)*act;
+  float Tf=1560.+1050.*smoothstep(.25,.80,m)*(.45+.55*act)+130.*(n-.5),e=fl*(150.+260.*m);vec3 fc=fire(Tf)*(.55+.75*m);float pm=ig*exp(-pow((ph-soc-1.6)/1.7,2.));fc+=vec3(.25,.55,1.9)*pm*1.2;E+=e;C+=e*fc;}
+ // отработавшие газы с сажей: светятся, пока горячие, затем бурая дымка
+ if(soot>.01){float e=soot*(9.+46.*smoothstep(.34,.72,.6*n+.4*m))*(1.+.9*exh);vec3 g=vec3(.150,.125,.105)*(.7+.6*m)+fire(T*(.94+.22*(n-.5)))*.55*clamp((T-800.)/900.,0.,1.);E+=e;C+=e*g;}
+ // свежий воздух: на впуске видны струи из-под клапанов, при сжатии — лёгкая дымка, теплеющая с температурой
+ float e=(1.-soot)*(1.3+inn*30.*smoothstep(.52,.74,.45*n+.55*m)*smoothstep(-.10,-.005,p.z));vec3 ac=mix(vec3(.50,.66,.86),vec3(1.05,.55,.30),clamp((T-430.)/520.,0.,1.));E+=e;C+=e*ac*.85;
+ ex=E;col=C/max(E,1e-5);}
+void main(){vec3 rd=normalize(lp-co);float a=max(dot(rd.xy,rd.xy),1e-6),b=dot(co.xy,rd.xy),D=b*b-a*(dot(co.xy,co.xy)-${(BORE * .997) ** 2});if(D<0.)discard;float q=sqrt(D),t0=(-b-q)/a,t1=(-b+q)/a,rz=abs(rd.z)<1e-5?1e-5:rd.z,za=(-h-.0200-co.z)/rz,zb=(-.0003-co.z)/rz;t0=max(max(t0,min(za,zb)),0.);t1=min(t1,max(za,zb));
+ for(int i=0;i<4;i++){float dn=dot(cp[i].xyz,rd),dv=dot(cp[i].xyz,co)+cp[i].w;if(abs(dn)<1e-6){if(dv<0.)discard;}else if(dn>0.)t0=max(t0,-dv/dn);else t1=min(t1,-dv/dn);}
+ t1=min(t1,dl()/dot(rd,fw)+.0004);if(t1<=t0)discard;float dt=(t1-t0)/N,tt=t0+dt*jt();vec4 A=vec4(0.);for(int i=0;i<64;i++){if(float(i)>=N||A.a>.985)break;float e;vec3 c;smp(co+rd*tt,e,c);float o=1.-exp(-e*dt);A.rgb+=(1.-A.a)*o*c;A.a+=(1.-A.a)*o;tt+=dt;}gl_FragColor=A;}` });
+for (let c = 0; c < 12; c++) { const m = new THREE.Mesh(volG, volM()); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; m.visible = false; volS.add(m); vols.push(m); }
+hooks.push(f => { let top = 0, tc = -1; for (let c = 0; c < 12; c++) {
+  const q = f.gas && f.gas[c], on = !!q && (!f.gasOnly || f.gasOnly.includes(c)), m = vols[c], u = m.material.uniforms; m.visible = on; if (!on) continue; const h = K.ldeck - (pistonS(c, f.turn * D2) + K.hcomp);
+  u.h.value = Math.max(h, .0006); ['T', , 'burn', 'inj', 'soot', 'L', 'ph', 'soc', 'tail', 'xb', 'inn', 'exh', 'seed'].forEach((n, i) => { if (n) u[n].value = q[i] ?? 0; }); if (q[2] > top) { top = q[2]; tc = c; } }
+  fireL.intensity = tc < 0 ? 0 : top * (.10 + .025 * Math.sin((f.time || 0) * 41) + .02 * Math.sin((f.time || 0) * 97)) * (f.gasOnly && f.gasOnly.length === 1 ? 1 : .35); if (tc >= 0) fireL.position.set(0, 0, -.022).applyMatrix4(deck[tc]); });
+function volumes(clear) {                         // после непрозрачных деталей: глубина сцены уже готова
+  for (const m of [...vols, ...plumes]) { if (!m.visible) continue; m.matrixWorld.copy(engine.matrix).multiply(m.userData.M); const I = m.matrixWorld.clone().invert(), u = m.material.uniforms; u.d.value = rt.depthTexture; u.co.value.copy(cam.position).applyMatrix4(I); u.fw.value.set(0, 0, -1).transformDirection(cam.matrixWorld).transformDirection(I);
+    if (u.cp) { u.cp.value.forEach((v, i) => { const p = volClip[i]; if (!p) v.set(0, 0, 0, 1); else { const g = p.clone().applyMatrix4(I); v.set(g.normal.x, g.normal.y, g.normal.z, g.constant); } }); const px = .14 / (u.co.value.length() * 2 * Math.tan(cam.fov * D2 / 2)) * H; u.N.value = Math.min(46, Math.max(10, px / 7)); } }
+  rnd.render(volS, cam);
+}
+
+// ---------- газ на выходе турбин: горячая струя с маревом и дымом; количество дыма — ОЦЕНКА, расход и температура — из расчёта
+const plumes = [], plG = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, .5);
+const OUTL = FL ? FL.branches.filter(b => /^e_out_[RL]$/.test(b.id)).map(b => { const a = b.pts[b.pts.length - 2], e = b.pts[b.pts.length - 1]; return [e, e.map((v, i) => v - a[i])]; }) : [];
+for (const [o, d] of OUTL) {
+  const m = new THREE.Mesh(plG, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...volU(), sm: { value: 0 }, go: { value: 0 }, ph: { value: 0 }, up: { value: V3(0, 0, 1) }, dk: { value: 0 }, len: { value: .9 } },
+    vertexShader: 'varying vec3 lp;uniform float len;void main(){lp=vec3(position.xy*.95,position.z*len);gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(lp,1.);}',
+    fragmentShader: RAY + `uniform float sm,go,ph,dk,len;uniform vec3 up;void main(){vec3 rd=normalize(lp-co),iv=1./rd,a=(vec3(-.475,-.475,0.)-co)*iv,b=(vec3(.475,.475,len)-co)*iv,mn=min(a,b),mx=max(a,b);float t0=max(max(mn.x,max(mn.y,mn.z)),0.),t1=min(min(mx.x,min(mx.y,mx.z)),dl()/dot(rd,fw));if(t1<=t0||sm<.004)discard;float dt=(t1-t0)/26.,tt=t0+dt*jt();vec4 A=vec4(0.);for(int i=0;i<26;i++){vec3 p=co+rd*tt;float s=p.z;vec3 c=p-up*(.55*s*s);float r=length(c.xy),R=.045+.20*s,n=texture(n3,vec3(c.xy*3.2,s*2.2-ph)).r,m=texture(n3,vec3(c.xy*9.,s*6.-ph*2.6)).r,e=sm*exp(-1.8*r*r/(R*R))*smoothstep(.30,.72,.6*n+.4*m+.18*(1.-s/len))*smoothstep(len,len*.35,s)*(.0045/(R*R));float o=1.-exp(-e*dt*9.);vec3 k=mix(vec3(.80,.82,.84),vec3(.13,.12,.12),dk)*(.72+.5*n);A.rgb+=(1.-A.a)*o*k;A.a+=(1.-A.a)*o;tt+=dt;}gl_FragColor=A;}` }));
+  const z = V3(...d).normalize(), x = V3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x); m.userData.M = M4().makeBasis(x, y, z).setPosition(...o); m.material.uniforms.up.value.set(x.z, y.z, 0); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; m.visible = false; volS.add(m); plumes.push(m);
+}
+vols.forEach((m, c) => m.userData.M = deck[c]);
+hooks.push(f => { for (const m of plumes) { const q = f.plume; m.visible = !!q && q[0] > .004; if (q) { const u = m.material.uniforms; u.sm.value = q[0]; u.dk.value = q[1]; u.ph.value = q[2]; } } });
+
+// ---------- потоки по flows.json: трубка по осевой линии канала; полосы бегут по ходу потока, скорость ∝ расходу из расчёта
+const SYS = { oil: [.86, .33, .01], coolant: [.01, .40, .62], fuel_low: [.90, .66, .02], fuel_high: [.92, .10, .03], air: [.16, .50, 1.0], exhaust: [.42, .24, .14] }, flows = {}, NM = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6'];
+if (FL) {
+  const by = {}; for (const b of FL.branches) by[b.id] = b;
+  const L = b => { if (b.s1 !== undefined) return b.s1; let l = 0; for (let i = 1; i < b.pts.length; i++) l += Math.hypot(...b.pts[i].map((v, k) => v - b.pts[i - 1][k])); b.s0 = b.parent && by[b.parent] ? L(by[b.parent]) : 0; b.len = l; return b.s1 = b.s0 + l; }; FL.branches.forEach(L);
+  const G2 = {}; for (const b of FL.branches) { if (b.kind === 'spray') continue; const k = b.system + (b.when === 'always' ? '' : ':' + b.when) + (b.rot === 'crank' ? '#crank' : ''); (G2[k] = G2[k] || []).push(b); }
+  for (const k in G2) {
+    const p = [], n = [], a = [], a2 = [], ix = [], SG = 12;
+    for (const b of G2[k]) {
+      const c = b.pts.map(q => V3(...q)).filter((q, i, A) => !i || q.distanceTo(A[i - 1]) > 1e-4); if (c.length < 2) continue; const gasS = b.system === 'air' || b.system === 'exhaust', r = Math.min(.05, Math.max(b.r * .9, gasS ? .008 : .0034)); let T = V3(), nn = null, s = b.s0; const cy = b.cyl ? NM.indexOf(b.cyl) : -1, gt = cy >= 0 && (b.gate || b.system === 'fuel_high') ? cy : -1, dr = b.kind === 'drops' || b.kind === 'jet' ? 1 : 0, cl = b.clip === 'piston' ? (gasS ? 1 : -1) : 0, sg = cy < 6 ? 1 : -1;
+      for (let i = 0; i < c.length; i++) {
+        T = c[Math.min(i + 1, c.length - 1)].clone().sub(c[Math.max(i - 1, 0)]).normalize(); if (!nn) nn = Math.abs(T.z) < .9 ? V3(0, 0, 1) : V3(1, 0, 0); nn = nn.clone().sub(T.clone().multiplyScalar(nn.dot(T))).normalize(); const bb = T.clone().cross(nn); if (i) s += c[i].distanceTo(c[i - 1]); const o = p.length / 3;
+        for (let j = 0; j < SG; j++) { const w = j / SG * T2, d = nn.clone().multiplyScalar(Math.cos(w)).add(bb.clone().multiplyScalar(Math.sin(w))); p.push(c[i].x + d.x * r, c[i].y + d.y * r, c[i].z + d.z * r); n.push(d.x, d.y, d.z); a.push(s, gt, dr, 0); a2.push(cl ? cy : -1, cl, c[i].y * sg * Math.sin(K.alpha) + c[i].z * Math.cos(K.alpha), b.rot_start === 'crank' ? 1 : 0); if (i < c.length - 1) { const j1 = (j + 1) % SG; ix.push(o + j, o + SG + j, o + j1, o + j1, o + SG + j, o + SG + j1); } }
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('a', new THREE.Float32BufferAttribute(a, 4)); g.setAttribute('a2', new THREE.Float32BufferAttribute(a2, 4)); g.setIndex(ix); const sy = k.split(/[:#]/)[0], gs = sy === 'air' || sy === 'exhaust';
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: gs, depthWrite: !gs, side: gs ? 2 : 0, defines: gs ? { GAS: 1 } : {}, uniforms: { c: { value: new THREE.Color().setRGB(...SYS[sy]) }, ph: { value: 0 }, fill: { value: 1e3 }, zl: { value: 1e3 }, al: { value: 1 }, act: { value: new Array(12).fill(1) }, pis: { value: new Array(12).fill(0) }, lam: { value: gs ? .10 : .055 }, t: { value: 0 } },
+      vertexShader: 'attribute vec4 a,a2;uniform float act[12],pis[12];varying float cut;varying vec4 b;varying vec3 n,v,q;varying float k;void main(){b=a;q=position;cut=a2.x<-.5?1.:a2.y>0.?a2.z-pis[int(a2.x+.5)]-.085:pis[int(a2.x+.5)]+.028-a2.z;if(a2.w>.5)cut=min(cut,-.165-position.z);k=a.y<-.5?1.:act[int(a.y+.5)];vec4 m=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-m.xyz;gl_Position=projectionMatrix*m;}',
+      fragmentShader: 'uniform vec3 c;uniform float ph,fill,zl,al,lam,t;varying float cut;varying vec4 b;varying vec3 n,v,q;varying float k;' + noise + 'void main(){if(b.x>fill||q.z>zl||cut<0.)discard;float f=b.z>.5?fract((b.x-ph*2.5)/.034):fract((b.x-ph)/lam),e=dot(normalize(n),normalize(v));\n#ifdef GAS\nfloat w=fb(vec3(q.xy*20.,q.z*20.)-vec3(b.x-ph)*8.);float o=al*k*(.16+.62*w)*(.35+.65*abs(e))*(.6+.6*smoothstep(.0,.5,f)*smoothstep(1.,.5,f));if(o<.004)discard;gl_FragColor=vec4(c*(.75+.6*w),clamp(o,0.,.92));\n#else\nif(b.z>.5&&f>.42)discard;float p=smoothstep(.0,.18,f)*smoothstep(.62,.30,f);vec3 h=mix(c*.50,c*1.30+vec3(.07),p*k)*(.52+.55*abs(e))+vec3(.35)*pow(abs(e),24.);gl_FragColor=vec4(h,1.);\n#endif\n}' }));
+    m.renderOrder = gs ? 6 : 1; m.frustumCulled = false; m.matrixAutoUpdate = false; engine.add(m); flows[k] = m;
+  }
+}
+hooks.push(f => { for (const k in flows) { const q = f.flow && f.flow[k.split('#')[0]], m = flows[k], u = m.material.uniforms; m.visible = !!q; if (!q) continue; if (k.endsWith('#crank')) m.matrix.makeRotationX(f.turn * D2); u.pis.value = K.cyl.map((_, c) => pistonS(c, f.turn * D2)); u.ph.value = q.ph || 0; u.fill.value = q.fill ?? 1e3; u.zl.value = q.zl ?? 1e3; u.al.value = q.al ?? 1; u.act.value = q.act || new Array(12).fill(1); u.c.value.setRGB(...(q.c || SYS[k.split(/[:#]/)[0]])); u.t.value = f.time || 0; } });
+
+// ---------- масло в поддоне: слои настоящей внутренней полости (oil.json) до уровня f.oilz
+const OL = await get('/oil.json', 'json'), oilM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { top: { value: 0 } }, vertexShader: 'varying vec3 n;varying float z;void main(){n=normal;z=(vec4(position,1.)).z+modelMatrix[3][2];gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float top;varying vec3 n;varying float z;void main(){float up=step(.5,n.z),s=up>.5?(z>top-.002?1.35:.80):.72+.22*abs(n.x);gl_FragColor=vec4(vec3(.80,.29,.02)*s,.80);}' }), oilD = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), sump = [];
+if (OL) for (const l of OL.layers) for (const q of l.poly) { const sh = new THREE.Shape(q.map(w => new THREE.Vector2(...w))), g = new THREE.ExtrudeGeometry(sh, { depth: OL.dz, bevelEnabled: false }); for (const [mt, ro] of [[oilD, 3], [oilM, 4]]) { const m = new THREE.Mesh(g, mt); m.position.z = l.z - OL.dz / 2; m.renderOrder = ro; m.userData.z = l.z; m.visible = false; engine.add(m); sump.push(m); } }
+hooks.push(f => { const top = f.oilz === undefined ? -9 : f.oilz; let hi = -9; for (const m of sump) { m.visible = m.userData.z <= top; if (m.visible) hi = Math.max(hi, m.userData.z); } oilM.uniforms.top.value = hi + (OL ? OL.dz / 2 : 0); });
+
+// ---------- стенд (условный): стойки под настоящие опоры двигателя
+const stand = new THREE.Group(); scene.add(stand); { const bx = (x, y, z, a, b, c, m = 'stand') => { const q = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), C[m]); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; stand.add(q); }, FZ = -1.02;
+  for (const s of [1, -1]) { bx(-.80, s * .60, (FZ - .43) / 2, .13, .11, -.43 - FZ); bx(-.80, s * .60, -.418, .20, .17, .022, 'rubber'); bx(.71, s * .47, (FZ - .05) / 2, .15, .12, -.05 - FZ); bx(.71, s * .47, -.038, .20, .15, .022, 'rubber'); bx(-.05, s * .60, FZ + .06, 1.95, .13, .12); bx(-.80, s * .60, FZ + .13, .26, .22, .02); bx(.71, s * .47, FZ + .13, .26, .22, .02); }
+  for (const x of [-.80, .71]) bx(x, 0, FZ + .06, .13, 1.2, .12); }
+
+// ---------- пол стенда
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), C.floor); floor.position.z = -1.02; floor.receiveShadow = true; scene.add(floor); scene.fog = null;
+const bgS = new THREE.Scene(), bgC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), bgM = new THREE.ShaderMaterial({ depthWrite: false, depthTest: false, uniforms: { a: { value: new THREE.Color(.80, .85, .90) }, b: { value: new THREE.Color(.46, .50, .54) } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform vec3 a,b;varying vec2 u;void main(){float d=length((u-vec2(.5,.55))*vec2(1.1,.9));gl_FragColor=vec4(mix(a,b,smoothstep(.1,.85,d)),1.);}' }); bgS.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgM));
+
+// ---------- режимы показа: список правил [часть имени или узла, режим, окраска]
+let fast = [], slow = [];
+function mode(sh) {
+  const R = sh.rules.map(r => [new RegExp(r[0]), r[1], r[2]]), cl = (sh.clip || []).map(p => new THREE.Plane(V3(p[0], p[1], p[2]).normalize(), p[3])); fast = []; slow = [];
+  for (const m of Object.values(G)) m.clippingPlanes = [];
+  volClip = cl;
+  for (const m of parts) {
+    const u = m.userData, k = u.lab + '@' + u.node + '@' + u.coll, r = R.find(q => q[0].test(k)) || [0, 'hide'], c = r[2] === 'nat' ? u.nat : r[2] === 'tech' || !r[2] ? u.tech : r[2]; m.visible = r[1] !== 'hide'; m.renderOrder = 0; m.castShadow = r[1] === 'solid' || r[1] === 'cut';
+    if (r[1] === 'solid') m.material = C[c]; else if (r[1] === 'cut') { m.material = cut(c); m.material.clippingPlanes = cl; m.material.clipShadows = true; } else if (G[r[1]]) { m.material = G[r[1]]; m.renderOrder = 5; m.castShadow = false; }
+    if (m.visible) (sh.fast && new RegExp(sh.fast).test(u.node) ? fast : slow).push(m);
+  }
+  floor.visible = stand.visible = sh.floor !== false; key.position.set(...(sh.key || [-3.2, 3.4, 5.2])); key.target.position.set(0, 0, .2); key.target.updateMatrixWorld(); key.shadow.needsUpdate = true; rnd.shadowMap.needsUpdate = true;
+}
+
+// ---------- кадр: сцена в линейный буфер (MSAA), быстрые звенья — размытие по выдержке, затем тон-кривая
+const rtO = { type: THREE.HalfFloatType, samples: 4, depthBuffer: true }, rt = new THREE.WebGLRenderTarget(W, H, { ...rtO, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) }), one = { type: THREE.HalfFloatType, depthBuffer: true }, rtD = new THREE.WebGLRenderTarget(W, H, one), rtF = new THREE.WebGLRenderTarget(W, H, one), rtA = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false }), rtB = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false }), acc = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, depthBuffer: false });
+const quad = (f, u, b) => { const s = new THREE.Scene(), m = new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, blending: b || THREE.NoBlending, transparent: !!b, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 u;' + f }); s.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m)); return { s, m }; };
+const add = quad('uniform sampler2D t;uniform float k;void main(){gl_FragColor=texture2D(t,u)*k;}', { t: { value: null }, k: { value: 1 } }, THREE.CustomBlending); add.m.blendSrc = THREE.OneFactor; add.m.blendDst = THREE.OneFactor;
+const rec = 'uniform sampler2D d;uniform vec2 px,tn;uniform float nr,fr;float lz(vec2 u){float z=texture2D(d,u).r;return nr*fr/(fr-z*(fr-nr));}vec3 vp(vec2 u){float z=lz(u);return vec3((u*2.-1.)*tn*z,z);}';
+const aoU = () => ({ d: { value: rt.depthTexture }, px: { value: new THREE.Vector2(1 / W, 1 / H) }, tn: { value: new THREE.Vector2() }, nr: { value: .05 }, fr: { value: 40 }, t: { value: null }, dir: { value: new THREE.Vector2() } });
+const ao = quad(rec + 'void main(){float z0=texture2D(d,u).r;if(z0>.99999){gl_FragColor=vec4(1.);return;}vec3 p=vp(u),a=vp(u+vec2(px.x,0.))-p,b=p-vp(u-vec2(px.x,0.)),c=vp(u+vec2(0.,px.y))-p,e=p-vp(u-vec2(0.,px.y));vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(e.z)?c:e));if(n.z>0.)n=-n;float r0=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),s=0.,w=0.;for(int i=0;i<20;i++){float k=(float(i)+r0)/20.,R=(i<10?.022:.085)*sqrt(fract(k*2.)+.05),an=float(i)*2.39996+r0*6.2832;vec2 o=vec2(cos(an),sin(an))*R/(tn*p.z*2.);vec3 v=vp(u+o)-p;float l=length(v),q=max(0.,dot(v,n)/(l+1e-5)-.12)*smoothstep(.16,.03,l);s+=q;w+=1.;}gl_FragColor=vec4(vec3(clamp(1.-2.1*s/w,0.,1.)),1.);}', aoU());
+const blur = quad(rec + 'uniform sampler2D t;uniform vec2 dir;void main(){float z=lz(u),s=0.,w=0.;for(int i=-3;i<=3;i++){vec2 q=u+dir*float(i)*px;float k=exp(-float(i*i)/6.)*smoothstep(.02,0.,abs(lz(q)-z));s+=k*texture2D(t,q).r;w+=k;}gl_FragColor=vec4(vec3(s/max(w,1e-4)),1.);}', aoU());
+const comp = quad('uniform sampler2D t,o,f;uniform float hf;void main(){vec3 c=texture2D(t,u).rgb;float a=texture2D(o,u).r;c*=mix(vec3(.10,.12,.15),vec3(1.),a);vec4 q=hf>.5?texture2D(f,u):vec4(0.);gl_FragColor=vec4(c*(1.-q.a)+q.rgb,1.);}', { t: { value: rt.texture }, o: { value: rtA.texture }, f: { value: acc.texture }, hf: { value: 0 } });
+const out = quad('uniform sampler2D t,g;uniform float e;vec3 A(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}void main(){vec3 c=A((texture2D(t,u).rgb+.55*texture2D(g,u).rgb)*e);float v=length(u-.5);c*=1.-.22*v*v;gl_FragColor=vec4(pow(c,vec3(1./2.2)),1.);}', { t: { value: null }, g: { value: null }, e: { value: .82 } });
+function camera(c) { cam.fov = c.fov; cam.position.set(...c.pos); cam.lookAt(...c.at); cam.updateProjectionMatrix(); }
+function draw(f) {                               // f: turn, shake[6], cam, sub (сколько положений в выдержке), dturn (поворот за выдержку)
+  camera(f.cam); const s = f.shake || [0, 0, 0, 0, 0, 0]; const gx = s[6] || 0, gy = s[7] || 0, gz = s[8] || 0; engine.matrix.makeTranslation(s[0] + gx, s[1] + gy, s[2] + gz).multiply(M4().makeRotationFromEuler(new THREE.Euler(s[3], s[4], s[5]))).multiply(M4().makeTranslation(-gx, -gy, -gz)); pinK = f.pin || 0; const n = f.sub || 1; Object.assign(shaft, f.shaft || {}); for (const h of hooks) h(f);
+  const show = (L, v) => { for (const m of L) m.visible = v; }, gl = rnd.getContext(), fb = r => rnd.properties.get(r).__webglFramebuffer, cc = new THREE.Color(0);
+  pose(f.turn); if (f.shadow) rnd.shadowMap.needsUpdate = true; const split = n > 1 && fast.length > 0; if (split) show(fast, false);
+  rnd.setClearColor(cc, 0); rnd.setRenderTarget(rt); rnd.clear(); rnd.render(bgS, bgC); rnd.render(scene, cam);
+  const tn = Math.tan(cam.fov * D2 / 2); for (const q of [ao, blur]) q.m.uniforms.tn.value.set(tn * W / H, tn);
+  rnd.setRenderTarget(rtA); rnd.render(ao.s, bgC); blur.m.uniforms.t.value = rtA.texture; blur.m.uniforms.dir.value.set(1, 0); rnd.setRenderTarget(rtB); rnd.render(blur.s, bgC); blur.m.uniforms.t.value = rtB.texture; blur.m.uniforms.dir.value.set(0, 1); rnd.setRenderTarget(rtA); rnd.render(blur.s, bgC);
+  if (split) {                                    // быстрые звенья: много положений за выдержку поверх глубины неподвижной сцены
+    const fl = floor.visible, sv = stand.visible; rnd.shadowMap.autoUpdate = false; scene.overrideMaterial = depthM; rnd.setRenderTarget(rtD); rnd.clear(); rnd.render(scene, cam); scene.overrideMaterial = null; floor.visible = stand.visible = false; show(slow, false); show(fast, true); rnd.setRenderTarget(rtF); rnd.clear(); rnd.setRenderTarget(acc); rnd.clear();
+    for (let i = 0; i < n; i++) {
+      pose(f.turn + (f.dturn || 0) * ((i + .5) / n - .5)); cam.setViewOffset(W, H, (i * .618) % 1 - .5, (i * .414) % 1 - .5, W, H);
+      rnd.setRenderTarget(rtF); rnd.clear(true, false, false); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb(rtD)); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb(rtF)); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.DEPTH_BUFFER_BIT, gl.NEAREST); rnd.state.bindFramebuffer(gl.FRAMEBUFFER, null); rnd.setRenderTarget(rtF);
+      rnd.render(scene, cam); add.m.uniforms.t.value = rtF.texture; add.m.uniforms.k.value = 1 / n; rnd.setRenderTarget(acc); rnd.render(add.s, bgC);
+    }
+    cam.clearViewOffset(); show(slow, true); floor.visible = fl; stand.visible = sv;
+  }
+  comp.m.uniforms.hf.value = split ? 1 : 0; rnd.setRenderTarget(rtB2); rnd.render(comp.s, bgC); rnd.autoClear = false; volumes(); bloom(); rnd.setRenderTarget(null); out.m.uniforms.t.value = rtB2.texture; out.m.uniforms.e.value = f.exp || .82; rnd.render(out.s, bgC);
+}
+const rq = [0, 1].map(() => new THREE.WebGLRenderTarget(W >> 2, H >> 2, { type: THREE.HalfFloatType, depthBuffer: false })), brt = quad('uniform sampler2D t;uniform vec2 dir;uniform float th;void main(){vec3 s=vec3(0.);float w=0.;for(int i=-8;i<=8;i++){float k=exp(-float(i*i)/26.);vec3 c=texture2D(t,u+dir*float(i)).rgb;s+=k*(th>0.?max(c-th,0.):c);w+=k;}gl_FragColor=vec4(s/w,1.);}', { t: { value: null }, dir: { value: new THREE.Vector2() }, th: { value: 0 } });
+function bloom() { const u = brt.m.uniforms, go = (src, dst, x, y, th) => { u.t.value = src.texture; u.dir.value.set(x, y); u.th.value = th; rnd.setRenderTarget(dst); rnd.render(brt.s, bgC); }; go(rtB2, rq[0], 4 / W, 0, 1.25); go(rq[0], rq[1], 0, 4 / H, 0); go(rq[1], rq[0], 10 / W, 0, 0); go(rq[0], rq[1], 0, 10 / H, 0); out.m.uniforms.g.value = rq[1].texture; }   // ореол только вокруг ярче 1,25 — пламя
+const rtB2 = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: false }), depthM = new THREE.MeshBasicMaterial({ color: 0, side: 2 });
+const idT = new THREE.WebGLRenderTarget(960, 540), idM = parts.map((m, i) => new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(((i + 1) & 255) / 255, ((i + 1) >> 8 & 255) / 255, 0, THREE.LinearSRGBColorSpace), side: 2, toneMapped: false }));
+function cull(frames) {                             // что не видно ни в одном из кадров frames — не рисуется (вид не меняется)
+  const seen = new Set(), old = parts.map(m => m.material), px = new Uint8Array(960 * 540 * 4), fl = floor.visible, sv = stand.visible; camera(frames[0].cam); pose(frames[0].turn); rnd.shadowMap.needsUpdate = true; rnd.setRenderTarget(rt); rnd.render(scene, cam); floor.visible = stand.visible = false; parts.forEach((m, i) => m.material = idM[i]);
+  for (const f of frames) { camera(f.cam); pose(f.turn); rnd.setRenderTarget(idT); rnd.setClearColor(0, 1); rnd.clear(); rnd.render(scene, cam); rnd.readRenderTargetPixels(idT, 0, 0, 960, 540, px); for (let i = 0; i < px.length; i += 4) if (px[i] || px[i + 1]) seen.add(px[i] + 256 * px[i + 1] - 1); }
+  let n = 0, t0 = 0, t1 = 0; parts.forEach((m, i) => { m.material = old[i]; if (m.visible) { t0 += m.userData.n; if (!seen.has(i)) { m.visible = false; n++; } else t1 += m.userData.n; } }); fast = fast.filter(m => m.visible); slow = slow.filter(m => m.visible); floor.visible = fl; stand.visible = sv; return [n, seen.size, t0, t1];
+}
+window.film = { cull, mode, draw, parts, nodes, vt, pistonS, K, FL, THREE, scene, engine, cam, C, G, shot: (q = .93) => rnd.domElement.toDataURL('image/jpeg', q) }; window.ready = true;
+</script>

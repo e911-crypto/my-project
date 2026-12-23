@@ -9,6 +9,7 @@
 Резьбовые отверстия в уже построенных деталях двигателя эта библиотека не режет: заявка на каждое пишется в REQ
 (деталь, точка, ось внутрь, радиус, глубина) и попадает в docs/measure/eng_requests.md.
 """
+import json
 import math
 import os
 import sys
@@ -228,6 +229,95 @@ def fillet(pts, R, da=12.0):
     return res
 
 
+def flex(P, pins=(), lam=32.0, step=2.0, hold=9.0, ends=8.0, rmin=0.0, dmax=14.0):
+    """Естественная линия кабеля: из линии P (после fillet) — кривая наименьшего изгиба. Держат её только концы (ends мм по касательной) и скобы pins (точка или
+    (точка, направление), ± hold мм), между ними линия мягко притянута к P: lam — длина, на которой сглаживается угол. Там, где радиус меньше rmin, притяжение к P
+    ослабляется, пока линия не выпрямится (но не дальше dmax от P). Замечание заказчика 23.12.2026: кабели не должны быть угловатыми."""
+    P = [V(p) for p in P]; d = np.concatenate([[0.0], np.cumsum([np.linalg.norm(b - a) for a, b in zip(P, P[1:])])]); n = max(8, int(round(d[-1] / step))); T = np.linspace(0, d[-1], n + 1); h = d[-1] / n
+    A = np.array(P); X = np.stack([np.interp(T, d, A[:, k]) for k in range(3)], 1); X0 = X.copy(); w = np.ones(n + 1); fix = (T < ends) | (T > d[-1] - ends); w[fix] = 1e4
+    for q in pins:
+        c, t = (V(q[0]), V(q[1])) if isinstance(q, tuple) else (V(q), None); r = np.linalg.norm(X0 - c, axis=1); i = int(r.argmin())
+        if r[i] > 10.0 or T[i] < ends + 4.0 or T[i] > d[-1] - ends - 4.0: continue
+        z = min([hold] + [0.16 * float(np.linalg.norm(V(o[0] if isinstance(o, tuple) else o) - c)) for o in pins if 1.0 < np.linalg.norm(V(o[0] if isinstance(o, tuple) else o) - c) < 3 * hold])   # соседняя скоба рядом — короче прямой участок
+        m = (np.abs(T - T[i]) < z) & ~fix; g = X0[min(i + 3, n)] - X0[max(i - 3, 0)]
+        if t is not None and abs(nrm(t) @ nrm(g)) > 0.5: t = nrm(t) * (1.0 if t @ g > 0 else -1.0); X[m] = c + t * (T[m] - T[i])[:, None]
+        w[m] = 1e4; fix |= m
+    D = np.zeros((n - 1, n + 1)); j = np.arange(n - 1); D[j, j] = 1; D[j, j + 1] = -2; D[j, j + 2] = 1; B = (lam / h) ** 4 * (D.T @ D)
+    for _ in range(40 if rmin else 1):
+        Y = np.linalg.solve(B + np.diag(w), w[:, None] * X); a, b = Y[1:-1] - Y[:-2], Y[2:] - Y[1:-1]; la, lb = np.linalg.norm(a, axis=1), np.linalg.norm(b, axis=1)
+        r = 0.5 * (la + lb) / np.maximum(np.arccos(np.clip((a * b).sum(1) / (la * lb), -1, 1)), 1e-6); bad = np.zeros(n + 1, bool); bad[1:-1] = r < rmin
+        if not bad.any(): break
+        k = max(2, int(rmin / h)); bad = np.convolve(bad, np.ones(2 * k + 1), "same") > 0; bad &= ~fix & (np.linalg.norm(Y - X0, axis=1) < dmax); w[bad] *= 0.6
+        if not bad.any(): break
+    Y[0], Y[-1] = X0[0], X0[-1]
+    if rmin and bend(Y)[0] < rmin: Y[fix] = X[fix]; Y = rod(Y, X0, fix, rmin)
+    return [V(y) for y in Y]
+
+
+def rod(Y, X0, fix, rmin, dead=5.0, kt=2e-4, kh=4.0, it=400):
+    """Кабель как упругий стержень: наименьшая энергия изгиба ∫κ²ds при радиусе не меньше rmin; длина свободна (в тесном повороте линия выходит петлёй наружу), точки fix
+    стоят, от исходной трассы X0 линию удерживает слабая пружина за зоной dead мм."""
+    from scipy.optimize import minimize
+    Y = np.array(Y, float); X0 = np.array(X0, float); mv_ = ~np.array(fix); sh = (int(mv_.sum()), 3)
+
+    def f(v):
+        x = Y.copy(); x[mv_] = v.reshape(sh); u = x[1:] - x[:-1]; l = np.maximum(np.linalg.norm(u, axis=1), 1e-6); t = u / l[:, None]; lm = 0.5 * (l[:-1] + l[1:]); c = (t[:-1] * t[1:]).sum(1); b = 2 * (1 - c)
+        q = b / lm ** 2 * rmin ** 2; ex = np.maximum(q - 1.0, 0.0); ls = l.mean(); E = rmin * (b / lm).sum() + kh * (lm * ex ** 2).sum()
+        dq = 2 * kh * lm * ex; dc = -2 * rmin / lm - dq * 2 / lm ** 2 * rmin ** 2; dlm = -rmin * b / lm ** 2 + kh * ex ** 2 - dq * 2 * q / lm
+        gt = np.zeros_like(t); gt[:-1] += dc[:, None] * t[1:]; gt[1:] += dc[:, None] * t[:-1]; gl = np.zeros_like(l); gl[:-1] += 0.5 * dlm; gl[1:] += 0.5 * dlm
+        dl = l[1:] - l[:-1]; E += 2.0 * (dl ** 2).sum() / ls; gl[1:] += 4.0 * dl / ls; gl[:-1] -= 4.0 * dl / ls
+        gu = (gt - (gt * t).sum(1)[:, None] * t) / l[:, None] + gl[:, None] * t; g = np.zeros_like(x); g[1:] += gu; g[:-1] -= gu
+        w = x - X0; r = np.linalg.norm(w, axis=1); e = np.maximum(r - dead, 0.0); E += kt * ls * (e ** 2).sum() * 10; g += (kt * ls * 20 * e / np.maximum(r, 1e-9))[:, None] * w
+        return E, g[mv_].ravel()
+
+    m = minimize(f, Y[mv_].ravel(), jac=True, method="L-BFGS-B", options=dict(maxiter=it, maxcor=20)); Y[mv_] = m.x.reshape(sh); return Y
+
+
+def shift(G, moves, s=26.0, pins=()):
+    """Плавный отвод линии от соседа: moves = [(место, вектор мм)], влияние убывает на длине s; у скоб pins и на концах линия остаётся на месте.
+    Места и векторы — из проверки касаний tools/blender/qa/cable_push.py."""
+    A = np.array(G, float); D = np.zeros_like(A); H = np.ones(len(A))
+    for c, v in moves:
+        D += np.exp(-((A - V(c)) ** 2).sum(1) / s ** 2)[:, None] * V(v)
+    for c in [q[0] if isinstance(q, tuple) and len(q) == 2 else q for q in pins]:
+        r2 = ((A - V(c)) ** 2).sum(1)
+        if r2.min() < 36.0: H *= 1 - np.exp(-r2 / 100.0)
+    for c in (A[0], A[-1]): H *= 1 - np.exp(-((A - c) ** 2).sum(1) / 64.0)
+    return [V(p) for p in A + D * H[:, None]]
+
+
+def moves(key, path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "cable_moves.json")):
+    """Отводы кабелей узла key (hs_, hm_, …), записанные cable_push.py."""
+    return [(c, v) for c, v in json.load(open(path)).get(key, [])] if os.path.exists(path) else []
+
+
+LINES, _DUMP = {}, []
+
+
+def lay(key, G, r, pins=()):
+    """Готовая линия кабеля узла key с учётом соседей: равновесие упругой линии с зазором до деталей (tools/hd785_dev/engine/cable_relax.py → data/cable_lines.json).
+    Линия узнаётся по радиусу и концам (± 14 мм); если конец ветви с тех пор сдвинулся вместе со стволом, он подтягивается плавно. CABLE_DUMP=<файл> — записать исходные линии."""
+    P = [V(q[0] if isinstance(q, tuple) and len(q) == 2 else q) for q in pins]; A = np.array(G, float); f = os.environ.get("CABLE_DUMP")
+    if f: _DUMP.append(dict(key=key, r=float(r), G=A.round(2).tolist(), pins=np.array(P).round(2).tolist())); json.dump(_DUMP, open(f, "w"))
+    if not LINES: p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "cable_lines.json"); LINES.update(json.load(open(p)) if os.path.exists(p) else {"": []})
+    if os.environ.get("CABLE_RAW"): return G
+    c = [(max(np.linalg.norm(A[0] - q["a"]), np.linalg.norm(A[-1] - q["b"])), q) for q in LINES.get(key, []) if abs(q["r"] - r) < 0.05]; d, q = min(c, key=lambda t: t[0]) if c else (99.0, None)
+    if d > 14.0: return G
+    X = np.array(q["X"], float); t = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(X, axis=0), axis=1))]); X += np.exp(-t / 25.0)[:, None] * (A[0] - X[0]); X += np.exp(-(t[-1] - t) / 25.0)[:, None] * (A[-1] - X[-1]); X[0], X[-1] = A[0], A[-1]; return [V(p) for p in X]
+
+
+def off(G, P):
+    """Наибольшее удаление линии G от ломаной P."""
+    A = np.array(P, float); a, u = A[:-1], A[1:] - A[:-1]; l = np.maximum((u * u).sum(1), 1e-9)
+    return max(float(np.linalg.norm(a + u * np.clip(((g - a) * u).sum(1) / l, 0, 1)[:, None] - g, axis=1).min()) for g in np.array(G, float)[::3])
+
+
+def bend(P):
+    """Наименьший радиус изгиба линии и его место."""
+    A = np.array(P); a, b = A[1:-1] - A[:-2], A[2:] - A[1:-1]; la, lb = np.linalg.norm(a, axis=1), np.linalg.norm(b, axis=1); c = np.clip((a * b).sum(1) / (la * lb), -1, 1); t = np.arccos(c); r = 0.5 * (la + lb) / np.maximum(t, 1e-6); i = int(r.argmin())
+    return float(r[i]), A[i + 1]
+
+
 def pipe(bm, P, ro, ri=0.0, seg=20):
     """Трубка (ri > 0) или пруток вдоль точек P (после fillet), рамка без скручивания."""
     P = [V(p) for p in P]; n = len(P); sg = [nrm(P[i + 1] - P[i]) for i in range(n - 1)]
@@ -404,11 +494,11 @@ class K:
         return c - a * (H / 2 + tw)
 
     # ---------------- скобы, прокладки, хомуты-половинки
-    def pclip(s, pn, c, t, n, e, cushion=None, w=None, th=1.6, D=None, bore=None):
+    def pclip(s, pn, c, t, n, e, cushion=None, w=None, th=1.6, D=None, bore=None, tail=None):
         """Скоба 04434-5DDbb: c — ось трубки, t — вдоль трубки, n — от опоры наружу (нормаль полки), e — куда уходит полка. Полки сложены вдвое,
         нижняя лежит на опоре: опора на c − n·(D/2 + th). Возвращает (точка под головкой болта, точка опоры под болтом)."""
         q = pn.split("-")[1]; D = D or int(q[1:3]); d = bore or int(q[3:5]) if int(q[3:5]) < 20 else 10; w = w or (20.0 if d >= 10 else 16.0)
-        t, n = nrm(t), nrm(n); e = nrm(V(e) - t * (V(e) @ t)); e = nrm(e - n * (e @ n)); R = D / 2.0; L = R + max(d * 1.15 + 1.0, 9.0); Le = L + d * 1.0
+        t, n = nrm(t), nrm(n); e = nrm(V(e) - t * (V(e) @ t)); e = nrm(e - n * (e @ n)); R = D / 2.0; L = R + max(d * 1.15 + 1.0, 9.0); Le = L + (tail or d * 1.0)
         line = [(Le, -R), (-R, -R), (-R, R), (R, R), (R, -R + 0.02), (Le, -R + 0.02)]; bm = bmesh.new()
         S = strip(bm, line, [R - 1e-3, R - 1e-3, R - 1e-3, th + 1.0], w, th, V(c), e, n, t if np.cross(e, n) @ t > 0 else -t, ends=(3.0, 3.0), n=8)
         cut(bm, [(V(c) + e * L + n * (-R + th + 3.0), -n, d / 2 + 0.5, 2 * th + 6.0)], 24)

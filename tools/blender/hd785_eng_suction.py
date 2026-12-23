@@ -120,7 +120,7 @@ def harness(k, sb, tips):
     a = Z_ * sb; m = 0.5 * (tips[0] + tips[1]) + X_ * 45.0 - a * 6.0
     for i, t in enumerate(tips):
         o = Y_ * (3.4 if i == 0 else -3.4); pts = [t, t + a * 16.0, V(m[0] - 20.0, t[1], (t + a * 16.0)[2]), m + o * 1.0 + a * 0.0, m + X_ * 95.0 + o]
-        P = fillet([pts[0], pts[1], pts[1] + X_ * 26.0, m + X_ * 22.0 + o, pts[4]], [13.0, 14.0, 14.0]); bm = bmesh.new(); pipe(bm, P, 3.2, 0.0, 14); k.ob("heater11_cable", "600-815-9640", bm, "rubber", L.RB)
+        P = fillet([pts[0], pts[1], pts[1] + X_ * 26.0, m + X_ * 22.0 + o, pts[4]], [13.0, 14.0, 14.0]); P = L.flex(P, (), 22.0, rmin=18.0); bm = bmesh.new(); pipe(bm, P, 3.2, 0.0, 14); k.ob("heater11_cable", "600-815-9640", bm, "rubber", L.RB)
         e = P[-1]; bm = bmesh.new(); _box(bm, e[0] - 1.0, e[0] + 26.0, *((e[1], e[1] + 11.0) if i == 0 else (e[1] - 11.0, e[1])), e[2] - 8.5, e[2] + 8.5, 1.5)
         k.ob("heater11_connector", "600-815-9640", bm, "black", L.PL)
 

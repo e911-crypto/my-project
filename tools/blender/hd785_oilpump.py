@@ -223,6 +223,7 @@ def case_solid(P, H=None):
     F = np.maximum(F, -np.maximum(C2 - 0.0005, w - W_CH0 / 1000))      # ушко B над камерой: ниже стыка w 14 там крышка
     fl = SD.poly2d(P[:, :2] * 1000.0, SD.hull_circles([(PORT[0], PORT[1], R_PORT + 8.0)] + [(e[0], e[1], 11.0) for e in EARS], 32)) / 1000.0
     F = SD.smin(F, _ext(fl, P, W_PORT, W_PORT + 10.0, 1.5), 0.004)          # плоская плита фланца всасывания 10 мм [Т35]
+    F = np.maximum(F, w - W_FRONT / 1000)                                  # сглаживание SD.smin выпучивало торец на 1 мм — венец шестерни 5 тёр корпус (23.12.2026)
     return np.maximum(F, -_idler_cut(P))
 
 

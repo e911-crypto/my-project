@@ -50,7 +50,7 @@ R_PP, R_PP_IN, L_PP = 0.026, 0.012, 0.112                     # палец Ø52
 R_BE = HCR.R_PIN + 0.003            # расточка нижней головки (вкладыш 3 мм)
 R_SE, R_SE_OUT = 0.0301, 0.042      # расточка и наружный радиус верхней головки
 W_BE, W_SE, W_SH = 0.0425, 0.040, 0.030                        # ширина нижней и верхней головок, стержня
-BOLT_Z, BOLT_X, BOLT_D = 0.064, 0.013, 0.012
+BOLT_Z, BOLT_X, BOLT_D = 0.064, 0.0106, 0.012      # 23.12.2026: BOLT_X 13 → 10,6 — головки двух М12 и шайбы Ø21 в ширине шатуна 42,5 (было: шайба на 3,7 мм за торцом, в соседнем шатуне)
 CAP_SEAT = 0.040                    # опорная плоскость головок болтов ниже разъёма
 GAP = 0.0001
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
@@ -103,7 +103,7 @@ def _templates(coll, M):
     prof += [(R_PISTON, H_COMP - 0.002), (R_PISTON - 0.002, H_COMP), (0.046, H_COMP), (0.044, H_COMP - 0.016), (0.030, H_COMP - 0.019), (HF.TINY, H_COMP - 0.009)]
     bm = bmesh.new(); HF._rev(bm, (0, 0, 0), Y, prof, 64)
     p = _new(coll, M, "piston", bm, "steel_light", RHO_AL)
-    _add(p, lambda b: [HF._cyl(b, (sx * 0.021, 0, 0), X * sx, 0.037, 0.0405, 40) for sx in (1, -1)])                # бобышки пальца
+    _add(p, lambda b: [HF._cyl(b, (sx * 0.021, 0, 0), X * sx, 0.037, 0.0375, 40) for sx in (1, -1)])                # бобышки пальца до x 58,5: углы на R 69,2 (было 61,5 и R 71,8 — за зеркалом гильзы, испытание движением 23.12.2026)
     _cut(p, lambda b: HB._solid_cyl(b, (-0.09, 0, 0), X, R_PP + 0.0001, 0.18, 48))                                   # отверстие пальца
     _cut(p, lambda b: [HF._tube(b, (sx * 0.0565, 0, 0), X * sx, R_PP - 0.001, R_PP + 0.0016, 0.0022, 48) for sx in (1, -1)])   # канавки стопорных колец
     # каждая выборка — отдельным вычитанием: пересекающиеся коробки в одном резце давали пустую сетку поршня (23.12.2026)
@@ -178,7 +178,7 @@ def _templates(coll, M):
     _cut(bush, lambda b: HB._solid_cyl(b, (0, L + R_SE + 0.002, 0), -Y, 0.003, 0.008, 12))
     T["rod_bushing"] = (bush, "6261-31-3140", "R")
     for k, (a0, a1) in enumerate(((-math.pi / 2, math.pi / 2), (math.pi / 2, 3 * math.pi / 2))):
-        bm = bmesh.new(); HCR._arc_shell(bm, -0.022, 0.022, HCR.R_PIN + 0.0002, R_BE - 0.0001, a0 + 0.003, a1 - 0.003, 32)
+        bm = bmesh.new(); HCR._arc_shell(bm, -0.018, 0.018, HCR.R_PIN + 0.0002, R_BE - 0.0001, a0 + 0.003, a1 - 0.003, 32)
         o = _new(coll, M, "rod_metal", bm)
         _cut(o, lambda b: HB._solid_cyl(b, (0, (R_BE + 0.002) * (1 if k == 0 else -1), 0), Y * (-1 if k == 0 else 1), 0.003, 0.008, 12))
         T["rod_metal%d" % k] = (o, "(без номера) Metal,Standard", "R")
@@ -186,7 +186,7 @@ def _templates(coll, M):
     for sx in (1, -1):
         for sz in (1, -1):
             base = Vector((sx * BOLT_X, -CAP_SEAT, sz * BOLT_Z))
-            bm = bmesh.new(); HF._washer(bm, base, -Y, BOLT_D, 0.003)
+            bm = bmesh.new(); HF._rev(bm, base, -Y, [(0.0063, 0), (0.0101, 0), (0.0105, 0.0004), (0.0105, 0.0026), (0.0101, 0.003), (0.0063, 0.003)], 40)
             T["rod_washer%d%d" % (sx, sz)] = (_new(coll, M, "rod_washer", bm), "6215-31-3330", "R")
             bm = bmesh.new(); HF._bolt(bm, base - Y * 0.003, -Y, BOLT_D, 0.003 + CAP_SEAT + 0.034)
             T["rod_bolt%d%d" % (sx, sz)] = (_new(coll, M, "rod_bolt", bm), "6215-31-3310", "R")

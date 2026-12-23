@@ -14,6 +14,7 @@ import bmesh
 import bpy
 import numpy as np
 
+import hd785_decals
 import hd785_eng_lib as L
 import hd785_frame as HF
 import hd785_sdf as SD
@@ -32,7 +33,7 @@ XF, XR = -673.9, -624.3                                                   # пе
 P1, P2 = V(XF + 0.8, 171.6, 503.3), V(XR - 0.8, 149.0, 503.3)             # порты М14: трубка 19, шланг 15 (цековка 0,8)
 TH = V(-700.0, 355.0, 161.5)                                              # торец корпуса термостатов
 CL1, CL2 = V(-760.2, 389.2, 266.0), V(-731.0, 246.0, 496.3)               # опоры скоб 22: прилив крышки, кронштейн 426-06-11570
-FT = V(-566.0, 262.0, 248.0)                                              # торец бобышки блока под штуцер 16
+FT = V(-566.0, 194.0, 290.0)                                              # торец бобышки блока под штуцер 16: сплошная перемычка под распредвалом (стенка z 289…302, металла ≥ 125 мм); было y 262 — в тоннеле распредвала
 
 
 def blue(M):
@@ -90,6 +91,9 @@ def valve(k):
         q = 2 * math.pi * j / 96; r = 24.0 - 2.6 * max(0.0, -math.cos(8 * q)) ** 0.7; pts.append((r * math.cos(q), r * math.sin(q)))
     bm = bmesh.new(); plate(bm, f(92.0), X_, Y_, Z_, pts, 10.0, [(0, 0, 4.1)] + [(14.5 * math.cos(2 * math.pi * j / 6), 14.5 * math.sin(2 * math.pi * j / 6), 2.6) for j in range(6)], r=1.6); k.ob("valve_knob", "600-411-1240", bm, "zinc")
     bm = bmesh.new(); L.rev(bm, f(102.02), Z_, [(4.2, 0), (11.5, 0), (11.5, 0.8), (4.2, 0.8)], 36); k.ob("valve_label", "600-411-1260", bm, "ext_label", L.AL)
+    bm = bmesh.new()
+    for s_, d_ in (("OPEN", 1.0), ("SHUT", -1.0)): hd785_decals.text(bm, s_, None, None, None, None, 2.6, align="CENTER", fn=hd785_decals.on_ring(f(102.82), Z_, Y_, 8.0 if d_ > 0 else 10.6, d_))
+    k.ob("valve_label_text", "600-411-1260 (печать)", bm, "ext_label_black", L.PL)                         # слова — ОЦЕНКА
     a = np.linspace(0.10, 2 * math.pi - 0.10, 40); bm = bmesh.new(); plate(bm, f(102.84), X_, Y_, Z_, [(6.9 * math.cos(q), 6.9 * math.sin(q)) for q in a] + [(4.2 * math.cos(q), 4.2 * math.sin(q)) for q in a[::-1]], 2.0, r=0.2); k.ob("valve_spring_washer", "600-411-1290", bm, "zinc")
     bm = bmesh.new(); FST.nut(bm, mv(f(104.86)), dv(Z_), 0.008, 0.0065, conv=HF._bl); k.ob("valve_nut", "600-411-1280", bm, "zinc")
 
@@ -135,7 +139,7 @@ def tubes(k):
     e3 = P2 + X_ * (1.5 + 6.5); k.need("adapter@6219-61-8730", P2 + X_ * 0.78, -X_, 13.5, 0.8, "цековка порта шланга 15"); k.need("adapter@6219-61-8730", P2 + X_ * 0.78, -X_, 6.3, 22.0, "порт М14 шланга 15")
     k.need("adapter@6219-61-8730", EYE + V(0, YP[1], -0.02), -Z_, 3.4, 24.0, "порт до канала М14"); k.banjo("07206-31014", "07005-01412", e3, X_, 14)
     j = e3 + V(6.0, 34.0, -58.0); k.tube("hose_elbow", "6219-61-8570", [e3, e3 - Z_ * 40.0, j], 5.0, 3.6, [16.0], ((e3, X_, 14), None), "zinc")
-    k.need("cylinder_block", FT, -Z_, 6.3, 24.0, "порт М14 штуцера 16 рис. 120 (место — ОЦЕНКА)", boss=(13.0, 12.0)); d = nrm(j - (e3 - Z_ * 40.0)); h0 = FT + Z_ * 1.6
+    k.need("cylinder_block", FT, -Z_, 6.3, 24.0, "порт М14 штуцера 16 рис. 120 (место — ОЦЕНКА)", boss=(13.0, 36.0)); d = nrm(j - (e3 - Z_ * 40.0)); h0 = FT + Z_ * 1.6
     bm = bmesh.new(); FST.ring_washer(bm, mv(FT + Z_ * 0.02), dv(Z_), 0.0072, 0.0105, 0.0015, conv=HF._bl); k.ob("seal_washer", "07005-01412", bm, "bronze", L.CU)
     bm = bmesh.new(); FST.stud(bm, mv(h0 - Z_ * 13.0), dv(Z_), 0.014, 0.01305, conv=HF._bl); FST.hex_body(bm, mv(h0), dv(Z_), 0.0127, 0.009, conv=HF._bl); FST.stud(bm, mv(h0 + Z_ * 8.95), dv(Z_), 0.01905, 0.015, conv=HF._bl)
     L.rev(bm, h0 + Z_ * 23.9, Z_, [(0, 0), (7.6, 0), (5.0, 4.0), (0, 4.0)], 28, False); cut(bm, [(h0 - Z_ * 20.0, Z_, 4.0, 70.0)], 20); k.ob("hose_fitting", "07212-50814", bm, "zinc")

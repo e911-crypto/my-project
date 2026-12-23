@@ -11,6 +11,7 @@ import math
 import bmesh
 import numpy as np
 
+import hd785_decals
 import hd785_eng_lib as L
 import hd785_frame as HF
 import hd785_oilfilter as HOF
@@ -45,6 +46,9 @@ def switch(k, pn, c, ax):
     k.ob("switch_nut", n % "гайки М8", bm, "zinc")
     a = np.linspace(math.radians(55), math.radians(125), 13); P = [(26.35 * math.cos(q), 26.35 * math.sin(q)) for q in a] + [(26.03 * math.cos(q), 26.03 * math.sin(q)) for q in a[::-1]]
     bm = bmesh.new(); plate(bm, C - ax * 32.0, side, Y_, ax, P, 38.0, r=0.02); k.ob("switch_label", n % "табличка", bm, "ext_red", L.AL)
+    bm = bmesh.new(); g = hd785_decals.on_cyl(C - ax * 13.0, ax, Y_, 26.38)                                # печать: слова и раскладка — ОЦЕНКА, номер — каталог
+    for s_, y_, h_ in (("KOMATSU", 4.6, 4.6), ("DC 24V", -2.2, 3.8), (pn, -8.0, 3.2)): hd785_decals.text(bm, s_, None, None, None, None, h_, align="CENTER", width=33.0, fn=lambda x, y, h, y_=y_: g(x, y + y_, h))
+    k.ob("switch_label_text", n % "печать", bm, "ext_label", L.PL)
     return T
 
 
@@ -56,7 +60,7 @@ def cable(k, pn, e1, e2, mid, R=16.0, rw=4.2):
         plate(lug, p + a * 0.04, d, w, a, rpoly([(ri + 2.6, -3.4), (ri + 9.0, -3.4), (ri + 9.0, 3.4), (ri + 2.6, 3.4)], 0.5, 2), 1.9, r=0.1) if np.cross(d, w) @ a > 0 else plate(lug, p + a * 0.04, w, d, a, rpoly([(-3.4, ri + 2.6), (3.4, ri + 2.6), (3.4, ri + 9.0), (-3.4, ri + 9.0)], 0.5, 2), 1.9, r=0.1)
         b = q + a * 2.6; L.rev(lug, b + d * (ri + 8.0), d, [(0, 0), (3.4, 0), (3.4, 7.0), (0, 7.0)], 20, False); pts.append((b + d * (ri + 12.0), b + d * (ri + 12.0 + s), d))
     k.ob("cable_lug", "(наконечники, в сборе %s)" % pn, lug, "zinc", L.CU)
-    line = [pts[0][0], pts[0][1]] + [V(m) for m in mid] + [pts[1][1], pts[1][0]]; bm = bmesh.new(); L.pipe(bm, L.fillet(line, [R] * (len(line) - 2)), rw, 0.0, 18)
+    line = [pts[0][0], pts[0][1]] + [V(m) for m in mid] + [pts[1][1], pts[1][0]]; bm = bmesh.new(); L.pipe(bm, L.flex(L.fillet(line, [R] * (len(line) - 2)), (), 26.0, ends=17.0, rmin=20.0), rw, 0.0, 18)
     for p, q, d in pts:
         L.rev(bm, p - d * 0.6, d, [(3.45, 0), (5.6, 0), (6.0, 1.0), (6.0, 11.0), (5.0, 15.0), (rw + 0.02, 16.0), (rw + 0.02, 8.0), (3.45, 7.0)], 24)
     k.ob("cable", pn, bm, "rubber", 2600.0)

@@ -119,7 +119,8 @@ PORT_Q, PORT_T = 62.0, -25.0   # торцы бобышек подвода (+q) �
 def back_plate(p, q, t):
     """Поз. 2 — диск (задняя стенка компрессора) Ø170 с буртом под хомут."""
     r, th = _pol(p, q)
-    return np.maximum(_ann(r, t, 31.0, 85.0, T_DISC - 5.0, T_DISC + 5.0), (r - 85.0) + (t - (T_DISC + 1.0)) * 0.36)
+    d = np.maximum(_ann(r, t, 31.0, 85.0, T_DISC - 5.0, T_DISC + 5.0), (r - 85.0) + (t - (T_DISC + 1.0)) * 0.36)
+    return np.maximum(d, -np.maximum(r - 63.5, t - (T_BACK + 1.2)))        # выточка 1,2 мм за колесом: оно вращалось вплотную к диску (23.12.2026), зазор — ОЦЕНКА
 
 
 def heat_shield(p, q, t):
@@ -132,7 +133,7 @@ def heat_shield(p, q, t):
 def rotor(p, q, t):
     """Поз. 1 — ротор: вал с колесом турбины (12 лопаток; выход Ø85,2 на t ≈ 81)."""
     r, th = _pol(p, q)
-    shaft = np.maximum(r - 10.0, slab(t, T_NUT - 14.0, 40.0))
+    shaft = np.maximum(r - 9.85, slab(t, T_NUT - 14.0, 40.0))                 # 0,15…0,2 мм до втулок: шаг сетки давал касание
     hub = np.maximum(r - _prof(t, [(33.0, 14.0), (36.0, 50.0), (40.0, 50.0), (58.0, 24.0), (84.0, 15.0), (90.0, 9.0)]), slab(t, 33.0, 90.0))
     tt = np.clip((t - C.T_SH0) / (C.T_EX0 - C.T_SH0), 0.0, 1.0)
     tip = C.R_ST + (C.R_EX - C.R_ST) * (tt * tt * (3 - 2 * tt)) - 1.2      # зазор 1,2 мм до обвода корпуса
@@ -251,7 +252,7 @@ PARTS = [
     ("impeller", "поз. 5", impeller, "aluminium", (-64, 64, -64, 64, T_IND - 7, T_BACK + 1)),
     ("nut_lock", "поз. 6", lock_nut, "steel", (-14, 14, -14, 14, T_NUT - 1, T_IND - 5)),
     ("spacer", "поз. 3", _ring(10.0, 13.5, T_BACK, T_BACK + 9.0), "steel", (-15, 15, -15, 15, T_BACK - 1, T_BACK + 10)),
-    ("flinger", "поз. 4", _ring(10.0, 19.0, T_BACK + 9.0, T_BACK + 13.0), "steel", (-20, 20, -20, 20, T_BACK + 8, T_BACK + 14)),
+    ("flinger", "поз. 4", _ring(10.0, 18.6, T_BACK + 9.0, T_BACK + 13.0), "steel", (-20, 20, -20, 20, T_BACK + 8, T_BACK + 14)),
     ("bearing_thrust", "поз. 8", _ring(10.5, 24.0, -48.0, -43.0), "bronze", (-25, 25, -25, 25, -49, -42)),
     ("bearing", "поз. 7", _ring(10.05, 12.45, -40.0, 2.0), "bronze", (-13, 13, -13, 13, -41, 3)),
     ("insert", "поз. 12", _ring(19.2, 30.0, -54.0, -49.0), "steel", (-31, 31, -31, 31, -55, -48)),

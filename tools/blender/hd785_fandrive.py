@@ -251,7 +251,8 @@ def build(coll, M):
     prof = pulley_prof(R_FN + 6.0, BX, PUL_RIM[0], PUL_RIM[1], C2["body"] + 0.4, PUL_WEB)
     bm = bmesh.new(); HPI._rev(bm, B(PUL_RIM[1], *AX), HF._bl(XN), prof, 96, True); pul = ob("pulley13", "6219-61-3710", bm, "steel", RHO_CI)
     HF._drill(pul, [(V3(PUL_WEB[0], py, pz), (1, 0, 0), 0.0066, 0.014) for py, pz in ring(B14_R, 6, math.pi / 6)])
-    ob("gasket12", "6165-61-3271", rev((PUL_WEB[1] + 1.0, *AX), [(C2["body"] + 1.0, 0.05), (C2["rfl"] - 2.0, 0.05), (C2["rfl"] - 2.0, 0.95), (C2["body"] + 1.0, 0.95)]), "rubber", RHO_RB)
+    gsk = ob("gasket12", "6165-61-3271", rev((PUL_WEB[1] + 1.0, *AX), [(C2["body"] + 1.0, 0.05), (C2["rfl"] - 2.0, 0.05), (C2["rfl"] - 2.0, 0.95), (C2["body"] + 1.0, 0.95)]), "rubber", RHO_RB)
+    HF._drill(gsk, [(V3(PUL_WEB[1] - 1.0, py, pz), (1, 0, 0), 0.0066, 0.004) for py, pz in ring(B14_R, 6, math.pi / 6)])      # болты 14 проходят сквозь прокладку
     for py, pz in ring(B14_R, 6, math.pi / 6):
         bolt("bolt14", "01010-81235", (PUL_WEB[0] - 2.5, py, pz), (-1, 0, 0), 0.012, 0.035)
         washer("washer14", "01643-31232", (PUL_WEB[0], py, pz), (-1, 0, 0), 0.0065, 0.0115, 0.0025)

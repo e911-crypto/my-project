@@ -512,8 +512,8 @@ def build(coll, M, key, F, L, rot):
     ri = lambda th: 10.0 + 2.9 * math.cos(4 * (th - math.pi / 2))
     ro = lambda th: 10.0 + 1.5 * math.cos(5 * (th - math.pi / 2)) + 0.15
     bm = bmesh.new(); _loft(bm, P, [(134.1, ri), (145.95, ri)], 160, inner=lambda th: 7.9 if (abs(6.02 * math.cos(th)) < 1.56 and math.sin(th) > 0) else 6.02)
-    _loft(bm, P, [(134.1, 17.5), (145.95, 17.5)], 160, inner=ro, c=(0.0, E_ROT))
-    ob("feed_rotor", "ND094230-0080", bm, "steel")
+    ob("feed_rotor", "ND094230-0080", bm, "steel")                       # 23.12.2026: пара разделена — наружный ротор крутится вокруг своей оси (4/5 оборотов), одной деталью он бил в корпус на 1,15 мм
+    bm = bmesh.new(); _loft(bm, P, [(134.1, 17.5), (145.95, 17.5)], 160, inner=ro, c=(0.0, E_ROT)); ob("feed_rotor_outer", "(наружный ротор, в сборе ND094230-0080)", bm, "steel")
     bm = bmesh.new(); _box(bm, P, (140.0, 0.0, 6.35), (4.9, 1.45, 1.45)); ob("feed_key", "ND094205-0060", bm, "steel")
     bm = bmesh.new(); _ring(bm, P.r().p(DU_R), U, 6.05, 11.0, 122.3, 127.0); ob("feed_seal", "ND094087-0050", bm, "rubber", RHO_RB)
     ob("feed_cover", "ND094251-0050", P.mesh((U_FEED - 1, -34, -34), (U_FEED + 12, 34, 34), 0.7, feedcover_f), "steel_light", RHO_AL)

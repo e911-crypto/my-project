@@ -5,6 +5,7 @@
 FR.route / FR.radii и от коллектора hd785_intake (стенка, дно, торцы нижних болтов ног), своих чисел коллектора здесь нет.
 Чтение рисунков, расхождения и ОЦЕНКИ — docs/measure/fuel_system_A4.md, раздел «Опоры трубок впрыска и питания». Оси двигателя, мм; s = +1 — L.H.
 """
+import hd785_decals
 import hd785_fuel_rails as FR
 import hd785_head as HH
 import hd785_intake as HI
@@ -191,20 +192,21 @@ def drops(coll, M):
         for gr in ((1,), (2,), (3, 4), (5,), (6,)):
             for y in (418.0, 412.0, 424.0, 430.0) + tuple(np.arange(406.0, 338.0, -4.0)):                               # место хомута — прямой участок спуска под дном короба
                 Q = [at(s, q, 1, y, steep=0.6) for q in gr]
-                if all(Q):
-                    break
+                if not all(Q):
+                    continue
+                c, d = np.mean([q[0] for q in Q], 0), nrm(np.mean([q[1] for q in Q], 0)); N = nrm(np.cross(d, X_)); N = N if N @ n > 0 else -N; E = np.cross(N, d)
+                xg = min(GAPS[s], key=lambda g: abs(g - c[0])); two = len(gr) == 2
+                offs = [float((q[0] - c) @ E) for q in Q] if two else [0.0]; b = 0.0 if two else 9.5 * (1 if (xg - c[0]) * E[0] > 0 else -1)
+                Np = V(N[2] * s, N[1]); e = V(Np[1], -Np[0]); p0 = V(c[2] * s, c[1]) + Np * (H7 + 0.04); pb = c + E * b; tb = (V(pb[2] * s, pb[1]) - V(c[2] * s, c[1])) @ e; yb = YB - 0.02
+                zc = p0[0] + e[0] * (yb - p0[1]) / e[1]; pe = p0 + e * (tb + 11.0); zv = ZP + 0.6; kn = []
+                if zc < zv:                                                                                # лист 1 / 2 занимает |z| до ZP: крюк идёт отвесно за ним и доворачивает к хомуту
+                    yk = p0[1] + e[1] * (zv - p0[0]) / e[0]; ym = (p0 + e * (tb - 9.0))[1]
+                    zc, kn = zv, [(zv, yk)] if yk >= ym else [tuple(p0 + e * (tb - 9.0))]                       # излом не ниже верха хомута
+                    if yk > yb - 8.0 or kn[0][0] < zv - 2.0:
+                        continue                                                           # крюк не выходит из-за листа 1 / 2 — хомут ниже
+                break
             else:
-                raise RuntimeError("нет прямого участка спуска трубок %s, ряд %d" % (gr, s))
-            c, d = np.mean([q[0] for q in Q], 0), nrm(np.mean([q[1] for q in Q], 0)); N = nrm(np.cross(d, X_)); N = N if N @ n > 0 else -N; E = np.cross(N, d)
-            xg = min(GAPS[s], key=lambda g: abs(g - c[0])); two = len(gr) == 2
-            offs = [float((q[0] - c) @ E) for q in Q] if two else [0.0]; b = 0.0 if two else 9.5 * (1 if (xg - c[0]) * E[0] > 0 else -1)
-            Np = V(N[2] * s, N[1]); e = V(Np[1], -Np[0]); p0 = V(c[2] * s, c[1]) + Np * (H7 + 0.04); pb = c + E * b; tb = (V(pb[2] * s, pb[1]) - V(c[2] * s, c[1])) @ e; yb = YB - 0.02
-            zc = p0[0] + e[0] * (yb - p0[1]) / e[1]; pe = p0 + e * (tb + 11.0); zv = ZP + 0.6; kn = []
-            if zc < zv:                                                                                # лист 1 / 2 занимает |z| до ZP: крюк идёт отвесно за ним и доворачивает к хомуту
-                yk = p0[1] + e[1] * (zv - p0[0]) / e[0]; ym = (p0 + e * (tb - 9.0))[1]
-                zc, kn = zv, [(zv, yk)] if yk >= ym else [tuple(p0 + e * (tb - 9.0))]                       # излом не ниже верха хомута
-                if yk > yb - 8.0 or kn[0][0] < zv - 2.0:
-                    raise RuntimeError("крюк 9 трубок %s, ряд %d: излом на y %.0f, |z| %.0f (хомут до y %.0f)" % (gr, s, yk, kn[0][0], ym))
+                raise RuntimeError("нет места хомута и крюка 9 на спуске трубок %s, ряд %d" % (gr, s))
             zo = max(zc + 31.0, ZW + 24.0); line = [(zo, yb), (zc, yb)] + kn + [(pe[0], pe[1])]; S = zlen(line, t)
             xs = min(max(pb[0], xg - 22.0), xg + 22.0); sc = zo - zc - 6.0; sb = S - 11.0; q = pb[0] - xs; bm = bmesh.new()
             zstrip(bm, line, t, xs, s, [(0, -25), (sc, -25), (sb - 11, q - 11.5), (S, q - 11.5), (S, q + 11.5), (sb - 11, q + 11.5), (sc, 25), (0, 25)], [(12.0, -15.5, 4.5), (12.0, 15.5, 4.5), (sb, q, 3.4)], rad=[5, 10, 12, 5, 5, 12, 10, 5])
@@ -240,12 +242,26 @@ def bar(k, pn, s, sg, nuts):
     k.ob("clamp_bar", pn, bm, "black", PL)
 
 
+def warning(coll, M, xc, s, p1, p2, t):
+    """Табличка 6217-71-9331 (рис. 145 поз. 3) посередине наклонной грани крышки: 107 × 45 мм по фото двигателя (1,87 мм/пкс) — ОЦЕНКА ± 8 %. Раскладка и цвета — по фото,
+    слова на нём не читаются: формулировка из руководства Komatsu — ОЦЕНКА (hd785_decals)."""
+    k = K(coll, M, "A9810-002001", ""); d = np.subtract(p2, p1); d = d / np.hypot(*d); c = (np.add(p1, p2)) / 2 + np.array([-d[1], d[0]]) * (t + 0.02)
+    o, n, v, u = V(xc, c[1], s * c[0]), V(0, d[0], -s * d[1]), V(0, -d[1], -s * d[0]), V(s, 0, 0); Q = lambda x0, x1, y0, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+    def lay(tag, rects, z, th, mat):
+        bm = bmesh.new()
+        for q in rects:
+            plate(bm, o + n * z, u, v, n, Q(*q), th, r=0.0)
+        k.ob("warning_plate" + tag, "6217-71-9331", bm, mat, 1400.0)
+    lay("", [(-53.5, 53.5, -22.5, 22.5)], 0.0, 0.2, "ext_label"); hd785_decals.high_pressure(k, "6217-71-9331", o + n * 0.2, u, v, n)
+
+
 def covers(coll, M):
     k = K(coll, M, "A4050-002002", "es_"); t = 3.2
     for s in (1, -1):
         o, A, T, zl = rail_frame(s); n = V(0, 0, s); bar(k, "6217-71-5261", s, 1, False); bar(k, "6217-71-5761", s, -1, True)
         P2 = lambda h, w: ((o + A * h + T * w)[2] * s, (o + A * h + T * w)[1]); xc, yo = o[0], o[1]; ye = yo + FR.E_UP; w = H_BAR + 0.02
-        a, b = P2(H_AX[s] + 9.0, w), P2(H_AX[s] - 9.0, w); line = [a, b, (zl, b[1] - (zl - b[0]) * 1.35), (zl, ye - 12.0)]
+        a, b = P2(H_AX[s] + 9.0, w), P2(H_AX[s] - 9.0, w); line = [a, b, (zl, ye + 14.0), (zl, ye - 12.0)]      # рис. 145: широкая наклонная грань (на ней табличка) до гиба над ушами, ниже — узкая полка
         S = zlen(line, t); e0, e1 = FR.S_EYE; low = S - 24.0 + 4.0; hs = [(9.0, (j - 3) * PITCH, 3.4) for j in range(7)] + [(S - 12.0, e, 4.6) for e in FR.S_EYE]; W = 3 * PITCH + 11.0
         o2 = [(0.0, -W), (0.0, W), (24.0, W + 6.0), (S - 26.0, e1 + 11.0), (S, e1 + 10.0), (S, e1 - 10.0), (low, e1 - 13.0), (low, e0 + 13.0)]
         if s > 0:                                                                                  # поз. 24: передняя лапа ниже, площадка с 4 отверстиями под хомуты 36 (рис. 86)
@@ -262,6 +278,7 @@ def covers(coll, M):
             x1, xe, y1 = xc + e0 - 2.0, xc + e0 + EAR["dx"], yo + EAR["y"]; l2 = [(zl + 0.1, y1 + 24.0), (zl + 0.1, y1), (zl + EAR["dz"] + 14.0, y1)]; k2 = bmesh.new(); S2 = zlen(l2, t - 0.2)
             zstrip(k2, l2, t - 0.2, 0.0, s, [(0, xe - 6), (12, xe - 13), (S2, xe - 13), (S2, xe + 13), (22, xe + 13), (18, x1), (0, x1)], [(S2 - 14.0, xe, 5.5)], rad=[6, 6, 12, 12, 4, 2, 2]); boolean(bm, k2, "UNION")
         k.ob("rail_cover", "6219-71-4590" if s > 0 else "6219-71-4360", bm)
+        warning(coll, M, xc, s, b, (zl, ye + 14.0), t)
         for j in range(7):
             k.bolt("01435-00635", o + A * H_AX[s] + T * (w + t + 0.02) + X_ * (j - 3) * PITCH, T)
         for e in FR.S_EYE:                                                                         # втулки 27 и болты 26 — в резьбовые головки болтов рампы 6217-71-5251
@@ -281,18 +298,24 @@ def mids(coll, M):
     for xb, gr, dx in ((COL[1][3], (1,), 12.0), (COL[1][7], (5, 6), 42.0)):
         t = t14; xc = xb - dx; Q = [at(s, q, 0, xc) for q in gr]; c = np.mean([q[0] for q in Q], 0); d = nrm(np.mean([q[1] * np.sign(q[1][0]) for q in Q], 0)); two = len(gr) == 2; m = nrm(np.cross(Q[0][0] - Q[1][0], d)) if two else nrm(n - d * (d @ n)); m = m if m @ n > 0 else -m; e = np.cross(m, d)
         offs = [float((q[0] - c) @ e) for q in Q] if two else [0.0]; b = 0.0 if two else 9.5 * np.sign(e[1]); pb = c + e * b
-        o_ = V(c[2], c[1]) + V(m[2], m[1]) * (H7 + 0.05 + (0.0 if two else 0.45) + t); g_ = -m[1] / m[2]; zl = lambda y: o_[0] + (y - o_[1]) * g_; low, k_ = lpy(0, 0.02)[0], (lpy(100, 0.02)[0] - lpy(0, 0.02)[0]) / 100.0; ya = (zl(0.0) - low) / (k_ - g_)
-        qh = pb + m * (H7 + 0.05 + (0.0 if two else 0.45) + t)                                  # где ось болта 21 проходит сквозь лист
-        yt = qh[1] + (11.0 if qh[1] > ya else -11.0); line = [lp(h27 + 12.0, 0.02), (zl(ya), ya), (zl(yt), yt)]; S = zlen(line, t); s1 = 24.0; sv = max((y0 - 327.0) / ku, math.hypot(line[0][0] - line[1][0], line[0][1] - ya) - 14.0); bm = bmesh.new()
-        o14 = [(0, -14), (s1 - 6, -31), (sv + 2, -31), (sv + 8, -dx - 11), (S, -dx - 11), (S, -dx + 11), (min(sv + 30, S - 1), -dx + 11), (sv + 16, -13), (s1 + 3, -13), (s1, 11), (0, 11)] if two else \
+        tt = t if two else 0.0                                                                     # толщина слева от хода: полка вверх — линия снаружи листа, полка вниз — у хомута
+        o_ = V(c[2], c[1]) + V(m[2], m[1]) * (H7 + 0.05 + (0.0 if two else 0.45) + tt); g_ = -m[1] / m[2]; zl = lambda y: o_[0] + (y - o_[1]) * g_; low, k_ = lpy(0, 0.02)[0], (lpy(100, 0.02)[0] - lpy(0, 0.02)[0]) / 100.0; ya = (zl(0.0) - low) / (k_ - g_)
+        qh = pb + m * (H7 + 0.05 + (0.0 if two else 0.45) + tt)                                  # где ось болта 21 проходит сквозь лист
+        yt = qh[1] + (11.0 if qh[1] > ya else -11.0); line = [lp(h27 + 12.0, 0.02), (zl(ya), ya), (zl(yt), yt)]; Rb = 1.5 if two else 3.0; S = zlen(line, t, Rb); s1 = 24.0; sv = max((y0 - 327.0) / ku, math.hypot(line[0][0] - line[1][0], line[0][1] - ya) - 14.0); bm = bmesh.new()
+        hs = S - 11.0 * math.hypot(1.0, g_); sv = min(sv, hs - 13.5) if two else sv                # переход стойки в ухо не подрезает отверстие под болт 21
+        o14 = [(0, -14), (s1 - 6, -31), (sv + 2, -31), (sv + 8, -dx - 11), (S, -dx - 11), (S, -dx + 11), (min(sv + 30, S - 1), -dx + 11), (min(sv + 16, S - 6), -13), (s1 + 3, -13), (s1, 11), (0, 11)] if two else \
               [(0, -11), (s1, -11), (s1 + 3, 13), (sv, 13), (sv + 6, -dx - 11), (S, -dx - 11), (S, -dx + 13), (min(sv + 26, S - 1), 4), (sv + 20, 42), (s1, 42), (0, 14)]
-        zstrip(bm, line, t, xb, s, o14, [(12.0, 0.0, 5.5), (S - 11.0 * math.hypot(1.0, g_), qh[0] - xb, 3.4)], rad=[9, 8, 6, 6, 5, 5, 6, 6, 5, 5, 9] if two else [9, 5, 6, 3, 3, 8, 8, 6, 8, 12, 9])
+        zstrip(bm, line, t, xb, s, o14, [(12.0, 0.0, 5.5), (hs, qh[0] - xb, 3.4)], rad=[9, 8, 6, 6, 5, 5, 6, 6, 5, 5, 9] if two else [9, 5, 6, 3, 3, 8, 8, 6, 8, 12, 9], R=Rb)
+        if not two:                                                                                # ухо довёрнуто вдоль трубки: плоскость под фланцем болта 21 перпендикулярна оси болта
+            kx, d0 = -m[0] / m[2], qh[2] - zl(qh[1])
+            for v in bm.verts:
+                w = min(1.0, max(0.0, (ya - v.co.z * 1e3) / 22.0)); w = w * w * (3 - 2 * w); v.co.y -= w * (d0 + kx * (v.co.x * 1e3 - qh[0])) / 1e3
         k.ob("bracket", "6219-71-5430", bm); k.bolt("01010-81025", leg(s, xb, h27, t + 0.04), nh, W10, into=HOST_IM[s], grip=t + 0.04, boss=BOSS10)
         clamps(k, "6217-71-6650" if two else "6217-71-6670", "6217-71-6640" if two else "6217-71-6660", c, d, m, TR, offs, [b]); k.bolt("01435-00630", pb + m * (H7 + 0.07 + (0.0 if two else 0.45) + t), m)
     t = 4.0
     # 13 (R.H.): лист на стойке ноги, назад и внутрь — полка над трубкой 6 у спуска трубки 5, хомут 22 / 23, болт 21 сверху; внизу листа приварная гайка (рис. 84)
     s = -1; n = V(0, 0, s); nh = legn(s); xb = COL[-1][8]; xc = xb + 30.0; c, d = at(s, 6, 0, xc); d = d * np.sign(d[0]); yt = c[1] + H7 + 0.04 + t; zb = abs(c[2]) + 9.5
-    line = [lp(h27 + 12.0, 0.02), lpy(yt, 0.02), (zb - 14.5, yt)]; S = zlen(line, t); sv = math.hypot(line[0][0] - line[1][0], line[0][1] - yt); bm = bmesh.new(); sh = S - 14.5
+    line = [lp(h27 + 12.0, 0.02), lpy(yt, 0.02), (zb - 14.5, yt)]; S = zlen(line, t, 8.0); sv = math.hypot(line[0][0] - line[1][0], line[0][1] - yt); bm = bmesh.new(); sh = S - 14.5
     zstrip(bm, line, t, xb, s, [(0, -11), (22, -11), (26, 14), (sv + 14, 19), (S, 19), (S, 41), (sv + 10, 46), (16, 46), (0, 14)], [(12.0, 0.0, 5.5), (sh, 30.0, 3.4)], rad=[9, 5, 5, 8, 6, 6, 8, 10, 9], R=8.0)
     nut_on(bm, leg(s, xb + 34.0, h27 + 12.0 - 24.0, 0.02), -nh, 8); k.ob("bracket", "6219-71-8130", bm); k.bolt("01010-81025", leg(s, xb, h27, t + 0.04), nh, W10, into=HOST_IM[s], grip=t + 0.04, boss=BOSS10)
     e = np.cross(U, d); clamps(k, "6217-71-6670", "6217-71-6660", c, d, U, TR, [0.0], [9.5 * np.sign(e @ n)]); k.bolt("01435-00630", V(xc, yt + 0.02, s * zb), U)

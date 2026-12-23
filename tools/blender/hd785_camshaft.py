@@ -68,7 +68,7 @@ def _one(coll, M, sgn):
     rh = sgn < 0; cy, cz = [v * 1e3 for v in HG.cam_c(sgn)]; P = lambda x, r=0.0, a=0.0: (x, cy + r * math.cos(a), cz + r * math.sin(a))
     # --- вал: хвостовик, шейка под пластину, 7 опорных шеек с канавкой, кулачки
     J = [x * 1e3 for x in HB.cam_x(sgn)]; w = [W_J1 / 2] + [W_J / 2] * 6
-    prof = [(R_SEAT - 1.5, X_NOSE), (R_SEAT, X_NOSE + 1.5), (R_SEAT, X_HUB - 0.3), (R_NECK, X_HUB - 0.3), (R_NECK, XF - 0.2), (R_J - 1.0, XF - 0.2)]
+    prof = [(R_SEAT - 1.5, X_NOSE), (R_SEAT, X_NOSE + 1.5), (R_SEAT, X_HUB - 0.3), (R_NECK, X_HUB - 0.3), (R_NECK, XF + 0.15), (R_J - 1.0, XF + 0.15)]          # бурт позади пластины: осевой зазор 0,17 (был натяг 0,18)
     for x, b in zip(J, w):
         prof += [] if x == J[0] else [(R_CORE, x - b - 4.0), (R_CORE + 4.0, x - b), (R_J - 1.0, x - b)]
         prof += [(R_J, x - b + 1.0), (R_J, x - 2.0), (R_J - 1.5, x - 1.2), (R_J - 1.5, x + 1.2), (R_J, x + 2.0), (R_J, x + b - 1.0), (R_J - 1.0, x + b)]

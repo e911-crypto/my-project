@@ -356,17 +356,24 @@ def lug_posts(s):
     return [(c - ea * POST_S, ea), (c + ea * POST_S, ea)]
 
 
+def _eng(p, w=1.0):
+    """Точка (w = 1, мм → м) или направление (w = 0) из осей двигателя (x назад, y вверх, z влево) в оси машины."""
+    q = Vector((p[0], -p[2], p[1])) * (0.001 if w else 1.0); b = EP.matrix() @ q if w else EP.matrix().to_3x3() @ q
+    return Vector((b.x, b.z, -b.y))
+
+
+def geom_m():
+    """Колена 17 / 18 и стяжки 20 в осях машины; источник размеров — hd785_exh_bracket.geom (рис. 176 + 497, 23.12.2026)."""
+    import hd785_exh_bracket as XB
+    return {q: {k: (tuple(_eng(h) for h in v) if k == "h" else _eng(v, 0.0 if k in "asdt" else 1.0)) for k, v in g.items()} for q, g in XB.geom().items()}
+
+
 def legs():
-    """Для каждой турбины в «старых» осях двигателя: C — угол колена, d — направление выхода колена, E — выход колена, Pe — торец ноги тройника,
-    tau — направление внутрь ноги. d выбрано так, что сильфон между E и Pe — дуга окружности (равные углы с хордой у обоих концов)."""
+    """Для каждой турбины в осях машины: C — угол колена, d — направление выхода, E — выход, Pe — торец ноги тройника, tau — внутрь ноги.
+    Было (до 23.12.2026): угол колена по старым выходам турбин, стяжки — к кронштейнам патрубков 5140 / 5150 (рис. 497 прочитан неверно)."""
     res = {}
-    for s in (1, -1):
-        x0, t, L = LEG[s]
-        Pe = old_p(Vector((x0, YA, ZA)) + t * L); tau = _mv(D4I, -t, 0.0)
-        C = Vector((OUT[s].x, OUT[s].y, Z_ELB[s])); d = (Pe - C).normalized()
-        for _ in range(20):
-            c = (Pe - C - d * B_ELB).normalized(); d = (c * (2 * c.dot(tau)) - tau).normalized()
-        res[s] = (C, d, C + d * B_ELB, Pe, tau)
+    for s, g in geom_m().items():
+        x0, t, L = LEG[s]; res[s] = (g["C"], g["d"], g["E"], Vector((x0, YA, ZA)) + t * L, -t)
     return res
 
 
@@ -380,27 +387,26 @@ def bellows_path(E, d, Pe, tau, step=0.002):
 
 
 def elbows_bellows(coll, M):
-    out = []
+    out = []; G = geom_m()
     for s, (C, d, E, Pe, tau) in legs().items():
-        pn = "561-02-81112" if s == 1 else "561-02-81122"
-        o = OUT[s]; z_end = o.z - CONN[s][1]; ax = lambda z_: Vector((o.x, o.y, z_))
-        # колено 17 / 18 — сварное, с одним косым стыком (рис. 497): гильза на хвостовик патрубка Ø125 / Ø117, конус, тело Ø165,2, выход с буртиком
-        nd = [(ax(z_end + 0.030), 0.0625, 0.0585), (ax(z_end - 0.037), 0.0625, 0.0585)]
+        pn = "561-02-81112" if s == 1 else "561-02-81122"; g = G[s]; e, a = g["e"], g["a"]
+        # колено 17 / 18 — сварное (рис. 497): гильза на хвостовик патрубка Ø125 / Ø117, конус, тело Ø165,2 с одним косым стыком, выход с буртиком.
+        # 17: конус на входе, затем прямое тело и угол; 18: угол сразу за гильзой, конус уже вдоль выхода
+        nd = [(e - a * 0.030, 0.0625, 0.0585), (e + a * 0.036, 0.0625, 0.0585)]
         if s == 1:
-            nd.append((ax(z_end - 0.070), R_LEG, R_LEG - T_LEG))
-        nd += [(C, R_LEG, R_LEG - T_LEG)] + cuff_nodes(E, d, R_LEG, T_LEG)
-        bm = bmesh.new(); pipe(bm, nd, 48)
-        if s == 1:                                                             # прилив пробки 24 (рис. 497): L.H. — сверху на теле, R.H. — сбоку к правому борту
-            w = EY; q = C + EZ * 0.075 + w * R_LEG
+            nd += [(e + a * 0.076, R_LEG, R_LEG - T_LEG), (C, R_LEG, R_LEG - T_LEG)]
         else:
-            w = (-EX + d * d.x).normalized(); q = C + d * 0.080 + w * R_LEG
-        ring(bm, q - w * 0.002, w, 0.0042, 0.009, 0.010, 16)                  # резьба М10 под пробку 24
+            nd += [(C, 0.0650, 0.0610), (C + d * 0.030, 0.0650, 0.0610), (C + d * 0.096, R_LEG, R_LEG - T_LEG)]
+        bm = bmesh.new(); pipe(bm, nd + cuff_nodes(E, d, R_LEG, T_LEG), 48)
+        ax, p0 = (a, e + a * 0.098) if s == 1 else (d, C + d * 0.080)            # прилив пробки 24 — со стороны «вперёд-вверх-влево» (рис. 497)
+        w = Vector((0.5, 0.75, 0.45)); w = (w - ax * w.dot(ax)).normalized(); r0 = R_LEG if s == 1 else 0.0650 + (R_LEG - 0.0650) * 50.0 / 66.0
+        q = p0 + w * r0; ring(bm, q - w * 0.004, w, 0.0042, 0.009, 0.012, 16)    # резьба М10 под пробку 24
         out.append(F._obj(coll, M, "elbow@%s@%s" % (pn, G497), bm, "steel", SS, True))
         bm = bmesh.new(); FST.bolt(bm, q + w * 0.008, w, 0.010, 0.0075, conv=_bl)
         out.append(F._obj(coll, M, "plug@07042-20108@%s" % G497, bm, "zinc", STEEL, True))
         # хомут 16 6151-11-5361 на гильзе колена (лента 22 мм, стяжка болтом)
-        out += band_clamp(coll, M, "6151-11-5361", Vector((o.x, o.y, z_end + 0.016)), -EZ, 0.0635, 0.022, EY)
-        out += omega_band(coll, M, s)
+        out += band_clamp(coll, M, "6151-11-5361", e - a * 0.016, a, 0.0635, 0.022, EY)
+        out += omega_band(coll, M, s, g)
         # сильфон 19: манжеты поверх выхода колена и ноги, на манжетах хомуты 21 и 4
         P = bellows_path(E, d, Pe, tau); S = [0.0]
         for i in range(1, len(P)):
@@ -418,57 +424,46 @@ def elbows_bellows(coll, M):
         out += band_clamp(coll, M, "561-02-61240", Pe + tau * 0.0025, tau, r_in + t_ + 0.0002, 0.025, EY, fig=G497)
         ch = (Pe - E).normalized()
         print("КОЛЕНО %s: угол %.1f°, от угла до выхода %.3f; СИЛЬФОН 19: длина %.3f, гиб %.1f°, гофров %d" % (
-            pn, math.degrees(math.acos((-EZ).dot(d))), B_ELB, Lb, 2 * math.degrees(math.acos(max(-1.0, min(1.0, ch.dot(d))))), nw))
+            pn, math.degrees(math.acos(max(-1.0, min(1.0, g["a"].dot(d))))), B_ELB, Lb, 2 * math.degrees(math.acos(max(-1.0, min(1.0, ch.dot(d))))), nw))
     return out
 
 
-Z_BAND = 2.648                                 # стяжка 20 на гильзе колена: за хомутом 16 (z 2,664…2,686), до начала гиба (z 2,641)
+def omega_band(coll, M, s, g):
+    """Стяжка 20 561-02-81340 (фото komatsu.com, 3 ракурса): лента 30 × 2 мм, на концах приварены шпильки М10 соосно ленте. Охватывает колено со
+    стороны, противоположной опоре 561-02-81141; шпильки — в отверстия её ушек, под ушком шайба 23 и две гайки 22 (рис. 497: 23, 22, 22 на
+    одной линии). Лента лежит на трубе по её поверхности (у колена 17 труба наклонена к плоскости ленты)."""
+    out = []; c, s_, t = g["c"], g["s"], g["t"]; b = s_.cross(t).normalized(); ax = g["a"] if s == 1 else g["d"]; b = b if b.dot(ax) > 0 else -b
+    half, h = (g["h"][1] - g["h"][0]).length / 2, (g["m"] - c).length; tb = 0.0020; ye = h - 0.012; rings = []      # ye — конец ленты у ушка
+    n = 48; th = math.asin(min(1.0, (R_LEG + tb) / half)) if half > R_LEG + tb else math.pi / 2
 
-
-def band_anchor(s):
-    """Резьбовые отверстия под шпильки стяжки 20 (верхняя плоскость кронштейна): левый — 2 резьбы в углу плиты кронштейна 8
-    6219-11-5140 (фото 01, 05: два резьбовых отверстия у дальнего угла), правый — язык полки кронштейна 1 6219-11-5130 (фото нет — ОЦЕНКА)."""
-    o = OUT[s]
-    y = Y_PL8 + T_BR if s == 1 else LUG[-1][2]
-    return [Vector((o.x - 0.015, y, Z_BAND)), Vector((o.x + 0.015, y, Z_BAND))]
-
-
-def omega_band(coll, M, s):
-    """Стяжка 20 561-02-81340 (фото komatsu.com, 3 ракурса): лента 30 × 2 мм, на концах приварены шпильки М10 соосно ленте.
-    Петля охватывает гильзу колена сверху, концы сходятся под ней, шпильки — в резьбу кронштейна, по гайке 22 сверху (с шайбой 23)
-    и снизу (контргайка). Место — ОЦЕНКА [«Стяжки 20: решение 22.12»]."""
-    out = []
-    o = OUT[s]
-    c0 = Vector((o.x, o.y, Z_BAND))
-    Rw = 0.0701 + 0.0015                                                       # гильза колена r 64,6 (у начала гиба до 66,4) + лента
-    A = band_anchor(s)
-    ye = A[0].y + 0.0023 + 0.008 + 0.022                                        # конец ленты: над шайбой и гайкой 22 мм шпильки
-    tip = []
-    for k, a_ in enumerate(A):
-        u, v = a_.x - c0.x, ye - c0.y
-        D = math.hypot(u, v); base = math.atan2(v, u); dl = math.acos(Rw / D)
-        tip.append(base - dl if k == 0 else base + dl)                          # касание: левой шпильки — слева, правой — справа
-    th0, th1 = tip[0], tip[1]
-    if th1 > th0:                                                               # обход через верх (по часовой, угол убывает)
-        th1 -= 2 * math.pi
-    n = 40
-    arc = [c0 + (EX * math.cos(th0 + (th1 - th0) * k / n) + EY * math.sin(th0 + (th1 - th0) * k / n)) * Rw for k in range(n + 1)]
-    E = [Vector((a_.x, ye, Z_BAND)) for a_ in A]
-    path = [E[0]] + arc + [E[1]]
-    L = sum((path[i] - path[i - 1]).length for i in range(1, len(path)))
-    bm = bmesh.new()
-    sweep_solid(bm, path, [(-0.001, -0.015), (0.001, -0.015), (0.001, 0.015), (-0.001, 0.015)], up=EZ)
-    for e in E:                                                                 # шпилька М10 с приварной втулкой на конце ленты
-        rev(bm, e - EY * 0.004, EY, [(0.0001, 0.0), (0.0075, 0.0), (0.0075, 0.016), (0.0001, 0.016)], 16)
-        FST.stud(bm, e - EY * 0.004, -EY, 0.010, (e.y - 0.004) - (A[0].y - T_BR - 0.008 - 0.006), conv=_bl)
+    def surf(ph, w, r):                                                        # точка на поверхности радиуса r вокруг оси трубы в сечении, сдвинутом на w вдоль b
+        o = c + ax * (w / ax.dot(b)); e_ = s_ * math.cos(ph) - t * math.sin(ph); return o + e_ * (r / math.sqrt(max(1e-9, 1.0 - e_.dot(ax) ** 2)))
+    path = [("leg", -1, ye), ("leg", -1, ye * 0.5)] + [("arc", math.pi - math.pi * k / n, 0) for k in range(n + 1)] + [("leg", 1, ye * 0.5), ("leg", 1, ye)]
+    r0 = R_LEG + 0.0003
+    for kind, u, v in path:
+        rg = []
+        for w, r in ((-0.015, r0), (0.015, r0), (0.015, r0 + tb), (-0.015, r0 + tb)):
+            if kind == "arc":
+                rg.append(surf(u, w, r))
+            else:                                                              # ветвь: от касания с трубой к оси шпильки
+                f = v / ye; p0 = surf(math.pi if u < 0 else 0.0, w, r); p1 = c + s_ * u * (half + (r - r0 - tb / 2)) + b * w + t * ye; rg.append(p0.lerp(p1, f))
+        rings.append(rg)
+    bm = bmesh.new(); VR = [[bm.verts.new(_bl(p)) for p in rg] for rg in rings]
+    for A, B in zip(VR[:-1], VR[1:]):
+        for i in range(4):
+            bm.faces.new((A[i], A[(i + 1) % 4], B[(i + 1) % 4], B[i]))
+    bm.faces.new(VR[0][::-1]); bm.faces.new(VR[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    L = 2 * (0.012 + 0.008 + 0.0025 + 2 * 0.0084 + 0.005) + sum((sum((q for q in B), Vector()) / 4 - sum((q for q in A), Vector()) / 4).length for A, B in zip(rings[:-1], rings[1:]))
+    for u in (-1, 1):                                                          # шпилька М10 с приварной втулкой на конце ленты
+        p = c + s_ * u * half + t * (ye - 0.009); rev(bm, p, t, [(0.0001, 0.0), (0.0065, 0.0), (0.0065, 0.013), (0.0001, 0.013)], 16)
+        FST.stud(bm, p + t * 0.004, t, 0.010, 0.009 + 0.008 + 0.008 + 0.0025 + 2 * 0.0084 + 0.005, conv=_bl)
     out.append(F._obj(coll, M, "band@561-02-81340@%s" % G497, bm, "steel", STEEL, True))
-    for a_ in A:
-        bmw = bmesh.new(); FST.ring_washer(bmw, a_, EY, 0.0055, 0.010, 0.0023, conv=_bl)
-        out.append(F._obj(coll, M, "washer@01643-31032@%s" % G497, bmw, "zinc", STEEL, True))
-        for base, ax in ((a_ + EY * 0.0023, EY), (a_ - EY * T_BR, -EY)):
-            bmn = bmesh.new(); FST.nut(bmn, base, ax, 0.010, conv=_bl)
-            out.append(F._obj(coll, M, "nut@01580-11008@%s" % G497, bmn, "zinc", STEEL, True))
-    print("СТЯЖКА 20 %s: длина ленты по средней линии %.3f м (каталог 0,42 по фото — ОЦЕНКА)" % ("L.H." if s == 1 else "R.H.", L))
+    for u in (-1, 1):
+        p = c + s_ * u * half + t * (h + 0.0081)                                # нижнее лицо ушка (толщина 8)
+        bmw = bmesh.new(); FST.ring_washer(bmw, p, t, 0.0055, 0.010, 0.0025, conv=_bl); out.append(F._obj(coll, M, "washer@01643-31032@%s" % G497, bmw, "zinc", STEEL, True))
+        for k in range(2):
+            bmn = bmesh.new(); FST.nut(bmn, p + t * (0.0026 + 0.0085 * k), t, 0.010, conv=_bl); out.append(F._obj(coll, M, "nut@01580-11008@%s" % G497, bmn, "zinc", STEEL, True))
+    print("СТЯЖКА 20 %s: длина по средней линии со шпильками %.3f м (по фото 0,42)" % ("L.H." if s == 1 else "R.H.", L))
     return out
 
 
@@ -924,12 +919,9 @@ def supports(coll, M):
 
 
 def build_exhaust(coll, M):
-    out = []
-    out += connectors(coll, M)
-    out += supports(coll, M)
-    out += elbows_bellows(coll, M)
-    for o in out:                                                              # всё, что стоит на двигателе, — на его место
-        o.data.transform(D4)
+    """Группа J3510-001001B. Патрубки турбин и их опоры (A1650-003001) стоят в двигателе — hd785_eng_outlets; connectors() и supports()
+    этого модуля — прежние версии, не вызываются (23.12.2026)."""
+    out = elbows_bellows(coll, M)
     out += ytube(coll, M)
     out += vband(coll, M)
     out += tube1(coll, M)

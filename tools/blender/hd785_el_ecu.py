@@ -23,14 +23,15 @@ from hd785_frame import _bl  # noqa: E402
 
 G = "A4710-010001"
 XB = 631.5                                                             # задний торец блока (hd785_block.X_HALF), мм, оси двигателя
-TF, LA, TP = 12.0, 130.0, 6.0                                          # фланец кронштейна, длина пальцев, плита 17 / 18
+KP = 199.0 / 190.0                                                    # 23.12.2026: рис. 141 был снят в масштабе шага 190 мм
+ST, TF, LA, TP = 28.0, 12.0, 136.0, 6.0      # стойки под фланцем (рис. 141: от торца блока до задней грани фланца 40 мм, болт 60 даёт 17,5 в блоке); #                                          # фланец кронштейна, длина пальцев, плита 17 / 18
 SA, CA = math.sin(math.radians(25)), math.cos(math.radians(25))         # наклон рядов
 SIDE = {  # центр плиты (y, z); фланец кронштейна (z, y); отверстия к блоку (z, y); пальцы (z, y) — рис. 141, ±15 мм
     1: dict(c=(460.0, 341.0), ecu="600-464-1701", br="6219-81-6950", pl="6219-81-6930", cov="6219-81-8560",
-            fl=[(432, 448), (228, 545), (88, 385), (88, 352), (130, 325), (313, 252)], bh=[(145, 419), (119, 363), (205, 330), (250, 390), (265, 300)],
+            fl=[(432, 448), (228, 545), (99, 385), (99, 352), (130, 325), (313, 252)], bh=[(153, 440), (125, 379), (257, 391), (229, 330), (180, 365), (300, 338)],
             pg=[(528, 520), (497, 562), (245, 659), (123, 446), (126, 346), (324, 252), (425, 268)], fi=[[(401, 443), (360, 356), (321, 270)], [(231, 524), (191, 438), (151, 352)]]),
     -1: dict(c=(446.0, -294.0), ecu="600-464-1271", br="6219-81-6920", pl="6219-81-6940", cov="6219-81-8570",
-             fl=[(-268, 548), (-452, 462), (-325, 252), (-140, 335), (-205, 470)], bh=[(-272, 508), (-243, 373), (-215, 317), (-300, 335), (-330, 420)],
+             fl=[(-268, 548), (-452, 462), (-325, 252), (-140, 335), (-205, 470)], bh=[(-257, 391), (-229, 330), (-196, 360), (-216, 405)],
              pg=[(-240, 660), (-265, 676), (-506, 536), (-502, 508), (-446, 285), (-362, 232), (-318, 228), (-153, 349), (-105, 392)], fi=[[(-248, 527), (-213, 452), (-167, 352)], [(-427, 461), (-374, 358), (-326, 262)]]),
 }
 U60, U60B, UPW = (60.5, 44.5), (-23.0, 44.5), (-81.0, 47.0)              # разъёмы контроллера (u, v): двигатель J1, машина J2, питание J3
@@ -39,8 +40,16 @@ BO = [(a, b) for a in (128.5, -128.5) for b in (122.5, -122.5)]         # боб
 S_EC = 68.0                                                            # опорная плоскость контроллера на охладителе
 
 
+for _d in SIDE.values():                                                # всё снятое с рис. 141 — в масштаб 199; болты к блоку bh — по приливам блока (калибровка по расточкам: распредвал ложится на 271 / 275 мм)
+    _d["c"] = tuple(q * KP for q in _d["c"])
+    for _k in ("fl", "pg"):
+        _d[_k] = [(a * KP, b * KP) for a, b in _d[_k]]
+    _d["fi"] = [[(a * KP, b * KP) for a, b in q] for q in _d["fi"]]
+B27 = ((-294.0, 345.0), (-334.0, 345.0))                                # резьба М10 под болты 32 кронштейна 27 трубы 14 (hd785_waterpump) — ОЦЕНКА места
+
+
 def frame(sd):
-    y, z = SIDE[sd]["c"]; x = (XB + TF + LA + TP) * 0.001; return Fr(EP.pt(x, y * 0.001, z * 0.001), EP.vec(1, 0, 0), EP.vec(0, CA, SA * sd))
+    y, z = SIDE[sd]["c"]; x = (XB + ST + TF + LA + TP) * 0.001; return Fr(EP.pt(x, y * 0.001, z * 0.001), EP.vec(1, 0, 0), EP.vec(0, CA, SA * sd))
 
 
 def loc(sd, z, y):
@@ -85,6 +94,9 @@ def ecu(coll, M, F, sd):
             E.cyl(pc, F.p(s0 + 32.8, u + a, v + b), F.a, 0.0012, 0.0130, 8)
     import hd785_piston; hd785_piston._close(obj(coll, M, "ecu_header", pn, G, bm, "el_blk", 1400.0)); obj(coll, M, "ecu_pins", pn, G, pc, "el_tin", 8500.0)
     bm = new(); pn_(bm, F, s0 + 27.6, rpoly(rect(-30, -79, 86, -52), 1, 2), 0.3, r=0.0); obj(coll, M, "ecu_label", pn, G, bm, "el_zincw", 1400.0)
+    import hd785_decals; bm = new()                                                                          # печать: номер — каталог, слова и раскладка — ОЦЕНКА
+    for s_, y_, h_, b_ in (("KOMATSU", -62.0, 6.4, True), ("ENGINE CONTROLLER", -69.0, 4.0, True), ("PART No. " + pn, -76.0, 4.0, False)): hd785_decals.text(bm, s_, None, None, None, None, h_, bold=b_, width=108.0, fn=lambda x, y, h, y_=y_: _bl(F.p(s0 + 27.9 + h, -26.0 + x, y_ + y)))
+    obj(coll, M, "ecu_label_text", pn, G, bm, "el_blk", 1400.0)
 
 
 def cooler(coll, M, F, sd):
@@ -119,7 +131,7 @@ PORT = (-70.0, -30.0)                                                  # два 
 def bracket(coll, M, F, sd):
     D = SIDE[sd]; f0 = -(TP + LA + TF); uv = lambda p: loc(sd, *p); bm = new(); pl = [uv(p) for p in D["fl"]]; bh = [uv(p) for p in D["bh"]]
     ar = sum(pl[i - 1][0] * pl[i][1] - pl[i][0] * pl[i - 1][1] for i in range(len(pl))); pl = pl if ar > 0 else pl[::-1]
-    pn_(bm, F, f0, rpoly(pl, 10, 4), TF, [circ(a, b, 6.8, 20) for a, b in bh], r=1.5)
+    pn_(bm, F, f0, rpoly(pl, 10, 4), TF, [circ(a, b, 6.8, 20) for a, b in bh] + ([circ(*uv(p), 4.25, 16) for p in B27] if sd < 0 else []), r=1.5)
     for col in D["fi"]:                                                  # гребёнка: три пальца, между ними вырезы R 28
         P = sorted(uv(p) for p in col); us = [p[0] for p in P]; v0 = sum(p[1] for p in P) / 3; h = 16.0; pol = [(0.0, us[0] - h), (LA, us[0] - h)]
         for a, b in ((us[0], us[1]), (us[1], us[2])):
@@ -129,10 +141,16 @@ def bracket(coll, M, F, sd):
         for a in us:
             E.cyl(cu, F.p(-TP - 34.0, a, v0), F.a, 0.00615, 0.0400, 20)
         X.boolean(bm, cu)
+    for a, b in bh:                                                      # приварные стойки между фланцем и приливами блока
+        tn(bm, F, f0 + 0.2, a, [(6.8, 0), (14.0, 0), (14.0, -ST - 0.17), (6.8, -ST - 0.17)], 32, b)       # после булевых вырезов: иначе 114 открытых рёбер
     obj(coll, M, "ecu_bracket", D["br"], G, bm, "el_gunmetal", 7200.0)
     for a, b in bh:
         E.bolt(coll, M, G, "01010-81260", "01643-31232", 0.012, 0.060, F.p(f0 + TF + 0.05, a, b), F.a)
-    c = [uv(q) for q in D["pg"]]; c = rpoly(c if sum(c[i - 1][0] * c[i][1] - c[i][0] * c[i - 1][1] for i in range(len(c))) > 0 else c[::-1], 10, 4); fh = [(p[0], sum(uv(q)[1] for q in col) / 3) for col in D["fi"] for p in [uv(q) for q in col]]; bar = uv((190.0 * sd, 517.0)); bm = new()
+    import hd785_eng_lib as EL
+    k = EL.K(coll, M, G, "")
+    for z, y in D["bh"]:
+        k.need("cylinder_block", (XB, y, z), (-1, 0, 0), 5.1, 26.0, "болт 15 01010-81260 кронштейна %s (рис. 141)" % D["br"])
+    c = [uv(q) for q in D["pg"]]; c = rpoly(c if sum(c[i - 1][0] * c[i][1] - c[i][0] * c[i - 1][1] for i in range(len(c))) > 0 else c[::-1], 10, 4); fh = [(p[0], sum(uv(q)[1] for q in col) / 3) for col in D["fi"] for p in [uv(q) for q in col]]; bar = uv((199.0 * sd, 541.0)); bm = new()
     pn_(bm, F, -TP, c, TP, [circ(a, b, 6.8, 18) for a, b in fh] + [circ(*bar, 5.5, 18)] + [circ(a, b, 5.15, 20) for a, b in BO], r=0.8)
     for a, b in BO:
         tn(bm, F, -0.2, a, [(5.15, 0), (17.0, 0), (17.0, 25.2), (5.15, 25.2)], 28, b)
@@ -167,8 +185,8 @@ def fuel(coll, M, FF):
             else:
                 FST.stud(bm, p + d * 0.0089, d, 0.018, 0.0200, conv=_bl); en[(sd, i)] = (p + d * 0.0290, d)
             obj(coll, M, "fuel_elbow" if el else "fuel_union", "6219-71-6290" if el else "6219-71-6280", G, bm, "zinc"); bm = new(); E.turn(bm, p + d * 0.0001, -d, [(0.0092 + 0.0011 * (1 + math.cos(q)), 0.0011 * (1 + math.sin(q))) for q in [2 * math.pi * j / 10 for j in range(10)]], 26); obj(coll, M, "fuel_oring", "07002-61823", G, bm, "ext_rubber", 1200.0)
-    a, b = en[(1, 1)], en[(-1, 1)]; bm = new(); W = lambda x, y, z: V(EP.pt(x * 0.001, y * 0.001, z * 0.001)); sx = XB + TF + LA + TP + 40.0
-    pts = [a[0] + a[1] * 0.024, a[0] + a[1] * 0.060, W(sx + 18, 268, 130), W(sx + 18, 262, 0), W(sx + 18, 275, -110), b[0] + b[1] * 0.060, b[0] + b[1] * 0.024]; C = E.spline(pts, a[1], -b[1], 10, 0.40); E.sweep(bm, C, 0.0088, 0.0049, 16); o = obj(coll, M, "fuel_hose", "02762-F06A4", G, bm, "ext_rubber", 1300.0); o["len_m"] = round(E.length(C), 3); o["min_r_m"] = round(E.min_radius(C), 3)
+    a, b = en[(1, 1)], en[(-1, 1)]; bm = new(); W = lambda x, y, z: V(EP.pt(x * 0.001, y * 0.001, z * 0.001)); sx = XB + ST + TF + LA + TP + 40.0
+    pts = [a[0] + a[1] * 0.024, a[0] + a[1] * 0.060, W(sx + 18, 392, 130), W(sx + 18, 384, 0), W(sx + 18, 392, -110), b[0] + b[1] * 0.060, b[0] + b[1] * 0.024]; C = E.spline(pts, a[1], -b[1], 10, 0.40); E.sweep(bm, C, 0.0088, 0.0049, 16); o = obj(coll, M, "fuel_hose", "02762-F06A4", G, bm, "ext_rubber", 1300.0); o["len_m"] = round(E.length(C), 3); o["min_r_m"] = round(E.min_radius(C), 3)
     for p, d in (a, b):                                                  # накидные гайки и кольца 11
         bm = new(); E.pipe(bm, p + d * 0.0240, d, 0.0120, 0.0090, 0.0260, 24, 0.0008); FST.nut(bm, p - d * 0.0120, d, 0.018, 0.0220, conv=_bl); obj(coll, M, "fuel_hose_nut", "02762-F06A4", G, bm, "zinc"); bm = new(); E.turn(bm, p + d * 0.0002, d, [(0.0058 + 0.0009 * math.cos(q), 0.0009 * (1 + math.sin(q))) for q in [2 * math.pi * j / 10 for j in range(10)]], 22); obj(coll, M, "fuel_oring_face", "02896-61018", G, bm, "ext_rubber", 1200.0)
 

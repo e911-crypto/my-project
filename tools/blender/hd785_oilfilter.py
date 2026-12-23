@@ -51,6 +51,7 @@ BV_Y, BV_W = 703.0, 125.0                         # бобышки перепу�
 B21 = [(x, 738.0) for x in (-527.0, -457.0, -317.0, -178.0, -38.0)]
 B22 = [(x, 694.0) for x in (-457.0, -317.0, -178.0, -38.0)]
 L21, L22 = 80.0, 120.0                            # 01435-01080 = 80, 01436-01020 = 120 (рис. 67: торец 22 на 48 мм дальше 21)
+G_BL = T_BL + PL_T                                # 23.12.2026: болт = прилив головки + планка 19 + плита 12 на всю толщину (резьба 12 мм, было 5); высота приливов 49 / 89 — ОЦЕНКА из длины болта
 G_IN, G_OUT = (29.0, 715.0, 11.5), (62.0, 664.0, 12.0)   # галереи (w, y, r): по кольцам 7 на рис. 67 (центры через 33 и 48 мм)
 X_FR = -600.0                                     # передний торец (вид справа)
 CV_B = [(12.0, 743.0), (10.0, 678.0), (89.0, 640.0), (72.0, 702.0)]                                                       # болты 8 крышки 6 (w, y)
@@ -216,7 +217,7 @@ def head_f(P):
         for sx in (-17.0, 17.0):                                                                             # два ребра от бобышки к фланцу
             s = SD.smin(s, SD.extrude(SD.poly2d(Qwy, [(96.0, 640.0), (138.0, 640.0), (118.0, 694.0), (96.0, 700.0)]), x, xs + sx - 2.5, xs + sx + 2.5, 1.0), 3.0)
         d = SD.smin(d, s, 7.0)
-    for B, L, r in ((B21, 56.0, 12.0), (B22, 96.0, 12.0)):
+    for B, L, r in ((B21, L21 - G_BL, 12.0), (B22, L22 - G_BL, 12.0)):
         for bx, by in B:
             d = SD.smin(d, SD.cyl(P, (bx, by, 0), 2, r, zw(L), zw(2.0), 1.5), 5.0)
     for (px, pw), yt in zip(TB_PORT, (690.0, 692.0)):                                                        # патрубки труб
@@ -247,7 +248,7 @@ def head_f(P):
             cut.append(_cyl_y(P, (xs + B13_R * math.cos(a), zc + B13_R * math.sin(a)), 3.4, PAD_B - 2.0, B13_Y + 51.0))
     for B, L in ((B21, L21), (B22, L22)):
         for bx, by in B:
-            cut += [_cyl_z(P, (bx, by), 5.6, zw(L), 1e3), _cyl_z(P, (bx, by), 11.5, zw(L + 40.0), zw(L - 24.0))]   # отверстие и место под головку
+            cut += [_cyl_z(P, (bx, by), 5.6, zw(L), 1e3), _cyl_z(P, (bx, by), 11.5, zw(L + 40.0), zw(L - G_BL))]   # отверстие и место под головку
     for bw, by in CV_B:
         cut.append(_cyl_x(P, (by, zw(bw)), 4.25, X_FR - 2.0, X_FR + 18.0))
     for xs in ST_X: cut.append(np.maximum(np.hypot(x - xs, z - zw(ST_W)) - 66.0, y - PAD_B))                  # привалочные плоскости переходников: без наплыва сглаживания
@@ -410,7 +411,7 @@ def label_png(path):
     im = Image.new("RGBA", (W, Hh), (255, 255, 255, 0)); dr = ImageDraw.Draw(im)
     fdir = "/usr/share/fonts/opentype/inter/"
     font = lambda name, h: ImageFont.truetype(fdir + name, int(h * k / 0.72))
-    row = lambda y: (LABEL_Y[1] - y) * Hh / (LABEL_Y[1] - LABEL_Y[0])
+    row = lambda y: (350.0 - y) * Hh / 120.0                                     # высоты строк — в полосе 230…350 мм фото патрона, от места фильтра на двигателе не зависят
     cx = W / 2
     def text(s, y, h, f, sp=0.0):
         ft = font(f, h); w = sum(dr.textlength(ch, font=ft) for ch in s) + sp * k * (len(s) - 1)
@@ -600,8 +601,8 @@ def build(coll, M):
         bm = bmesh.new(); rev(bm, (xs, CT_TOP - 26.6, zc), (0, 1, 0), [(26.0, 0.0), (46.0, 0.0), (46.0, 1.5), (26.0, 1.5)], 64, True)
         ob("cartridge20_valve", "600-211-1341", bm, "rubber", RHO_RB)
         _label(coll, M, xs, zc, B, rev, ob, math.radians(LABEL_PHI[ST_X.index(xs)]))
-    for q in B21: bolt("bolt21", "01435-01080", (*q, zw(L21 - 24.0)), OUTW, 10.0, L21)
-    for q in B22: bolt("bolt22", "01436-01020", (*q, zw(L22 - 24.0)), OUTW, 10.0, L22)
+    for q in B21: bolt("bolt21", "01435-01080", (*q, zw(L21 - G_BL)), OUTW, 10.0, L21)
+    for q in B22: bolt("bolt22", "01436-01020", (*q, zw(L22 - G_BL)), OUTW, 10.0, L22)
     # ---------------- клапан 6215-51-5601 на стенке блока под соединителем 1 ----------------
     ob("valve_body23", "6215-51-5511", sdw((V_X[0] - 4, V_Y[0] - 4, V_W[0] - 1), (V_X[1] + 4, V_Y[1] + 4, V_W[1] + 4), 1.0, valve_f), "steel", RHO_CI)
     xf = V_X[0] + Q; FW = (-1, 0, 0); BK = (1, 0, 0); u = lambda yy, ww: (yy + Q, -(ww + Q))

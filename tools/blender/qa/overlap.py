@@ -23,6 +23,7 @@ def pick(s):
 
 skip = re.compile(os.environ["SKIP"]) if os.environ.get("SKIP") else None; dmin = float(os.environ.get("DEPTH", "0.5")) / 1000; NP = int(os.environ.get("NP", "400"))
 A = [o for o in pick(os.environ["A"]) if not (skip and skip.search(o.name))]; B = [o for o in pick(os.environ.get("B", "")) if not (skip and skip.search(o.name))]
+if os.environ.get("B") == "/." and os.environ["A"] != "/.": _a = {o.name for o in A}; B = [o for o in B if o.name not in _a]          # группа × вся остальная машина
 W, BB, T, TR = {}, {}, {}, {}
 
 
@@ -74,9 +75,14 @@ for i, a in enumerate(A):
         else:
             S = tuple((s, t, d, set(random.sample(range(len(world(s))), min(6, len(world(s)))))) for s, t, d in ((a, tb, b), (b, ta, a)))
         for s, t, d, I in S:
-            c0, w0 = cnt, worst; I = list(I); I = I if len(I) <= NP else random.sample(I, NP); lo, hi = box(d)
-            for k in I:
-                p = world(s)[k]
+            c0, w0 = cnt, worst; I = list(I); I = I if len(I) <= NP else random.sample(I, NP); lo, hi = box(d); Ws = world(s); Q = [Ws[k] for k in I]
+            if ov:                                         # 23.12.2026: точки и ВДОЛЬ длинных рёбер через 4 мм — у прямой трубки вершин в середине нет, шесть трубок форсунок проходили сквозь стенку коллектора незамеченными
+                E = set()
+                for f in {f for f, _ in ov} if s is a else {f for _, f in ov}:
+                    q0 = TR[s.name][f]; E |= {tuple(sorted((int(q0[u]), int(q0[v])))) for u, v in ((0, 1), (1, 2), (2, 0))}
+                L_ = [(Ws[u], Ws[v], int(np.linalg.norm(Ws[u] - Ws[v]) / 0.004)) for u, v in E]; X = [(u, v, m, n) for u, v, n in L_ if n > 1 for m in range(1, n)]
+                X = X if len(X) <= 3 * NP else random.sample(X, 3 * NP); Q += [u + (v - u) * (m / n) for u, v, m, n in X]
+            for p in Q:
                 if (p < lo).any() or (p > hi).any():
                     continue
                 q = Vector(p); near = t.find_nearest(q)[3]

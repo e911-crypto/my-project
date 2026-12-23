@@ -26,7 +26,7 @@ for i, o in O:
     n = len(o.data.vertices); v = np.empty(n * 3); o.data.vertices.foreach_get("co", v); M = np.array(o.matrix_world); v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
     if i == 0 and rx.search(o.name.split("@")[0]):
         B.append((o.name, v))
-    elif not re.search(r"bolt|washer|nut|ring|screw", o.name.split("@")[0]):
+    elif not re.search(r"bolt|washer|ring|screw", o.name.split("@")[0]):
         T.append((o.name, v.min(0), v.max(0), o, v))
 tree = {}
 

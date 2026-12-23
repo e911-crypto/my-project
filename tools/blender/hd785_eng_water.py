@@ -50,7 +50,7 @@ def bypass(coll, M):
             k.bolt("01010-81035", o + U * sa * TH.BP_E[0] + W * sc * TH.BP_E[1] + n * (t + 0.02), n, "01643-31032")
 
 
-X_E, Z_E, Z_LN, H_E = 27.5, -98.0, -125.0, 6.2                     # ухо на головке: местные x, z; дорожка трубки; высота оси уха (прокладка 1,2 + 5)
+X_E, Z_E, Z_LN, Z_LF, H_E = 27.5, -98.0, -98.6, -125.0, 6.2                     # ухо на головке: местные x, z; дорожка трубки; высота оси уха (прокладка 1,2 + 5)
 RV, RVI = 3.5, 2.5                                                # трубка Ø7 (болт-штуцер 07206-30710 — под трубку 7)
 
 
@@ -67,11 +67,11 @@ def head_fr(s):
 def vent_front(s):
     """Передняя трубка воздухоотвода (10 — L.H., 11 — R.H.): верхнее ухо стопки, точки, конец под рукав и направление."""
     f = head_fr(s)[0]; g = 1.0 if s > 0 else -1.0; h2 = H_E + JB[10]["T"] + 1.2; c = f(X_E, h2, Z_E); th = math.radians(35.0)
-    q = f(X_E - g * 18.9, h2, Z_LN); w = f(-g * 95.0, h2, Z_LN); y = TH.Y0 * 1e3 + TH.C_CASE[1] - 1.0; xb = TH.X_F * 1e3 - 13.5
+    q = f(X_E - g * 18.9, h2, Z_LF); w = f(-g * 95.0, h2, Z_LF); y = TH.Y0 * 1e3 + TH.C_CASE[1] - 1.0; xb = TH.X_F * 1e3 - 13.5
     if s > 0:                                                                                # над левым краем кожуха к болту 7 на фланце патрубка 8A210
         zb = TH.Z0 * 1e3 - TH.B_END + 14.0 + SP16 + 1.6; P = [q, w, V(-600.0, y + 13.0, 158.0), V(xb + 24.0, y + 10.0, zb), V(xb - 14.0, y + 10.0, zb), V(xb - 14.0, y + 48.0, zb)]
     else:                                                                                    # к заднему болту 1 кожуха («a»)
-        P = [q, w, V(-616.0, y + 12.0, -160.0), V(xb + 14.0, y + VT + RV + 0.02, -192.0), V(xb + 14.0, y + 48.0, -192.0)]
+        P = [q, w, V(-616.0, y + 12.0, -160.0), V(xb + 16.5, y + VT + RV + 0.02, -175.0), V(xb + 16.5, y + 48.0, -175.0)]
     return c, P, xb, y
 
 
@@ -81,7 +81,7 @@ SP16, VT = 5.0, TH.VENT_T                                         # проста
 def vents(coll, M):
     k = K(coll, M, FIG_W, "ew_"); hp = []
     for s in (1, -1):
-        F = head_fr(s); g = 1.0 if s > 0 else -1.0; th = math.radians(35.0); up = nrm(F[0](0, 10, 0) - F[0](0, 0, 0)); bm = bmesh.new(); prev = None
+        F = head_fr(s); g = 1.0 if s > 0 else -1.0; th = math.radians(86.0); up = nrm(F[0](0, 10, 0) - F[0](0, 0, 0)); bm = bmesh.new(); prev = None
         dl = lambda f, sx: nrm(f(X_E + sx * math.sin(th) * 10, H_E, Z_E - math.cos(th) * 10) - f(X_E, H_E, Z_E))
         for i, f in enumerate(F):                                                              # трубка 9: шесть ушей, между ними дуги по дорожке
             c = f(X_E, H_E, Z_E); D = ([dl(f, -g)] if i > 0 else []) + ([dl(f, g)] if i < 5 else []); st = eye(bm, c, up, D, 10, RV)

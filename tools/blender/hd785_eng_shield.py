@@ -12,6 +12,7 @@ import math
 import bmesh
 import numpy as np
 
+import hd785_decals
 import hd785_block as HB
 import hd785_eng_lib as L
 import hd785_frame as HF
@@ -58,6 +59,7 @@ def label(k, pn, o, eu, ev, en, a, b):
         for q in (-1, 1):
             c = V(o) + V(eu) * s * (a / 2 - 6) + V(ev) * q * (b / 2 - 6) + V(en) * 0.82; L.rev(bm, c, V(en), [(0, 0), (3.2, 0), (2.4, 1.1), (0, 1.5)], 16, False)
     k.ob("shield_label", pn, bm, "ext_label", L.AL)
+    e = V(ev); up = (e if e[1] > 0 else -e) if abs(e[1]) > 0.1 else (e if e @ V(o) * 1.0 < 0 or abs(e[2]) < 0.5 else -e); hd785_decals.hot(k, pn, V(o) + V(en) * 0.80, up, en, a, b)            # верх надписи — вверх, на горизонтальной крышке — к развалу
 
 
 # ---------------------------------------------------------------- крышки 1 над передними секциями коллекторов

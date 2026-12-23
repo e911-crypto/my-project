@@ -50,12 +50,14 @@ LUG_W = {7: 15.0, 8: 42.0, 9: 60.0}
 OIL = [(36.0, -1.0), (486.0, 139.0)]; R_WIN = 18.0                  # окна масла блока и прокладки
 W_PAD, R_PORT = 42.0, 16.0                                          # площадка головки
 T10 = 18.0                                                          # плита 10: M10×85 = 18 + 42 + 25 в блоке; M10×30 = 18 + 12 в площадке
-# --- элемент 600-651-1610: 454 × 100 × 83, порты через 372, шпильки ±42 по высоте
-EL_U, EL_V, EL_R, W_EL = (15.0, 469.0), (41.0, 141.0), 28.0, -83.0
+# --- элемент 600-651-1610: 454 × 100 × 83, порты через 372, шпильки ±42 по высоте. Торцевая плита — внутри крышки на w ≈ 12…13 (совмещение разнесённого и собранного видов рис. 70:
+# от бобышки гайки 5 до плиты 28 ± 4 мм), было −2: элемент стоял на 15 мм глубже и противовесы коленвала задевали его на 8,8 мм (испытание движением 23.12.2026)
+W_PORT = 13.95                                                       # стык горловин элемента с приливами крышки
+EL_U, EL_V, EL_R, W_EL = (15.0, 469.0), (41.0, 141.0), 28.0, -68.0
 PORTS = [(56.0, 93.5), (428.0, 93.5)]
 STUDS = [(u, v + s * 42.0) for u, v in PORTS for s in (-1, 1)]
 W_NUT = 38.0                                                        # торцы бобышек гаек 5
-N_PAIR, T_PAIR, P_PAIR, W_PAIR0 = 11, 4.0, 7.1, -79.5
+N_PAIR, T_PAIR, P_PAIR, W_PAIR0 = 11, 4.0, 7.1, -64.5
 CAV_U, CAV_V, W_CAV = (17.0, 468.0), (36.0, 146.0), 19.0            # проём прокладки и полость крышки
 W_FL, W_BODY = 15.0, 26.0
 HEAT, W_HEAT = (245.0, 42.0), 33.0                                  # горловина нагревателя 22 на крышке 6 (рис. 71; ± 10 мм) и посадочная плоскость его фланца — ОЦЕНКА
@@ -156,15 +158,15 @@ def cover_f(Q, heat=False):
         for bu, bv in pts: d = SD.smin(d, HPI._cy(Q, 2, (bu, bv, 0), 13.0, 1.0, LUG_W[k], 1.5), 4.0)
     # ---- полость воды с внутренними приливами портов и рубашкой канала
     cav = SD.box(Q, (0.5 * sum(CAV_U), 0.5 * sum(CAV_V), 0.0), (0.5 * (CAV_U[1] - CAV_U[0]), 0.5 * (CAV_V[1] - CAV_V[0]), W_CAV), 14.0)
-    for pu, pv in PORTS: cav = SD.smax(cav, -HPI._cy(Q, 2, (pu, pv, 0), 26.0, 1.0, 60.0), 2.0)
-    for su, sv in STUDS: cav = np.maximum(cav, -HPI._cy(Q, 2, (su, sv, 0), 11.0, 1.0, 60.0))
+    for pu, pv in PORTS: cav = SD.smax(cav, -HPI._cy(Q, 2, (pu, pv, 0), 26.0, W_PORT, 60.0), 2.0)
+    for su, sv in STUDS: cav = np.maximum(cav, -HPI._cy(Q, 2, (su, sv, 0), 11.0, W_PORT, 60.0))
     cav = SD.smax(cav, -(_duct(Q, 11.5) - 6.0), 2.0)
     cuts = [cav, _duct(Q, 11.5)]
     if heat:                                                        # гнездо нагревателя: резьба, фаска кольца 23, площадка фланца; карман петли — часть полости воды
         cuts += [HPI._cy(Q, 2, (*HEAT, 0), 17.65, LOOP_W - 5.5, W_HEAT + 9.0), HPI._cy(Q, 2, (*HEAT, 0), 20.3, W_HEAT - 3.0, W_HEAT + 1.0), HPI._cy(Q, 2, (*HEAT, 0), 23.5, W_HEAT, W_HEAT + 9.0),
                  SD.box(Q, (HEAT[0] - LOOP_L / 2 - 1.0, HEAT[1], LOOP_W), (LOOP_L / 2 + 6.0, 13.5, 5.5), 4.0)]
     cuts += [HPI._cy(Q, 2, (*PORTS[0], 0), 15.0, -2.0, 38.0), HPI._cy(Q, 2, (*PORTS[1], 0), 15.0, -2.0, 25.0)]                # порты элемента
-    cuts += [np.maximum(HPI._cy(Q, 2, (pu, pv, 0), 22.2, -2.0, 3.7), -HPI._cy(Q, 2, (pu, pv, 0), 17.8, -3.0, 5.0)) for pu, pv in PORTS]   # канавки колец 3
+    cuts += [np.maximum(HPI._cy(Q, 2, (pu, pv, 0), 22.2, W_PORT - 3.0, W_PORT + 2.7), -HPI._cy(Q, 2, (pu, pv, 0), 17.8, W_PORT - 4.0, W_PORT + 4.0)) for pu, pv in PORTS]   # канавки колец 3
     cuts += [HPI._cy(Q, 2, (*OIL[0], 0), R_WIN, -2.0, 34.0), HPI._cy(Q, 2, (*OIL[1], 0), R_WIN, -2.0, 24.0), HPI._cy(Q, 2, (*OIL[1], 0), R_PORT, 10.0, W_PAD + 2.0)]
     for su, sv in STUDS:
         cuts += [HPI._cy(Q, 2, (su, sv, 0), 6.6, -2.0, W_NUT + 30.0), HPI._cy(Q, 2, (su, sv, 0), 10.3, W_NUT - 2.0, W_NUT + 2.0), HPI._cy(Q, 2, (su, sv, 0), 15.0, W_NUT, 90.0)]
@@ -225,7 +227,7 @@ def element(F, ob):
     top0 = W0[-1] + T_PAIR
     for pu, pv in PORTS:
         for k in range(N_PAIR): HPI._ring(bm, F.p(pu, pv, 0), F.W, 15.0, 18.5, W_EL + 2.0 if k == 0 else W0[k - 1] + T_PAIR, W0[k], 0.2)
-        HPI._ring(bm, F.p(pu, pv, 0), F.W, 15.0, 24.5, top0 + 2.5, 0.9, 0.3)
+        HPI._ring(bm, F.p(pu, pv, 0), F.W, 15.0, 24.5, top0 + 2.5, W_PORT - 0.1, 0.3)
     HPI._plate(bm, lambda t, a, b: F.p(a, b, t), W_EL, W_EL + 2.0, outer, [])
     HPI._plate(bm, lambda t, a, b: F.p(a, b, t), top0, top0 + 2.5, outer, [(q, 15.0) for q in PORTS])
     for su, sv in STUDS: FST.stud(bm, F.p(su, sv, top0 + 2.5), F.W, 0.012, (W_NUT + 17.0 - top0 - 2.5) / 1e3)
@@ -269,7 +271,7 @@ def build(coll, M):
         else: ob("cover6", "6215-61-2712", F.mesh((-24.0, -26.0, 0.0), (532.0, 222.0, 64.0), 1.4, lambda Q: cover_f(Q, True)), "steel", RHO_CI); heater(F, coll, M)
         element(F, ob)
         for pu, pv in PORTS:
-            bm = bmesh.new(); HPI._torus(bm, F.p(pu, pv, 2.45), F.W, 20.0, 1.6, 48, 10); ob("oring3", "6210-61-2520", bm, "rubber", RHO_RB)
+            bm = bmesh.new(); HPI._torus(bm, F.p(pu, pv, W_PORT + 1.45), F.W, 20.0, 1.6, 48, 10); ob("oring3", "6210-61-2520", bm, "rubber", RHO_RB)
         for su, sv in STUDS:
             bm = bmesh.new(); HPI._torus(bm, F.p(su, sv, W_NUT - 0.9), F.W, 9.0, 1.1, 36, 8); ob("oring4", "07000-A2016", bm, "rubber", RHO_RB)
             bm = bmesh.new(); FST.ring_washer(bm, F.p(su, sv, W_NUT), F.W, 0.0061, 0.0132, 0.004); FST.hex_body(bm, F.p(su, sv, W_NUT + 3.9), F.W, 0.012, 0.010, bore=0.0060); ob("nut5", "6215-61-2580", bm, "zinc")
