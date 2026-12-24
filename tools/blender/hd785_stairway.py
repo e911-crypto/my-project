@@ -542,16 +542,20 @@ def frame_pads(coll, M):
         a, b = xc - 0.0805 + t / 2, xc + 0.0805 - t / 2; yl = 2.376; h = Y_PAD - yl
         P = path2([(a + t / 2, yl), (a + t / 2, Y_PAD - t), (b - t / 2, Y_PAD - t), (b - t / 2, yl)], 0.014, 4); S = P[-1][0]; sm = S / 2
         zb = lambda y: zC(y) + 0.0002; zt = 4.790; q = h - 0.060
-        ctr = [(0.0, zb(yl)), (0.0, zb(yl) + 0.020), (q, zt), (S - q, zt), (S, zb(yl) + 0.020), (S, zb(yl)), (S - h, zb(Y_PAD)), (h, zb(Y_PAD))]
+        ctr = [(0.0, zb(yl)), (0.0, zb(yl) + 0.020), (q, zt), (S - q, zt), (S, zb(yl) + 0.020), (S, zb(yl)), (S - h, zb(Y_PAD - t)), (h, zb(Y_PAD - t))]      # у полки — лицо стойки на высоте нижней грани листа: по верхней грани нижнее ребро входило в стойку на 2 мм
         X.bent(bm, ctr, [circ(sm, z, 0.0148, 20)], t, P, lambda p, r_, v: V((p, r_, v)), r=0.0)
     # гнездо подкоса
     d = V(STRUT[1]); ax = (V(STRUT[0]) - d).normalized(); w = EX.cross(ax).normalized(); w = w if w.z > 0 else -w; u = w.cross(ax).normalized(); u = u if u.x > 0 else -u      # w — вперёд-вниз по листу
     top = d + ax * (t / 2); zf = lambda y: zC(y) + 0.0002
     g = (top.z - zf(top.y)) / (w.z + KC * w.y); f1 = 0.060; W = 0.084   # g — от оси по листу назад до лица стойки
-    X.plate(bm, top - ax * t, u, w, ax, rpoly(X.rect(-W, -g + 0.004, W, f1), 0.004, 2), t, [circ(0, 0, 0.0148, 24)], r=0.0)
-    r0 = V((0, top.y, top.z)) - w * (g - 0.004) - ax * t; r1 = V((0, top.y, top.z)) + w * f1 - ax * t; yl = 1.417
+    n0 = len(bm.verts); X.plate(bm, top - ax * t, u, w, ax, rpoly(X.rect(-W, -g + 0.004, W, f1), 0.004, 2), t, [circ(0, 0, 0.0148, 24)], r=0.0); bm.verts.ensure_lookup_table()
+    for v_ in bm.verts[n0:]:                                              # задняя кромка срезана по лицу стойки: лист наклонный, прямой торец входил нижним углом в стойку на 5,6 мм
+        p_ = V((v_.co.x, v_.co.z, -v_.co.y))
+        if (p_ - top).dot(w) < -g + 0.012:
+            s_ = (zf(p_.y) - p_.z) / (w.z + KC * w.y); p_ = p_ + w * s_; v_.co = (p_.x, -p_.z, p_.y)
+    r0 = V((0, top.y, top.z)) - ax * t; r0 = r0 + w * ((zf(r0.y) - r0.z) / (w.z + KC * w.y)); r1 = V((0, top.y, top.z)) + w * f1 - ax * t; yl = 1.417
     for sx in (-W, W - t):
-        X.plate(bm, (d.x + sx, 0, 0), EZ, EY, EX, [(r0.z, r0.y), (r1.z, r1.y), (r1.z - 0.004, r1.y - 0.030), (zf(yl) + 0.012, yl), (zf(yl), yl), (zf(r0.y), r0.y)], t, r=0.0)
+        X.plate(bm, (d.x + sx, 0, 0), EZ, EY, EX, [(r0.z, r0.y), (r1.z, r1.y), (r1.z - 0.004, r1.y - 0.030), (zf(yl) + 0.012, yl), (zf(yl), yl)], t, r=0.0)
     return [X.obj(coll, M, "frame_pads", "561-46-8A001", "J3100-118001", bm, "ext_black")]
 
 

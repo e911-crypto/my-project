@@ -42,10 +42,10 @@ def _tool(items, mi, seg, k):
     bmesh.ops.transform(t, matrix=mi, verts=t.verts[:]); bmesh.ops.recalc_face_normals(t, faces=t.faces[:]); return t
 
 
-def _fast(bm, items, mi, seg, op):
+def _fast(bm, items, mi, seg, op, nmin=4000):
     """Все цилиндры решателем MANIFOLD (плотная отливка — секунды вместо минут); не сошёлся объём или остались открытые края — False, сетка прежняя."""
     import hd785_gearcase as GC
-    if len(bm.faces) < 4000 or open_edges(bm):
+    if len(bm.faces) < nmin or open_edges(bm):
         return False
     src = bm.copy(); vb = abs(vol(bm)); vt_ = sum(math.pi * r * r * L for _, _, r, L in items)
     try:
@@ -113,6 +113,10 @@ def _work(o, holes, bosses):
             _reset(bm, src0); src0.free()
         else:
             if op == "DIFFERENCE" and _shells(bm, items, mi, seg): continue
+            src0 = bm.copy(); bmesh.ops.triangulate(bm, faces=bm.faces[:])                  # EXACT путается в многоугольных гранях (картер маховика: 19 открытых рёбер) — треугольники и MANIFOLD
+            if _fast(bm, items, mi, seg, op, 0):
+                src0.free(); continue
+            _reset(bm, src0); src0.free()
             bm.free(); raise RuntimeError("%s: %s в точке %s не выполнено" % (o.name, "прилив" if op == "UNION" else "отверстие", np.round(fail[0][0], 1)))
     v2 = abs(vol(bm)); bm.to_mesh(o.data); bm.free(); o.data.update(); return (v2 - v0) / 1e3
 

@@ -81,13 +81,21 @@ def build_one(coll, M, side):
     Rl = Matrix.Rotation(math.radians(-90.0 * sx), 4, 'X')
     Hd = Vector((0, 0, -float(sx)))                                   # направление «от гильзы» после поворота (каноническое)
     bosses = []
-    for tb in (0.14, 0.60):                                           # порты: поршневая полость (у дна), штоковая (у головки)
-        bx = box(coll, 'tmp', (0.04, 0.032, 0.04), (tb, RO - 0.004 + 0.016, 0.0), ST, bevel=0.0)
-        bx.matrix_world = Rl @ bx.matrix_world
-        bosses.append(bx)
+    # рис. 390 / 392: у днища — круглая бобышка с гнездом M24 × 1,5 под угольник 30; у головки — высокий блок, из него к днищу торчит наружный конец ORFS
+    # под гайку трубки 28 (кольцо 2). Высота оси конца — H_TB hd785_hyd_crossover (план 9JY03222); Ø42 бобышки — рис. 390 (27 пкс при k 0,52), ±3
+    import hd785_hyd_crossover as HX, hd785_hyd_lib as HL
+    TB1, TB2, T_ST = 0.14, 0.60, 0.555; HB = 0.089; HT = HX.H_TB
+    bosses.append(_rev(coll, 'tmp', [(0, RO - 0.004), (0.021, RO - 0.004), (0.021, HB - 0.0015), (0.0195, HB), (0, HB)], X * TB1, Hd, ST, 40))
+    h2 = HT + 0.020 - (RO - 0.004); bx = box(coll, 'tmp', (0.04, h2, 0.04), (TB2, RO - 0.004 + h2 / 2, 0.0), ST, bevel=0.0)
+    bx.matrix_world = Rl @ bx.matrix_world; bosses.append(bx)
     cyl = _union([barrel, eye] + bosses)
-    for tb in (0.14, 0.60):
-        _hole(coll, ST, cyl, Vector((tb, 0, 0)), Hd, 0.006, BORE - 0.005, RO + 0.05, 12)
+    bs = bmesh.new(); bs.from_mesh(cyl.data); bmesh.ops.remove_doubles(bs, verts=bs.verts[:], dist=2e-6); v0 = bs.calc_volume(); lt = lambda p, a, pr, n: HL.lathe(bmesh.new(), p, a, pr, n, False)
+    HL.cut(bs, [lt(X * TB1, Hd, [(0, HB + 0.001), (0.01375, HB + 0.001), (0.01375, HB), (0.0122, HB - 0.0024), (0.01149, HB - 0.0026), (0.01149, HB - 0.0175), (0.006, HB - 0.0175), (0.006, BORE - 0.005), (0, BORE - 0.005)], 40),
+                lt(X * TB2, Hd, [(0, BORE - 0.005), (0.006, BORE - 0.005), (0.006, HT + 0.003), (0, HT + 0.003)], 24),
+                lt(X * (TB2 - 0.021) + Hd * HT, X, [(0, 0), (HL.ORFS[6][3] / 2000.0, 0), (HL.ORFS[6][3] / 2000.0, 0.0225), (0, 0.0225)], 28)])
+    dv = (v0 - bs.calc_volume()) * 1e6                                # ≈ 7,6 + 1,9 (порт 1), 6,3 + 3,2 (порт 2)
+    if any(not e.is_manifold for e in bs.edges) or not 10.0 < dv < 26.0: raise ValueError('цилиндр поворота: порты вырезаны неверно, %.1f см³' % dv)
+    HL.orfs_face(bs, X * T_ST + Hd * HT, -X, 6, TB2 - 0.020 + 0.0005 - T_ST - HL.ORFS[6][5] / 1000.0); bs.to_mesh(cyl.data); bs.free()
     _mk(cyl, 'steer_cyl', '707-11-11E21')
     # ---------------- 24–27: поршень на хвостовике штока, гайка со стороны дна
     pr = [(0.025, t_p0), (BORE - 0.0015, t_p0), (BORE - 0.0015, t_p0 + 0.012), (BORE - 0.0055, t_p0 + 0.012),

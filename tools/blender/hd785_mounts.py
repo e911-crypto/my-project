@@ -37,7 +37,7 @@ T_BR = 0.021                                                    # лист кр�
 T_PL = 0.011                                                    # пластины 4 и 6
 #       (x, z) отверстий, верх лапы двигателя, толщина лапы, номер подушки, метка, пластина (номер, вдоль, поперёк), кронштейн рамы (x0, x1, внутренний край z)
 FRONT = dict(h=HFS.FRONT_HOLES, y=HFS.Y_LB, t=HFS.T_LB, r=0.0490, pn="569-01-81130", tag="engine_mount_front", plate=("561-01-81140", 0.2125, 0.0765), zi=0.487, half=0.128, drop=0.200)
-REAR = dict(h=[(x, HHS.PAD_Z[1] + HFS.REAR_HOLE_OUT) for x in HFS.REAR_HOLES], y=0.063, t=0.022, r=0.0470, pn="287-01-18340", tag="engine_mount_rear",
+REAR = dict(h=[(x, HHS.PAD_Z[1] + HFS.REAR_HOLE_OUT) for x in HFS.REAR_HOLES], y=HFS.Y_SH, t=HFS.T_SH, r=0.0470, pn="287-01-18340", tag="engine_mount_rear",
             plate=("561-01-61141", 0.190, 0.070), zi=0.428, half=0.116, drop=0.170)
 
 

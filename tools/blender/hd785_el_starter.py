@@ -27,6 +27,7 @@ M_IN, Z_P, Z_R = 1.75, 9, 35                                            # вну
 OA = (Z_R - Z_P) * M_IN / 2                                            # 22,75 мм — ось якоря над осью привода (рис. 132: 50 пкс = 23 мм)
 OR = 104.5                                                             # ось втягивающего реле над осью привода (вид Z рис. 132: 221 пкс = 102 мм; разрез: 234 пкс = 107,6 мм)
 import hd785_housing as HHS  # noqa: E402
+import hd785_frontsupport as HFS  # noqa: E402
 POS = tuple((*c, a) for (c, _), a in zip(HHS.STARTERS, (26.0, 37.9)))     # окна картера (y, z) и угол реле от вертикали — по трём ушам фланца на рис. 56 (невязка 0,6 мм); было свои числа (0,050; 0,308) / (−0,125; 0,286)
 XF = HHS.X_SH                                                          # привалочная плоскость плеча картера маховика (0,637; было 0,609 — плоскость стыка с блоком)
 
@@ -250,7 +251,7 @@ def magnetic(coll, M, F, Y, k, add, ex, tri, P_, A_):
         bm = new(); tn(bm, F, so + 106.8, u_, [(0, 0), (9.0, 0), (9.0, 3.0), (5.0, 3.2), (5.0, 11.0), (0, 11.0)], 24); FST.stud(bm, F.p(so + 117.0, u_), A, 0.010, 0.0380 if tg == "B" else 0.0260, conv=_bl); add("solenoid_terminal_%s" % tg, "KD0-47100-4830", bm, "el_copper", 8900.0)
     s1 = so + 127.4; c_ = F.p(s1 + 0.2, TB[0]); o, p, dd, L = E.lug(coll, M, GI, "KD0-23200-0155", c_, A, F.d(-0.45, 0.89), 0.0104, 60, tag="starter_lead_lug"); ex([o]); a30 = math.radians(-36.0); e30 = Y.d(math.cos(a30), math.sin(a30))
     bm = new(); FST.nut(bm, c_ + A * 0.0022, A, 0.010, 0.0065, conv=_bl); add("starter_nut50", "KD0-09006-0670", bm, "el_brass", 8500.0)
-    q = Y.p(262.0, OA + 57.8 * math.cos(a30), 57.8 * math.sin(a30)); C = E.spline([p + dd * (L + 0.003), q + e30 * 0.0290 + F.d(0.2, -1.0) * 0.004, q + e30 * 0.0170, q], dd, -e30, 9)
+    q = Y.p(262.0, OA + 57.8 * math.cos(a30), 57.8 * math.sin(a30)); C = E.spline([p + dd * (L + 0.003), q + e30 * 0.0170, q], dd, -e30, 9)               # без петли к блоку: зазор до него 2,4 мм (было −3,5), R 7 мм — короткая плетёная перемычка
     bm = new(); E.sweep(bm, [p] + C, 0.0055, 0.0, 12); add("starter_lead", "KD0-23200-0155", bm, "el_copper", E.COPPER)
     n_ = len(C) // 3; ex([E.band(coll, M, GI, "KD1-09257-0050", C[n_], C[n_ + 1] - C[n_ - 1], 0.0056, A, "starter_band51")])
     bm = new(); E.turn(bm, q - e30 * 0.0002, e30, [(0.0058, 0), (0.0125, 0), (0.0125, 0.0040), (0.0098, 0.0060), (0.0098, 0.0180), (0.0085, 0.0195), (0.0058, 0.0195)], 24); add("starter_cover30", "KD0-47761-2690", bm, "ext_rubber", 1150.0)
@@ -392,8 +393,9 @@ def build_starters(coll, M):
 
 def mount_bracket(coll, M):
     """Кронштейн разъёмов стартеров 6215-81-6310 (поз. 3): место — мануал стр. 328 (вид слева): полка x 463…597 при плоскости картера 637, низ y 85, верх стенки 138, болты y 121;
-    форма и отверстия — рис. 134 (стенка 50 мм, ширина 57, два отв. М10 через 27 мм, держатели 13 вдоль полки через 48 мм). Стоит на двух бобышках картера вылетом 40 мм (docs/measure/el_requests.md)."""
-    out = []; pt = lambda x, y, z: V(EP.pt(x, y, z)); ex, ey, ez = V(EP.vec(1, 0, 0)), V(EP.vec(0, 1, 0)), V(EP.vec(0, 0, 1)); T_, Y0, Z0, Z1, YH, ZH = 0.0045, 0.0930, 0.3595, 0.4165, 0.1210, (0.3745, 0.4015); XB = HHS.X_M10 - 0.0002; XC, ZC = (XB - 0.1190, XB - 0.0710), 0.3705
+    форма и отверстия — рис. 134 (стенка 50 мм, ширина 57, два отв. М10 через 27 мм, держатели 13 вдоль полки через 48 мм). 23.12.2026: стоит на овальной бобышке опоры 561-01-61121 (HFS.BOSS10), а не на картере; держатели 13 со ступенью: разъёмы на стр. 328 — y 105…120, выше головок болтов."""
+    out = []; pt = lambda x, y, z: V(EP.pt(x, y, z)); ex, ey, ez = V(EP.vec(1, 0, 0)), V(EP.vec(0, 1, 0)), V(EP.vec(0, 0, 1)); T_, Y0, YH, ZH = 0.0045, 0.0930, HFS.BOSS10['y'], HFS.BOSS10['z']; Z0, Z1 = ZH[0] - 0.0150, ZH[1] + 0.0150; XB = HFS.BOSS10['x'] - 0.0002; XC, ZC = (XB - 0.1190, XB - 0.0710), Z0 + 0.0110; DZ = Z0 - 0.3595
+    TIE = [((0.3980, 0.1055, 0.4165), (0.3980, 0.1010, 0.4235)), ((0.4140, 0.1110, 0.4118), (0.4140, 0.1070, 0.4191))]                       # точки обоих жгутов под стяжками 15
     h_ = T_ / 2; prof = rpoly([(-h_, 0.0470), (-h_, -h_), (0.1320, -h_), (0.1320, h_), (h_, h_), (h_, 0.0470)], [0.0005, 0.0092, 0.0005, 0.0005, 0.0047, 0.0005], 6); bm = new(); X.plate(bm, pt(XB - 0.0002, Y0 - T_ / 2, Z0) - ex * (T_ / 2), -ex, ey, ez, prof, Z1 - Z0, r=0.0004); cu = new()
     for z in ZH:
         E.cyl(cu, pt(XB + 0.010, YH, z), -ex, 0.0055, 0.0300, 20)
@@ -405,15 +407,16 @@ def mount_bracket(coll, M):
     out.append(obj(coll, M, "starter_connector_bracket", "6215-81-6310", GM, bm, "el_zincy"))
     for z in ZH:
         q = pt(XB - T_ - 0.0003, YH, z); bm = new(); FST.ring_washer(bm, q, -ex, 0.0054, 0.0100, 0.0020, conv=_bl); out.append(obj(coll, M, "washer", "01643-31032", GM, bm, "zinc")); bm = new(); FST.bolt(bm, q - ex * 0.0021, -ex, 0.010, 0.020, conv=_bl); out.append(obj(coll, M, "bolt", "01010-81020", GM, bm, "zinc"))
+    # второй держатель развёрнут на 25° наружу, чтобы провод прошёл мимо первого разъёма (ОЦЕНКА)
     for k, x in enumerate(XC):
-        q = pt(x, Y0 + 0.0001, ZC); out.append(E.dt_clip(coll, M, GM, "08193-20010", q, ey, -ex)); bm = new(); FST.ring_washer(bm, q + ey * 0.0011, ey, 0.0051, 0.0110, 0.0016, conv=_bl); FST.bolt(bm, q + ey * 0.0026, ey, 0.010, 0.016, conv=_bl); out.append(obj(coll, M, "bolt", "01435-01016", GM, bm, "zinc"))
+        q = pt(x, Y0 + 0.0001, ZC); a_ = math.radians((0.0, 25.0)[k]); tg = -ex * math.cos(a_) + ez * math.sin(a_); out.append(E.dt_clip(coll, M, GM, "08193-20010", q, ey, tg, step=0.0105)); bm = new(); FST.ring_washer(bm, q + ey * 0.0011, ey, 0.0051, 0.0110, 0.0016, conv=_bl); FST.bolt(bm, q + ey * 0.0026, ey, 0.010, 0.016, conv=_bl); out.append(obj(coll, M, "bolt", "01435-01016", GM, bm, "zinc"))
         F = frame_of(k); Y = Fr(F.o, F.a, F.v); t = math.radians(-136.5); e = Y.d(math.cos(t), math.sin(t)); q1 = Y.p(244.0, OA) + e * 0.0610 + e * 0.0220 + F.a * 0.0189
         d = ez * 0.86 - ey * 0.5 if k == 0 else ez * 0.92 + ey * 0.4; o, r_, d_ = E.ring_term(coll, M, GI, "KD0-25000-8332", q1, F.a, d, 0.0053); out.append(o)
-        p = pt(XF - 0.1320, Y0 + 0.0089, z); con, _ = E.connector(coll, M, GI, "KD0-25000-8332", p, ex, ey, 2, False, tag="starter_connector_E02%s" % "AB"[k]); out += con; dy = 0.0082 * (0.5 - k)
-        via = [pt(0.3700, 0.0900, 0.4200)] if k == 0 else [pt(0.3560, -0.0580, 0.4060), pt(0.3780, -0.0080, 0.4180)]
-        C = E.spline([r_, r_ + d_ * 0.012] + via + [pt(0.4120, 0.0560 + dy, 0.4250), pt(0.4420, 0.0460 + dy, 0.4150), p - ex * 0.018, p - ex * 0.0036], d_, ex, 9); out += E.harness(coll, M, GI, "KD0-25000-8332", C, 0.0035, "starter_lead_harness", wires=2)
-    for x, y, z, t in ((0.4120, 0.0560, 0.4250, (0.9, -0.24, -0.36)), (0.4420, 0.0460, 0.4150, (0.88, -0.25, -0.4))):   # стяжки 15 вокруг двух жгутов
-        t = V(EP.vec(*t)).normalized(); up = (ey - t * ey.dot(t)).normalized(); s = up.cross(t); bm = new(); c = pt(x, y, z); lp = lambda a, b: X.rpoly([(-a, -b), (a, -b), (a, b), (-a, b)], a * 0.95, 6)
+        p = q + tg * 0.0485 + ey * 0.0193; con, _ = E.connector(coll, M, GI, "KD0-25000-8332", p, -tg, ey, 2, False, tag="starter_connector_E02%s" % "AB"[k]); out += con; dy = 0.0082 * (0.5 - k)
+        via = [pt(0.3720, 0.0960, 0.4250)] if k == 0 else [pt(0.3560, -0.0580, 0.4060), pt(0.3740, -0.0050, 0.4260), pt(0.3800, 0.0600, 0.4320)]
+        C = E.spline([r_, r_ + d_ * 0.012] + via + [pt(*t_[k]) for t_ in TIE] + ([] if k == 0 else [pt(0.4360, 0.1125, 0.4350)]) + [p + tg * 0.016, p + tg * 0.0036], d_, -tg, 9); out += E.harness(coll, M, GI, "KD0-25000-8332", C, 0.0035, "starter_lead_harness", wires=2)
+    for (pa, pb), t in zip(TIE, ((0.9, 0.34, -0.26), (0.92, 0.26, -0.1))):   # стяжки 15 вокруг двух жгутов: длинная сторона петли — вдоль линии между осями жгутов
+        t = V(EP.vec(*t)).normalized(); pa, pb = pt(*pa), pt(*pb); up = pb - pa; up = (up - t * up.dot(t)).normalized(); s = up.cross(t); bm = new(); c = (pa + pb) / 2; lp = lambda a, b: X.rpoly([(-a, -b), (a, -b), (a, b), (-a, b)], a * 0.95, 6)
         X.plate(bm, c - t * 0.0024, s, up, t, lp(0.0050, 0.0092), 0.0048, [lp(0.0038, 0.0080)], r=0.0003); E.box(bm, c + s * 0.0072, up, t, s, 0.0075, 0.0070, 0.0050, 0.0012); out.append(obj(coll, M, "band", "6218-81-8470", GM, bm, "el_blk", 1100.0))
     return out
 

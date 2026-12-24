@@ -19,6 +19,7 @@ def mat(name, col, metal, rough):
 
 
 PAINT = mat("краска двигателя", (.235, .25, .265), .15, .42); ALU = mat("литьё алюминий", (.50, .52, .54), .45, .45)
+BLACK = os.environ.get("BLACK"); BLK = mat("рама и бак", (.028, .029, .031), .1, .38)       # BLACK=regex — детали чёрной краской (рама, бак на шасси)
 RULES = [(r"cartridge20_label|_logo", mat("печать", (.8, .8, .8), .0, .5)), (r"cartridge", mat("патрон фильтра", (.02, .02, .022), .1, .22)),
          (r"bolt|nut(@|_)|washer|stud|screw", mat("крепёж_", (.62, .60, .52), .85, .32)),
          (r"hose|belt(@|$)|rubber|cable|cushion|grommet|conduit|sheath|ca_conn4", mat("резина_", (.03, .03, .033), .0, .6)),
@@ -51,7 +52,7 @@ for o in sc.objects:
     if printed(o):
         for k in o.data.materials: k.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.46, .46, .45, 1)
         print("ПЕЧАТЬ", o.name); continue                # деталь с напечатанной картинкой (этикетка фильтра и т. п.) оставляет свой материал
-    m = next(q for r, q in RULES if re.search(r, o.name))
+    m = BLK if BLACK and re.search(BLACK, o.name) else next(q for r, q in RULES if re.search(r, o.name))
     if m is None:
         o.data.materials.clear(); o.data.materials.append(light); o.data.materials.append(black)
     else: o.data.materials.clear(); o.data.materials.append(m)

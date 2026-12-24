@@ -256,7 +256,7 @@ def rail_insert(bm, sx, zm, WALL):
         _prism_zy(bm, _ccw([(4.50, b0), (zm, b1), (zm, b1 + WALL), (4.50, b0 + WALL)]), *xs)              # нижняя полка
         for xw in (xa, xb - WALL):
             _prism_zy(bm, _ccw([(4.50, b0 + WALL), (zm, b1 + WALL), (zm, t1 - WALL), (4.50, t0 - WALL)]), *sorted((sx * xw, sx * (xw + WALL))))
-PED_HOLES = [(x_, z_) for x_ in (0.905, 0.985) for z_ in (4.510, 4.660)]   # резьба M16 под основание пьедестала (hd785_radiator.pedestals + SHIFT)
+PED_HOLES = [(x_, z_) for x_ in (0.913, 0.977) for z_ in (4.5145, 4.6555)]   # резьба M16 под основание пьедестала (hd785_radiator.pedestals + SHIFT)
 GUARD_FOOT_HOLES = [(sx * 1.058, z) for sx in (1, -1) for z in (4.895, 4.935)]          # резьба M16 под лапы облицовки M3110 (hd785_grille; 22.12.2026: ±1,13 → ±1,058, облицовка ±1,108)
 WINDBREAK = [(sx * x_, 4.823) for x_ in (0.807, 0.4855, 0.161) for sx in (1, -1)]   # (x, z) бобышек M12 на верхнем листе бампера: болты 18
                                                                                 # пластины 17 радиатора (hd785_radiator.windbreak + SHIFT)

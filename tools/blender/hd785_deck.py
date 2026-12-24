@@ -501,7 +501,7 @@ def platform_inner(coll, M):
     for z in JOINT_Z:
         wnut(bm, (XJ + 0.006, JOINT_Y, z), (1, 0, 0), 0.012, 0.010)
     import hd785_reservoir as RS                                           # бобышки M10 клипс рукавов бачка на внутреннем борту (рис. 193 поз. 16) — места ОЦЕНКА
-    for y, z in ((RS.C1B.y - 0.030, RS.C1B.z), (RS.C2.y + 0.0212, RS.C2.z + 0.0212), (RS.C22.y, RS.C22.z + 0.030)):
+    for y, z in ((RS.C1B.y - 0.030, RS.C1B.z), (RS.C22B.y, RS.C22B.z)):
         RS.weld_boss(bm, Vector((RS.X_PL, y, z)), Vector((1, 0, 0)), RS.BOSS_H)
     return F._obj(coll, M, "platform@561-98-8A140@%s" % G01, bm, "yellow", STEEL, True)
 

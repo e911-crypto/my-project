@@ -98,7 +98,7 @@ def rpoly(pts, r, n=6):
         t = min(ri / math.tan(ang / 2), 0.49 * l1, 0.49 * l2); rr = t * math.tan(ang / 2)
         cc = b + (d1 + d2).normalized() * (rr / math.sin(ang / 2))
         p0, p1 = b + d1 * t - cc, b + d2 * t - cc
-        w = p0.angle(p1); k = max(2, int(math.ceil(n * w / (math.pi / 2)))); nrm = p0.cross(p1).z
+        w = p0.angle(p1); k = max(2, int(math.ceil(n * w / (math.pi / 2) - 1e-3))); nrm = p0.cross(p1).z
         for j in range(k + 1):
             q = w * j / k * (1 if nrm > 0 else -1)
             out.append((cc.x + p0.x * math.cos(q) - p0.y * math.sin(q), cc.y + p0.x * math.sin(q) + p0.y * math.cos(q)))
@@ -425,13 +425,17 @@ def pan(bm, poly, y0, y1, t, holes=(), R=0.008, nr=4, rc=0.012, place=None, lip=
         a = math.pi / 2 * k / nr; prof.append((t + ri * (1 - math.sin(a)), y1 - t - ri * (1 - math.cos(a))))
     rg = []
     for d, y in prof:
-        q = offset(P, d) if d > 1e-9 else P
+        if R > rc and d > 1e-9:                                      # отбортовка круглее угла: смещённая дуга вывернулась бы (24.12.2026, верх облицовки: 88 рёбер с 4 гранями) — смещается острый контур, угол скругляется остатком
+            q = ccw(rpoly(offset(poly, d), max(rc - d, 0.002), 4))
+        else:
+            q = offset(P, d) if d > 1e-9 else P
+        assert len(q) == len(P), ("контур отбортовки", len(q), len(P))
         rg.append([bm.verts.new(_bl(place(a, b, y))) for a, b in q])
     m = len(P)
     for i in range(len(rg) - 1):
         for k in range(m):
             l = (k + 1) % m; bm.faces.new((rg[i][k], rg[i][l], rg[i + 1][l], rg[i + 1][k]))
-    _skin(bm, offset(P, R), rg[0], rg[-1], hs, y1, t, lip, place)
+    _skin(bm, ccw(rpoly(offset(poly, R), 0.002, 4)) if R > rc else offset(P, R), rg[0], rg[-1], hs, y1, t, lip, place)
 
 
 def _skin(bm, q, top, bot, hs, y1, t, lip, place):

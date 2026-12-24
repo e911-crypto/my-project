@@ -46,7 +46,7 @@ NO_PN = 'НЕТ ДАННЫХ (%s ОЦЕНКА)'
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 # коробка рычага: стык с рукавами |x| 0,369; высоты от Y_LINK — F-F и вид спереди; z — план
 XB, ZR, ZF, H0, H1 = 0.369, 2.724, 3.028, -0.181, 0.119
-HYD_BOSS = ((-0.104, 2.841), (0.104, 2.841))   # бобышки Ø26 × 25 с резьбой М10 на верхнем листе — план [159], рис. 514
+HYD_BOSS = ((-0.104, 2.841), (0.104, 2.841))   # бобышки Ø26 × 25 с резьбой М10 × 43 (болт M10×50 кронштейна 561-88-86160, рис. 395) на верхнем листе — план [159], рис. 514
 
 
 def kp_axis(sx):
@@ -123,7 +123,7 @@ def cross_fn(P):
     for a, b in EAR_PADS: f = np.minimum(f, SD.extrude(_rb2(x, h, 0.5 * (a + b), 0.025, 0.5 * (b - a), 0.035, 0.022), z, ZF - 0.010, ZF + 0.008, 0.003))
     ear = np.maximum(SD.poly2d(np.c_[z, h], EAR), -(np.hypot(z - ZF - 0.062, h - 0.003) - 0.0150)); f = SD.smin(f, SD.extrude(ear, ax, EAR_X - 0.0085, EAR_X + 0.0085, 0.003), 0.006)         # ушки на передней стенке
     for q, w in HYD_BOSS:                                                                                                                    # бобышки М10 под трубопровод
-        r = np.hypot(x - q, z - w); f = SD.smin(f, SD.extrude(r - 0.013, h, H1 - 0.005, H1 + 0.025, 0.001), 0.004); f = np.maximum(f, -np.maximum(r - 0.0043, H1 + 0.002 - h))
+        r = np.hypot(x - q, z - w); f = SD.smin(f, SD.extrude(r - 0.013, h, H1 - 0.005, H1 + 0.025, 0.001), 0.004)                    # резьбовые отверстия — вычитанием после сетки (поле с шагом 4,2 мм давало рваную стенку)
     bar = _bar(P); f = np.minimum(f, bar)                                                                                                    # колодка смазки у пальца 4 — место ОЦЕНКА
     # расточки, приливы и резьба стопорных болтов
     f = np.maximum(f, -(r4 - 0.0380)); f = np.maximum(f, -(r3 - 0.0320))
@@ -154,6 +154,11 @@ def build_steer_cross(coll, M):
     bm = SD.Grid((0, 0, 0), np.eye(3), (-XB - 0.009 - GS, H0 - 0.002 - GS, 2.566 - GS), (XB + 0.009, 0.232, ZF + 0.104), 0.0042).mesh_fn(cross_fn)
     for v in bm.verts: v.co = Vector(B(v.co.x, Y_LINK + v.co.y, v.co.z))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    import hd785_hyd_lib as HL
+    v0 = bm.calc_volume()
+    for q, w in HYD_BOSS:                                  # M10 × 43 глухие, с фаской
+        HL.cut(bm, [HL.lathe(bmesh.new(), (q, Y_LINK + H1 + 0.026, w), (0, -1, 0), [(0, 0), (0.0056, 0), (0.0056, 0.001), (0.0043, 0.0023), (0.0043, 0.044), (0, 0.044)], 32, False)])
+    if not 3.0e-6 < v0 - bm.calc_volume() < 8.0e-6: raise ValueError('коробка рычага: отверстия М10 — объём %.6f → %.6f' % (v0, bm.calc_volume()))
     _mk(_finish(_mesh_obj('frame_steer_cross', bm), coll, ST, 0.0, smooth_angle=50.0), 'frame_steer_cross', NO_PN % 'коробка рычага трапеции на раме, рис. 515 деталь D')
     for sx in (1, -1):                                     # стык коробки с рукавами башен
         bm = bmesh.new()

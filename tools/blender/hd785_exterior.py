@@ -115,11 +115,11 @@ CLR_B = ((0.232, 1.306), (0.232, 1.120), (0.820, 1.308), (0.820, 1.120))  # бо
 def bumper(bm, zm=None, z0=4.500, xi=None):
     """Бамперная балка: гнутая полоса (верх — лицо — низ, R 22), боковые коробы под стойками, окна-ступени с карманом. Задняя грань середины и
     внутренний край стоек — из hd785_frame (BUMPER_ZM, POST_XI): 22.12.2026 было 4,85 и 1,20 — под прежнее место радиатора."""
-    import hd785_frame as F
+    import hd785_frame as F, hd785_frame_dims as DM
     t = 0.012; zm = F.BUMPER_ZM + t if zm is None else zm; xi = F.POST_XI if xi is None else xi; YT, ZF = BY1 - t, BZ - t; Q = path2([(zm, YT), (ZF, YT), (ZF, BY0 + t), (zm, BY0 + t)], 0.022, 6); S = Q[-1][0]     # линия гиба — внутренняя грань: толщина у X.bent наружу
     top = lambda z: z - zm; sy = lambda y: (ZF - zm - 0.022) + 0.022 * math.pi / 2 + (YT - 0.022 - y); low = lambda z: S - (z - zm)
     wins = [rpoly([(sy(BWIN[3]), a), (sy(BWIN[2]), a), (sy(BWIN[2]), b), (sy(BWIN[3]), b)], 0.022, 5) for a, b in ((BWIN[0], BWIN[1]), (-BWIN[1], -BWIN[0]))]
-    foot = [circ(top(z), s * 1.058, 0.0072, 14) for s in (-1, 1) for z in (4.895, 4.935)] + [circ(top(z), x, 0.0052, 14) for x, z in F.WINDBREAK]
+    foot = [circ(top(DM.GUARD_STRIP["hz"][1]), s * DM.GUARD_STRIP["hx"], 0.0072, 14) for s in (-1, 1)] + [circ(top(z), x, 0.0052, 14) for x, z in F.WINDBREAK]
     stp = [circ(low(4.955), x, 0.0052, 12) for x in (-1.52, -1.23)] + [circ(sy(y), x, 0.0070, 14) for x, y in CLR_B]
     xw = BHW - t + 0.0004; X.bent(bm, rect(0, -xw, S, xw), wins + foot + stp, t, [(s, a, b, w) for s, a, b, w in Q], lambda a, b, v: V((v, b, a)), r=0.0015)
     for s in (1, -1):

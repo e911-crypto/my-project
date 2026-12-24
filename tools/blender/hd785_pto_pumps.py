@@ -28,7 +28,7 @@ import hd785_tx_pose as TXP  # noqa: E402
 # ----------------------------------------------------------------- установка
 # Матрица коллекции power_tx (локальные оси ГТР (u, −w, v) → мир) — из hd785_tx_pose (до 23.12.2026 те же числа были записаны здесь ещё раз)
 COL_U, COL_NW, COL_V, T0 = (np.array(k) for k in (TXP.COL_U, TXP.COL_NW, TXP.COL_V, TXP.ORG))
-U_FACE = TCI.U_PAD0                           # −0,520: торец площадки насоса на крышке лепестка (Т1)
+U_FACE = TCI.U_PAD0                           # −0,465: торец площадки насоса на крышках 711-28-44351 / 44450 (измерено по модели 23.12.2026)
 
 
 def tc_world(u, v, w):
@@ -638,7 +638,7 @@ def build(coll, M, keys=("sh", "bc", "tc")):
             bi, ci = port(p, q, r, -1, pm, G["a"] / 2, ports[0], Q_WALL_IN, 30.0)
             bo, co = port(p, q, r, +1, pm, G["a"] / 2, ports[1], 110.0, 30.0)
             d = SD.smin(SD.smin(d, bi, 5.0), bo, 5.0)
-            d = np.maximum(d, np.maximum(c0 - p, p - c1))
+            d = np.maximum(d, np.maximum(np.maximum(c0 - p, p - c1), -q - (Q_WALL_IN + 6.0)))   # грань всасывающего порта и рамки стыка — одна плоскость (smin раздувал рамку на 1,25)
             d = cut(d, kidney(p, q, r, G, PK_S, c0, +1, 26.0, QMIN_S))
             d = cut(d, chan(p, q, r, -1, c0 + 2, pm, G["a"] / 2, PORT[ports[0]][0], QMIN_S, 44.0))
             d = cut(d, chan(p, q, r, +1, c0 + 2, pm, G["a"] / 2, PORT[ports[1]][0], QMIN_S, 38.0))

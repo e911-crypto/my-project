@@ -59,12 +59,37 @@ B4 = [(A_HS + sa * 46.0, sb * 46.0) for sa in (1, -1) for sb in (1, -1)]      # 
 A_OC, B_OC = 278.0, B_WALL                       # фланец колена 36 на водяном окне блока под передним маслоохладителем (рис. 18 вид Z, 70, 103): x −354,5, y −68
 C_OC = 2.0                                       # до 23.12.2026 колено шло «к крышке маслоохладителя» (y +30) и резало топливный насос
 B42 = [(A_OC - 20.6, C_OC + 53.9), (A_OC + 73.0, C_OC + 35.0), (A_OC - 36.0, C_OC - 57.0)]          # болты 42 (a, c); третий — ОЦЕНКА
-A36, B36, C36 = 278.0, 55.0, -90.0               # нижний квадратный фланец колена 36 (рис. 103, 107): ось (a, b), плоскость c
+A36, B36, C36 = 348.0, 101.0, -49.0              # нижний квадратный фланец колена 36: ось (a, b), плоскость c. 23.12.2026: рис. 107 от болта 42 и стр. 328 (было 278; 55; −90)
+KR41, PL40, B_KR = (304.0, 0.0), (268.0, 4.0), 152.0       # кран 41 и пробка 40 на наружной стороне колена (a, c), торец бобышек b — рис. 103, 107 (шаг 36 вдоль двигателя)
 B7 = [(A36 + 38.0, B36 + 38.0), (A36 - 38.0, B36 + 38.0), (A36 + 38.0, B36 - 38.0), (A36 - 38.0, B36 - 38.0)]      # первый — болт 9 с кронштейном 8, остальные — болты 7
 B_BLK32 = (abs(ZC) - Z_P32) * -1000.0                                 # стенка блока на высоте трубы 32
-LANE_B, LANE_C = 46.0, -150.0                    # коридор перепускной трубы: на 59 мм ниже фланца колена 36 (рис. 107), снаружи поддона
-RIM_B, RIM_C = (abs(ZC) - 0.2335) * -1000.0, (-0.180 - YC) * 1000.0                                  # торец бобышек борта поддона (hd785_block.RAIL_BOSS): |z| 233,5, y −180
-RIM_NEW = [(505.5, "11"), (785.0, "20")]         # вторые болты кронштейнов 11 и 20 — новые бобышки борта (первые — RAIL_BOSS x −0,182 и 0,229, стрелки «b», «a» рис. 107)
+# ---- трасса перепускных труб 5 / 18 / 14, мм в осях двигателя (x назад, y наружу вправо, z вверх): docs/measure/water_pump_6219-61-1150.md, раздел 23.12.2026
+E3 = lambda x, y, z: (x - HG.X_GK * 1000.0, y + ZC * 1000.0, z - YC * 1000.0)            # оси двигателя → система насоса
+PL39 = (360.0, 43.0)                             # пробка 39: торец бобышки a, ось b (вдоль двигателя, на оси канала от насоса) — рис. 103: +2; +88 пкс от болта 42
+LANE_Y, LANE_Z = 380.0, -224.0                   # коридор труб 5 и 18 снаружи поддона
+X5 = -87.0                                       # гиб трубы 5: от фланца колена 36 в коридор
+R_G, R_G18 = 62.0, 143.0                         # радиусы гибов по оси: все 62, низ стояка трубы 18 — 143 ± 3 (подбор контура на рис. 107: невязка 0,06 пкс против 0,83 при 62)
+X_C18, Y_R18, X_R18 = 189.0, 461.0, 484.0        # труба 18: выход из коридора наружу; стояк
+X_T14 = 758.0                                    # поперечный участок трубы 14 (через вырезы кронштейна 14 контроллера, рис. 141)
+X_CPL1, X_CPL2 = 37.0, 607.0                     # середины муфт 19: 5 — 18 в коридоре, 18 — 14 на косом участке 45°
+H_CL, T_BR = 36.8, 6.0                           # ось трубы — полка кронштейна (рис. 107: полка на 81 мм ниже болтов); лист кронштейнов
+RIM_Y = 255.0                                    # торец бобышек борта под кронштейны 11 и 20 (рис. 107: 252 ± 5; ось скобы — лицо стенки 116…119)
+RIM_B, RIM_C = RIM_Y + ZC * 1000.0, (-0.180 - YC) * 1000.0
+BRK = [("11", "6219-61-7140", (-169.0, -118.5), -58.0), ("20", "6219-61-7152", (169.0, 252.0), 127.0)]     # болты 12 / 21 (x) и станция скобы 23 (x): рис. 107, стр. 328
+RIM_NEW = [(x - HG.X_GK * 1000.0, t) for t, _, q, _ in BRK for x in q]                   # все 4 бобышки борта — свои (RAIL_BOSS x −0,182 и 0,229 — лишние)
+# контуры кронштейнов 11 и 20 по рис. 107: стенка (z, x от, x до), полка (y, x от, x до)
+OUT_BR = {
+    "20": ([(-161.0, 159.0, 262.0), (-162.6, 155.0, 266.0), (-166.0, 152.0, 268.6), (-183.0, 149.5, 269.7), (-211.0, 137.2, 261.5), (-223.0, 133.0, 257.4), (-247.0, 124.8, 245.5)],
+           [(272.0, 121.8, 239.0), (291.0, 113.6, 232.0), (313.0, 107.8, 223.0), (375.0, 107.0, 200.6), (426.0, 107.0, 180.8), (431.0, 108.5, 178.6), (432.6, 112.0, 175.0)]),
+    "11": ([(-161.0, -170.0, -106.0), (-163.0, -176.0, -101.5), (-172.0, -181.0, -99.5), (-202.0, -181.2, -86.5), (-231.0, -169.0, -73.5), (-244.0, -162.8, -67.6), (-250.0, -160.0, -66.6)],
+           [(272.0, -154.0, -65.8), (300.0, -141.0, -54.5), (325.5, -129.2, -44.6), (364.5, -110.4, -44.6), (427.6, -82.7, -44.6), (431.0, -80.0, -46.0), (432.6, -76.0, -50.0)])}
+# кронштейн 27 (рис. 108, деталь A — та же деталь 6219-61-7471): пластина скобы снаружи косого участка, полка — на передней косынке задней опоры
+# двигателя 561-01-61121 (рис. 58: две приварные гайки косынки, шаг (46; −42) мм — тот же, что у отверстий кронштейна)
+N27, F27 = Vector((-0.241, 0.940, 0.241)).normalized(), Vector((0.0, 0.248, -0.9688)).normalized()   # нормаль пластины скобы наружу, линия гиба
+LO27 = [(107.2, 61.2, 83.2), (106.0, 58.4, 87.2), (63.5, 37.8, 140.7), (57.8, 35.0, 141.7), (32.0, 15.3, 128.6), (18.0, 8.6, 111.0)]     # от гиба внутрь, вдоль гиба от, до; лапа с болтами 32 перенесена вместе с ними на (+7,8; +11,2) — к гайкам опоры по стр. 328 (рис. 107 даёт 99,4 / 98,2 / 55,7 / 50,0; ОЦЕНКА)
+UP27 = [(18.0, -8.8, 96.6), (23.2, -11.3, 97.3), (28.0, -13.7, 92.9), (42.5, -20.8, 79.4), (84.9, -45.6, 40.0), (104.0, -46.6, 22.3), (119.3, -46.5, 8.1), (128.0, -38.0, 0.0), (132.4, -31.0, -4.6), (134.0, -27.5, -9.0)]
+B27 = {}                                             # болты 32 на полке — против гаек косынки опоры (hd785_frontsupport.NUT32); по рис. 107: (77,1; 57,8), (43,5; 109,1) от линии гиба
+O27 = (89.4, 21.8, 4.4)                          # верх линии гиба от середины отверстий скобы 28 на наружной грани
 R_T, R_TI = 30.25, 27.0                          # трубы Ø60,5 (2″ = 50A под муфту 07332-02000; рис. 107 в масштабе 0,375 пкс/мм — Ø62); было Ø50,8
 # фланец трубы 14 — на площадке правого торца корпуса термостатов 6219-11-6110 (рис. 107 при увеличении: штриховая деталь на окне
 # заднего торца блока; рис. 101 — площадка 4 болта). Труба полного сечения Ø50,8, фланец 100 × 100 × 12, 4 болта 01010-81250.
@@ -90,12 +115,6 @@ def _inlet():
 
 
 INLET_FLANGE = _inlet()                                                     # 22.12.2026: для hd785_coolant_pipes; тот же TUBE1_END, по которому строится колено
-A_UP = 1215.0                                    # подъём трубы 14 за впускным коллектором (его конец a ≈ 1116)
-BRK = [("11", "6219-61-7140", (450.5, 505.5)), ("20", "6219-61-7152", (785.0, 861.5))]     # кронштейны 11, 20: болты 12 / 21 (a) на борту блока
-B_C27 = -12.8                                    # скоба 28 и кронштейн 27 (6219-61-7471) — на трубе 14, 0,34 м от её фланца (рис. 107)
-# 20.12.2026: 11 — вперёд на 30 (543 → 513), 20 — назад на 30 (733 → 763): между ними на стенке топливный блок 6219-71-5580 (рис. 90 и
-# фото — два источника; места кронштейнов — ОЦЕНКА). До рёбер блока ≥ 30 мм, до ушка болта 7 маслоохладителя (x 0,18) 7,5 мм.
-
 
 def L2W(p):
     """Локальная точка (м) → Blender."""
@@ -212,6 +231,18 @@ def _path(pts, R):
     от наложения колец; трубы 1, 5, 14 — 0,8…1,7 млн). Стало: перевод в м и обратно; 24 участка на изгиб — хорда изгиба
     R 60 отходит от дуги на 0,03 мм (допуск оптимизации 0,05 мм)."""
     return [tuple(p * 1000.0) for p in HTO._round([Vector(p) / 1000.0 for p in pts], R / 1000.0, 24)]
+
+
+def _bend(pts, R):
+    """Путь трубы с гибами радиуса R по оси (мм; число или список по углам): _path срезает каждый угол на R вдоль сторон — на пологом гибе 13…15° это радиус 0,5 м (труба под скобой кривая)."""
+    P = [Vector(p) for p in pts]; out = [P[0]]; rs = R if isinstance(R, (list, tuple)) else [R] * len(P)
+    for A, B, C, R in zip(P, P[1:], P[2:], rs):
+        a, c = (A - B).normalized(), (C - B).normalized(); th = a.angle(c); t = R / math.tan(th / 2.0); o = B + (a + c).normalized() * (R / math.sin(th / 2.0)); u, w = B + a * t - o, B + c * t - o; q = u.angle(w)
+        n = max(4, round(math.degrees(q) / 3.75)); out += [o + u * (math.sin(q * (1 - k / n)) / math.sin(q)) + w * (math.sin(q * k / n) / math.sin(q)) for k in range(n + 1)]
+    out.append(P[-1]); full = [out[0]]
+    for a, b in zip(out, out[1:]):
+        m = max(1, int((b - a).length / 40.0)); full += [a.lerp(b, k / m) for k in range(1, m + 1)]
+    return [tuple(p) for p in full]
 
 
 def _bolt(coll, M, tag, pn, base, a, d, L, washer=None):
@@ -347,7 +378,9 @@ def housing_field(Q):
 
 
 # ======================= колено 36 =======================
-P36 = [(A_REAR + 12.0, PC[0], PC[1]), (145.0, 139.0, 88.0), (198.0, 108.0, 36.0), (A_OC, B36, C_OC), (A_OC, B_OC + 12.0, C_OC)]          # фланец на корпусе 1 → вниз и назад под топливным насосом → окно блока
+T36 = (A_OC, PL39[1], C_OC)                      # узел каналов колена: от насоса, к окну блока, к нижнему фланцу
+P36 = [(A_REAR + 12.0, PC[0], PC[1]), (145.0, 139.0, 88.0), (230.0, 66.0, 14.0), T36, (A_OC, B_OC + 12.0, C_OC)]     # фланец на корпусе 1 → вниз, назад и внутрь под топливным насосом → узел → окно
+N36 = [T36, (312.0, 92.0, C_OC), (A36, B36, C_OC - 10.0)]                                 # узел → наружу над нижним фланцем (труба 5); рис. 103, 107
 
 
 def _run(Q, pts, r):
@@ -355,31 +388,28 @@ def _run(Q, pts, r):
 
 
 def conn36_cavity(Q):
-    cav = _un(_run(Q, [(A_REAR - 5.0,) + PC] + P36[1:4] + [(A_OC, B_OC - 5.0, C_OC)], 30.0), _cy(Q, 1, (A_OC, 0, C_OC), 37.0, B_OC - 5.0, B_OC + 14.0), _cy(Q, 2, (A36, B36, 0), 23.0, C36 - 5.0, C_OC))
+    cav = _un(_run(Q, [(A_REAR - 5.0,) + PC] + P36[1:-1] + [(A_OC, B_OC - 5.0, C_OC)], 30.0), _run(Q, N36, 26.0), _cy(Q, 1, (A_OC, 0, C_OC), 37.0, B_OC - 5.0, B_OC + 14.0), _cy(Q, 2, (A36, B36, 0), 26.0, C36 - 5.0, C_OC - 10.0))
     gr = np.maximum(np.abs(np.hypot(Q[:, 1] - PC[0], Q[:, 2] - PC[1]) - 46.5) - 1.9, np.abs(Q[:, 0] - A_REAR) - 2.4)                 # кольцо 38
     gr2 = np.maximum(np.abs(np.hypot(Q[:, 0] - A_OC, Q[:, 2] - C_OC) - 41.6) - 1.9, np.abs(Q[:, 1] - B_OC) - 2.4)                    # кольцо 37
     hs = [_cy(Q, 0, (0, b, c), 5.5, A_REAR - 5.0, A_REAR + 20.0) for b, c in B43 + B46] + [_cy(Q, 0, (0, b, c), 11.5, A_REAR + 12.0, A_REAR + 34.0) for b, c in B43 + B46]
     hs += [_cy(Q, 1, (a, 0, c), 5.5, B_OC - 5.0, B_OC + 20.0) for a, c in B42] + [_cy(Q, 1, (a, 0, c), 11.0, B_OC + 12.0, B_OC + 34.0) for a, c in B42]
-    hs += [_cy(Q, 2, (a, b, 0), 4.25, C36 - 5.0, C36 + 24.0) for a, b in B7]
-    hs += [_cy(Q, 0, (0, B36, C_OC), 13.0, A_OC, A_OC + 80.0), _cy(Q, 0, (0, B36, C_V), 4.0, A36 - 60.0, A36), _cy(Q, 1, (A36, 0, C_V), 5.0, B36, B36 + 60.0)]     # пробки 39, 40, кран 41
+    hs += [_cy(Q, 2, (a, b, 0), 4.25, C36 - 5.0, C36 + (25.0 if k == 0 else 20.0)) for k, (a, b) in enumerate(B7)]
+    hs += [_cy(Q, 0, (0, PL39[1], C_OC), 12.1, A_OC, PL39[0] + 20.0), _cy(Q, 1, (PL40[0], 0, PL40[1]), 4.0, PL39[1] + 10.0, B_KR + 10.0), _cy(Q, 1, (KR41[0], 0, KR41[1]), 5.0, B36, B_KR + 10.0)]     # пробки 39, 40, кран 41
     return _un(cav, gr, gr2, *hs)
-
-
-C_V = -46.0                                      # высота пробки 40 и крана 41 на горловине колена 36
 
 
 def conn36_field(Q):
     f1 = SD.extrude(SD.poly2d(Q[:, 1:3], SD.hull_circles([(PC[0], PC[1], 51.0)] + [(b, c, 13.0) for b, c in B43 + B46], 32)), Q[:, 0], A_REAR, A_REAR + 12.0, 2.0)
-    body = _run(Q, P36, 37.0)
+    body = SD.smin(_run(Q, P36, 37.0), _run(Q, N36, 33.0), 12.0)
     f2 = SD.extrude(SD.poly2d(Q[:, [0, 2]], SD.hull_circles([(A_OC, C_OC, 51.0)] + [(a, c, 13.0) for a, c in B42], 32)), Q[:, 1], B_OC, B_OC + 12.0, 2.0)
-    neck = _cy(Q, 2, (A36, B36, 0), 31.0, C36 + 2.0, C_OC)
+    neck = _cy(Q, 2, (A36, B36, 0), 33.0, C36 + 2.0, C_OC - 10.0)
     f3 = SD.box(Q, (A36, B36, C36 + 8.0), (47.0, 47.0, 8.0), 6.0)
     f3 = np.maximum(f3, SD.poly2d(Q[:, 0:2], SD.hull_circles([(a, b, 10.0) for a, b in B7], 24)))
     for a, b in B7:
-        f3 = SD.smin(f3, _cy(Q, 2, (a, b, 0), 9.0, C36, C36 + 27.0, 2.0), 3.0)
-    bs = _un(_cy(Q, 0, (0, B36, C_OC), 19.0, A_OC, A_OC + 50.0, 2.0), _cy(Q, 0, (0, B36, C_V), 10.0, A36 - 42.0, A36, 2.0), _cy(Q, 1, (A36, 0, C_V), 11.0, B36, B36 + 41.0, 2.0))
-    d = SD.smin(SD.smin(SD.smin(SD.smin(f1, body, 10.0), f2, 10.0), SD.smin(neck, f3, 8.0), 8.0), bs, 5.0)
-    d = np.maximum(np.maximum(d, A_REAR - Q[:, 0]), np.maximum(B_OC - Q[:, 1], C36 - Q[:, 2]))
+        f3 = SD.smin(f3, _cy(Q, 2, (a, b, 0), 9.0, C36, C36 + 29.0, 2.0), 3.0)
+    bs = _un(_cy(Q, 0, (0, PL39[1], C_OC), 23.0, A_OC, PL39[0], 2.0), SD.extrude(SD.poly2d(Q[:, [0, 2]], SD.hull_circles([(*PL40, 10.0), (*KR41, 13.0)], 24)), Q[:, 1], PL39[1] + 10.0, B_KR, 2.0))     # общее ушко пробки 40 и крана 41 (рис. 103)
+    d = SD.smin(SD.smin(SD.smin(SD.smin(f1, body, 10.0), f2, 10.0), np.maximum(SD.smin(neck, f3, 8.0), C36 - Q[:, 2]), 8.0), bs, 5.0)
+    d = np.maximum(np.maximum(d, A_REAR - Q[:, 0]), np.maximum(B_OC - Q[:, 1], np.where(Q[:, 1] > B36 - 58.0, C36, C_OC - 72.0) - Q[:, 2]))
     return SD.smax(d, -conn36_cavity(Q), 0.8)
 
 
@@ -407,13 +437,16 @@ def block_bosses():
     """Прилив блока под трубу 32 с ушком болта 34: (точка, ось наружу, r, длина) — ОЦЕНКА места (рис. 103 даёт только сторону)."""
     L = Z_P32 - 0.200; o = Vector((0, 0, L))
     out = [(to_machine(T_A, B_BLK32, C_P32) + o, Vector((0, 0, -1)), 0.035, L), (to_machine(T_A, B_BLK32, C_P32 - 44.0) + o, Vector((0, 0, -1)), 0.013, L)]
-    r = Vector((0, 0, 0.0438))                                                                # бобышки борта поддона под вторые болты кронштейнов 11 и 20 — как RAIL_BOSS
-    return out + [(to_machine(a, RIM_B, RIM_C) + r, Vector((0, 0, -1)), 0.013, 0.0438) for a, _ in RIM_NEW]
+    L = RIM_Y / 1000.0 - 0.1897; r = Vector((0, 0, L))                                       # бобышки борта поддона под болты кронштейнов 11 и 20 — от той же стенки, что RAIL_BOSS
+    out += [(to_machine(a, RIM_B, RIM_C) + r, Vector((0, 0, -1)), 0.013, L) for a, _ in RIM_NEW]
+    # третий болт 42 колена 36: по рис. 103 площадка блока доходит до dz −77 под окном, в hd785_block.COOL_PAD она кончается на −36…−54 — резьба висела в 47 мм от стенки
+    p = to_machine(B42[2][0], B_OC, B42[2][1]); L = abs(p.z) - 0.1897
+    return out + [(p + Vector((0, 0, L)), Vector((0, 0, -1)), 0.013, L)]
 
 
 def block_holes():
     """Отверстия в блоке (машинные координаты): (точка входа, ось внутрь, r, глубина) — гнездо трубы 32, окно и резьба фланца трубы 14,
-    резьба болтов кронштейнов 11, 20, 27 и пластины 33."""
+    резьба болтов кронштейнов 11 и 20 и пластины 33 (болты 32 кронштейна 27 — заявкой в опору 561-01-61121)."""
     inw = Vector((0, 0, 1))
     out = [(to_machine(T_A, B_BLK32, C_P32), inw, 0.0256, 0.030)]
     out += [(to_machine(T_A, B_BLK32, C_P32 - 44.0), inw, 0.00425, 0.020)]
@@ -454,7 +487,7 @@ def build_pump(coll, M):
     o = _sdf(coll, M, "wp_body", "6219-61-1150 (поз. 1)", body_field, (-72, -121, -132), (A_REAR + 2, 203, C_TOP + 2), 1.5, "steel", RHO_CI)
     HG.HB._boolean(o, bore_cutter()); HG.HB._weld(o); o["mass"] = HG.HB._vol(o) * RHO_CI
     _sdf(coll, M, "wp_housing", "6219-61-1120", housing_field, (A_REAR - 2, -121, C_BASE[0] - 2), (A_HS + 70, 190, 126), 1.5, "steel", RHO_CI)
-    _sdf(coll, M, "wp_connector36", "6219-61-7110", conn36_field, (A_REAR - 2, B_OC - 2, C36 - 2), (A_OC + 90, 202, 179), 1.5, "steel", RHO_CI)
+    _sdf(coll, M, "wp_connector36", "6219-61-7110", conn36_field, (A_REAR - 2, B_OC - 2, C_OC - 74), (A36 + 53, 202, 179), 1.5, "steel", RHO_CI)
     _sdf(coll, M, "wp_connector23", "6266-62-7510", conn23_field, (-28, T_B - 66, C_TOP - 30), (104, 219, C_PAD + 2), 1.25, "steel", RHO_CI)
     # ---- вал 3, шестерня 4, подшипники 7, 8, кольцо 9, уплотнения 5, 6, крыльчатка 2
     bm = bmesh.new()
@@ -487,11 +520,11 @@ def build_pump(coll, M):
         _obj(coll, M, tag, "6215-81-9520", bm, "zinc", RHO_ST)
         bm = bmesh.new(); _torus(bm, Vector(p0) - Vector(a) * 0.95, a, 9.3, 0.95, 32, 10)
         _obj(coll, M, tag + "_oring", "6215-81-9720", bm, "rubber", RHO_RB)
-    bm = bmesh.new(); FST.hex_plug(bm, mm(A_OC + 50.0 - 13.4, B36, C_OC), X, 0.0133, 0.024, conv=L2W)
+    bm = bmesh.new(); FST.stud(bm, mm(PL39[0] - 14.0, PL39[1], C_OC), X, 0.0264, 0.017, conv=L2W, socket=0.008)      # коническая R3/4 с гнездом под ключ (рис. 103), длина 17
     _obj(coll, M, "wp_plug39", "07043-70617", bm, "zinc", RHO_ST)
-    bm = bmesh.new(); FST.stud(bm, mm(A36 - 31.5, B36, C_V), (-1, 0, 0), 0.008, 0.011, conv=L2W, socket=0.004)
+    bm = bmesh.new(); FST.stud(bm, mm(PL40[0], B_KR - 10.5, PL40[1]), (0, 1, 0), 0.008, 0.011, conv=L2W, socket=0.004)
     _obj(coll, M, "wp_plug40", "07043-70108", bm, "zinc", RHO_ST)
-    bm = bmesh.new(); p = Vector((A36, B36 + 31.0, C_V)); n = Vector((0, 1, 0))                # сливной кран 41 — наружу из горловины: резьба, шестигранник, носик
+    bm = bmesh.new(); p = Vector((KR41[0], B_KR - 10.0, KR41[1])); n = Vector((0, 1, 0))                # сливной кран 41 — наружу из колена: резьба, шестигранник, носик
     FST.stud(bm, mm(*p), n, 0.010, 0.010, conv=L2W); FST.hex_body(bm, Vector(mm(*(p + n * 10.0))), n, 0.011, 0.009, conv=L2W)
     _rev(bm, tuple(p + n * 19.0), tuple(n), [(0, 0), (5.0, 0), (5.0, 9.0), (3.5, 14.0), (0, 14.0)], 24)
     _obj(coll, M, "wp_drain_valve", "07730-50004", bm, "bronze", RHO_BR)
@@ -597,12 +630,13 @@ def build_tubes(coll, M):
     _obj(coll, M, "wp_plug2", "07042-A0415", bm, "zinc", RHO_ST)
     for a, b in B4:
         _bolt(coll, M, "wp_bolt4", "01010-81230", (a, b, c1 - 12.0), (0, 0, -1), 12.0, 30.0)
-    # ---- труба 5 (6219-61-7120): фланец под колено 36, вниз, назад и к блоку в коридор
+    # ---- труба 5 (6219-61-7120): фланец под колено 36, вниз, назад и немного внутрь — в коридор
     tri = SD.hull_circles([(a - A36, b - B36, 10.0) for a, b in B7], 24); b7 = [(a - A36, b - B36) for a, b in B7]
     bm = bmesh.new(); _plate(bm, (A36, B36, C36), (1, 0, 0), (0, 1, 0), tri, [_circ((0, 0), 23.0, 32)] + [_circ(p, 5.5, 12) for p in b7], -1.0)
     _obj(coll, M, "wp_gasket6", "6162-63-7390", bm, "rubber", RHO_RB)
     cf = C36 - 1.0
-    p5 = _path([(A36, B36, cf - 9.0), (A36, B36, LANE_C), (352.0, B36, LANE_C), (412.0, LANE_B, LANE_C), (607.0, LANE_B, LANE_C)], 48.0)
+    y5 = E3(X5, LANE_Y, LANE_Z)
+    p5 = _bend([(A36, B36, cf - 9.0), (A36, B36, y5[2]), y5, E3(X_CPL1 - 4.0, LANE_Y, LANE_Z)], R_G)
     bm = bmesh.new(); _pipe(bm, p5, R_T, R_TI, 32); _flange_plate(bm, (A36, B36, cf), (1, 0, 0), (0, 1, 0), tri, R_TI, b7, 5.5, -10.0)
     _obj(coll, M, "wp_tube5", "6219-61-7120", bm, "black", RHO_ST)
     a9, b9 = B7[0]                                                                             # поз. 8…10: кронштейн под жгут под болтом М10 × 40
@@ -611,14 +645,15 @@ def build_tubes(coll, M):
         _bolt(coll, M, "wp_bolt7", "01010-81030", (a, b, cf - 10.0), (0, 0, -1), 10.0, 30.0)
     # ---- труба 18, труба 14 с фланцем на корпусе термостатов, муфты 19
     AF, BF, CF, B16 = _pad14()                                                                 # центр площадки на задней грани корпуса термостатов и болты 16 (b, c)
-    A_X, B_X, B_J = AF + 85.5, 238.0, 143.0            # поперечный участок проходит сквозь вырезы рёбер кронштейна 14 контроллера (рис. 141: вырезы на y 0,421); муфта B_J — снаружи кронштейна
-    #                                                                # поперечный участок за корпусом термостатов; правый угол
-    # труба 18 (рис. 107: S-образная): по коридору назад, подъём у заднего угла блока, назад и поворот поперёк
-    bm = bmesh.new(); _pipe(bm, _path([(623.0, LANE_B, LANE_C), (900.0, LANE_B, LANE_C), (1080.0, B_X, LANE_C), (A_UP, B_X, LANE_C), (A_UP, B_X, CF), (A_X, B_X, CF), (A_X, B_J + 4.0, CF)], 62.0), R_T, R_TI, 32)
+    cz = CF + YC * 1000.0; dg = lambda x: E3(x, Y_R18, cz - (X_T14 - x)); A_X = X_T14 - HG.X_GK * 1000.0; BT = Y_R18 + ZC * 1000.0
+    # косой участок 45° в плоскости y = Y_R18: от угла трубы 14 (X_T14; z площадки) вниз-вперёд до стояка. Рис. 107: торец трубы 18 — эллипс 0,76…0,84 (для
+    # поперечной трубы было бы 0,577, для «назад-вверх 45°» 0,816); стр. 328, вид справа — прямо виден. На изометрии он неотличим от «внутрь».
+    # труба 18: коридор, выход наружу (15° в плане), стояк, косой участок до муфты
+    bm = bmesh.new(); _pipe(bm, _bend([E3(X_CPL1 + 4.0, LANE_Y, LANE_Z), E3(X_C18, LANE_Y, LANE_Z), E3(X_R18, Y_R18, LANE_Z), dg(X_R18), dg(X_CPL2 - 3.5)], [R_G, R_G18, R_G]), R_T, R_TI, 32)
     _obj(coll, M, "wp_tube18", "6219-61-7410", bm, "black", RHO_ST)
-    # труба 14: поперёк двигателя за корпусом термостатов, колено и фланец на его задней грани
+    # труба 14: фланец на задней грани корпуса термостатов, назад, поперёк наружу сквозь вырезы кронштейна контроллера, гиб 90° и косой участок до муфты
     bm = bmesh.new()
-    _pipe(bm, _path([(A_X, B_J - 4.0, CF), (A_X, BF, CF), (AF + 13.0, BF, CF)], 62.0), R_T, R_TI, 32)
+    _pipe(bm, _bend([(AF + 13.0, BF, CF), (A_X, BF, CF), (A_X, BT, CF), dg(X_CPL2 + 3.5)], R_G), R_T, R_TI, 32)
     sq = SD.hull_circles([(q_, w_, 13.5) for q_ in (-45.5, 45.5) for w_ in (-45.5, 45.5)], 24); b16 = [(b - BF, c - CF) for b, c in B16]
     _plate(bm, (AF + 1.0, BF, CF), (0, 1, 0), (0, 0, 1), sq, [_circ((0, 0), R_TI, 32)] + [_circ(q, 6.6, 12) for q in b16], 12.0)
     _obj(coll, M, "wp_tube14", "6219-61-7420", bm, "black", RHO_ST)
@@ -626,71 +661,90 @@ def build_tubes(coll, M):
     _obj(coll, M, "wp_gasket15", "6215-61-7490", bm, "rubber", RHO_RB)
     for b, c in B16:
         _bolt(coll, M, "wp_bolt16", "01010-81250", (AF + 13.0, b, c), (1, 0, 0), 12.0, 50.0, ("01643-31232", 2.5))
-    bm = bmesh.new(); _ring(bm, (A_X, B_J - 30.0, CF), (0, 1, 0), R_T + 0.1, R_T + 5.0, 0.0, 60.0, 1.0)      # муфта 19 на поперечном участке (14 — 18)
-    _obj(coll, M, "wp_coupling_gasket", "07332-52000", bm, "hose", RHO_RB)
-    bm = bmesh.new(); _ring(bm, (A_X, B_J - 26.0, CF), (0, 1, 0), R_T + 5.05, R_T + 7.0, 0.0, 52.0, 0.5)
-    for s_ in (1, -1):
-        _plate(bm, (A_X + R_T + 6.0, B_J - 26.0, CF + s_ * 2.0), (0, 1, 0), (1, 0, 0), [(0, 0), (52.0, 0), (52.0, 14.0), (0, 14.0)], [_circ((26.0 + da, 7.0), 3.3, 10) for da in (-14.0, 14.0)], -s_ * 3.0)
-    _obj(coll, M, "wp_coupling_clamp", "07332-62000", bm, "zinc", RHO_ST)
-    for db in (-14.0, 14.0):
-        bm = bmesh.new(); FST.bolt(bm, mm(A_X + R_T + 13.0, B_J + db, CF + 5.0), (0, 0, 1), 0.006, 0.016, conv=L2W)
-        FST.nut(bm, mm(A_X + R_T + 13.0, B_J + db, CF - 5.0 - 4.8), (0, 0, 1), 0.006, conv=L2W)
-        _obj(coll, M, "wp_coupling_bolt", "07332-62000", bm, "zinc", RHO_ST)
-    for a0 in (615.0,):                                                                  # муфта: резиновая манжета, обойма из двух половин, 2 стяжных болта
-        bm = bmesh.new(); _ring(bm, (a0 - 30.0, LANE_B, LANE_C), (1, 0, 0), R_T + 0.1, R_T + 5.0, 0.0, 60.0, 1.0)
-        _obj(coll, M, "wp_coupling_gasket", "07332-52000", bm, "hose", RHO_RB)
-        bm = bmesh.new(); _ring(bm, (a0 - 26.0, LANE_B, LANE_C), (1, 0, 0), R_T + 5.05, R_T + 7.0, 0.0, 52.0, 0.5)
-        for s in (1, -1):
-            _plate(bm, (a0 - 26.0, LANE_B + R_T + 6.0, LANE_C + s * 2.0), (1, 0, 0), (0, 1, 0), [(0, 0), (52.0, 0), (52.0, 14.0), (0, 14.0)], [_circ((26.0 + da, 7.0), 3.3, 10) for da in (-14.0, 14.0)], s * 3.0)
-        _obj(coll, M, "wp_coupling_clamp", "07332-62000", bm, "zinc", RHO_ST)
-        for da in (-14.0, 14.0):
-            bm = bmesh.new(); FST.bolt(bm, mm(a0 + da, LANE_B + R_T + 13.0, LANE_C + 5.0), (0, 0, 1), 0.006, 0.016, conv=L2W)
-            FST.nut(bm, mm(a0 + da, LANE_B + R_T + 13.0, LANE_C - 5.0 - 4.8), (0, 0, 1), 0.006, conv=L2W)
-            _obj(coll, M, "wp_coupling_bolt", "07332-62000", bm, "zinc", RHO_ST)
-    # ---- кронштейны 11, 20, 27: уголок на стенке блока, седло 24 / 29, скоба 23 / 28, гайки 25 / 30, шайбы 26 / 31
-    HW._fig(FIG_T); tk = 4.5; c_sh = LANE_C - R_T - 3.0; c_t = RIM_C + 11.0
-    for pos, pn, (a1, a2) in BRK:                                                               # полка под трубой, стенка вверх к бобышкам борта поддона, болты 12 / 21 внутрь
-        a0 = (a1 + a2) / 2.0; w = (a2 - a1) / 2.0 + 14.0
-        prof = [(RIM_B, c_t), (RIM_B, c_sh - tk), (LANE_B + 46.0, c_sh - tk), (LANE_B + 46.0, c_sh), (RIM_B + tk, c_sh), (RIM_B + tk, c_t)]
-        bm = bmesh.new(); _plate(bm, (a0 - w, 0, 0), (0, 1, 0), (0, 0, 1), prof, [], 2.0 * w)
-        o = _obj(coll, M, "wp_bracket" + pos, pn, bm, "black", RHO_ST); hb = bmesh.new()
-        for a in (a1, a2): HF_cyl(hb, (a, RIM_B - 2.0, RIM_C), (0, 1, 0), 5.5, tk + 4.0)
-        for s in (1, -1): HF_cyl(hb, (a0, LANE_B + s * (R_T + 6.0), c_sh - tk - 2.0), (0, 0, 1), 5.6, tk + 4.0)
+    # ---- муфты 19 (2 шт.): 5 — 18 в коридоре, 18 — 14 на косом участке
+    _coupling(coll, M, E3(X_CPL1, LANE_Y, LANE_Z), (1, 0, 0), (0, 0, 1)); _coupling(coll, M, dg(X_CPL2), (1, 0, 1), (1, 0, -1))
+    # ---- кронштейны 11 и 20: гнутый лист, стенка на двух бобышках борта блока, косая полка под скобой 23
+    HW._fig(FIG_T)
+    for pos, pn, xs, x0 in BRK:
+        wl, sh = OUT_BR[pos]; yw, zs, R = RIM_Y + T_BR, LANE_Z - H_CL, 7.0; Y, Z = Vector((0, 1, 0)), Vector((0, 0, 1)); rows = [((yw, z), Y, lo, hi) for z, lo, hi in wl]
+        for k in range(7):                                                                      # гиб: стенка → полка
+            q = math.radians(15.0 * k); n = Vector((0, math.cos(q), math.sin(q))); t = k / 6.0
+            rows.append(((yw + R - R * math.cos(q), zs + R - R * math.sin(q)), n, wl[-1][1] * (1 - t) + sh[0][1] * t, wl[-1][2] * (1 - t) + sh[0][2] * t))
+        rows += [((y, zs), Z, lo, hi) for y, lo, hi in sh]
+        bm = bmesh.new(); _bent(bm, [(Vector(E3(0.0, y, z)), n, Vector((1, 0, 0)), lo, hi) for (y, z), n, lo, hi in rows], T_BR)
+        o = _obj(coll, M, "wp_bracket" + pos, pn, bm, "black", RHO_ST); hb = bmesh.new(); c0 = E3(x0, LANE_Y, zs)
+        for x in xs: HF_cyl(hb, E3(x, RIM_Y - 3.0, RIM_C + YC * 1000.0), (0, 1, 0), 5.5, T_BR + 6.0)
+        for s in (1, -1): HF_cyl(hb, (c0[0], c0[1] + s * CL_R, c0[2] - T_BR - 3.0), (0, 0, 1), 5.6, T_BR + 6.0)
         HG.HB._boolean(o, hb)
-        for a in (a1, a2): _bolt(coll, M, "wp_bracket_bolt", "01010-81025", (a, RIM_B + tk, RIM_C), (0, 1, 0), 10.0, 25.0, ("01643-31032", 2.0))
-        _uclip(coll, M, (a0, LANE_B, LANE_C), (1, 0, 0), (0, 1, 0), tk)
-    # кронштейн 27 — на трубе 14 (рис. 107): полка под трубой, стенка вниз, болты 32 спереди в приливы на верху картера маховика (место болтов — ОЦЕНКА)
-    c27 = CF - R_T - 3.0; a27 = A_FL14 + 0.1; hb27 = [(b, BOLT27_C) for b in B27_B]
-    prof = [(a27, BOLT27_C - 14.0), (a27 + tk, BOLT27_C - 14.0), (a27 + tk, c27 - tk), (A_X + 46.0, c27 - tk), (A_X + 46.0, c27), (a27, c27)]
-    bm = bmesh.new(); _plate(bm, (0, B_C27 - 33.5, 0), (0, 0, 1), (1, 0, 0), [(c, a) for a, c in prof], [], 67.0)
-    o = _obj(coll, M, "wp_bracket27", "6219-61-7471", bm, "black", RHO_ST); hb = bmesh.new()
-    for b, c in hb27: HF_cyl(hb, (a27 - 2.0, b, c), (1, 0, 0), 5.5, tk + 4.0)
-    for s in (1, -1): HF_cyl(hb, (A_X + s * (R_T + 6.0), B_C27, c27 - tk - 2.0), (0, 0, 1), 5.6, tk + 4.0)
+        for x in xs: _bolt(coll, M, "wp_bracket_bolt", "01010-81025", E3(x, RIM_Y + T_BR, RIM_C + YC * 1000.0), (0, 1, 0), 10.0, 25.0, ("01643-31032", 2.0))
+        _uclip(coll, M, E3(x0, LANE_Y, LANE_Z), (1, 0, 0), (0, 0, 1), T_BR)
+    # ---- кронштейн 27: полка (⟂ x) задней стороной на передней косынке опоры 561-01-61121, болты 32 спереди в приварные гайки косынки; пластина скобы 28 — снаружи трубы 18
+    import hd785_housing as HHS
+    import hd785_frontsupport as HFS
+    xg = (HHS.MNT_X - HFS.E_G) * 1000.0                                                        # передняя грань передней косынки опоры
+    ex = Vector((1, 0, 0)); g1 = Vector((0, F27.z, -F27.y)); g2 = N27.cross(F27).normalized(); g2 = -g2 if g2.x > 0 else g2; w = F27; g1 = -g1 if g1.y > 0 else g1
+    Cx = xg - O27[0] - N27.x * (H_CL + T_BR); Cc = Vector(dg(Cx)); O_ = Cc + N27 * (H_CL + T_BR) + Vector(O27); O_ -= N27 * ((O_ - Cc).dot(N27) - H_CL - T_BR); O_ += g2 * ((xg - HG.X_GK * 1000.0 - O_.x) / g2.x)
+    R = T_BR + 6.0; ang = math.acos(ex.dot(N27)); tl = R * math.tan(ang / 2.0); rows = [(O_ + g1 * g, ex, w, lo, hi) for g, lo, hi in LO27 if g > tl]
+    cb = O_ + g1 * tl - ex * R; d1 = (N27 - ex * ex.dot(N27)).normalized(); (_, l0, h0), (_, l1, h1) = LO27[-1], UP27[0]
+    for k in range(13):
+        q = ang * k / 12.0; n = ex * math.cos(q) + d1 * math.sin(q); t = k / 12.0; rows.append((cb + n * R, n, w, l0 * (1 - t) + l1 * t, h0 * (1 - t) + h1 * t))
+    rows += [(O_ + g2 * g, N27, w, lo, hi) for g, lo, hi in UP27 if g > tl]
+    bm = bmesh.new(); _bent(bm, rows, T_BR); o = _obj(coll, M, "wp_bracket27", "6219-61-7471", bm, "black", RHO_ST); hb = bmesh.new()
+    t27 = Vector((1, 0, 1)).normalized(); s27 = t27.cross(N27).normalized(); p32 = [Vector(E3(xg, (HHS.PAD_Z[1] + d) * 1000.0, y * 1000.0)) for y, d in HFS.NUT32]; B27.update({'gf': [((p - O_).dot(g1), (p - O_).dot(w), (p - O_).x) for p in p32]})
+    for p in p32: HF_cyl(hb, tuple(p - ex * (T_BR + 3.0)), (1, 0, 0), 5.5, T_BR + 6.0)
+    for s in (1, -1): HF_cyl(hb, tuple(Cc + N27 * (H_CL - 3.0) + s27 * (s * CL_R)), tuple(N27), 5.6, T_BR + 6.0)
     HG.HB._boolean(o, hb)
-    for b, c in hb27:
-        _bolt(coll, M, "wp_bracket_bolt", "01010-81025", (a27 + tk, b, c), (1, 0, 0), 10.0, 25.0, ("01643-31032", 2.0))
-    _uclip(coll, M, (A_X, B_C27, CF), (0, 1, 0), (1, 0, 0), tk)
+    import hd785_eng_lib as EL
+    kk = EL.K(coll, M, FIG_T, "wp_")
+    for p in p32:
+        _bolt(coll, M, "wp_bracket_bolt", "01010-81025", p - ex * T_BR, (-1, 0, 0), 10.0, 25.0, ("01643-31032", 2.0))                      # резьба — гайки NUT32 косынки опоры (hd785_frontsupport)
+    _uclip(coll, M, tuple(Cc), tuple(t27), tuple(-N27), T_BR)
 
 
-BOLT27_C = 415.2                                 # y 0,345: болты 32 — в резьбе М10 фланца кронштейна 14 контроллера, между его рёбрами (ОЦЕНКА; было — выдуманные приливы на картере маховика)
-A_FL14 = 1304.0                                  # задняя грань фланца кронштейна 14 (x 671,5)
-B27_B = (-32.8, 7.2)                             # болты 32: z −294 / −334 (hd785_el_ecu.B27)
+CL_R = 35.27                                     # полушаг ножек скобы 07283-36163 (рис. 107: отверстия через 71…72)
 
 
-def _uclip(coll, M, p, t, s, tk):
-    """Седло 24 / 29, скоба 23 / 28 М10, шайбы 26 / 31, гайки 25 / 30. p — ось трубы, t — вдоль трубы, s — поперёк; полка толщиной tk под трубой."""
-    p, t, s, u = Vector(p), Vector(t), Vector(s), Vector((0, 0, 1)); h = R_T + 3.0; rr = R_T + 6.0
-    if t.dot(s.cross(u)) < 0: s = -s                                                            # правая тройка (s, u, t)
-    seat = [(-22.0, -h), (22.0, -h)] + [((R_T + 0.2) * math.sin(math.radians(q)), -(R_T + 0.2) * math.cos(math.radians(q))) for q in range(56, -57, -8)]
-    bm = bmesh.new(); _plate(bm, tuple(p - t * 12.0), tuple(s), tuple(u), seat, [], 24.0); _obj(coll, M, "wp_clip_seat", "07283-56170", bm, "zinc", RHO_ST)
+def _bent(bm, rows, t):
+    """Гнутый лист: rows — (точка на лицевой грани, нормаль лица, ось гиба, от, до вдоль оси), толщина t против нормали; один замкнутый контур."""
+    V = []
+    for p, n, f, lo, hi in rows:
+        n = Vector(n); V.append([bm.verts.new(L2W((Vector(p) + f * a - n * d) / 1000.0)) for a, d in ((lo, 0.0), (hi, 0.0), (hi, t), (lo, t))])
+    for A, B in zip(V, V[1:]):
+        for i in range(4): bm.faces.new((A[i], A[(i + 1) % 4], B[(i + 1) % 4], B[i]))
+    bm.faces.new(V[0][::-1]); bm.faces.new(V[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+
+
+def _coupling(coll, M, p, t, e):
+    """Муфта 19 07332-02000 (рис. 107, 108; длина 105 и Ø ≈ 80 — стр. 328): гильза, 2 прокладки 07332-52000 на концах труб, 2 хомута 07332-62000 из двух половин с ушами по ±e, по 2 болта М6."""
+    p, t, e = Vector(p), Vector(t).normalized(), Vector(e).normalized(); v = t.cross(e); a = tuple(t)
+    bm = bmesh.new(); _ring(bm, tuple(p), a, 33.0, 35.5, -51.0, 51.0, 0.6); _obj(coll, M, "wp_coupling", "07332-02000", bm, "zinc", RHO_ST)
+    ri, ro, g = 35.6, 39.6, 2.5; re, te = 52.0, 4.0
+    q0, q1 = math.asin(g / ri), math.asin((g + te) / ro); arc = lambda r, a0, a1, n: [(r * math.cos(a0 + (a1 - a0) * k / n), r * math.sin(a0 + (a1 - a0) * k / n)) for k in range(n + 1)]
+    half = [(re, g), (re, g + te)] + arc(ro, q1, math.pi - q1, 36) + [(-re, g + te), (-re, g)] + arc(ri, math.pi - q0, q0, 36)
+    for s in (1, -1):
+        bm = bmesh.new(); _ring(bm, tuple(p), a, R_T + 0.05, 32.95, *sorted((s * 7.0, s * 47.0)), 0.5); _obj(coll, M, "wp_coupling_gasket", "07332-52000", bm, "hose", RHO_RB)
+        c = p + t * (s * 36.0); bm = bmesh.new(); hb = bmesh.new()
+        for k in (1, -1): _plate(bm, tuple(c - t * 14.0), tuple(e), tuple(v), half if k > 0 else [(x, -y) for x, y in half[::-1]], [], 28.0)
+        for k in (1, -1): HF_cyl(hb, tuple(c + e * (k * 45.8) - v * 12.0), tuple(v), 3.3, 24.0)
+        o = _obj(coll, M, "wp_coupling_clamp", "07332-62000", bm, "zinc", RHO_ST); HG.HB._boolean(o, hb)
+        for k in (1, -1):
+            b = c + e * (k * 45.8); bm = bmesh.new(); FST.bolt(bm, (b + v * (g + te)) / 1000.0, tuple(v), 0.006, 0.020, conv=L2W); FST.nut(bm, (b - v * (g + te)) / 1000.0, tuple(-v), 0.006, conv=L2W)
+            _obj(coll, M, "wp_coupling_bolt", "07332-62000", bm, "zinc", RHO_ST)
+
+
+def _uclip(coll, M, p, t, u, tk):
+    """Седло 24 / 29, скоба 23 / 28 М10, шайбы 26 / 31, гайки 25 / 30. p — ось трубы, t — вдоль трубы, u — от полки к трубе; лицо полки на H_CL от оси, лист tk."""
+    p, t, u = Vector(p), Vector(t).normalized(), Vector(u).normalized(); s = u.cross(t); h, rr = H_CL, CL_R; r0 = R_T + 0.1
+    seat = [(-24.0, -h), (24.0, -h), (29.0, -h + 7.0), (29.0, -14.5)] + [(r0 * math.sin(math.radians(q)), -r0 * math.cos(math.radians(q))) for q in range(62, -63, -4)] + [(-29.0, -14.5), (-29.0, -h + 7.0)]
+    bm = bmesh.new(); _plate(bm, tuple(p - t * 23.0), tuple(s), tuple(u), seat, [], 46.0); _obj(coll, M, "wp_clip_seat", "07283-56170", bm, "zinc", RHO_ST)
     arc = [p + s * (rr * math.cos(math.radians(q))) + u * (rr * math.sin(math.radians(q))) for q in range(0, 181, 10)]
     bm = bmesh.new(); _rod(bm, [p + s * rr - u * 0.5] + arc + [p - s * rr - u * 0.5], 5.0)
-    for k in (1, -1): FST.stud(bm, mm(*(p + s * (k * rr))), (0, 0, -1), 0.010, (h + tk + 14.0) / 1000.0, conv=L2W)
+    for k in (1, -1): FST.stud(bm, mm(*(p + s * (k * rr))), tuple(-u), 0.010, (h + tk + 14.0) / 1000.0, conv=L2W)
     _obj(coll, M, "wp_clip", "07283-36163", bm, "zinc", RHO_ST)
     for k in (1, -1):
         q = p + s * (k * rr) - u * (h + tk)
-        bm = bmesh.new(); FST.ring_washer(bm, mm(*q), (0, 0, -1), 0.0055, 0.010, 0.002, conv=L2W); _obj(coll, M, "wp_clip_washer", "01643-31032", bm, "zinc", RHO_ST)
-        bm = bmesh.new(); FST.nut(bm, mm(*(q - u * 2.0)), (0, 0, -1), 0.010, conv=L2W); _obj(coll, M, "wp_clip_nut", "01597-01009", bm, "zinc", RHO_ST)
+        bm = bmesh.new(); FST.ring_washer(bm, mm(*q), tuple(-u), 0.0055, 0.010, 0.002, conv=L2W); _obj(coll, M, "wp_clip_washer", "01643-31032", bm, "zinc", RHO_ST)
+        bm = bmesh.new(); FST.nut(bm, mm(*(q - u * 2.0)), tuple(-u), 0.010, conv=L2W); _obj(coll, M, "wp_clip_nut", "01597-01009", bm, "zinc", RHO_ST)
 
 
 def HF_cyl(bm, p0, a, r, L, seg=16):

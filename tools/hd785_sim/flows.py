@@ -330,8 +330,8 @@ def coolant(N, g):
     A("w_suc_b", S, "Корпус насоса: к крыльчатке", [W(178, 0, -75), W(178, 0, -6), W(140, 0, -4), W(95, 0, 0)], 0.045, "w_suc_a", 1.0, src="hd785_waterpump housing_cavity", part=("wp_housing@", "wp_body@"), fr=0.04)
     t1 = math.radians(23); sp = [W(94 - 18 * f, (12 + 52 * f) * math.cos(t), (12 + 52 * f) * math.sin(t)) for f, t in zip(np.linspace(0, 1, 40), np.linspace(t1 - 3 * math.pi, t1, 40))]
     A("w_vol", S, "Крыльчатка и нагнетательный канал водяного насоса", [W(95, 0, 0)] + sp + [W(76, 100, 47), W(76, 138, 74), W(84, 145, 96), W(100, 145, 100)], 0.017, "w_suc_b", 1.0, src="hd785_waterpump body_cavity", part=("wp_body@", "wp_impeller@"), spin="water_pump")
-    E = W(278, 55, 2); A("w_elb", S, "Колено 6219-61-7110", [W(100, 145, 100), W(112, 145, 100), W(145, 139, 88), W(198, 108, 36), E], 0.034, "w_vol", 1.0, src="hd785_waterpump P36", part="wp_connector36@", fr=0.03)
-    b = W(278, HWP.B_OC + 12, 2); b0 = V(b[0], 0.252, b[2])
+    E = W(*HWP.T36); A("w_elb", S, "Колено 6219-61-7110", [W(100, 145, 100)] + [W(*q) for q in HWP.P36[:-1]], 0.034, "w_vol", 1.0, src="hd785_waterpump P36", part="wp_connector36@", fr=0.03)
+    b = W(HWP.A_OC, HWP.B_OC + 12, HWP.C_OC); b0 = V(b[0], 0.252, b[2])
     A("w_to_oc", S, "Колено → окно блока под передний маслоохладитель", [E, b, b0], 0.034, "w_elb", 0.55, src="hd785_waterpump P36, окно Ø74", part=("wp_connector36@", CB))
     pk = lambda x: V(x, 0.208, 0.097)
     A("w_oc_up", S, "Канал Ø40 блока в нишу маслоохладителя", [b0, b0 - V(0, 0.040, 0), V(b[0], 0.208, 0.03), pk(b[0])], 0.020, "w_to_oc", 0.55, src="hd785_waterpump: сверление Ø40 × 115", part=(CB, "ocF_element@"), fr=0.03)
@@ -339,7 +339,7 @@ def coolant(N, g):
     xr = {i: round(min(max(bx(-1, i), -0.45), 0.565), 5) for i in range(6)}; xr[2], xr[3] = -0.050, 0.150
     Tr = N.trunk("w_oc_", S, "Полость маслоохладителей: ОЖ между пластинами", pk, round(float(b[0]), 5), list(xr.values()), "w_oc_up", lambda x: 0.55 / 6, r=0.020, src="hd785_oilcooler.block_pockets(); проход между нишами x −0,013…+0,124 — по логике", est=True, part=(CB, "ocF_element@", "ocB_element@"), kind="jacket")
     # к заднему торцу и левому ряду
-    A("w_low", S, "Колено: нижний фланец", [E, W(278, 55, -90)], 0.023, "w_elb", 0.45, src="hd785_waterpump P36", part="wp_connector36@")
+    A("w_low", S, "Колено: нижний фланец", [W(*q) for q in HWP.N36[:-1]] + [W(HWP.A36, HWP.B36, HWP.C36)], 0.023, "w_elb", 0.45, src="hd785_waterpump P36", part="wp_connector36@")
     pr = "w_low"
     for n, t in (("5", "6219-61-7120"), ("18", "6219-61-7410"), ("14", "6219-61-7420")):
         P, r = N.tube("wp_tube%s@" % n); pr = A("w_t" + n, S, "Труба %s к заднему торцу блока" % t, P, r, pr, 0.45, src="hd785_waterpump.build_tubes, рис. 107", part=("wp_tube%s@" % n, "wp_"))

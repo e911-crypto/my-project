@@ -374,10 +374,15 @@ def connector(coll, M, fig, pn, p, a, up, n=2, male=True, color="el_grey", tag="
     return [o, s], p + a * 0.0375
 
 
-def dt_clip(coll, M, fig, pn, p, n, t, hole=0.0105, w=0.0130, L=0.036, tag="connector_clip"):
+def dt_clip(coll, M, fig, pn, p, n, t, hole=0.0105, w=0.0130, L=0.036, tag="connector_clip", step=0.0):
     """Пластина-держатель разъёма DT 08193: лапка с отверстием (p — центр, n — от опоры), язык вдоль t заходит в паз корпуса разъёма, на конце — усы."""
     n, t = V(n).normalized(), V(t).normalized(); e = n.cross(t); bm = new(); k = hole / 2 + 0.0055
-    X.plate(bm, V(p), t, e, n, X.rpoly([(-k, -k), (k, -k), (k + 0.003, -w / 2), (k + L, -w / 2), (k + L, w / 2), (k + 0.003, w / 2), (k, k), (-k, k)], [0.003, 0.002, 0.001, 0.002, 0.002, 0.001, 0.002, 0.003], 4), 0.0010, [X.circ(0, 0, hole / 2 + 0.0003, 24)], r=0.0002)
+    if step:                                               # держатель со ступенью: лапка на полке, язык с разъёмом выше головки болта
+        h = 0.0015; p = V(p); X.plate(bm, p, t, e, n, X.rpoly([(-k, -k), (k, -k), (k, k), (-k, k)], 0.002, 4), h, [X.circ(0, 0, hole / 2, 24)], r=0.0003); b2 = new()
+        X.plate(b2, p + e * (w / 2), t, n, -e, X.rpoly([(k - 0.0020, 0.0001), (k + 0.0012, 0.0001), (k + 0.0072, step), (k + L, step), (k + L, step + h), (k + 0.0064, step + h), (k + 0.0004, h - 0.0001), (k - 0.0020, h - 0.0001)], [0.0001, 0.002, 0.002, 0.0002, 0.0002, 0.003, 0.0012, 0.0001], 4), w, r=0.0)
+        X.boolean(bm, b2, 'UNION'); p = p + n * step
+    else:
+        X.plate(bm, V(p), t, e, n, X.rpoly([(-k, -k), (k, -k), (k + 0.003, -w / 2), (k + L, -w / 2), (k + L, w / 2), (k + 0.003, w / 2), (k, k), (-k, k)], [0.003, 0.002, 0.001, 0.002, 0.002, 0.001, 0.002, 0.003], 4), 0.0010, [X.circ(0, 0, hole / 2 + 0.0003, 24)], r=0.0002)
     for s in (-1, 1):
         X.plate(bm, V(p) + t * (k + L - 0.010) + e * (s * (w / 2 - 0.0009)) + n * 0.0009, t, n, e * s, X.rpoly([(0, 0), (0.0070, 0), (0.0055, 0.0016), (0.0010, 0.0016)], 0.0003, 2), 0.0008, r=0.0)
     return obj(coll, M, tag, pn, fig, bm, "el_zincw")

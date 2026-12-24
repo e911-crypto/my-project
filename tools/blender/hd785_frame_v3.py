@@ -73,8 +73,8 @@ FORK_IN, FORK_Z = 0.045, (2.698, 2.914)    # вилка верхней опор�
 UP = [(2.345, 2.100), (2.345, 2.250), (2.325, 2.350), (2.260, 2.450), (2.250, 2.470), (2.250, 3.200), (2.880, 3.200), (2.880, 2.900), (2.930, 2.174), (2.930, 2.100)]
 SBOX = [(1.812, 2.710), (2.150, 2.530), (2.260, 2.450), (2.378, 2.450), (2.378, 3.200), (1.812, 3.200)]
 LOW = [(1.746, 1.397), (1.755, 1.446), (1.852, 1.978), (2.130, 1.978), (2.200, 1.984), (2.270, 2.010), (2.315, 2.050), (2.340, 2.100), (2.345, 2.180), (2.932, 2.180), (2.935, 2.116), (2.962, 2.072), (2.998, 1.970), (3.050, 1.882),
-       (3.130, 1.812), (3.222, 1.738), (3.222, 1.2847), (3.180, 1.284), (3.107, 1.276), (3.050, 1.236), (3.015, 1.165), (3.000, 1.080), (3.000, 0.813), (2.900, 0.813), (2.778, 0.832), (2.744, 0.835), (2.738, 1.100),
-       (2.690, 1.220), (2.615, 1.335), (2.530, 1.378), (1.870, 1.378)]              # нижняя отливка сбоку: низ впереди дугой переходит в переднюю щеку проушины B, сзади — в заднюю ([190] сбоку, [441])
+       (3.077, 1.853), (3.103, 1.812), (3.129, 1.784), (3.160, 1.760), (3.200, 1.738), (3.222, 1.730), (3.222, 1.2847), (3.180, 1.284), (3.107, 1.276), (3.050, 1.236), (3.015, 1.165), (3.000, 1.080), (3.000, 0.813), (2.900, 0.813), (2.778, 0.832), (2.744, 0.835), (2.738, 1.100),
+       (2.690, 1.220), (2.615, 1.335), (2.530, 1.378), (1.870, 1.378)]              # нижняя отливка сбоку: низ впереди дугой переходит в переднюю щеку проушины B, сзади — в заднюю ([190] сбоку, [441]); галтель к верху лонжерона z 3,08…3,22 — рис. 664 наложением (привязка по 6 отверстиям BLOCK_R, невязка 0,7 пкс), была выше на 25…35 мм
 ARM = [(0.950, 2.945), (1.051, 2.945), (1.539, 2.762), (1.553, 2.735), (1.553, 2.600), (1.525, 2.545), (1.470, 2.525), (1.320, 2.512), (1.218, 2.492), (1.169, 2.470), (1.120, 2.427), (1.0935, 2.375),
        (1.072, 2.320), (1.040, 2.257), (0.950, 2.257)]                                              # консоль спереди (x, y). [190]
 _xc, _R = 0.522, D.TOWER_NICHE_R
@@ -115,7 +115,8 @@ def steer_fan(P):
 def tower_out(y, z):
     """Наружная стенка нижней отливки: сзади — плоскость лонжерона, впереди — контур спереди [190], между ними грани с рёбрами по [208]."""
     col = np.interp(y, *zip(*D.TOWER_LOW_OUT)); a, b = D.RAIL_R_XO, D.RAIL_F_XO
-    zs = [z0 + k * (y - y0) for z0, y0, k in D.TOWER_FACETS] + [np.full_like(y, 3.222)]; xs = [np.full_like(y, a), a + (col - a) * np.interp(y, [1.24, 1.42, 1.70, 2.087], [1.00, 0.60, 0.30, 0.96]), col, col, np.full_like(y, b)]
+    zs = [z0 + k * (y - y0) for z0, y0, k in D.TOWER_FACETS] + [np.full_like(y, 3.222)]; z1 = zs[1]; back = np.interp(y, [1.24, 1.42, 1.70, 2.087], [1.00, 0.60, 0.30, 0.0]); up = np.interp(y, [1.70, 2.087], [0.0, 1.0])
+    xs = [np.full_like(y, a), np.maximum(a, a + (col - a) * back + up * (col - a - D.TOWER_BELT[1] * (D.TOWER_BELT[0] - z1))), col, col - D.TOWER_BELT[2] * step((y - 2.000) / 0.087), np.full_like(y, b)]
     xo = np.where(z < zs[0], a, b)
     for q0, q1, x0, x1 in zip(zs, zs[1:], xs, xs[1:]): u = np.clip((z - q0) / (q1 - q0), 0, 1); xo = np.where((z >= q0) & (z < q1), x0 + (x1 - x0) * u, xo)
     return xo
@@ -128,10 +129,11 @@ def steer_corner(P):
 
 
 def tower_solid(P, right):
-    x, y, z = P.T; bx, by, back = D.TOWER_BLOCK; ya, yb = D.TOWER_SEAM; F0, F1, F2 = D.TOWER_FRONT
+    x, y, z = P.T; bx, by, back = D.TOWER_BLOCK; ya, yb = D.TOWER_SEAM; F0, F1, F2 = D.TOWER_FRONT; XL0, YL0, YL1 = D.TOWER_XO_LOW
     xi = np.interp(y, [yb, 2.456], [D.TOWER_XI_SEAM, D.TOWER_XI])
+    tp = D.TOWER_BELT[1] * np.clip(D.TOWER_BELT[0] - z, 0.0, 0.32); XL = XL0 - tp; YL = YL0 - (YL0 - 2.210) * np.clip(tp / 0.050, 0.0, 1.0)      # стенка над поясом сужается назад вместе с поясом
     neck = lambda xc, r: np.minimum(np.hypot(x - xc, y - yb) - r, np.maximum(y - yb, xc - r - x))                                    # вогнутая галтель к поясу под боковой стенкой и консолью ([190])
-    f = SD.smax(SD.smax(SD.poly2d(P[:, [2, 1]], UP), xi - x, 0.045), x - D.TOWER_XO, 0.025); f = SD.smax(f, -neck(D.TOWER_XO + 0.015, 0.072), 0.008)
+    f = SD.smax(SD.smax(SD.poly2d(P[:, [2, 1]], UP), xi - x, 0.045), x - (XL + (D.TOWER_XO - XL) * step((y - YL) / (YL1 - YL))), 0.025); f = SD.smax(f, -neck(XL + 0.015, 0.042), 0.008)
     f = SD.smin(f, SD.smax(SD.poly2d(P[:, [0, 2]], HEAD_XZ), SD.poly2d(P[:, :2], HEAD_XY), 0.035), 0.008)                             # голова с нишей у поперечины
     zf, zb = F0 + F2 * (y - F1), np.interp(y, *zip(*back[::-1])); w = np.clip((x - 1.06) / 0.36, 0, 1); zmx = zf + (FORK_Z[1] - 0.004 - zf) * w; zmn = zb + (FORK_Z[0] - zb) * w; sl = np.maximum(z - zmx, zmn - z)
     f = SD.smin(f, SD.smax(SD.smax(SD.smax(np.maximum(sl, ya + 0.02 - y), x - bx, 0.020), -neck(bx + 0.015, 0.078), 0.008), 0.85 - x, 0.0), 0.012)                              # корень консоли на наружной стенке
@@ -140,10 +142,11 @@ def tower_solid(P, right):
     f = SD.smin(f, SD.smin(ext_x(P, SBOX, D.SIDE_BOX[0], D.SIDE_BOX[1] if right else D.FL_L_X - D.FL_T, 0.010), SD.box(P, (0.89, 2.90, 2.318), (D.TOWER_XO - 0.89, 0.35, 0.068), 0.010), 0.0), 0.012)   # боковая коробка и её передняя стенка z 2,386
     f = SD.smax(f, y - D.TOWER_TOP, 0.020)
     xo = tower_out(y, z); xr = D.RAIL_R_XI + (D.RAIL_F_XI - D.RAIL_R_XI) * step((z - 2.70) / 0.522)
-    xl = xr + (D.TOWER_XI_SEAM - xr) * np.clip((y - 1.73) / (ya - 1.73), 0, 1) ** 2 * step((z - 2.20) / 0.15)                        # от пояса к лонжерону — пологая вогнутая дуга
+    xl = xr + (D.TOWER_XI_SEAM + 0.006 - xr) * np.clip((y - 1.73) / (ya - 1.73), 0, 1) ** 2 * step((z - 2.20) / 0.15)                        # от пояса к лонжерону — пологая вогнутая дуга
     kr = 0.013 + (1.16 * D.TOWER_LOW_R - 0.013) * step((2.085 - y) / 0.04) * step((y - 1.28) / 0.06) * step((z - 2.80) / 0.10)      # передняя наружная кромка R 31
-    low = SD.smax(SD.smax(smaxk(SD.poly2d(P[:, [2, 1]], LOW), x - xo, kr), xl - x, 0.010), SD.poly2d(P[:, :2], LUG_CLIP), 0.015)
-    low = np.minimum(low, np.maximum(low - 0.006, np.abs(y - 0.5 * (ya + yb)) - 0.5 * (yb - ya)))                                  # пояс у стыка верхней и нижней отливок
+    ke = step((z - 1.86) / 0.10) * step((y - 1.85) / 0.05) * (1 - step((z - 2.55) / 0.10)); kr = kr + (1.16 * D.TOWER_EDGE_R - 0.013) * ke                                    # верхние кромки отливки за башней
+    low = SD.smax(smaxk(smaxk(SD.poly2d(P[:, [2, 1]], LOW), x - xo, kr), xl - x, 0.010 + (1.16 * D.TOWER_EDGE_R - 0.010) * ke), SD.poly2d(P[:, :2], LUG_CLIP), 0.015)
+    low = SD.smin(low, SD.smax(low - 0.006, np.abs(y - 0.5 * (ya + yb)) - 0.5 * (yb - ya), 0.007), 0.007)                                  # пояс у стыка верхней и нижней отливок; кромки R 7: острые давали зубцы на сетке 3 мм (видно на кадрах 24.12.2026)
     z0, z1 = _sb["z"]; zr = 3.000 + (z1 - 3.000) * step((y - np.interp(x, [0.400, 0.517, 0.655, 0.770], [0.780, 0.905, 1.054, 1.070])) / 0.060)     # низ передней стенки рукава — в плоскости щеки B, выше уступ 28 мм (рис. 440, 441)
     root = SD.smax(SD.poly2d(P[:, :2], ROOT), np.maximum(z - zr, z0 - z), 0.030); root = SD.smax(root, steer_corner(P), 0.006)                                                       # рукав к коробке рычага (рис. 515)
     return SD.smin(SD.smin(f, low, 0.012), root, 0.030)
@@ -160,9 +163,9 @@ def tower_fn(right):
         cav = np.maximum(s + np.interp(x, [1.02, 1.10], [T_CAST, 0.030]), x - 1.290)                               # полость заходит в консоль до вилки, стенка там 30 мм — ОЦЕНКА; проушина B сплошная
         cav = np.maximum(np.maximum(np.maximum(cav, 0.024 - pocket), 0.026 - fan), np.minimum(1.210 - y, x - 0.580))
         out = s
-        for bz, by, br, bh in D.TOWER_BOSSES:                                                                      # круглые приливы на наружной стенке
+        for bz, by, br, bh in D.TOWER_BOSSES + D.acc_bosses(-1 if right else 1):                                                                      # круглые приливы на наружной стенке
             xs = D.TOWER_XO if by > 2.2 else float(tower_out(np.array([by]), np.array([bz]))[0])
-            xt = bh if bh > 0.5 else xs + bh; boss = np.maximum(np.hypot(z - bz, y - by) - br, np.maximum(xs - 0.018 - x, x - xt)); out = np.where(x > 0.75, np.minimum(out, boss), out)
+            xt = bh if bh > 0.5 else xs + bh; boss = np.maximum(SD.smax(np.hypot(z - bz, y - by) - br, x - xt, 0.007), xs - 0.080 - x); out = np.where(x > 0.71, SD.smin(out, boss, 0.018), out)     # начало на 80 мм глубже стенки (лишнее снимает полость): было 18, на наклонной стенке задний край торчал «ушком» (24.12.2026)
         end = np.maximum(np.maximum(SD.box(P, (_sb["xb"], 0.5 * (y0 + y1), 0.5 * (z0 + z1)), (0.022, 0.5 * (y1 - y0) - 0.024, 0.5 * (z1 - z0) - 0.024), 0.0), -1.0), 0.022 - fan); end = np.maximum(end, steer_corner(P) + 0.024)     # открытый торец рукава у коробки
         f = np.maximum(np.maximum(out, -cav), -end)
         f = SD.smax(SD.smax(f, -pocket, 0.012), -fan, 0.004)
@@ -287,22 +290,28 @@ def put(bm, body, sx, tag, want=None, drill=(), spot=()):
     for v in body.verts: v.co = b._bl(v.co)
     g0, o0 = genus(body); V0 = sum(w for _, w in g0)
     if drill:
-        cut = bmesh.new()                                                                       # все отверстия отливки — одним булевым вычитанием (по одному — минуты)
-        for p, a, r, L in drill:
-            c = hole_cyl(p, a, r, L); m_ = bpy.data.meshes.new("cut"); c.to_mesh(m_); c.free(); cut.from_mesh(m_); bpy.data.meshes.remove(m_)
-        for q in spot: c = spot_face(*q); m_ = bpy.data.meshes.new("cut"); c.to_mesh(m_); c.free(); cut.from_mesh(m_); bpy.data.meshes.remove(m_)
-        _bool_once(body, cut); cut.free()
+        for cs in ([hole_cyl(*q) for q in drill], [spot_face(*q) for q in spot]):              # отверстия — одним вычитанием, чистовые площадки — вторым; EXACT на сетке со слитыми гранями рвал башню (24.12.2026: 1445 открытых рёбер)
+            if not cs: continue
+            cut = bmesh.new()
+            for c in cs:
+                assert abs(c.calc_volume(signed=True)) > 0
+                if c.calc_volume(signed=True) < 0: bmesh.ops.reverse_faces(c, faces=c.faces[:])
+                m_ = bpy.data.meshes.new("cut"); c.to_mesh(m_); c.free(); cut.from_mesh(m_); bpy.data.meshes.remove(m_)
+            v0, vc = body.calc_volume(signed=True), cut.calc_volume(signed=True); _bool_once(body, cut); cut.free(); v1 = body.calc_volume(signed=True)
+            assert v0 - 1.02 * vc < v1 <= v0, ("сверловка отливки", tag, sx, v0, v1, vc)
     g, o = genus(body); V = sum(w for _, w in g); STAT.append((tag, sx, [q[0] for q in g], want, o, V))
     print("  %-10s %+d: род %s (ожидалось %s), открытых рёбер %d, объём %.4f → %.4f м³, вершин %d" % (tag, sx, [q[0] for q in g], want, o, V0, V, len(body.verts)), flush=True)
+    assert o == 0 and (want is None or [q[0] for q in g] == want), ("отливка после сверловки", tag, sx, [q[0] for q in g], want, o)      # раньше брак только печатался, и рама считалась собранной
     me = bpy.data.meshes.new("tmp"); body.to_mesh(me); body.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
 
 
 def _bool_once(bm, cutter):
-    """EXACT-вычитание непересекающихся резцов без проверки самопересечений (SD.bool_bm с use_self на 145 тыс. вершин — минуты на отверстие)."""
+    """Вычитание непересекающихся резцов решателем MANIFOLD (обе сетки замкнуты)."""
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
     ms = []; os_ = []
     for k, q in enumerate((bm, cutter)):
         me = bpy.data.meshes.new("b%d" % k); q.to_mesh(me); o = bpy.data.objects.new("b%d" % k, me); bpy.context.scene.collection.objects.link(o); ms.append(me); os_.append(o)
-    m = os_[0].modifiers.new("b", 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.use_self = False; m.object = os_[1]
+    m = os_[0].modifiers.new("b", 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'MANIFOLD'; m.object = os_[1]
     new = bpy.data.meshes.new_from_object(os_[0].evaluated_get(bpy.context.evaluated_depsgraph_get())); bm.clear(); bm.from_mesh(new)
     for o in os_: bpy.data.objects.remove(o, do_unlink=True)
     for me in ms + [new]: bpy.data.meshes.remove(me)
@@ -360,7 +369,13 @@ def grid(fn, lo, hi, h):
     return bm
 
 
-def tower(right): return grid(tower_fn(right), (_sb["xb"] - 0.012, 0.79, 1.74), (1.57, 3.15, 3.24), 0.009)
+def tower(right):
+    """Башня: шаг 5 мм, вершины сажаются на поле, лишние грани сливаются (≤ 0,05 мм). До 24.12.2026 — 9 мм без посадки: основания бобышек были рваными."""
+    f = tower_fn(right); e = 3.71e-5; X, F = SD.cast_np(lambda P: f(np.asarray(P, float) / 1e3) * 1e3, (_sb["xb"] - 0.012 - e, 0.79 - e, 1.74 - e), (1.57, 3.15, 3.24), 0.005 * COARSE, log="башня %s" % "LR"[right])
+    bm = bmesh.new(); vs = [bm.verts.new(p) for p in X.tolist()]
+    for a, b, c in F.tolist(): bm.faces.new((vs[a], vs[b], vs[c]))
+    bm.normal_update(); assert bm.calc_volume(signed=True) > 0, "башня вывернута"
+    return bm
 def tail(): return grid(tail_fn, (0.39, 2.00, -2.93), (0.82, 2.98, -1.49), 0.006)
 def belly(): return grid(belly_fn, (0.375, 0.78, -0.96), (0.83, 1.93, 0.66), 0.006)
 
@@ -415,6 +430,22 @@ def rails(bm, sx):
     for x in (xi + W, xo - W):
         for f in (t, u): bead(bm, [Vector((sx * x, f(z), z)) for z in (za + 0.02, zb - 0.02)])
     for x in (xi, xo): bead(bm, [Vector((sx * x, u(za) + 0.01, za)), Vector((sx * x, t(za) - 0.01, za))])
+    rail_ears(bm, sx)
+
+
+def rail_ears(bm, sx):
+    """Ушки щитков моторного отсека на верхней полке переднего лонжерона (рис. 664, 441): гнутая полоса — лапа на полке внутрь и стенка вверх, приварная гайка М12 изнутри."""
+    import hd785_ext_lib as XL
+    b = _base(); E = D.RAIL_EAR; g = (D.rail_f_top(1.0) - D.rail_f_top(0.0)); n = Vector((0.0, 1.0, -g)).normalized(); e = Vector((0.0, g, 1.0)).normalized(); q = Vector((-sx, 0.0, 0.0)); P = XL.path2([(0.0, E["H"]), (0.0, 0.0), (E["L"], 0.0)], [0.009], 6); S = P[-1][0]; w = E["w"] / 2
+    for zb in D.RAIL_EARS:
+        z0 = zb - E["h"] * n.z; O = Vector((sx * E["x"], D.rail_f_top(z0), z0)) - n * 0.0003
+        k = bmesh.new(); XL.bent(k, XL.rpoly([(0.0, -w), (S, -w), (S, w), (0.0, w)], [0.012, 0.012, 0.012, 0.012], 5), [XL.circ(E["H"] - E["h"], 0.0, 0.0068, 20), XL.circ(S - 0.022, 0.0, 0.0065, 20)], E["t"], P, lambda a, c, v, O=O: O + q * a + n * c + e * v, r=0.0008)
+        if k.calc_volume(signed=True) < 0: bmesh.ops.reverse_faces(k, faces=k.faces[:])
+        me = bpy.data.meshes.new("tmp"); k.to_mesh(me); k.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
+        b._nut(bm, O + n * (E["h"] + 0.0003) + q * (E["t"] - 0.0003), q, 0.012, 0.010)
+        xi = E["x"] - D.RAIL_F_XO + 0.004
+        for s in (-1, 1): bead(bm, [O + q * a + e * (s * w) + n * 0.0003 for a in (xi, E["L"] - 0.012)], 0.005)
+        bead(bm, [O + q * E["L"] + e * v + n * 0.0003 for v in (-w + 0.012, w - 0.012)], 0.005)
 
 
 def crossbeam(bm):
@@ -478,7 +509,7 @@ def post(bm, sx):
     pz, py, pr = D.HEAD_PORT; port = b._circ(pz, py, pr, 32)[::-1]
     hi = [b._circ(z, y, 0.0051, 16)[::-1] for z, y in b.BR12_HOLES]
     if sx < 0: hi += [b._circ(z, y, 0.0051, 16)[::-1] for z, y in D.POST_R_HOLES] + [[(D.POST_R_OVAL[0] + 0.018 * math.cos(a), D.POST_R_OVAL[1] + 0.030 * math.sin(a)) for a in np.linspace(0, -2 * math.pi, 24, endpoint=False)]]
-    if sx < 0: hi += [b._circ(z, y, 0.00875, 16)[::-1] for z, y in D.BLOCK_R_HOLES]
+    if sx < 0: hi += [b._circ(z, y, 0.0069, 16)[::-1] for z, y in D.BLOCK_R_HOLES]
     b._prism_zy(bm, b._ccw(inn), *X(xi, xi + t), hi)
     b._prism_zy(bm, b._ccw(out), *X(xo - t, xo), [b._circ(z, y, 0.012, 16)[::-1] for z, y in list(rows) + two] + [port] + ([b._circ(z, y, 0.0051, 16)[::-1] for z, y in D.POST_M12_R] if sx < 0 else []))
     # передняя стенка: у L.H. верх вырезан под вязкую опору кабины, у R.H. — во всю ширину до верха
@@ -492,16 +523,17 @@ def post(bm, sx):
     def post_head_pad(m): b._prism_zy(m, b._ccw(hd), *X(xo - t - 0.040, xo - t), [b._circ(z, y, 0.00965, 16)[::-1] for z, y in list(rows) + two] + [port])
     qt = [Vector((sx * x, y0, fz(y0))) + ev * Lv(y) - ew * (t - 0.001) for x, y in D.WEB_M12[sx] if xo - t - 0.047 < x < xo - t and y > 2.40]                 # болты крышки / трапа против усиления: конец болта — в нём
     tapped(bm, post_head_pad, [(q, -ew, 0.0053, 0.018) for q in qt])
-    loft(bm, *[[(sx * x, y, z) for z, y in q + [(z + tb, y) for z, y in q[::-1]]] for x, q in ((a0 - 0.0004, hn + [(4.290, yh - th - 0.0003)]), (xo - t - 0.0396, hb[:-1] + [(4.290, yh - th - 0.0003)]))])   # задний лист: скос у внутренней полки положе, чем у наружной
+    def post_head_rear(m): loft(m, *[[(sx * x, y, z) for z, y in q + [(z + tb, y) for z, y in q[::-1]]] for x, q in ((a0 - 0.0004, hn + [(4.290, yh - th - 0.0003)]), (xo - t - 0.0396, hb[:-1] + [(4.290, yh - th - 0.0003)]))])
+    tapped(bm, post_head_rear, [((-(a0 - 0.002), y, z), (-1.0, 0.0, 0.0), 0.0069, 0.046) for z, y in D.BLOCK_R_HOLES if z < 4.35 and y < yh - th] if sx < 0 else [])   # задний лист: скос у внутренней полки положе, чем у наружной
     if sx < 0:
-        for x, y in D.HEAD_CLIPS: b._tube(bm, (x, y, zh(y) + 0.002), (0.0, 0.0, -1.0), 0.0042, 0.010, 0.017, 24)
+        for x, y in D.HEAD_CLIPS: b._tube(bm, (x, y, zh(y) + 0.002), (0.0, 0.0, -1.0), 0.0042, 0.010, 0.002 + D.HEAD_CLIP_L, 24)
     zr, zf = 4.290, fz(yh) - t - 0.0005; mx, my_, mz = D.CAB_MOUNT; m20 = [(mx + p, mz + q) for p in (-0.066, 0.066) for q in (-0.064, 0.064)]; bk = 0.030 if sx < 0 else 0.0
     hc = [b._circ(mx, mz, 0.065, 40)[::-1]] + [b._circ(x, z, 0.00875, 16)[::-1] for x, z in m20] + [b._circ(x, z, 0.0069, 16)[::-1] for x, z in D.HEAD_M16_L] if sx > 0 else []
     pl = [(sx * (a0 + bk + 0.0003), zr), (sx * (a1 - 0.0003), zr), (sx * (a1 - 0.0003), zf), (sx * (a0 + bk + 0.0003), zf)][::sx]; b._prism_xz(bm, pl, yh - th, yh, hc)
     if sx > 0:
         for x, z in m20: b._tube(bm, (x, yh - th + 0.0003, z), (0.0, -1.0, 0.0), 0.00875, 0.021, 0.022, 24)                      # приварные бобышки под резьбу М20 — ОЦЕНКА
     else:                                                                                                                        # площадки под болты М20 платформы палубы и плита с 6 резьбами
-        b._prism_zy(bm, b._ccw(D.BLOCK_R), *X(a0 - 0.0004, a0 + bk), [b._circ(z, y, 0.00875, 16)[::-1] for z, y in D.BLOCK_R_HOLES])
+        b._prism_zy(bm, b._ccw(D.BLOCK_R), *X(a0 - 0.0004, a0 + bk), [b._circ(z, y, 0.0069, 16)[::-1] for z, y in D.BLOCK_R_HOLES])
         for (p0, p1, z0, hx, hz), lo in ((D.PAD_R_IN, a0 + bk - 0.0004), (D.PAD_R_OUT, None)):
             p0 = lo if lo else p0; zt = fz(yt) - t - 0.0005; b._prism_xz(bm, [(-p0, z0), (-p1, z0), (-p1, zt), (-p0, zt)][::-1], yt - 0.020, yt, [b._circ(-hx, hz, 0.00875, 16)[::-1]]); b._tube(bm, (-hx, yt - 0.0197, hz), (0.0, -1.0, 0.0), 0.00875, 0.019, 0.016, 24)
         p0, p1, z0 = D.PAD_R_OUT[:3]; b._box(bm, -p1, -p0, yh - 0.0004, yt - 0.0197, z0, z0 + 0.012); wq = [(z0 + 0.0117, yh - 0.0004), (fz(yh) - t, yh - 0.0004), (fz(yt - 0.02) - t, yt - 0.0197), (z0 + 0.0117, yt - 0.0197)]; b._prism_zy(bm, b._ccw(wq), *X(p1 - 0.012, p1))
@@ -516,8 +548,8 @@ def post(bm, sx):
         x, y, wd, hg, dp = D.DRAIN_BOSS; blk = bmesh.new(); c = O(x, y); q = [c + Vector((1, 0, 0)) * p * wd / 2 + er * s * hg / 2 + en * d for d in (-0.0005, dp) for p, s in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; vs = [blk.verts.new(b._bl(p)) for p in q]
         for f in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)): blk.faces.new([vs[i] for i in f])
         bmesh.ops.recalc_face_normals(blk, faces=blk.faces[:]); v0 = blk.calc_volume()
-        for p, a, L in ((c + er * hg / 2 + en * dp * 0.55, -er, 0.034), (c + en * dp, -en, 0.026)):   # резьбы ниппеля (сверху) и клапана (сзади), каналы сходятся
-            k = hole_cyl(p, a, 0.0058, L); SD.bool_bm(blk, k); k.free()
+        for p, a, L, rh in ((c + er * hg / 2 + en * dp * 0.55, -er, 0.034, D.DRAIN_HOLES[0]), (c + en * dp, -en, 0.026, D.DRAIN_HOLES[1])):   # резьбы ниппеля (сверху) и клапана (сзади), каналы сходятся
+            k = hole_cyl(p, a, rh, L); SD.bool_bm(blk, k); k.free()
         print("  блок клапана слива: объём %.1f → %.1f см³" % (v0 * 1e6, blk.calc_volume() * 1e6)); me = bpy.data.meshes.new("tmp"); blk.to_mesh(me); blk.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
         bead(bm, [c + Vector((1, 0, 0)) * p * wd / 2 + er * s * hg / 2 for p, s in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))], 0.005)
 
@@ -582,18 +614,26 @@ def low_tube(bm):
 
 
 def pedestals(bm, sx):
-    b = _base(); x0, x1, y0, y1, z0, z1 = D.RAIL_F_XO - 0.002, D.POST_XI + 0.002, 1.270, 1.378, 4.42, D.BUMPER_ZM; W = D.WALL
-    b._prism_xz(bm, [(sx * x0, z0), (sx * x1, z0), (sx * x1, z1), (sx * x0, z1)][::sx], y1 - W, y1, [b._circ(sx * p, q, 0.0072, 16)[::-1] for p, q in b.PED_HOLES])
+    """Короб между лонжероном и стойкой; на его верхнем листе, вровень с бампером, — площадка пьедестала (4 M16, выемка по центру) и планка под лапу облицовки (2 M16), рис. 184 вид A.
+    До 24.12.2026 был один лист на y 1,378 до самого бампера: боковина облицовки входила в него на 8,6 мм."""
+    b = _base(); x0, x1, y0, y1, z0, z1 = D.RAIL_F_XO - 0.002, D.POST_XI + 0.002, 1.270, D.PED_SHEET_Y, 4.42, D.BUMPER_ZM; W = D.WALL; P, G = D.PED_PAD, D.GUARD_STRIP
+    hole = lambda x, z, r=0.0072, n=16: b._circ(sx * x, z, r, n)[::-1]
+    b._prism_xz(bm, [(sx * x0, z0), (sx * x1, z0), (sx * x1, z1), (sx * x0, z1)][::sx], y1 - W, y1, [hole(G["hx"], G["hz"][0])])
+    u, v, c = P["w"] / 2, P["l"] / 2, P["c"]; pad = [(P["x"] + p, P["z"] + q) for p, q in ((-u, c - v), (c - u, -v), (u - c, -v), (u, c - v), (u, v - c), (u - c, v), (c - u, v), (-u, v - c))]
+    b._prism_xz(bm, [(sx * p, q) for p, q in pad][::sx], y1 - 0.0004, P["top"], [hole(P["x"] + i * P["px"], P["z"] + j * P["pz"]) for i in (-1, 1) for j in (-1, 1)] + [hole(P["x"], P["z"], P["r"], 40)])
+    (g0, g1), (h0, h1) = G["x"], G["z"]; st = [(g0, h0), (g1, h0), (g1, h1), (g0, h1)]
+    b._prism_xz(bm, [(sx * p, q) for p, q in st][::sx], y1 - 0.0004, G["top"], [hole(G["hx"], q) for q in G["hz"]])
+    for ring, leg in ((pad, 0.006), (st, 0.005)): bead(bm, [Vector((sx * p, y1, q)) for p, q in ring + ring[:1]], leg)
     b._box(bm, *sorted((sx * x0, sx * x1)), y0, y0 + W, z0, z1); b._box(bm, *sorted((sx * (x1 - W), sx * x1)), y0 + W - 0.0004, y1 - W + 0.0004, z0, z1); b._box(bm, *sorted((sx * x0, sx * (x1 - W + 0.0004))), y0 + W - 0.0004, y1 - W + 0.0004, z0, z0 + W)
 
 
 # ---- места болтов кронштейнов рис. 442: снято с площадок на раме (калибровка рисунка — docs/measure/frame_audit.md), ±10 мм
-PAD_T = 0.006                                                                                                    # привалочные площадки на стенке — ОЦЕНКА толщины
-ENG_UP = [(2.298 + k * 0.0648, 1.825 - k * 0.0648 * 0.169) for k in (-2, -1, 0, 1, 2)]                            # верхний ряд поз. 1 / 2: средний — штифт 13, четыре — болты 14
-ENG_LOW = [(2.209, 1.596), (2.309, 1.578)]
-TXR_UP = [(-0.100, 1.700), (0.0015, 1.681), (0.100, 1.665), (0.198, 1.648)]                                       # 8 болтов поз. 12 кронштейнов 3 / 4
-TXR_LOW = [(-0.143, 1.453), (-0.073, 1.440), (0.055, 1.417), (0.135, 1.398)]
-TXR_BOLTS = TXR_UP + TXR_LOW; TXR_DOWEL = (0.091, 1.615)
+PAD_T, SH = 0.016, 0.010                                                                                         # привалочные площадки на стенке: рис. 442, дуга конца 14,9 ± 1,3 мм, верхняя кромка 15,9 мм (было 0,006, ОЦЕНКА); SH — поправка мест по y и z от этого же выноса
+ENG_UP = [(2.298 + SH + k * 0.0648, 1.825 + SH - k * 0.0648 * 0.169) for k in (-2, -1, 0, 1, 2)]                            # верхний ряд поз. 1 / 2: средний — штифт 13, четыре — болты 14
+ENG_LOW = [(2.209 + SH, 1.596 + SH), (2.309 + SH, 1.578 + SH)]
+TXR_UP = [(z + SH, y + SH) for z, y in ((-0.100, 1.700), (0.0015, 1.681), (0.100, 1.665), (0.198, 1.648))]                                       # 8 болтов поз. 12 кронштейнов 3 / 4
+TXR_LOW = [(z + SH, y + SH) for z, y in ((-0.143, 1.453), (-0.073, 1.440), (0.055, 1.417), (0.135, 1.398))]
+TXR_BOLTS = TXR_UP + TXR_LOW; TXR_DOWEL = (0.091 + SH, 1.615 + SH)
 
 
 def rear_mount_frame(sx):
@@ -612,7 +652,7 @@ def bracket_pads(bm, sx):
     b = _base(); xi = D.RAIL_R_XI; X = sorted((sx * (xi - PAD_T), sx * (xi + 0.012))); c = lambda P, r: [b._circ(z, y, r, 16)[::-1] for z, y in P]
     b._prism_zy(bm, stadium(ENG_UP, 0.030), *X, c(ENG_UP[:2] + ENG_UP[3:], 0.00875) + c([ENG_UP[2]], 0.0091)); b._prism_zy(bm, stadium(ENG_LOW, 0.028), *X, c(ENG_LOW, 0.00875))
     b._prism_zy(bm, stadium(TXR_LOW, 0.028), *X, c(TXR_LOW, 0.00875))
-    q = arc(*TXR_UP[0], 0.030, 80, 260) + [(0.035, 1.647), (0.056, 1.628)] + arc(*TXR_DOWEL, 0.028, 200, 315) + arc(*TXR_UP[-1], 0.030, -100, 80); b._prism_zy(bm, q, *X, c(TXR_UP, 0.00875) + c([TXR_DOWEL], 0.0091))
+    q = arc(*TXR_UP[0], 0.030, 80, 260) + [(0.035 + SH, 1.647 + SH), (0.056 + SH, 1.628 + SH)] + arc(*TXR_DOWEL, 0.028, 200, 315) + arc(*TXR_UP[-1], 0.030, -100, 80); b._prism_zy(bm, q, *X, c(TXR_UP, 0.00875) + c([TXR_DOWEL], 0.0091))
 
 
 def engine_front_bracket(bm, sx):
@@ -677,23 +717,45 @@ def eng_rear_bracket(s):
     """Поз. 1 / 2 рис. 442 (561-84-82820 / 561-46-82490): лист 20 мм к площадкам башни, задний край загнут внутрь (R 45), передний фланец — по наклонной линии, полка под подушки 287-01-18340."""
     import hd785_mounts as MT
     import hd785_ext_lib as XL
-    b = _base(); m = bmesh.new(); t = 0.020; xf = D.RAIL_R_XI - PAD_T - 0.0003; z0 = 2.546; o, u, v, n, W = eng_shelf(s); S = MT.REAR
+    b = _base(); m = bmesh.new(); t = 0.020; xf = D.RAIL_R_XI - PAD_T - 0.0003; z0 = 2.546 + SH; o, u, v, n, W = eng_shelf(s); S = MT.REAR
     P = XL.path2([(0.0, 0.0), (0.441, 0.0), (0.441, 0.145)], 0.045, 6); L = P[-1][0]; sb = L - 0.100
     top = lambda q: 1.795 + 0.2069 * min(q, 0.396) + 0.15 * max(0.0, min(q, sb) - 0.396)
-    out = [(0.004, 1.765), (0.143, 1.540), (0.174, 1.523), (0.396, 1.571), (sb, 1.612), (L - 0.024, 1.650), (L, 1.672)] + [(L - 0.030 + 0.030 * math.cos(a), top(sb) - 0.030 + 0.030 * math.sin(a)) for a in np.linspace(0, math.pi / 2, 7)] + [(sb, top(sb)), (0.396, top(0.396))] + [(0.030 - 0.026 * math.sin(a), 1.7735 + 0.0265 * math.cos(a)) for a in np.linspace(0.0, math.pi / 2, 7)]
-    hs, dw = rear_mount_frame(s); XL.bent(m, out, [XL.circ(z0 - z, y, 0.0105, 20) for z, y in hs] + [XL.circ(z0 - dw[0], dw[1], 0.0092, 20)], t, P, lambda a, c, w: (s * (xf - c), w, z0 - a), 0.0015)
+    # передний фланец — тот же лист, согнутый по наклонной линии d (23.12.2026, два зеркальных изображения рис. 442, точность ±6 мм): точка листа (a внутрь, b вниз вдоль d, c назад от лица)
+    d = Vector((0, 1.540 - 1.765, -0.143)).normalized(); nf = Vector((0, -d.z, d.y)); of = Vector((s * (xf - 0.0004), 1.765 + SH, z0)); Rb = 0.045; BT, BL = (-0.015, -0.006), (0.308, 0.286)
+    Tg = lambda q: (z0 - (of + nf * (Rb - 0.0004) + d * q).z, (of + nf * (Rb - 0.0004) + d * q).y - SH)
+    out = [Tg(BT[0]), Tg(BL[0]), (0.396, 1.571), (sb, 1.612), (L - 0.024, 1.650), (L, 1.672)] + [(L - 0.030 + 0.030 * math.cos(a), top(sb) - 0.030 + 0.030 * math.sin(a)) for a in np.linspace(0, math.pi / 2, 7)] + [(sb, top(sb)), (0.396, top(0.396))]
+    if s > 0:                                                                                      # поз. 1: задний край загнут по НАКЛОННОЙ линии (верх на 49 мм дальше назад, чем низ), отгиб 129 мм — левый вид рис. 442
+        dr = Vector((0, 1.574 - 1.910, 2.115 - 2.066)).normalized(); nr = Vector((0, dr.z, -dr.y)); orr = Vector((s * (xf - 0.0004), 1.910, 2.066)); RT, RL = (0.0166, 0.010), (0.330, 0.291)
+        Tr = lambda q: (z0 - (orr + nr * (Rb - 0.0004) + dr * q).z, (orr + nr * (Rb - 0.0004) + dr * q).y - SH)
+        out = [Tg(BT[0]), Tg(BL[0]), Tr(RL[0]), Tr(RT[0]), (0.396, top(0.396))]; P = [(0.0, 0.0, 0.0, 0.0), (0.6, 0.6, 0.0, 0.0)]
+    hs, dw = rear_mount_frame(s); XL.bent(m, [(q, y + SH) for q, y in out], [XL.circ(z0 - z, y, 0.0105, 20) for z, y in hs] + [XL.circ(z0 - dw[0], dw[1], 0.0092, 20)], t, P, lambda a, c, w: (s * (xf - c), w, z0 - a), 0.0015)
     bmesh.ops.recalc_face_normals(m, faces=m.faces[:])                                         # зеркальная укладка листа выворачивает грани
-    d = Vector((0, 1.540 - 1.765, -0.143)).normalized(); nf = Vector((0, -d.z, d.y)); of = Vector((s * (xf - 0.0004), 1.765, z0))                                       # передний фланец: вдоль линии гиба, толщиной назад-вверх
-    b._prism_uv(m, of, (-s, 0, 0), d, nf, [(0.0, -0.002), (0.004, -0.010), (0.012, -0.0145), (0.155, -0.0145), (0.170, -0.008), (0.170, 0.150), (0.155, 0.172), (0.050, 0.258), (0.0, 0.264)], t)
+    def roll(o_, d_, n_, T_, L_):                                                                      # гиб боковины во фланец: наружный радиус как у заднего края поз. 2
+        cb = Vector((s * xf, o_.y, o_.z)) + Vector((-s, 0, 0)) * Rb + n_ * Rb; ring = []
+        for q in np.linspace(0.0, math.pi / 2, 9):
+            w = q / (math.pi / 2); e = Vector((s, 0, 0)) * math.cos(q) - n_ * math.sin(q)
+            ring.append([m.verts.new(b._bl(cb + e * r_ + d_ * (g[0] + (g[1] - g[0]) * w))) for r_, g in ((Rb, T_), (Rb, L_), (Rb - t, L_), (Rb - t, T_))])
+        for p, q in zip(ring, ring[1:]):
+            for k in range(4): m.faces.new([p[k], p[(k + 1) % 4], q[(k + 1) % 4], q[k]])
+        m.faces.new(ring[0]); m.faces.new(ring[-1][::-1]); rv = {q for g in ring for q in g}; bmesh.ops.recalc_face_normals(m, faces=[f for f in m.faces if f.verts[0] in rv])
+    roll(of, d, nf, BT, BL)
+    if s > 0:
+        roll(orr, dr, nr, RT, RL)
+        b._prism_uv(m, orr, (-s, 0, 0), dr, nr, [(Rb - 0.0008, RT[1])] + [(0.099 + 0.030 * math.sin(a), 0.040 - 0.030 * math.cos(a)) for a in np.linspace(0, math.pi / 2, 7)] + [(0.129, 0.230), (0.105, 0.253), (Rb - 0.0008, RL[1])], t)
+    b._prism_uv(m, of, (-s, 0, 0), d, nf, [(Rb - 0.0008, BT[1]), (0.100, -0.006), (0.122, 0.0), (0.141, 0.0114), (0.154, 0.029), (0.161, 0.0525), (0.163, 0.082), (0.118, 0.1735), (0.094, 0.222), (0.076, 0.258), (0.066, 0.274), (0.056, 0.283), (Rb - 0.0008, BL[1])], t)
     h2 = (EPM(S["h"][0]) - EPM(S["h"][1])).length / 2; xh = abs(o.x) - S["h"][0][1]; r = 0.030
-    vf = (z0 - (1.765 - o.y) * d.z / d.y - 0.0235 - o.z) / v.z; vr = -(o.z - (z0 - 0.441 + t)) / v.z - 0.0005
+    vf = (z0 - (1.765 + SH - o.y) * d.z / d.y - 0.0235 - o.z) / v.z; vr = -(o.z - (2.1168 if s > 0 else z0 - 0.441 + t)) / v.z - 0.0005
     c = lambda x, y, a0: [(x + r * math.cos(math.radians(a)), y + r * math.sin(math.radians(a))) for a in np.linspace(a0, a0 + 90, 6)]
     pl = [(-0.0005, vr + 0.026), (0.0075, vr + 0.0075), (0.026, vr)] + c(W - r, vr + r, -90) + c(W - r, vf - r, 0) + [(-0.0005, vf)]
     b._prism_uv(m, o, u, v, -n, pl, MT.T_BR, [b._circ(xh, q, MT.R_LO + 0.0006, 40)[::-1] for q in (-h2, h2)])
     f = lambda x, w, k=0.0: o + u * x + v * w - n * k
     bead(m, [f(0, vr + 0.03), f(0, vf - 0.004)], 0.008); bead(m, [f(0.028, vr), f(W - 0.012, vr)], 0.007); bead(m, [f(0.006, vf), f(W - 0.012, vf)], 0.007)
-    bead(m, [f(0, vr + 0.03, MT.T_BR), f(0, vf - 0.012, MT.T_BR)], 0.007); bead(m, [of + Vector((-s, 0, 0)) * t + nf * t + d * q for q in (0.004, 0.225)], 0.008)
-    zl = 2.389; yl = o.y - MT.T_BR - 0.0010; X = sorted((s * 0.4245, s * 0.4365)); b._prism_zy(m, [(zl - 0.025, yl - 0.032), (zl - 0.012, yl - 0.046), (zl + 0.012, yl - 0.046), (zl + 0.025, yl - 0.032), (zl + 0.025, yl + 0.004), (zl - 0.025, yl + 0.001)], *X, [b._circ(zl, yl - 0.024, 0.007, 16)[::-1]])
+    bead(m, [f(0, vr + 0.03, MT.T_BR), f(0, vf - 0.012, MT.T_BR)], 0.007)
+    # ребро под внутренним краем полки: полоса от переднего фланца назад, у z 2,37 — ушко с пазом (рис. 442, поз. 2; за край полки не выступает — торец полки на рисунке не перекрыт); толщина и паз ОЦЕНКА
+    yb = lambda z: o.y + (z - o.z) * v.y / v.z - MT.T_BR / v.z + 0.0004; zf = lambda y: (of + nf * (t - 0.0004) + d * ((of.y + nf.y * t - y) / -d.y)).z; X = sorted((s * 0.4365, s * 0.4495)); ra = 0.010
+    c = lambda z, y, a0: [(z + ra * math.cos(math.radians(a)), y + ra * math.sin(math.radians(a))) for a in np.linspace(a0, a0 + 90, 5)]
+    b._prism_zy(m, b._ccw(c(2.3227 + ra, 1.634 + ra, 180) + c(2.4160 - ra, 1.634 + ra, 270) + [(2.4160, 1.674), (zf(1.674), 1.674), (zf(1.6965), 1.6965), (zf(1.6965), yb(zf(1.6965))), (2.3227, yb(2.3227))]), *X, [stadium([(2.350, 1.660), (2.380, 1.660)], 0.007)[::-1]])
+    bead(m, [Vector((s * 0.4495, yb(z) - 0.0004, z)) for z in (2.3267, 2.462)], 0.003)                                  # изнутри рядом головки болтов 01010-62050 опоры: шов только снаружи
     if s > 0:                                                                                      # приварыш под болт поз. 18 — у переднего внутреннего угла полки, перед передним фланцем, ось вдоль полки (рис. 442: болт заходит спереди); размеры ОЦЕНКА
         p, e_ = boss18(o, u, v, n, W, of, nf); b._prism_uv(m, p - v * 0.0265, n, u, v, [(0.0125 * math.cos(q), 0.0125 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 24, endpoint=False)], 0.0265, [b._circ(0, 0, 0.0042, 16)[::-1]])
         bead(m, e_, 0.005)
@@ -722,37 +784,71 @@ def _ribs(b, m, s, xw, zs, tg, polys):
 
 def tx_rear_bracket(s):
     """Поз. 3 / 4 рис. 442 (561-46-82552 / 82561) — задняя опора КПП: плита 20 мм, полка с вырезом под кольцо хомута 561-16-62131 (на ней ушки хомута, рис. 273), две косынки, колодка с 2 резьбами."""
-    b = _base(); m = bmesh.new(); t = 0.020; e = 0.0004; xf = D.RAIL_R_XI - PAD_T - 0.0003; xw = xf - t; X = sorted((s * xw, s * xf)); za, ya = D.TX_REAR; k = za - 0.101
+    b = _base(); m = bmesh.new(); t = 0.020; e = 0.0004; xf = D.RAIL_R_XI - PAD_T - 0.0003; xw = xf - t; X = sorted((s * xw, s * xf)); za, ya = D.TX_REAR; k = za - 0.101; xc = xw - D.TX_REAR_X; xe = xc + 0.044
     ol = [(-0.165, 1.424), (0.125, 1.362), (0.150, 1.362), (0.283, 1.440), (0.283, 1.645), (0.255, 1.674), (-0.108, 1.738), (-0.124, 1.728), (-0.172, 1.445)]
-    b._prism_zy(m, ol, *X, [b._circ(q, v, 0.0105, 16)[::-1] for q, v in TXR_BOLTS] + [b._circ(*TXR_DOWEL, 0.0092, 16)[::-1], stadium([(0.046, 1.562), (0.168, 1.562)], 0.026)[::-1]])
-    z0, z1, z2, z3 = k - 0.050, k - 0.030, k + 0.235, k + 0.255; w = 0.071; g = lambda tp: [(-e, 1.442), (0.030, 1.440), (0.148, ya - 0.037), (0.148, ya + 0.036), (0.024, tp), (-e, tp)]
-    _ribs(b, m, s, xw, (z0, z2), 0.020, (g(1.675), g(1.648)))
-    sh = [(-e, z1 - e), (0.145, z1 - e), (0.145, za - w), (0.060, za - w), (0.042, za - w + 0.018), (0.042, za + w - 0.018), (0.060, za + w), (0.145, za + w), (0.145, z2 + e), (-e, z2 + e)]
-    b._prism_uv(m, (s * xw, ya, 0.0), (-s, 0, 0), (0, 0, 1), (0, -1, 0), sh, 0.025, [b._circ(x, za + q, 0.0090, 16)[::-1] for q in (-0.0865, 0.0865) for x in (0.082, 0.122)])
+    ol = [(q + SH, v + SH) for q, v in ol]; b._prism_zy(m, ol, *X, [b._circ(q, v, 0.0105, 16)[::-1] for q, v in TXR_BOLTS] + [b._circ(*TXR_DOWEL, 0.0092, 16)[::-1], stadium([(0.046 + SH, 1.562 + SH), (0.168 + SH, 1.562 + SH)], 0.026)[::-1]])
+    z0, z1, z2, z3 = k - 0.050, k - 0.030, k + 0.235, k + 0.255; w = 0.071; tp1, tp2 = 1.675 + SH, 1.648 + SH; g = lambda tp: [(-e, 1.442 + SH), (0.030, 1.440 + SH), (xe + 0.003, ya - 0.037), (xe + 0.003, ya + 0.036), (0.024, tp), (-e, tp)]
+    _ribs(b, m, s, xw, (z0, z2), 0.020, (g(tp1), g(tp2)))
+    sh = [(-e, z1 - e), (xe, z1 - e), (xe, za - w), (0.060, za - w), (0.042, za - w + 0.018), (0.042, za + w - 0.018), (0.060, za + w), (xe, za + w), (xe, z2 + e), (-e, z2 + e)]
+    b._prism_uv(m, (s * xw, ya, 0.0), (-s, 0, 0), (0, 0, 1), (0, -1, 0), sh, 0.025, [b._circ(x, za + q, 0.0090, 16)[::-1] for q in (-0.0865, 0.0865) for x in (xc - 0.020, xc + 0.020)])
     q = lambda x, y, z: Vector((s * (xw - x), y, z))
-    for y, l in ((ya, 0.008), (ya - 0.025, 0.007)): bead(m, [q(0, y, z1 + 0.004), q(0, y, z2 - 0.004)], l); bead(m, [q(0.006, y, z1), q(0.138, y, z1)], l - 0.001); bead(m, [q(0.006, y, z2), q(0.138, y, z2)], l - 0.001)
-    for z, tp in ((z0, 1.675), (z3, 1.648)): bead(m, [q(0, 1.446, z), q(0, tp - 0.006, z)], 0.007)
-    for z, tp in ((z1, 1.675), (z2, 1.648)): bead(m, [q(0, ya + 0.006, z), q(0, tp - 0.006, z)], 0.007)
-    b._prism_uv(m, q(0.045, 0, z3 - e), (-s, 0, 0), (0, 1, 0), (0, 0, 1), [(0.0, 1.462), (0.035, 1.462), (0.035, 1.522), (0.0, 1.522)], 0.020, [b._circ(0.0175, y, 0.0042, 16)[::-1] for y in (1.477, 1.507)])
+    for y, l in ((ya, 0.008), (ya - 0.025, 0.007)): bead(m, [q(0, y, z1 + 0.004), q(0, y, z2 - 0.004)], l); bead(m, [q(0.006, y, z1), q(xe - 0.007, y, z1)], l - 0.001); bead(m, [q(0.006, y, z2), q(xe - 0.007, y, z2)], l - 0.001)
+    for z, tp in ((z0, tp1), (z3, tp2)): bead(m, [q(0, 1.446 + SH, z), q(0, tp - 0.006, z)], 0.007)
+    for z, tp in ((z1, tp1), (z2, tp2)): bead(m, [q(0, ya + 0.006, z), q(0, tp - 0.006, z)], 0.007)
+    b._prism_uv(m, q(0.045, 0, z3 - e), (-s, 0, 0), (0, 1, 0), (0, 0, 1), [(0.0, 1.462 + SH), (0.035, 1.462 + SH), (0.035, 1.522 + SH), (0.0, 1.522 + SH)], 0.020, [b._circ(0.0175, y, 0.0042, 16)[::-1] for y in (1.477 + SH, 1.507 + SH)])
     return m
 
 
-def tx_front_bracket(s, ol, holes):
-    """Поз. 5 / 6 рис. 442 (561-46-82512 / 82522) — внутренняя плита передней опоры КПП: окна, полка с вырезом под палец головки 515-50-11731 (2 болта сверху, рис. 273), косынки, проушина снизу."""
-    b = _base(); m = bmesh.new(); ti = D.TXF_T[0]; e = 0.0004; xf = D.RAIL_R_XI - 0.0003; xw = xf - ti; X = sorted((s * xw, s * xf)); zf, yf = D.TX_FRONT; ys = yf - 0.023; k = zf - 1.530
+def _strip_poly(cont, y0, y1):
+    """Нижняя полоса плиты: часть контура cont ниже линии от (задний край, y0) до (передний край, y1)."""
+    za, zb = min(p[0] for p in cont), max(p[0] for p in cont); f = lambda z: y0 + (y1 - y0) * (z - za) / (zb - za); out = []
+    for p, q in zip(cont, cont[1:] + cont[:1]):
+        a, c = p[1] - f(p[0]), q[1] - f(q[0])
+        if a <= 0: out.append(p)
+        if a * c < 0: k = a / (a - c); out.append((p[0] + k * (q[0] - p[0]), p[1] + k * (q[1] - p[1])))
+    return out
+
+
+def tx_front_bracket(s):
+    """Поз. 5 / 6 рис. 442 (561-46-82512 / 82522) — внутренняя плита передней опоры КПП: окна, полка с вырезом под палец головки 515-50-11731 (2 болта сверху, рис. 273), косынки, проушина снизу;
+    на L.H. — планка с тремя М12 на задней кромке (рис. 396)."""
+    b = _base(); m = bmesh.new(); ti = D.TXF_T[0]; e = 0.0004; xf = D.RAIL_R_XI - D.TXF_BOSS[1] - 0.0003; xw = xf - ti; X = sorted((s * xw, s * xf)); zf, yf = D.TX_FRONT; ys = yf - 0.017; xc = xw - D.TX_FRONT_X; xe = xc + 0.027; ol = list(D.TXF_IN)
     def rr(z0, z1, y0, y1, r=0.018): return [(cz_ + r * math.cos(math.radians(a)), cy_ + r * math.sin(math.radians(a))) for cz_, cy_, a0 in ((z1 - r, y1 - r, 0), (z0 + r, y1 - r, 90), (z0 + r, y0 + r, 180), (z1 - r, y0 + r, 270)) for a in range(a0, a0 + 91, 18)]
-    b._prism_zy(m, b._ccw(ol), *X, holes + [rr(1.485, 1.595, 1.593, 1.645)[::-1], rr(1.485, 1.595, 1.447, 1.503)[::-1]])
-    st = [(1.388, 1.387), (1.634, 1.343), (1.664, 1.343), (1.690, 1.372), (1.690, 1.392), (1.664, 1.396), (1.634, 1.396), (1.388, 1.440)]                 # накладная полоса со стороны лонжерона под его низом (рис. 442: линия на 52 мм выше кромки); толщина 8 мм — ОЦЕНКА
-    b._prism_zy(m, b._ccw(st), *sorted((s * (xf - e), s * (xf + 0.008))), [b._circ(z, y, 0.0105, 16)[::-1] for z, y in D.TXF_BOLTS[2:]])
-    z0, z1, z2, z3 = 1.412, 1.430, 1.646, 1.664; g = [(-e, 1.462), (0.119, ys - 0.016), (0.119, ys + 0.046), (0.016, 1.735), (-e, 1.735)]; _ribs(b, m, s, xw, (z0, z2), 0.018, (g, g)); w = 0.033
-    sh = [(-e, z1 - e), (0.112, z1 - e), (0.112, zf - w), (0.062, zf - w), (0.050, zf - w + 0.012), (0.050, zf + w - 0.012), (0.062, zf + w), (0.112, zf + w), (0.112, z2 + e), (-e, z2 + e)]
-    b._prism_uv(m, (s * xw, ys, 0.0), (-s, 0, 0), (0, 0, 1), (0, -1, 0), sh, 0.022, [b._circ(xw - D.TX_FRONT_X, zf + q, 0.0095, 16)[::-1] for q in (-0.056, 0.056)])
+    b._prism_zy(m, b._ccw(ol), *X, [b._circ(z, y, 0.0105, 16)[::-1] for z, y in D.TXF_BOLTS] + [rr(1.420, 1.533, 1.604, 1.665)[::-1], rr(1.420, 1.533, 1.474, 1.526)[::-1]])
+    b._prism_zy(m, b._ccw(_strip_poly(ol, *D.TXF_STRIP)), *sorted((s * (xf - e), s * (xf + D.TXF_BOSS[1]))), [b._circ(z, y, 0.0105, 16)[::-1] for z, y in D.TXF_BOLTS[2:]])      # полоса со стороны лонжерона под его низом
+    for z, y in D.TXF_BOLTS[:2]: b._prism_zy(m, b._circ(z, y, D.TXF_BOSS[0], 40), *sorted((s * (xf - e), s * (xf + D.TXF_BOSS[1]))), [b._circ(z, y, 0.0105, 16)[::-1]])
+    z0, z1, z2, z3 = 1.350, 1.368, 1.593, 1.611; g = [(-e, 1.477), (xe + 0.007, ys - 0.016), (xe + 0.007, ys + 0.046), (0.016, 1.728), (-e, 1.728)]; _ribs(b, m, s, xw, (z0, z2), 0.018, (g, g)); w = 0.036; nb = xw - 0.5405
+    sh = [(-e, z1 - e), (xe, z1 - e), (xe, zf - w), (nb + 0.006, zf - w), (nb, zf - w + 0.006), (nb, zf + w - 0.006), (nb + 0.006, zf + w), (xe, zf + w), (xe, z2 + e), (-e, z2 + e)]
+    b._prism_uv(m, (s * xw, ys, 0.0), (-s, 0, 0), (0, 0, 1), (0, -1, 0), sh, 0.022, [b._circ(xc, zf + q, 0.0095, 16)[::-1] for q in (-0.056, 0.056)])
     q = lambda x, y, z: Vector((s * (xw - x), y, z))
-    for y in (ys, ys - 0.022): bead(m, [q(0, y, z1 + 0.004), q(0, y, z2 - 0.004)], 0.007); bead(m, [q(0.006, y, z1), q(0.106, y, z1)], 0.006); bead(m, [q(0.006, y, z2), q(0.106, y, z2)], 0.006)
-    for z in (z0, z3): bead(m, [q(0, 1.468, z), q(0, 1.730, z)], 0.006)
-    for z in (z1, z2): bead(m, [q(0, ys + 0.006, z), q(0, 1.728, z)], 0.006)
-    b._prism_zy(m, [(1.432, 1.322), (1.450, 1.303), (1.528, 1.290), (1.548, 1.302), (1.548, 1.372), (1.432, 1.392)], *sorted((s * (xw + e), s * (xw + 0.014))), [b._circ(1.490, 1.332, 0.011, 20)[::-1]])
-    b._prism_uv(m, q(0.086, 0, z0 - 0.018), (-s, 0, 0), (0, 1, 0), (0, 0, 1), [(0.0, ys - 0.010), (0.032, ys - 0.010), (0.032, ys + 0.040), (0.0, ys + 0.040)], 0.0184, [b._circ(0.016, ys + 0.015, 0.0042, 16)[::-1]])      # приварыш на задней косынке
+    for y in (ys, ys - 0.022): bead(m, [q(0, y, z1 + 0.004), q(0, y, z2 - 0.004)], 0.007); bead(m, [q(0.006, y, z1), q(xe - 0.006, y, z1)], 0.006); bead(m, [q(0.006, y, z2), q(xe - 0.006, y, z2)], 0.006)
+    bead(m, [q(0, 1.482, z0), q(0, 1.724, z0)], 0.004); bead(m, [q(0, 1.482, z3), q(0, 1.724, z3)], 0.004)
+    for z in (z1, z2): bead(m, [q(0, ys + 0.006, z), q(0, 1.722, z)], 0.006)
+    # проушина под плитой: 14 мм, отверстие Ø30 — вид сбоку 9JY03181 (±3 мм), по толщине — заподлицо с полосой (рис. 396)
+    b._prism_zy(m, b._ccw([(1.478, 1.403), (1.4765, 1.325), (1.466, 1.314), (1.439, 1.3095), (1.386, 1.318), (1.370, 1.327), (1.368, 1.352), (1.375, 1.388), (1.3805, 1.418)]), *sorted((s * (xf - 0.007), s * (xf + 0.007))), [b._circ(1.4196, 1.345, 0.015, 24)[::-1]])
+    for x in (0.0375, 0.0225): bead(m, [Vector((s * (xw + x), 1.3995, 1.473)), Vector((s * (xw + x), 1.4135, 1.386))], 0.004)
+    if s < 0: b._prism_uv(m, q(0.086, 0, z0 - 0.018), (-s, 0, 0), (0, 1, 0), (0, 0, 1), [(0.0, ys - 0.010), (0.032, ys - 0.010), (0.032, ys + 0.040), (0.0, ys + 0.040)], 0.0184, [b._circ(0.016, ys + 0.015, 0.0042, 16)[::-1]])      # R.H.: приварыш на задней косынке (рис. 442 поз. 6)
+    else: b._prism_uv(m, q(0.038, 1.521, z3 - e), (-s, 0, 0), (0, 1, 0), (0, 0, 1), b._circ(0.0, 0.0, 0.014, 28), 0.016, [b._circ(0.0, 0.0, 0.0042, 16)[::-1]])      # L.H.: круглый приварыш на передней косынке (рис. 396, рис. 442 поз. 5)
+    if s > 0:                                                                                # планка под кронштейн 14: изнутри на 3 мм дальше плиты
+        x0 = D.HP_X[14]; hz = D.HP_PLANK[14][0][0]; b._prism_zy(m, [(hz - 0.019, 1.484), (1.346 + e, 1.484), (1.346 + e, 1.614), (hz - 0.019, 1.614)], x0, x0 + 0.018, [b._circ(z, y, 0.0051, 16)[::-1] for z, y in D.HP_PLANK[14]])
+        bead(m, [Vector((x0 + 0.018, 1.488, 1.346)), Vector((x0 + 0.018, 1.610, 1.346))], 0.005)
+    return m
+
+
+def tx_front_outer(s):
+    """Поз. 7 / 8 рис. 442 (561-84-82850 / 561-46-82532) — наружная плита: трапеция с окном, приливы и полоса к лонжерону, упоры головок нижних болтов (рис. 396). L.H.: планка с тремя М12 сзади (кронштейн 15
+    фильтров ВД), планка с двумя М12 спереди и площадка с четырьмя М12 вверху (рис. 442; что к ним крепится — НЕТ ДАННЫХ); R.H.: два М12 у задней кромки."""
+    b = _base(); m = bmesh.new(); e = 0.0004; x0 = D.RAIL_R_XO + D.TXF_BOSS[1] + 0.0003; x1 = x0 + D.TXF_T[1]; ol = list(D.TXF_OUT); X = lambda a, c: sorted((s * a, s * c)); C = lambda z, y, r=0.0105: b._circ(z, y, r, 16)[::-1]; T = 0.0051
+    b._prism_zy(m, b._ccw(ol), *X(x0, x1), [C(z, y) for z, y in D.TXF_BOLTS] + [b._ccw(list(D.TXF_WIN))[::-1]] + ([] if s > 0 else [C(1.396, 1.644, T), C(1.396, 1.536, T)]))
+    b._prism_zy(m, b._ccw(_strip_poly(ol, *D.TXF_STRIP)), *X(x0 + e, x0 - D.TXF_BOSS[1]), [C(z, y) for z, y in D.TXF_BOLTS[2:]])
+    for z, y in D.TXF_BOLTS[:2]: b._prism_zy(m, b._circ(z, y, D.TXF_BOSS[0], 40), *X(x0 + e, x0 - D.TXF_BOSS[1]), [C(z, y)])
+    for (z, y), k in zip(D.TXF_BOLTS[2:], (1, -1)): zz = sorted((z + k * 0.0155, z + k * 0.0245)); b._prism_zy(m, b._ccw([(zz[0], y - 0.015), (zz[1], y - 0.015), (zz[1], y + 0.015), (zz[0], y + 0.015)]), *X(x1 - e, x1 + 0.010))   # упор от проворота головки
+    if s > 0:
+        xp = D.HP_X[15]; b._prism_zy(m, b._ccw([(1.319, 1.484), (1.3518, 1.484), (1.3652, 1.614), (1.329, 1.614)]), xp - 0.018, xp, [C(z, y, T) for z, y in D.HP_PLANK[15]]); bead(m, [Vector((x1, 1.488, 1.3515)), Vector((x1, 1.610, 1.3645))], 0.0025)
+        b._prism_zy(m, b._ccw([(1.6075, 1.606), (1.638, 1.606), (1.627, 1.707), (1.5965, 1.707)]), x1 - 0.012, x1 + 0.017, [C(1.621, 1.623, T), C(1.6135, 1.690, T)]); bead(m, [Vector((x1, 1.610, 1.6085)), Vector((x1, 1.703, 1.5975))], 0.006)
+        b._prism_zy(m, [(1.444, 1.684), (1.520, 1.684), (1.520, 1.754), (1.444, 1.760)], x1 - e, x1 + 0.020, [C(1.482 + p, y, T) for p in (-0.026, 0.026) for y in (1.705, 1.740)])
+        for za, zb, y in ((1.448, 1.516, 1.684),): bead(m, [Vector((x1, y, za)), Vector((x1, y, zb))], 0.005)
+        for z in (1.444, 1.520): bead(m, [Vector((x1, 1.688, z)), Vector((x1, 1.750, z))], 0.005)
     return m
 
 
@@ -783,17 +879,13 @@ def brackets_118002():
         for q, v in TXR_BOLTS: bolt("01010-82055", "01643-32060", (s * (xf - t), v, q), -ax, 0.020, 0.055 - 0.004)
         m = bmesh.new(); b._cyl(m, (s * (xf - t - 0.001), TXR_DOWEL[1], TXR_DOWEL[0]), ax, 0.009, 0.040); out.append(("04020-01842", m))
         # ---- поз. 5 + 7 / 6 + 8: две плиты по обе стороны лонжерона, 4 длинных болта поз. 9 с гайками изнутри
-        ti, to = D.TXF_T; F4 = D.TXF_BOLTS; zf, yf = D.TX_FRONT; ol = [(1.388, 1.387), (1.634, 1.343), (1.664, 1.343), (1.690, 1.372), (1.684, 1.735), (1.388, 1.774)]; hh = [b._circ(q, v, 0.0105, 16)[::-1] for q, v in F4]
-        hp = [b._circ(D.HP_PLANK[0], v, 0.0051, 16)[::-1] for v in D.HP_PLANK[1]] if s > 0 else []
-        m = tx_front_bracket(s, ol, hh + hp)                                                     # внутренняя: два окна, полка с вырезом под головку траверсы, две косынки, проушина снизу
-        out.append(("561-46-82512" if s > 0 else "561-46-82522", m))
-        m = bmesh.new(); b._prism_zy(m, b._ccw(ol), *X(xo + e, xo + to + e), hh + hp + [[(1.500, 1.480), (1.610, 1.475), (1.580, 1.650), (1.500, 1.655)][::-1]]); out.append(("561-84-82850" if s > 0 else "561-46-82532", m))
-        for z, y in F4:
-            bolt("561-46-62570", None, (s * (xo + to + e), y, z), ax, 0.020, xo - xi + to + ti + 0.034, w=False)
-            n0 = Vector((s * (xi - ti - e), y, z)); m = bmesh.new(); b._washer(m, n0, -ax, 0.020, 0.004); out.append(("01643-32060", m)); m = bmesh.new(); b._nut(m, n0 - ax * 0.004, -ax, 0.020); out.append(("01580-12016", m))
+        ti, to = D.TXF_T; bs = D.TXF_BOSS[1]; out.append(("561-46-82512" if s > 0 else "561-46-82522", tx_front_bracket(s))); out.append(("561-84-82850" if s > 0 else "561-46-82532", tx_front_outer(s)))
+        for z, y in D.TXF_BOLTS:                                                                 # длина болта 561-46-62570 по рис. 442 — 281 ± 6 мм; пакет 183 + 2 × 38 + шайба 4 + гайка 18
+            bolt("561-46-62570", None, (s * (xo + bs + to + e), y, z), ax, 0.020, xo - xi + 2 * bs + to + ti + 0.026, w=False)
+            n0 = Vector((s * (xi - ti - bs - e), y, z)); m = bmesh.new(); b._washer(m, n0, -ax, 0.020, 0.004); out.append(("01643-32060", m)); m = bmesh.new(); b._nut(m, n0 - ax * 0.004, -ax, 0.020); out.append(("01580-12016", m))
     # поз. 18 / 19: болт М10 вдоль машины в приварыш на внутреннем крае полки поз. 1 (рис. 442: ось — назад; место ±20 мм)
     o, u, v, n, W = eng_shelf(1); xf = D.RAIL_R_XI - PAD_T - 0.0003; d = Vector((0, 1.540 - 1.765, -0.143)).normalized()
-    P, _ = boss18(o, u, v, n, W, Vector((xf - 0.0004, 1.765, 2.546)), Vector((0, -d.z, d.y))); bolt("01010-81016", "01643-31032", P + v * 0.0002, v, 0.010, 0.016, 0.0025)
+    P, _ = boss18(o, u, v, n, W, Vector((xf - 0.0004, 1.765 + SH, 2.546 + SH)), Vector((0, -d.z, d.y))); bolt("01010-81016", "01643-31032", P + v * 0.0002, v, 0.010, 0.016, 0.0025)
     return out
 
 
@@ -822,7 +914,7 @@ def _exterior():
 
 def bumper(bm):
     """Балка бампера и её швы: торцевые щёки с гнутой полосой, полоса с листами коробов, задние листы, подошвы стоек."""
-    E = _exterior(); E.bumper(bm, zm=D.BUMPER_ZM + 0.012, xi=D.POST_XI); t = 0.012; zm = D.BUMPER_ZM + t; y0, y1, zf, z0, r = E.BY0, E.BY1, E.BZ, 4.500, 0.034; hw = D.BUMPER_HW - t; yb = 1.345
+    E = _exterior(); E.bumper(bm, zm=D.BUMPER_ZM + 0.012, z0=D.BUMPER_Z[0], xi=D.POST_XI); t = 0.012; zm = D.BUMPER_ZM + t; y0, y1, zf, z0, r = E.BY0, E.BY1, E.BZ, D.BUMPER_Z[0], 0.034; hw = D.BUMPER_HW - t; yb = 1.345
     arc = lambda cy, cz, a0, a1: [(cy + r * math.sin(a), cz + r * math.cos(a)) for a in np.linspace(a0, a1, 7)]
     cap = [(y1, z0 + 0.004)] + arc(y1 - r, zf - r, math.pi / 2, 0.0) + arc(y0 + r, zf - r, 0.0, -math.pi / 2) + [(y0, z0 + 0.004)]
     for sx in (1, -1):
@@ -840,6 +932,7 @@ def weldment(bm):
     for sx in (1, -1):
         hs, dw = rear_mount_frame(sx); ax = Vector((sx, 0, 0)); fr = Vector((0, 0, -1))
         td = [(Vector((sx * 0.598, y, z)), ax, r, 0.034) for (z, y), r in [(h, 0.00875) for h in hs] + [(dw, 0.0091)]] + [(Vector((sx * (D.SUSP_A[0] - D.PIN_BOLTS["A"]), D.SUSP_A[1], D.PIN_BOSS["A"])), fr, 0.0060, 0.030), (Vector((sx * _bx, _by + D.PIN_BOLTS["B"], _bz + D.PIN_BOSS["B"])), fr, 0.0060, 0.030)]
+        td += [(Vector((sx * (xt + 0.002), y, z)), -ax, 0.0051, 0.030) for z, y, _, xt in D.acc_bosses(sx)]                                      # M12 под лапы кронштейнов аккумуляторов H3530
         if sx < 0: td += [(Vector((D.EXH_BR2[0] + 0.002, y, D.EXH_BR2[1])), ax, 0.0051, 0.032) for y in D.EXH_BR2[2]] + [(Vector((-0.902, y, z)), ax * -1.0, 0.0051, 0.056) for y, z in D.TOWER_M12_R]                      # кронштейн 2 тройника: резьба М12
         put(bm, cached("tower_R" if sx < 0 else "tower_L", lambda: tower(sx < 0)), sx, "башня", [8 + 9] if sx < 0 else [7 + 7], td,
             [(Vector((sx * (D.SUSP_A[0] - D.PIN_BOLTS["A"]), D.SUSP_A[1], FORK_Z[1] + 0.0102)), -fr, D.PIN_BOSS_R, 0.0225, 0.022), (Vector((sx * _bx, _by + D.PIN_BOLTS["B"], _bz + D.LUG_B["front"][1] + 0.0002)), -fr, D.PIN_BOSS_R, 0.0245, 0.022)])          # R 18,5 оставлял бортик сетки 3 мм у подножия прилива
@@ -879,7 +972,7 @@ def build_frame(coll, M):
     for o in objs:
         num = o.name.split("@")[1] if "@" in o.name else ""; c = sum((v.co for v in o.data.vertices), Vector()) / max(1, len(o.data.vertices)); s = 1.0 if c.x > 0 else -1.0; mz, my = -c.y, c.z
         if num == "561-46-61390":                                                                                                          # конус рис. 440 / 441: гнездо в раме, воротник, конус, цапфа Ø81,2 под проушину
-            hx = HOIST_X; bm = bmesh.new(); b._rev(bm, (s * hx[0], _hy, _hz), (s, 0, 0), [(b.TINY, 0), (0.0700, 0), (0.0700, hx[1] - hx[0]), (0.0950, hx[1] - hx[0] + 0.0003), (0.0950, 0.073), (0.0560, 0.195), (0.0560, 0.2000), (0.0406, 0.2000), (0.0406, 0.369), (0.012, 0.369), (0.012, 0.344), (b.TINY, 0.344)], 48)
+            hx = HOIST_X; bm = bmesh.new(); b._rev(bm, (s * hx[0], _hy, _hz), (s, 0, 0), [(b.TINY, 0), (0.0665, 0), (0.0700, 0.0035), (0.0700, hx[1] - hx[0]), (0.0950, hx[1] - hx[0] + 0.0003), (0.0950, 0.073), (0.0560, 0.195), (0.0560, 0.2000), (0.0406, 0.2000), (0.0406, 0.369), (0.012, 0.369), (0.012, 0.344), (b.TINY, 0.344)], 48)
             remesh(o, bm); b._drill(o, [((s * 1.114, _hy, _hz + q), (-s, 0, 0), 0.0082, 0.034) for q in (-0.024, 0.024)])
         elif num == "568-46-11472": bm = bmesh.new(); b._tube(bm, (s * (D.HORN_X[0] + 0.009), _py, _pz), (s, 0, 0), b.R_PIN, 0.055, D.HORN_X[1] - D.HORN_X[0] - 0.018, 40); remesh(o, bm)
         elif num == "07145-10090":                                                                                                         # уплотнения — в расточке, торец на 0,3 мм глубже торца рога

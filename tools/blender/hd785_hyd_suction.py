@@ -6,8 +6,8 @@
   колено 561-61-81110 на баке (фланец, 4 болта M12×45) → всасывающий рукав 07260-19932 на 4 хомутах → тройник 561-61-81130:
   магистраль с заглушённым передним концом под насосом; ответвление с фланцем (4 болта M12×50) — к порту задней секции
   (carrier1), патрубок — через муфту 07332-12000 к трубе 561-61-81160 от порта передней секции (carrier2).
-  Тройник держит Г-образный кронштейн 561-61-81261 со скобой 07283-31079 на стенке лонжерона (2 болта M12×30).
-Место порта на баке и кронштейна, сечения труб и рукава — ОЦЕНКА (в таблице).
+  Тройник держит Г-образный кронштейн 561-61-81261 со скобой 07283-31079 на планке левого борта поддона КПП 561-15-71960 (2 болта M12×30).
+Трасса — по плану и виду сбоку 9JY03222 (мануал, PDF стр. 208); что осталось оценкой — в таблице.
 Мир — оси сцены самосвала (м): X — влево (наружу левого борта), Y — назад, Z — вверх.
 """
 import math
@@ -21,6 +21,8 @@ sys.path.insert(0, HERE)
 import hd785_sdf as SD  # noqa: E402
 import hd785_pto_pumps as PP  # noqa: E402
 import hd785_hose as HS  # noqa: E402
+import hd785_tx_dims as TD  # noqa: E402
+import hd785_tx_pose as TXP  # noqa: E402
 
 # ---------------------------------------------------------------- таблица (docs/measure/hyd_suction.md), мир, м
 PORT_P = {"c1": 225.0, "c2": 453.0}          # всасывающие порты: p окна секций (hd785_pto_pumps, car1 / car2)
@@ -30,35 +32,40 @@ FL_T, FL_L, FL_S = 27.0, 120.0, 80.0         # фланец ответвлени
 OR75 = (37.3, 41.3, 2.6)                     # канавка кольца A2075 / B2075 на торце фланца: R внутр., R наружн., глубина, мм (ОЦЕНКА)
 R25, T25 = 0.03815, 0.004                    # труба Ø76,3 × 4 (ответвления, 81160) — ОЦЕНКА
 R4, T4 = 0.0508, 0.004                       # труба Ø101,6 × 4 (магистраль, колено) — ОЦЕНКА
-# трасса магистрали 81130 (зазоры по треугольникам сцены — hyd_suction.md, «Зазоры по трассе»)
-Z_FR, X_FR = 1.30, 0.28                      # передний участок под насосом (ниже корпуса отбора мощности Z 1,31 + 50 мм у перехода)
-Y_CAP = -1.885                               # заглушённый передний торец
-Y_JOG0 = -1.30                               # вершина первого гиба перехода (дуга с Y −1,42)
-X_RE, Z_RE, Y_JOG1 = 0.805, 1.32, -1.02      # задний участок под лонжероном (ось колена бака после гиба R 0,15)
-R_JOG = 0.20                                 # радиус гибов перехода
-Y_BR = -1.505                                # ответвление к carrier1 — на прямом участке (−1,543…−1,467 до дуги −1,42)
-Y_ST, Z_ST = -1.80, 1.585                    # патрубок под муфту 13: ось Y, верхний торец
-CPL = dict(z0=1.535, z1=1.655, ri=0.0430, ro=0.0460)   # корпус муфты 13 (ОЦЕНКА)
-Z_160 = 1.605                                # нижний торец трубы 81160 в муфте (зазор 20 мм до патрубка)
+# трасса 81130 — 23.12.2026: план и вид сбоку 9JY03222 (рукав, хомуты, труба и скоба видны), рис. 399 (k 0,331) и 363 (k 0,44); ±6 мм
+X_FR = 0.266                                 # передний участок: ось на 0,078 левее портов насоса
+Z0_FR, SL = 1.2343, math.tan(math.radians(5.07))   # высота оси на Y −1,735; участок параллелен насосу (лист: 0,0887)
+z_fr = lambda y: Z0_FR - SL * (y + 1.735)
+Y_CAP = -1.905                               # заглушённый передний торец
+Y_JOG0, Y_JOG1 = -1.329, -1.060              # вершины гибов перехода
+X_RE, Z_RE = 0.587, 1.2275                   # задний участок (горизонтальный) и колено бака
+R_JOG = 0.15                                 # радиус гибов перехода
+Y_BR, Y_ST = -1.621, -1.848                  # точки врезки на оси магистрали (шаг 0,227 = шаг портов)
+N_BR = 0.155                                 # гиб ответвления — на 155 мм от торца порта по нормали
+R_BR = 0.20
+T_ST, T_160 = 0.252, 0.270                   # торцы патрубка и трубы 81160 — расстояния вдоль наклонной оси от оси магистрали
+CPL = dict(t0=0.201, t1=0.321, ri=0.0430, ro=0.0460)   # корпус муфты 13 вдоль той же оси (длина 120 — рис. 291, 112 ± 8)
 # рукав 5 и колено бака
-HOSE = (-0.46, -0.82)                        # торцы рукава по Y (длина 360 мм, ОЦЕНКА)
-INS = 0.080                                  # трубы входят в рукав на 80 мм
-Y_RE_END = HOSE[1] + INS                     # задний торец магистрали −0,74
-Y_EL_END = HOSE[0] - INS                     # торец колена в рукаве −0,54
-CLAMPS = (HOSE[0] - 0.015, HOSE[0] - 0.035, HOSE[1] + 0.015, HOSE[1] + 0.035)   # хомуты 6 (лента 14 мм)
-X_TANK = 1.000                               # внутренняя боковая стенка бака (hd785_tanks.HT x0)
-PORT_T = (-0.155, Z_RE)                      # порт бака (Y, Z) — ОЦЕНКА; между перегородками бака Y +0,06 и −0,28 (hd785_tanks, 21.12),
-                                             # перед ней накладка 180 мм не помещается (на Y −0,29 задевала перегородку на 1,8 мм)
-TF = dict(t=25.0, a=170.0, b=130.0, hy=70.0, hz=50.0)   # фланец колена: толщина, размеры по Y / Z, полушаги болтов, мм
+HOSE = (-0.3475, -0.6675)                    # торцы рукава по Y: длина 320 мм (номер 07260-19932, план 9JY03222)
+INS = 0.075                                  # трубы входят в рукав на 75 мм (ОЦЕНКА, между торцами труб 170)
+Y_RE_END = HOSE[1] + INS                     # задний торец магистрали
+Y_EL_END = HOSE[0] - INS                     # торец колена в рукаве
+CLAMPS = (HOSE[0] - 0.014, HOSE[0] - 0.045, HOSE[1] + 0.014, HOSE[1] + 0.045)   # хомуты 6 (лента 14 мм), пары видны на плане
+X_TANK = 0.850                               # внутренняя боковая стенка бака (hd785_tanks.HT x0)
+PORT_T = (-0.2525, Z_RE)                     # порт бака (Y, Z): рис. 363 — 0,236 м от передней кромки, 0,14 м от дна; ±20 мм
+TF = dict(t=25.0, a=165.0, b=135.0, hy=62.5, hz=50.0)   # фланец колена: толщина, размеры по Y / Z, полушаги болтов, мм
 OR105 = (52.3, 56.3, 2.4)                    # канавка кольца B2105
-R_EL = 0.15                                  # радиус гиба колена
-PAD = dict(t=20.0, a=180.0, b=150.0)         # накладка порта изнутри бака (стенка 6 мм): Y −0,245…−0,065 — ОЦЕНКА
+R_EL = 0.092                                 # радиус гиба колена: рис. 363 — около 100 мм (отвод 4" короткий), до торца рукава 95 мм
+PAD = dict(t=20.0, a=180.0, b=150.0)         # накладка порта изнутри бака (стенка 6 мм) — ОЦЕНКА
 T_WALL = 0.006
-# кронштейн 7 на наружной стенке лонжерона
-X_RAIL_O = 0.890
-Y_B7 = -0.90
-Z_B11 = (1.545, 1.590)                       # болты 11 M12 × 30 (низ лонжерона на Y −0,90 ≈ 1,51)
-B7_T, B7_W = 0.009, 0.070
+# кронштейн 7 — на планке левого борта поддона КПП 561-15-71960 (рис. 271), стойка вниз от полки (рис. 399)
+_SP = TD.SUC_PAD
+_yc, _zc = TXP.unit_point(_SP["u"] / 1000.0, _SP["v"] / 1000.0)   # середина планки: высота, z машины
+X_WALL = (_SP["w0"] + _SP["t"]) / 1000.0     # лицо планки
+Y_B7 = -_zc
+Z_B11 = (_yc + _SP["p"] / 2000.0, _yc - _SP["p"] / 2000.0)        # болты 11 M12 × 30
+Z_LEG = Z_B11[1] - 0.019                     # низ стойки
+B7_T, B7_W = 0.009, 0.038                    # ширина 37 мм по плану и рис. 399
 UB_R = R4 + 0.0065                           # средняя линия скобы 8 (пруток M12)
 
 
@@ -109,22 +116,29 @@ def densify(X, step=0.02):
     return np.array(out)
 
 
+def on_axis(y):
+    """Точка оси переднего участка магистрали."""
+    return np.array([X_FR, y, z_fr(y)])
+
+
 def paths():
-    """Осевые линии (мир, м): магистраль, ответвление, патрубок, труба 81160, колено бака, рукав."""
+    """Осевые линии (мир, м): магистраль, ответвление, патрубок, труба 81160, колено бака, рукав. up — вдоль ответвлений вверх, dm — вдоль
+    переднего участка магистрали назад."""
     P1, n1, _, _ = pump_port("c1")
     P2, n2, _, _ = pump_port("c2")
-    main = fillet_path([(X_FR, Y_CAP, Z_FR), (X_FR, Y_JOG0, Z_FR), (X_RE, Y_JOG1, Z_RE), (X_RE, Y_RE_END, Z_RE)], R_JOG)
-    F1b = P1 + n1 * FL_T / 1000.0
-    B1 = F1b + n1 * 0.06
-    branch = fillet_path([(X_FR, Y_BR, Z_FR), B1, F1b], 0.10)
-    stub = np.array([(X_FR, Y_ST, Z_FR), (X_FR, Y_ST, Z_ST)])
-    F2b = P2 + n2 * FL_T / 1000.0
-    T1 = F2b + n2 * 0.05
-    t160 = fillet_path([F2b, T1, (X_FR, Y_ST, 1.68), (X_FR, Y_ST, Z_160)], 0.06)
+    main = fillet_path([on_axis(Y_CAP), on_axis(Y_JOG0), (X_RE, Y_JOG1, Z_RE), (X_RE, Y_RE_END, Z_RE)], R_JOG)
+    A1, A2, B1, B2 = on_axis(Y_BR), on_axis(Y_ST), P1 + n1 * N_BR, P2 + n2 * N_BR
+    up, up2 = _n(B1 - A1), _n(B2 - A2)
+    assert np.linalg.norm(up - up2) < 0.003, "ответвление и патрубок не параллельны: %s %s" % (up, up2)
+    F1b, F2b = P1 + n1 * FL_T / 1000.0, P2 + n2 * FL_T / 1000.0
+    branch = fillet_path([A1, B1, F1b], R_BR)
+    stub = np.array([A2, A2 + up2 * T_ST])
+    t160 = fillet_path([F2b, B2, A2 + up2 * T_160], R_BR)
     E0 = np.array([X_TANK - TF["t"] / 1000.0, PORT_T[0], PORT_T[1]])
     elbow = fillet_path([E0, (X_RE, PORT_T[0], PORT_T[1]), (X_RE, Y_EL_END, Z_RE)], R_EL)
     hose = densify(np.array([(X_RE, HOSE[0], Z_RE), (X_RE, HOSE[1], Z_RE)]), 0.01)
-    return dict(main=main, branch=branch, stub=stub, t160=t160, elbow=elbow, hose=hose, F1b=F1b, F2b=F2b, P1=P1, P2=P2, n1=n1, n2=n2, E0=E0)
+    return dict(main=main, branch=branch, stub=stub, t160=t160, elbow=elbow, hose=hose, F1b=F1b, F2b=F2b, P1=P1, P2=P2, n1=n1, n2=n2, E0=E0,
+                A2=A2, up=up2, dm=_n(main[1] - main[0]))
 
 
 # ---------------------------------------------------------------- огибающая для монтажного листа
@@ -158,11 +172,12 @@ def env_world(Wp):
         d = np.minimum(d, _obox(Wp, P + n * (FL_T + 11.0) / 2000.0, np.stack([n, l, s], 1), ((FL_T + 11.0) / 2000.0, FL_L / 2000.0, FL_S / 2000.0)))
     E = np.stack([np.array([-1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0])], 1)
     d = np.minimum(d, _obox(Wp, (X_TANK - (TF["t"] + 11.0) / 2000.0, PORT_T[0], PORT_T[1]), E, ((TF["t"] + 11.0) / 2000.0, TF["a"] / 2000.0, TF["b"] / 2000.0)))
-    d = np.minimum(d, SD.capsule(Wp, (X_FR, Y_ST, CPL["z0"]), (X_FR, Y_ST, CPL["z1"]), CPL["ro"] + 0.012))   # муфта 13 с хомутами
+    d = np.minimum(d, SD.capsule(Wp, G["A2"] + G["up"] * CPL["t0"], G["A2"] + G["up"] * CPL["t1"], CPL["ro"] + 0.012))   # муфта 13 с хомутами
     zb = Z_RE - R4 - B7_T
-    xa0 = X_RE - UB_R - 0.018
-    d = np.minimum(d, SD.box(Wp, ((xa0 + X_RAIL_O + B7_T) / 2, Y_B7, zb - 0.017), ((X_RAIL_O + B7_T - xa0) / 2, B7_W / 2, B7_T / 2 + 0.017), 0.001))  # полка, гайки, концы скобы
-    d = np.minimum(d, SD.box(Wp, (X_RAIL_O + B7_T / 2 + 0.008, Y_B7, (zb + 1.625) / 2), (B7_T / 2 + 0.008, B7_W / 2, (1.625 - zb) / 2), 0.001))      # стойка + головки болтов 11
+    xe = X_RE + UB_R + 0.018
+    d = np.minimum(d, SD.box(Wp, ((xe + X_WALL) / 2, Y_B7, zb + B7_T / 2), ((xe - X_WALL) / 2, B7_W / 2, B7_T / 2), 0.001))      # полка
+    d = np.minimum(d, SD.box(Wp, (X_RE, Y_B7, zb - 0.017), (UB_R + 0.012, 0.012, 0.018), 0.001))                                # гайки и концы скобы
+    d = np.minimum(d, SD.box(Wp, (X_WALL + B7_T / 2 + 0.008, Y_B7, (zb + Z_LEG) / 2), (B7_T / 2 + 0.008, B7_W / 2, (zb - Z_LEG) / 2), 0.001))      # стойка + головки болтов 11
     d = np.minimum(d, _seg_env(Wp, np.array([(X_RE, Y_B7, Z_RE)]).repeat(2, 0) + np.array([[0, 0, 0], [0, 0, 1e-4]]), UB_R + 0.006))     # скоба 8
     return d
 
@@ -178,7 +193,7 @@ def draw_spec(side=1):
             "env": env_m, "x_sec": 2110.0, "front_right": False, "self": ("hyd_su_",),
             "contacts": {"pto_pump_sh_": "фланцы на всасывающих портах секций насоса (стык)",
                          "hydtank": "фланец колена на стенке бака (стык)",
-                         "frame_weldment": "полка кронштейна 7 на стенке лонжерона (стык)"},
+                         "oil_pan": "стойка кронштейна 7 на планке поддона КПП (стык)"},
             "moving": {}}
 
 
@@ -363,7 +378,7 @@ def build(coll, M):
         return cast(P, n, s, l, (-1, -FL_S / 2 - 2, -FL_L / 2 - 2), (FL_T + 7, FL_S / 2 + 2, FL_L / 2 + 2), 0.5, f), (P, n, l, s)   # (n, s, l) — правая тройка
 
     def tank_flange():
-        """Фланец колена на баке: плита 170 × 130 × 25, проход Ø93,6, 4 отверстия Ø13,5 на 140 × 100, канавка B2105."""
+        """Фланец колена на баке: плита 165 × 135 × 25, проход Ø93,6, 4 отверстия Ø13,5 на 125 × 100, канавка B2105."""
         P = np.array([X_TANK, PORT_T[0], PORT_T[1]])
         n = np.array([-1.0, 0.0, 0.0])
         g0, g1, gd = OR105
@@ -387,13 +402,14 @@ def build(coll, M):
     U.append(rod(np.vstack([branch[:-1], branch[-1] + n1 * 0.003]), R25))       # до воротника фланца (3 мм за плитой)
     U.append(rod(stub, R25))
     U.append(fl1)                                                               # шов трубы с фланцем — воротник с галтелью в поле фланца
-    D = [rod(np.vstack([main[0] + ey * T4] + [p for p in main[1:-1]] + [main[-1] + ey * 0.005]), R4 - T4, 61),
+    dm, up = G["dm"], G["up"]
+    D = [rod(np.vstack([main[0] + dm * T4] + [p for p in main[1:-1]] + [main[-1] + ey * 0.005]), R4 - T4, 61),
          rod(np.vstack([branch[0], *branch[1:-1], branch[-1] - n1 * (FL_T / 1000.0 + 0.005)]), R25 - T4, 61),
-         rod(np.vstack([stub[0] - ez * 0.012, stub[-1] + ez * 0.005]), R25 - T4, 59)]
+         rod(np.vstack([stub[0] - up * 0.012, stub[-1] + up * 0.005]), R25 - T4, 59)]
     bm = boolean(U[0], U[1:], D)
-    saddle_weld(branch[0], branch[1] - branch[0], R25, main[0], ey, R4, bm=bm)  # швы врезки и заглушки — отдельные оболочки детали
-    saddle_weld(stub[0], ez, R25, main[0], ey, R4, bm=bm)
-    ring_weld(main[0] + ey * 0.0015, ey, R4 - 0.0005, 0.002, bm=bm)
+    saddle_weld(branch[0], branch[1] - branch[0], R25, main[0], dm, R4, bm=bm)  # швы врезки и заглушки — отдельные оболочки детали
+    saddle_weld(stub[0], up, R25, main[0], dm, R4, bm=bm)
+    ring_weld(main[0] + dm * 0.0015, dm, R4 - 0.0005, 0.002, bm=bm)
     ob(FIG1, "tube81130", "561-61-81130", bm, "steel", RHO_ST)
     oring(FIG1, "oring_A2075", "07000-A2075", P1 + n1 * 0.0013, n1, (OR75[0] + OR75[1]) / 2000.0, 1.75, 1.3)
     for sx in (-1, 1):
@@ -403,11 +419,11 @@ def build(coll, M):
             bolt(FIG1, "bolt3", "01010-81250", q + n1 * (FL_T + 3.2) / 1000.0, n1, 0.012, 0.050)
 
     # ------------------------------------------------------------ муфта 13 (07332-12000, прокладки 07332-52000, хомуты 07332-62000)
-    ax0 = np.array([X_FR, Y_ST, CPL["z0"]])
-    bm = HS.tube_layer(bmesh.new(), np.array([ax0, (X_FR, Y_ST, CPL["z1"])]), CPL["ri"], CPL["ro"], 64)
+    at = lambda t: G["A2"] + up * t                                             # точка наклонной оси патрубка
+    bm = HS.tube_layer(bmesh.new(), np.array([at(CPL["t0"]), at(CPL["t1"])]), CPL["ri"], CPL["ro"], 64)
     ob(FIG1, "coupling13", "07332-12000", bm, "steel", RHO_ST)
-    for i, (za, zb) in enumerate(((CPL["z0"] + 0.004, Z_ST + 0.007), (Z_160 - 0.007, CPL["z1"] - 0.004))):
-        bm = HS.tube_layer(bmesh.new(), np.array([(X_FR, Y_ST, za), (X_FR, Y_ST, zb)]), R25 + 0.00005, CPL["ri"] - 0.00005, 64)
+    for i, (za, zb) in enumerate(((CPL["t0"] + 0.004, T_ST + 0.007), (T_160 - 0.007, CPL["t1"] - 0.004))):
+        bm = HS.tube_layer(bmesh.new(), np.array([at(za), at(zb)]), R25 + 0.00005, CPL["ri"] - 0.00005, 64)
         ob(FIG1, "gasket13_%d" % i, "07332-52000", bm, "rubber", RHO_RB)
 
     def band_clamp(fig, tag, pn, C, a, R_in, w, t, lug_dir, screw_d):
@@ -430,8 +446,8 @@ def build(coll, M):
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         return ob(fig, tag, pn, bm, "zinc", RHO_ST)
 
-    for i, z in enumerate(((CPL["z0"] + Z_ST) / 2 + 0.004, (Z_160 + CPL["z1"]) / 2 - 0.004)):
-        band_clamp(FIG1, "clamp13_%d" % i, "07332-62000", np.array([X_FR, Y_ST, z]), ez, CPL["ro"], 0.012, 0.0012, np.array([1.0, 0.3 * (-1) ** i, 0]), 0.006)
+    for i, z in enumerate(((CPL["t0"] + T_ST) / 2 + 0.004, (T_160 + CPL["t1"]) / 2 - 0.004)):
+        band_clamp(FIG1, "clamp13_%d" % i, "07332-62000", at(z), up, CPL["ro"], 0.012, 0.0012, np.array([1.0, 0.3 * (-1) ** i, 0]), 0.006)
 
     # ------------------------------------------------------------ рукав 5 и хомуты 6
     spec = HS.Spec("R4", 64)
@@ -445,26 +461,32 @@ def build(coll, M):
     # ------------------------------------------------------------ кронштейн 7, скоба 8, шайбы 9 / 12, гайки 10, болты 11
     zb_top = Z_RE - R4                     # верх полки = низ трубы
     zb = zb_top - B7_T
-    xa0, xa1 = X_RE - UB_R - 0.018, X_RAIL_O + B7_T
+    xe = X_RE + UB_R + 0.018               # конец полки
+    T7, W7, RO = B7_T * 1000.0, B7_W * 500.0, 18.0     # толщина, полуширина, наружный радиус гиба (ОЦЕНКА), мм
+
+    def quad(a, b, r):
+        """Четверть плоскости a ≥ 0, b ≥ 0 со скруглённым углом r (внутри — минус)."""
+        qa, qb = r - a, r - b
+        return np.hypot(np.maximum(qa, 0), np.maximum(qb, 0)) + np.minimum(np.maximum(qa, qb), 0) - r
 
     def f7(x, y, z):
-        arm = SD.box(np.stack([x, y, z], 1) / 1000.0, ((xa0 + xa1) / 2, Y_B7, (zb + zb_top) / 2), ((xa1 - xa0) / 2, B7_W / 2, B7_T / 2), 0.0015) * 1000.0
-        leg = SD.box(np.stack([x, y, z], 1) / 1000.0, (X_RAIL_O + B7_T / 2, Y_B7, (zb + 1.625) / 2), (B7_T / 2, B7_W / 2, (1.625 - zb) / 2), 0.0015) * 1000.0
-        d = SD.smin(arm, leg, 6.0)
+        a, b, w = x - X_WALL * 1000, zb_top * 1000 - z, W7 - np.abs(y - Y_B7 * 1000)      # от стенки; вниз от верха полки; от края полосы
+        d = np.maximum(quad(a, b, RO), -quad(a - T7, b - T7, RO - T7))                    # гнутая полоса
+        d = np.maximum(d, np.maximum(quad(xe * 1000 - x, w, 8.0), quad(z - Z_LEG * 1000, w, 8.0)))
         for zz in Z_B11:
-            d = np.maximum(d, -(np.hypot(y - Y_B7 * 1000, z - zz * 1000) - 6.5))
+            d = np.maximum(d, np.where(a < T7 + 4, 6.75 - np.hypot(y - Y_B7 * 1000, z - zz * 1000), -9.0))
         for sx in (-1, 1):
-            d = np.maximum(d, -(np.hypot(x - (X_RE + sx * UB_R) * 1000, y - Y_B7 * 1000) - 6.5))
+            d = np.maximum(d, np.where(b < T7 + 4, 6.75 - np.hypot(x - (X_RE + sx * UB_R) * 1000, y - Y_B7 * 1000), -9.0))
         return d
-    bm = cast(np.zeros(3), ex, ey, ez, (xa0 * 1000 - 3, Y_B7 * 1000 - B7_W * 500 - 3, zb * 1000 - 3), (xa1 * 1000 + 3, Y_B7 * 1000 + B7_W * 500 + 3, 1628.0), 0.7, f7)
+    bm = cast(np.zeros(3), ex, ey, ez, (X_WALL * 1000 - 3, Y_B7 * 1000 - W7 - 3, Z_LEG * 1000 - 3), (xe * 1000 + 3, Y_B7 * 1000 + W7 + 3, zb_top * 1000 + 3), 0.6, f7)
     ob(FIG1, "bracket7", "561-61-81261", bm, "steel", RHO_ST)
     bm = bmesh.new()
     zl = zb - 0.0032 - 0.0096 - 0.022                                         # конец ног скобы: 22 мм под гайкой
     zs = zb - 0.0032 - 0.0096 - 0.022 + 0.045                                 # резьба на 45 мм от конца
-    up = [np.array([X_RE + sx * UB_R, Y_B7, zz]) for sx, zz in ((1, zs), (1, Z_RE))]
+    leg1 = [np.array([X_RE + sx * UB_R, Y_B7, zz]) for sx, zz in ((1, zs), (1, Z_RE))]
     arc = [np.array([X_RE + UB_R * math.cos(t), Y_B7, Z_RE + UB_R * math.sin(t)]) for t in np.linspace(0, math.pi, 49)[1:-1]]
     dn = [np.array([X_RE - UB_R, Y_B7, zz]) for zz in (Z_RE, zs)]
-    PP.sweep(bm, up + arc + dn, ey, PP.circ_sec(6.0, 24), closed=False)
+    PP.sweep(bm, leg1 + arc + dn, ey, PP.circ_sec(6.0, 24), closed=False)
     for sx in (-1, 1):
         FST.stud(bm, V3((X_RE + sx * UB_R, Y_B7, zl)), V3(ez), 0.012, zs - zl)
     ob(FIG1, "clip8", "07283-31079", bm, "zinc", RHO_ST)
@@ -475,7 +497,7 @@ def build(coll, M):
         FST.nut(bm, V3(p - ez * 0.0032), V3(-ez), 0.012)
         ob(FIG1, "nut10", "01597-01211", bm, "zinc", RHO_ST)
     for zz in Z_B11:
-        p = np.array([X_RAIL_O + B7_T, Y_B7, zz])
+        p = np.array([X_WALL + B7_T, Y_B7, zz])
         washer(FIG1, "washer12", "01643-31232", p, ex)
         bolt(FIG1, "bolt11", "01010-81230", p + ex * 0.0032, ex, 0.012, 0.030)
 
@@ -484,7 +506,7 @@ def build(coll, M):
     fl2, (P2, n2, l2, s2) = pump_flange("c2")
     t160 = G["t160"]
     U = [rod(np.vstack([t160[0] + n2 * 0.003, *t160[1:]]), R25), fl2]          # труба от воротника (3 мм за плитой)
-    D = [rod(np.vstack([t160[0] - n2 * (FL_T / 1000.0 + 0.005), *t160[1:-1], t160[-1] - ez * 0.005]), R25 - T4, 61)]
+    D = [rod(np.vstack([t160[0] - n2 * (FL_T / 1000.0 + 0.005), *t160[1:-1], t160[-1] - up * 0.005]), R25 - T4, 61)]
     ob(FIG2, "tube81160", "561-61-81160", boolean(U[0], U[1:], D), "steel", RHO_ST)
     oring(FIG2, "oring_B2075", "07000-B2075", P2 + n2 * 0.0013, n2, (OR75[0] + OR75[1]) / 2000.0, 1.75, 1.3)
     for sx in (-1, 1):
@@ -548,11 +570,6 @@ def build_tank_pad(coll, M):
     o = HW._mark(o, "hyd_su_tankpad", "561-84-8A561", o["mass"])
     o["sub"] = True
     return o
-
-
-def frame_holes():
-    """Резьба M12 под болты 11 в наружной стенке лонжерона: [(точка, ось, r, глубина)] — мир, м."""
-    return [(np.array([X_RAIL_O, Y_B7, z]), np.array([-1.0, 0, 0]), 0.0051, 0.022) for z in Z_B11]
 
 
 def count_main(objs):

@@ -3,7 +3,7 @@
 За одну загрузку сцены:
   1) насосы рулевого/подъёма (sh) и охлаждения тормозов (bc) пересобираются — торец всасывающего порта секций S перенесён
      в плоскость грани секции (hd785_pto_pumps.Q_WALL_IN, фото 705-56-44090): рамка стыка свисала на 12 мм ниже торца;
-  2) в наружной стенке левого лонжерона — 2 резьбовых отверстия M12 под болты 11 кронштейна 7 (каждая оболочка рамы отдельно);
+  2) кронштейн 7 (561-61-81261) держится на планке поддона КПП 561-15-71960 (рис. 271, hd785_tx_dims.SUC_PAD): рама не сверлится;
   3) в баке — проход порта и 4 отверстия M12 через стенку 6 мм (накладка изнутри — деталь узла);
   4) коллекция hyd_suction пересобирается; число деталей = каталогу, пустых нет.
 Сцена сохраняется; части: 32 / 33 (насосы), 36 (всасывающая линия), части шасси с рамой и баком переписываются."""
@@ -54,13 +54,6 @@ for key in ("sh", "bc"):
     pumps[key] = objs
     print("PUMP", cn, len(objs), "масса %.1f кг" % sum(o.get("mass", 0.0) for o in objs))
 
-# 2) рама: резьба M12 под болты 11 (стенка лонжерона 22 мм — сквозное отверстие)
-fr = [o for o in bpy.data.objects if o.name.startswith("frame_weldment")]
-assert len(fr) == 1, [o.name for o in fr]
-fr = fr[0]
-FH = [(mach(p), mach(a), r, 0.024) for p, a, r, _ in H.frame_holes()]
-drilled(fr, FH, "hyd_su_m12", 2 * math.pi * 0.0051 ** 2 * 0.022 * 1e6)
-
 # 3) бак: проход порта и 4 отверстия M12 через стенку 6 мм
 tk = [o for o in bpy.data.objects if o.name.startswith("hydtank@561-84-8A561")]
 assert len(tk) == 1, [o.name for o in tk]
@@ -92,7 +85,7 @@ for key, part in (("sh", 32), ("bc", 33)):
     bpy.data.libraries.write(p, set(pumps[key]), compress=True); print("PART", part, len(pumps[key]), "%.1f МБ" % (os.path.getsize(p) / 1e6))
 p = os.path.join(outdir, "part_36_hyd_suction.blend")
 bpy.data.libraries.write(p, set(objs), compress=True); print("PART 36", len(objs), "%.1f МБ" % (os.path.getsize(p) / 1e6))
-changed = {fr.name, tk.name}
+changed = {tk.name}
 for pf in sorted(f for f in os.listdir(outdir) if f.endswith(".blend")):
     path = os.path.join(outdir, pf)
     with bpy.data.libraries.load(path) as (df, dt):

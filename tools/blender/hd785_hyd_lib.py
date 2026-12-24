@@ -159,7 +159,9 @@ class Part:
     def done(self, sub=False, smooth=32.0):
         coll, M, tag, pn, fig = self.a; out = bmesh.new(); ml = []; mass = 0.0
         for bm, mat, rho in self.p:
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); mass += abs(F._volume(bm)) * rho
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); vol = F._volume(bm); mass += abs(vol) * rho
+            if bm.calc_volume(signed=True) < 0:                                                                     # у отливки с каналами пересчёт выбирает «наружу» по случайной грани
+                bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
             if mat not in ml:
                 ml.append(mat)
             for f in bm.faces:
@@ -327,10 +329,11 @@ def hose_tab():
     return json.load(open(os.path.join(HERE, "..", "..", "data", "hd785_hoses.json"), encoding="utf-8"))["hoses"]
 
 
-# вылеты концов (м): прямой — от торца до начала гибкой части; 90° / 45° — высота оси над торцом H и вылет стебля от оси порта L (ОЦЕНКА)
-END = {2: (0.040, 0.022, 0.055), 3: (0.045, 0.024, 0.060), 4: (0.052, 0.029, 0.066), 5: (0.060, 0.034, 0.075), 6: (0.068, 0.045, 0.088), 10: (0.078, 0.052, 0.100),
+# вылеты концов (м): прямой — от торца до начала гибкой части; 90° / 45° — высота оси над торцом H и вылет стебля от оси порта L.
+# 03 и 05 — замер на виде P стр. 165 (500 dpi, 1,150 пкс/мм), ±5 мм: прежние 45 / 60 и 60 / 75 мм давали 40…60 мм лишнего рукава в петле. 02 и 04 — ОЦЕНКА по ним; 06…14 — ОЦЕНКА, не сверены
+END = {2: (0.052, 0.030, 0.086), 3: (0.061, 0.034, 0.096), 4: (0.070, 0.040, 0.101), 5: (0.080, 0.046, 0.105), 6: (0.068, 0.045, 0.088), 10: (0.078, 0.052, 0.100),
        12: (0.090, 0.060, 0.115), 14: (0.095, 0.068, 0.125)}
-FER = {2: 0.024, 3: 0.028, 4: 0.030, 5: 0.034, 6: 0.038, 10: 0.044, 12: 0.052, 14: 0.056}
+FER = {2: 0.030, 3: 0.035, 4: 0.042, 5: 0.050, 6: 0.038, 10: 0.044, 12: 0.052, 14: 0.056}
 
 
 class End:
@@ -350,7 +353,7 @@ class End:
         return L0 if not self.ang else L
 
 
-def solve_hose(key, A, dA, B, dB, L, code, clamps=(), n_ds=None, via=None, phi=None, clear=0.005, phi_key=""):
+def solve_hose(key, A, dA, B, dB, L, code, clamps=(), n_ds=None, via=None, phi=None, clear=0.005, phi_key="", taut=False):
     """Форма рукава (упругий стержень, hd785_hose) с хомутами; результат хранится в data/hyd_hoses.json по ключу и хэшу условий."""
     ID, OD, mbr = HOSE[code]; n_ds = n_ds or max(0.012, 0.7e-3 * OD); sp = HS.Spec("R2", {2: 4, 3: 6, 4: 8, 5: 10, 6: 12, 10: 16, 12: 20, 14: 24}[code])
     sp.ID, sp.OD, sp.mbr = ID / 1e3, OD / 1e3, mbr / 1e3
@@ -359,6 +362,12 @@ def solve_hose(key, A, dA, B, dB, L, code, clamps=(), n_ds=None, via=None, phi=N
     h = hashlib.md5(cond.encode()).hexdigest(); S = json.load(open(STATE)) if os.path.exists(STATE) else {}
     if S.get(key, {}).get("h") == h:
         return np.array(S[key]["pts"]), S[key]["rep"], sp
+    if taut and len(clamps) > 1:                                 # хомут встаёт на узел сетки рукава: шаг подбирается так, чтобы между хомутами не было лишней длины
+        n0 = max(12, int(math.ceil(L / n_ds))); D = [(V(q[1]) - V(p[1])).length for p, q in zip(clamps[:-1], clamps[1:])]
+        def lay(n):
+            m = [int(math.ceil(x * n / L - 1e-3)) for x in D]; return sum(j * L / n - x for j, x in zip(m, D)), m
+        n = min(range(n0, 2 * n0), key=lambda j: lay(j)[0] + 2e-6 * (j - n0)); m = lay(n)[1]; i0 = int(round(clamps[0][0] * n)); idx = [i0 + sum(m[:j]) for j in range(len(clamps))]
+        clamps = [(i / n, p, d) for i, (_, p, d) in zip(idx, clamps)]; n_ds = L / n * (1 + 1e-9)
     cl = [(s, b(p), b(d) if d is not None else None) for s, p, d in clamps]
     X0 = None
     if via:                                                      # начальная форма — плавная линия через заданные точки (хомуты, низ петли)
@@ -373,10 +382,10 @@ def solve_hose(key, A, dA, B, dB, L, code, clamps=(), n_ds=None, via=None, phi=N
     return Xp, rep, sp
 
 
-def hose(coll, M, fig, pn, key, A, B, code, Ltot, clamps=(), ringpn=None, via=None, phi=None, phi_key=""):
-    """Рукав в сборе между концами A и B (End). Ltot — длина по каталогу (м). Возвращает (объекты, точки оси в машинных осях, отчёт)."""
+def hose(coll, M, fig, pn, key, A, B, code, Ltot, clamps=(), ringpn=None, via=None, phi=None, phi_key="", taut=False):
+    """Рукав в сборе между концами A и B (End). taut — между хомутами рукав натянут прямо. Ltot — длина по каталогу (м). Возвращает (объекты, точки оси в машинных осях, отчёт)."""
     pa, da = A.start(code); pb, db = B.start(code); L = Ltot - A.len(code) - B.len(code)
-    Xb, rep, sp = solve_hose(key, pa, da, pb, db, L, code, clamps, via=via, phi=phi, phi_key=phi_key); k = 1e-3; ID, OD, mbr = HOSE[code]
+    Xb, rep, sp = solve_hose(key, pa, da, pb, db, L, code, clamps, via=via, phi=phi, phi_key=phi_key, taut=taut); k = 1e-3; ID, OD, mbr = HOSE[code]
     from scipy.interpolate import CubicSpline
     sc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Xb, axis=0), axis=1))]; cs = CubicSpline(sc, Xb, axis=0); Xs = cs(np.linspace(0, sc[-1], max(8, int(sc[-1] / 0.010))))
     b = lambda q: np.array(_bl(q)[:]); lf = FER[code]
@@ -395,7 +404,7 @@ def hose(coll, M, fig, pn, key, A, B, code, Ltot, clamps=(), ringpn=None, via=No
             t0 = swivel(q.add(), E.P, E.a, code); dd = ORFS[code]
             lathe(q.add(), E.P, E.a, [(ri, 0.0), (dd[0] / 2 * k - 0.0011, 0.0), (dd[0] / 2 * k - 0.0011, 0.003), (ro, 0.0036), (ro, t0), (ri, t0)])
         if E.ang:
-            R = min(0.98 * (H - t0) / math.tan(math.radians(E.ang) / 2), 0.9 * (LL - lf) / math.tan(math.radians(E.ang) / 2)); pipe(q.add(), polyline([E.P + E.a * (t0 - 0.0001), E.P + E.a * H, back - d * 0.0039], R, 10), ro, ri)
+            R = min(0.040, 0.98 * (H - t0) / math.tan(math.radians(E.ang) / 2), 0.9 * (LL - lf) / math.tan(math.radians(E.ang) / 2)); pipe(q.add(), polyline([E.P + E.a * (t0 - 0.0001), E.P + E.a * H, back - d * 0.0039], R, 10), ro, ri)
         else:
             pipe(q.add(), [E.P + E.a * (t0 - 0.0001), back - d * 0.0039], ro, ri)
             if not E.flange:
@@ -428,26 +437,51 @@ def clamp_half(coll, M, fig, pn, cs, t, n, e, r, w, th, bolts, dh, end=0.009, ga
     return X.obj(coll, M, tag, pn, fig, bm, mat)
 
 
-def pclip(coll, M, fig, pn, c, t, foot, r, w=0.018, th=0.0025, Lf=0.030, dh=0.0065, tag="clip"):
+def pclip(coll, M, fig, pn, c, t, foot, r, w=0.018, th=0.0025, Lf=0.030, dh=0.0065, tag="clip", side=0):
     """Клипса 04434 (P-образная): петля R r вокруг оси t в точке c, две лапки вдоль foot сложены вместе, отверстие под болт на Lf от оси.
+    side = ±1 — по фото Komatsu 04434-51708 (docs/measure/clip_04434.md): ровная лапка — касательная к петле, вторая отогнута на неё; +1 — петля
+    со стороны головки болта (n), −1 — со стороны опоры. Место оси рукава от опоры — pclip_h(). side = 0 — прежняя форма (лапки по оси рукава).
     Возвращает (объект, точка отверстия на наружной грани, нормаль)."""
-    t = V(t).normalized(); e = V(foot); e = (e - t * e.dot(t)).normalized(); n = t.cross(e).normalized(); R = r + 0.0002; k = 20
-    a0 = math.asin(min(0.95, (0.0004 + 0.003) / (R + 0.003))); arc = [(R * math.cos(a0 + (2 * math.pi - 2 * a0) * i / k), R * math.sin(a0 + (2 * math.pi - 2 * a0) * i / k)) for i in range(k + 1)]
-    end = Lf + 0.010; line = [(end, 0.0004)] + [(arc[0][0] + 0.004, 0.0004)] + arc + [(arc[-1][0] + 0.004, -0.0004)] + [(end, -0.0004)]
+    t = V(t).normalized(); e = V(foot); e = (e - t * e.dot(t)).normalized(); n = t.cross(e).normalized(); R = r + 0.0002; k = 20; end = Lf + 0.010
+    if side:
+        rb = th + 0.0008; m = n * side; u = t * side
+        line = [(end, -R + 0.0004)] + [(R + rb + rb * math.cos(q), -R + 0.0004 + rb + rb * math.sin(q)) for q in np.linspace(1.5 * math.pi, math.pi, 7)]
+        line += [(R * math.cos(q), R * math.sin(q)) for q in np.linspace(0.0, 1.5 * math.pi, 31)] + [(end, -R)]
+    else:
+        m, u = n, t
+        a0 = math.asin(min(0.95, (0.0004 + 0.003) / (R + 0.003))); arc = [(R * math.cos(a0 + (2 * math.pi - 2 * a0) * i / k), R * math.sin(a0 + (2 * math.pi - 2 * a0) * i / k)) for i in range(k + 1)]
+        line = [(end, 0.0004)] + [(arc[0][0] + 0.004, 0.0004)] + arc + [(arc[-1][0] + 0.004, -0.0004)] + [(end, -0.0004)]
     # линия — внутренняя поверхность; толщина наружу: ход против часовой, толщина вправо → разворачиваем
     line = line[::-1]; s = 0.0; P = []
     for i, p in enumerate(line):
         if i:
             s += math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1])
         q0, q1 = line[max(i - 1, 0)], line[min(i + 1, len(line) - 1)]; P.append([s, p[0], p[1], math.atan2(q1[1] - q0[1], q1[0] - q0[0])])
+    if side:                                                            # у концов прямых угол — самой прямой, а не среднее с дугой
+        P[0][3] = P[1][3] = math.pi; P[-1][3] = P[-2][3] = 0.0
     for i in range(1, len(P)):
         while P[i][3] - P[i - 1][3] > math.pi:
             P[i][3] -= 2 * math.pi
         while P[i][3] - P[i - 1][3] < -math.pi:
             P[i][3] += 2 * math.pi
-    S = P[-1][0]; hx = end - Lf; bm = bmesh.new()
-    X.bent(bm, X.rpoly([(0, -w / 2), (S, -w / 2), (S, w / 2), (0, w / 2)], 0.005, 3), [X.circ(hx, 0, dh, 18), X.circ(S - hx, 0, dh, 18)], th, [tuple(p) for p in P], lambda a, b, v: V(c) + e * a + n * b + t * v, r=0.0005)
-    return X.obj(coll, M, tag, pn, fig, bm, "hyd_zinc"), V(c) + e * Lf + n * (th + 0.0004), n
+    S = P[-1][0]; hx = end - Lf; bm = bmesh.new(); hs = [X.circ(hx, 0, dh, 18), X.circ(S - hx, 0, dh, 18)]
+    if side:                                                            # отверстие ровной лапки — овал вдоль лапки, в петле — прорезь (фото)
+        hs[0] = [(hx + q * 0.0025 + dh * math.cos(z), dh * math.sin(z)) for q, z in [(1, z) for z in np.linspace(-math.pi / 2, math.pi / 2, 9)] + [(-1, z) for z in np.linspace(math.pi / 2, 1.5 * math.pi, 9)]]
+        s0 = P[1][0]; h = 0.19 * w; l0, l1 = s0 + 0.9 * R + h, s0 + 3.5 * R - h
+        hs.append([(l1 + h * math.cos(z), h * math.sin(z)) for z in np.linspace(-math.pi / 2, math.pi / 2, 7)] + [(l0 + h * math.cos(z), h * math.sin(z)) for z in np.linspace(math.pi / 2, 1.5 * math.pi, 7)])
+    X.bent(bm, X.rpoly([(0, -w / 2), (S, -w / 2), (S, w / 2), (0, w / 2)], 0.005, 3), hs, th, [tuple(p) for p in P], lambda a, b, v: V(c) + e * a + m * b + u * v, r=0.0005)
+    if not side:
+        return X.obj(coll, M, tag, pn, fig, bm, "hyd_zinc"), V(c) + e * Lf + n * (th + 0.0004), n
+    o = X.obj(coll, M, tag, pn, fig, bm, "hyd_zinc"); o.data.materials.append(M["hyd_rubber"]); C = V(c); T = o.matrix_world
+    for f in o.data.polygons:                                           # петля и её переход к ровной лапке — в чёрном виниле, лапки — цинк
+        if e.dot(T @ f.center - C) < R + 0.6 * rb:
+            f.material_index = 1
+    return o, C + e * Lf + n * ((-R + th + 0.0004) if side > 0 else (R + th)), n
+
+
+def pclip_h(r, th=0.0025, k=0, side=1):
+    """Высота оси рукава над опорой (вдоль нормали к головке болта) у клипсы side = ±1; k — сколько клипс лежит под ней на том же болте."""
+    R = r + 0.0002; return k * (2 * th + 0.0004) + ((R + th) if side > 0 else (th + 0.0004 - R))
 
 
 def ubolt(coll, M, fig, pn, c, t, n, od, pitch, d, leg):

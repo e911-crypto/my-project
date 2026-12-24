@@ -45,7 +45,7 @@ for _d in SIDE.values():                                                # всё
     for _k in ("fl", "pg"):
         _d[_k] = [(a * KP, b * KP) for a, b in _d[_k]]
     _d["fi"] = [[(a * KP, b * KP) for a, b in q] for q in _d["fi"]]
-B27 = ((-294.0, 345.0), (-334.0, 345.0))                                # резьба М10 под болты 32 кронштейна 27 трубы 14 (hd785_waterpump) — ОЦЕНКА места
+SIDE[-1]["fi"][1] = [(a, b - 9.0) for a, b in SIDE[-1]["fi"][1]]         # вырезы наружной гребёнки — вокруг трубы 14 (место трубы: стр. 328, рис. 107; рис. 141 даёт ±15 мм)
 
 
 def frame(sd):
@@ -131,7 +131,7 @@ PORT = (-70.0, -30.0)                                                  # два 
 def bracket(coll, M, F, sd):
     D = SIDE[sd]; f0 = -(TP + LA + TF); uv = lambda p: loc(sd, *p); bm = new(); pl = [uv(p) for p in D["fl"]]; bh = [uv(p) for p in D["bh"]]
     ar = sum(pl[i - 1][0] * pl[i][1] - pl[i][0] * pl[i - 1][1] for i in range(len(pl))); pl = pl if ar > 0 else pl[::-1]
-    pn_(bm, F, f0, rpoly(pl, 10, 4), TF, [circ(a, b, 6.8, 20) for a, b in bh] + ([circ(*uv(p), 4.25, 16) for p in B27] if sd < 0 else []), r=1.5)
+    pn_(bm, F, f0, rpoly(pl, 10, 4), TF, [circ(a, b, 6.8, 20) for a, b in bh], r=1.5)
     for col in D["fi"]:                                                  # гребёнка: три пальца, между ними вырезы R 28
         P = sorted(uv(p) for p in col); us = [p[0] for p in P]; v0 = sum(p[1] for p in P) / 3; h = 16.0; pol = [(0.0, us[0] - h), (LA, us[0] - h)]
         for a, b in ((us[0], us[1]), (us[1], us[2])):

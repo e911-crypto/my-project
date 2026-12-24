@@ -18,7 +18,7 @@ for u in units:                                                                 
     incol = {o: k for c, k in zip(d.collections, names) if c is not None for o in c.objects if k in SCENE}; bpy.data.batch_remove([c for c in d.collections if c is not None]); n = 0        # группа: указанная, свойство coll, группа файла узла (если такая есть в сцене), chassis
     for o in d.objects:
         if o is None: continue
-        if o.type == "MESH" and len(o.data.polygons) and only.search(fig(o.name)): c = cn or o.get("coll") or incol.get(o) or "chassis"; o.name = ren.get(o.name, o.name); by[c].append(o); n += 1; src[c].append(os.path.basename(f)) if os.path.basename(f) not in src[c] else None
+        if o.type == "MESH" and len(o.data.polygons) and only.search(fig(o.name)) and not re.match(r"Cube(\.\d+)?$", o.name): c = cn or o.get("coll") or incol.get(o) or "chassis"; o.name = ren.get(o.name, o.name); by[c].append(o); n += 1; src[c].append(os.path.basename(f)) if os.path.basename(f) not in src[c] else None
         else: rest.append(o)
     print("прочитан %s: %d деталей" % (os.path.basename(f), n), flush=True)
 bpy.context.view_layer.update(); part = set(filter(None, os.environ.get("PART", "").split(",")))
@@ -55,4 +55,4 @@ for o in fresh:                                                                 
 bpy.data.batch_remove([o for o in bpy.data.objects if not o.users_collection] + rest)
 bpy.context.view_layer.update(); low = [o.name for o in bpy.data.objects if o.type == "MESH" and min((o.matrix_world @ Vector(q)).z for q in o.bound_box) < -0.05]
 print("деталей в сцене %d, ниже земли %d %s" % (sum(o.type == "MESH" for o in bpy.data.objects), len(low), low[:5]), flush=True)
-bpy.data.batch_remove([m for m in bpy.data.meshes if m.users == 0]); bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(out)); print("SAVED %.0f с" % (time.time() - t0))
+bpy.data.batch_remove([m for m in bpy.data.meshes if m.users == 0]); bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(out), compress=True); print("SAVED %.0f с" % (time.time() - t0))
