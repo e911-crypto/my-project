@@ -17,6 +17,7 @@ var noise := FastNoiseLite.new()
 var noise2 := FastNoiseLite.new()
 var original := PackedFloat32Array()
 var dump_k := PackedByteArray()
+var site: DumpSite = null
 # ---------- следы техники: карта накатки на весь мир (≈ 1 м на пиксель): колёса и гусеницы прокатывают колеи, частые
 # проезды — темнее и плотнее; на снегу — укатанная грязная колея. Бульдозер (планировка) и отсыпка навала следы стирают.
 const TRACK_N := 2048
@@ -33,6 +34,7 @@ func _track_px(x: float, z: float) -> Vector2:
 ## Колея от a до b шириной w (м): накатка прибавляется (повторные проезды плотнее), до 1
 func track_line(a: Vector3, b: Vector3, w: float, k := 0.35) -> void:
 	if track_img == null: return
+	if site: site.tyre(Vector2(a.x, a.z), Vector2(b.x, b.z), w)              # на месте разгрузки — отпечаток протектора
 	var pa := _track_px(a.x, a.z); var pb := _track_px(b.x, b.z)
 	var r := maxf(0.5, w * 0.5 * TRACK_N / (Layout.WORLD_MAX - Layout.WORLD_MIN))
 	var n := maxi(1, int(pa.distance_to(pb) / 0.6))
@@ -51,6 +53,7 @@ func track_line(a: Vector3, b: Vector3, w: float, k := 0.35) -> void:
 ## Стирание следов (планировка ножом, отсыпка навала)
 func track_clear(x: float, z: float, radius: float) -> void:
 	if track_img == null: return
+	if site: site.clear(x, z, radius)
 	var c := _track_px(x, z); var r := radius * TRACK_N / (Layout.WORLD_MAX - Layout.WORLD_MIN)
 	for py in range(int(c.y - r), int(c.y + r) + 1):
 		for px in range(int(c.x - r), int(c.x + r) + 1):
@@ -197,7 +200,12 @@ func add_mound(cx: float, cz: float, radius: float, height: float) -> void:
 			var t := 1.0 - d / radius
 			h[k] += height * t * t * (3.0 - 2.0 * t))
 	_mark_dirty(cx - radius, cz - radius, cx + radius, cz + radius)
-	if height > 1.0: track_clear(cx, cz, radius * 0.8)                      # навал засыпал следы
+	if height > 1.0:
+		track_clear(cx, cz, radius * 0.8)                      # навал засыпал следы
+		if zone_at(cx, cz) == 4 and not dump_k.is_empty():                       # на отвале — рыхлая порода с кусками (DumpSite)
+			_for_box(cx - radius, cz - radius, cx + radius, cz + radius, func(k: int, x: float, z: float):
+				if zone[k] == 4 and Vector2(x - cx, z - cz).length() < radius * 0.85: dump_k[k] = 5)
+			if site: site.refresh(dirty_box); site.add_pile(cx, cz, radius)
 
 ## Взорванный блок: уступ за навалом отступает — выемка в локальной системе забоя (f — вглубь массива, s — вдоль фронта).
 ## d0..d1 — границы по f от центра навала, half_w — полуширина по фронту; дно выемки — уровень рабочей площадки.
@@ -218,7 +226,9 @@ func carve_block(c: Vector3, f: Vector3, s: Vector3, d0: float, d1: float, half_
 func flatten_to(cx: float, cz: float, radius: float, y: float, k := 0.5) -> void:
 	_for_box(cx - radius, cz - radius, cx + radius, cz + radius, func(q: int, x: float, z: float):
 		var d := Vector2(x - cx, z - cz).length()
-		if d < radius: h[q] += (y - h[q]) * k * (1.0 - d / radius))
+		if d < radius:
+			h[q] += (y - h[q]) * k * (1.0 - d / radius)
+			if dump_k.size() > q and dump_k[q] == 5 and absf(h[q] - y) < 0.25: dump_k[q] = 2)     # навал спланирован — снова площадка
 	_mark_dirty(cx - radius, cz - radius, cx + radius, cz + radius)
 	track_clear(cx, cz, radius * 0.7)                                         # нож срезал колею
 
@@ -370,12 +380,8 @@ func _dump_color(q: int, x: float, z: float, y: float, sl: float, nz: float) -> 
 func _dump_rocks() -> void:
 	if dump_k.is_empty(): return
 	var meshes: Array = []
-	for sd in 4: meshes.append(_rock_mesh(sd * 17 + 5))
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = PBR.tex("rock_face_03", "diff"); mat.normal_enabled = true; mat.normal_texture = PBR.tex("rock_face_03", "nor")
-	mat.uv1_triplanar = true; mat.uv1_world_triplanar = true; mat.uv1_scale = Vector3(0.45, 0.45, 0.45)
-	mat.roughness = 0.92; mat.vertex_color_use_as_albedo = true
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	for sd in 4: meshes.append(RockShapes.hull(sd * 3 + 1))
+	var mat := RockMat.ground_stone()
 	var rng := RandomNumberGenerator.new(); rng.seed = 4242
 	var xf: Array = [[], [], [], []]; var cl: Array = [[], [], [], []]
 	var DB := Layout.DUMP_BOX
@@ -392,7 +398,7 @@ func _dump_rocks() -> void:
 		var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3(1, 0, 0), rng.randf_range(-0.4, 0.4))
 		b = b.scaled(Vector3(sz * rng.randf_range(0.8, 1.25), sz * rng.randf_range(0.7, 1.0), sz * rng.randf_range(0.8, 1.25)))
 		var m := rng.randi() % 4
-		xf[m].append(Transform3D(b, Vector3(x, y - sz * 0.18, z)))
+		xf[m].append(Transform3D(b, Vector3(x, y + sz * DumpSite.SINK, z)))
 		var tone := rng.randf_range(0.7, 1.05)
 		cl[m].append(Color(tone * rng.randf_range(0.95, 1.08), tone, tone * rng.randf_range(0.88, 1.0)))
 	var tot := 0
@@ -429,14 +435,18 @@ func build_visual() -> void:
 	for pr in [["rock", "cliff_side"], ["grav", "gravel_floor_02"], ["dirt", "dirt"], ["snow", "snow_02"]]:
 		for mp in [["_d", "diff"], ["_n", "nor"], ["_arm", "arm"]]:
 			material.set_shader_parameter(pr[0] + mp[0], PBR.tex(pr[1], mp[1]))
+	material.set_shader_parameter("dg_aniso", 4.0 if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU else 1000.0)   # программный рендер не фильтрует вытянутые выборки — отрезаем их, иначе грунт вдали смазан
+	for pr in [["dg_pad", "rock_ground"], ["dg_rub", "gray_rocks"], ["dg_dst", "dry_mud_field_001"]]:      # отвал: укатанный грунт, взорванная порода, пыль (4K)
+		for mp in [["_d", "diff"], ["_n", "nor"], ["_a", "arh"]]: material.set_shader_parameter(pr[0] + mp[0], PBR.tex(pr[1], mp[1]))
 	material.set_shader_parameter("snow", 0.0)
 	var B := Layout.PIT_BOX
 	var DB := Layout.DUMP_BOX
 	patches = [_make_patch(Layout.WORLD_MIN, Layout.WORLD_MIN, Layout.WORLD_MAX, Layout.WORLD_MAX, 3, [B, DB]), _make_patch(B.x0, B.z0, B.x1, B.z1, 1, []),
-		_make_patch(DB.x0, DB.z0, DB.x1, DB.z1, 1, [])]
+		_make_patch(DB.x0, DB.z0, DB.x1, DB.z1, 1, [DumpSite.hole()])]
 	_build_skirt()
 	_dump_rocks()
 	_track_init()
+	site = DumpSite.new(); add_child(site); site.setup(self)                  # место разгрузки: подробный грунт, обломки, подъезды
 	# физическая коллизия
 	var body := StaticBody3D.new(); body.name = "TerrainBody"; body.collision_layer = 1
 	collision_shape = HeightMapShape3D.new(); collision_shape.map_width = n; collision_shape.map_depth = n; collision_shape.map_data = h
@@ -481,7 +491,7 @@ func _commit_patch(P: Dictionary) -> void:
 ## Альфа вершины — коэффициент снегонакопления.
 func _fill_patch(P: Dictionary, a0: int, b0: int, a1: int, b1: int) -> void:
 	var verts: PackedVector3Array = P.verts; var norms: PackedVector3Array = P.norms; var cols: PackedColorArray = P.cols; var uv: PackedVector2Array = P.uv; var tang: PackedFloat32Array = P.tang
-	var ni: int = P.ni; var st: int = P.step
+	var ni: int = P.ni; var st: int = P.step; var DBX := Layout.DUMP_BOX
 	for b in range(b0, b1 + 1):
 		var j: int = P.j0 + b * st
 		for a in range(a0, a1 + 1):
@@ -494,7 +504,7 @@ func _fill_patch(P: Dictionary, a0: int, b0: int, a1: int, b1: int) -> void:
 			norms[k] = nrm
 			var tg := Vector3(2.0 * st * RES, h[idx(ip, j)] - h[idx(im, j)], 0.0).normalized()
 			tang[k * 4] = tg.x; tang[k * 4 + 1] = tg.y; tang[k * 4 + 2] = tg.z; tang[k * 4 + 3] = 1.0
-			uv[k] = Vector2(1.0 if dump_k.size() > q and dump_k[q] > 0 and zone[q] == 4 else 0.0, 0.0)   # U = 1 — отвал (рыхлая отсыпка, шейдер)
+			uv[k] = Vector2(1.0, DumpSite.rub(dump_k[q])) if zone[q] == 4 or (zone[q] == 3 and x > DBX.x0 and x < DBX.x1 and z > DBX.z0 and z < DBX.z1) else Vector2.ZERO   # U = 1 — отвал и его площадки, V — доля рыхлой породы (шейдер)
 			var zz := zone[q]; var sl := 1.0 - nrm.y
 			var nz := noise2.get_noise_2d(x * 3.0, z * 3.0) * 0.5 + 0.5
 			var c := Color()
@@ -576,4 +586,5 @@ func refresh() -> void:
 		var b0 := maxi(0, int(floor((b.position.y - P.z0) / cell)) - 1); var b1 := mini(P.nj - 1, int(ceil((b.end.y - P.z0) / cell)) + 1)
 		_fill_patch(P, a0, b0, a1, b1)
 		_commit_patch(P)
+	if site: site.refresh(b)
 	collision_shape.map_data = h

@@ -1,7 +1,7 @@
 """Копия сцены только для восьми стандартных кадров: python3 view_cull.py <вход.blend> <выход.blend>. Из копии убираются детали, которых не видно ни в одном из 8 видов photo_view (STD).
-Буфер глубины по точкам на поверхностях (шаг ≈ 6 мм, пиксель 10 мм, допуск 50 мм): деталь остаётся, если хотя бы одна её точка не закрыта. Стекло не закрывает. Наружный вид не меняется.
+Буфер глубины по точкам на поверхностях (шаг ≈ 6 мм, пиксель 10 мм, допуск 50 мм): деталь остаётся, если хотя бы одна её точка не закрыта. Стекло не закрывает. Наружный вид не меняется. STD_FIT=1 — камеры по габариту (поднятый кузов).
 Зачем: полная сцена (68 млн треугольников) не помещается в 15 ГБ при рендере (22.12.2026, три обрыва по памяти)."""
-import sys, re, time, math
+import os, sys, re, time, math
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -11,6 +11,12 @@ C = {"front": ((0, -40, 2.55), (0, 0, 2.55), 9.6), "rear": ((0, 40, 2.55), (0, 0
      "q_front": ((13.5, -15.5, 6.2), (0, .2, 2.1)), "q_rear": ((-13.5, 16.5, 6.6), (0, .3, 2.1)), "top": ((0, -.48, 40), (0, -.48, 0), 12.5), "bottom": ((0, -.48, -40), (0, -.48, 0), 12.5)}   # камеры — как в photo_view.py
 GL = re.compile(r"glass|lens|стекл|amber|clear", re.I)
 obs = [o for o in bpy.data.objects if o.type == "MESH" and len(o.data.polygons)]; P, own, solid = [], [], []
+if os.environ.get("STD_FIT"):                                                                  # поднятый кузов: те же камеры, что в photo_view.py при STD_FIT=1 — по рамке сцены
+    B = np.array([(o.matrix_world @ Vector(q))[:] for o in obs for q in o.bound_box]); lo, hi = B.min(0), B.max(0); c, e = (lo + hi) / 2, hi - lo; k = max(e[1], e[2] * 1.3) / 10.3
+    C.update({"front": ((c[0], -60, c[2]), (c[0], 0, c[2]), 0), "rear": ((c[0], 60, c[2]), (c[0], 0, c[2]), 0), "left": ((60, c[1], c[2]), (0, c[1], c[2]), 0), "right": ((-60, c[1], c[2]), (0, c[1], c[2]), 0),
+              "top": ((c[0], c[1], 60), (c[0], c[1], 0), 0), "bottom": ((c[0], c[1], -60), (c[0], c[1], 0), 0)})
+    for q in ("q_front", "q_rear"): p_, t_ = map(np.array, C[q]); t2 = np.array((t_[0], c[1], c[2] * 0.85)); C[q] = (tuple(t2 + (p_ - t_) * k), tuple(t2))
+    print("рамка", lo.round(2), hi.round(2))
 for i, o in enumerate(obs):
     me = o.data; me.calc_loop_triangles(); n = len(me.loop_triangles); T = np.empty(n * 3, np.int32); me.loop_triangles.foreach_get("vertices", T); T = T.reshape(-1, 3)
     v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v); M = np.array(o.matrix_world, np.float32); v = v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]

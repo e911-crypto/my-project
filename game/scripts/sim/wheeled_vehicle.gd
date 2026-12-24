@@ -183,11 +183,11 @@ func _physics_process(dt: float) -> void:
 		vmax = minf(vmax, maxf(2.5, 1.1 / (_curvature_ahead() + 0.05)))
 		if absf(alpha) > 1.2: vmax = minf(vmax, 2.5)
 		var grade := absf(fwd().y)
-		if grade > 0.04: vmax = minf(vmax, 6.5 if load_t <= 0.0 else 5.0)   # уклон > 4%: не более 23 / 18 км/ч
+		if grade > 0.04: vmax = minf(vmax, grade_limit(fwd().y * sgn))   # уклон > 4%: не более 23 / 18 км/ч
 		if reverse: vmax = minf(vmax, 2.5)
-		if stop_at_end: vmax = minf(vmax, sqrt(2.0 * 1.2 * maxf(0.0, dist_end - 0.8)))
+		if stop_at_end: vmax = minf(vmax, sqrt(2.0 * brake_plan() * maxf(0.0, dist_end - 0.8)))
 		var block = _check_traffic(dt)
-		if block != null: vmax = minf(vmax, sqrt(2.0 * 1.5 * maxf(0.0, block)))
+		if block != null: vmax = minf(vmax, sqrt(2.0 * brake_plan() * 1.25 * maxf(0.0, block)))
 		target_v = vmax
 		var end_p: Vector3 = route.back().p
 		# конечная точка сбоку в пределах 3 м — машина встала (иначе бесконечное кружение вокруг точки)
@@ -209,12 +209,12 @@ func _physics_process(dt: float) -> void:
 	if _recover_t > 0.0:
 		_recover_t -= dt
 		steer_target = -steer_target
-		_steer_cmd = move_toward(_steer_cmd, steer_target, dt * 0.7)
+		_steer_cmd = move_toward(_steer_cmd, steer_target, dt * steer_rate(v))
 		steering = _steer_cmd
 		_apply_drive(-1.8 if not reverse else 1.8, v, dt)
 		_update_engine(dt, v)
 		return
-	_steer_cmd = move_toward(_steer_cmd, steer_target, dt * 0.7)
+	_steer_cmd = move_toward(_steer_cmd, steer_target, dt * steer_rate(v))
 	steering = _steer_cmd
 	dbg_target = target_v
 	_apply_drive(target_v * (-1.0 if reverse else 1.0), v, dt)
@@ -268,6 +268,12 @@ func _apply_drive(target: float, v: float, dt: float) -> void:
 		engine_force = 0.0
 		brake = clampf(absf(err) * m * 0.35, 0.0, m * 1.2) * health.brakes / maxf(1.0, wheels.size())
 
+## Свойства машины, которые у карьерного самосвала считает HaulDrive по массе (здесь — прежние значения для прочей техники)
+func steer_rate(_v: float) -> float: return 0.7
+func brake_plan() -> float: return 1.2
+func grade_limit(_up: float) -> float: return 6.5 if load_t <= 0.0 else 5.0
+func load_speed_k() -> float: return 0.85
+
 func _traction_count() -> float:
 	var c := 0
 	for w in wheels: if w.use_as_traction: c += 1
@@ -275,7 +281,7 @@ func _traction_count() -> float:
 
 func current_max_speed() -> float:
 	var vm := max_speed
-	if capacity > 0.0 and load_t > 0.0: vm *= 0.85
+	if capacity > 0.0 and load_t > 0.0: vm *= load_speed_k()
 	if not route.is_empty() and ri < route.size():
 		var e = route[ri].edge
 		if e != null:
@@ -419,7 +425,7 @@ func _update_engine(dt: float, v: float) -> void:
 	if not engine_on:
 		rpm = move_toward(rpm, 0.0, dt * 800.0); engine_temp = move_toward(engine_temp, G.world.env_ctrl.temp, dt * 0.02)
 		return
-	var load_k := clampf(absf(engine_force) * maxf(absf(v), 1.0) / (max_power_kw * 1000.0 / maxf(1.0, _traction_count())), 0.0, 1.0)
+	var hd_ = get("hd"); var load_k: float = hd_.load_k if hd_ != null else clampf(absf(engine_force) * maxf(absf(v), 1.0) / (max_power_kw * 1000.0 / maxf(1.0, _traction_count())), 0.0, 1.0)
 	var target_rpm := 700.0 + load_k * 1200.0 + absf(v) * 25.0
 	rpm = lerpf(rpm, target_rpm, minf(1.0, dt * 2.0))
 	var amb: float = G.world.env_ctrl.temp

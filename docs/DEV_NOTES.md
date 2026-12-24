@@ -17,6 +17,11 @@
 - HUD: `scripts/ui/hud.gd` — вкладки в массиве в `_ready`, содержимое — ветка `match tab` в `_render()` (BBCode-текст, ссылки `[url=doc:НОМЕР]`).
 - Генплан: `scripts/world/layout.gd` (узлы, рёбра, площадки PADS/PAVED), здания — `scripts/world/infrastructure.gd`, благоустройство — `scripts/world/site_props.gd`. Координаты: x, y вверх, z; промплощадка x 0…345, z −10…250; карьер — центр (−420, −180).
 
+- Самосвал HD785-7 (двойник): `TruckV2` (сетки, уровни подробности), `HaulDrive` (тяга, тормоза, подвеска и шины по фактической массе), `HoistDrive` (гидроцилиндры под нагрузкой), `RockLoad` (груз — отдельные камни: `lock` / `unlock` / `release`), `Soiling` (загрязнение машины), `DustClouds` (пыль, карта осевшей пыли `dust_map`).
+- Отвал: `DumpSite` (подробная сетка, обломки, колеи), `RockShapes`, `RockMat` — одна порода в кузове, навале и обломках.
+- Съёмка и проверки: `scripts/dev/dump_film.gd` (`--dumpfilm=папка --clip=1|2|3|8|9 [--dry] [--sec=] [--probe]`), `truck_shots.gd` (`--truckshots=папка [--truckview=N]`), `view_shots.gd` (`--viewshots`, `--views`).
+- Машину на стоянке нельзя держать записью в `linear_velocity` — теряются силы подвески; только силами.
+
 ## Правила GDScript (частые ошибки)
 - `var x := <значение из Dictionary/Array/Variant>` не компилируется — пишите тип явно: `var x: float = d.k`.
 - Не называйте функции именами встроенных (`sign`, `floor`, `range`, `free`…).

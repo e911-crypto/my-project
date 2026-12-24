@@ -17,20 +17,11 @@ const DOOR_PATH := [Vector3(1.35, 3.2, 4.68), Vector3(3.02, 3.2, 4.68), Vector3(
 const TRAINER_SEAT := {"bus": true, "hip": Vector3(1.47, 3.71, 3.24), "floor": 3.28, "pedal_z": 3.7, "wheel": Vector3(2.21, 3.99, 3.68),
 	"wheel_up": Vector3(0, 0.79, 0.62), "wheel_r": 0.21, "laptop": Vector3(1.47, 3.864, 3.5), "feet_x": [1.55, 1.37]}   # ступни (Л, П): колени сведены, левое не у пульта (x 1,67)
 var load_rocks: MultiMeshInstance3D   # глыбы на поверхности груза (неровный силуэт взорванной горной массы)
-## Груз: взорванная горная масса — фото щебня и глыб (rocks_ground_02, в осях кузова), вскрыша буровато-серая, руда серо-зелёная
-static var _load_mats := {}
-static func load_mat(kind: String) -> StandardMaterial3D:
-	if _load_mats.has(kind): return _load_mats[kind]
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = PBR.tex("rocks_ground_02", "diff"); m.normal_enabled = true; m.normal_texture = PBR.tex("rocks_ground_02", "nor")
-	m.normal_scale = 1.4; m.uv1_triplanar = true; m.uv1_scale = Vector3(0.45, 0.45, 0.45); m.roughness = 0.92
-	m.ao_enabled = true; m.ao_texture = PBR.tex("rocks_ground_02", "arm"); m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	# средняя яркость фото 0,126 → альбедо породы ≈ 0,22–0,26
-	m.albedo_color = Color(1.15, 1.25, 1.22) if kind == "ore" else Color(1.55, 1.4, 1.28)
-	_load_mats[kind] = m
-	return m
+## Груз: взорванная горная масса — та же порода, что в навале и обломках отвала (RockMat); вскрыша серо-бурая, руда серо-зелёная
+static func load_mat(kind: String) -> StandardMaterial3D: return RockMat.heap(kind)
 var cyls: Array = []
+var v2 := false          # модель из полного двойника (TruckV2)
+var hubs: Array = []     # ступицы передних колёс: правая, левая
 var assigned = null
 var at_spot := false
 var load_done := false
@@ -51,15 +42,32 @@ static func create(s: Dictionary) -> HaulTruck:
 	var c4 := CollisionShape3D.new(); var b4 := BoxShape3D.new(); b4.size = Vector3(5.48, 0.3, 2.6); c4.shape = b4; c4.position = Vector3(0, 4.92, 3.2); t.add_child(c4)
 	var vis := Node3D.new(); vis.name = "Visual"; t.add_child(vis)
 	var hi := ResourceLoader.exists(GLB + "hd785_chassis.glb")
-	var chassis: Node3D = GlbModel.load_merged(GLB + "hd785_chassis.glb") if hi else ModelHD785.chassis()
+	t.v2 = TruckV2.exists()                               # новая модель — из полного двойника (24.12.2026)
+	var chassis: Node3D = TruckV2.part("chassis") if t.v2 else (GlbModel.load_merged(GLB + "hd785_chassis.glb") if hi else ModelHD785.chassis())
 	vis.add_child(chassis)
+	if t.v2:                                              # агрегаты и салон: дальше 90 м не рисуются — их закрывают рама и облицовка
+		for pn in ["units", "cabin", "labels"]:
+			var un := TruckV2.part(pn)
+			if un != null: vis.add_child(un); TruckV2.cut_far(un, 90.0)
 	var dm := chassis.get_node_or_null("Door") as MeshInstance3D
 	if dm != null:
 		t.door_pivot = Node3D.new(); t.door_pivot.name = "DoorPivot"; t.door_pivot.position = DOOR_HINGE; vis.add_child(t.door_pivot)
 		chassis.remove_child(dm); t.door_pivot.add_child(dm); dm.position = -DOOR_HINGE
-	t.body_pivot = Node3D.new(); t.body_pivot.position = ModelHD785.BODY_PIVOT; vis.add_child(t.body_pivot)
-	t.body_pivot.add_child(GlbModel.load_merged(GLB + "hd785_body.glb") if hi else ModelHD785.body())
-	if hi:   # логотип компании — небольшой, на дверях/боковинах кабины (на кузове не нужен)
+	var piv: Vector3 = TruckV2.v3(TruckV2.meta().piv) if t.v2 else ModelHD785.BODY_PIVOT
+	t.body_pivot = Node3D.new(); t.body_pivot.position = piv; vis.add_child(t.body_pivot)
+	t.body_pivot.add_child(TruckV2.part("body") if t.v2 else (GlbModel.load_merged(GLB + "hd785_body.glb") if hi else ModelHD785.body()))
+	if t.v2:
+		var dr := TruckV2.part("door")
+		if dr != null:
+			t.door_pivot = Node3D.new(); t.door_pivot.name = "DoorPivot"; t.door_pivot.position = TruckV2.v3(TruckV2.meta().door); vis.add_child(t.door_pivot); t.door_pivot.add_child(dr)
+			var ld := TruckV2.part("labels_door")
+			if ld != null: t.door_pivot.add_child(ld)
+		var lb := TruckV2.part("labels_body")                # надписи на бортах кузова поднимаются вместе с ним
+		if lb != null: t.body_pivot.add_child(lb)
+		for sd in ["R", "L"]:                               # ступицы с тормозами: поворот и ход подвески — по физическому колесу
+			var hb := TruckV2.part("hub_" + sd)
+			if hb != null: vis.add_child(hb); t.hubs.append(hb)
+	elif hi:   # логотип компании — небольшой, на дверях/боковинах кабины (на кузове не нужен)
 		var k := Kit.new()
 		k.logo(0.42, 0.21, Vector3(ModelHD785.CAB.x0 - 0.008, 3.57, 3.5), -PI / 2)
 		var lm := k.build(vis, false); lm.set_meta("part_boxes", [])
@@ -67,7 +75,7 @@ static func create(s: Dictionary) -> HaulTruck:
 		kd.logo(0.42, 0.21, Vector3(ModelHD785.CAB.x1 + 0.008, 3.48, 3.5) - (DOOR_HINGE if t.door_pivot != null else Vector3.ZERO), PI / 2)
 		var lm2 := kd.build(t.door_pivot if t.door_pivot != null else vis, false); lm2.set_meta("part_boxes", [])
 		_walkway(vis)
-	t.load_mi = ModelHD785.load_mesh(); t.load_mi.position = Vector3(0, ModelHD785.BODY_FLOOR + 0.2, 1.1); t.load_mi.visible = false; t.body_pivot.add_child(t.load_mi)
+	t.load_mi = ModelHD785.load_mesh(); t.load_mi.position = Vector3(0, ModelHD785.BODY_FLOOR + 0.2, 1.1) + ModelHD785.BODY_PIVOT - piv; t.load_mi.visible = false; t.body_pivot.add_child(t.load_mi)
 	t.load_rocks = MultiMeshInstance3D.new(); t.load_rocks.name = "LoadRocks"; t.load_rocks.visible = false; t.body_pivot.add_child(t.load_rocks)
 	# двухступенчатые гидроцилиндры подъёма кузова: рама (±1.2, 0.985, −0.32) → пальцы вилок под дном кузова (±1.035, 2.465, −0.673).
 	# 18.12.2026: длина сложенного цилиндра 1.530 м по разрезу мануала A4H11308, полный ход 1.045 + 1.040 м даёт ровно 48°;
@@ -77,6 +85,7 @@ static func create(s: Dictionary) -> HaulTruck:
 	# Точка кузова — от оси опрокидывания (0, 2.709, −3.235): (±1.035, 2.465 − 2.709, −0.673 + 3.235).
 	t.cyls = []
 	for sx in [-1.0, 1.0]:
+		if t.v2: t.cyls.append(TruckV2.Hoist.new(vis, t.body_pivot, "L" if sx > 0.0 else "R")); continue
 		t.cyls.append(HydCyl.new(vis, Vector3(sx * 1.2, 0.985, -0.32), t.body_pivot, Vector3(sx * 1.035, -0.244, 2.562), 0.15, 2, true, [0.1225, 0.100, 0.065, 0.1555]))
 	# двигатель: ось X модели (коленвал) → назад машины (−Z), Z модели → вправо (+X), Y → вверх; начало — ось коленвала
 	# спереди, вентилятором к радиатору (кинематическая схема SRU05908-00 стр. 2; радиатор z 4,2…4,8): y = 1,7 м, z = 3,11 м
@@ -86,7 +95,7 @@ static func create(s: Dictionary) -> HaulTruck:
 	vis.add_child(eng)
 	for nm in ENGINE_PARTS:
 		var ep: String = GLB + String(nm) + ".glb"
-		if ResourceLoader.exists(ep): eng.add_child(GlbModel.load_merged(ep))
+		if not t.v2 and ResourceLoader.exists(ep): eng.add_child(GlbModel.load_merged(ep))
 	# колёса: передние управляемые, задние сдвоенные ведущие. Точка подвески = R + ход − статическая осадка
 	# жёсткость подбирается так, чтобы осадка передних и задних колёс была одинаковой
 	# (на передние 2 колеса приходится ~47 % массы, на задние 4 — ~53 %)
@@ -98,11 +107,34 @@ static func create(s: Dictionary) -> HaulTruck:
 		t.add_wheel(Vector3(sx * ModelHD785.REAR_X[0], y, ModelHD785.REAR_Z), ModelHD785.R, false, true, _wvis(sx, true), ModelHD785.SUSP_REST, ModelHD785.SUSP_TRAVEL, k_rear, 900000.0)
 		t.add_wheel(Vector3(sx * ModelHD785.REAR_X[1], y, ModelHD785.REAR_Z), ModelHD785.R, false, true, _wvis(sx, false), ModelHD785.SUSP_REST, ModelHD785.SUSP_TRAVEL, k_rear, 900000.0)
 	# бортовой номер: на передней кромке козырька, на решётке радиатора и на бортах кузова спереди
-	_num(t.body_pivot, s.number, 0.2, Vector3(0, 4.92, 4.475) - ModelHD785.BODY_PIVOT, 0.0, Color.BLACK)
+	_num(t.body_pivot, s.number, 0.2, Vector3(0, 4.92, 4.475) - piv, 0.0, Color.BLACK)
 	_num(vis, s.number, 0.3, Vector3(0, 2.62, 4.965), 0.0, Color(0.95, 0.95, 0.95))
-	_num(t.body_pivot, s.number, 0.3, Vector3(2.705, 3.43, 0.7) - ModelHD785.BODY_PIVOT, PI / 2, Color.BLACK)
-	_num(t.body_pivot, s.number, 0.3, Vector3(-2.705, 3.43, 0.7) - ModelHD785.BODY_PIVOT, -PI / 2, Color.BLACK)
+	# номер — по середине площадки борта (замер по сетке: x 2,683, y 3,301…3,610, z −0,44…1,0; было: выше площадки и на ребре)
+	_num(t.body_pivot, s.number, 0.22, Vector3(2.687, 3.456, 0.28) - piv, PI / 2, Color.BLACK)
+	_num(t.body_pivot, s.number, 0.22, Vector3(-2.687, 3.456, 0.28) - piv, -PI / 2, Color.BLACK)
+	t.hd = HaulDrive.new(t)
+	if t.v2: var so := Soiling.new(t); t.add_child(so); so.age(1.0 + float(hash(str(s.number)) % 60) / 10.0)      # у каждой машины — своё время после мойки, 1…7 ч
 	return t
+
+## Ход, тормоза, руль, подвеска, шины — по фактической массе (HaulDrive)
+var hd: HaulDrive = null
+func steer_rate(v: float) -> float: return hd.steer_rate(v) if hd != null else super(v)
+func brake_plan() -> float: return hd.brake_plan() if hd != null else super()
+func load_speed_k() -> float: return 1.0 if hd != null else super()
+func grade_limit(up: float) -> float: return (99.0 if up > 0.0 else minf(9.0, hd.descent_v(-up))) if hd != null else super(up)
+func _apply_drive(target: float, v: float, dt: float) -> void:
+	if hd == null: super(target, v, dt); return
+	hd.masses(); hd.tyres(dt)
+	if absf(target) < 0.05 and absf(v) < 0.6:
+		hd.pull = 0.0; hd.thr = move_toward(hd.thr, 0.0, dt * 3.0); hd.rpm = lerpf(hd.rpm, 750.0, minf(1.0, dt * 2.0)); hd.load_k = 0.06; super(target, v, dt); linear_damp = 0.0; angular_damp = 0.05; brake = 0.0; if not freeze: hd.hold()
+		return      # стоянка: держат тормоза, без искусственного гашения — иначе пружины нагружены на 5–8 % больше веса
+	if not engine_on or (fault and fault.get("engine_off", false)): super(target, v, dt); return
+	if freeze: freeze = false
+	_park_t = 0.0; linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; linear_damp = 0.0; angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE; angular_damp = 0.05
+	hd.step(target, v, dt)
+func _update_engine(dt: float, v: float) -> void:
+	super(dt, v)
+	if hd != null and engine_on: rpm = hd.rpm
 
 const GLB := "res://assets/models/hd785/"
 ## Модели двигателя SAA12V140E-3 (tools/blender/hd785_*.py, каталог A-группа); ось коленвала — вдоль машины.
@@ -112,6 +144,12 @@ const ENGINE_PARTS := ["engine_block", "engine_head", "engine_front", "engine_co
 
 ## Колёса трёх видов: переднее (ступица с группами гаек), заднее наружное (крышка бортового редуктора), заднее внутреннее
 static func _wvis(sx: float, inner: bool, front := false) -> Node3D:
+	if TruckV2.exists():
+		var w2: Node3D = TruckV2.part("wheel_front" if front else ("wheel_inner" if inner else "wheel_outer"))
+		if sx < 0.0: w2.rotation.y = PI
+		w2.scale = Vector3(1, 1, -1)                     # узел колеса Godot отражён — см. ниже
+		_tire_dress(w2)
+		return w2
 	var path := GLB + ("hd785_wheel_inner.glb" if inner else "hd785_wheel_outer.glb")
 	if front and ResourceLoader.exists(GLB + "hd785_wheel_front.glb"): path = GLB + "hd785_wheel_front.glb"
 	var w: Node3D = GlbModel.load_merged(path) if ResourceLoader.exists(path) else ModelHD785.wheel(inner)
@@ -147,6 +185,9 @@ static func _tire_dress(w: Node3D) -> void:
 var trips_done := 0      # рейсов с начала игры (для PLM в отчёте VHMS)
 func _process(_dt: float) -> void:
 	for c in cyls: c.update()
+	for i in hubs.size():                                    # ступицы: wheels[0] — правое переднее, wheels[3] — левое
+		var wt: Transform3D = wheels[i * 3].transform; var ax := wt.basis.x * signf(wt.basis.x.x)
+		hubs[i].transform = Transform3D(Basis(Vector3.UP, atan2(-ax.z, ax.x)), wt.origin)
 	_cab_t -= _dt
 	if _cab_t <= 0.0: _cab_t = 1.0; _cab_driver_update()
 
@@ -157,6 +198,7 @@ var _cab_crew := ""
 var _cab_t := randf() * 1.0
 static var _cab_seat := {}
 func _cab_driver_update() -> void:
+	if v2: return                                            # заказчик 24.12.2026: «Пока водителя убери» — в новой модели он вставал под машиной; вернуть после посадки в новое кресло
 	if G.staff == null or G.world == null: return
 	var crew: String = G.shift_info().crew if G.shift_info().crew != "" else "А"
 	if crew != _cab_crew:                                   # пересменка: в кабине теперь водитель заступившей бригады
@@ -624,14 +666,15 @@ func _update_load() -> void:
 	var k := minf(1.15, load_t / capacity)
 	load_mi.visible = k > 0.01
 	load_mi.scale = Vector3(2.95, maxf(0.01, 1.7 * k), 3.9 * (0.7 + 0.3 * k)); load_mi.position.y = 0.3 + 0.75 * k
-	var lm := load_mat("ore" if load_type == "ore" else "rock"); load_mi.material_override = lm
+	var lm: StandardMaterial3D = load_mat("ore" if load_type == "ore" else "rock").duplicate(); load_mi.material_override = lm
+	lm.uv1_scale *= load_mi.scale                                                  # «шапка» растянута масштабом — камни на фото остаются своего размера
 	# глыбы 0,4–1,2 м по поверхности «шапки» груза (утоплены на треть), крупнее — ближе к краям (скатываются при погрузке)
 	load_rocks.visible = load_mi.visible
 	if not load_mi.visible: return
 	if load_rocks.multimesh == null:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Terrain._rock_mesh(29); mm.instance_count = 18
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = RockShapes.hull(3); mm.instance_count = 18
 		load_rocks.multimesh = mm
-	load_rocks.material_override = lm
+	load_rocks.material_override = RockMat.stone("ore" if load_type == "ore" else "rock")
 	var rng := RandomNumberGenerator.new(); rng.seed = hash(number)
 	var sx := 2.95 * 0.92; var sz := 3.9 * (0.7 + 0.3 * k) * 0.92; var top := 1.7 * k
 	for i in 18:
@@ -747,7 +790,7 @@ func _dump_load() -> void:
 	await drive_points([site.p], true, 2.0)
 	status_text = "Разгрузка"
 	# подъём кузова гидроцилиндрами
-	var tw := create_tween(); tw.tween_property(body_pivot, "rotation:x", -0.8, 6.0).set_trans(Tween.TRANS_SINE)
+	var tw := create_tween(); tw.tween_property(body_pivot, "rotation:x", -TruckV2.DUMP if v2 else -0.8, 6.0).set_trans(Tween.TRANS_SINE)
 	await tw.finished
 	mining.register_dump(self, site, load_t, load_type)
 	load_mi.visible = false; load_rocks.visible = false

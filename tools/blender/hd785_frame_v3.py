@@ -454,6 +454,22 @@ def rail_ears(bm, sx):
         bead(bm, [O + q * E["L"] + e * v + n * 0.0003 for v in (-w + 0.012, w - 0.012)], 0.005)
 
 
+def harness_mounts(bm):
+    """Опоры главного жгута на левом борту (рис. 230): проушина с двумя М12 на верхней полке, бобышки М12 и М14 под лотки на внутренней стенке лонжерона, бобышки кронштейна 7."""
+    import hd785_ext_lib as XL
+    import hd785_fastener as FST
+    b = _base(); L = D.HARN_LUG; X_ = Vector((1.0, 0.0, 0.0)); xc = sum(L["x"]) / 2; h = L["w"] / 2; yb = L["y"] - 0.031
+    k = bmesh.new(); XL.plate(k, (0, 0, L["z"]), XL.EX, XL.EY, XL.EZ, XL.rpoly([(xc - h, yb - 0.0003), (xc + h, yb - 0.0003), (xc + h, L["top"]), (xc - h, L["top"])], [0.0005, 0.0005, 0.014, 0.014], 5), L["t"], [XL.circ(x, L["y"], 0.0066, 20) for x in L["x"]])
+    if k.calc_volume(signed=True) < 0: bmesh.ops.reverse_faces(k, faces=k.faces[:])
+    me = bpy.data.meshes.new("tmp"); k.to_mesh(me); k.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
+    for x in L["x"]: b._nut(bm, Vector((x, L["y"], L["z"] + L["t"] - 0.0003)), Vector((0, 0, 1)), 0.012, 0.010)
+    for z in (L["z"], L["z"] + L["t"]): bead(bm, [Vector((xc + s * (h - 0.004), yb, z)) for s in (-1, 1)], 0.005)
+    def boss(x0, x1, z, y, r, R, leg=0.005):                                     # трубка-бобышка от стенки x0 к плоскости x1, шов у стенки
+        s = 1.0 if x1 > x0 else -1.0; b._tube(bm, (x0 - 0.001 * s, y, z), X_ * s, r, R, abs(x1 - x0) + 0.001, 28); bead(bm, [Vector((x0, y + R * math.cos(a), z + R * math.sin(a))) for a in np.linspace(0, 2 * math.pi, 21)], leg)
+    xi = D.RAIL_R_XI; boss(xi, D.HARN_X, *D.HARN_M12, 0.0051, 0.014); boss(0.613, D.HARN_X, *D.HARN_M14, 0.0060, 0.016)
+    q = D.HARN_BR7; boss(q["nut"][0] + 0.001, q["nut"][1], *q["p"][0], 0.0051, 0.0135, 0.004); boss(q["wall"], q["x"], *q["p"][1], 0.0051, 0.0175); boss(0.6940, q["xl"], *q["lip"], 0.0051, 0.0140, 0.003)
+
+
 def crossbeam(bm):
     b = _base(); s = b._ccw(D.CROSS_SEC); w = D.CROSS_X + 0.004
     b._prism_zy(bm, s, -w, w, [b._offset_zy(s, D.WALL)[::-1]])
@@ -927,8 +943,9 @@ def tower_put(bm, sx):
     td = [(Vector((sx * 0.598, y, z)), ax, r, 0.034) for (z, y), r in [(h, 0.00875) for h in hs] + [(dw, 0.0091)]] + [(Vector((sx * (D.SUSP_A[0] - D.PIN_BOLTS["A"]), D.SUSP_A[1], D.PIN_BOSS["A"])), fr, 0.0060, 0.030), (Vector((sx * _bx, _by + D.PIN_BOLTS["B"], _bz + D.PIN_BOSS["B"])), fr, 0.0060, 0.030)]
     td += [(Vector((sx * (xt + 0.002), y, z)), -ax, 0.0051, 0.030) for z, y, _, xt in D.acc_bosses(sx)]                                      # M12 под лапы кронштейнов аккумуляторов H3530
     if sx > 0: td += [(Vector((sx * (D.TOWER_XO + h + 0.002), y, z)), -ax, 0.0051, 0.034) for z, y, _, h in D.TOWER_BOSSES[:4]]                      # М12 под кронштейн жгутов 561-06-82811 (рис. 230)
+    if sx > 0: q = D.HARN_BR7; td += [(Vector((q["x"] - 0.002, q["p"][0][1], q["p"][0][0])), ax, 0.0051, 0.024), (Vector((0.6917, q["lip"][1], q["lip"][0])), ax, 0.0051, 0.015)]                # кронштейн 7 жгута (рис. 230): сквозь стенку коробки в гнездо, глухое М12 у пояса
     if sx < 0: td += [(Vector((D.EXH_BR2[0] + 0.002, y, D.EXH_BR2[1])), ax, 0.0051, 0.032) for y in D.EXH_BR2[2]] + [(Vector((-0.902, y, z)), ax * -1.0, 0.0051, 0.056) for y, z in D.TOWER_M12_R] + [(Vector((-D.CLIP_PAD_R["xa"], D.CLIP_PAD_R["y"], D.CLIP_PAD_R["ze"])), fr, 0.0042, 0.028)]      # кронштейн 2 тройника: резьба М12; клипса датчика — М10
-    put(bm, cached("tower_R" if sx < 0 else "tower_L", lambda: tower(sx < 0)), sx, "башня", [8 + 9] if sx < 0 else [7 + 7], td,
+    put(bm, cached("tower_R" if sx < 0 else "tower_L", lambda: tower(sx < 0)), sx, "башня", [8 + 9] if sx < 0 else [7 + 8], td,
         [(Vector((sx * (D.SUSP_A[0] - D.PIN_BOLTS["A"]), D.SUSP_A[1], FORK_Z[1] + 0.0102)), -fr, D.PIN_BOSS_R, 0.0225, 0.022), (Vector((sx * _bx, _by + D.PIN_BOLTS["B"], _bz + D.LUG_B["front"][1] + 0.0002)), -fr, D.PIN_BOSS_R, 0.0245, 0.022)])          # R 18,5 оставлял бортик сетки 3 мм у подножия прилива
 
 
@@ -949,7 +966,7 @@ def weldment(bm):
             put(bm, m_, sx, "ухо " + key, [2], [(Vector((sx * p.x, p.y, p.z)), -wm, 0.0060, 0.030)])
         engine_front_bracket(bm, sx); tow_hook(bm, sx); bracket_pads(bm, sx)
         rod_bracket(bm, sx); rails(bm, sx); post(bm, sx); brace(bm, sx); pedestals(bm, sx)
-    crossbeam(bm); exhaust_post(bm); tapped(bm, flanges, ARM_TAP); arm_tabs(bm); low_tube(bm); hood_pads(bm); tapped(bm, bumper, [((x, y, _exterior().BZ + 0.001), (0, 0, -1), 0.0086, 0.0131) for x, y in D.BUMPER_M16] + [((x, _exterior().BY0 - 0.001, z), (0, 1, 0), 0.0066, 0.0131) for x, z in D.BUMPER_M12])
+    harness_mounts(bm); crossbeam(bm); exhaust_post(bm); tapped(bm, flanges, ARM_TAP); arm_tabs(bm); low_tube(bm); hood_pads(bm); tapped(bm, bumper, [((x, y, _exterior().BZ + 0.001), (0, 0, -1), 0.0086, 0.0131) for x, y in D.BUMPER_M16] + [((x, _exterior().BY0 - 0.001, z), (0, 1, 0), 0.0066, 0.0131) for x, z in D.BUMPER_M12])
     b._tube(bm, (-0.4015, ty, tz), Vector((1.0, 0.0, 0.0)), r0, r1, 0.803, 64)
     for sx in (1, -1): bead(bm, [Vector((sx * 0.4015, ty + r1 * math.cos(a), tz + r1 * math.sin(a))) for a in np.linspace(0, 2 * math.pi, 61)], 0.008)
 

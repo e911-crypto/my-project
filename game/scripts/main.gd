@@ -538,6 +538,9 @@ func _auto_shot() -> void:
 		hud._set_speed(1)
 	if args.has("docshots"): await _doc_shots(str(args.docshots)); return
 	if args.has("fleetshots"): await _fleet_shots(str(args.fleetshots)); return
+	if args.has("dumpfilm"): await DumpFilm.run(self, str(args.dumpfilm)); return           # отладка: съёмка разгрузки самосвала
+	if args.has("truckshots"): await TruckShots.run(self, str(args.truckshots)); return   # отладка: восемь видов самосвала в игре
+	if args.has("viewshots"): await ViewShots.run(self, str(args.viewshots)); return   # отладка: кадры «было / стало» с одной точки
 	if args.has("blastshot"):   # кадры снимет служба БВР в момент взрыва и закроет игру
 		if args.has("nohud"): hud.visible = false
 		hud._set_speed(int(args.get("speed", "20"))); return

@@ -22,6 +22,9 @@ window/vsync/vsync_mode=1
 common/physics_ticks_per_second=60
 common/max_physics_steps_per_frame=24
 3d/physics_engine="Jolt Physics"
+jolt_physics_3d/limits/temporary_memory_buffer_size=128
+jolt_physics_3d/limits/max_body_pairs=262144
+jolt_physics_3d/limits/max_contact_constraints=131072
 
 [rendering]
 anti_aliasing/quality/msaa_3d=2
@@ -56,6 +59,14 @@ ground_freeze={
 ground_snow={
 "type": "float",
 "value": 0.45
+}
+soil_noise={
+"type": "sampler3D",
+"value": ""
+}
+dust_map={
+"type": "sampler2D",
+"value": ""
 }
 track_map={
 "type": "sampler2D",

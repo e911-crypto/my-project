@@ -3,13 +3,11 @@ extends Node3D
 ## Частицы: пыль (разгрузка, погрузка, колёса на сухой дороге), выхлоп, искры сварки, пар.
 ## Пул на GPU — одна отрисовка на тип эффекта, без нагрузки на процессор.
 
-var dust_p: GPUParticles3D
 var smoke_p: GPUParticles3D
 var spark_p: GPUParticles3D
 var wet := 0.0
 
 func _ready() -> void:
-	dust_p = _make(9000, 9.0, Color(0.72, 0.63, 0.52, 0.42), 4.0, 3.0, -0.08)
 	smoke_p = _make(3000, 3.0, Color(0.25, 0.25, 0.27, 0.35), 0.9, 3.0, -0.4)
 	spark_p = _make(800, 0.4, Color(3.0, 2.2, 1.0, 1.0), 0.12, 0.0, 9.8, true)
 
@@ -63,6 +61,7 @@ static var _dirt_mat: ShaderMaterial
 const DIRT_K := {"haul": 0.1, "excavator": 0.75, "dozer": 0.85, "loader": 0.75, "grader": 0.65, "drill": 0.7, "ural_prm": 0.6, "uaz": 0.5,
 	"hilux": 0.45, "l200": 0.45, "patriot": 0.45, "paz": 0.3, "kamaz_bus": 0.3}
 static func apply_dirt(root: Node3D, kind: String) -> void:
+	if root.has_node("Soiling"): return                      # у нового самосвала загрязнение — в самом материале (Soiling)
 	if _dirt_mat == null: _dirt_mat = ShaderMaterial.new(); _dirt_mat.shader = DIRT_SH
 	var k: float = DIRT_K.get(kind, 0.5)
 	var dims: Vector3 = root.get("dims") if root.get("dims") != null else Vector3(3, 3, 8)
@@ -77,10 +76,10 @@ const FLAGS := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELO
 
 func dust(p: Vector3, count := 10, spread := 1.0) -> void:
 	if not RenderingServer.render_loop_enabled: return   # кадры не рисуются (быстрый отладочный прогон) — частицы копились бы в памяти
-	count = int(ceil(count * (1.0 - wet * 0.8)))
+	count = int(ceil(count * (1.0 - wet * 0.8))); var D := DustClouds.get_me()                # пыль — DustClouds: масса, ветер, рельеф, оседание (24.12.2026)
 	for i in count:
 		var o := Vector3(randf_range(-2, 2), randf() * 1.5, randf_range(-2, 2)) * spread
-		dust_p.emit_particle(Transform3D(Basis(), p + o), Vector3(randf_range(-1, 1) * spread, 0.6 + randf() * 1.2, randf_range(-1, 1) * spread), Color.WHITE, Color.WHITE, FLAGS)
+		D.puff(p + o, 8.0 * spread * spread, 1.1 * spread, Vector3(randf_range(-1, 1) * spread, 0.6 + randf() * 1.2, randf_range(-1, 1) * spread))
 
 ## Шлейфы пыли за техникой на сухом грунте и колеи на карте следов (раз в 0,1 / 0,25 с игрового времени)
 var _trail_t := 0.0
@@ -88,6 +87,7 @@ var _rut_t := 0.0
 var _rut_prev := {}
 func _process(dt: float) -> void:
 	if G.world == null or not G.world.get("world_ready"): return
+	DustClouds.get_me()
 	_trail_t += dt; _rut_t += dt
 	var do_dust := _trail_t >= 0.1 and RenderingServer.render_loop_enabled
 	var do_rut := _rut_t >= 0.25
@@ -106,13 +106,6 @@ func _process(dt: float) -> void:
 		var f: Vector3 = n3.global_transform.basis.z; f.y = 0.0; f = f.normalized() if f.length() > 0.01 else Vector3.FORWARD
 		var rt := Vector3(f.z, 0.0, -f.x)
 		var back := n3.global_position - f * dims.z * 0.36
-		if do_dust and sp > 2.0 and dry > 0.05:
-			var cnt := int(sp * 0.22 * dry * (1.6 if dims.x > 5.0 else 0.8) + randf())   # тяжёлые самосвалы — сильнее
-			for i in cnt:
-				var side := rt * (dims.x * 0.42 * (1.0 if i % 2 == 0 else -1.0))
-				var p := back + side + Vector3(randf_range(-0.8, 0.8), 0.6 + randf() * 0.8, randf_range(-0.8, 0.8))
-				var vel := wind * 0.55 - f * sp * 0.12 + Vector3(randf_range(-0.6, 0.6), 0.5 + randf() * 0.9, randf_range(-0.6, 0.6))
-				dust_p.emit_particle(Transform3D(Basis(), p), vel, Color(1, 1, 1, clampf(0.35 + sp * 0.03, 0.35, 0.9) * dry), Color.WHITE, FLAGS | GPUParticles3D.EMIT_FLAG_COLOR)
 		if do_rut and T != null:
 			var pos := n3.global_position
 			var prev = _rut_prev.get(v)

@@ -14,6 +14,8 @@ G2B = lambda x, y, z: Vector((x, -z, y))
 PIV = G2B(0.0, 2.88, -2.64)
 R = Matrix.Translation(PIV) @ Matrix.Rotation(math.radians(-ang), 4, 'X') @ Matrix.Translation(-PIV)
 body = [o for o in bpy.data.collections['body'].all_objects]
+bn = {o.name for o in body}; extra = [o for o in bpy.data.objects if o.type == 'MESH' and ('T3110-094001' in o.name or 'U0100-044001' in o.name) and o.name not in bn]   # накладки 561-84-82220 на торце и надписи на бортах кузова лежат в exterior (24.12.2026)
+print('с кузовом, но не в коллекции body:', [o.name for o in extra]); body += extra
 for o in body:
     o.matrix_world = R @ o.matrix_world
 # камнеотбойники — в отвес вокруг своего пальца (палец 581-74-11361: ось x через (y 2,97; z −2,78) кузова)
@@ -23,12 +25,19 @@ for o in body:
         pin = R @ G2B(sx * 1.7505, 2.97, -2.78)
         o.matrix_world = Matrix.Translation(pin) @ Matrix.Rotation(math.radians(ang), 4, 'X') @ Matrix.Translation(-pin) @ o.matrix_world
 # цилиндры подъёма
-BOT, TOP = (1.2, 0.985, -0.32), (1.035, 2.465, -0.673)
+def eyes(sx):
+    """Оси проушин цилиндра (машина) — по втулкам 569-63-22880 самой сцены: нижняя и верхняя (24.12.2026; было записано x 1,20 — опора переехала на 1,03, и шток уходил вбок)."""
+    P = []
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and '569-63-22880@T3130' in o.name:
+            c = sum((o.matrix_world @ Vector(v) for v in o.bound_box), Vector()) / 8
+            if (c.x > 0) == (sx > 0): P.append(c)
+    P.sort(key=lambda c: c.z); assert len(P) == 2, len(P); return P
 ROD = ("707-61-13080", "707-36-18661", "707-44-18070", "01310-01216", "561-63-22770", "707-35-31300", "07000-55130", "581-63-22581")
 ST2 = ("707-18-18031", "707-56-13740", "707-51-13730", "07179-13136", "07179-14146", "707-52-11321", "07155-01845")
 moved = {'rod': 0, 'st2': 0, 'barrel': 0}
 for sx in (1, -1):
-    b = G2B(sx * BOT[0], BOT[1], BOT[2]); t0 = G2B(sx * TOP[0], TOP[1], TOP[2]); t1 = R @ t0
+    b, t0 = eyes(sx); t1 = R @ t0
     a0, a1 = (t0 - b).normalized(), (t1 - b).normalized()
     Rc = Matrix.Translation(b) @ a0.rotation_difference(a1).to_matrix().to_4x4() @ Matrix.Translation(-b)
     ext = (t1 - b).length - (t0 - b).length

@@ -56,7 +56,7 @@ func _ready() -> void:
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 900.0; sun.directional_shadow_split_1 = 0.05; sun.directional_shadow_split_2 = 0.15; sun.directional_shadow_split_3 = 0.4
-	sun.shadow_blur = 1.5; sun.light_angular_distance = 0.53   # видимый диаметр Солнца — тени с реальной полутенью
+	sun.shadow_blur = 1.0; sun.light_angular_distance = 0.0   # расчёт полутени по диаметру Солнца (0,53° и 0,25°) давал рябь и точки на краске самосвала; край тени смягчает фильтр (24.12.2026)
 	add_child(sun)
 	_make_precip()
 	set_weather("clear")
@@ -167,7 +167,7 @@ func _process(dt: float) -> void:
 	sky_mat.set_shader_parameter("cloud_dark", 1.0 if weather in ["rain", "snow", "blizzard"] else (0.4 if weather == "cloudy" else 0.0))
 	cloud_off += Vector2(wind_now.x, wind_now.z) * dt * 0.00035
 	sky_mat.set_shader_parameter("cloud_offset", cloud_off)
-	env.ambient_light_energy = 0.3 + daylight * (0.45 + cloudy * 0.35)
+	env.ambient_light_energy = 0.3 + daylight * (0.85 + cloudy * 0.10)   # с отражением от светлого грунта (около 0,2 солнца): при 0,45 теневая сторона машин была чёрной
 	_wet_update(sim_dt, cloudy)   # в пасмурную погоду свет рассеянный — небо светлее, солнце слабее
 	env.fog_light_color = hor_c
 	var fog_d: float = {"clear": 0.0002, "cloudy": 0.0004, "rain": 0.0012, "snow": 0.0016, "blizzard": 0.006, "fog": 0.008}[weather]

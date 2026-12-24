@@ -7,3 +7,7 @@ rusty_metal_02, rusty_painted_metal, sandy_gravel, snow_02. В этих папк
 Добавлен набор (Poly Haven, CC0): denim_twill — Denim Fabric 03, твил денима, плитка 27 × 27 см, 2K (цвет, рельеф, AO/шероховатость) — детальный слой джинсов
 
 Добавлен набор (Poly Haven, CC0): cliff_side — Cliff Side, слоистая осадочная порода с блочной отдельностью, образец 1,83 × 1,83 м, 2K (цвет, рельеф, AO/шероховатость) — откосы уступов карьера
+
+Добавлены наборы для отвала (4096 × 4096): rock_ground — Rock Ground (щебенистый укатанный грунт, 1,5 м), gray_rocks — Gray Rocks (рыхлая взорванная порода, 1,8 м),
+dry_mud_field_001 — Dry Mud Field 001 (пыль и глина, 3 м) — Poly Haven, CC0; rock030 — Rock 030 (скол скалы) — ambientCG (https://ambientcg.com), CC0.
+Обработка: яркость выровнена (средняя 0,20 линейно), зелень (трава, мох) обесцвечена. Файлы: diff.jpg — цвет, nor.jpg — нормали OpenGL, arh.jpg — R: AO, G: шероховатость, B: высота.

@@ -81,7 +81,8 @@ func _start_panel(root: Control) -> void:
 
 # ---------- настройки: качество графики, громкость, полный экран (хранятся в user://settings.cfg) ----------
 const SETTINGS_PATH := "user://settings.cfg"
-var settings := {"gfx": 2, "volume": 80, "fullscreen": false}
+var settings := {"gfx": 2, "volume": 80, "fullscreen": false, "res": "1600x900"}
+const RES := ["1280x720", "1600x900", "1920x1080", "2560x1440", "3840x2160"]   # выбор разрешения (заказчик 24.12.2026)
 var _gfx_orig := {}
 
 func _load_settings() -> void:
@@ -100,7 +101,8 @@ func _apply_settings() -> void:
 	var vp := get_viewport(); var lvl := int(settings.gfx)
 	vp.scaling_3d_scale = [0.6, 0.8, 1.0][lvl]
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][lvl] if lvl < 2 else (_gfx_orig.get("msaa", vp.msaa_3d) as Viewport.MSAA)
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][lvl], true)
+	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 8192][lvl], true)
+	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][lvl])
 	for we: WorldEnvironment in get_tree().root.find_children("*", "WorldEnvironment", true, false):
 		var env := we.environment
 		if env == null: continue
@@ -112,9 +114,22 @@ func _apply_settings() -> void:
 		env.glow_enabled = bool(_gfx_orig.glow) and lvl >= 1
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(settings.volume) / 100.0)))
 	AudioServer.set_bus_mute(0, int(settings.volume) <= 0)
+	if not G.world.args.has("shot"): _apply_res()
 	var want_fs := bool(settings.fullscreen)
 	if (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN) != want_fs:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if want_fs else DisplayServer.WINDOW_MODE_WINDOWED)
+
+## Разрешение: в окне — размер окна (по центру экрана, не больше экрана); на весь экран — разрешение трёхмерной картинки
+## (надписи и меню — всегда в родном разрешении монитора). Размер меню — по высоте кадра.
+func _apply_res() -> void:
+	var rs := str(settings.res).split("x"); var want := Vector2i(int(rs[0]), int(rs[1])); var win := get_window()
+	var scr := DisplayServer.screen_get_size(win.current_screen)
+	if bool(settings.fullscreen):
+		get_viewport().scaling_3d_scale = [0.6, 0.8, 1.0][int(settings.gfx)] * clampf(float(want.y) / maxf(1.0, float(scr.y)), 0.25, 1.0)
+		win.content_scale_factor = clampf(float(scr.y) / 900.0, 0.8, 2.4)
+	else:
+		if win.size != want: win.size = want; win.position = DisplayServer.screen_get_position(win.current_screen) + (scr - want) / 2
+		win.content_scale_factor = clampf(float(want.y) / 900.0, 0.8, 2.4)
 
 func _settings_row(vb: VBoxContainer) -> void:
 	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 10); vb.add_child(row)
@@ -123,6 +138,13 @@ func _settings_row(vb: VBoxContainer) -> void:
 	for nm in ["Низкая (слабый ноутбук)", "Средняя", "Высокая"]: ob.add_item(nm)
 	ob.selected = int(settings.gfx)
 	ob.item_selected.connect(func(i: int): settings.gfx = i; _apply_settings(); _save_settings()); row.add_child(ob)
+	var l3 := Label.new(); l3.text = "   Экран:"; row.add_child(l3)
+	var rb := OptionButton.new(); var scr := DisplayServer.screen_get_size(get_window().current_screen)
+	for i in RES.size():
+		var r: PackedStringArray = str(RES[i]).split("x"); rb.add_item("%s × %s" % [r[0], r[1]])
+		if int(r[0]) > scr.x or int(r[1]) > scr.y: rb.set_item_disabled(i, true)      # больше монитора — недоступно
+	rb.selected = maxi(0, RES.find(str(settings.res)))
+	rb.item_selected.connect(func(i: int): settings.res = RES[i]; _apply_settings(); _save_settings()); row.add_child(rb)
 	var l2 := Label.new(); l2.text = "   Громкость:"; row.add_child(l2)
 	var sl := HSlider.new(); sl.min_value = 0; sl.max_value = 100; sl.step = 5; sl.value = float(settings.volume); sl.custom_minimum_size = Vector2(120, 0); sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	sl.value_changed.connect(func(v: float): settings.volume = int(v); _apply_settings(); _save_settings()); row.add_child(sl)

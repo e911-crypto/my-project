@@ -5,8 +5,9 @@ shader_type spatial;
 //   sep_angle, sep_width — расслоение: на участке окружности протектор сорван до каркаса (sep_width = 0 — нет).
 // Цвет вершин — запечённое затенение. Ось колеса — X, глубина нового протектора — R − r_base.
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/soil.gdshaderinc"
 
-uniform vec3 albedo : source_color = vec3(0.025, 0.025, 0.027);
+uniform vec3 albedo : source_color = vec3(0.042, 0.040, 0.038);   // резина с въевшейся пылью; 0,025 в тени читалась чёрной дырой
 uniform float r_base = 1.2783;          // радиус основания протектора, м
 uniform float lugs = 36.0;              // грунтозацепов на сторону
 instance uniform float wear = 0.0;
@@ -14,8 +15,10 @@ instance uniform float chunk = 0.0;
 instance uniform float sep_angle = 0.0;
 instance uniform float sep_width = 0.0;
 instance uniform float seed = 0.0;
+instance uniform float squash = 0.0;    // прогиб шины под нагрузкой, м (HaulDrive.tyres)
 
 varying float tread;                    // 1 — верх грунтозацепа
+varying float deep;                     // 1 — дно канавки: туда набивается грунт
 varying float torn;                     // 1 — участок расслоения
 varying float broken;                   // 1 — обломанный грунтозацеп
 varying vec3 lp;
@@ -27,7 +30,7 @@ void vertex() {
 	float ang = atan(VERTEX.z, VERTEX.y);                     // 0 — верх, как в сборщике модели
 	float d = abs(mod(ang - sep_angle + PI, TAU) - PI);
 	torn = sep_width > 0.0 ? 1.0 - smoothstep(sep_width * 0.45, sep_width * 0.55, d) : 0.0;
-	tread = 0.0; broken = 0.0; lp = VERTEX;
+	tread = 0.0; broken = 0.0; lp = VERTEX; deep = abs(r - r_base) < 0.02 && abs(NORMAL.x) < 0.6 ? 1.0 : 0.0;
 	if (r > r_base) {
 		float side = VERTEX.x > 0.0 ? 0.5 : 0.0;
 		float id = floor(ang / TAU * lugs - side + 0.5) + side * 200.0;
@@ -38,6 +41,11 @@ void vertex() {
 		h = mix(h, -0.012, torn);                                // сорванный протектор — ниже основания, до каркаса
 		tread = smoothstep(0.0, 0.012, r - r_base);
 		VERTEX.yz *= (r_base + h) / r;
+	}
+	if (squash > 0.001) {                                       // пятно контакта: низ шины плоский, боковина над ним выпучена
+		vec3 dn = transpose(mat3(MODEL_MATRIX)) * vec3(0.0, -1.0, 0.0); vec2 d2 = normalize(dn.yz); float rn = length(VERTEX.yz); float cs = dot(VERTEX.yz, d2) / max(rn, 0.001);
+		float a = max(0.0, 1.3443 * cs - (1.3443 - squash)); float k = smoothstep(0.66, 1.25, rn); VERTEX.yz -= d2 * a * k;
+		float bl = squash * 0.42 * smoothstep(0.80, 1.0, cs) * sin(PI * clamp((rn - 0.66) / 0.66, 0.0, 1.0)); VERTEX.x += sign(VERTEX.x) * bl * smoothstep(0.10, 0.34, abs(VERTEX.x));
 	}
 }
 
@@ -57,5 +65,7 @@ void fragment() {
 	float cord = torn * smoothstep(0.0, 0.4, tread + 0.5);
 	vec3 belt = mix(vec3(0.16, 0.13, 0.11), vec3(0.30, 0.28, 0.26), step(0.55, fract(lp.x * 90.0)));
 	c = mix(c, belt, cord); rough = mix(rough, 0.7, cord);
-	ALBEDO = c; ROUGHNESS = rough; SPECULAR = 0.3;
+	float dc; float dm; float gr; float me = 0.0; float sp = 0.3; float rr = length(lp.yz); float tr = max(tread, smoothstep(r_base - 0.05, r_base - 0.015, rr) * step(abs(lp.x), 0.36));
+	soil_wheel(lp, tr, deep * (1.0 - tread), dc, dm, gr); soil_mix(dc, dm, gr, c, rough, me, sp);
+	ALBEDO = c; ROUGHNESS = rough; SPECULAR = sp;
 }
