@@ -15,6 +15,7 @@ var dirty_box := Rect2()
 var dirty := false
 var noise := FastNoiseLite.new()
 var noise2 := FastNoiseLite.new()
+var maps: GroundMaps      # высота, цвет и рыхлость в узлах — для шейдеров
 var original := PackedFloat32Array()
 var dump_k := PackedByteArray()
 var site: DumpSite = null
@@ -34,7 +35,7 @@ func _track_px(x: float, z: float) -> Vector2:
 ## Колея от a до b шириной w (м): накатка прибавляется (повторные проезды плотнее), до 1
 func track_line(a: Vector3, b: Vector3, w: float, k := 0.35) -> void:
 	if track_img == null: return
-	if site: site.tyre(Vector2(a.x, a.z), Vector2(b.x, b.z), w)              # на месте разгрузки — отпечаток протектора
+	if site and SoilField.get_me() == null: site.tyre(Vector2(a.x, a.z), Vector2(b.x, b.z), w)              # на месте разгрузки — отпечаток протектора
 	var pa := _track_px(a.x, a.z); var pb := _track_px(b.x, b.z)
 	var r := maxf(0.5, w * 0.5 * TRACK_N / (Layout.WORLD_MAX - Layout.WORLD_MIN))
 	var n := maxi(1, int(pa.distance_to(pb) / 0.6))
@@ -61,7 +62,7 @@ func track_clear(x: float, z: float, radius: float) -> void:
 			if Vector2(px - c.x, py - c.y).length() <= r: track_img.set_pixel(px, py, Color(0, 0, 0))
 	_track_dirty = true
 func _process(dt: float) -> void:
-	_track_up += dt
+	_track_up += dt; maps.tick(dt)
 	if _track_dirty and _track_up >= 1.0:                  # загрузка карты в видеопамять — не чаще раза в секунду
 		_track_up = 0.0; _track_dirty = false; track_tex.update(track_img)   # отвал: 0 — нет, 1 — откос, 2 — берма/плато, 3 — съезд, 4 — вал по бровке, 5 — навалы, 6 — подошва
 
@@ -431,12 +432,12 @@ func build_visual() -> void:
 	material.shader = load("res://shaders/terrain.gdshader")
 	var tex := TerrainTextures.make()
 	material.set_shader_parameter("tex_grain", tex.get("tex_grain"))
-	# фотограмметрические текстуры (Poly Haven, CC0): скала, щебень, грунт, снег — цвет, нормали, AO/шероховатость
-	for pr in [["rock", "cliff_side"], ["grav", "gravel_floor_02"], ["dirt", "dirt"], ["snow", "snow_02"]]:
+	# фотограмметрические текстуры (Poly Haven, CC0): снег; ниже — щебень, порода, пыль, степь и скала уступов (4K, AO/шероховатость/высота)
+	for pr in [["snow", "snow_02"]]:
 		for mp in [["_d", "diff"], ["_n", "nor"], ["_arm", "arm"]]:
 			material.set_shader_parameter(pr[0] + mp[0], PBR.tex(pr[1], mp[1]))
 	material.set_shader_parameter("dg_aniso", 4.0 if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU else 1000.0)   # программный рендер не фильтрует вытянутые выборки — отрезаем их, иначе грунт вдали смазан
-	for pr in [["dg_pad", "rock_ground"], ["dg_rub", "gray_rocks"], ["dg_dst", "dry_mud_field_001"]]:      # отвал: укатанный грунт, взорванная порода, пыль (4K)
+	for pr in [["dg_pad", "rock_ground"], ["dg_rub", "gray_rocks"], ["dg_dst", "dry_mud_field_001"], ["st", "withered_grass"], ["ca", "marble_cliff_06"], ["cb", "marble_cliff_02"]]:
 		for mp in [["_d", "diff"], ["_n", "nor"], ["_a", "arh"]]: material.set_shader_parameter(pr[0] + mp[0], PBR.tex(pr[1], mp[1]))
 	material.set_shader_parameter("snow", 0.0)
 	var B := Layout.PIT_BOX
@@ -444,8 +445,10 @@ func build_visual() -> void:
 	patches = [_make_patch(Layout.WORLD_MIN, Layout.WORLD_MIN, Layout.WORLD_MAX, Layout.WORLD_MAX, 3, [B, DB]), _make_patch(B.x0, B.z0, B.x1, B.z1, 1, []),
 		_make_patch(DB.x0, DB.z0, DB.x1, DB.z1, 1, [DumpSite.hole()])]
 	_build_skirt()
+	maps = GroundMaps.new(); maps.setup(self)
 	_dump_rocks()
 	_track_init()
+	add_child(SoilField.new()); add_child(GroundState.new())
 	site = DumpSite.new(); add_child(site); site.setup(self)                  # место разгрузки: подробный грунт, обломки, подъезды
 	# физическая коллизия
 	var body := StaticBody3D.new(); body.name = "TerrainBody"; body.collision_layer = 1
@@ -487,7 +490,7 @@ func _commit_patch(P: Dictionary) -> void:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	P.mi.mesh = m
 
-## Цвет: в карьере — слои пород по глубине (окисленные рыжие сверху → серые/сизые внизу).
+## Цвет: в карьере — слои пород по глубине (выветрелые охристые сверху → серые внизу).
 ## Альфа вершины — коэффициент снегонакопления.
 func _fill_patch(P: Dictionary, a0: int, b0: int, a1: int, b1: int) -> void:
 	var verts: PackedVector3Array = P.verts; var norms: PackedVector3Array = P.norms; var cols: PackedColorArray = P.cols; var uv: PackedVector2Array = P.uv; var tang: PackedFloat32Array = P.tang
@@ -511,11 +514,11 @@ func _fill_patch(P: Dictionary, a0: int, b0: int, a1: int, b1: int) -> void:
 			if zz == 1 or (zz == 3 and y < -2.0):
 				var d := -y + noise.get_noise_2d(x * 3.0, z * 3.0) * 6.0
 				var strata := sin(d * 0.9 + noise2.get_noise_2d(x * 0.3, z * 0.3) * 6.0) * 0.04
-				if d < 14.0: c = Color(0.74, 0.43, 0.26)
-				elif d < 30.0: c = Color(0.70, 0.50, 0.33).lerp(Color(0.74, 0.43, 0.26), (30.0 - d) / 32.0)
-				elif d < 55.0: c = Color(0.60, 0.52, 0.42)
-				elif d < 78.0: c = Color(0.50, 0.48, 0.46)
-				else: c = Color(0.42, 0.45, 0.50)
+				if d < 14.0: c = Color(0.60, 0.49, 0.35)                              # суглинок и выветрелый песчаник
+				elif d < 30.0: c = Color(0.58, 0.51, 0.41).lerp(Color(0.60, 0.49, 0.35), (30.0 - d) / 32.0)
+				elif d < 55.0: c = Color(0.53, 0.495, 0.44)
+				elif d < 78.0: c = Color(0.47, 0.46, 0.445)
+				else: c = Color(0.41, 0.42, 0.435)
 				c.r += strata + (nz - 0.5) * 0.08; c.g += strata * 0.8 + (nz - 0.5) * 0.06; c.b += strata * 0.6 + (nz - 0.5) * 0.05
 				if sl < 0.15: c = c.lerp(Color(0.66, 0.60, 0.52), 0.35)
 				c.a = 0.0 if sl > 0.3 else 0.3
@@ -570,9 +573,6 @@ func _build_skirt() -> void:
 
 func set_snow(v: float) -> void:
 	if material: material.set_shader_parameter("snow", v)
-	# предохранительный вал присыпан снегом так же, как рельеф вокруг (иначе в тени он выглядел почти чёрным пятном)
-	if G.world and G.world.get("roads") and G.world.roads.get("_berm_mat"):
-		G.world.roads._berm_mat.albedo_color = Color(0.55, 0.45, 0.36).lerp(Color(0.86, 0.88, 0.92), clampf(v, 0.0, 1.0) * 0.75)
 
 ## перестроение изменённых участков (вызывается не чаще раза в кадр)
 func refresh() -> void:
@@ -585,6 +585,7 @@ func refresh() -> void:
 		var a0 := maxi(0, int(floor((b.position.x - P.x0) / cell)) - 1); var a1 := mini(P.ni - 1, int(ceil((b.end.x - P.x0) / cell)) + 1)
 		var b0 := maxi(0, int(floor((b.position.y - P.z0) / cell)) - 1); var b1 := mini(P.nj - 1, int(ceil((b.end.y - P.z0) / cell)) + 1)
 		_fill_patch(P, a0, b0, a1, b1)
-		_commit_patch(P)
+		_commit_patch(P); maps.touch(P)
 	if site: site.refresh(b)
+	if GroundState.get_me() != null: GroundState.get_me().changed(b)
 	collision_shape.map_data = h

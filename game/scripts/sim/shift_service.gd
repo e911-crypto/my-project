@@ -339,3 +339,8 @@ func render() -> String:
 
 func to_dict() -> Dictionary:
 	return {"eo": eo, "meters": meters}
+
+## Осмотр, начатый до выхода из игры, проводится заново: его ход не хранится
+func from_dict(d: Dictionary) -> void:
+	eo = d.get("eo", {}); meters = d.get("meters", {})
+	for k in eo.keys(): if eo[k].get("status", "") == "running": eo.erase(k)

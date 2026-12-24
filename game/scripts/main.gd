@@ -115,9 +115,9 @@ func _ready() -> void:
 	add_child(roads); roads.build_visual(terrain)
 	print("Мир построен за ", Time.get_ticks_msec() - t0, " мс")
 	env_ctrl = EnvironmentCtrl.new(); env_ctrl.name = "Environment"; add_child(env_ctrl)
-	if args.has("weather"): env_ctrl.set_weather(str(args.weather)); env_ctrl.weather_timer = 1e12      # отладка: погода для снимков (clear, cloudy, snow, blizzard, rain, fog) — не меняется до конца прогона
+	if args.has("weather"): env_ctrl.set_weather(str(args.weather), true); env_ctrl.weather_timer = 1e12      # отладка: погода для снимков (clear, cloudy, snow, blizzard, rain, fog) — не меняется до конца прогона
 	if args.has("audiorec"): _audio_rec()   # отладка: запись звука игры в WAV (--audiorec=путь.wav --audiosec=N) для проверки громкости и спектра
-	if args.has("wind"): env_ctrl.wind = Vector3(0.94, 0, 0.34) * float(args.wind)   # отладка: сила ветра, м/с
+	if args.has("wind"): WeatherFront.me.wind_fix = float(args.wind)   # отладка: сила ветра, м/с
 	fx = Effects.new(); fx.name = "Effects"; add_child(fx)
 	mining = Mining.new(); mining.name = "Mining"; add_child(mining); mining.setup()
 	dispatcher = Dispatcher.new(); dispatcher.name = "Dispatcher"; add_child(dispatcher)
@@ -167,6 +167,7 @@ func _ready() -> void:
 		mining.ore_t = float(ms.get("ore_t", 0.0)); mining.dumped_t = float(ms.get("dumped_t", 0.0)); mining.day_ore = float(ms.get("day_ore", 0.0))
 		mining.day_over = float(ms.get("day_over", 0.0)); mining.dump_count = int(ms.get("dump_count", 0)); mining.call_deferred("set_rom", float(ms.get("rom_t", mining.rom_t)))
 		if dispatcher: dispatcher.trips = int(ms.get("trips", 0))
+	if not sv.is_empty(): WorldState.load_all(); faults.from_dict(sv.get("faults", {})); shifts.from_dict(sv.get("shifts", {}))      # мир, неисправности и осмотры прошлых смен
 	if not sv.is_empty(): maintenance.from_dict(sv.maint); G.add_log("Система", "Учёт восстановлен из сохранения", "info")
 	G.day_passed.connect(func(_d): G.save_game())
 	hud = Hud.new(); hud.name = "HUD"; add_child(hud)
@@ -175,7 +176,8 @@ func _ready() -> void:
 	if args.has("day"): G.start_day = int(args.day)
 	if args.has("wet"): env_ctrl.wet_fixed = clampf(float(args.wet), 0.0, 1.0)   # отладка: сырость грунта для снимков
 	if args.has("month"):   # отладка: месяц старта (1–12) — сезонные снимки: снег по месяцу, цвет степи, высота солнца
-		G.start_month = clampi(int(args.month) - 1, 0, 11); env_ctrl.snow_cover = EnvironmentCtrl.snow_for_month(G.start_month)
+		G.start_month = clampi(int(args.month) - 1, 0, 11)
+		if sv.is_empty(): env_ctrl.snow_cover = EnvironmentCtrl.snow_for_month(G.start_month)      # после загрузки снег — из сохранения
 	if args.has("cam"):
 		var c: PackedStringArray = args.cam.split(",")
 		var ty := float(c[1]) if float(c[1]) > -900.0 else terrain.height_at(float(c[0]), float(c[2])) + 2.0   # -999 = по рельефу
@@ -396,7 +398,7 @@ func _spawn_one(s: Dictionary) -> void:
 				e.global_position = _gy(F.E); e.rotation.y = atan2(F.f.x, F.f.z)
 				vehicles.append(e); e.run.call_deferred(); Effects.apply_dirt(e, "excavator")
 			_:
-				var a := AuxVehicle.create(s); add_child(a); a._setup_driver(); vehicles.append(a)
+				var a := AuxVehicle.create(s); add_child(a); a._setup_driver(); vehicles.append(a); a.add_child(VehicleLights.new(a))
 				if s.kind == "dozer" and dump_dozer == null:          # первый введённый бульдозер сразу едет на отвал (планировка), второй — в резерве
 					dump_dozer = a; a.run.call_deferred()
 				# две стоянки: спецтехника — у РМУ (носом к проезду площадки), служебные машины и автобусы — у АБК
@@ -538,6 +540,11 @@ func _auto_shot() -> void:
 		hud._set_speed(1)
 	if args.has("docshots"): await _doc_shots(str(args.docshots)); return
 	if args.has("fleetshots"): await _fleet_shots(str(args.fleetshots)); return
+	if args.has("meshcost"): await MeshCost.run(self); return
+	if args.has("fronttest"): await FrontTest.run(self); return        # отладка: фронт, порывы, тени облаков
+	if args.has("watertest"): await WaterTest.run(self); return        # отладка: лужи, сцепление, проезд через воду
+	if args.has("lighttest"): await LightTest.run(self); return        # отладка: свет машин ночью
+	if args.has("soiltest"): await SoilTest.run(self); return           # отладка: колея под самосвалом
 	if args.has("dumpfilm"): await DumpFilm.run(self, str(args.dumpfilm)); return           # отладка: съёмка разгрузки самосвала
 	if args.has("truckshots"): await TruckShots.run(self, str(args.truckshots)); return   # отладка: восемь видов самосвала в игре
 	if args.has("viewshots"): await ViewShots.run(self, str(args.viewshots)); return   # отладка: кадры «было / стало» с одной точки

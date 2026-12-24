@@ -200,7 +200,7 @@ func _process(dt: float) -> void:
 	l_time.text = "🕐 %s · %s%s" % [G.format_time(), si.label, (" · бригада " + si.crew) if si.crew != "" else ""]
 	l_money.text = "Счёт: " + G.fmt_money(G.balance)
 	var env: EnvironmentCtrl = w.env_ctrl
-	l_weather.text = "%s %+d°C" % [env.WEATHER_NAMES[env.weather], int(env.temp)]
+	l_weather.text = "%s %+d°C" % [env.title(), int(env.temp)]
 	l_prod.text = "Руда: %d т · Вскрыша: %d т%s · FPS %d" % [int(w.mining.ore_t), int(w.mining.dumped_t), (" · Задание дня: %d/%d" % [w.goals.done_count(), w.goals.goals.size()]) if w.get("goals") and not w.goals.goals.is_empty() else "", Engine.get_frames_per_second()]
 	if tab != "": _render()
 	if selected: _render_sel()

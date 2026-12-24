@@ -30,12 +30,16 @@ var bp := 0.0                  # давление в тормозах 0…1
 var pull := 0.0                # тяга на колёсах, Н
 var load_k := 0.0              # загрузка двигателя
 var rpm := 750.0
+var push := 0.0               # толчок вперёд от породы, сползающей с поднятого кузова, Н (HoistDrive) — водитель его гасит тормозом
+var idle := 750.0              # обороты на стоянке; при подъёме кузова водитель держит ≈ 2000 — от них подача насоса (HoistDrive)
 var oil := 60.0                # масло трансмиссии, °C
 var panic := false             # педаль в пол
 var ext_mass := false          # массу и центр тяжести ведёт HoistDrive (настоящие камни в кузове)
 var tyre := PackedFloat32Array([0, 0, 0, 0, 0, 0])      # прогиб шин, м
 var _sq := PackedFloat32Array([-1, -1, -1, -1, -1, -1])
 var _rest := PackedFloat32Array()
+var sink := 0.0                # погружение шин за проход, м (SoilField): тормозит, как подъём
+var soil := PackedFloat32Array([0, 0, 0, 0, 0, 0])      # высота грунта под колёсами к исходной поверхности, м (колея — меньше нуля)
 var _m := 0.0
 
 static func rim(kmh: float) -> float:
@@ -49,11 +53,22 @@ func _init(truck: HaulTruck) -> void:
 		w.wheel_rest_length = ModelHD785.SUSP_REST - 0.10 + de + f / K_TIRE; w.suspension_travel = 0.45; w.suspension_max_force = 2.5e6; w.wheel_roll_influence = 1.0; _rest.append(w.wheel_rest_length)
 	masses()
 
+var mu_w := PackedFloat32Array([0.65, 0.65, 0.65, 0.65, 0.65, 0.65])      # сцепление под каждым колесом (GroundState): одно может стоять в луже или на льду
+var _mu_k := 0
 func surface_mu() -> float:
+	if GroundState.get_me() != null: return _mu_mean()
 	var e = G.world.env_ctrl if G.world != null else null; if e == null: return 0.70
 	return lerpf(0.70, 0.45, clampf(e.ground_wet, 0.0, 1.0)) * lerpf(1.0, 0.55, clampf(e.snow_cover, 0.0, 1.0))
 
-func rolling() -> float: var e = G.world.env_ctrl if G.world != null else null; return 0.022 + 0.025 * clampf(e.ground_wet if e != null else 0.0, 0.0, 1.0)
+## Среднее по колёсам с весом нагрузки
+func _mu_mean() -> float:
+	var s := 0.0; var q := 0.0
+	for i in 6: s += mu_w[i] * maxf(tyre[i], 0.001); q += maxf(tyre[i], 0.001)
+	return s / q
+
+func rolling() -> float:
+	if SoilField.get_me() != null: return 0.022 + SoilField.RRZ * sink                       # 1,5 % + прогиб полотна 0,7 % + 0,6 % на 1 см погружения
+	var e = G.world.env_ctrl if G.world != null else null; return 0.022 + 0.025 * clampf(e.ground_wet if e != null else 0.0, 0.0, 1.0)
 
 ## Масса и центр тяжести → гашение стоек (Godot считает силы на единицу массы)
 func masses() -> void:
@@ -74,10 +89,12 @@ func tyres(dt: float) -> void:
 	for i in t.wheels.size():
 		var w: VehicleWheel3D = t.wheels[i]; var fr := i % 3 == 0; var f := 0.0; var l := _rest[i]; var c := (l + R0) / (l + 2.0 * R0); var d := l + R0; var e := 0.0
 		if w.is_in_contact():
-			var hp := g * Vector3(w.position.x, Y0, w.position.z); d = clampf((hp - w.get_contact_point()).dot(up), 0.6, l + R0); e = l + R0 - d
+			var hp := g * Vector3(w.position.x, Y0, w.position.z); var cp := w.get_contact_point(); var sf := SoilField.get_me()
+			if sf != null: soil[i] = lerpf(soil[i], sf.under(cp, t.global_transform.basis.x, 0.69), minf(1.0, dt * 30.0))      # протектор перекрывает мелкие неровности
+			var e0 := l + R0 - (hp - cp).dot(up); d = clampf((hp - cp).dot(up) - soil[i], 0.6, l + R0); e = l + R0 - d
 			var ks: float = K_F if fr else K_R; var kb := 6.0e6 if fr else 2.0e7; var x0 := 0.27 if fr else 0.118; var x := e / (1.0 + ks / K_TIRE)      # ход стойки x и прогиб шины f/K в сумме дают e
 			if x > x0: x = (e + kb * x0 / K_TIRE) / (1.0 + (ks + kb) / K_TIRE)
-			f = strut(x, fr)
+			f = strut(x, fr); e = maxf(e0, 0.004) if e > 0.002 else 0.0      # Godot знает только исходную поверхность: сила — от настоящего прогиба, деление — на его сжатие
 		w.wheel_radius = R0; w.suspension_stiffness = f / maxf(e * c * _m, 1.0) if e > 0.002 else (K_F if fr else K_R) / _m
 		tyre[i] = lerpf(tyre[i], clampf(f / K_TIRE, 0.0, 0.30), minf(1.0, dt * 14.0)); w.position.y = Y0 - d + R0 - tyre[i]
 		if absf(tyre[i] - _sq[i]) > 0.0008:
@@ -97,6 +114,15 @@ func hold() -> void:
 		if f.length() > lim: f = f.limit_length(lim); _anch[i] = p + q.limit_length(lim / 2.0e6)
 		t.apply_force(f, r)
 
+## Стенка колеи упирается в шину сбоку: пока нагрузка не выдавит колесо наверх, машина идёт по колее
+func _ruts() -> void:
+	var sf := SoilField.get_me(); if sf == null: return
+	var r := t.global_transform.basis.x
+	for i in t.wheels.size():
+		var w: VehicleWheel3D = t.wheels[i]; if not w.is_in_contact(): continue
+		var p := w.get_contact_point(); var dl := sf.height(p.x + r.x * 0.45, p.z + r.z * 0.45) - sf.height(p.x - r.x * 0.45, p.z - r.z * 0.45)
+		if absf(dl) > 0.004: t.apply_force(-r * tyre[i] * K_TIRE * clampf(dl / 0.9, -0.35, 0.35), p - t.global_position)
+
 func front_load() -> float: return (tyre[0] + tyre[3]) * K_TIRE
 func rear_load() -> float: return (tyre[1] + tyre[2] + tyre[4] + tyre[5]) * K_TIRE
 
@@ -113,8 +139,10 @@ func step(target: float, v: float, dt: float) -> void:
 	_anch.clear()
 	var m := t.mass; var va := absf(v); var kmh := va * 3.6; var sg := signf(target) if absf(target) > 0.05 else signf(v); var up := t.fwd().y * sg
 	var rr := rolling() * m * 9.81; if va > 0.05: t.apply_central_force(-t.fwd() * signf(v) * rr * minf(1.0, va / 0.3))
-	for w: VehicleWheel3D in t.wheels: w.wheel_friction_slip = surface_mu()
-	var err := absf(target) - v * sg; var hold := m * 9.81 * up + rr; var need := m * clampf(err * 0.7, -3.4, 2.6) + hold; var want_f := 0.0; var want_b := 0.0
+	_mu_k = (_mu_k + 1) % 6; var gs := GroundState.get_me()
+	if gs != null: var cw: VehicleWheel3D = t.wheels[_mu_k]; var cp := cw.get_contact_point() if cw.is_in_contact() else cw.global_position; mu_w[_mu_k] = gs.mu(cp.x, cp.z)
+	for i in t.wheels.size(): (t.wheels[i] as VehicleWheel3D).wheel_friction_slip = mu_w[i] if gs != null else surface_mu()
+	var err := absf(target) - v * sg; var hold := m * 9.81 * up + rr - push * sg; var need := m * clampf(err * 0.7, -3.4, 2.6) + hold; var want_f := 0.0; var want_b := 0.0
 	if absf(target) < 0.05: want_b = clampf((0.12 + va * 0.10) * m * 9.81 / F_BRAKE, 0.05, 1.0)
 	elif need >= 0.0: want_f = need if err <= 0.0 else minf(need, maxf(hold, 0.0) + clampf(err * 0.5, 0.0, 1.0) * rim(kmh))      # педаль: одно и то же нажатие гружёную машину разгоняет слабее
 	else: want_b = clampf(-need / F_BRAKE, 0.0, 1.0)
@@ -128,6 +156,7 @@ func step(target: float, v: float, dt: float) -> void:
 	shift = maxf(0.0, shift - dt); pull = minf(cap * thr * (0.35 if shift > 0.0 else 1.0), maxf(want_f, 0.0) if thr >= ask else 1.0e9); if want_b > 0.0: pull = 0.0
 	if pull > hold and (gear > 1 or kmh > 7.0): var jr := J_ENG * pow(219.9 / (GEAR_V[gear - 1] / 3.6), 2.0); pull = hold + (pull - hold) * m / (m + jr)      # часть тяги раскручивает сам двигатель
 	pull = minf(pull, surface_mu() * 0.9 * maxf(rear_load(), 50000.0))                                      # противобуксовочная система (ASR)
+	_ruts()
 	bp = move_toward(bp, want_b, dt / (0.45 if want_b > bp else 0.25)); var n := float(maxi(1, t.wheels.size()))
 	# силы приложены в пятнах контакта: тяга — на задних колёсах, тормоз — на всех, по их нагрузке (иначе шина юзит); отсюда же клевок и приседание
 	t.engine_force = 0.0; t.brake = 0.0; var fb := bp * F_BRAKE * float(t.health.brakes) if pull <= 0.0 else 0.0; var tot := maxf(1.0, front_load() + rear_load()); var fw := t.fwd(); var mu := surface_mu(); fb *= minf(1.0, va / 0.25)
@@ -136,6 +165,6 @@ func step(target: float, v: float, dt: float) -> void:
 		var ld := tyre[i] * K_TIRE; var fx := pull * sg / n * 1.5 if i % 3 != 0 else 0.0; fx -= signf(v) * minf(fb * ld / tot, mu * ld)
 		t.apply_force(fw * fx, w.global_position - Vector3(0, w.wheel_radius, 0) - t.global_position)
 	# обороты: блокированный гидротрансформатор — жёстко от колёс; на F1 до 7 км/ч — проскальзывание
-	var lock: float = 2100.0 * kmh / GEAR_V[gear - 1]; var conv := 750.0 + 1050.0 * thr; var r1 := maxf(lock, conv) if gear == 1 and kmh < 8.0 else maxf(750.0, lock); rpm = lerpf(rpm, minf(2250.0, r1), minf(1.0, dt * (6.0 if shift <= 0.0 else 3.0)))
+	var lock: float = 2100.0 * kmh / GEAR_V[gear - 1]; var conv := 750.0 + 1050.0 * thr; var r1 := maxf(idle, maxf(lock, conv) if gear == 1 and kmh < 8.0 else lock); rpm = lerpf(rpm, minf(2250.0, r1), minf(1.0, dt * (6.0 if shift <= 0.0 else 3.0)))
 	load_k = clampf(pull * maxf(va, 0.8) / 0.87 / (t.max_power_kw * 1000.0) + 0.06, 0.0, 1.0)
 	var heat := pull * maxf(va, 0.5) * (0.13 if gear > 1 or kmh > 7.0 else 0.38) + (bp * F_BRAKE * va if bp > 0.0 else 0.0) * 0.5; oil += (heat / 9.0e5 - (oil - 40.0) * 0.0035) * dt             # 205 л масла и охладитель

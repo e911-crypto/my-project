@@ -3,6 +3,7 @@
 //    стык ячеек идёт по рельефу камней; 2) материалы смешиваются по высоте: пыль лежит между камнями, камень выступает из грунта;
 // 3) вблизи рельеф даёт смещение по лучу взгляда (POM, до 14 м); 4) крупная вариация тона: сухое, сырое, запылённое.
 // Все фото приведены к средней яркости 0,20 (линейно) — цвет поверхности задаётся породой, рисунок и оттенок камней — из фото.
+#include "res://shaders/soil_field.gdshaderinc"
 uniform sampler2D dg_pad_d : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dg_pad_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dg_pad_a : filter_linear_mipmap_anisotropic, repeat_enable;      // R — AO, G — шероховатость, B — высота
@@ -79,6 +80,8 @@ void dump_ground(vec3 w, vec3 wx, vec3 wy, vec3 n, vec3 view_w, float dist, floa
 		lug = clamp((0.5 - m0.r) * 2.4, 0.0, 1.0);
 		occ = textureGrad(dg_occ, sp, sx, sy).r;
 	}
+	SoilPt sq = sf_point(w.xz, sqrt(max(length(cross(wx, wy)), 1e-12)));      // живой грунт: колея, валик, отпечаток протектора
+	rut += sq.g; lug = max(lug, sq.lug * 0.8); tk = max(tk, sq.pack * 0.9); rub = clamp(rub * (1.0 - sq.pack * 0.7) + sq.loose * 0.25, 0.0, 1.0);
 	// доли материалов: камни вкраплены в грунт повсюду (видны только верхушки), гнёздами — гуще; пыль — полосами и по колеям
 	float r = clamp(max(rub, 0.24 + smoothstep(0.5, 0.8, nm * 0.6 + ns * 0.4) * 0.42) - tk * 0.3, 0.0, 1.0);
 	float d = clamp(smoothstep(0.4, 0.75, nb * 0.6 + nm * 0.4) * 0.5 * (1.0 - rub * 0.8) + tk * 0.42 + (ns - 0.5) * 0.3, 0.0, 1.0);

@@ -64,6 +64,38 @@ soil_noise={
 "type": "sampler3D",
 "value": ""
 }
+soil_map={
+"type": "sampler2DArray",
+"value": ""
+}
+water_map={
+"type": "sampler2D",
+"value": ""
+}
+water_win={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ground_pond={
+"type": "float",
+"value": 0.0
+}
+cloud_map={
+"type": "sampler2D",
+"value": ""
+}
+cloud_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+cloud_b={
+"type": "vec4",
+"value": Vector4(0, 0, 1500, 0)
+}
+soil_win={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 dust_map={
 "type": "sampler2D",
 "value": ""

@@ -22,11 +22,12 @@ varying float deep;                     // 1 — дно канавки: туда
 varying float torn;                     // 1 — участок расслоения
 varying float broken;                   // 1 — обломанный грунтозацеп
 varying vec3 lp;
+varying flat vec3 dnw;
 
 float h1(float n) { return fract(sin(n * 12.9898 + seed * 78.233) * 43758.5453); }
 
 void vertex() {
-	float r = length(VERTEX.yz);
+	float r = length(VERTEX.yz); dnw = transpose(mat3(MODEL_MATRIX)) * vec3(0.0, -1.0, 0.0);
 	float ang = atan(VERTEX.z, VERTEX.y);                     // 0 — верх, как в сборщике модели
 	float d = abs(mod(ang - sep_angle + PI, TAU) - PI);
 	torn = sep_width > 0.0 ? 1.0 - smoothstep(sep_width * 0.45, sep_width * 0.55, d) : 0.0;
@@ -67,5 +68,6 @@ void fragment() {
 	c = mix(c, belt, cord); rough = mix(rough, 0.7, cord);
 	float dc; float dm; float gr; float me = 0.0; float sp = 0.3; float rr = length(lp.yz); float tr = max(tread, smoothstep(r_base - 0.05, r_base - 0.015, rr) * step(abs(lp.x), 0.36));
 	soil_wheel(lp, tr, deep * (1.0 - tread), dc, dm, gr); soil_mix(dc, dm, gr, c, rough, me, sp);
+	vec3 wg; float ww; soil_water(lp, dnw, tr, deep * (1.0 - tread), dc, dm, c, rough, me, sp, wg, ww); CLEARCOAT = 0.9 * ww; CLEARCOAT_ROUGHNESS = 0.06; NORMAL = normalize(NORMAL - (VIEW_MATRIX * MODEL_MATRIX * vec4(wg, 0.0)).xyz);
 	ALBEDO = c; ROUGHNESS = rough; SPECULAR = sp;
 }

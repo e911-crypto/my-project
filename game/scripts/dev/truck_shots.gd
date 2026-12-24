@@ -68,6 +68,7 @@ static func run(m, dir: String) -> void:
 		var low: bool = nm.begins_with("8"); t.global_transform = on.translated(Vector3(0, 300.0, 0)) if low else on; sun.visible = low
 		for mi: MeshInstance3D in t.find_children("*", "MeshInstance3D", true, false):      # на снимках — всегда ближний уровень модели, даже с длинным объективом
 			if str(mi.name).begins_with("v2_") : mi.visibility_range_end = 0.0
+			elif mi.name == &"shade": mi.visibility_range_end = 0.0
 			elif str(mi.name).begins_with("far"): mi.visible = false
 		cam.fov = 7.0 if low else 26.0                        # снизу — длинный объектив: иначе перспектива закрывает просвет между сдвоенными шинами (камнеотбойники)
 		var d: Vector3 = (VIEWS[nm] as Vector3).normalized(); var up := Vector3(1, 0, 0) if absf(d.y) > 0.9 else Vector3.UP; var c := bb.get_center()

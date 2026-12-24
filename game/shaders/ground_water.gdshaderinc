@@ -6,6 +6,9 @@
 global uniform float ground_wet;      // сырость грунта: 0 — сухо … 1 — после дождя
 global uniform float ground_rain;     // идёт дождь: 0..1 (рябь на лужах)
 global uniform float ground_freeze;   // 0 — вода, 1 — лёд
+global uniform float ground_pond;     // слой воды в колеях и мелких ямках, м
+global uniform sampler2D water_map : filter_linear, repeat_disable;   // GroundState: окно 512 × 512 м, сетка 2 м
+global uniform vec4 water_win;         // начало окна x, z; размер; 1 — есть данные
 global uniform float anim_time;
 global uniform sampler2D track_map : filter_linear, hint_default_black;   // следы техники: накатка 0..1 (мир −1000…1000 м)
 
@@ -35,13 +38,25 @@ vec2 gw_ripples(vec2 p, float t) {
 	return g * 0.35;
 }
 
+// Зеркало воды: x — высота, м (−1000 — воды нет), y — местная сырость (полив, вода с колёс)
+vec2 gw_water(vec2 p) {
+	if (water_win.w < 0.5) return vec2(-1000.0, 0.0);
+	vec2 u = (p - water_win.xy) / water_win.z; if (min(u.x, u.y) < 0.004 || max(u.x, u.y) > 0.996) return vec2(-1000.0, 0.0);
+	return textureLod(water_map, u, 0.0).rg;
+}
+// Ветровая рябь: уклоны поверхности
+vec2 gw_wind(vec2 p, float t) {
+	return (vec2(0.94, 0.34) * sin(dot(p, vec2(7.1, 2.6)) - t * 5.2) + vec2(0.80, 0.60) * sin(dot(p, vec2(9.7, 7.3)) - t * 6.4 + 1.3)
+		+ vec2(0.99, -0.14) * sin(dot(p, vec2(15.8, -2.2)) - t * 7.9 + 4.1) + vec2(0.5, 0.86) * sin(dot(p, vec2(4.4, 7.6)) - t * 4.1 + 2.2)) * 0.010;
+}
+
 // alb, rough, spec, nm_k (сила карты нормалей), n_view (нормаль, вид) — изменяются.
 // por — пористость поверхности (рыхлый грунт ≈ 0,8, укатанный накат ≈ 0,4); hollow — «понижение» (колея, впадина) 0..1;
-// slope — 1 − n.y (вода стоит только на почти ровном); mud_k — доля грязи (колеи, рабочие площадки)
+// w — точка мира, w.y — высота земли вместе с колеёй и мелким рельефом; slope — 1 − n.y (вода стоит только на почти ровном); mud_k — доля грязи (колеи, рабочие площадки)
 void ground_water(inout vec3 alb, inout float rough, inout float spec, inout float nm_k, inout vec3 n_view, vec3 w, float por,
 		float hollow, float slope, float mud_k, mat4 view) {
-	float wet = clamp(ground_wet, 0.0, 1.0);
-	if (wet <= 0.001) return;
+	vec2 gw = gw_water(w.xz); float wet = clamp(ground_wet + gw.y, 0.0, 1.0);
+	if (wet <= 0.001 && gw.x < w.y - 0.05) return;
 	float frz = clamp(ground_freeze, 0.0, 1.0);
 	float flt = 1.0 - smoothstep(0.015, 0.06, slope);
 	// 1) сырость: пористый материал впитывает воду — темнеет (меньше рассеяния) и насыщается; поверхность глаже
@@ -55,20 +70,21 @@ void ground_water(inout vec3 alb, inout float rough, inout float spec, inout flo
 	alb = mix(alb, mud_c, mud * 0.75);
 	rough = mix(rough, 0.28, mud * 0.8);
 	nm_k *= 1.0 - mud * 0.5;
-	// 3) лужи: вода заполняет понижения до уровня, растущего с сыростью; у кромки — мокрая грязь
-	float level = pow(wet, 0.8);
-	float depth = clamp((hollow - (1.0 - level * 0.75)) * 5.0, 0.0, 1.0) * flt;
-	float rim = clamp((hollow - (1.0 - level * 0.75) + 0.1) * 5.0, 0.0, 1.0) * flt * (1.0 - depth);
+	// 3) вода: зеркало чаши рельефа (уровень считает GroundState) против настоящей высоты земли в этой точке — кромка там, где они пересеклись;
+	//    в колеях и мелких ямках — слой ground_pond
+	float micro = hollow * 0.055 - 0.055 + min(ground_pond, 0.055);
+	float dw = max((gw.x - w.y) * (1.0 - smoothstep(0.10, 0.30, slope)), micro * flt - (1.0 - flt));
+	float depth = smoothstep(0.0, 0.010, dw), rim = smoothstep(-0.05, 0.0, dw) * (1.0 - depth);
 	alb = mix(alb, alb * 0.55, rim);
 	rough = mix(rough, 0.15, rim);
 	if (depth > 0.0) {
 		vec3 up_v = normalize((view * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 		if (frz < 0.5) {
 			// вода: дно темнеет с глубиной (поглощение), сама вода почти чёрная — видно отражение
-			alb = mix(alb, alb * 0.22 + vec3(0.008, 0.01, 0.01), depth);
+			alb = mix(alb, mix(vec3(0.080, 0.066, 0.048), alb * 0.35, exp(-max(dw, 0.0) * 14.0)), depth);      // взвесь: мелко — видно дно, глубже — мутная бурая вода
 			rough = mix(rough, 0.02, depth);
 			spec = mix(spec, 0.25, depth);
-			vec2 rp = gw_ripples(w.xz, anim_time) * ground_rain;
+			vec2 rp = gw_ripples(w.xz, anim_time) * ground_rain + gw_wind(w.xz, anim_time) * smoothstep(0.02, 0.25, dw);
 			vec3 n_w = normalize(vec3(-rp.x, 1.0, -rp.y));
 			n_view = normalize(mix(n_view, normalize((view * vec4(n_w, 0.0)).xyz), depth));
 		} else {

@@ -32,5 +32,17 @@ static func run(m, dir: String) -> void:
 		var t0 := Time.get_ticks_msec()
 		await RenderingServer.frame_post_draw
 		vp.get_texture().get_image().save_png("%s/%s.png" % [dir, kv[0]])
-		print("КАДР ", kv[0], " камера ", m.rig.cam.global_position, " цель ", Vector3(x, y, z), " грунт ", snappedf(m.terrain.height_at(x, z), 0.01), " ", Time.get_ticks_msec() - t0, " мс")
+		print("КАДР ", kv[0], " камера ", m.rig.cam.global_position, " цель ", Vector3(x, y, z), " грунт ", snappedf(m.terrain.height_at(x, z), 0.01), " ", Time.get_ticks_msec() - t0, " мс, граней ", _cnt(0), ", вызовов ", _cnt(1))
+		if m.args.has("cost"):                                       # доля новых систем местности: те же счётчики без них
+			var L: Array[Node] = []; for q: String in ["NearRelief", "SteppeGrass", "PitRocks", "RoadSide"]:
+				var nd: Node = m.find_child(q, true, false); if nd: L.append(nd)
+			var a0 := [_cnt(0), _cnt(1)]; var ln := ""; vp.scaling_3d_scale = 0.25
+			for nd in L:
+				nd.set_process(false); nd.visible = false; await RenderingServer.frame_post_draw; var b0 := [_cnt(0), _cnt(1)]
+				ln += "  %s: %d граней, %d вызовов;" % [nd.name, a0[0] - b0[0], a0[1] - b0[1]]; a0 = b0
+			for nd in L: nd.visible = true; nd.set_process(true)
+			print("   в т. ч.", ln)
 	print("КОНЕЦ СЪЁМКИ"); tree.quit()
+
+static func _cnt(k: int) -> int:                                     # граней и вызовов отрисовки в кадре (вместе с проходами теней)
+	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME if k == 1 else RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)

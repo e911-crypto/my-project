@@ -51,7 +51,7 @@ static func run(m, dir: String) -> void:
 			if dry: await tree.process_frame
 			else: await RenderingServer.frame_post_draw; vp.get_texture().get_image().save_jpg("%s/%s_%04d.jpg" % [dir, name, i], 0.96)
 			csv.store_line("%.4f;%.1f;%.3f;%.3f;%.3f;%.1f;%d;%.0f;%.2f" % [float(i) / FPS, t.rpm, t.speed(), h.valve, h.p / 1e6, rocks.hit_kg, rocks.hit_n, t.load_t * 1000.0, rad_to_deg(h.th)]); rocks.hit_kg = 0.0; rocks.hit_n = 0
-			if i % 12 == 0: var s: Dictionary = rocks.state(); print("%s %5.2f с | скорость %.2f м/с | угол %.1f° | давление %.1f МПа | в кузове %.1f т | ход подвески %s | ударов %d | вне кузова %s | %.1f с на кадр" % [name, float(i) / FPS, t.speed(), rad_to_deg(h.th), h.p / 1e6, s.kg / 1000.0, str(t.wheels.map(func(w): return snappedf(w.position.y, 0.01))), rocks.impacts, str(rocks.lost()), (Time.get_ticks_msec() - t0) / 1000.0 / (i + 1)])
+			if i % 12 == 0: var s: Dictionary = rocks.state(); print("%s %5.2f с | скорость %.2f м/с | угол %.1f° | давление %.1f МПа | в кузове %.1f т | ход подвески %s | ударов %d | тангаж %.1f° | z %.2f | вне кузова %s | %.1f с на кадр" % [name, float(i) / FPS, t.speed(), rad_to_deg(h.th), h.p / 1e6, s.kg / 1000.0, str(t.wheels.map(func(w): return snappedf(w.position.y, 0.01))), rocks.impacts, rad_to_deg(asin(t.fwd().y)), t.global_position.z, str(rocks.lost()), (Time.get_ticks_msec() - t0) / 1000.0 / (i + 1)])
 		vp.disable_3d = true
 	var wait := func(sec: float) -> void: for i in int(sec * FPS): await tree.process_frame
 	# --- 1. гружёная машина идёт по отвалу к месту разгрузки ---
@@ -104,19 +104,20 @@ static func run(m, dir: String) -> void:
 		for k in 6: t.linear_velocity = t.linear_velocity.limit_length(maxf(0.0, v0 * (1.0 - k / 5.0))); await wait.call(0.1)
 		await wait.call(2.0); print("УДЕРЖАНИЕ резкий стоп с ", snappedf(v0, 0.1), " м/с за 0,5 с: выпало ", rocks.lost())
 	# --- 2, 3. задним ходом к бровке, стоп, подъём кузова, сход породы ---
-	if clip in [0, 2, 3]:
+	if clip in [0, 2, 3, 5]:                                    # 5 — клипы 2 и 3 подряд одной сценой
 		var back := seg(m, stop + Vector3(0, 0, 14.0)); rocks.dust_on = false; t.set_route([], false); t.linear_velocity = Vector3.ZERO; t.global_transform = TruckShots.stand(m, Vector2(back.x, back.z), 0.0)
 		await tree.physics_frame; await tree.physics_frame; rocks.fill(); for k in 8: await wait.call(0.25); print("  после укладки ", (k + 1) * 0.25, " с: ", snappedf(rocks.state().kg / 1000.0, 0.1), " т, машина ", t.global_position, " тангаж ", snappedf(rad_to_deg(asin(t.fwd().y)), 0.1), " кузов ", rocks.tray.global_position - t.body_pivot.global_position)
 		t.set_route([{"p": stop, "node": "", "edge": null, "seg": 0}], true, 2.0)
 		for i in 24 * 25: await tree.process_frame; if t.is_arrived and absf(t.speed()) < 0.05: break
 		hold[0] = true; print("стоп у бровки: ", t.global_position, " до бровки ", snappedf(t.global_position.z - 5.3 - crest, 0.01), " м от заднего края кузова; в кузове ", rocks.state().kg); await wait.call(1.0)
-		for k in 4: await wait.call(0.25); print("  колёса: заморозка ", t.freeze, " парк ", t._park_t, " ", t.wheels.map(func(w): return [w.is_in_contact(), w.get_contact_point() - t.global_position, w.position.y, w.suspension_stiffness]), " масса ", t.mass, " hd ", t.hd._m, " путь ", t.route.size(), " на месте ", t.is_arrived)
 		rocks.dust_on = true; h.cmd = 1.0; var o := t.global_position
 		var c2 := o + Vector3(19.5, 0, -11.0); c2.y = o.y + 6.4
 		var a2 := func(s: float): cam.fov = 41.0; cam.look_at_from_position(c2 + Vector3(-0.12 * s, 0.05 * s, 0.1 * s), o + Vector3(0, 3.1 + 0.12 * s, -1.9), Vector3.UP)
-		if clip == 3: await wait.call(9.0)
+		var away := [false]; tree.physics_frame.connect(func() -> void:      # порода пошла — водитель с поднимающимся кузовом трогается вперёд, чтобы куча не подпёрла задний свес
+			if h.th > float(a.get("away", "0.70")) and not away[0]: away[0] = true; t.set_route([{"p": seg(m, o + Vector3(0, 0, float(a.get("awaym", "10")))), "node": "", "edge": null, "seg": 0}], false, float(a.get("awayv", "0.9"))))
+		if clip == 3: await wait.call(10.0)
 		else: await shoot.call(float(a.get("sec", "10")), "clip2", a2)
 		var c3 := o + Vector3(-12.5, 0, -14.0); c3.y = o.y + 1.7
-		var a3 := func(s: float): cam.fov = 44.0; cam.look_at_from_position(c3 + Vector3(0.1 * s, 0.04 * s, 0), o + Vector3(0, 2.7, -6.2), Vector3.UP)
+		var a3 := func(s: float): h.cmd = -1.0 if s > 6.2 else 1.0; cam.fov = 44.0; cam.look_at_from_position(c3 + Vector3(0.1 * s, 0.04 * s, 0), o + Vector3(0, 2.7, -6.2), Vector3.UP)
 		if clip != 2: await shoot.call(float(a.get("sec", "10")), "clip3", a3)
 	print("КОНЕЦ СЪЁМКИ"); tree.quit()

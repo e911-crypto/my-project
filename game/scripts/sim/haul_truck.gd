@@ -113,6 +113,7 @@ static func create(s: Dictionary) -> HaulTruck:
 	_num(t.body_pivot, s.number, 0.22, Vector3(2.687, 3.456, 0.28) - piv, PI / 2, Color.BLACK)
 	_num(t.body_pivot, s.number, 0.22, Vector3(-2.687, 3.456, 0.28) - piv, -PI / 2, Color.BLACK)
 	t.hd = HaulDrive.new(t)
+	t.add_child(VehicleLights.new(t))
 	if t.v2: var so := Soiling.new(t); t.add_child(so); so.age(1.0 + float(hash(str(s.number)) % 60) / 10.0)      # у каждой машины — своё время после мойки, 1…7 ч
 	return t
 
@@ -126,7 +127,7 @@ func _apply_drive(target: float, v: float, dt: float) -> void:
 	if hd == null: super(target, v, dt); return
 	hd.masses(); hd.tyres(dt)
 	if absf(target) < 0.05 and absf(v) < 0.6:
-		hd.pull = 0.0; hd.thr = move_toward(hd.thr, 0.0, dt * 3.0); hd.rpm = lerpf(hd.rpm, 750.0, minf(1.0, dt * 2.0)); hd.load_k = 0.06; super(target, v, dt); linear_damp = 0.0; angular_damp = 0.05; brake = 0.0; if not freeze: hd.hold()
+		hd.pull = 0.0; hd.thr = move_toward(hd.thr, 0.0, dt * 3.0); hd.rpm = lerpf(hd.rpm, hd.idle, minf(1.0, dt * 2.0)); hd.load_k = 0.06 + 0.25 * clampf((hd.idle - 750.0) / 1250.0, 0.0, 1.0); super(target, v, dt); linear_damp = 0.0; angular_damp = 0.05; brake = 0.0; if not freeze: hd.hold()
 		return      # стоянка: держат тормоза, без искусственного гашения — иначе пружины нагружены на 5–8 % больше веса
 	if not engine_on or (fault and fault.get("engine_off", false)): super(target, v, dt); return
 	if freeze: freeze = false

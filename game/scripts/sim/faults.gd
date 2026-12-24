@@ -157,16 +157,8 @@ func _wait_h(h: float) -> void:
 
 func _flow(c: Dictionary, v, f: Dictionary) -> void:
 	var mech := G.staff.on_duty("Механик по вспомогательной технике") if v is AuxVehicle else G.staff.on_duty("Механик 2-й категории")
-	c.status = "Механик в пути"
-	await _wait_h(clampf(Vector2(v.global_position.x - 230, v.global_position.z - 205).length() / 8.0 / 3600.0, 0.15, 0.6))
-	c.status = "Диагностика"
-	await _wait_h(1.0)
-	var parts: Array = f.get("parts", [])
-	var dia := []
-	for x in f.get("diagnosis", []): dia.append([x[0], x[1]] if x is Array else [x.get("method", ""), x.get("finding", "")])
-	var dv: Dictionary = G.docs.create("defect_list", {"unit": c.unit, "responsible": {"name": G.staff.short(mech), "position": mech.get("position", "")}, "fields": {"Модель": c.model, "Неисправность": c.name, "Степень": LEVELS[c.level], "Признаки": c.symptom, "Моточасы": "%.0f" % c.hours, "Место": c.place}, "columns": ["Метод проверки", "Результат"], "rows": dia})
-	G.docs.sign(dv, mech, "Механик")
-	c.docs.defects = dv.no
+	if not c.docs.has("defects"): await _diagnose(c, v, f, mech)      # после загрузки дело продолжается с того места, где остановилось
+	var parts: Array = [] if c.docs.has("work_order") else f.get("parts", [])
 	# запчасти: склад → иначе закупка (аварийная, если машина простаивает)
 	for p in parts:
 		var key: String = "CAT:" + p.catNo if p.get("catNo") else "AUX:" + p.name
@@ -181,7 +173,7 @@ func _flow(c: Dictionary, v, f: Dictionary) -> void:
 		G.add_money("parts", -q * float(G.inv.items[key].price), "Запчасть на ремонт №%s" % c.unit)
 	c.status = "Ремонт выполняется"
 	var rh: float = float(f.get("repair_h", f.get("repair", {}).get("hours", 2.0)))
-	c.docs.work_order = ShiftDocs.work_order(c, mech, f.get("repair", {}).get("ops", ["Замена неисправного узла", "Проверка работы"]), rh, dv.no).no
+	if not c.docs.has("work_order"): c.docs.work_order = ShiftDocs.work_order(c, mech, f.get("repair", {}).get("ops", ["Замена неисправного узла", "Проверка работы"]), rh, str(c.docs.defects)).no
 	var sk: float = mech.get("skill", 0.7)
 	await _wait_h(rh * (1.25 - sk * 0.4) * (G.world.shifts.helper_k(c.unit) if G.world.get("shifts") else 1.0))   # помощь водителей, прикомандированных к РМУ
 	var poor: float = 0.0 if randf() < 0.3 + sk * 0.6 else 0.6   # некачественный ремонт возможен у слабого исполнителя
@@ -199,8 +191,23 @@ func _flow(c: Dictionary, v, f: Dictionary) -> void:
 	history[c.unit].append({"t": c.t0s, "name": c.name, "hours": (G.minutes - c.t0) / 60.0, "docs": c.docs.duplicate()})
 	G.add_log("РМУ", "№%s отремонтирован (%s), простой %.1f ч — возвращён в работу" % [c.unit, ra.no, (G.minutes - c.t0) / 60.0], "good")
 
+## Выезд механика, диагностика, дефектная ведомость
+func _diagnose(c: Dictionary, v, f: Dictionary, mech: Dictionary) -> void:
+	c.status = "Механик в пути"
+	await _wait_h(clampf(Vector2(v.global_position.x - 230, v.global_position.z - 205).length() / 8.0 / 3600.0, 0.15, 0.6))
+	c.status = "Диагностика"
+	await _wait_h(1.0)
+	var dia := []
+	for x in f.get("diagnosis", []): dia.append([x[0], x[1]] if x is Array else [x.get("method", ""), x.get("finding", "")])
+	var dv: Dictionary = G.docs.create("defect_list", {"unit": c.unit, "responsible": {"name": G.staff.short(mech), "position": mech.get("position", "")}, "fields": {"Модель": c.model, "Неисправность": c.name, "Степень": LEVELS[c.level], "Признаки": c.symptom, "Моточасы": "%.0f" % c.hours, "Место": c.place}, "columns": ["Метод проверки", "Результат"], "rows": dia})
+	G.docs.sign(dv, mech, "Механик")
+	c.docs.defects = dv.no
+
 ## Аварийная закупка: заявка, сравнение поставщиков, согласование, заказ, оплата, поставка, приход
 func _purchase(c: Dictionary, key: String, q: float, mech: Dictionary) -> void:
+	if c.docs.has("order") and float(c.eta) > 0.0:                                 # деталь уже заказана до выхода из игры — ждём поставку
+		while G.minutes < float(c.eta): await get_tree().create_timer(5.0, false).timeout
+		G.inv.receive(key, q, str(c.docs.order)); c.eta = 0.0; return
 	var it: Dictionary = G.inv.items[key]
 	var emergency: bool = c.level == "serious" or c.level == "critical"
 	var down_cost: float = 5_000_000.0 if c.kind == "haul" else 400_000.0   # условная потеря выручки за сутки простоя
@@ -306,3 +313,12 @@ func to_dict() -> Dictionary:
 	var vs := {}
 	for v in G.world.vehicles: if v.has_meta("fs"): vs[v.number] = v.get_meta("fs")
 	return {"cases": cases, "history": history, "n": _n, "veh": vs}
+
+func from_dict(d: Dictionary) -> void:
+	if d.is_empty(): return
+	history = d.get("history", {}); _n = int(d.get("n", _n)); cases = d.get("cases", []); var vs: Dictionary = d.get("veh", {})
+	for v in G.world.vehicles: if vs.has(v.number): v.set_meta("fs", vs[v.number])
+	for c in cases:
+		if c.status == "Закрыт": continue
+		var v = _veh(c.unit); var f: Dictionary = db.get(c.fault, {}); if v == null or f.is_empty(): continue
+		v.fault = {"name": f.name, "engine_off": true}; _flow(c, v, f)

@@ -37,13 +37,18 @@ static func part(nm: String) -> MeshInstance3D:
 		var m2 := MeshInstance3D.new(); m2.name = "far%d" % (k + 1); m2.mesh = s2.mesh; m2.set_meta("part_boxes", []); r2.free()
 		if not _done.has(f): _done[f] = true; _fix(m2.mesh, nm)
 		m2.visibility_range_begin = [NEAR, FAR][k]; mi.add_child(m2)
-		if k == 0: mi.visibility_range_end = NEAR
-		else: (mi.get_child(mi.get_child_count() - 2) as MeshInstance3D).visibility_range_end = FAR
+		if k == 0:
+			mi.visibility_range_end = NEAR
+			var sh := MeshInstance3D.new(); sh.name = "shade"; sh.mesh = m2.mesh; sh.set_meta("part_boxes", []); sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY      # вблизи тень отбрасывает уровень L1: элемент карты теней ≈ 3 см, болты в ней не видны, а стоили 5 млн треугольников на каскад
+			sh.visibility_range_end = NEAR; mi.add_child(sh); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else: (mi.get_node("far1") as MeshInstance3D).visibility_range_end = FAR
+	if nm == "labels": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # надписи толщиной в долю миллиметра
 	return mi
 
 ## Часть дальше d метров не рисуется совсем (агрегаты и салон закрыты рамой, облицовкой, кабиной).
 static func cut_far(mi: MeshInstance3D, d: float) -> void:
 	for c in mi.get_children():
+		if str(c.name) == "shade": continue
 		if c is MeshInstance3D and (c as MeshInstance3D).visibility_range_begin >= d: c.queue_free()
 		elif c is MeshInstance3D: (c as MeshInstance3D).visibility_range_end = d
 	if mi.visibility_range_end == 0.0: mi.visibility_range_end = d

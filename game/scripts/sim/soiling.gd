@@ -21,6 +21,9 @@ var tread := 0.0
 var wall := 0.0
 var groove := 0.0              ## грунт в канавках протектора
 var wash := 0.0                ## промоины после дождя
+var film := PackedFloat32Array([0, 0, 0, 0, 0, 0])      ## вода на каждом колесе: 1 — только что из лужи; сохнет на ходу и на солнце
+var _wi: Array[int] = []       ## номер колеса сетки _mi, −1 — не колесо
+var _lf := PackedFloat32Array([-1, -1, -1, -1, -1, -1])
 var _t := 0.0
 var _mi: Array[MeshInstance3D] = []
 var _last := PackedFloat32Array([-1, -1, -1, -1, -1, -1, -1, -1])
@@ -55,13 +58,15 @@ func _ready() -> void:
 	var inv := truck.global_transform.affine_inverse()
 	for mi: MeshInstance3D in truck.find_children("*", "MeshInstance3D", true, false):
 		if not (str(mi.name).begins_with("v2_") or str(mi.name).begins_with("far")): continue
-		var wheel := false; var p: Node = mi
-		while p != null and p != truck: wheel = wheel or p is VehicleWheel3D; p = p.get_parent()
+		var wheel := false; var p: Node = mi; var wi := -1
+		while p != null and p != truck:
+			if p is VehicleWheel3D: wheel = true; wi = truck.wheels.find(p)
+			p = p.get_parent()
 		var org := Vector3.ZERO if wheel else (inv * mi.global_position).snappedf(0.001); mi.material_overlay = null
 		for i in mi.mesh.get_surface_count():
 			var b := mi.get_active_material(i) as BaseMaterial3D
 			if b != null: mi.set_surface_override_material(i, _mat(b, org, wheel))
-		_mi.append(mi)
+		_mi.append(mi); _wi.append(wi)
 	_push()
 
 ## Состояние после h часов работы без мойки (сухая дорога; w — доля сырых смен)
@@ -74,7 +79,8 @@ func expose(grams: float) -> void:
 
 func step(dt: float) -> void:
 	var gw := 0.0; var rain := 0.0; var e = G.world.env_ctrl if G.world != null else null
-	if e != null: gw = e.ground_wet; rain = 1.0 if e.weather == "rain" else 0.0
+	if e != null: gw = GroundState.get_me().wet(truck.global_position.x, truck.global_position.z) if GroundState.get_me() != null else e.ground_wet; rain = 1.0 if e.weather == "rain" else 0.0
+	_water(dt, gw, rain, e)
 	var v := absf(float(truck.speed())); var es := DustClouds.road_gps(v, truck.mass, gw) / E_REF; var ds := v * dt
 	side += (1.0 - side) * es * dt / 14400.0; top += (1.0 - top) * es * dt / 21600.0; wall += (0.95 - wall) * es * dt / 1200.0
 	var tg := lerpf(0.75, 0.35, gw); tread = lerpf(tread, tg, 1.0 - exp(-ds / 300.0))                                                       # протектор трётся о дорогу: быстро приходит к равновесию
@@ -85,6 +91,19 @@ func step(dt: float) -> void:
 		var k := exp(-dt / 5400.0); top *= k; side *= k; wall *= exp(-dt / 2700.0); wash = move_toward(wash, 1.0, dt / 1800.0)
 	elif es > 0.0: wash = move_toward(wash, 0.0, es * dt / 10800.0)
 
+## Вода на колёсах. Лужа или залитая колея смачивает за пол-оборота, сырой грунт — за десятки метров, дождь — за минуты.
+## Сохнет: на ходу вода сбрасывается и втирается в дорогу (≈ 500 м сухой дороги), стоя — испаряется. Постоянные — ОЦЕНКА.
+func _water(dt: float, gw: float, rain: float, e) -> void:
+	var gs := GroundState.get_me(); var ds := absf(float(truck.speed())) * dt; var sum := 0.0
+	for i in mini(6, truck.wheels.size()):
+		var c: Vector3 = (truck.wheels[i] as Node3D).global_position; var w: float = gs.wet(c.x, c.z) if gs != null else gw
+		var d: float = gs.depth(c.x, c.z) if gs != null else 0.0; var tg := 1.0 if d > 0.01 else smoothstep(0.40, 0.70, w); var f: float = film[i]
+		if tg > f: f += (tg - f) * (1.0 - exp(-ds / (4.0 if d > 0.01 else 20.0)))
+		if rain > 0.0: f += (1.0 - f) * (1.0 - exp(-dt / 150.0))
+		elif tg < f: f = tg + (f - tg) * exp(-ds / 500.0 - dt * (gs.evap(e) if gs != null and e != null else 0.3) / 900.0)
+		film[i] = f; sum += f / 6.0
+	var k := exp(-ds / 80.0 * smoothstep(0.5, 1.0, sum)); wall = lerpf(minf(wall, 0.18), wall, k); tread = lerpf(minf(tread, 0.15), tread, k)      # вода смывает сухую пыль с шин
+
 func wash_down() -> void: top = 0.0; side = 0.0; mud = 0.0; wall = 0.05; groove = 0.0; wash = 0.0; tread = 0.1; _push()
 
 func _process(dt: float) -> void:
@@ -94,8 +113,11 @@ func _process(dt: float) -> void:
 func _push() -> void:
 	var a := PackedFloat32Array([top, side, mud, wet, tread, wall, groove, wash]); var ch := false
 	for i in 8: ch = ch or absf(a[i] - _last[i]) > 0.003
+	for i in 6: ch = ch or absf(film[i] - _lf[i]) > 0.01
 	if not ch: return
-	_last = a
-	for mi in _mi:
+	_last = a; _lf = film.duplicate()
+	for k in _mi.size():
+		var mi := _mi[k]
 		if not is_instance_valid(mi): continue
+		if _wi[k] >= 0: mi.set_instance_shader_parameter("soil_film", film[mini(_wi[k], 5)])
 		mi.set_instance_shader_parameter("soil", Vector4(top, side, mud, wet)); mi.set_instance_shader_parameter("soil_w", Vector4(tread, wall, groove, wash))

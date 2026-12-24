@@ -39,8 +39,10 @@ func step(dt: float) -> void:
 	for i in 4: dv += ((want - defl) * 340.0 - dv * 9.0) * dt / 4.0; defl += dv * dt / 4.0
 	t.body_pivot.rotation.x = -maxf(0.0, th - clampf(defl, -0.02, 0.05))
 	# масса и центр тяжести машины — по камням, которые ещё в кузове: подвеска просаживается и отпускает сама
-	var m: float = t.empty_mass + s.kg; t.mass = m; t.load_t = s.kg / 1000.0
-	t.center_of_mass = (c_ch * (t.empty_mass - M_BODY) + (t.body_pivot.position + cb) * M_BODY + (s.c as Vector3) * s.kg) / m
-	if t.hd != null: return                                  # подвеску по массе ведёт HaulDrive
+	var m: float = t.empty_mass + s.kg_l; t.mass = m; t.load_t = s.kg / 1000.0
+	t.center_of_mass = (c_ch * (t.empty_mass - M_BODY) + (t.body_pivot.position + cb) * M_BODY + (s.c as Vector3) * s.kg_l) / m
+	if t.hd != null: t.hd.push = (s.f as Vector3).dot(t.fwd())
+	if s.kg > s.kg_l: t.apply_force(s.f, s.fp - t.global_position)      # свободная порода давит на днище
+	if t.hd != null: t.hd.idle = 750.0 + 1250.0 * clampf(valve, 0.0, 1.0) * clampf(p / 3.0e6 + 0.5, 0.5, 1.0); return                                  # подвеску по массе ведёт HaulDrive
 	var kk := 100000.0 / m                                  # жёсткость подвески в Godot — на единицу массы; настоящая — постоянная
 	for i in t.wheels.size(): var w: VehicleWheel3D = t.wheels[i]; w.suspension_stiffness = k0[i][0] * kk; w.damping_compression = k0[i][1] * sqrt(kk); w.damping_relaxation = k0[i][2] * sqrt(kk)

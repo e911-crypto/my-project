@@ -231,15 +231,25 @@ func lost() -> Array:
 	return [n, snappedf(m, 1.0)]
 
 ## Масса и центр тяжести груза, который ещё в кузове (в осях машины), и его момент вокруг оси опрокидывания, Н·м (плюс — против подъёма)
+## Уложенная насыпь едет вместе с кузовом (kg_l, c). Свободные камни давят на днище силой: нормальная составляющая веса и трение не больше
+## μ·N; остальное держит куча за машиной. Поэтому у поднятого кузова опрокидывающий момент меньше, чем от полного веса породы в его объёме.
+const FN := Vector3(0, 0.97883, 0.20467)       # нормаль днища в осях кузова (уклон 0,2091 к переду)
+const FT := Vector3(0, 0.20467, -0.97883)      # к заднему краю
+const FD := 0.2496                             # FN·p для точек днища
 func state() -> Dictionary:
-	var inv := truck.body_pivot.global_transform.affine_inverse(); var ti := truck.global_transform.affine_inverse(); var h := truck.body_pivot.global_position; var f := truck.global_transform.basis.z; f.y = 0; f = f.normalized()
-	var m := 0.0; var c := Vector3.ZERO; var mo := 0.0; var L := locked.size() > 0
-	if L and _lm > 0.0: var gc := truck.body_pivot.global_transform * _lc; m = _lm; c = ti * gc * _lm; mo = _lm * 9.81 * (gc - h).dot(f)
+	var B := truck.body_pivot.global_transform; var inv := B.affine_inverse(); var ti := truck.global_transform.affine_inverse(); var h := B.origin; var f := truck.global_transform.basis.z; f.y = 0; f = f.normalized()
+	var m := 0.0; var c := Vector3.ZERO; var mo := 0.0; var L := locked.size() > 0; var ml := 0.0
+	if L and _lm > 0.0: var gc := B * _lc; ml = _lm; c = ti * gc; mo = _lm * 9.81 * (gc - h).dot(f)
+	var fr := Vector3.ZERO
 	for i in rid.size():
 		if L and locked[i] == 1: inside[i] = 1; continue
-		var p := pos[i]; var w := kg[i]; var q := _in(inv * p); inside[i] = int(q)
-		if q: m += w; c += ti * p * w; mo += w * 9.81 * (p - h).dot(f)
-	return {"kg": m, "c": c / maxf(m, 1.0), "moment": mo}
+		var w := kg[i]; var p: Vector3 = inv * pos[i]; var q := _in(p); inside[i] = int(q)
+		if q: m += w; fr += (p - FN * (p.dot(FN) - FD)) * w
+	var fv := Vector3.ZERO; var fp := h
+	if m > 0.0:
+		var g := B.basis.orthonormalized().transposed() * Vector3(0, -9.81, 0); var n := maxf(0.0, -g.dot(FN)) * m; var tq := clampf(g.dot(FT) * m, -0.42 * n, 0.42 * n)
+		fv = B.basis.orthonormalized() * (FT * tq - FN * n); fp = B * (fr / m); var r := fp - h; mo += -fv.y * r.dot(f) + fv.dot(f) * r.y
+	return {"kg": m + ml, "kg_l": ml, "c": c, "moment": mo, "f": fv, "fp": fp}
 
 func _physics_process(dt: float) -> void:
 	tray.global_transform = truck.body_pivot.global_transform; var made := 0; _wind = DustClouds.get_me().wind().length(); _wet = DustClouds.get_me().wet()
