@@ -1,6 +1,6 @@
 # Реестр деталей HD785-7 (исполнение машины заказчика)
 
-Считает `tools/hd785_catalog/registry.py`; исполнение — `tools/hd785_catalog/variants.json`. Источники: show_v16.blend.
+Считает `tools/hd785_catalog/registry.py`; исполнение — `tools/hd785_catalog/variants.json`. Источники: show_v21.blend.
 
 «Построено» — позиция каталога есть в модели отдельной деталью со своим номером. Это счёт состава, а не проверка формы и места.
 
@@ -11,19 +11,19 @@
 | Охлаждение | 14 | 9 | 2 | 3 | 240 | 281 | 85 |
 | Топливный бак | 18 | 4 | 2 | 12 | 63 | 200 | 32 |
 | Электрика | 27 | 0 | 4 | 23 | 23 | 454 | 5 |
-| Трансмиссия, мосты, ступицы | 100 | 77 | 8 | 15 | 1571 | 1777 | 88 |
+| Трансмиссия, мосты, ступицы | 100 | 77 | 9 | 14 | 1575 | 1777 | 89 |
 | Подвеска автоматическая | 4 | 0 | 0 | 4 | 0 | 56 | 0 |
-| Гидравлика и тормоза | 90 | 21 | 5 | 64 | 384 | 1482 | 26 |
+| Гидравлика и тормоза | 90 | 27 | 7 | 56 | 502 | 1482 | 34 |
 | Рама, опоры, лестницы, выпуск, рулевое | 39 | 13 | 6 | 20 | 340 | 668 | 51 |
 | Кабина | 65 | 6 | 43 | 15 | 572 | 1082 | 53 |
 | Палубы, поручни, зеркала | 17 | 10 | 5 | 2 | 208 | 250 | 83 |
-| Капот, облицовка, щиты | 12 | 2 | 6 | 4 | 136 | 271 | 50 |
+| Капот, облицовка, щиты | 12 | 5 | 3 | 4 | 158 | 271 | 58 |
 | Колёса, автосмазка узлов | 6 | 6 | 0 | 0 | 61 | 61 | 100 |
 | Кузов и подъём | 10 | 5 | 2 | 3 | 131 | 167 | 78 |
 | Таблички | 5 | 0 | 2 | 3 | 9 | 54 | 17 |
 | Опции | 4 | 0 | 0 | 4 | 0 | 46 | 0 |
 | Доп. оборудование | 27 | 0 | 2 | 25 | 40 | 539 | 7 |
-| **Всего** | 548 | 225 | 97 | 225 | 5455 | 9481 | **58** |
+| **Всего** | 548 | 234 | 97 | 216 | 5599 | 9481 | **59** |
 
 ## Рисунки не полностью
 
@@ -71,7 +71,7 @@
 | C0110-019008 | Cooling System (Coolant Level Sensor) (With Extreme Cold Are | 0 | 3 | всё |
 | C0110-019009 | Cooling System (Brake Cooler Piping) (With Extreme Cold Area | 0 | 16 | всё |
 | C0110-019010 | Cooling System (Air Conditioner Related Parts) (With Extreme | 0 | 22 | всё |
-| C0120-009001 | Coolant Piping (Cooling Tube) (With Extreme Cold Area Specif | 32 | 32 | 18 01010-81020 |
+| C0120-009001 | Coolant Piping (Cooling Tube) (With Extreme Cold Area Specif | 32 | 32 | 18 01010-81020, 19 01643-31032 |
 | D0100-016003 | Fuel Tank (Suction Valve) (With Extreme Cold Area Specificat | 7 | 7 | 4 07002-62034 |
 | D0100-016005 | Fuel Tank (Blind Plug) | 0 | 1 | всё |
 | D0100-016006 | Fuel Tank (Related Parts) (With Extreme Cold Area Specificat | 11 | 12 | 10 02896-61009 |
@@ -135,26 +135,20 @@
 | F4400-029013 | Front Axle (Transport R.H.) | 0 | 7 | всё |
 | F4400-029014 | Front Axle (Hub, L.H.) | 18 | 19 | 6 561-27-71200 |
 | F4400-029026 | Front Axle (Transport L.H.) | 0 | 7 | всё |
-| F4400-029027 | Front Axle (Clip) | 0 | 5 | всё |
+| F4400-029027 | Front Axle (Clip) | 4 | 5 | 1 01010-81020, 2 01643-31032, 5 04434-50810 |
 | G3100-001001 | Automatic Suspension Piping (Valve) | 0 | 20 | всё |
 | G3100-001002 | Automatic Suspension Piping (Hose Clamp) | 0 | 22 | всё |
 | G3100-001003 | Automatic Suspension Piping (Clamp) | 0 | 6 | всё |
 | G3100-001004 | Automatic Suspension Piping (Block) | 0 | 8 | всё |
 | H0100-011001B | Hydraulic Tank (Tank) (1/2) | 30 | 30 | 18 01010-81230, 19 01643-31232 |
-| H0100-011003 | Hydraulic Tank (Hoist Valve) (1/3) | 0 | 6 | всё |
-| H0100-011004 | Hydraulic Tank (Hoist Valve) (2/3) | 0 | 13 | всё |
-| H0100-011005 | Hydraulic Tank (Hoist Valve) (3/3) | 0 | 22 | всё |
-| H0100-011006 | Hydraulic Tank (Hoist Valve Mounting) | 0 | 5 | всё |
 | H0100-011011 | Hydraulic Tank (Transmission Oil Filter) | 0 | 24 | всё |
-| H0100-011012A | Hydraulic Tank (Coolant Piping) | 0 | 13 | всё |
 | H0100-011014 | Hydraulic Tank (Transmission Oil Inlet Piping) | 0 | 19 | всё |
 | H0100-011015 | Hydraulic Tank (Block) | 0 | 4 | всё |
 | H0100-011016 | Hydraulic Tank (Check Valve) | 0 | 5 | всё |
 | H0100-011017 | Hydraulic Tank (Demand Valve to Filter Piping) | 0 | 15 | всё |
 | H0100-011018 | Hydraulic Tank (Demand Valve to Steering Valve) | 0 | 10 | всё |
-| H0100-011019 | Hydraulic Tank (Demand Valve to Hoist Valve) | 0 | 7 | всё |
-| H0100-011020 | Hydraulic Tank (Hoist Piping) | 0 | 36 | всё |
-| H0100-011021A | Hydraulic Tank (Return Piping) | 0 | 19 | всё |
+| H0100-011020 | Hydraulic Tank (Hoist Piping) | 31 | 36 | 7 561-61-83370, 8 01010-81225, 10 07283-34346, 11 01597-01009, 12 01643-31032, 34 07371-31465, 35 07372-21240, 36 01643-51232 |
+| H0100-011021A | Hydraulic Tank (Return Piping) | 18 | 19 | 4 02764-00607 |
 | H0100-011022 | Hydraulic Tank (Transmission to Hydraulic Tank Piping) | 0 | 27 | всё |
 | H0100-011023 | Hydraulic Tank (Emergency Steering Piping) | 0 | 6 | всё |
 | H0100-011024A | Hydraulic Tank (Sensor) | 0 | 11 | всё |
@@ -162,7 +156,7 @@
 | H0100-011026 | Hydraulic Tank (Cap) | 1 | 1 | 1 07092-01000 |
 | H0100-011027 | Hydraulic Tank (Transmission Piping) | 0 | 11 | всё |
 | H0100-011028 | Hydraulic Tank (Dump Control) | 0 | 13 | всё |
-| H0100-011029A | Hydraulic Tank (Mounting) | 17 | 28 | 18 07260-28728, 19 07299-00105, 20 561-61-81370, 21 561-61-81380, 22 01010-81230, 23 01643-31232, 24 07283-38973, 25 01643-31232, 26 01597-01211, 27 07260-25822, 28 07299-00070 |
+| H0100-011029A | Hydraulic Tank (Mounting) | 20 | 28 | 18 07260-28728, 19 07299-00105, 21 561-61-81380, 22 01010-81230, 23 01643-31232, 24 07283-38973, 25 01643-31232, 26 01597-01211, 27 07260-25822, 28 07299-00070 |
 | H0100-011030 | Hydraulic Tank (Clip) | 0 | 16 | всё |
 | H0125-004001 | Brake Control Valve (Inner Parts) | 0 | 5 | всё |
 | H0125-004002 | Brake Control Valve (Mounting) | 0 | 2 | всё |
@@ -300,14 +294,11 @@
 | L3320-003001A | Sideview Mirror (Mirror) (Additional Rearview Mirror, R.H.,R | 15 | 16 | 6 56D-86-32313 |
 | L3320-003002 | Sideview Mirror (Wiring Harness R.H.) (Additional Rearview M | 0 | 15 | всё |
 | L3320-003003 | Sideview Mirror (Wiring Harness) (Additional Rearview Mirror | 1 | 17 | 2 569-95-82550, 3 01010-81020, 4 01643-31032, 5 134-06-38270, 6 08041-02500, 7 01023-10512, 8 04434-50810, 9 04434-51010, 10 198-06-53520, 11 04434-51410, 12 01010-81016, 13 01643-31032, 14 01010-81020, 15 01643-31032 … ещё 2 |
-| M3110-028001 | Radiator Guard (Radiator Shutter) | 24 | 25 | 5 09415-02512 |
 | M3130-002001 | Radiator Curtain (Battery Disconnect Switch) | 0 | 3 | всё |
 | M3141-005001 | Engine Hood (Without EC Regulation Arrangement) | 10 | 20 | 5 01010-81025, 6 01643-31032, 7 569-54-81251, 8 01010-80820, 9 01643-30823, 10 207-57-11260, 11 23S-54-27190, 16 01010-81225, 17 01643-31232, 18 09415-03614, 19 561-54-61290 |
 | M3150-009001A | Fire Protection (Engine Rear Cover) (Engine Side Cover) | 0 | 23 | всё |
 | M3150-009002 | Fire Protection (Exhaust Cover) (Engine Side Cover) | 0 | 19 | всё |
 | M3150-009003 | Fire Protection (Cover) (Engine Side Cover) | 0 | 40 | всё |
-| M3210-016001 | Fender (L.H.) (Extreme Cold Area Specification (-40 deg C),W | 12 | 22 | 2 09415-05016, 3 09415-02512, 8 01010-81220, 11 561-84-86180, 12 08034-20519, 13 09415-02512, 15 01010-81020, 16 01643-31032, 17 04434-50810, 18 01010-81016, 19 01643-31032 |
-| M3210-016002 | Fender (R.H.) (Extreme Cold Area Specification (-40 deg C),W | 12 | 23 | 2 09415-05016, 3 09415-02512, 8 01010-81220, 11 561-84-86180, 12 08034-20519, 13 09415-02512, 15 561-85-81170, 16 01010-81020, 17 01643-31032, 18 04434-50810, 19 01010-81016, 20 01643-31032 |
 | M3310-003001A | Fuel Tank Ladder (For EU Arrangement) | 3 | 13 | 2 561-54-8A911, 3 569-54-8A540, 4 569-54-8A550, 5 561-54-88340, 6 428-T86-1650, 7 569-54-8A590, 8 01010-81040, 9 01643-31032, 10 01010-81045, 11 01643-31032 |
 | M3810-001001 | Engine Under Guard | 4 | 12 | 4 561-54-66250, 5 01010-82080, 6 01580-12016, 7 01643-32060, 8 04434-52310, 9 01010-81016, 10 01643-31032, 11 01010-81025, 12 01643-31032 |
 | T3110-094001 | Body (Extreme Cold Area Specification (-40 deg C),Width 5530 | 12 | 15 | 11 561-84-81160, 13 569-74-61D10, 14 01571-01016, 15 01573-20205 |

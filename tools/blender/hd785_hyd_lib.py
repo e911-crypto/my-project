@@ -7,7 +7,7 @@
   - торцевое уплотнение: резьба и канавка — SAE J1453 (кольца 02896-61008/09/12/15/18 — Ø 7,65/9,25/12,42/15,6/18,77 × 1,78);
   - резьба ввёртного конца — по кольцу 07002-6DDss (DD — резьба M10/14/18/20/24/33, шаг 1…2);
   - фланцы 07371-3xxyy — SAE J518 код 61 (½ пары), головка и шаг болтов — по стандарту, резьба болтов — по номерам каталога;
-  - скобы 07283-3DDPP: DD — Ø трубы, PP — шаг концов (мм).
+  - скобы 07283-3DDPP: DD — Ø трубы, PP — вылет концов от оси трубы (≈ D/2 + 25 у М10), мм; шаг концов ≈ D + d + 2.
 Высоты и вылеты колен рукавов, длины ниппелей, толщины стенок трубок — ОЦЕНКА.
 
 Объекты: имя «тег@номер@рисунок». Рукав в сборе — один объект (наружный слой, муфты, фитинги, накидные гайки); внутренний слой и
@@ -339,17 +339,17 @@ FER = {2: 0.030, 3: 0.035, 4: 0.042, 5: 0.050, 6: 0.038, 10: 0.044, 12: 0.052, 1
 class End:
     """Конец рукава: P — точка торца уплотнения, a — ось от порта, ang — 0 / 45 / 90, d — куда смотрит стебель (для 45 / 90), flange — номер полуфланца."""
 
-    def __init__(self, P, a, ang=0, d=None, flange=None):
-        self.P, self.a, self.ang, self.flange = V(P), V(a).normalized(), ang, flange
+    def __init__(self, P, a, ang=0, d=None, flange=None, L0=None):
+        self.P, self.a, self.ang, self.flange, self.L0 = V(P), V(a).normalized(), ang, flange, L0      # L0 — вылет прямого конца по замеру (иначе END)
         self.d = self.a.copy() if not ang else (lambda t: (self.a * math.cos(math.radians(ang)) + (t - self.a * t.dot(self.a)).normalized() * math.sin(math.radians(ang))).normalized())(V(d))
 
     def start(self, code):
-        L0, H, L = END[code]
+        L0, H, L = END[code]; L0 = self.L0 or L0
         return (self.P + self.a * L0, self.d) if not self.ang else (self.P + self.a * H + self.d * L, self.d)
 
     def len(self, code):
         """Длина от точки отсчёта каталожной длины (торец прямого конца, ось порта у колена) до гибкой части."""
-        L0, H, L = END[code]
+        L0, H, L = END[code]; L0 = self.L0 or L0
         return L0 if not self.ang else L
 
 

@@ -176,6 +176,9 @@ def tower_fn(right):
         f = SD.smax(f, -ext_z(P, slot, az - FORK_IN, az + FORK_IN, 0.012), 0.004)                                  # прорезь под проушину штока
         f = SD.smin(f, cz(P, ax - D.PIN_BOLTS["A"], ay, 0.024, FORK_Z[1] - 0.030, FORK_Z[1] + 0.010, 0.002), 0.004)      # площадка под флажок пальца A
         f = np.minimum(f, cz(P, ax - D.PIN_BOLTS["A"], ay, D.PIN_BOSS_R, FORK_Z[1] - 0.020, D.PIN_BOSS["A"]))                    # прилив стопорного болта
+        if right:                                                                                                  # прилив и бобышка клипсы кабеля датчика стойки (рис. 346)
+            q = D.CLIP_PAD_R; ov = np.hypot(x - np.clip(x, q["xb"], q["xa"]), y - q["y"]) - q["r"]
+            f = SD.smin(f, SD.smax(ov, np.maximum(z - q["z"], FORK_Z[1] - 0.020 - z), 0.003), 0.005); f = SD.smin(f, cz(P, q["xa"], q["y"], q["br"], FORK_Z[1] - 0.020, q["ze"], 0.0015), 0.003)
         f = np.maximum(f, -cz(P, ax, ay, 0.0403, 2.55, 3.05))                                                      # расточка под палец 561-40-81540
         for wz, wy in D.TOWER_WIN: f = np.maximum(f, -cx(P, wz, wy, D.TOWER_WIN_R, 0.40, 0.760))
         if right:                                                                                                  # труба выпуска: внутренняя стенка коробки и проход в вынос
@@ -317,7 +320,7 @@ def _bool_once(bm, cutter):
     for me in ms + [new]: bpy.data.meshes.remove(me)
 
 
-ARM_TAP = [((D.FL_R_X + D.FL_T - 0.0105, y, z), (1, 0, 0), 0.0079, 0.0277) for z, y in ((D.FL_ZC - 0.185, D.FL_YC), (D.FL_ZC - 0.170, D.FL_YC + 0.185), (D.FL_ZC, D.FL_YC + 0.185), (D.FL_ZC + 0.170, D.FL_YC + 0.185), (D.FL_ZC + 0.185, D.FL_YC))]   # концы болтов М18 фланца R.H. — в листах выноса и валике за фланцем
+ARM_TAP = [((D.FL_R_X + D.FL_T - 0.0105, y, z), (1, 0, 0), 0.00775, 0.0277) for z, y in D.FLR_HOLES]   # концы болтов М18 фланца R.H. — в листах выноса и валике за фланцем
 
 
 def tapped(bm, fn, holes):
@@ -456,6 +459,7 @@ def crossbeam(bm):
 
 def flanges(bm):
     """Фланцы задних опор палубы J3210: раскладка отверстий прежняя (под болты опор), место — новое."""
+    import hd785_ext_lib as XL
     b = _base(); zc, yc, h = D.FL_ZC, D.FL_YC, D.FL_HALF
     hs = [(zc + dz, yc + dy) for dz in (-0.17, -0.102, -0.034, 0.034, 0.102, 0.17) for dy in (-0.185, 0.185)] + [(zc + dz, yc + dy) for dz in (-0.185, 0.185) for dy in (-0.09, 0.0, 0.09)]
     win = [(zc + p * 0.062 - 0.050 * math.cos(a), yc + q * 0.066 + 0.050 * math.sin(a)) for p, q, a0 in ((-1, -1, -90), (-1, 1, 0), (1, 1, 90), (1, -1, 180)) for a in np.radians(np.linspace(a0, a0 + 90, 9))]    # окно 0,224 × 0,232 с углами R 50 ([190] сбоку)
@@ -466,28 +470,16 @@ def flanges(bm):
     x0, x1, z0, z1 = D.ARM_R; y0, y1 = D.ARM_R_Y; t = 0.016; e = 0.0004; xf = D.FL_R_X
     b._box(bm, xf + D.FL_T - 0.001, x0 + 0.006, y1 - t, y1, z0, z1); b._box(bm, xf + D.FL_T - 0.001, x0 + 0.006, y0, y0 + t, z0, z1)
     for za in (z0, z1 - t): b._box(bm, xf + D.FL_T - 0.001, x0 + 0.006, y0 + t - e, y1 - t + e, za, za + t)
-    hs7 = [(zc + dz, yc + dy) for dz, dy in ((-0.17, 0.185), (0.0, 0.185), (0.17, 0.185), (-0.185, 0.0), (0.185, 0.0), (-0.17, -0.185), (0.17, -0.185))]
-    pw, pt = 0.125, 3.075
-    pi = [(zc - h, yc - h), (zc - pw, yc - h), (zc - pw, pt), (zc + pw, pt), (zc + pw, yc - h), (zc + h, yc - h), (zc + h, yc + h), (zc - h, yc + h)]
-    b._prism_zy(bm, pi, xf, xf + D.FL_T, [b._circ(a, c, 0.00775, 12)[::-1] for a, c in hs7])
+    b._prism_zy(bm, XL.rpoly([p[:2] for p in D.FLR_PTS], [p[2] for p in D.FLR_PTS], 6), xf, xf + D.FL_T, [b._circ(a, c, 0.0079, 12)[::-1] for a, c in D.FLR_HOLES])      # Ø на 0,3 мм больше резьбы ARM_TAP: резец не режет фланец по касательной
     for x in (x0, xf + D.FL_T): bead(bm, [Vector((x, y, z)) for y, z in ((y0, z0), (y1, z0), (y1, z1), (y0, z1), (y0, z0))], 0.008)
 
 
 def arm_tabs(bm):
-    """Две гнутые скобы на плече R.H. (рис. 637, 444): верхняя полка с двумя отверстиями, загиб по краю R 18, косынки по торцам, шов по стенке."""
-    b = _base(); t = 0.012; ro, ri = 0.018, 0.006; e = 0.0004
-    for x0, x1, zw, z1, y, lip, side, holes, dh, dn in (D.ARM_TAB_F, D.ARM_TAB_R):
-        s = 1 if z1 > zw else -1; q = np.radians(np.linspace(90, 0, 7)); zc, yc = z1 - s * ro, y - ro
-        pr = [(zw - s * 0.004, y)] + [(zc + s * ro * math.cos(a), yc + ro * math.sin(a)) for a in q] + [(z1, y - lip), (z1 - s * t, y - lip)] + [(zc + s * ri * math.cos(a), yc + ri * math.sin(a)) for a in q[::-1]] + [(zw - s * 0.004, y - t)]
-        k = bmesh.new(); b._prism_zy(k, b._ccw(pr), x0, x1); bmesh.ops.recalc_face_normals(k, faces=k.faces[:]); v0 = k.calc_volume()
-        for hx, hz in holes:
-            c = bmesh.new(); b._rev(c, (hx, y - 0.05, hz), (0, 1, 0), [(0.0, 0.0), (dh / 2, 0.0), (dh / 2, 0.1), (0.0, 0.1)], 24); bmesh.ops.remove_doubles(c, verts=c.verts[:], dist=1e-7); bmesh.ops.recalc_face_normals(c, faces=c.faces[:]); k = SD.bool_bm(k, c, "DIFFERENCE") or k
-        v1 = k.calc_volume(); assert abs((v0 - v1) - 2 * math.pi * dh ** 2 / 4 * t) < 0.05 * (v0 - v1), ("скоба: отверстия", v0, v1)
-        m = bpy.data.meshes.new("tab"); k.to_mesh(m); k.free(); bm.from_mesh(m); bpy.data.meshes.remove(m)
-        for xa in (x0 + e, x1 - 0.010 - e): b._prism_zy(bm, b._ccw([(zw - s * 0.004, y - t + e), (z1 - s * (t - e), y - t + e), (z1 - s * (t - e), y - lip), (zw - s * 0.004, y - side)]), xa, xa + 0.010)
-        if dn:
-            for hx, hz in holes: b._tube(bm, (hx, y - t + e, hz), (0.0, -1.0, 0.0), dn / 2, 0.0165, 0.018 + e, 24)      # приварные гайки М20
-        bead(bm, [Vector(p) for p in ((x0, y - side, zw), (x0, y, zw), (x1, y, zw), (x1, y - side, zw))], 0.006)
+    """Две скобы на плече R.H. (рис. 637, 444, 441) — та же форма, что у скоб опоры 81795: лист 12 мм, загибы R 18 по боковым кромкам, отгиб к стенке; шов по стенке."""
+    import hd785_deck as DK
+    for x0, x1, zw, z1, y, holes, dh, nut in (D.ARM_TAB_F, D.ARM_TAB_R):
+        DK.tab81795(bm, x0, x1, zw, z1, y, holes, dh, nut)
+        bead(bm, [Vector(p) for p in ((x0, y - 0.030, zw), (x0, y - 0.018, zw), (x0 + 0.005, y - 0.005, zw), (x0 + 0.018, y, zw), (x1 - 0.018, y, zw), (x1 - 0.005, y - 0.005, zw), (x1, y - 0.018, zw), (x1, y - 0.077, zw))], 0.006)
 
 
 def loft(bm, A, B):
@@ -926,16 +918,22 @@ def bumper(bm):
     for x, y in D.BUMPER_M16: FST.nut(bm, Vector((x, y, zf - t - 0.0002)), Vector((0, 0, -1)), 0.016, 0.013, conv=_base()._bl)      # приварные гайки М16 под ступени J3240 — ОЦЕНКА (гаек в группе J3240 нет)
 
 
+def tower_put(bm, sx):
+    """Башня одного борта со сверловкой → в общую сетку (отдельно — для правки рамы готовой сцены)."""
+    hs, dw = rear_mount_frame(sx); ax = Vector((sx, 0, 0)); fr = Vector((0, 0, -1))
+    td = [(Vector((sx * 0.598, y, z)), ax, r, 0.034) for (z, y), r in [(h, 0.00875) for h in hs] + [(dw, 0.0091)]] + [(Vector((sx * (D.SUSP_A[0] - D.PIN_BOLTS["A"]), D.SUSP_A[1], D.PIN_BOSS["A"])), fr, 0.0060, 0.030), (Vector((sx * _bx, _by + D.PIN_BOLTS["B"], _bz + D.PIN_BOSS["B"])), fr, 0.0060, 0.030)]
+    td += [(Vector((sx * (xt + 0.002), y, z)), -ax, 0.0051, 0.030) for z, y, _, xt in D.acc_bosses(sx)]                                      # M12 под лапы кронштейнов аккумуляторов H3530
+    if sx < 0: td += [(Vector((D.EXH_BR2[0] + 0.002, y, D.EXH_BR2[1])), ax, 0.0051, 0.032) for y in D.EXH_BR2[2]] + [(Vector((-0.902, y, z)), ax * -1.0, 0.0051, 0.056) for y, z in D.TOWER_M12_R] + [(Vector((-D.CLIP_PAD_R["xa"], D.CLIP_PAD_R["y"], D.CLIP_PAD_R["ze"])), fr, 0.0042, 0.028)]      # кронштейн 2 тройника: резьба М12; клипса датчика — М10
+    put(bm, cached("tower_R" if sx < 0 else "tower_L", lambda: tower(sx < 0)), sx, "башня", [8 + 9] if sx < 0 else [7 + 7], td,
+        [(Vector((sx * (D.SUSP_A[0] - D.PIN_BOLTS["A"]), D.SUSP_A[1], FORK_Z[1] + 0.0102)), -fr, D.PIN_BOSS_R, 0.0225, 0.022), (Vector((sx * _bx, _by + D.PIN_BOLTS["B"], _bz + D.LUG_B["front"][1] + 0.0002)), -fr, D.PIN_BOSS_R, 0.0245, 0.022)])          # R 18,5 оставлял бортик сетки 3 мм у подножия прилива
+
+
 def weldment(bm):
     b = _base(); del STAT[:]
     tz, ty, r1, r0 = D.CROSS_TUBE; sx_, sy, sz = D.SUSP_T
     for sx in (1, -1):
         hs, dw = rear_mount_frame(sx); ax = Vector((sx, 0, 0)); fr = Vector((0, 0, -1))
-        td = [(Vector((sx * 0.598, y, z)), ax, r, 0.034) for (z, y), r in [(h, 0.00875) for h in hs] + [(dw, 0.0091)]] + [(Vector((sx * (D.SUSP_A[0] - D.PIN_BOLTS["A"]), D.SUSP_A[1], D.PIN_BOSS["A"])), fr, 0.0060, 0.030), (Vector((sx * _bx, _by + D.PIN_BOLTS["B"], _bz + D.PIN_BOSS["B"])), fr, 0.0060, 0.030)]
-        td += [(Vector((sx * (xt + 0.002), y, z)), -ax, 0.0051, 0.030) for z, y, _, xt in D.acc_bosses(sx)]                                      # M12 под лапы кронштейнов аккумуляторов H3530
-        if sx < 0: td += [(Vector((D.EXH_BR2[0] + 0.002, y, D.EXH_BR2[1])), ax, 0.0051, 0.032) for y in D.EXH_BR2[2]] + [(Vector((-0.902, y, z)), ax * -1.0, 0.0051, 0.056) for y, z in D.TOWER_M12_R]                      # кронштейн 2 тройника: резьба М12
-        put(bm, cached("tower_R" if sx < 0 else "tower_L", lambda: tower(sx < 0)), sx, "башня", [8 + 9] if sx < 0 else [7 + 7], td,
-            [(Vector((sx * (D.SUSP_A[0] - D.PIN_BOLTS["A"]), D.SUSP_A[1], FORK_Z[1] + 0.0102)), -fr, D.PIN_BOSS_R, 0.0225, 0.022), (Vector((sx * _bx, _by + D.PIN_BOLTS["B"], _bz + D.LUG_B["front"][1] + 0.0002)), -fr, D.PIN_BOSS_R, 0.0245, 0.022)])          # R 18,5 оставлял бортик сетки 3 мм у подножия прилива
+        tower_put(bm, sx)
         put(bm, cached("tail", tail), sx, "хвост", None, [(Vector((sx * D.SUSP_BOSS_X[0], sy + 0.085 * D.SUSP_FLAG[0], sz + 0.085 * D.SUSP_FLAG[1])), ax, 0.0060, 0.030), (Vector((sx * D.SUSP_BOSS_X[0], *D.HORN_M10)), ax, 0.0042, 0.032)])
         if sx < 0:
             for y, z in D.HORN_BOSS_R: b._tube(bm, (-D.HORN_X[0] - 0.002, y, z), (1.0, 0.0, 0.0), 0.0042, 0.014, 0.014, 24); bead(bm, [Vector((-D.HORN_X[0], y + 0.014 * math.cos(a), z + 0.014 * math.sin(a))) for a in np.linspace(0, 2 * math.pi, 17)], 0.003)

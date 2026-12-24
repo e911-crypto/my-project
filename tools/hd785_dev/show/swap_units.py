@@ -53,6 +53,8 @@ for c, L in by.items():
 for o in fresh:                                                                         # имя без «.001»: прежняя деталь уже удалена
     if "@" not in o.name and re.search(r"\.\d{3}$", o.name) and base(o.name) not in bpy.data.objects: o.name = base(o.name)
 bpy.data.batch_remove([o for o in bpy.data.objects if not o.users_collection] + rest)
+if os.environ.get("PATCH"):                                                               # PATCH=модуль — правка рамы тем же проходом: модуль.patch(модуль.frame())
+    import importlib; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); P_ = importlib.import_module(os.environ["PATCH"]); P_.patch(P_.frame())
 bpy.context.view_layer.update(); low = [o.name for o in bpy.data.objects if o.type == "MESH" and min((o.matrix_world @ Vector(q)).z for q in o.bound_box) < -0.05]
 print("деталей в сцене %d, ниже земли %d %s" % (sum(o.type == "MESH" for o in bpy.data.objects), len(low), low[:5]), flush=True)
 bpy.data.batch_remove([m for m in bpy.data.meshes if m.users == 0]); bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(out), compress=True); print("SAVED %.0f с" % (time.time() - t0))

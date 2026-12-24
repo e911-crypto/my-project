@@ -27,4 +27,4 @@ cat "$F"/full/show_v17.blend.?? > "$R/show/show_v17.blend"
 want=$(cut -d' ' -f1 "$F/full/SHA256"); have=$(sha256sum "$R/show/show_v17.blend" | cut -d' ' -f1)
 if [ "$want" != "$have" ]; then echo "НЕ СОВПАЛО: сцена скачана не полностью ($have)" >&2; exit 1; fi
 cp "$F/full/names_v17.txt" "$R/show/"; cp "$F/wip/hyd_hoist_valve.blend" "$R/tx/hv/hv.blend"; cp "$F/wip/hyd_tank_v18.blend" "$R/tx/dv/tk.blend"
-echo "СОВПАДАЕТ: $R/show/show_v17.blend — продолжать с раздела 5.23 docs/HD785_HANDOFF.md"
+echo "СОВПАДАЕТ: $R/show/show_v17.blend — продолжать с раздела 5.24 docs/HD785_HANDOFF.md"

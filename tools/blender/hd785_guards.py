@@ -17,11 +17,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hd785_ext_lib as X  # noqa: E402
 import hd785_frame_dims as D  # noqa: E402
 import hd785_fastener as FST  # noqa: E402
+import hd785_fenders as FE  # noqa: E402
 import hd785_frame as F  # noqa: E402
 from hd785_ext_lib import EX, EY, EZ, circ, path2, perf, rect, rpoly  # noqa: E402
 from hd785_frame import _bl  # noqa: E402
 
-GFL, GFR, GPR, GPL = "M3210-016001", "M3210-016002", "E0820-004001", "E0820-004002"
+GPR, GPL = "E0820-004001", "E0820-004002"
 GSW, GSG, GHD = "W3132-009001", "W3132-009004", "M3141-005001"
 GCR, GCL, GSL, GSR, GUG = "M3142-003001", "M3142-003002", "J3220-101004", "J3220-101013", "M3810-001001"
 
@@ -54,81 +55,6 @@ def sheet(coll, M, tag, pn, fig, prof, x0, x1, t=0.0032, mat="ext_black", holes=
     bm = bmesh.new(); Q = path2(prof, rad, 4); S = Q[-1][0]
     X.bent(bm, rpoly(rect(0, x0, S, x1), rc, 3), [circ(s, x, ra, 12) for s, x, ra in holes], t, Q, lambda a, b, v: V((v, b, a)), r=0.0008)
     return X.obj(coll, M, tag, pn, fig, bm, mat), S
-
-
-# ================================================================ крылья за передними колёсами M3210
-FX0, FXT, FX1 = 1.150, 1.360, 2.630                                   # внутренний край полки низа и верха, наружный край (рис. 675: 1,48 и 1,27 м)
-FTF, FTR, FLO = (1.800, 3.040), (1.600, 3.040), (1.030, 2.075)        # верх спереди, верх сзади, низ (z, y) — среднее по двум фото
-FLAP = (0.945, 0.985)                                                 # низ резины y, z (IMG_1619: 0,92…0,99; IMG_1621: 0,90…0,97)
-
-
-def fender(coll, M, s):
-    fig = GFL if s > 0 else GFR; out = []; sx = lambda x: s * x; t = 0.0045; dn = 0.052
-    a = V((0, FLO[1] - FTR[1], FLO[0] - FTR[0])); L = a.length; a.normalize(); nb = V((0, a.z, -a.y))       # вдоль ската вниз, нормаль ската
-    if nb.z < 0:
-        nb = -nb                                                      # к колесу (вперёд-вниз)
-    bm = bmesh.new()
-    # верхняя полка, скат, нижняя полка с болтами
-    zr, yr = FTR; zf, yf = FTF; zl, yl = FLO
-    face(bm, [(sx(FXT), yf, zf), (sx(FX1), yf, zf), (sx(FX1), yr, zr), (sx(FXT), yr, zr)], t, (0, -1, 0), [((sx(x), yf, zf - 0.075), 0.007) for x in (1.45, 1.75, 2.30, 2.55)])
-    face(bm, [(sx(FXT), yr, zr), (sx(FX1), yr, zr), (sx(FX1), yl, zl), (sx(FX0), yl, zl), (sx(FX0), yl + 0.045, zl + 0.045 * (zr - zl) / (yr - yl))], t, nb, [((sx(2.22), 2.62, zl + (2.62 - yl) * (zr - zl) / (yr - yl)), 0.026)])
-    xb = [FX0 + 0.035 + k * (FX1 - FX0 - 0.07) / 8 for k in range(9)]
-    face(bm, [(sx(FX0), yl, zl), (sx(FX1), yl, zl), (sx(FX1), yl - dn, zl), (sx(FX0), yl - dn, zl)], t, (0, 0, 1), [((sx(x), yl - 0.028, zl), 0.007) for x in xb])
-    # передняя кромка полки и рёбра: наружное, среднее, внутреннее
-    face(bm, [(sx(FXT), yf, zf), (sx(FX1), yf, zf), (sx(FX1), yf - 0.045, zf), (sx(FXT), yf - 0.045, zf)], t, (0, 0, -1))
-    rib = [(yf - t, zf - t), (yr - t, zr + 0.002), (yl + 0.004, zl + t + 0.003), (yl - 0.012, zl + 0.012), (2.900, 1.760), (2.925, zf - t)]
-    for x, d in ((FX1, -1), (1.950, -1), (FXT, 1)):
-        face(bm, [(sx(x), y, z) for y, z in rib], t, (s * d, 0, 0), rc=[0.0, 0.0, 0.004, 0.01, 0.12, 0.006])
-    out.append(X.obj(coll, M, "fender", "561-54-8A511" if s > 0 else "561-54-8A171", fig, bm, "ext_black"))
-    # резина 561-54-87410 / 87420, планка 561-54-61541, 9 болтов М12×30 с гайками, приваренными к полке
-    bm = bmesh.new(); Q = path2([(zl - 0.0002, yl - 0.004), (zl - 0.002, yl - 0.30), (FLAP[1], FLAP[0])], [0.8], 8); S = Q[-1][0]; tr = 0.008
-    X.bent(bm, rpoly(rect(0, FX0 + 0.004, S, FX1 - 0.004), 0.012, 4), [circ(0.024, x, 0.007, 12) for x in xb], tr, Q, lambda p, q, v: V((sx(v), q, p - tr if False else p)), r=0.002)
-    fl = X.obj(coll, M, "fender_flap", "561-54-87410" if s > 0 else "561-54-87420", fig, bm, "ext_rubber", 1200.0); out.append(fl)
-    zs = [(-v.co.y, v.co.x) for v in fl.data.vertices if v.co.z > yl - 0.06]; zb = min(z for z, _ in zs)     # тыльная плоскость резины у планки
-    bm = bmesh.new(); face(bm, [(sx(FX0 + 0.006), yl - 0.006, zb), (sx(FX1 - 0.006), yl - 0.006, zb), (sx(FX1 - 0.006), yl - 0.048, zb), (sx(FX0 + 0.006), yl - 0.048, zb)], 0.0045, (0, 0, -1), [((sx(x), yl - 0.028, zb), 0.007) for x in xb], rc=0.004)
-    out.append(X.obj(coll, M, "fender_strip", "561-54-61541", fig, bm, "ext_black"))
-    bm = bmesh.new()
-    for x in xb:
-        out += X.bolt(coll, M, fig, "01010-81230", "01643-31232", 0.012, 0.030, (sx(x), yl - 0.028, zb - 0.0045), -EZ); FST.nut(bm, V((sx(x), yl - 0.028, zl + t)), EZ, 0.012, 0.010, conv=_bl)
-    out.append(X.obj(coll, M, "fender_weld_nuts", "561-54-8A511" if s > 0 else "561-54-8A171", fig, bm, "ext_black"))
-    # кожух фары 561-86-8A990 (клин у наружного нижнего угла) и фара 562-06-3A330
-    lp = lambda d, h: V((0, yl, zl)) - a * d - nb * h                 # d — вверх по скату от низа, h — от ската назад
-    x0, x1 = 2.375, FX1 - 0.004; bm = bmesh.new(); ap, tp, lo = lp(0.115, 0.205), lp(0.315, 0.0004), lp(0.045, 0.0004); tk = 0.003
-    P = lambda x, q: V((sx(x), q.y, q.z))
-    for x, d in ((x0, 1), (x1, -1)):
-        face(bm, [P(x, lo), P(x, tp), P(x, ap)], tk, (s * d, 0, 0), [(P(x, (lo + tp + ap * 1.2) / 3.2), 0.0125)], rc=0.006)
-    dd = 0.001; face(bm, [P(x0 + tk, tp), P(x1 - tk, tp), P(x1 - tk, ap), P(x0 + tk, ap)], tk, lo - tp, rc=0.001)
-    for u0, u1 in ((x0 - 0.028, x0), (x0 + tk, x1 - tk)):             # отбортовки к скату
-        q0, q1 = (lp(0.075, dd), lp(0.285, dd)) if u0 < x0 else (lp(0.258, dd), lp(0.285, dd)); face(bm, [P(u0, q0), P(u1, q0), P(u1, q1), P(u0, q1)], tk, -nb, rc=0.002)
-    cv = X.obj(coll, M, "fender_lamp_cover", "561-86-8A990", fig, bm, "ext_black"); out.append(cv)
-    bm = bmesh.new()
-    for x in (x0 + 0.035, x1 - 0.035):
-        X.rev(bm, P(x, lp(0.180, 0.0)) + V((0, 0, 0)), V((s * (1 if x < 2.5 else -1), 0, 0)), [(0.0001, 0.0), (0.0135, 0.0), (0.0135, 0.002), (0.0001, 0.002)], 16)
-    bm.free()
-    c = P((x0 + x1) / 2, lp(0.150, 0.062)); f = (-nb * 0.95 + a * 0.25 - V((0, 0.35, 0))).normalized(); ex = EX * s; uu = f.cross(ex).normalized()
-    bm = bmesh.new(); hw = 0.056
-    X.plate(bm, c - f * 0.030, ex, uu, f, rpoly(rect(-hw, -hw, hw, hw), 0.010, 4), 0.046, r=0.004)
-    for k in range(6):
-        X.plate(bm, c - f * 0.056 + ex * (-0.045 + k * 0.018 - 0.0015), uu, f, ex, rpoly(rect(-0.048, 0.0, 0.048, 0.027), 0.006, 3), 0.003, r=0.0008)
-    X.rev(bm, c - uu * (hw - 0.001), -uu, [(0.0001, 0.0), (0.012, 0.0), (0.012, 0.016), (0.005, 0.018), (0.005, 0.040), (0.0001, 0.040)], 16)
-    out.append(X.obj(coll, M, "side_lamp", "562-06-3A330", fig, bm, "ext_black", 2700.0))
-    bm = bmesh.new()
-    for i in (-1, 0, 1):
-        for j in (-1, 0, 1):
-            X.rev(bm, c + f * 0.0165 + ex * (i * 0.032) + uu * (j * 0.032), f, [(0.0001, 0.0), (0.0145, 0.0), (0.0140, 0.0035), (0.006, 0.0050), (0.0001, 0.0050)], 18)
-    out.append(X.obj(coll, M, "side_lamp_lens", "562-06-3A330", fig, bm, "ext_led", 1200.0))
-    for x in (x0 - 0.014,):
-        for d_ in (0.115, 0.245):
-            out += X.bolt(coll, M, fig, "01010-81220", "01643-31232", 0.012, 0.020, P(x, lp(d_, dd + tk)), -nb)
-    # кожух жгута 561-85-81150 / 81160 — по скату снизу
-    bm = bmesh.new(); q0, q1 = lp(0.30, -0.0052), lp(L - 0.16, -0.0052); w = 0.030; xx = 2.455
-    for dx, h in ((-w, 0.0), (w, 0.0)):
-        pass
-    X.bar(bm, P(xx, (q0 + nb * 0.014)), P(xx, (q1 + nb * 0.014)), EX, 0.055, 0.026, 0.006)
-    out.append(X.obj(coll, M, "fender_harness_cover", "561-85-81150" if s > 0 else "561-85-81160", fig, bm, "ext_black", 1500.0))
-    for x in (1.45, 1.75, 2.30, 2.55):                                 # к скобам опоры — болты М12×30 снизу
-        out += X.bolt(coll, M, fig, "01010-81230", "01643-31232", 0.012, 0.030, (sx(x), yf + 0.0002, zf - 0.075), EY)
-    return out
 
 
 # ================================================================ лампы весоизмерения E0820
@@ -645,6 +571,6 @@ def under_guard(coll, M):
 def build_guards(coll, M):
     M = dict(X.mats(M)); M["ext_yellow"] = M["yellow"]; n0 = len(coll.objects)       # одна жёлтая краска с палубой и опорой
     for s in (1, -1):
-        fender(coll, M, s); side_covers(coll, M, s); arm_steps(coll, M, s)
+        FE.build(coll, M, s); side_covers(coll, M, s); arm_steps(coll, M, s)
     payload_lamps(coll, M); switch_box(coll, M); rh_mudguard(coll, M); hood(coll, M); under_guard(coll, M)
     return list(coll.objects)[n0:]

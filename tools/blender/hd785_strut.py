@@ -337,6 +337,7 @@ class Kit:
             if dh:
                 for q in b.verts: q.co.z += dh * 1e-3
             bmesh.ops.recalc_face_normals(b, faces=b.faces[:])
+            if all(e.is_manifold for e in b.edges) and b.calc_volume(signed=True) < 0: bmesh.ops.reverse_faces(b, faces=b.faces[:])       # изогнутую трубу пересчёт нормалей выворачивает целиком
         self.L.append(dict(fig=fig, tag=tag, pn=pn, G=G, rho=rho, ang=ang))
     def bolt(self, fig, pnb, pnw, base, a, d, L, tw, od, dh=0.0, tag='bolt'):
         """Болт с резьбой и шайба: base — точка опорной плоскости (мм), a — наружу (к головке)."""
@@ -542,21 +543,56 @@ def cover_parts(K):
     K.add(f, 'cap', '09415-03614', c, 'rubber', 1200.0, dh=RS)
 
 
+CLIP346 = dict(H=(-1.2372, 2.7090, 2.9455), fig='F4400-029027')              # бобышка М10 консоли R.H. (hd785_frame_dims.CLIP_PAD_R), машинные оси
+#   трасса кабеля датчика R.H., машинные оси: рис. 346, основной вид (невязка привязки 0,3 пкс), глубина z — ОЦЕНКА: от торца колпачка 6 к клипсе на бобышке, дальше вдоль консоли
+CABLE_R = ((-1.4100, 2.5010, 2.9980), (-1.4016, 2.5333, 2.9980), (-1.3860, 2.5700, 2.9900), (-1.3630, 2.6060, 2.9780), (-1.3330, 2.6390, 2.9660), (-1.2990, 2.6600, 2.9560),
+           (-1.2500, None, None), (-1.2240, None, None), (-1.1980, 2.6830, 2.9530), (-1.1760, 2.7090, 2.9560), (-1.1500, 2.7480, 2.9590), (-1.1260, 2.7690, 2.9600), (-1.0980, 2.7735, 2.9600))
+
+
+def _kit_R():
+    """Машинные оси (м) → оси набора (u, h, v), мм, правая стойка в среднем положении."""
+    s = F.SIDE['R']; W = (F._strut_matrix('R', False) @ Matrix.Translation(Vector(F.B(s['sx'] * F.RX, F.YK_S, F.FZ)))).inverted(); k = lambda q: Vector((-q.x, q.z, -q.y))
+    return (lambda p: k(W @ Vector(F.B(*p))) * 1e3 - Vector((0, RS, 0))), (lambda a: k(W.to_3x3() @ Vector(F.B(*a))).normalized())
+
+
+def pclip(C, Q, N, w0, r, a, hw=11.0):
+    """Клипса 04434-5: полоса 1 мм, петля радиуса r на вылете a от отверстия Ø11 под болт М10; Q — от болта к трубке, N — от опоры, w0 — слой."""
+    T = Q.cross(N).normalized(); ar = lambda R, a0, a1, n: [(a + R * math.cos(math.radians(a0 + (a1 - a0) * k / n)), w0 + 1.0 + r + R * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
+    b = _ext([(-10.0, w0)] + ar(r + 1.0, -90, 205, 20) + ar(r, 205, -90, 20) + [(-10.0, w0 + 1.0)], [], C, Q, N, T, -hw, hw); return _sub(b, [_lathe(C, N, [(-6, 0), (-6, 5.5), (2.9, 5.5), (2.9, 0)], 24)], 'клипса')
+
+
 def sensor_parts(K):
-    """Датчик давления 7861-93-1620 (рис. 328): ввёрнут в клапан 34, провод через колпачок 6 вниз по кожуху к разъёму. ОЦЕНКА: корпус датчика, трасса провода, место разъёма."""
+    """Датчик давления 7861-93-1620 (рис. 328): ввёрнут в клапан 34, кабель выходит через колпачок 6. R.H.: вверх к клипсе 04434-50810 на бобышке консоли и к разъёму вдоль неё (рис. 346, деталь A).
+    L.H.: прежняя трасса вниз по кожуху — ОЦЕНКА; по детали B кабель идёт к двум клипсам на стенке за консолью, стенки в модели нет — НЕТ ДАННЫХ. ОЦЕНКА: корпус датчика, форма разъёма, глубина трассы."""
     import hd785_fastener as FST
-    f = 'sensor'; O = Vector((0, H_PORT, 0)); an = lambda a: Vector((math.sin(math.radians(a)), 0, math.cos(math.radians(a)))); D = an(ANG34); s0 = S0 + 42.3
-    G = [(_ringm(O, D, [(109.3, 0), (109.3, 5.4), (110.2, 6.3), (113.0, 6.3), (113.0, 4.42), (115.2, 4.42), (115.2, 6.3), (122.7, 6.3), (122.7, 0)], 28), 'steel'), (_ringm(O, D, [(s0 - 3.0, 0), (s0 - 3.0, 8.0), (s0 + 0.05, 8.0), (s0 + 0.05, 0)], 32), 'steel'), (_ringm(O, D, [(s0 + 8.0, 0), (s0 + 8.0, 10.5), (170.5, 10.5), (172.0, 9.0), (172.0, 0)], 32), 'steel'), (_ringm(O, D, [(172.0, 0), (172.0, 8.0), (176.0, 7.0), (188.0, 5.2), (188.0, 0)], 24), 'rubber')]
-    P = [O + D * 187.0, O + D * 197.0] + [an(ANG34 + g) * r + Vector((0, h, 0)) for g, r, h in ((-1.0, 184.0, 1366.0), (-2.5, 175.0, 1345.0), (-4.5, 169.8, 1322.0), (-6.0, 169.4, 1270.0), (-6.0, 170.0, 1215.0), (-6.0, 176.0, 1180.0), (-6.0, 176.4, 1160.0))]
     from scipy.interpolate import CubicSpline
-    t = np.r_[0, np.cumsum([(b - a).length for a, b in zip(P[:-1], P[1:])])]; cs = CubicSpline(t, np.array([tuple(q) for q in P])); G.append((_sweep([Vector(cs(x)) for x in np.linspace(0, t[-1], 60)], 3.0, 0, 12), 'rubber'))
-    E = an(ANG34 - 6.0); N = Vector((E.z, 0, -E.x)); C = E * 176.4; Yv = Vector((0, 1, 0)); rr = lambda a, b, r: [(sx * (a - r) + r * math.cos(math.radians(g)), sy * (b - r) + r * math.sin(math.radians(g))) for sx, sy, g0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)) for g in range(g0, g0 + 91, 30)]
-    G += [(_ext(rr(9.5, 7.2, 2.0), [], C, N, E, Yv, 1138.0, 1162.0), 'rubber'), (_ext(rr(11.0, 8.2, 2.0), [], C, N, E, Yv, 1134.5, 1138.0), 'rubber'), (_ext(rr(8.2, 6.2, 1.5), [rr(7.0, 5.0, 1.0)], C, N, E, Yv, 1114.0, 1134.5), 'rubber'), (_ext(rr(3.0, 1.2, 0.5), [], C + E * 7.4, N, E, Yv, 1119.0, 1134.5), 'rubber')]      # разъём: корпус, буртик, гнездо, защёлка
-    G += [(_ringm(C + N * x, Yv, [(1117.0, 0), (1117.0, 0.8), (1134.5, 0.8), (1134.5, 0)], 10), 'steel') for x in (-4.2, 0, 4.2)]
-    for b, _ in G:
-        for q in b.verts: q.co = K.m(q.co)
-    a = K.m(D); p = lambda s: K.m(O + D * s) * 1e-3; b = bmesh.new(); FST.stud(b, p(122.7), a, 0.0180, (s0 - 3.0 - 122.7) * 1e-3); G.append((b, 'steel')); b = bmesh.new(); FST.hex_body(b, p(s0 + 0.05), a, 0.0160, 0.0080); G.append((b, 'steel'))
-    K.add(f, 'sensor', '7861-93-1620', G, native=True, dh=RS); K.add(f, 'oring', '07000-51009', _ringm(O, D, _circ(0.93, (114.1, 5.36)), 28), 'rubber', 1150.0, dh=RS); K.add(f, 'oring', '07002-51823', _ringm(O, D, _circ(1.12, (s0 - 1.16, 10.25)), 36), 'rubber', 1150.0, dh=RS)
+    f = 'sensor'; O = Vector((0, H_PORT, 0)); an = lambda a: Vector((math.sin(math.radians(a)), 0, math.cos(math.radians(a)))); D = an(ANG34); s0 = S0 + 42.3; Yv = Vector((0, 1, 0))
+    head = lambda: [(_ringm(O, D, [(109.3, 0), (109.3, 5.4), (110.2, 6.3), (113.0, 6.3), (113.0, 4.42), (115.2, 4.42), (115.2, 6.3), (122.7, 6.3), (122.7, 0)], 28), 'steel'), (_ringm(O, D, [(s0 - 3.0, 0), (s0 - 3.0, 8.0), (s0 + 0.05, 8.0), (s0 + 0.05, 0)], 32), 'steel'), (_ringm(O, D, [(s0 + 8.0, 0), (s0 + 8.0, 10.5), (170.5, 10.5), (172.0, 9.0), (172.0, 0)], 32), 'steel'), (_ringm(O, D, [(172.0, 0), (172.0, 8.0), (176.0, 7.0), (188.0, 5.2), (188.0, 0)], 24), 'rubber')]
+    rr = lambda a, b, r: [(sx * (a - r) + r * math.cos(math.radians(g)), sy * (b - r) + r * math.sin(math.radians(g))) for sx, sy, g0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)) for g in range(g0, g0 + 91, 30)]
+
+    def cable(P, r, n=60):
+        t = np.r_[0, np.cumsum([(b - a).length for a, b in zip(P[:-1], P[1:])])]; cs = CubicSpline(t, np.array([tuple(q) for q in P])); L = [Vector(cs(x)) for x in np.linspace(0, t[-1], n)]; return (_sweep(L, r, 0, 12), 'rubber'), L
+
+    def plug(C, A, N, E):
+        """Разъём на конце кабеля C, вдоль A: корпус, поясок, юбка, защёлка, три штыря."""
+        return [(_ext(rr(9.5, 7.2, 2.0), [], C, N, E, A, -2.0, 22.0), 'rubber'), (_ext(rr(11.0, 8.2, 2.0), [], C, N, E, A, 22.0, 25.5), 'rubber'), (_ext(rr(8.2, 6.2, 1.5), [rr(7.0, 5.0, 1.0)], C, N, E, A, 25.5, 46.0), 'rubber'),
+                (_ext(rr(3.0, 1.2, 0.5), [], C + E * 7.4, N, E, A, 25.5, 41.0), 'rubber')] + [(_ringm(C + N * x, A, [(25.5, 0), (25.5, 0.8), (43.0, 0.8), (43.0, 0)], 10), 'steel') for x in (-4.2, 0, 4.2)]
+    P0 = [O + D * 187.0, O + D * 197.0]; E = an(ANG34 - 6.0); N = Vector((E.z, 0, -E.x))
+    c, _ = cable(P0 + [an(ANG34 + g) * r + Vector((0, h, 0)) for g, r, h in ((-1.0, 184.0, 1366.0), (-2.5, 175.0, 1345.0), (-4.5, 169.8, 1322.0), (-6.0, 169.4, 1270.0), (-6.0, 170.0, 1215.0), (-6.0, 176.0, 1180.0), (-6.0, 176.4, 1160.0))], 3.0)
+    side = dict(L=[c] + plug(E * 176.4 + Yv * 1160.0, -Yv, N, E))
+    pt, dr = _kit_R(); H = CLIP346['H']; rc, vc = 4.04, 23.2; yc, zc = H[1] - vc * 1e-3, H[2] + (0.02 + 1.0 + rc) * 1e-3
+    c, L = cable(P0 + [pt((x, yc if y is None else y, zc if z is None else z)) for x, y, z in CABLE_R], 4.0, 90); A = (L[-1] - L[-2]).normalized(); E2 = dr((0, 0, 1)); E2 = (E2 - A * E2.dot(A)).normalized()
+    side['R'] = [c] + plug(L[-1], A, A.cross(E2), E2); LEN['R'] = sum((q - p).length for p, q in zip(L[:-1], L[1:]))
+    for k_, cab in side.items():
+        G = head(); G += cab
+        for b, _ in G:
+            for q in b.verts: q.co = K.m(q.co)
+        a = K.m(D); p = lambda s: K.m(O + D * s) * 1e-3; b = bmesh.new(); FST.stud(b, p(122.7), a, 0.0180, (s0 - 3.0 - 122.7) * 1e-3); G.append((b, 'steel')); b = bmesh.new(); FST.hex_body(b, p(s0 + 0.05), a, 0.0160, 0.0080); G.append((b, 'steel'))
+        K.add(f, 'sensor', '7861-93-1620', G, native=True, dh=RS); K.L[-1]['side'] = k_
+    K.add(f, 'oring', '07000-51009', _ringm(O, D, _circ(0.93, (114.1, 5.36)), 28), 'rubber', 1150.0, dh=RS); K.add(f, 'oring', '07002-51823', _ringm(O, D, _circ(1.12, (s0 - 1.16, 10.25)), 36), 'rubber', 1150.0, dh=RS)
+    C, q_, n_ = pt(H), dr((0, -1, 0)), dr((0, 0, 1)); i0 = len(K.L)                                              # клипса, болт и шайба R.H. (рис. 346 поз. 5, 3, 4)
+    K.add(CLIP346['fig'], 'clip', '04434-50810', pclip(C, q_, n_, 0.02, rc, vc), dh=RS); K.bolt(CLIP346['fig'], '01010-81016', '01643-31032', C + n_ * 1.04, n_, 10, 16, 2.0, 20, dh=RS)
+    for d in K.L[i0:]: d['side'] = 'R'
 
 
 def label_mesh():
@@ -637,7 +673,7 @@ def lube_kit(sx, s):
     return K
 
 
-_MESH = {}
+_MESH, LEN = {}, {}
 
 
 def fig_strut(coll, M, side):
@@ -646,7 +682,7 @@ def fig_strut(coll, M, side):
     if 'kit' not in _MESH: _MESH['kit'] = strut_kit().L
 
     def put(d, W, share):
-        F.HW._fig(s[d['fig']]); pn = s.get(d['pn'], d['pn']); me = d.get('mesh')
+        F.HW._fig(s.get(d['fig'], d['fig'])); pn = s.get(d['pn'], d['pn']); me = d.get('mesh')
         if me is None:
             mats = list(dict.fromkeys(k for _, k in d['G'])); one = bmesh.new()
             for b, k in d['G']:
@@ -659,7 +695,8 @@ def fig_strut(coll, M, side):
         else:
             o = bpy.data.objects.new(d['tag'], me); coll.objects.link(o)
         o.matrix_world = W; F.HW._mark(o, d['tag'], pn, d['vol'] * d['rho']); return o
-    for d in _MESH['kit']: put(d, Mx @ T0 @ R0, True)
+    for d in _MESH['kit']:
+        if d.get('side', side) == side: put(d, Mx @ T0 @ R0, True)
     for d in lube_kit(sx, s).L: put(d, Mx @ T0, False)
     # сферическая втулка 19 проушины A, стопорные кольца 20, кольца 18: палец A на раме — строго вдоль машины
     F.HW._fig(s['cyl']); ST, RB = M['steel'], M['rubber']; pre = set(coll.objects); CE = Vector((sx * F.RX, F.EYE_S, F.FZ)); XA = Vector((0, 0, 1)); Rt = Mx.to_3x3().transposed() @ Vector(F.B(0, 0, 1)); XP = Vector((Rt.x, Rt.z, -Rt.y)).normalized()

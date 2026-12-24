@@ -63,7 +63,7 @@ for name, v in sorted(B, key=lambda b: b[0]):
     r = np.linalg.norm((v - c0) - np.outer((v - c0) @ a, a), axis=1); s = (v - c0) @ a
     rs = r[s < s.min() + .35 * np.ptp(s)].max(); hd = s[r > rs * 1.25].min() if (r > rs * 1.25).any() else s.max(); L = hd - s.min()
     e1 = np.cross(a, [1, 0, 0] if abs(a[0]) < .8 else [0, 1, 0]); e1 /= np.linalg.norm(e1); e2 = np.cross(a, e1)
-    near = [t for t in T if (c0 + a * hd > t[1] - .06).all() and (c0 + a * s.min() < t[2] + .2).all() and (v.min(0) < t[2]).all() and (v.max(0) > t[1]).all()]
+    near = [t for t in T if (c0 + a * hd > t[1] - .15).all() and (c0 + a * s.min() < t[2] + .2).all() and (v.min(0) < t[2]).all() and (v.max(0) > t[1]).all()]
     seq, ax = [], {}
     for q in np.arange(hd - .001, s.min() + .0005, -.002):
         p = c0 + a * q; hit = []

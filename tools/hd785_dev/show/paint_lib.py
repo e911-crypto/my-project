@@ -13,7 +13,7 @@ ZN = (0.55, 0.55, 0.52); STL = (0.42, 0.43, 0.44)
 CHR = (0.80, 0.81, 0.82); BRZ = (0.60, 0.42, 0.18); DGR = (0.10, 0.10, 0.11); ALU = (0.62, 0.63, 0.63); RUST = (0.30, 0.20, 0.14); SOOT = (0.17, 0.155, 0.14)
 PAINT = {"chassis": FRM, "blk": EGR, "power_tx": TGR, "power_shafts": FRM, "wheels": YEL, "front_brakes_R": FRM, "front_brakes_L": FRM,
          "body": YEL, "front_support": YEL,
-         "pto_pump_sh": TGR, "pto_pump_bc": TGR, "pto_pump_tc": TGR, "hyd_suction": FRM, "hyd_demand": FRM, "exhaust": STL, "body_exhaust": ALU, "cooling": FRM}   # приёмник выпуска на кузове — термостойкая серебристая краска (GEN00119 процесс 0950)
+         "pto_pump_sh": TGR, "pto_pump_bc": TGR, "pto_pump_tc": TGR, "hyd_suction": FRM, "hyd_demand": FRM, "hyd_hoist_valve": FRM, "hyd_hoist_pipes": FRM, "exhaust": STL, "body_exhaust": ALU, "cooling": FRM}   # приёмник выпуска на кузове — термостойкая серебристая краска (GEN00119 процесс 0950)
 # кузов жёлтый — фото заказчика 1_front…4_right; насосы на ГТР окрашены вместе с агрегатом (ОЦЕНКА: фото насосов на машине заказчика нет)
 
 
@@ -103,6 +103,12 @@ def spec(o):
     if cn == "hyd_demand":
         if re.search(r"_(head23|sflange25_\d)$", t): m = S(ZN, 0.45, 0.6)
         if re.search(r"_(spool2|spring6|poppet10|spring11|orifice1)$", t): m = S(STL, 0.35, 0.8)
+    # клапан подъёма 701-37-27000 и трубы рис. 369–371 (24.12.2026; фото узла на машине нет — ОЦЕНКА): корпуса и трубы — чёрная эмаль,
+    # муфта 07332 с хомутами, угольники, штуцер, пробка — оцинкованная сталь; золотник, пружины, клапаны внутри — сталь
+    if cn == "hyd_hoist_pipes" and t in ("coupling", "clamp", "elbow", "union", "plug"): m = S(ZN, 0.45, 0.6)
+    if cn == "hyd_hoist_valve":
+        if re.search(r"_elbow3$", t): m = S(ZN, 0.45, 0.6)
+        if re.search(r"_(spool2|spring\d+|valve8|seat10|retainer\d|relief_(poppet|spring|seat|pilot|pilot_spring))$", t): m = S(STL, 0.35, 0.8)
     # система охлаждения C0110 / облицовка M3110 (22.12.2026): облицовка, решётка, опоры, кожух, баки, сердцевины — чёрная эмаль
     # (фото заказчика 1_front); охладители наддува 561-03-81660 — литой алюминий без окраски (фото детали FridayParts); буквы
     # таблички KOMATSU — белые; поручень облицовки — тёмно-серый, как поручни палубы; пробки 17A-03-42990 и угольники — металл
@@ -113,7 +119,7 @@ def spec(o):
         if t == "elbow" or "17A-03-42990" in o.name: m = S(ZN, 0.45, 0.6)
     # ступицы (IMG_1619, IMG_2238, IMG_1584, 22.12.2026): крепёж крышек и бобышки окрашены вместе со ступицей; торцы шпилек и гайки передних
     # колёс — оцинковка; сзади гайки обода и весь наружный крепёж редуктора — жёлтые
-    if cn.startswith("front_brakes") and "F4400-029001" in o.name and re.match(r"(болт|шайба|заглушка)", t) and xmax > 2.25: m = S(YEL)
+    if cn.startswith("front_brakes") and re.search(r"F4400-0290(01|14)", o.name) and re.match(r"(болт|шайба|заглушка|пробка)", t) and xmax > 2.25: m = S(YEL)     # крепёж крышки ступицы — жёлтый на обоих бортах (IMG_2238); до 24.12.2026 правило было только для R.H.
     if cn.startswith("front_brakes") and "561-27-71861" in o.name: m = S(ZN, 0.4, 0.6)
     if cn == "chassis" and "F3500-0110" in o.name and xmax > 2.05 and min(-q.y for q in Pq) < -1.0: m = S(YEL)
     if cn == "wheels" and t.startswith("wheel_nut") and min(-q.y for q in Pq) < -1.0: m = S(YEL)
