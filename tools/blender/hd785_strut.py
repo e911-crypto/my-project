@@ -549,9 +549,15 @@ CABLE_R = ((-1.4100, 2.5010, 2.9980), (-1.4016, 2.5333, 2.9980), (-1.3860, 2.570
            (-1.2500, None, None), (-1.2240, None, None), (-1.1980, 2.6830, 2.9530), (-1.1760, 2.7090, 2.9560), (-1.1500, 2.7480, 2.9590), (-1.1260, 2.7690, 2.9600), (-1.0980, 2.7735, 2.9600))
 
 
-def _kit_R():
-    """Машинные оси (м) → оси набора (u, h, v), мм, правая стойка в среднем положении."""
-    s = F.SIDE['R']; W = (F._strut_matrix('R', False) @ Matrix.Translation(Vector(F.B(s['sx'] * F.RX, F.YK_S, F.FZ)))).inverted(); k = lambda q: Vector((-q.x, q.z, -q.y))
+# L.H.: две клипсы на нижних углах передней стенки кронштейна 561-06-82811 (рис. 230; hd785_el_harness.CLIPS_346); трасса — инструкция по сборке GEN00119, лист 0120: вид Z и разрез A-A (шаг болтов 91 мм,
+#   ось кабеля на 20 мм ниже болтов); глубина z и место разъёма CN SUFL под коробкой — ОЦЕНКА ±30 мм
+CABLE_L = ((1.3750, 2.4200, 2.5790), (1.3260, 2.3850, 2.5760), (1.2830, 2.3580, 2.5745), (1.2390, 2.3440, None), (1.1930, None, None), (1.1690, None, None), (1.1020, None, None), (1.0790, None, None),
+           (1.0580, 2.3410, 2.5690), (1.0530, 2.3330, 2.5480), (1.0530, 2.3260, 2.5230), (1.0530, 2.3180, 2.4950))
+
+
+def _kit_R(sd='R'):
+    """Машинные оси (м) → оси набора (u, h, v), мм, стойка борта sd в среднем положении."""
+    s = F.SIDE[sd]; W = (F._strut_matrix(sd, False) @ Matrix.Translation(Vector(F.B(s['sx'] * F.RX, F.YK_S, F.FZ))) @ (Matrix.Identity(4) if s['sx'] < 0 else Matrix.Rotation(math.pi, 4, 'Z'))).inverted(); k = lambda q: Vector((-q.x, q.z, -q.y))
     return (lambda p: k(W @ Vector(F.B(*p))) * 1e3 - Vector((0, RS, 0))), (lambda a: k(W.to_3x3() @ Vector(F.B(*a))).normalized())
 
 
@@ -563,7 +569,7 @@ def pclip(C, Q, N, w0, r, a, hw=11.0):
 
 def sensor_parts(K):
     """Датчик давления 7861-93-1620 (рис. 328): ввёрнут в клапан 34, кабель выходит через колпачок 6. R.H.: вверх к клипсе 04434-50810 на бобышке консоли и к разъёму вдоль неё (рис. 346, деталь A).
-    L.H.: прежняя трасса вниз по кожуху — ОЦЕНКА; по детали B кабель идёт к двум клипсам на стенке за консолью, стенки в модели нет — НЕТ ДАННЫХ. ОЦЕНКА: корпус датчика, форма разъёма, глубина трассы."""
+    L.H.: вниз-назад к двум клипсам на нижней кромке коробки жгутов 561-06-82811 и к разъёму CN SUFL под ней (GEN00119, лист 0120). ОЦЕНКА: корпус датчика, форма разъёма, глубина трассы."""
     import hd785_fastener as FST
     from scipy.interpolate import CubicSpline
     f = 'sensor'; O = Vector((0, H_PORT, 0)); an = lambda a: Vector((math.sin(math.radians(a)), 0, math.cos(math.radians(a)))); D = an(ANG34); s0 = S0 + 42.3; Yv = Vector((0, 1, 0))
@@ -577,10 +583,12 @@ def sensor_parts(K):
         """Разъём на конце кабеля C, вдоль A: корпус, поясок, юбка, защёлка, три штыря."""
         return [(_ext(rr(9.5, 7.2, 2.0), [], C, N, E, A, -2.0, 22.0), 'rubber'), (_ext(rr(11.0, 8.2, 2.0), [], C, N, E, A, 22.0, 25.5), 'rubber'), (_ext(rr(8.2, 6.2, 1.5), [rr(7.0, 5.0, 1.0)], C, N, E, A, 25.5, 46.0), 'rubber'),
                 (_ext(rr(3.0, 1.2, 0.5), [], C + E * 7.4, N, E, A, 25.5, 41.0), 'rubber')] + [(_ringm(C + N * x, A, [(25.5, 0), (25.5, 0.8), (43.0, 0.8), (43.0, 0)], 10), 'steel') for x in (-4.2, 0, 4.2)]
-    P0 = [O + D * 187.0, O + D * 197.0]; E = an(ANG34 - 6.0); N = Vector((E.z, 0, -E.x))
-    c, _ = cable(P0 + [an(ANG34 + g) * r + Vector((0, h, 0)) for g, r, h in ((-1.0, 184.0, 1366.0), (-2.5, 175.0, 1345.0), (-4.5, 169.8, 1322.0), (-6.0, 169.4, 1270.0), (-6.0, 170.0, 1215.0), (-6.0, 176.0, 1180.0), (-6.0, 176.4, 1160.0))], 3.0)
-    side = dict(L=[c] + plug(E * 176.4 + Yv * 1160.0, -Yv, N, E))
-    pt, dr = _kit_R(); H = CLIP346['H']; rc, vc = 4.04, 23.2; yc, zc = H[1] - vc * 1e-3, H[2] + (0.02 + 1.0 + rc) * 1e-3
+    import hd785_el_harness as EH
+    P0 = [O + D * 187.0, O + D * 197.0]; side = {}; rc, vc = 4.04, 23.2
+    pL, dL = _kit_R('L'); yl, zl = EH.CLIPS_346[0][1] - vc * 1e-3, EH.CLIPS_346[0][2] + (0.02 + 1.0 + rc) * 1e-3
+    c, L = cable(P0 + [pL((x, yl if y is None else y, zl if z is None else z)) for x, y, z in CABLE_L], 4.0, 120); A = (L[-1] - L[-2]).normalized(); E2 = dL((1, 0, 0)); E2 = (E2 - A * E2.dot(A)).normalized()
+    side['L'] = [c] + plug(L[-1], A, A.cross(E2), E2); LEN['L'] = sum((q - p).length for p, q in zip(L[:-1], L[1:]))
+    pt, dr = _kit_R(); H = CLIP346['H']; yc, zc = H[1] - vc * 1e-3, H[2] + (0.02 + 1.0 + rc) * 1e-3
     c, L = cable(P0 + [pt((x, yc if y is None else y, zc if z is None else z)) for x, y, z in CABLE_R], 4.0, 90); A = (L[-1] - L[-2]).normalized(); E2 = dr((0, 0, 1)); E2 = (E2 - A * E2.dot(A)).normalized()
     side['R'] = [c] + plug(L[-1], A, A.cross(E2), E2); LEN['R'] = sum((q - p).length for p, q in zip(L[:-1], L[1:]))
     for k_, cab in side.items():
@@ -593,6 +601,10 @@ def sensor_parts(K):
     C, q_, n_ = pt(H), dr((0, -1, 0)), dr((0, 0, 1)); i0 = len(K.L)                                              # клипса, болт и шайба R.H. (рис. 346 поз. 5, 3, 4)
     K.add(CLIP346['fig'], 'clip', '04434-50810', pclip(C, q_, n_, 0.02, rc, vc), dh=RS); K.bolt(CLIP346['fig'], '01010-81016', '01643-31032', C + n_ * 1.04, n_, 10, 16, 2.0, 20, dh=RS)
     for d in K.L[i0:]: d['side'] = 'R'
+    i0 = len(K.L)                                                                                               # L.H.: две клипсы на кронштейне 561-06-82811 (рис. 346, деталь B)
+    for h in EH.CLIPS_346:
+        C, q_, n_ = pL(h), dL((0, -1, 0)), dL((0, 0, 1)); K.add(CLIP346['fig'], 'clip', '04434-50810', pclip(C, q_, n_, 0.02, rc, vc), dh=RS); K.bolt(CLIP346['fig'], '01010-81020', '01643-31032', C + n_ * 1.04, n_, 10, 20, 2.0, 20, dh=RS)
+    for d in K.L[i0:]: d['side'] = 'L'
 
 
 def label_mesh():

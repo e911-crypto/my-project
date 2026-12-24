@@ -189,11 +189,12 @@ def _merge(bm, part):
 
 
 # ------------------------------------------------------------------------------------------ крепление к раме [П20…П33]
+LEDGE = 12.0                                         # вылет уступа внутренней плиты гидробака под лонжерон: рис. 379 поз. 9, ступень 24 мм (6 пкс) минус накладка 12; ±6
 T_PL, T_IN = 35.0, 34.0                             # плиты кронштейнов: наружная и внутренняя. Проверка болтом М20 × 290: 4 + 35 + 183 + 34 + 4 + 16 = 276 мм
 # узлы: holes — отверстия (z, y): верхнее заднее, верхнее переднее, нижнее; zs — середина гнезда по z; ys — верх гнезда (разъём); dx — ось цапфы от лица плиты;
 # w — толщина консоли по z; c2 — полушаг болтов крышки; up — подъём верха консоли у плиты; short — нижний болт короткий (в «живот»)
 MT = dict(
-    hf=dict(T="H", k=1, holes=(FD.TANK_L[1], FD.TANK_L[0], (0.752, 1.553)), zs=545.0, ys=1917.0, w=35.0, c2=50.0, up=0.0, short=False),
+    hf=dict(T="H", k=1, holes=(FD.TANK_L[1], FD.TANK_L[0], FD.TANK_UNDER), zs=545.0, ys=1917.0, w=35.0, c2=50.0, up=0.0, short=False),
     hr=dict(T="H", k=0, holes=(FD.TANK_L[3], FD.TANK_L[2], FD.TANK_SHORT["L"]), zs=-140.0, ys=1917.0, w=35.0, c2=50.0, up=0.0, short=True),
     ff=dict(T="F", k=1, holes=((1.0895, 2.147), (1.2105, 2.125), FD.TANK_R[0]), zs=1115.0, ys=2002.0, w=50.0, c2=54.0, up=74.0, short=False),
     fr=dict(T="F", k=0, holes=(FD.TANK_R[2], FD.TANK_R[1], FD.TANK_SHORT["R"]), zs=-105.0, ys=2002.0, w=50.0, c2=54.0, up=74.0, short=True))
@@ -264,15 +265,18 @@ def _mount(coll, M, key, pn_br, pn_cap, pn_in, pn_cb, cb, tag, pn_short=None):
         A, B = np.array([tz[0], ty[0]]), np.array([tz[1], ty[1]]); ab = B - A; t_ = np.clip(((Q - A) @ ab) / (ab @ ab), 0, 1); st = np.linalg.norm(Q - A - t_[:, None] * ab, axis=1) - 24.0
         f = SD.smin(f, SD.extrude(st, a, xi - T_IN + 15.0, xi, 1.5), 4.0)
         if len(thr) > 2:
-            f = SD.smin(f, SD.cyl(P, (0, tz[2], ty[2]), 0, 26.0, xi - T_IN + 15.0, xi, 1.5), 4.0)
-            if key == "hf":                                                          # 3 резьбовых отверстия М10 под клипсы (рис. 379)
+            if key != "hf":
+                f = SD.smin(f, SD.cyl(P, (0, tz[2], ty[2]), 0, 26.0, xi - T_IN + 15.0, xi, 1.5), 4.0)
+            else:                                                                    # уступ под низ лонжерона [П20а] и 3 резьбовых отверстия М10 под клипсы (рис. 379)
+                (za, ya), (zb, yb) = [(q * 1000.0, FD.rail_bot(q) * 1000.0 - 0.6) for q in (0.660, 0.840)]; n = np.array([ya - yb, zb - za]) / math.hypot(zb - za, yb - ya)
+                g = np.maximum(SD.poly2d(Q, pin), (Q - np.array([za, ya])) @ n); f = SD.smin(f, SD.extrude(g, a, xi - T_IN + 15.0, xi + LEDGE, 1.5), 2.0)
                 e = np.array([tz[2] - tz[0], ty[2] - ty[0]]); e = e / np.hypot(*e)
-                for q in (0.55, 0.65, 0.75):
+                for q in (0.59, 0.668, 0.757):
                     c = np.array([tz[0], ty[0]]) * (1 - q) + np.array([tz[2], ty[2]]) * q; f = np.maximum(f, -SD.cyl(P, (0, c[0], c[1]), 0, 4.25, xi - 60, xi + 5))
         for zh, yh in zip(tz, ty):
-            f = np.maximum(f, -SD.cyl(P, (0, zh, yh), 0, 11.0, xi - 60, xi + 9))
+            f = np.maximum(f, -SD.cyl(P, (0, zh, yh), 0, 11.0, xi - 60, xi + 9 + LEDGE))
         return f
-    _sdf(coll, M, tag + "_plate_in", pn_in, inner, (xi - T_IN, min(tz) - 32, min(ty) - 32), (xi, max(tz) + 32, max(ty) + 32), s)
+    _sdf(coll, M, tag + "_plate_in", pn_in, inner, (xi - T_IN, min(tz) - 32, min(ty) - 32), (xi + (LEDGE if key == "hf" else 0.0), max(tz) + 32, max(ty) + 32), s)
 
 
 def belly_plane(y):
