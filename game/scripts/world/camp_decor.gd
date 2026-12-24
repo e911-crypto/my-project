@@ -44,7 +44,7 @@ func decorate(o: Vector3, wing_x: Array, cz1: float, wl: float, half_bar: float,
 	gazebo(o.x - 13.0, zn + 2.0)
 	sports(o.x + 13.0, zn + 1.0)
 	dryer(o.x - 26.8, zn + 6.0)
-	board(o.x, z_tip + 7.0, PI, 3.0, 1.2, m_blue, "Распорядок дня вахтового городка\nПодъём 06:30 · Завтрак 06:45–07:15 · Ужин 19:45–20:30 · Отбой 22:00", 0.1)
+	banner(o.x + 9.0, z_tip + 8.2, PI, 3.0, 1.2, "rasporyadok")
 	# ---- ели в кадках у торцевых выходов перекладины ----
 	for sx in [-1.0, 1.0]:
 		spruce_tub(o.x + sx * (half_bar + 3.0), south_z + 0.6); spruce_tub(o.x + sx * (half_bar + 3.0), o.z + 8.5)
@@ -188,7 +188,7 @@ func smoking(x: float, z: float) -> void:
 	k.box(m_mesh, Vector3(3.0, 1.6, 0.04), Vector3(x, y + 1.2, z + 1.0))
 	bench(x, z - 0.4, 0.0); bench(x, z + 0.55, PI)
 	k.cyl(M.steel_light, 0.2, 0.2, 0.75, Vector3(x + 1.2, y + 0.38, z - 0.2), Vector3.ZERO, 12)
-	board(x, z - 1.3, PI, 1.6, 0.5, m_white, "Место для курения", 0.13, Color.BLACK, 1.9)
+	banner(x, z - 1.3, PI, 1.6, 0.533, "kurenie", 1.9)
 
 ## Беседка: шестигранная, со столом и лавками
 func gazebo(x: float, z: float) -> void:

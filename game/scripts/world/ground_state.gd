@@ -45,6 +45,13 @@ var _win := Vector2(1e9, 1e9)
 var _dirty := true
 var _t := 0.0
 var _drops: GPUParticles3D
+var _mist: GPUParticles3D      # водяная взвесь и рваные лоскуты воды из-под шины
+
+## Пятно брызг: рваная плёнка с каплями по краю
+static func _splat() -> ImageTexture:
+	var n := FastNoiseLite.new(); n.seed = 7; n.frequency = 0.055; n.fractal_octaves = 4; var im := Image.create(96, 96, true, Image.FORMAT_RGBA8)
+	for j in 96: for i in 96: var r := Vector2(i - 47.5, j - 47.5).length() / 47.5; im.set_pixel(i, j, Color(1, 1, 1, clampf((n.get_noise_2d(i, j) * 1.7 + 0.62 - r * 1.05) * 2.4, 0.0, 1.0) * smoothstep(1.0, 0.75, r)))
+	im.generate_mipmaps(); return ImageTexture.create_from_image(im)
 var _sum := PackedFloat64Array([0, 0, 0, 0, 0])
 var _seen := {}
 var _q: Array = []
@@ -58,8 +65,13 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless": RenderingServer.global_shader_parameter_set("water_map", _tex); RenderingServer.global_shader_parameter_set("water_win", Vector4.ZERO)
 	_drops = GPUParticles3D.new(); _drops.amount = 2500; _drops.lifetime = 1.1; _drops.local_coords = false; _drops.visibility_aabb = AABB(Vector3(-2000, -400, -2000), Vector3(4000, 1200, 4000)); _drops.emitting = false
 	var pm := ParticleProcessMaterial.new(); pm.gravity = Vector3(0, -9.81, 0); pm.scale_min = 0.5; pm.scale_max = 1.6; pm.damping_min = 0.4; pm.damping_max = 1.2; pm.particle_flag_align_y = true; _drops.process_material = pm
-	var q := QuadMesh.new(); q.size = Vector2(0.022, 0.085); var m := StandardMaterial3D.new(); m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(0.34, 0.30, 0.25, 0.55); m.roughness = 0.05; q.material = m
+	var q := QuadMesh.new(); q.size = Vector2(0.022, 0.085); var m := StandardMaterial3D.new(); m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(0.80, 0.78, 0.74, 0.62); m.roughness = 1.0; m.backlight_enabled = true; m.backlight = Color(0.5, 0.5, 0.48); q.material = m      # капля светится небом насквозь — светлее воды в луже
 	_drops.draw_pass_1 = q; _drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_drops)
+	_mist = GPUParticles3D.new(); _mist.amount = 700; _mist.lifetime = 0.75; _mist.local_coords = false; _mist.visibility_aabb = _drops.visibility_aabb; _mist.emitting = false; _mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pq := ParticleProcessMaterial.new(); pq.gravity = Vector3(0, -7.5, 0); pq.scale_min = 0.6; pq.scale_max = 1.5; pq.damping_min = 1.0; pq.damping_max = 3.0; pq.angle_min = -180.0; pq.angle_max = 180.0
+	var cv := Curve.new(); cv.add_point(Vector2(0, 0.35)); cv.add_point(Vector2(1, 1.0)); var ct := CurveTexture.new(); ct.curve = cv; pq.scale_curve = ct; var gr := Gradient.new(); gr.set_color(0, Color(1, 1, 1, 0.9)); gr.set_color(1, Color(1, 1, 1, 0.0)); var gt := GradientTexture1D.new(); gt.gradient = gr; pq.color_ramp = gt; _mist.process_material = pq
+	var q2 := QuadMesh.new(); q2.size = Vector2(0.42, 0.42); var m2 := StandardMaterial3D.new(); m2.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m2.vertex_color_use_as_albedo = true; m2.albedo_color = Color(0.62, 0.58, 0.52, 0.55); m2.albedo_texture = _splat(); m2.roughness = 1.0; m2.backlight_enabled = true; m2.backlight = Color(0.35, 0.34, 0.32); q2.material = m2
+	_mist.draw_pass_1 = q2; add_child(_mist)
 
 # ================= чаши рельефа =================
 ## Чаши одной плитки: заливка рельефа до уровня перелива (Planchon — Darboux), связные впадины, водосбор — по наибольшему уклону. Работает в отдельном потоке
@@ -239,7 +251,7 @@ func wet(x: float, z: float) -> float:
 func mu(x: float, z: float) -> float:
 	var e = G.world.env_ctrl; if e == null: return 0.65
 	var k: Array = KIND[kind_at(x, z)]; var w := wet(x, z); var d := depth(x, z); var m := lerpf(k[2], k[3], smoothstep(0.05, 0.7, w)); if d > 0.02: m *= 0.92
-	var fr: float = clampf(-e.temp / 2.0, 0.0, 1.0); if fr > 0.0: m = lerpf(m, MU_SNOW, clampf(e.snow_cover * 1.4, 0.0, 1.0)); m = lerpf(m, MU_ICE, fr * smoothstep(0.35, 0.9, w if d <= 0.0 else 1.0))      # мокрое на морозе — гололёд
+	var fr: float = clampf(-e.temp / 2.0, 0.0, 1.0); if fr > 0.0: m = lerpf(m, MU_SNOW, smoothstep(0.004, 0.03, SnowField.me.at(x, z)) if SnowField.get_me() != null else clampf(e.snow_cover * 1.4, 0.0, 1.0)); m = lerpf(m, MU_ICE, SnowField.me.glaze * (1.0 - 0.6 * smoothstep(0.01, 0.06, SnowField.me.at(x, z))) if SnowField.get_me() != null else 0.0); m = lerpf(m, MU_ICE, fr * smoothstep(0.35, 0.9, w if d <= 0.0 else 1.0))      # мокрое на морозе — гололёд
 	elif e.snow_cover > 0.05: m = lerpf(m, 0.28, clampf(e.snow_cover, 0.0, 1.0))              # мокрый снег
 	return m
 
@@ -253,10 +265,24 @@ func wheel(p: Vector3, v: Vector3, w: float, ds: float) -> float:
 	var f := v.normalized(); var k := _kn(p.x + f.x * 5.0, p.z + f.z * 5.0); damp[k] = minf(1.0, float(damp.get(k, 0.0)) + 0.25); _dirty = true
 	if RenderingServer.render_loop_enabled and not get_viewport().disable_3d:
 		var r := Vector3(-f.z, 0, f.x)
+		if d > 0.02 and randf() < sp * minf(d, 0.15) * 0.9:
+			var s2 := -1.0 if randf() < 0.5 else 1.0; var a2 := randf_range(0.35, 1.0)
+			_mist.emit_particle(Transform3D(Basis(), p + r * s2 * w * 0.5 + f * randf_range(-0.4, 0.5) + Vector3(0, 0.10, 0)), r * s2 * sp * a2 * 0.42 + f * sp * randf_range(0.15, 0.5) + Vector3(0, sp * a2 * randf_range(0.22, 0.45), 0), Color.WHITE, Color.WHITE, GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY)
 		for i in int(clampf(sp * minf(d, 0.12) * 22.0, 1.0, 14.0)):
 			var s := -1.0 if randf() < 0.5 else 1.0; var a := randf_range(0.25, 1.0)
 			_drops.emit_particle(Transform3D(Basis(), p + r * s * w * randf_range(0.35, 0.6) + Vector3(0, 0.03, 0)), r * s * sp * a * 0.55 + f * sp * randf_range(0.1, 0.5) + Vector3(0, sp * a * randf_range(0.25, 0.6), 0), Color.WHITE, Color.WHITE, GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY)
 	return d
+
+## Вода срывается с мокрого протектора: капля уходит по касательной от точки за пятном контакта; стоя — редко капает с грунтозацепов.
+## hub — центр колеса, v — скорость машины, R — радиус, w — ширина шины, f01 — вода на колесе (Soiling.film)
+func fling(hub: Vector3, v: Vector3, R: float, w: float, f01: float, dt: float) -> void:
+	if f01 < 0.3 or G.world.env_ctrl.temp < -2.0 or not RenderingServer.render_loop_enabled or get_viewport().disable_3d: return
+	var cam := get_viewport().get_camera_3d(); if cam == null or cam.global_position.distance_squared_to(hub) > 14400.0: return
+	var h := Vector3(v.x, 0, v.z); var sp := h.length(); var n := (4.0 + 26.0 * sp) * (f01 - 0.3) / 0.7 * dt; var k := int(n) + (1 if randf() < fmod(n, 1.0) else 0); if k == 0: return
+	var f := h / sp if sp > 0.2 else Vector3(1, 0, 0); var r := Vector3(-f.z, 0, f.x)
+	for i in k:
+		var a := 0.12 + 1.5 * pow(randf(), 1.8) if sp > 0.6 else randf_range(-0.35, 0.35); var o := hub - f * sin(a) * R - Vector3(0, cos(a) * R, 0) + r * randf_range(-0.5, 0.5) * w
+		_drops.emit_particle(Transform3D(Basis(), o), (h * (1.0 - cos(a)) + Vector3(0, sp * sin(a), 0)) * randf_range(0.75, 1.0) + r * randf_range(-0.25, 0.25) * (0.2 + sp * 0.3), Color.WHITE, Color.WHITE, GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY)
 
 # ================= хранение =================
 func to_dict() -> Dictionary:

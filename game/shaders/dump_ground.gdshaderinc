@@ -68,7 +68,7 @@ void dump_ground(vec3 w, vec3 wx, vec3 wy, vec3 n, vec3 view_w, float dist, floa
 	float near = 1.0 - smoothstep(8.0, 14.0, dist);
 	vec2 vt = view_w.xz / max(dot(view_w, n), 0.25) - n.xz; vt *= min(1.0, 1.9 / max(length(vt), 1e-3));      // сдвиг луча вдоль поверхности на единицу глубины, в плане
 	vec2 p = w.xz; vec2 dx = wx.xz, dy = wy.xz;
-	float side = smoothstep(0.62, 0.45, n.y);                             // круче 52° — проекция сбоку, без растяжения
+	float side = step(n.y + (ns - 0.5) * 0.10, 0.73);                             // круче 43° — проекция сбоку: рисунок нигде не тянется больше чем в 1,4 раза; граница рваная
 	if (side > 0.5) { p = abs(n.x) > abs(n.z) ? w.zy : w.xy; dx = abs(n.x) > abs(n.z) ? wx.zy : wx.xy; dy = abs(n.x) > abs(n.z) ? wy.zy : wy.xy; near = 0.0; }
 	// следы шин на месте разгрузки: уклон отпечатка и накатка
 	vec2 rut = vec2(0.0); float occ = 0.0, lug = 0.0; vec2 sp = (w.xz - dg_box.xy) * dg_box.zw;

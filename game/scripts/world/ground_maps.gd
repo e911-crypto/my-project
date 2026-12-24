@@ -6,9 +6,11 @@ var T: Terrain
 var hgt: ImageTexture
 var col: ImageTexture
 var aux: ImageTexture
+var geo: ImageTexture
 var img_col: Image
 var img_aux: Image
 var mats: Array[ShaderMaterial] = []      # материалы местности, которым нужны дымка и отражённый свет
+var scan: Array = []      # материалы скальных сканов: им нужен и цвет дымки
 var _late := false
 var _t := 0.0
 
@@ -16,11 +18,16 @@ func setup(t: Terrain) -> void:
 	T = t; var n := T.n
 	img_col = Image.create(n, n, false, Image.FORMAT_RGBA8); img_aux = Image.create(n, n, false, Image.FORMAT_RG8)
 	for P: Dictionary in T.patches: _patch(P)
+	if T.land != null and T.land.rock.size() == n * n:
+		var g := PackedByteArray(); g.resize(n * n * 2)
+		for k in n * n: g[k * 2] = T.land.rock[k]; g[k * 2 + 1] = T.land.silt[k]
+		geo = ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RG8, g))
 	hgt = ImageTexture.create_from_image(_height()); col = ImageTexture.create_from_image(img_col); aux = ImageTexture.create_from_image(img_aux)
 	bind(T.material); mats = [T.material, RockMat.ground_stone()]
 
 func bind(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("lf_hgt", hgt); m.set_shader_parameter("lf_col", col); m.set_shader_parameter("lf_aux", aux)
+	if geo != null: m.set_shader_parameter("lf_geo", geo)
 
 func _height() -> Image: return Image.create_from_data(T.n, T.n, false, Image.FORMAT_RF, T.h.to_byte_array())
 
@@ -47,4 +54,4 @@ func tick(dt: float) -> void:
 func air(hor: Color, dens: float, sun: float) -> void:
 	var c := hor.srgb_to_linear(); var h := Vector3(c.r, c.g, c.b)          # небо у горизонта уже посчитано атмосферой (WeatherFront.light)
 	for m in mats: m.set_shader_parameter("sun_k", sun)
-	T.material.set_shader_parameter("haze_col", h); T.material.set_shader_parameter("haze_d", dens)
+	for m in [T.material] + scan: m.set_shader_parameter("haze_col", h); m.set_shader_parameter("haze_d", dens)

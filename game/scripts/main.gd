@@ -13,6 +13,7 @@ var mining: Mining
 var dispatcher: Dispatcher
 var vehicles: Array = []
 var dump_dozer = null          # бульдозер на отвале
+var road_grader: AuxVehicle = null    # дежурный грейдер: чистит технологические дороги от просыпавшейся породы
 var workers: Array = []
 var parking: SlotSet
 var fuel_station: FuelStation
@@ -65,6 +66,7 @@ func _lunch(p: Vector3) -> Node3D:
 var fp: PlayerFP = null
 var goals: DailyGoals = null
 var inspection: InspectionService = null
+var spill: SpillWorld = null          # просыпавшаяся порода: камни и рыхлый слой, остаются навсегда
 func _unhandled_input(ev: InputEvent) -> void:
 	if not (ev is InputEventKey and ev.pressed and not ev.echo): return
 	if ev.keycode == KEY_F: toggle_fp()
@@ -156,6 +158,7 @@ func _ready() -> void:
 	var wc := OutdoorToilet.new(); wc.name = "OutdoorToilet"; add_child(wc); wc.call_deferred("setup")   # уличный туалет на промплощадке
 	var droom := DispatchRoom.new(); droom.name = "DispatchRoom"; add_child(droom); droom.call_deferred("setup")   # живые мониторы и диспетчер за пультом
 	inspection = InspectionService.new(); inspection.name = "Inspection"; add_child(inspection); inspection.force = args.has("inspect")
+	spill = SpillWorld.new(); spill.name = "Spill"; add_child(spill); if sv.has("spill"): spill.call_deferred("from_dict", sv.spill)
 	if not sv.is_empty() and sv.has("goals"): goals.from_dict(sv.goals)
 	if not sv.is_empty():   # развитие, износ, замечания ТБ — из сохранения
 		if sv.has("development"): development.call_deferred("from_dict", sv.development)
@@ -177,7 +180,7 @@ func _ready() -> void:
 	if args.has("wet"): env_ctrl.wet_fixed = clampf(float(args.wet), 0.0, 1.0)   # отладка: сырость грунта для снимков
 	if args.has("month"):   # отладка: месяц старта (1–12) — сезонные снимки: снег по месяцу, цвет степи, высота солнца
 		G.start_month = clampi(int(args.month) - 1, 0, 11)
-		if sv.is_empty(): env_ctrl.snow_cover = EnvironmentCtrl.snow_for_month(G.start_month)      # после загрузки снег — из сохранения
+	if sv.is_empty() and SnowField.get_me() != null: SnowField.me.start(G.start_month)      # после загрузки снег — из сохранения
 	if args.has("cam"):
 		var c: PackedStringArray = args.cam.split(",")
 		var ty := float(c[1]) if float(c[1]) > -900.0 else terrain.height_at(float(c[0]), float(c[2])) + 2.0   # -999 = по рельефу
@@ -401,6 +404,7 @@ func _spawn_one(s: Dictionary) -> void:
 				var a := AuxVehicle.create(s); add_child(a); a._setup_driver(); vehicles.append(a); a.add_child(VehicleLights.new(a))
 				if s.kind == "dozer" and dump_dozer == null:          # первый введённый бульдозер сразу едет на отвал (планировка), второй — в резерве
 					dump_dozer = a; a.run.call_deferred()
+				if s.kind == "grader" and road_grader == null: road_grader = a; a.run.call_deferred()
 				# две стоянки: спецтехника — у РМУ (носом к проезду площадки), служебные машины и автобусы — у АБК
 				var lot: Dictionary = _lots["lv"] if s.kind in LV_KINDS else _lots["heavy"]
 				var wdt: float = STALL_W.get(s.kind, 4.0)
@@ -540,13 +544,16 @@ func _auto_shot() -> void:
 		hud._set_speed(1)
 	if args.has("docshots"): await _doc_shots(str(args.docshots)); return
 	if args.has("fleetshots"): await _fleet_shots(str(args.fleetshots)); return
+	if args.has("dumpland"): await DumpLand.run(self); return
 	if args.has("meshcost"): await MeshCost.run(self); return
 	if args.has("fronttest"): await FrontTest.run(self); return        # отладка: фронт, порывы, тени облаков
 	if args.has("watertest"): await WaterTest.run(self); return        # отладка: лужи, сцепление, проезд через воду
 	if args.has("lighttest"): await LightTest.run(self); return        # отладка: свет машин ночью
 	if args.has("soiltest"): await SoilTest.run(self); return           # отладка: колея под самосвалом
 	if args.has("dumpfilm"): await DumpFilm.run(self, str(args.dumpfilm)); return           # отладка: съёмка разгрузки самосвала
+	if args.has("spilltest"): await SpillTest.run(self, str(args.spilltest)); return        # отладка: просыпавшаяся порода, бульдозер, грейдер, наезд
 	if args.has("truckshots"): await TruckShots.run(self, str(args.truckshots)); return   # отладка: восемь видов самосвала в игре
+	if args.has("seasons"): await SeasonShots.run(self, str(args.seasons)); return
 	if args.has("viewshots"): await ViewShots.run(self, str(args.viewshots)); return   # отладка: кадры «было / стало» с одной точки
 	if args.has("blastshot"):   # кадры снимет служба БВР в момент взрыва и закроет игру
 		if args.has("nohud"): hud.visible = false

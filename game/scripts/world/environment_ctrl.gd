@@ -41,14 +41,14 @@ func _ready() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_sky_contribution = 1.0   # тени освещает небо — синеватые
 	# тональная кривая AgX: мягкий переход в светах без «выжженных» пятен, естественные цвета (как у плёнки и современных игр)
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 0.72; env.tonemap_white = 16.0
-	env.ssao_enabled = true; env.ssao_radius = 2.0; env.ssao_intensity = 1.8; env.ssao_power = 1.3
+	env.ssao_enabled = true; env.ssao_radius = 2.0; env.ssao_intensity = 2.6; env.ssao_power = 1.5; env.ssao_light_affect = 0.12; env.ssao_detail = 0.8
 	env.ssil_enabled = true; env.ssil_radius = 8.0; env.ssil_intensity = 0.6
 	env.glow_enabled = true; env.glow_intensity = 0.4; env.glow_bloom = 0.02; env.glow_hdr_threshold = 1.2
 	env.fog_enabled = true; env.fog_light_color = Color(0.75, 0.8, 0.88); env.fog_density = 0.00045; env.fog_aerial_perspective = 0.6; env.fog_sky_affect = 0.25
 	env.volumetric_fog_enabled = false
 	# экранные отражения на глянце (лак кузовов, мокрый и обледенелый асфальт, полированный металл)
 	env.ssr_enabled = true; env.ssr_max_steps = 96; env.ssr_fade_in = 0.12; env.ssr_fade_out = 2.5; env.ssr_depth_tolerance = 0.25
-	env.adjustment_enabled = false   # без искусственной насыщенности и контраста — цвет даёт свет
+	env.adjustment_enabled = true; env.adjustment_saturation = 1.06   # AgX сам по себе блёклый: к нему положена кривая контраста (ставит _expose, ночью её нет)
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
@@ -136,14 +136,14 @@ func _process(dt: float) -> void:
 	sun.look_at_from_position(sun_dir * 100.0, Vector3.ZERO, Vector3.UP)
 	NightLight.me.place(NightLight.jd(d, h), doy, ha); NightLight.me.step(dt, sun_dir.y, cloudy, get_viewport().get_camera_3d())
 	var hz := F.light(sky_mat, sun, sun_dir, dt); var hor_c := Color(hz.x, hz.y, hz.z).linear_to_srgb()      # свет Солнца и неба — из расчёта атмосферы
-	env.ambient_light_energy = 1.0; env.fog_sky_affect = 0.0; _expose(dt, F.lum)
+	env.ambient_light_color = Color.BLACK; env.ambient_light_sky_contribution = lerpf(0.72, 1.0, smoothstep(0.2, 0.8, cloudy))      # в ясный день тени плотнее: плёнка и глаз видят их темнее, чем даёт рассеянный свет без препятствий
+	env.fog_sky_affect = 0.0; _expose(dt, F.lum)
 	_wet_update(sim_dt, cloudy)   # в пасмурную погоду свет рассеянный — небо светлее, солнце слабее
 	env.fog_light_color = hor_c
-	env.fog_density = 0.00018 + F.rain * 0.00004 + F.fog
+	env.fog_density = 0.00011 + F.rain * 0.00004 + F.fog
 	if G.world != null and G.world.terrain != null and G.world.terrain.maps != null: G.world.terrain.maps.air(hor_c, env.fog_density, sun.light_energy / 3.6 * clampf(sun_dir.y * 1.6, 0.0, 1.0))      # дымка у горизонта и отражённый от земли свет
 	# снежный покров
-	if F.snow > 0.0 and temp < 2.0: snow_cover = minf(1.0, snow_cover + F.snow * sim_dt / 3600.0 * 0.08)      # 1 мм воды — около 1 см снега; полный покров — 12 мм воды
-	elif temp > 1.0: snow_cover = maxf(0.0, snow_cover - sim_dt * 0.0002 * temp)
+	if SnowField.get_me() != null: SnowField.me.step(self, sim_dt / 3600.0)      # толщина, сугробы, гололедица — SnowField
 	if absf(snow_cover - _snow_applied) > 0.02:
 		_snow_applied = snow_cover
 		if G.world and G.world.terrain: G.world.terrain.set_snow(snow_cover)
@@ -157,5 +157,5 @@ func _expose(dt: float, lum: float) -> void:
 	_roof_t -= dt; var cam := get_viewport().get_camera_3d()
 	if _roof_t <= 0.0 and cam != null and cam.is_inside_tree():
 		_roof_t = 0.4; var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + Vector3(0, 15, 0)); _roof = 0.0 if cam.get_world_3d().direct_space_state.intersect_ray(q).is_empty() else 1.0
-	var to := clampf(0.72 * pow(maxf(lum * lerpf(1.0, 0.3, _roof), 0.02), -0.42), 0.42, 1.05)
-	_ex = to if _ex <= 0.0 else lerpf(_ex, to, 1.0 - exp(-dt / 1.2)); env.tonemap_exposure = _ex
+	var l := maxf(lum * lerpf(1.0, 0.3, _roof), 0.02); var to := clampf(0.72 * pow(l, -0.42 if l > 1.0 else -0.58), 0.42, lerpf(1.55, 1.05, smoothstep(5.0, 60.0, NightLight.pre_sky)))
+	_ex = to if _ex <= 0.0 else lerpf(_ex, to, 1.0 - exp(-dt / 1.2)); env.tonemap_exposure = _ex; env.adjustment_contrast = lerpf(1.20, 1.0, NightLight.me.scot)

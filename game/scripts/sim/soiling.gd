@@ -22,6 +22,8 @@ var wall := 0.0
 var groove := 0.0              ## грунт в канавках протектора
 var wash := 0.0                ## промоины после дождя
 var film := PackedFloat32Array([0, 0, 0, 0, 0, 0])      ## вода на каждом колесе: 1 — только что из лужи; сохнет на ходу и на солнце
+var hull := 0.0                ## дождевая вода на краске и стёклах
+var _lh := -1.0
 var _wi: Array[int] = []       ## номер колеса сетки _mi, −1 — не колесо
 var _lf := PackedFloat32Array([-1, -1, -1, -1, -1, -1])
 var _t := 0.0
@@ -102,6 +104,7 @@ func _water(dt: float, gw: float, rain: float, e) -> void:
 		if rain > 0.0: f += (1.0 - f) * (1.0 - exp(-dt / 150.0))
 		elif tg < f: f = tg + (f - tg) * exp(-ds / 500.0 - dt * (gs.evap(e) if gs != null and e != null else 0.3) / 900.0)
 		film[i] = f; sum += f / 6.0
+	hull = 1.0 - (1.0 - hull) * exp(-dt / 60.0) if rain > 0.0 else hull * exp(-dt / 700.0)      # намокает за минуту, сохнет минут за десять (ОЦЕНКА)
 	var k := exp(-ds / 80.0 * smoothstep(0.5, 1.0, sum)); wall = lerpf(minf(wall, 0.18), wall, k); tread = lerpf(minf(tread, 0.15), tread, k)      # вода смывает сухую пыль с шин
 
 func wash_down() -> void: top = 0.0; side = 0.0; mud = 0.0; wall = 0.05; groove = 0.0; wash = 0.0; tread = 0.1; _push()
@@ -114,10 +117,11 @@ func _push() -> void:
 	var a := PackedFloat32Array([top, side, mud, wet, tread, wall, groove, wash]); var ch := false
 	for i in 8: ch = ch or absf(a[i] - _last[i]) > 0.003
 	for i in 6: ch = ch or absf(film[i] - _lf[i]) > 0.01
+	ch = ch or absf(hull - _lh) > 0.01
 	if not ch: return
-	_last = a; _lf = film.duplicate()
+	_last = a; _lf = film.duplicate(); _lh = hull
 	for k in _mi.size():
 		var mi := _mi[k]
 		if not is_instance_valid(mi): continue
-		if _wi[k] >= 0: mi.set_instance_shader_parameter("soil_film", film[mini(_wi[k], 5)])
+		mi.set_instance_shader_parameter("soil_film", film[mini(_wi[k], 5)] if _wi[k] >= 0 else hull)
 		mi.set_instance_shader_parameter("soil", Vector4(top, side, mud, wet)); mi.set_instance_shader_parameter("soil_w", Vector4(tread, wall, groove, wash))

@@ -182,11 +182,28 @@ func _hold(dt: float) -> void:
 		if locked[top_i[k]] == 1 and rad_to_deg(acos(clampf(top_n[k].dot(e), -1.0, 1.0))) > top_f[k]: release(top_i[k]); shed += 1; top_i.remove_at(k); top_n.remove_at(k); top_f.remove_at(k)
 		k -= 1
 
+## Камень вне кузова передаётся миру (SpillWorld) и остаётся там навсегда: лёг — записью, летит — телом с той же скоростью. Своё тело — на хранение, как в clean()
+var given := PackedByteArray()
+func give(i: int, sp: SpillWorld) -> void:
+	var x: Transform3D = PhysicsServer3D.body_get_state(rid[i], PhysicsServer3D.BODY_STATE_TRANSFORM); var v: Vector3 = PhysicsServer3D.body_get_state(rid[i], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY); var w: Vector3 = PhysicsServer3D.body_get_state(rid[i], PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY)
+	if given.is_empty(): given.resize(rid.size())
+	put(i, Transform3D(Basis(), Vector3(0, -900 - i, 0))); given[i] = 1; PhysicsServer3D.body_set_state(rid[i], PhysicsServer3D.BODY_STATE_SLEEPING, true); pos[i] = Vector3(0, -900, 0); sp.in_kg += kg[i]; sp.take(kind[i], size[i], kg[i], x, v, -1.0, w)
+var _gq := PackedFloat32Array()
+func _hand_over(i: int, x: Transform3D, v: float, dt: float, sp: SpillWorld) -> void:
+	if _gq.is_empty(): _gq.resize(rid.size())
+	if v > 0.08: _gq[i] = 0.0; return
+	_gq[i] += dt; if _gq[i] < 0.6: return
+	var q := truck.to_local(x.origin); if _in(truck.body_pivot.global_transform.affine_inverse() * x.origin) or (absf(q.x) < 3.1 and q.z > -5.6 and q.z < 5.4 and q.y > 0.9): return      # в кузове или на машине
+	give(i, sp)
+
 func _exit_tree() -> void:
+	var sp := SpillWorld.get_me()
+	if sp != null and sp.is_inside_tree() and not sp.is_queued_for_deletion(): for i in rid.size(): if inside[i] == 0 and pos[i].y > -800.0 and not _in(truck.body_pivot.global_transform.affine_inverse() * pos[i]): give(i, sp)
 	for b in rid: PhysicsServer3D.free_rid(b)
 	rid.clear()
 
 func put(i: int, x: Transform3D, v := Vector3.ZERO) -> void:
+	if not given.is_empty(): given[i] = 0
 	PhysicsServer3D.body_set_state(rid[i], PhysicsServer3D.BODY_STATE_TRANSFORM, x); PhysicsServer3D.body_set_state(rid[i], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, v)
 	PhysicsServer3D.body_set_state(rid[i], PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO); PhysicsServer3D.body_set_state(rid[i], PhysicsServer3D.BODY_STATE_SLEEPING, false)
 
@@ -220,14 +237,16 @@ static func _in(p: Vector3) -> bool: return absf(p.x) < 2.75 and p.z > -2.75 and
 
 ## Убрать камни, скатившиеся при укладке и трогании (до съёмки): в кадре — только то, что выпало в пути
 func clean() -> void:
-	state()
+	state(); var sp := SpillWorld.get_me()
 	for i in rid.size():
-		if inside[i] == 0 and pos[i].y > -800.0: put(i, Transform3D(Basis(), Vector3(0, -900 - i, 0))); PhysicsServer3D.body_set_state(rid[i], PhysicsServer3D.BODY_STATE_SLEEPING, true)
+		if inside[i] == 0 and pos[i].y > -800.0 and sp != null: give(i, sp)              # не удаляются, а остаются в мире
+		elif inside[i] == 0 and pos[i].y > -800.0: put(i, Transform3D(Basis(), Vector3(0, -900 - i, 0))); PhysicsServer3D.body_set_state(rid[i], PhysicsServer3D.BODY_STATE_SLEEPING, true)
 
 ## Сколько камней лежит вне кузова (выпало в пути или выгружено): [штук, кг]
 func lost() -> Array:
 	var n := 0; var m := 0.0
 	for i in rid.size(): if inside[i] == 0 and pos[i].y > -800.0: n += 1; m += kg[i]
+	for i in given.size(): if given[i] == 1: n += 1; m += kg[i]                      # отданные миру (SpillWorld) — тоже выпавшие
 	return [n, snappedf(m, 1.0)]
 
 ## Масса и центр тяжести груза, который ещё в кузове (в осях машины), и его момент вокруг оси опрокидывания, Н·м (плюс — против подъёма)
@@ -252,7 +271,8 @@ func state() -> Dictionary:
 	return {"kg": m + ml, "kg_l": ml, "c": c, "moment": mo, "f": fv, "fp": fp}
 
 func _physics_process(dt: float) -> void:
-	tray.global_transform = truck.body_pivot.global_transform; var made := 0; _wind = DustClouds.get_me().wind().length(); _wet = DustClouds.get_me().wet()
+	tray.global_transform = truck.body_pivot.global_transform; var made := 0; var sp := SpillWorld.get_me(); if sp != null and given.size() > 0: sp.keep_hot(truck.global_position, 16.0)
+	_wind = DustClouds.get_me().wind().length(); _wet = DustClouds.get_me().wet()
 	var L := locked.size() > 0
 	if L and _lm > 0.0: _hold(dt)
 	for i in rid.size():
@@ -260,6 +280,7 @@ func _physics_process(dt: float) -> void:
 		var x: Transform3D = PhysicsServer3D.body_get_state(rid[i], PhysicsServer3D.BODY_STATE_TRANSFORM); pos[i] = x.origin
 		if inside[i] == 1: spd[i] = 0.0; continue
 		var v: float = (PhysicsServer3D.body_get_state(rid[i], PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY) as Vector3).length()
+		if sp != null and x.origin.y > -800.0: _hand_over(i, x, v, dt, sp)
 		if spd[i] - v > 1.6 and x.origin.y > -800.0:                                     # удар: скорость упала за шаг
 			impacts += 1; hit_n += 1; hit_kg += kg[i]
 			if dust_on: _dg += DustClouds.drop_g(kg[i], _wind, _wet) * 4.0 * clampf(spd[i] / 5.0, 0.2, 2.0)       # ×4 — свежевзорванная сухая порода с пылью на гранях, ОЦЕНКА

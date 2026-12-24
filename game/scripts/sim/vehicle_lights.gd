@@ -9,7 +9,7 @@ const CD := {"low": 25000.0, "high": 60000.0, "fog": 8000.0, "side": 3000.0, "ba
 const WARM := Color(1.0, 0.97, 0.92)
 const HD := {      # группа: [поверхность, x0, x1, y0, y1, z0, z1]
 	"head": ["ext_led", -3.0, 3.0, 2.48, 2.65, 4.4, 4.8], "fog": ["ext_lamp_yellow", -3.0, 3.0, 2.6, 2.95, 4.4, 4.9], "side": ["ext_led", -3.0, 3.0, 2.1, 2.4, 0.8, 1.2],
-	"back": ["ext_led", -1.0, 1.0, 2.1, 2.6, -2.7, -2.3], "stop": ["ext_red_lens", -1.0, 1.0, 2.0, 2.5, -2.7, -2.3],
+	"back": ["ext_led", -1.0, 1.0, 2.36, 2.6, -2.7, -2.3], "stop": ["ext_red_lens", -1.0, 1.0, 2.0, 2.5, -2.7, -2.3],
 	"turn_l": ["ext_amber_lens", 0.0, 1.0, 2.0, 2.5, -2.7, -2.3], "turn_r": ["ext_amber_lens", -1.0, 0.0, 2.0, 2.5, -2.7, -2.3], "beacon": ["ext_amber_globe", -3.0, -2.6, 3.1, 3.5, 4.3, 4.7]}
 const TINT := {"head": Color(1.0, 0.97, 0.92), "fog": Color(1.0, 0.82, 0.35), "side": Color(1.0, 0.97, 0.92), "back": Color(1.0, 0.97, 0.92), "stop": Color(1.0, 0.03, 0.01), "turn_l": Color(1.0, 0.42, 0.02), "turn_r": Color(1.0, 0.42, 0.02), "beacon": Color(1.0, 0.45, 0.03)}
 
@@ -19,7 +19,7 @@ static var all: Array[VehicleLights] = []
 var v                         # машина
 var on := {}                  # группа → 0…1
 var spots := {}               # группа → Array[Light3D]
-var glow := {}                # группа → [MeshInstance3D, StandardMaterial3D]
+var glow := {}                # группа → [MeshInstance3D, ShaderMaterial]
 var hd := false
 var manual := -1              # −1 — автомат, 0 — выключено, 1 — ближний, 2 — дальний (водитель-игрок)
 var dirt := 0.0               # грязь на стёклах фар гасит свет
@@ -68,12 +68,12 @@ func _omni(g: String, p: Vector3, rng: float, c: Color) -> void:
 func _lens_node(g: String) -> void:
 	if not _lens.has(g): _lens[g] = _cut(HD[g])
 	if _lens[g] == null: return
-	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color.BLACK; m.emission_enabled = true; m.emission = TINT[g]; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/lamp_glow.gdshader"); m.set_shader_parameter("tint", TINT[g])
 	var mi := MeshInstance3D.new(); mi.mesh = _lens[g]; mi.material_override = m; mi.visible = false; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("part_boxes", []); add_child(mi); glow[g] = [mi, m]
 
 static func _cut(d: Array) -> ArrayMesh:
 	var src := TruckV2.part("chassis"); if src == null: return null
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 0; var box := AABB(Vector3(d[1], d[3], d[5]), Vector3(d[2] - d[1], d[4] - d[3], d[6] - d[5]))
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var tri := []; var box := AABB(Vector3(d[1], d[3], d[5]), Vector3(d[2] - d[1], d[4] - d[3], d[6] - d[5]))
 	for i in src.mesh.get_surface_count():
 		var b: Material = src.mesh.surface_get_material(i); if b == null or not str(b.resource_name).begins_with(d[0]): continue
 		if d[0] == "ext_amber_lens" and str(b.resource_name).begins_with("ext_amber_globe"): continue
@@ -81,9 +81,10 @@ static func _cut(d: Array) -> ArrayMesh:
 		var P: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		for k in range(0, I.size() - 2, 3):
 			if not box.has_point((P[I[k]] + P[I[k + 1]] + P[I[k + 2]]) / 3.0): continue
-			for q in 3: st.add_vertex(P[I[k + q]] + N[I[k + q]] * 0.0015)
-			n += 1
-	src.free(); return st.commit() if n > 0 else null
+			tri.append([absf(P[I[k]].z + P[I[k + 1]].z + P[I[k + 2]].z), P[I[k]] + N[I[k]] * 0.0015, P[I[k + 1]] + N[I[k + 1]] * 0.0015, P[I[k + 2]] + N[I[k + 2]] * 0.0015, N[I[k]], N[I[k + 1]], N[I[k + 2]]])
+	tri.sort_custom(func(a, b): return a[0] > b[0])                # наружные грани первыми: внутренний слой линзы отсекается глубиной и не светит вторым разом
+	for t in tri: for q in 3: st.set_normal(t[4 + q]); st.add_vertex(t[1 + q])
+	src.free(); return st.commit() if not tri.is_empty() else null
 
 ## Что включено: ближний — всегда на ходу (правила: и днём), дальний — в темноте без встречных, маяк — при работающем двигателе
 func _logic(dt: float) -> void:
@@ -122,7 +123,7 @@ func _process(dt: float) -> void:
 	for g in glow:
 		var a: float = on.get(g, 0.0); var mi: MeshInstance3D = glow[g][0]; var vis := a > 0.02
 		if mi.visible != vis: mi.visible = vis
-		if vis: (glow[g][1] as StandardMaterial3D).emission_energy_multiplier = a * _lum(g) * clampf(sqrt(kk * 31250.0), 1.0, 20.0)
+		if vis: (glow[g][1] as ShaderMaterial).set_shader_parameter("power", a * _lum(g) * clampf(sqrt(kk * 31250.0), 1.0, 20.0))
 static func _lum(g: String) -> float: return {"head": 9.0, "fog": 5.0, "side": 5.0, "back": 5.0, "stop": 2.2, "turn_l": 3.0, "turn_r": 3.0, "beacon": 4.0}.get(g, 3.0)
 
 func _seldom() -> void:

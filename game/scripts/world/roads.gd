@@ -185,13 +185,13 @@ func stamp_terrain(T) -> void:
 func _stamp_edge(T, e: Dictionary) -> void:
 	var pts: Array = e.pts
 	var rad: float = e.w / 2.0 + 2.0; var blend := 10.0; var R := rad + blend
-	var r: float = T.RES; var n: int = T.n
+	var r: float = T.RES; var n: int = T.n; var bd := {}; var by := {}
 	for i in range(1, pts.size()):
 		var p: Vector3 = pts[i - 1]; var q: Vector3 = pts[i]
 		var ab := Vector2(q.x - p.x, q.z - p.z); var L2 := ab.length_squared()
 		if L2 < 1e-6: continue
-		var i0 := maxi(0, int(floor((minf(p.x, q.x) - R - Layout.WORLD_MIN) / r))); var i1 := mini(n - 1, int(ceil((maxf(p.x, q.x) + R - Layout.WORLD_MIN) / r)))
-		var j0 := maxi(0, int(floor((minf(p.z, q.z) - R - Layout.WORLD_MIN) / r))); var j1 := mini(n - 1, int(ceil((maxf(p.z, q.z) + R - Layout.WORLD_MIN) / r)))
+		var i0 := maxi(0, int(floor((minf(p.x, q.x) - R - 8.0 - Layout.WORLD_MIN) / r))); var i1 := mini(n - 1, int(ceil((maxf(p.x, q.x) + R + 8.0 - Layout.WORLD_MIN) / r)))
+		var j0 := maxi(0, int(floor((minf(p.z, q.z) - R - 8.0 - Layout.WORLD_MIN) / r))); var j1 := mini(n - 1, int(ceil((maxf(p.z, q.z) + R + 8.0 - Layout.WORLD_MIN) / r)))
 		var first := i == 1; var last := i == pts.size() - 1
 		for j in range(j0, j1 + 1):
 			var z := Layout.WORLD_MIN + j * r
@@ -201,15 +201,18 @@ func _stamp_edge(T, e: Dictionary) -> void:
 				# торцы сегментов: середина цепочки — без перекрытия (стык берёт соседний сегмент), края — полукруг
 				var tc := clampf(t, 0.0, 1.0)
 				var d := Vector2(x - (p.x + ab.x * tc), z - (p.z + ab.y * tc)).length()
-				if d > R: continue
-				var y := lerpf(p.y, q.y, tc)
-				var k := j * n + ii
-				if d <= rad:
-					_H[k] = y
-					if _Z[k] != 1: _Z[k] = 3
-				else:
-					var u := 1.0 - (d - rad) / blend; var w := u * u * (3.0 - 2.0 * u)
-					_H[k] = lerpf(_H[k], y, w)
+				var k := j * n + ii; var rock: bool = _Z[k] == 1
+				if d > (R + 8.0 if rock else R) or d >= float(bd.get(k, 1e9)): continue
+				bd[k] = d; by[k] = lerpf(p.y, q.y, tc)
+	for k: int in bd:                                                # высоту даёт ближайший отрезок оси: на стыках нет ступенек
+		var d: float = bd[k]; var y: float = by[k]
+		if d <= rad:
+			_H[k] = y
+			if _Z[k] != 1: _Z[k] = 3
+		elif _Z[k] == 1: _H[k] = clampf(_H[k], y - (d - rad) * 0.85, y + (d - rad) * 2.05)
+		else:
+			var u := 1.0 - (d - rad) / blend; var w := u * u * (3.0 - 2.0 * u)
+			_H[k] = lerpf(_H[k], y, w)
 
 var _H := PackedFloat32Array()
 var _Z := PackedByteArray()
@@ -238,7 +241,7 @@ func build_visual(T) -> void:
 	var t_n := TerrainTextures._nt(nn, 512)
 	var sh: Shader = load("res://shaders/road.gdshader")
 	var mats := {}
-	for ty in [["haul", Color(0.60, 0.545, 0.47)], ["main", Color(0.56, 0.545, 0.52)], ["yard", Color(0.55, 0.52, 0.48)], ["service", Color(0.58, 0.525, 0.45)]]:
+	for ty in [["haul", Color(0.555, 0.525, 0.475)], ["main", Color(0.56, 0.545, 0.52)], ["yard", Color(0.55, 0.52, 0.48)], ["service", Color(0.58, 0.525, 0.45)]]:
 		var m := ShaderMaterial.new(); m.shader = sh; RoadSide.dress(m); m.set_shader_parameter("noise_tex", t_n)
 		m.set_shader_parameter("tint", Vector3(ty[1].r, ty[1].g, ty[1].b)); m.set_shader_parameter("snow_d", PBR.tex("snow_02", "diff"))
 		mats[ty[0]] = m
@@ -262,7 +265,7 @@ func build_visual(T) -> void:
 		for i in n + 1:
 			var s: float = lerpf(s0, s1, float(i) / n)
 			var pd := _at(e, s)
-			var rut: float = clampf(minf(s - s0, s1 - s) / 9.0, 0.0, 1.0)
+			var rut: float = 0.0 if TownGround.paved(e) else clampf(minf(s - s0, s1 - s) / 9.0, 0.0, 1.0)      # асфальт — без колей
 			var row := []
 			for c in nc:
 				var o: float = offs[c]; var x: float = pd[0].x - pd[1].y * o; var z: float = pd[0].z + pd[1].x * o
@@ -278,8 +281,9 @@ func build_visual(T) -> void:
 	# площадки, слитые с дорогами в единое покрытие (без разрывов): [x0, z0, x1, z1, тип]
 	for P in Layout.PAVED: _pad(T, P[0], P[1], P[2], P[3], mats.get(P[4], mats.yard))
 	side = RoadSide.new(); add_child(side); side.setup(self, T, t_n)                 # карта расстояний, валики, предохранительный вал, камни
-	for ty in mats: mats[ty].set_shader_parameter("lf_sdf", side.sdf)
-	for D in [PitRocks.new(), NearRelief.new(), SteppeGrass.new()]: T.add_child(D); D.setup(T)      # осыпи уступов, подробный рельеф и трава вокруг камеры
+	for ty in mats: mats[ty].set_shader_parameter("lf_sdf", side.sdf); T.maps.mats.append(mats[ty])
+	town = TownGround.new(); add_child(town); town.setup(self, T, t_n)              # асфальт, бордюры, брусчатка и газоны городка
+	for D in [VegMap.new(), CliffKit.new(), PitRocks.new(), SteppeRocks.new(), NearRelief.new(), SteppeGrass.new(), StoneField.new(), Scrub.new(), SnowField.new()]: T.add_child(D); D.setup(T)      # осыпи уступов, подробный рельеф и трава вокруг камеры
 
 ## Сплошная площадка с тем же покрытием: кромка с плавным сходом по периметру, под дорогой — перекрытие
 func _pad(T, x0: float, z0: float, x1: float, z1: float, m: Material) -> void:
@@ -302,7 +306,7 @@ func _pad(T, x0: float, z0: float, x1: float, z1: float, m: Material) -> void:
 	for j in range(1, zs.size()):
 		for i in range(1, xs.size()): _quad(st, g[j - 1][i - 1], g[j - 1][i], g[j][i], g[j][i - 1])
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _surface_body(mi)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _surface_body(mi); pads.append([Vector2((x0 + x1) * 0.5, (z0 + z1) * 0.5), mi])
 
 ## Колёса физической техники и камни катятся по видимому покрытию (оно на 11–13 см выше сетки рельефа)
 func _surface_body(mi: MeshInstance3D) -> void:
@@ -311,6 +315,9 @@ func _surface_body(mi: MeshInstance3D) -> void:
 	sb.add_child(cs); mi.add_child(sb)
 
 var road_mats := {}
+var pads: Array = []      # площадки: [центр, сетка]
+var town: TownGround
+var jm := {}              # узел → сетка сопряжения
 var side: RoadSide
 var jn := {}      # узел → контур сопряжения (PackedVector2Array)
 const EDGE_W := 1.7   # ширина кромки с плавным сходом в грунт
@@ -338,6 +345,8 @@ func _lift_add(a: Vector2, b: Vector2, r: float) -> void:
 			if not _lift_hash.has(k): _lift_hash[k] = []
 			_lift_hash[k].append([a, b, r])
 func lift_at(x: float, z: float) -> float:
+	var tp := TownGround.top(x, z)
+	if tp > 0.0: return tp                                                  # тротуары, газоны и островки городка
 	if _lift_hash.is_empty(): _lift_build()
 	var P := Vector2(x, z)
 	var cell = _lift_hash.get(Vector2i(int(floor(x / LIFT_CELL)), int(floor(z / LIFT_CELL))))
@@ -345,7 +354,7 @@ func lift_at(x: float, z: float) -> float:
 	if cell != null:
 		for s in cell:
 			var d := P.distance_to(Geometry2D.get_closest_point_to_segment(P, s[0], s[1]))
-			if d <= s[2]: best = maxf(best, RoadSide.lift(d, s[2], 0.0 if s[0] == s[1] else 1.0))      # профиль с колеями; в узлах — ровно
+			if d <= s[2]: best = maxf(best, RoadSide.lift(d, s[2], 0.0 if s[0] == s[1] or TownGround.zone(x, z) else 1.0))      # профиль с колеями; в узлах — ровно
 	if best > 0.0: return best
 	for pd in Layout.PAVED:
 		if x >= pd[0] and x <= pd[2] and z >= pd[1] and z <= pd[3]: return LIFT_PAD
@@ -432,7 +441,7 @@ func _junction(T, id: String, trim: Dictionary, mats: Dictionary) -> void:
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit()
 	mi.material_override = mats.get(wide.type, mats.haul)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi); _surface_body(mi)
+	add_child(mi); _surface_body(mi); jm[id] = mi
 
 func _road_texture() -> Texture2D:
 	var S := 256

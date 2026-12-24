@@ -42,7 +42,7 @@ static func run(m, dir: String) -> void:
 				ln += "  %s: %d граней, %d вызовов;" % [nd.name, a0[0] - b0[0], a0[1] - b0[1]]; a0 = b0
 			for nd in L: nd.visible = true; nd.set_process(true)
 			print("   в т. ч.", ln)
-	print("КОНЕЦ СЪЁМКИ"); tree.quit()
+	print("КОНЕЦ СЪЁМКИ"); OS.kill(OS.get_process_id())      # обычный выход иногда зависает в движке (Godot 4.4.1 ждёт свои потоки), а кадры уже записаны
 
 static func _cnt(k: int) -> int:                                     # граней и вызовов отрисовки в кадре (вместе с проходами теней)
 	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME if k == 1 else RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)

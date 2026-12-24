@@ -31,7 +31,8 @@ static func _shot(vp: Viewport, f: String) -> void:
 	vp.get_texture().get_image().save_png(f); print("СВЕТ кадр ", f.get_file())
 
 static func _pic(m, t: HaulTruck, L: VehicleLights, cam: Camera3D, dir: String) -> void:
-	DirAccess.make_dir_recursive_absolute(dir); var vp: Viewport = m.get_viewport(); vp.msaa_3d = Viewport.MSAA_4X; t.freeze = true
+	DirAccess.make_dir_recursive_absolute(dir); var vp: Viewport = m.get_viewport(); vp.msaa_3d = Viewport.MSAA_4X; t.set_route([], false); for k in 200: await m.get_tree().physics_frame
+	t.freeze = true; print("СВЕТ природный: привыкание ×%.0f, к лампам ×%.0f, Луна %.4f ед." % [NightLight.pre_sky, NightLight.pre, NightLight.me.moon.light_energy])
 	var p := t.global_position; var f := t.fwd(); var s := Vector3(f.z, 0, -f.x); var c := p + f * 17.0 + s * 8.5; c.y = m.ground_at(c.x, c.z) + 1.9; var to := p + f * 3.0 + Vector3(0, 2.3, 0)
 	cam.look_at_from_position(c, to, Vector3.UP); for k in 90: await m.get_tree().process_frame
 	vp.disable_3d = false; await _shot(vp, dir + "/noch_spered_stalo.png")

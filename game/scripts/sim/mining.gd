@@ -160,7 +160,9 @@ func dump_crest_z(x: float) -> float:
 func register_dump(v, site: Dictionary, t: float, mat: String) -> void:
 	var f: Vector3 = v.fwd(); var p: Vector3 = v.global_position - f * 8.0
 	if site.kind == "dump":
-		G.world.terrain.add_mound(p.x, p.z, 7.0, 2.4); dumped_t += t; day_over += t
+		if SpillWorld.get_me() != null: SpillWorld.get_me().pour(p, t * 1000.0, 3.4)              # навал — рыхлый слой той же массы; прежний бугор (≈ 111 м³ при любой массе) — только без SpillWorld
+		else: G.world.terrain.add_mound(p.x, p.z, 7.0, 2.4)
+		dumped_t += t; day_over += t
 		dump_piles.append({"p": p, "t": G.total_minutes()})
 	else:
 		set_rom(rom_t + t); ore_t += t; day_ore += t

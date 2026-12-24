@@ -1,46 +1,30 @@
 shader_type spatial;
-// Флаг на ветру: полотнище (X — от древка 0…L, Y — по высоте −H/2…H/2) с бегущими волнами; размах и частота растут с силой ветра,
-// у свободного края полощется сильнее, при слабом ветре полотнище провисает вдоль флагштока. Разворот по ветру — в скрипте.
-// Нормали — по конечным разностям смещения (правильный свет на складках), ткань просвечивает на контровом свете.
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
-global uniform float anim_time;   // время анимации (в пошаговой съёмке — ровный шаг)
+// Полотнище флага — настоящая ткань: движение посчитано симуляцией (tools/cloth/flag.c: сетка 49 × 25, ветер по треугольникам, вихри от штока, вес, столкновение
+// со штоком) для семи скоростей ветра 0,3…18 м/с и записано в текстуру: строка — кадр (по 96 на скорость, 24 к/с, петля), столбец — узел сетки.
+// Скрипт (SiteProps.cloth) выбирает скорость по ветру у флага и плавно переводит полотнище с одной на другую.
+uniform sampler2D cloth : filter_nearest, repeat_disable;
+uniform sampler2D flag_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec2 size = vec2(2.4, 1.2);
+uniform bool twin = false;      // двухслойный флаг: надпись читается с обеих сторон
+instance uniform vec4 st = vec4(2.0, 2.0, 0.0, 0.0);      // скорость А, скорость Б, доля Б, кадр
+varying vec2 pm;
 
-uniform sampler2D flag_tex : source_color, filter_linear_mipmap;
-uniform float L = 1.8;
-uniform float H = 1.1;
-instance uniform float wind_s = 4.0;      // скорость ветра у флага, м/с (сглажена в скрипте, с порывами)
-instance uniform float phase = 0.0;
-
-vec3 disp(vec2 p) {
-	float e = clamp(wind_s / 7.5, 0.0, 1.0);
-	float xs = clamp(p.x / L, 0.0, 1.0);
-	float ang = (1.0 - e) * 1.25 * pow(xs, 0.85);                  // провисание к свободному краю
-	vec3 q = vec3(p.x * cos(ang * 0.6), p.y - p.x * sin(ang * 0.6), 0.0);
-	float t = anim_time;
-	float w = 2.6 + wind_s * 0.75;                                  // частота полоскания
-	float amp = (0.03 + 0.12 * e) * pow(xs, 1.1);
-	q.z += amp * sin(xs * 7.0 - t * w + phase)
-		+ amp * 0.38 * sin(xs * 12.5 + p.y * 3.6 - t * w * 1.65 + phase * 1.3)
-		+ amp * 0.18 * sin(xs * 23.0 - p.y * 7.0 - t * w * 2.4 + phase * 0.7);
-	q.y += amp * 0.22 * sin(xs * 5.5 - t * w * 0.85 + phase);       // кромка «дышит» по высоте
-	q.x -= amp * 0.35 * (1.0 - cos(xs * 7.0 - t * w + phase)) * 0.5; // полотнище укорачивается при сильной волне
-	return q;
+vec3 at(ivec2 q, float lv) {
+	q = clamp(q, ivec2(0), ivec2(48, 24)); int i = q.y * 49 + q.x, r = int(lv + 0.5) * 96; float f = mod(st.w, 96.0); int a = int(f) % 96;
+	return mix(texelFetch(cloth, ivec2(i, r + a), 0).xyz, texelFetch(cloth, ivec2(i, r + (a + 1) % 96), 0).xyz, fract(f));
 }
-
+vec3 pt(ivec2 q) { vec3 p = at(q, st.x); if (st.z > 0.001) p = mix(p, at(q, st.y), st.z); return p * vec3(size / vec2(2.4, 1.2), size.x / 2.4); }
 void vertex() {
-	vec2 p = VERTEX.xy;
-	vec3 q = disp(p);
-	vec3 qx = disp(p + vec2(0.02, 0.0));
-	vec3 qy = disp(p + vec2(0.0, 0.02));
-	VERTEX = q;
-	NORMAL = normalize(cross(qx - q, qy - q));
+	ivec2 q = ivec2(round(UV * vec2(48.0, 24.0))); VERTEX = pt(q); vec3 dx = pt(q + ivec2(1, 0)) - pt(q - ivec2(1, 0)), dy = pt(q - ivec2(0, 1)) - pt(q + ivec2(0, 1));
+	NORMAL = normalize(cross(dx, dy) + vec3(0.0, 0.0, 1e-6)); TANGENT = normalize(dx + vec3(1e-6, 0.0, 0.0)); BINORMAL = normalize(cross(NORMAL, TANGENT)); pm = UV * size;
 }
-
 void fragment() {
-	vec3 c = texture(flag_tex, UV).rgb;
-	ALBEDO = c;
-	ROUGHNESS = 0.88;
-	SPECULAR = 0.25;
-	BACKLIGHT = c * 0.4;
-	if (!FRONT_FACING) NORMAL = -NORMAL;
+	vec2 uv = UV; if (twin && !FRONT_FACING) uv.x = 1.0 - uv.x; vec3 c = texture(flag_tex, uv).rgb;
+	float px = max(length(dFdx(pm)), length(dFdy(pm))); vec2 e = min(pm, size - pm); float hem = 1.0 - smoothstep(0.014, 0.017, min(e.x, e.y)), slv = 1.0 - step(0.035, pm.x);
+	float st1 = (1.0 - smoothstep(0.0006, 0.0016, abs(min(e.x, e.y) - 0.012))) * step(0.35, fract((e.x < e.y ? pm.y : pm.x) / 0.005)) * (1.0 - smoothstep(0.0008, 0.003, px));      // строчка подгиба
+	c = mix(c, vec3(0.78), slv); c *= 1.0 - 0.12 * hem; c *= 1.0 - 0.25 * st1;
+	float wv = 1.0 - smoothstep(0.0003, 0.0012, px); vec2 w = pm / 0.0011 * 3.14159; float th = sin(w.x) * sin(w.y); c *= 1.0 + 0.10 * th * wv;      // полотняное переплетение вблизи
+	vec3 n = FRONT_FACING ? NORMAL : -NORMAL; n = normalize(n + (TANGENT * cos(w.x) * sin(w.y) + BINORMAL * sin(w.x) * cos(w.y)) * 0.10 * wv);
+	ALBEDO = c; NORMAL = n; ROUGHNESS = 0.74; SPECULAR = 0.32; RIM = 0.18; RIM_TINT = 0.7; BACKLIGHT = c * mix(0.42, 0.16, max(hem, slv));      // флажный полиэстер просвечивает, подгиб вдвое плотнее
 }

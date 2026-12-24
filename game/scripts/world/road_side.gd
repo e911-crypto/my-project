@@ -57,7 +57,7 @@ func setup(r: Roads, t: Terrain, noise: Texture2D) -> void:
 
 ## Фотосканы щебня, породы и пыли — общие с отвалом (Terrain.material)
 static func dress(m: ShaderMaterial) -> void:
-	m.set_shader_parameter("dg_aniso", 4.0 if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU else 1000.0)
+	m.set_shader_parameter("dg_aniso", 16.0)      # предел вытянутости выборки: меньше — земля вдали мылится
 	for pr: Array in [["dg_pad", "rock_ground"], ["dg_rub", "gray_rocks"], ["dg_dst", "dry_mud_field_001"]]:
 		for mp: Array in [["_d", "diff"], ["_n", "nor"], ["_a", "arh"]]: m.set_shader_parameter(pr[0] + mp[0], PBR.tex(pr[1], mp[1]))
 
@@ -112,6 +112,7 @@ func _poly(pts: PackedVector2Array) -> void:
 
 # ---------- валик и предохранительный вал ----------
 func _bank(e: Dictionary, sd: float, mat: Material) -> void:
+	if TownGround.paved(e): return
 	var hw: float = e.w / 2.0; var L: float = e.len; var cnt := int(L / STEP) + 1; if cnt < 12: return
 	var haul: bool = e.type == "haul"; var K := PackedFloat32Array(); var M := PackedFloat32Array(); K.resize(cnt); M.resize(cnt)      # K — доля вала (0 — валик), M — есть ли отсыпка
 	var P := PackedVector2Array(); var N := PackedVector2Array(); var Y := PackedFloat32Array(); P.resize(cnt); N.resize(cnt); Y.resize(cnt)
@@ -119,6 +120,7 @@ func _bank(e: Dictionary, sd: float, mat: Material) -> void:
 		var pd := R._at(e, q * STEP); var d: Vector2 = pd[1]; var nn := Vector2(-d.y, d.x) * sd; var c := Vector2(pd[0].x, pd[0].z); P[q] = c; N[q] = nn; Y[q] = pd[0].y
 		var a := c + nn * (hw + 1.0); var ok := sd_at(a.x, a.y) > 0.35 and absf(T.height_at(a.x, a.y) - pd[0].y) < 0.9      # рядом нет другой дороги, обочина вровень с полотном
 		var i := T.idx(clampi(roundi((a.x - Layout.WORLD_MIN) * 0.5), 0, _n - 1), clampi(roundi((a.y - Layout.WORLD_MIN) * 0.5), 0, _n - 1))
+		if TownGround.zone(a.x, a.y): ok = false                                           # в городке — бордюр, а не валик
 		if T.dump_k[i] == 4: ok = false                                                  # на съездах отвала вал уже насыпан в рельефе
 		var b := c + nn * (hw + 11.0); var g := c + nn * (hw + 1.9); var low := T.height_at(b.x, b.y)
 		var berm: bool = haul and T.dump_k[i] == 0 and ((T.zone_at(g.x, g.y) == 1 and low < pd[0].y + 1.0) or low < pd[0].y - 1.6)
@@ -129,11 +131,11 @@ func _bank(e: Dictionary, sd: float, mat: Material) -> void:
 	for q in cnt:
 		if M[q] <= 0.0: continue
 		own[q] = v.size() / w; var b := K[q]; var s := q * STEP
-		var gap := clampf(_nz.get_noise_2d(s * 0.055, seed_off) * 2.2 + 0.85, 0.12, 1.0)      # валик неровный: местами растащен колёсами
-		var h := lerpf((0.22 if haul else 0.14) * gap + 0.09 * absf(_nz.get_noise_2d(s * 0.4, seed_off + 5.0)), 1.4 + 0.22 * _nz.get_noise_2d(s * 0.12, seed_off), b) * M[q]
-		var half := lerpf(1.15, 1.95, b) * (0.6 + 0.4 * M[q]); var c := P[q] + N[q] * (hw + lerpf(1.2, 2.05, b) + 0.22 * _nz.get_noise_2d(s * 0.09, seed_off + 40.0))
+		var gap := clampf(_nz.get_noise_2d(s * 0.055, seed_off) * 3.0 + 0.42, 0.0, 1.0)      # валик неровный: местами растащен колёсами
+		var h := lerpf((0.19 if haul else 0.12) * gap + 0.07 * absf(_nz.get_noise_2d(s * 0.4, seed_off + 5.0)), 1.4 + 0.22 * _nz.get_noise_2d(s * 0.12, seed_off), b) * M[q]
+		var half := lerpf(1.25 + 0.9 * _nz.get_noise_2d(s * 0.08, seed_off + 70.0), 1.95, b) * (0.6 + 0.4 * M[q]); var c := P[q] + N[q] * (hw + lerpf(1.45, 2.05, b) + 0.50 * _nz.get_noise_2d(s * 0.05, seed_off + 40.0))
 		var zc := T.maps.color_at(c.x, c.y); var pit := 1.0 - clampf((zc.a - 0.35) * 2.0, 0.0, 1.0)
-		var base := Color(0.60, 0.545, 0.47).lerp(Color(zc.r, zc.g, zc.b), 0.55 * pit); base.a = lerpf(0.62, 0.86, b)
+		var base := Color(0.565, 0.53, 0.475).lerp(Color(zc.r, zc.g, zc.b), 0.55 * pit); base.a = lerpf(0.62, 0.86, b)
 		for u: float in PROF:
 			var p := c + N[q] * (u * half); var f := 1.0 - pow(absf(u), 1.22); var y := T.height_at(p.x, p.y)
 			var r := _nz.get_noise_3d(p.x * 1.3, u * 3.0, p.y * 1.3) * lerpf(0.10, 0.26, b) * f
@@ -191,7 +193,7 @@ static func flush(o: Node3D, D: Dictionary) -> Vector3i:
 	var mat := RockMat.ground_stone(); var tot := Vector3i.ZERO
 	for key: Vector4i in D:
 		var X: Array = D[key][0]; var C: Array = D[key][1]; var c0 := Vector3((key.x + 0.5) * CHUNK, 0.0, (key.y + 0.5) * CHUNK)
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = RockShapes.small(key.w * 3) if key.z == 0 else RockShapes.hull(key.w * 5 + key.z); mm.instance_count = X.size()
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = RockShapes.small(key.w * 3) if key.z == 0 else (RockShapes.big(key.w * 5 + key.x + key.y) if key.z == 2 else RockShapes.hull(key.w * 5 + key.x * 3 + key.y)); mm.instance_count = X.size()
 		for q in X.size(): var t: Transform3D = X[q]; t.origin -= c0; mm.set_instance_transform(q, t); mm.set_instance_color(q, C[q])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = c0; mi.material_override = mat; mi.visibility_range_end = [150.0, 330.0, 800.0][key.z]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if key.z == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON

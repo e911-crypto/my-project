@@ -270,6 +270,7 @@ func place(p: Vector3, heading: float) -> void:
 
 func run() -> void:
 	if kind == "dozer": _dozer_loop()
+	elif kind == "grader": BladeWork.grader_loop(self)
 
 # ---------- бульдозер SD32 на отвале ----------
 ## Периферийное бульдозерное отвалообразование: самосвалы разгружаются у бровки верхней площадки, бульдозер разравнивает
@@ -329,6 +330,7 @@ func _dozer_loop() -> void:
 		if G.world.args.has("dozerlog"): print("БУЛЬДОЗЕР %.2f ч навал %s: высота %.1f → %.1f м, осталось навалов %d" % [G.hour_f(), Vector2i(int(pl.p.x), int(pl.p.z)), h0, G.world.terrain.height_at(pl.p.x, pl.p.z), G.world.mining.dump_piles.size()])
 
 func _doze(pl: Dictionary) -> void:
+	if SpillWorld.get_me() != null: await BladeWork.of(self).doze(pl.p, G.world.mining.dump_crest_z(pl.p.x)); return      # настоящий нож: срезка, призма и осыпание с сохранением массы
 	var T: Terrain = G.world.terrain
 	var c: Vector3 = pl.p
 	_dz_crest = G.world.mining.dump_crest_z(c.x)
@@ -455,7 +457,7 @@ var _aside := false            # стоит на стоянке в сторон�
 var _stand_yields := 0          # сколько раз подряд уступил, стоя на месте (не в пути)
 static var log_yield := false      # отладка (--jamlog): печатать каждый случай, когда служебный транспорт уступил дорогу
 func give_way(to) -> bool:
-	if _yield_pt != null or trailer != null: return false
+	if _yield_pt != null or trailer != null or (kind == "grader" and status == "work"): return false      # грейдер за очисткой дороги не отъезжает: самосвал ждёт
 	var tz: Vector3 = to.global_transform.basis.z
 	var h := Vector2(tz.x, tz.z).normalized() * (-1.0 if to.get("reverse") else 1.0); var n := Vector2(-h.y, h.x)
 	var tp2 := Vector2(to.global_position.x, to.global_position.z)

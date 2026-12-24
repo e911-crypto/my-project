@@ -6,7 +6,7 @@ extends RefCounted
 
 const PATH := "user://world_v1.dat"
 const VER := 1
-const SOIL := ["top", "side", "mud", "wet", "tread", "wall", "groove", "wash", "film"]
+const SOIL := ["top", "side", "mud", "wet", "tread", "wall", "groove", "wash", "film", "hull"]
 const MINE := ["dump_count", "rom_index", "ore_t", "dumped_t", "day_ore", "day_over", "dump_piles"]
 
 static func save_all() -> int:

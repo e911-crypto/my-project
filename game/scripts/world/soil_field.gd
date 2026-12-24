@@ -139,11 +139,12 @@ func _physics_process(dt: float) -> void:
 		if not is_instance_valid(v): continue
 		var id: int = (v.get_instance_id() >> 4) & 0xffffff
 		if v is HaulTruck and v.hd != null and not v.freeze:
-			var f: Vector3 = v.fwd(); var pen := 0.0; var tot := 0.0
+			var f: Vector3 = v.fwd(); var pen := 0.0; var tot := 0.0; var so = v.get_node_or_null("Soiling")
 			for k in v.wheels.size():
 				var w: VehicleWheel3D = v.wheels[k]; if not w.is_in_contact(): continue
 				var F: float = v.hd.tyre[k] * HaulDrive.K_TIRE; pen += roll(id * 8 + k, w.global_position, f, F, 7.0e5, 0.69) * F; tot += F
 				if GroundState.get_me() != null: GroundState.get_me().wheel(w.get_contact_point(), v.linear_velocity, 0.69, v.linear_velocity.length() * dt)
+				if GroundState.get_me() != null and so != null: GroundState.get_me().fling(w.global_position, v.linear_velocity, 1.30, 0.69, so.film[mini(k, 5)], dt)
 			v.hd.sink = pen / maxf(tot, 1.0)
 	ms = lerpf(ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 

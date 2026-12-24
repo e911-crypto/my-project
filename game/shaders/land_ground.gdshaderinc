@@ -13,7 +13,7 @@ uniform sampler2D cb_a : filter_linear_mipmap_anisotropic, repeat_enable;
 
 const float LG_CA = 8.4;      // размер плитки скалы на местности, м
 const float LG_CB = 10.6;
-const vec3 LG_ROAD = vec3(0.60, 0.545, 0.47);      // порода полотна: серо-бурый щебень (шкала цвета зон рельефа)
+const vec3 LG_ROAD = vec3(0.565, 0.53, 0.475);      // порода полотна: серо-бурый щебень (шкала цвета зон рельефа)
 
 // Скала: шестиугольная сетка со сдвигом, но без поворота — трещины и пласты остаются горизонтальными. st — вдоль стены и вниз
 void lg_cells(vec2 st, out vec3 w, out vec2 o0, out vec2 o1, out vec2 o2) {
@@ -55,11 +55,14 @@ LgZone lg_zone(vec3 w, vec3 n, vec4 zc, vec2 dmp) {
 	float shl = 1.0 - smoothstep(2.2, 6.5, sd);
 	z.steppe = nat * (1.0 - shl);
 	z.rock = smoothstep(0.24, 0.42, slope + (nm - 0.5) * 0.14) * (1.0 - smoothstep(0.02, 0.4, dmp.x));
+	float ovb = smoothstep(-15.0, -11.5, w.y + (nm - 0.5) * 3.0) * (1.0 - smoothstep(0.62, 0.92, zc.a)) * (1.0 - smoothstep(0.02, 0.4, dmp.x)); z.rock *= 1.0 - ovb;      // верх карьера — рыхлая вскрыша: суглинок с щебнем, без скалы
 	// рыхлость: полотно укатано, кромка и обочина — россыпь из-под колёс; под уступом — осыпь
 	float r_road = smoothstep(-2.4, 0.6, z.sd) * (0.50 + 0.35 * nm) * (1.0 - 0.45 * smoothstep(2.5, 6.0, z.sd));
-	float r_pit = 0.16 + 0.80 * smoothstep(0.035, 0.17, slope + (ns - 0.5) * 0.06);
+	float r_pit = 0.24 + 0.55 * smoothstep(0.42, 0.68, nm * 0.7 + ns * 0.3) + 0.80 * smoothstep(0.035, 0.17, slope + (ns - 0.5) * 0.06);
 	z.rub = mix(mix(r_pit, r_road, max(nat, 1.0 - smoothstep(1.0, 5.0, z.sd))), dmp.y, smoothstep(0.1, 0.6, dmp.x));
 	z.zone = mix(zc.rgb, LG_ROAD, max(nat, 1.0 - smoothstep(0.5, 4.5, sd)) * (1.0 - smoothstep(0.1, 0.6, dmp.x) * smoothstep(-0.5, 1.5, z.sd)));
+	z.zone *= mix(vec3(1.0), vec3(1.05, 0.985, 0.94), (1.0 - nat) * (1.0 - smoothstep(0.1, 0.5, dmp.x)) * smoothstep(1.0, 4.0, z.sd));      // порода карьера теплее полотна
+	z.zone = mix(z.zone, vec3(0.60, 0.47, 0.33), ovb * 0.8 * smoothstep(0.5, 4.0, z.sd)); z.rub *= 1.0 - 0.55 * ovb;
 	z.rill = smoothstep(0.035, 0.13, slope) * (1.0 - z.rock) * smoothstep(1.0, 4.0, z.sd);
 	return z;
 }
@@ -76,15 +79,17 @@ float lg_relief(vec3 w, vec3 n, vec4 zc, vec2 dmp, float cell) {
 	if (z.rock > 0.01) {
 		vec2 s = abs(n.x) > abs(n.z) ? vec2(w.z, -w.y - w.z * 0.05) : vec2(w.x, -w.y - w.x * 0.05); float lod = clamp(log2(cell * 4096.0 / 9.0), 0.0, 8.0);
 		float k = lg_shat(w); float a = k < 0.98 ? lg_rock_h(ca_a, s / LG_CA, lod) : 0.0, b = k > 0.02 ? lg_rock_h(cb_a, s / LG_CB, lod) : 0.0;
-		d += (mix(a, b, k) - 0.45) * 1.15 * z.rock;
+		d += (zc.a < 0.62 ? (mix(a, b, k) - 0.9) * 0.6 : (mix(a, b, k) - 0.45) * 1.15) * z.rock;      // на стенках карьера поверхность утоплена: наружу выходят куски настоящей скалы (CliffKit)
 	}
 	if (z.rub > 0.3 && z.rock < 0.98) {
 		vec2 st = w.xz / 2.7; float lod = clamp(log2(cell * 4096.0 / 2.7), 0.0, 9.0);
 		d += (textureLod(dg_rub_a, st, lod).b - 0.42) * 0.16 * (z.rub - 0.3) * (1.0 - z.rock) + (lf_noise(w.xz * 1.1) - 0.5) * 0.16 * z.rub * (1.0 - z.rock);
 	}
 	if (z.steppe > 0.01) d += lf_hummock(w.xz) * z.steppe;
+	float pt = (1.0 - z.steppe) * (1.0 - smoothstep(0.02, 0.4, dmp.x)) * (1.0 - z.rock) * smoothstep(2.0, 7.0, z.sd);      // карьер вне дорог: комья, ямы, кучки после взрыва и ковша
+	if (pt > 0.01) { float hp = lf_noise(w.xz * 0.42 + 2.0); d += ((hp - 0.5) * 0.62 + (lf_noise(w.xz * 1.25 + 7.0) - 0.5) * 0.30 + (lf_noise(w.xz * 3.1) - 0.5) * 0.12 * hp) * pt; }
 	if (z.rill > 0.02) d += lg_rills(w, n, mix(1.3, 2.9, max(1.0 - z.steppe, dmp.x))).x * mix(0.10, 0.17, dmp.x) * z.rill;
-	return d * smoothstep(0.4, 2.6, z.sd);
+	return d * smoothstep(0.4, 2.6, z.sd) * (1.0 - lf_town(w.xz));
 }
 
 // Степь: выгоревшая трава и голый грунт по высоте рельефа (трава выше корки грунта), зелень и полынь пятнами, полевые колеи
@@ -94,20 +99,20 @@ void lg_steppe(vec3 w, vec2 dx, vec2 dy, float px, vec3 n, float dist, float roa
 	cov *= 1.0 - smoothstep(0.03, 0.17, slope) * (0.55 + 0.35 * smoothstep(-0.2, 0.7, rill));      // на откосах дёрн рвётся, в бороздах его нет
 	DgS G = dg_sample(st_d, st_n, st_a, p / 2.7, dx / 2.7, dy / 2.7, vec2(0.0), 0.0);
 	DgS S = dg_sample(dg_dst_d, dg_dst_n, dg_dst_a, p / 2.9, dx / 2.9, dy / 2.9, vec2(0.0), 0.0);
-	float stony = smoothstep(0.50, 0.66, lf_noise(p / 13.0 + 31.0) * 0.7 + lf_noise(p / 2.6) * 0.3 + smoothstep(0.02, 0.14, slope) * 0.25);
+	float stony = smoothstep(0.42, 0.76, lf_noise(p / 13.0 + 31.0) * 0.55 + lf_noise(p / 2.6) * 0.27 + lf_noise(p / 0.75 + 4.0) * 0.18 + smoothstep(0.02, 0.10, slope) * 0.50 + lf_geol(p).x * 0.45);      // на откосах щебнистый грунт почти сплошь
 	if (stony > 0.03) {
-		DgS P = dg_sample(dg_pad_d, dg_pad_n, dg_pad_a, p / 2.3, dx / 2.3, dy / 2.3, vec2(0.0), 0.0); float k = smoothstep(0.35, 0.65, stony + (P.a.b - 0.5) * 0.5);
+		DgS P = dg_sample(dg_pad_d, dg_pad_n, dg_pad_a, p / 2.3, dx / 2.3, dy / 2.3, vec2(0.0), 0.0); float k = smoothstep(0.22, 0.78, stony + (P.a.b - 0.5) * 0.6); P.c *= mix(vec3(1.16), vec3(0.74, 0.73, 0.71), lf_geol(p).x); P.a.r = mix(1.0, P.a.r, 0.6);      // светлота — как у мелкозёма рядом
 		S.c = mix(S.c * vec3(1.0, 1.10, 1.32), P.c, k); S.g = mix(S.g, P.g, k); S.a = mix(S.a, P.a, k);
 	} else S.c *= vec3(1.0, 1.10, 1.32);
-	S.c *= mix(vec3(0.98, 0.94, 0.87), vec3(1.22, 1.21, 1.16), smoothstep(0.55, 0.8, lf_noise(p / 55.0 + 17.0)));      // каштановая почва, местами светлые солонцы
+	S.c *= mix(vec3(0.80, 0.765, 0.70), vec3(1.10, 1.09, 1.04), smoothstep(0.62, 0.86, lf_noise(p / 55.0 + 17.0)));      // каштановая почва, местами светлые солонцы
 	S.c *= 1.0 + bare * 0.18;
 	float wd = mix(0.10, 0.58, smoothstep(30.0, 300.0, dist));      // вдали граница мягкая: ровный средний тон вместо ряби
 	float k = smoothstep(0.5 - wd, 0.5 + wd, cov + ((G.a.b - 0.5) * 0.55 - (S.a.b - 0.5) * 0.3) * (1.0 - smoothstep(60.0, 300.0, dist)));
 	// цвет травостоя: солома, зелень низин, сизая полынь; сезон — veg_color (июнь — 1)
 	float gr = lf_green(p) * (0.75 + 0.25 * lf_noise(p / 2.2)), sg = lf_sage(p);
-	vec3 hue = mix(vec3(1.06, 1.05, 0.80), vec3(0.78, 1.00, 0.62), gr * 0.55); hue = mix(hue, vec3(0.80, 0.96, 0.98), sg * 0.45);
-	vec3 season = mix(vec3(1.0), vegc / vec3(0.222, 0.243, 0.060), 0.7);
-	vec3 gc = G.c * hue * season * mix(0.80, 1.0, smoothstep(20.0, 70.0, dist));      // вблизи грунт затенён стеблями (они отдельной геометрией)
+	vec3 hue = mix(vec3(1.02, 1.09, 0.76), vec3(0.76, 1.02, 0.60), gr * 0.55); hue = mix(hue, vec3(0.80, 0.96, 0.98), sg * 0.45);
+	vec3 season = lf_season(vegc);
+	vec3 gc = G.c * hue * season * mix(0.68, 0.92, smoothstep(16.0, 60.0, dist));      // вблизи грунт затенён стеблями (они отдельной геометрией)
 	c = mix(S.c, gc, k); g = mix(S.g * 0.8, G.g * 0.75, k); a = mix(S.a, vec3(mix(1.0, G.a.r, 0.8), 0.97, 0.45 + G.a.b * 0.55), k);
 	// крупная неоднородность — видна с отвала: увалы светлее и суше, ложбины темнее
 	float far = lf_noise(LF_R2 * p / 330.0 + 2.0) * 0.55 + lf_noise(LF_R1 * p / 97.0 + 6.0) * 0.30 + lf_noise(p / 29.0 + 1.0) * 0.15;
@@ -127,7 +132,7 @@ void lg_cliff(vec3 w, vec3 wx, vec3 wy, vec3 n, float dist, vec3 zone, sampler2D
 		if (sh < 0.98) A = lg_rock(ca_d, ca_n, ca_a, s / LG_CA, dx / LG_CA, dy / LG_CA);
 		if (sh > 0.02) B = lg_rock(cb_d, cb_n, cb_a, s / LG_CB, dx / LG_CB, dy / LG_CB);
 		float k = sh < 0.02 ? 0.0 : (sh > 0.98 ? 1.0 : smoothstep(0.35, 0.65, sh + (B.a.b - A.a.b) * 0.5));
-		vec3 cc = mix(A.c, B.c, k); vec2 g = mix(A.g, B.g, k); cc = mix(vec3(dot(cc, vec3(0.3, 0.55, 0.15))), cc, 0.42);      // розовый мрамор фотоскана → серо-бурый песчаник
+		vec3 cc = mix(A.c, B.c, k); vec2 g = mix(A.g, B.g, k); cc = mix(vec3(dot(cc, vec3(0.3, 0.55, 0.15))), cc, 0.34) * vec3(0.98, 1.0, 0.95);      // розовый мрамор фотоскана → серо-бурый песчаник
 		vec2 m = s / 47.0; float lm = dot(textureGrad(ca_d, m, dx / 47.0, dy / 47.0).rgb, vec3(0.333)) / 0.19;      // второй масштаб: крупные блоки и потёки видны издали
 		cc *= mix(1.0, clamp(lm, 0.5, 1.5), 0.25 + 0.35 * smoothstep(40.0, 200.0, dist));
 		// борозды взрывных скважин Ø 0,2 м через ≈ 5 м — на одних участках целы, на других сколоты
@@ -149,12 +154,13 @@ void lg_cliff(vec3 w, vec3 wx, vec3 wy, vec3 n, float dist, vec3 zone, sampler2D
 	c = mix(c, vec3(0.30, 0.258, 0.208) * (0.75 + 0.5 * a.b), led * 0.6); c *= mix(0.55, 1.0, smoothstep(0.05, 0.7, a.r)) * mix(1.0, 1.22, smoothstep(120.0, 400.0, dist));      // вдали тёмные трещины усредняются — возвращаем светлоту
 }
 
+#include "res://shaders/land_blocks.gdshaderinc"
 // Сборка: степь ↔ щебень ↔ скала по высоте рельефа. nrm — нормаль в мире, rkw — доля скалы
 void land_surface(vec3 w, vec3 wx, vec3 wy, vec3 n, vec3 vw, float dist, vec4 zc, vec2 dmp, float tk, sampler2D nz_t, vec3 vegc, float vegk,
 		out vec3 alb, out vec3 nrm, out float rough, out float ao, out float hgt, out float rkw) {
 	LgZone z = lg_zone(w, n, zc, dmp); rkw = z.rock; vec3 er = vec3(0.0);
 	float lx = length(wx), ly = length(wy), lim = dg_aniso * length(cross(wx, wy)) / max(max(lx, ly), 1e-6);
-	vec3 qx = wx * min(1.0, lim / max(lx, 1e-6)), qy = wy * min(1.0, lim / max(ly, 1e-6));
+	vec3 qx = wx * min(0.72, lim / max(lx, 1e-6)), qy = wy * min(0.72, lim / max(ly, 1e-6)); float pxb = sqrt(max(length(cross(wx, wy)), 1e-8)), inm = 1.0 - smoothstep(985.0, 998.0, max(abs(w.x), abs(w.z)));      // выборка чуть резче обычной
 	if (z.rill > 0.02 && dist < 420.0) er = lg_rills(w, n, mix(1.3, 2.9, max(1.0 - z.steppe, dmp.x))) * (1.0 - smoothstep(90.0, 420.0, dist)) * z.rill;
 	alb = vec3(0.2); nrm = n; rough = 0.95; ao = 1.0; hgt = 0.5; float have = 0.0;
 	if (z.steppe < 0.99 && z.rock < 0.99) { dump_ground(w, wx, wy, n, vw, dist, z.rub, tk, z.zone, nz_t, alb, nrm, rough, ao, hgt); have = 1.0; }
@@ -171,10 +177,15 @@ void land_surface(vec3 w, vec3 wx, vec3 wy, vec3 n, vec3 vw, float dist, vec4 zc
 	if (z.rock > 0.01) {
 		vec3 c, a, gw; lg_cliff(w, qx, qy, n, dist, zc.a > 0.9 ? vec3(0.56, 0.47, 0.36) : zc.rgb, nz_t, c, gw, a); gw *= 1.0 - smoothstep(120.0, 500.0, dist) * 0.5;
 		vec3 ns = normalize(n - (gw - n * dot(gw, n))); float k = have < 0.5 ? 1.0 : smoothstep(0.34, 0.66, z.rock + (a.b - hgt) * 0.45);
+		float tn; vec2 tl; bool ex = abs(n.x) > abs(n.z); vec3 al = normalize(vec3(-n.z, 0.0, n.x) + vec3(1e-5)); lb_rock(vec2(ex ? w.z : w.x, -w.y + (lf_noise(w.xz / 120.0) - 0.5) * 7.0), pxb, tn, tl); c *= tn; ns = normalize(ns + (al * tl.x + vec3(0.0, 1.0, 0.0) * tl.y) * 0.75);
+		if (zc.a < 0.62) c = mix(vec3(dot(c, vec3(0.33))), c, 0.55) * vec3(0.70, 0.66, 0.62);      // щели между кусками скалы — в тени и того же тона
 		alb = mix(alb, c, k); nrm = normalize(mix(nrm, ns, k)); rough = mix(rough, 0.86 + 0.14 * a.g, k); ao = mix(ao, a.r, k); hgt = mix(hgt, a.b, k);
 	}
+	float rbk = (1.0 - z.rock) * smoothstep(1.5, 4.0, z.sd) * mix(1.0, 0.35 * lf_geol(w.xz).x, z.steppe);
+	if (rbk > 0.03) { float tn; vec2 tl; lb_rubble(w.xz, pxb, clamp(z.rub * 0.85 + 0.12, 0.0, 0.92), tn, tl); alb *= mix(1.0, tn, rbk); nrm = normalize(nrm + vec3(tl.x, 0.0, tl.y) * rbk * 0.9); }
+	alb *= mix(1.0, lb_cavity(w.xz, lf_height(w.xz)), inm * mix(1.0, 0.45, z.steppe));
 	alb = clamp(alb, vec3(0.015), vec3(0.62));
 }
 
 // Свет солнца, отражённый от освещённой земли: теневые откосы, стенки уступов и валы не проваливаются в синеву. k — доля солнца (день, облачность)
-vec3 lg_bounce(vec3 alb, vec3 n, float ao, float k) { return alb * vec3(0.36, 0.31, 0.255) * (0.12 + 0.88 * clamp(1.0 - n.y, 0.0, 1.0)) * mix(0.6, 1.0, ao) * k; }
+vec3 lg_bounce(vec3 alb, vec3 n, float ao, float k) { return alb * vec3(0.27, 0.235, 0.195) * (0.12 + 0.88 * clamp(1.0 - n.y, 0.0, 1.0)) * mix(0.6, 1.0, ao) * k; }

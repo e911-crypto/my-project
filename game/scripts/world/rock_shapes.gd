@@ -6,7 +6,20 @@ const VARIANTS := 12
 static var _hull: Array[ArrayMesh] = []
 static var _small: Array[ArrayMesh] = []
 
+## Форма с фотосканов глыб (assets/scan/stones.json); нет файла — выпуклые тела, как раньше
+static var _scan := {}
+static func scan(lvl: String, i: int) -> ArrayMesh:
+	if _scan.is_empty():
+		_scan = {"900": [], "150": [], "60": []}; var f := FileAccess.open("res://assets/scan/stones.json", FileAccess.READ)
+		if f != null:
+			var J: Dictionary = JSON.parse_string(f.get_as_text())
+			for l: String in J: for m: Array in J[l]:
+				var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); for q in range(0, m[0].size(), 3): v.append(Vector3(m[0][q], m[0][q + 1], m[0][q + 2])); n.append(Vector3(m[1][q], m[1][q + 1], m[1][q + 2])); c.append(Color.WHITE)
+				var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = v; A[Mesh.ARRAY_NORMAL] = n; A[Mesh.ARRAY_COLOR] = c; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); _scan[l].append(am)
+	return null if _scan[lvl].is_empty() else _scan[lvl][posmod(i, _scan[lvl].size())]
+static func big(i: int) -> ArrayMesh: var m := scan("900", i); return m if m != null else hull(i)
 static func hull(i: int) -> ArrayMesh:
+	var sm := scan("150", i); if sm != null: return sm
 	if _hull.is_empty():
 		var r := RandomNumberGenerator.new(); r.seed = 1207
 		for v in VARIANTS: _hull.append(_make(r, r.randi_range(13, 16)))
@@ -14,6 +27,7 @@ static func hull(i: int) -> ArrayMesh:
 
 ## Мелочь 5–12 см: 8–9 граней — вдвое меньше треугольников, на таком размере разницы не видно
 static func small(i: int) -> ArrayMesh:
+	var sm := scan("60", i); if sm != null: return sm
 	if _small.is_empty():
 		var r := RandomNumberGenerator.new(); r.seed = 431
 		for v in 6: _small.append(_make(r, r.randi_range(8, 9)))

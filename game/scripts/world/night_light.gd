@@ -6,7 +6,8 @@ extends Node
 
 const LUX := 31250.0
 const PRE_MAX := 9000.0
-static var pre := 1.0
+static var pre := 1.0          # привыкание к лампам: по нему светят фары и фонари
+static var pre_sky := 1.0      # привыкание к природному свету: глаз видит тёмные места рядом со светлыми по-своему (местная адаптация), иначе от фар вокруг полная чернота
 static var me: NightLight
 
 var moon: DirectionalLight3D
@@ -14,8 +15,11 @@ var ctrl
 var phase := 0.5              # 0 — новолуние, 0,5 — полнолуние
 var dir := Vector3.UP
 var _lamp := 0.0
+var scot := 0.0               # ночное зрение: 0 — выше 10 лк, 1 — ниже 0,1 лк
+var _ps := 0.0
 
 static func k() -> float: return pre / LUX
+static func ks() -> float: return pre_sky / LUX
 static func full(e) -> void:
 	if me != null and is_instance_valid(me): return
 	me = NightLight.new(); me.ctrl = e; me.name = "NightLight"; e.add_child(me)
@@ -46,8 +50,11 @@ func step(dt: float, sun_y: float, cloudy: float, cam: Camera3D) -> void:
 	if cam != null: _lamp = lerpf(_lamp, VehicleLights.lux_at(cam.global_position + cam.global_basis * Vector3(0, 0, -14.0)), minf(1.0, dt * 1.2))
 	var L := maxf(sun_lx + moon_lx + sky_lx + _lamp, 0.001); var want := clampf(pow(2.0e4 / L, 0.7), 1.0, PRE_MAX)
 	pre = want if dt > 0.4 or pre <= 0.0 else exp(lerpf(log(pre), log(want), minf(1.0, dt * (1.6 if want < pre else 0.35))))      # к свету глаз привыкает быстрее, чем к темноте
-	moon.look_at_from_position(dir * 100.0, Vector3.ZERO, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT); moon.light_energy = 0.25 * lit() * (1.0 - cloudy * 0.9) * k() if dir.y > 0.0 else 0.0
+	var N := maxf(sun_lx + moon_lx + sky_lx, 0.001); var wn := clampf(pow(2.0e4 / N, 0.7 + 0.13 * smoothstep(1.0, -1.0, log(N) / log(10.0))), 1.0, 2.5e5)      # от 10 до 0,1 лк привыкание полнее: степень 0,70 → 0,83 (ОЦЕНКА)
+	scot = smoothstep(1.0, -1.0, log(N) / log(10.0))
+	_ps = wn if dt > 0.4 or _ps <= 0.0 else exp(lerpf(log(_ps), log(wn), minf(1.0, dt * (1.6 if wn < _ps else 0.35)))); pre_sky = exp(lerpf(log(pre), log(maxf(_ps, pre)), 0.9))
+	moon.look_at_from_position(dir * 100.0, Vector3.ZERO, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT); moon.light_energy = 0.25 * lit() * (1.0 - cloudy * 0.9) * ks() * 0.5 if dir.y > 0.0 else 0.0
 	moon.visible = moon.light_energy > 0.0005; moon.shadow_enabled = moon.light_energy > 0.004
 
 ## Рассеянный свет ночного неба в единицах движка
-func sky_k(cloudy: float) -> float: return (0.002 * (1.0 - cloudy * 0.7) + 0.06 * lit() * maxf(dir.y, 0.0)) * k()
+func sky_k(cloudy: float) -> float: return (0.002 * (1.0 - cloudy * 0.7) + 0.06 * lit() * maxf(dir.y, 0.0)) * ks()

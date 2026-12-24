@@ -43,3 +43,6 @@ shots/to_rmu*
 # кэш Python (пересоздаётся при запуске скриптов)
 __pycache__/
 *.pyc
+
+# текстуры, которые Godot сам достаёт из glb при импорте
+game/assets/models/cars/*_Image_*

@@ -6,6 +6,10 @@ uniform sampler2D lf_aux : filter_linear, repeat_disable, hint_default_black;   
 uniform sampler2D lf_sdf : filter_linear, repeat_disable, hint_default_white;      // расстояние до кромки дороги, м (внутри — меньше нуля)
 
 vec2 lf_uv(vec2 p) { return ((p + 1000.0) * 0.5 + 0.5) / 1001.0; }
+uniform sampler2D lf_geo : filter_linear, repeat_disable, hint_default_black;      // выход породы, наносы в балках (расчёт размыва)
+// Городок и площадь перед АБК (TownGround): вместо степи — покрытия и газоны, поэтому кочек, бурьяна и щебня здесь нет
+float lf_town(vec2 p) { vec2 a = abs(p - vec2(219.0, 188.5)) - vec2(121.0, 58.5), b = abs(p - vec2(376.0, 151.5)) - vec2(39.0, 21.0); return 1.0 - smoothstep(-1.5, 0.5, min(max(a.x, a.y), max(b.x, b.y))); }
+vec2 lf_geol(vec2 p) { return max(abs(p.x), abs(p.y)) > 1000.0 ? vec2(0.0) : textureLod(lf_geo, lf_uv(p), 0.0).rg; }
 float lf_height(vec2 p) { return textureLod(lf_hgt, lf_uv(p), 0.0).r; }
 float lf_road(vec2 p) { return max(abs(p.x), abs(p.y)) > 1000.0 ? 40.0 : textureLod(lf_sdf, lf_uv(p), 0.0).r; }
 // уклон рельефа (dy/dx, dy/dz) — центральная разность через 2 м, как у нормалей сетки
@@ -44,14 +48,18 @@ float lf_trail_bare(vec2 p, float px) {
 	return (1.0 - smoothstep(0.24, 0.62 + e, r + (lf_noise(p * 1.3) - 0.5) * 0.34 * (1.0 - m))) * t.y * mix(1.0, 0.55, m) / (1.0 + max(px - 1.2, 0.0) * 0.5);
 }
 
+// Сезонный оттенок травы: veg_color (EnvironmentCtrl) относительно начала июня — весной зеленее, в июле — август солома, осенью рыжее
+vec3 lf_season(vec3 vegc) { float x = vegc.r / max(vegc.g, 0.01) / 0.751; return vec3(pow(x, x < 1.0 ? 0.9 : 0.22), pow(x, -0.06), pow(x, x < 1.0 ? 0.3 : 0.1)); }
+
 // Травостой 0…1: увалы и низины, пятна в десятки метров, кочки; у дороги выбит и запылён
 float lf_cover(vec2 p, float road) {
 	vec2 q = LF_R1 * p, r = LF_R2 * p;
 	float c = lf_noise(q / 87.0) * 0.26 + lf_noise(r / 24.0 + 7.1) * 0.28 + lf_noise(p / 6.3 + 3.3) * 0.26 + lf_noise(q / 1.7 + 1.9) * 0.20;
-	return smoothstep(0.32, 0.60, c) * smoothstep(1.5, 9.0, road + (lf_noise(p / 3.1) - 0.5) * 5.0);
+	vec2 geo = lf_geol(p); c += geo.y * 0.20 - geo.x * 0.17;      // в балках гуще, на щебнистых гребнях реже
+	return max(smoothstep(0.17, 0.52, c), 0.10) * smoothstep(0.8, 5.5, road + (lf_noise(p / 3.1) - 0.5) * 4.0);
 }
 // Зелень (низины, влажнее) и полынь — пятнами
-float lf_green(vec2 p) { return smoothstep(0.44, 0.80, lf_noise(LF_R2 * p / 143.0 + 9.7) * 0.5 + lf_noise(LF_R1 * p / 37.0 + 2.2) * 0.32 + lf_noise(p / 9.0 + 6.4) * 0.18); }
+float lf_green(vec2 p) { return smoothstep(0.44, 0.80, lf_geol(p).y * 0.30 + lf_noise(LF_R2 * p / 143.0 + 9.7) * 0.5 + lf_noise(LF_R1 * p / 37.0 + 2.2) * 0.32 + lf_noise(p / 9.0 + 6.4) * 0.18); }
 float lf_sage(vec2 p) { return smoothstep(0.50, 0.74, lf_noise(LF_R1 * p / 47.0 + 21.0) * 0.55 + lf_noise(LF_R2 * p / 9.0 + 4.0) * 0.45); }
 
 // кочки степи, м (подробный рельеф вблизи; трава стоит на них же)

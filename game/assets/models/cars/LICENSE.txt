@@ -1,0 +1,17 @@
+Модели легковых машин парковки работников. Источник — Sketchfab (через набор Objaverse), лицензия у всех — Creative Commons Attribution (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+Изменения: приведены к габаритной длине по паспорту, развёрнуты по осям игры, слиты в одну сетку, у моделей крупнее 95 тыс. треугольников сетка упрощена до 90 тыс., текстуры не крупнее 2048.
+Марки и названия принадлежат их владельцам.
+
+damas.glb — «Chevrolet Damas», автор own.guest, https://sketchfab.com/3d-models/70f8556e4b3840e7b975f0e000b54757
+nexia.glb — «Daewoo - Nexia\Cielo», автор SevKa, https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1
+cruze.glb — «Chevrolet Cruze 2011», автор alexnazario63, https://sketchfab.com/3d-models/c532af3fb6c74b7bb4a85cec6cd48e33
+malibu.glb — «Chevrolet Malibu Premier 2022», автор Type_S, https://sketchfab.com/3d-models/55aa80115ee04aa79c802f3baf454326
+logan.glb — «Renault Logan 2004», автор goooddenis, https://sketchfab.com/3d-models/e4f9463f6e004b90bb977d12f6375b9c
+duster.glb — «2011 Dacia (Renault) Duster», автор razor24, https://sketchfab.com/3d-models/30bc2e09de66426bb67be72c95fa2476
+tucson.glb — «2015 Hyundai Tucson», автор razor24, https://sketchfab.com/3d-models/7674a3bd168a451daf73fc0a33d39589
+sportage.glb — «Kia Sportage (SL 2011-2014)», автор farhad.Guli, https://sketchfab.com/3d-models/f15205a444fb42f7a2ebf6765a36026a
+cx5.glb — «Mazda CX-5», автор tnnv, https://sketchfab.com/3d-models/0ca0354c7b2a41bbb84c835ff046e8e5
+pajero.glb — «Mitsubishi Pajero 4WD [FREE / GAMEREADY]», автор rileylane, https://sketchfab.com/3d-models/bec38f586d9349ee9c1f295b6f5569cb
+passat.glb — «Volkswagen Passat», автор I3D99, https://sketchfab.com/3d-models/480c0793f02b43d78b0d0c4a0eb6acb6
+niva.glb — «Good Old Niva», автор Livagof, https://sketchfab.com/3d-models/93fc33be25e34b44b205c5b962d66e61
+vaz2106.glb — «VAZ-2106», автор domhathair, https://sketchfab.com/3d-models/a73b3cdeddd846209bf7c73d5f04d20f

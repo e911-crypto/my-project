@@ -20,6 +20,9 @@
 - Самосвал HD785-7 (двойник): `TruckV2` (сетки, уровни подробности), `HaulDrive` (тяга, тормоза, подвеска и шины по фактической массе), `HoistDrive` (гидроцилиндры под нагрузкой), `RockLoad` (груз — отдельные камни: `lock` / `unlock` / `release`), `Soiling` (загрязнение машины), `DustClouds` (пыль, карта осевшей пыли `dust_map`).
 - Отвал: `DumpSite` (подробная сетка, обломки, колеи), `RockShapes`, `RockMat` — одна порода в кузове, навале и обломках.
 - Съёмка и проверки: `scripts/dev/dump_film.gd` (`--dumpfilm=папка --clip=1|2|3|8|9 [--dry] [--sec=] [--probe]`), `truck_shots.gd` (`--truckshots=папка [--truckview=N]`), `view_shots.gd` (`--viewshots`, `--views`).
+- Живой мир: `LandData`/`tools/terrain` (рельеф степи и чаши), `CliffKit` (сканы скал на откосах), `StoneField`/`Scrub`/`SteppeGrass` (камни, кусты, трава вокруг камеры), `VegMap` (карты мест), `SnowField` (снег с толщиной), `SpillWorld`/`BladeWork` (россыпи и уборка ножом), `CloudField` (облака).
+- Городок: `TownGround` — план фигурами (`plan()`), `top(x, z)` — высота тротуара или газона над рельефом, `kind_at` — вид покрытия. Материалы `shaders/town.gdshader`, разметка `town_paint.gdshader`, листва и газон `town_leaf.gdshader`, флаг `flag.gdshader` (движение из `assets/flags/cloth.bin`). Генераторы — `tools/town`.
+- Кадр сезона и погоды: `scripts/dev/season_shots.gd` (`--seasons=папка --states="имя:месяц:день:час:погода:снег:намело:лёд:сырость" --view=x,y,z,yaw,pitch,dist [--truck=x,z,yaw]`). Проверка сборки шейдеров: `-s scripts/dev/shader_check.gd -- res://…`.
 - Машину на стоянке нельзя держать записью в `linear_velocity` — теряются силы подвески; только силами.
 
 ## Правила GDScript (частые ошибки)

@@ -50,6 +50,14 @@ vec2 gw_wind(vec2 p, float t) {
 		+ vec2(0.99, -0.14) * sin(dot(p, vec2(15.8, -2.2)) - t * 7.9 + 4.1) + vec2(0.5, 0.86) * sin(dot(p, vec2(4.4, 7.6)) - t * 4.1 + 2.2)) * 0.010;
 }
 
+// Преломление: луч входит в воду и на дне оказывается не там, где видел бы глаз без воды. Возвращает сдвиг точки дна x, z; caust — световая сетка волн на дне
+vec2 gw_refract(vec3 w, vec3 v, out float caust) {
+	caust = 0.0; float wy = gw_water(w.xz).x, dw = wy - w.y; if (dw < 0.004 || ground_freeze > 0.5) return vec2(0.0);
+	vec2 s = w.xz + v.xz * dw / max(v.y, 0.06), r = gw_ripples(s, anim_time) * ground_rain + gw_wind(s, anim_time) * smoothstep(0.02, 0.25, dw); vec3 t = refract(-v, normalize(vec3(-r.x, 1.0, -r.y)), 0.7502);
+	float a = sin(dot(w.xz, vec2(8.1, 5.3)) + anim_time * 1.9 + sin(dot(w.xz, vec2(-4.7, 9.2)) - anim_time * 1.3) * 1.4), b = sin(dot(w.xz, vec2(-7.4, 6.8)) - anim_time * 1.6 + sin(dot(w.xz, vec2(9.6, 3.1)) + anim_time * 1.1) * 1.4);
+	caust = (pow(1.0 - 0.5 * abs(a + b), 4.0) - 0.22) * smoothstep(0.02, 0.12, dw) * exp(-dw * 5.0) * (1.0 - ground_rain); return s + t.xz / max(-t.y, 0.25) * dw - w.xz;
+}
+
 // alb, rough, spec, nm_k (сила карты нормалей), n_view (нормаль, вид) — изменяются.
 // por — пористость поверхности (рыхлый грунт ≈ 0,8, укатанный накат ≈ 0,4); hollow — «понижение» (колея, впадина) 0..1;
 // w — точка мира, w.y — высота земли вместе с колеёй и мелким рельефом; slope — 1 − n.y (вода стоит только на почти ровном); mud_k — доля грязи (колеи, рабочие площадки)
@@ -74,7 +82,7 @@ void ground_water(inout vec3 alb, inout float rough, inout float spec, inout flo
 	//    в колеях и мелких ямках — слой ground_pond
 	float micro = hollow * 0.055 - 0.055 + min(ground_pond, 0.055);
 	float dw = max((gw.x - w.y) * (1.0 - smoothstep(0.10, 0.30, slope)), micro * flt - (1.0 - flt));
-	float depth = smoothstep(0.0, 0.010, dw), rim = smoothstep(-0.05, 0.0, dw) * (1.0 - depth);
+	float depth = smoothstep(0.0, 0.010, dw), rim = smoothstep(-0.05, 0.0, dw) * (1.0 - depth) * smoothstep(0.12, 0.45, wet + step(w.y - 0.05, gw.x));      // мокрая кромка есть только там, где есть вода
 	alb = mix(alb, alb * 0.55, rim);
 	rough = mix(rough, 0.15, rim);
 	if (depth > 0.0) {

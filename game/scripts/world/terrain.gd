@@ -13,6 +13,7 @@ var material: ShaderMaterial
 var collision_shape: HeightMapShape3D
 var dirty_box := Rect2()
 var dirty := false
+var land: LandData
 var noise := FastNoiseLite.new()
 var noise2 := FastNoiseLite.new()
 var maps: GroundMaps      # высота, цвет и рыхлость в узлах — для шейдеров
@@ -106,6 +107,9 @@ func generate(roads) -> void:
 	for k in n * n:
 		h[k] = (data[k] / 255.0 - 0.5) * 16.0
 		zone[k] = 0
+	land = LandData.read()                                              # размыв водой: сопки, балки, промоины (tools/terrain)
+	if land != null and land.delta.size() == n * n:
+		for k in n * n: h[k] += land.delta[k]
 	_carve_pit()
 	_carve_landfill()
 	for p in Layout.PADS: stamp_rect(p[0], p[1], p[2], p[3], p[4], 14.0, 2)
@@ -121,6 +125,15 @@ func _carve_pit() -> void:
 	var P := Layout.PIT; var B := Layout.PIT_BOX
 	var i0 := int((B.x0 - Layout.WORLD_MIN) / RES); var i1 := int((B.x1 - Layout.WORLD_MIN) / RES)
 	var j0 := int((B.z0 - Layout.WORLD_MIN) / RES); var j1 := int((B.z1 - Layout.WORLD_MIN) / RES)
+	if land != null and land.pit_h.size() == (i1 - i0 + 1) * (j1 - j0 + 1):       # уступы рассчитаны заранее: бровка, скальный откос, осыпь, берма (tools/terrain/bake_pit.py)
+		var c := 0
+		for j in range(j0, j1 + 1):
+			for i in range(i0, i1 + 1):
+				var b := land.pit_b[c]; var y := land.pit_h[c]; c += 1
+				if b >= 1.0: continue
+				var q := idx(i, j); h[q] = lerpf(y, h[q], b)
+				if b <= 0.0 or y < -1.5: zone[q] = 1
+		return
 	var band: float = (1.0 - P.floor_e) / P.benches
 	var wob_n := FastNoiseLite.new(); wob_n.seed = 7; wob_n.frequency = 1.0
 	for j in range(j0, j1 + 1):
@@ -442,7 +455,7 @@ func build_visual() -> void:
 	material.set_shader_parameter("snow", 0.0)
 	var B := Layout.PIT_BOX
 	var DB := Layout.DUMP_BOX
-	patches = [_make_patch(Layout.WORLD_MIN, Layout.WORLD_MIN, Layout.WORLD_MAX, Layout.WORLD_MAX, 3, [B, DB]), _make_patch(B.x0, B.z0, B.x1, B.z1, 1, []),
+	patches = [_make_patch(Layout.WORLD_MIN, Layout.WORLD_MIN, Layout.WORLD_MAX, Layout.WORLD_MAX, 2, [B, DB]), _make_patch(B.x0, B.z0, B.x1, B.z1, 1, []),
 		_make_patch(DB.x0, DB.z0, DB.x1, DB.z1, 1, [DumpSite.hole()])]
 	_build_skirt()
 	maps = GroundMaps.new(); maps.setup(self)
@@ -516,11 +529,11 @@ func _fill_patch(P: Dictionary, a0: int, b0: int, a1: int, b1: int) -> void:
 				var strata := sin(d * 0.9 + noise2.get_noise_2d(x * 0.3, z * 0.3) * 6.0) * 0.04
 				if d < 14.0: c = Color(0.60, 0.49, 0.35)                              # суглинок и выветрелый песчаник
 				elif d < 30.0: c = Color(0.58, 0.51, 0.41).lerp(Color(0.60, 0.49, 0.35), (30.0 - d) / 32.0)
-				elif d < 55.0: c = Color(0.53, 0.495, 0.44)
-				elif d < 78.0: c = Color(0.47, 0.46, 0.445)
-				else: c = Color(0.41, 0.42, 0.435)
+				elif d < 55.0: c = Color(0.50, 0.475, 0.43)
+				elif d < 78.0: c = Color(0.415, 0.415, 0.41)
+				else: c = Color(0.335, 0.35, 0.37)
 				c.r += strata + (nz - 0.5) * 0.08; c.g += strata * 0.8 + (nz - 0.5) * 0.06; c.b += strata * 0.6 + (nz - 0.5) * 0.05
-				if sl < 0.15: c = c.lerp(Color(0.66, 0.60, 0.52), 0.35)
+				if sl < 0.15: c = c.lerp(Color(0.64, 0.59, 0.52), 0.12)
 				c.a = 0.0 if sl > 0.3 else 0.3
 			elif zz == 4: c = _dump_color(q, x, z, y, sl, nz)
 			elif zz == 2: c = Color(0.52 + nz * 0.05, 0.49 + nz * 0.05, 0.45, 0.6)
@@ -537,6 +550,7 @@ func _fill_patch(P: Dictionary, a0: int, b0: int, a1: int, b1: int) -> void:
 ## Без неё за краем карты была видна пустая полоса «нижнего неба» — граница мира.
 func _build_skirt() -> void:
 	var W0 := Layout.WORLD_MIN; var W1 := Layout.WORLD_MAX
+	if land != null and land.xs.size() > 0 and land.skirt.size() == land.xs.size() * land.xs.size(): _skirt_land(); return
 	var outer: Array = [-14000.0, -9000.0, -6000.0, -4000.0, -2800.0, -2000.0, -1600.0, -1300.0, -1120.0]
 	var xs: Array = outer.duplicate()
 	var s := W0
@@ -570,6 +584,27 @@ func _build_skirt() -> void:
 	var mi := MeshInstance3D.new(); mi.name = "TerrainSkirt"; mi.mesh = st.commit(); mi.material_override = material
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+## Округа до ±14 км по расчёту размыва: гряды сопок и долины; у края карты сетка на клетку заходит под рельеф карты
+func _skirt_land() -> void:
+	var W := Layout.WORLD_MAX; var xs := land.xs; var nn := xs.size(); var S := land.skirt
+	var v := PackedVector3Array(); var nr := PackedVector3Array(); var cl := PackedColorArray(); var uv := PackedVector2Array(); var tg := PackedFloat32Array(); var ix := PackedInt32Array()
+	v.resize(nn * nn); nr.resize(nn * nn); cl.resize(nn * nn); uv.resize(nn * nn); tg.resize(nn * nn * 4); var k := 0
+	for b in nn:
+		var z := xs[b]; var b0 := maxi(b - 1, 0); var b1 := mini(b + 1, nn - 1)
+		for a in nn:
+			var x := xs[a]; var a0 := maxi(a - 1, 0); var a1 := mini(a + 1, nn - 1); var m := maxf(absf(x), absf(z)); var y := S[k]
+			if m <= W + 0.1: y = height_at(x, z) - (0.25 if m > W - 0.5 else 1.2)
+			v[k] = Vector3(x, y, z); uv[k] = Vector2(x, z); cl[k] = Color(0.61, 0.55, 0.345, 1.0)
+			nr[k] = Vector3((S[b * nn + a0] - S[b * nn + a1]) / (xs[a1] - xs[a0]), 1.0, (S[b0 * nn + a] - S[b1 * nn + a]) / (xs[b1] - xs[b0])).normalized()
+			tg[k * 4] = 1.0; tg[k * 4 + 3] = 1.0; k += 1
+	for b in nn - 1:
+		for a in nn - 1:
+			if maxf(maxf(absf(xs[a]), absf(xs[a + 1])), maxf(absf(xs[b]), absf(xs[b + 1]))) < W - 0.5: continue
+			k = b * nn + a; ix.append_array([k, k + 1, k + nn, k + 1, k + nn + 1, k + nn])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nr; arr[Mesh.ARRAY_COLOR] = cl; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TANGENT] = tg; arr[Mesh.ARRAY_INDEX] = ix
+	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mi := MeshInstance3D.new(); mi.name = "TerrainSkirt"; mi.mesh = am; mi.material_override = material; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
 func set_snow(v: float) -> void:
 	if material: material.set_shader_parameter("snow", v)

@@ -7,6 +7,7 @@ const TILE := 20000.0
 static var map: PackedFloat32Array
 static var tex: ImageTexture
 static var vol: ImageTexture3D
+static var evo := 0.0          # сдвиг второго узора, м: из-за него облака меняют форму
 
 static func _fnl(seed_: int, type: int, f: float, oct: int) -> FastNoiseLite:
 	var n := FastNoiseLite.new(); n.seed = seed_; n.noise_type = type; n.frequency = f; n.fractal_octaves = oct; n.fractal_gain = 0.5
@@ -35,5 +36,5 @@ static func at(x: float, z: float) -> float:
 ## Доля прямого солнца, дошедшая до точки сквозь кучевые облака
 static func shade(p: Vector3, s: Vector3, off: Vector2, cov: float, base: float, thick: float) -> float:
 	if s.y < 0.02 or cov < 0.01 or map.is_empty(): return 1.0
-	var t := (base + thick * 0.2 - p.y) / s.y; var c := clampf((at(p.x + s.x * t + off.x, p.z + s.z * t + off.y) - 1.0 + cov) / 0.26, 0.0, 1.0)
+	var t := (base + thick * 0.2 - p.y) / s.y; var x := p.x + s.x * t + off.x; var z := p.z + s.z * t + off.y; var c := clampf((at(x, z) + (at((x + evo * 0.8) * 1.37, (z + evo * 0.6) * 1.37) - 0.5) * 0.20 - 1.0 + cov) / 0.26, 0.0, 1.0)
 	return lerpf(1.0, 0.06, smoothstep(0.12, 0.55, c))

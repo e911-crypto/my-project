@@ -1,0 +1,1 @@
+Фотограмметрические сканы скал и валунов (cliff_*, boulder_*) — Poly Haven (https://polyhaven.com), лицензия CC0. Обработка: разрезаны на куски, уровни подробности ×3 (tools/terrain/scan_prep.py).
