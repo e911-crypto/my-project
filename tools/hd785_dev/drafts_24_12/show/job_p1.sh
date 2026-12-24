@@ -1,0 +1,3 @@
+cd /home/user/my-project
+flock $R/heavy.lock python3 $R/show/ext_only.py $R/show/show_v9d.blend $R/show/fr12.blend $R/front/f_deck.blend $R/front/f_rails.blend $R/show/f_body2.blend > $R/show/p1_a.log 2>&1
+RX=1500 RY=1050 SPP=64 SKY=2.6 SUN=6.5 VIEWS=ugol,fary,opora,gaz,hvost,ugol2 CAMS="ugol=-4.7,-8.0,5.1,-2.35,-4.75,3.75,50;fary=-4.15,-6.75,1.75,-2.42,-4.55,2.66,50;opora=4.3,-0.5,2.75,1.8,-2.05,2.9,45;gaz=-5.0,6.3,4.6,-2.75,3.8,3.95,50;hvost=-4.6,7.2,3.4,-2.55,4.85,3.35,50;ugol2=-3.9,-1.9,5.2,-2.0,-3.9,3.5,40" flock $R/heavy.lock python3 tools/hd785_dev/show/photo_view.py $R/show/fr12.blend $R/show/p1_ > $R/show/p1_b.log 2>&1

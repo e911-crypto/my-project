@@ -1,0 +1,1 @@
+00:00.550  blend            | Read blend: "/tmp/claude-0/s/980377828174/scratchpad/w520/show/show_v17.blend"

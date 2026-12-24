@@ -1,0 +1,10 @@
+import bpy,os,sys,json
+R=os.environ["R"]; import eng_units as EU, hd785_eng_req as HR
+bpy.ops.wm.open_mainfile(filepath=R+"/sim/st/eng_aa.blend"); sc=bpy.context.scene; bpy.context.view_layer.update()
+q=[x for x in json.load(open(R+"/n11/harness.req.json")) if not x["host"].startswith("cylinder_block")]
+done,bad=HR.apply(EU._All(sc),q); print("ГОТОВО",done,"из",len(q),"плохих",len(bad))
+for o in bpy.data.objects:
+    if o.type=="MESH" and any(o.name.startswith(h) for h in {x["host"] for x in q}):
+        import bmesh; b=bmesh.new(); b.from_mesh(o.data); e=sum(len(k.link_faces)!=2 for k in b.edges); b.free()
+        if e: print("НЕЗАМКНУТО",o.name,e)
+bpy.context.preferences.filepaths.save_version=0; bpy.ops.wm.save_as_mainfile(filepath=R+"/sim/st/eng_ab.blend"); print("записано",len(sc.objects))
