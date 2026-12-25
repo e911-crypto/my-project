@@ -253,7 +253,7 @@ func _painting(xf: Transform3D, scl := 1.0) -> void:
 		if sm != null and str(sm.resource_name).begins_with("canvas"):
 			var cm := StandardMaterial3D.new(); cm.albedo_texture = tex; cm.roughness = 0.75
 			# холст 0,8 × 0,6: изображение вписывается по ширине (UV куба — по граням; переводим в мировые координаты рамы)
-			cm.uv1_triplanar = true; cm.uv1_world_triplanar = false; cm.uv1_scale = Vector3(1.25, -1.6667, 1.0); cm.uv1_offset = Vector3(0.5, 0.5, 0.0)
+			cm.uv1_triplanar = true; cm.uv1_world_triplanar = false; cm.uv1_scale = Vector3(1.25, 1.6667, 1.0); cm.uv1_offset = Vector3(0.5, -0.5, 0.0)      # движок сам переворачивает y в трёхосевой развёртке
 			mi.set_surface_override_material(i, cm)
 
 ## Украшение коридоров городка: картины, скамьи, растения, доски объявлений, кулер, обувницы у выходов
@@ -607,7 +607,9 @@ func _fascia(text: String, p: Vector3, rot_y: float, w: float, h: float, th: flo
 	kk.build(self); var l := Label3D.new(); l.text = text; l.font_size = 96; l.pixel_size = th / 96.0; l.outline_size = 0; l.modulate = Color(0.94, 0.94, 0.93); l.double_sided = false; l.visibility_range_end = 140.0; l.position = p + b * Vector3(0, 0, 0.078); l.rotation.y = rot_y; add_child(l)
 
 ## Наружный блок кондиционера на кронштейнах с трассой в стену; sx — сторона фасада по x
+static var AC: Array = []      # места блоков — для кабелей (SiteCablesPlan)
 func _ac(p: Vector3, sx: float) -> void:
+	AC.append(Transform3D(Basis(Vector3.UP, sx * PI / 2), p))
 	var b := Basis(Vector3.UP, sx * PI / 2); for id: String in ["s_ac_l0", "ac_bracket"]: TownProps.ensure().put(id, Transform3D(b, p + Vector3(sx * 0.24, 0, 0)))
 
 func _gate(o: Vector3) -> void:

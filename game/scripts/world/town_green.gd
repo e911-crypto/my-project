@@ -70,6 +70,7 @@ func plan() -> void:
 	for i in 8: tree(249.6, 168.0 + i * 7.2, 0, 1.1, 2.6); tree(242.0, 171.0 + i * 7.6, 1, 1.05); tree(324.4, 169.5 + i * 7.3, 0, 1.1, 2.6); tree(333.4, 172.0 + i * 7.7, 1, 1.1)
 	for i in 17: tree(243.5 + i * 5.7, 243.3, i % 4 % 2, 1.4)
 	for q: Array in [[266.6, 232.0], [280.8, 229.0], [282.0, 239.0], [267.6, 239.4], [252.6, 229.6], [252.8, 238.0], [291.0, 240.6], [310.8, 229.4], [311.0, 238.6], [320.6, 231.0]]: tree(q[0], q[1], rng.randi() % 2, 1.25)
+	Alley.green(self)
 	# стоянка работников: тень вдоль рядов
 	for i in 6: tree(369.0 + i * 8.0, 144.0, 0, 1.2); tree(371.0 + i * 7.6, 169.0, 1, 1.2)
 	# стриженая изгородь: по краю площади, вдоль фасадов под окнами, вокруг площадки ТБО и курилок — без разрыва проходов
@@ -117,7 +118,7 @@ func _kind(m: Mesh, i: int) -> int:
 
 # ---------- газон вокруг камеры ----------
 const CH := 6.0
-var _blade: ArrayMesh; var _tuft: ArrayMesh; var _gm: ShaderMaterial; var _gm2: ShaderMaterial; var _fl := {}
+var _blade: ArrayMesh; var _tuft: ArrayMesh; var _gm: ShaderMaterial; var _gm2: ShaderMaterial; var _gms: ShaderMaterial; var _fl := {}
 static func _blades(n: int, w: float, hmin: float, hmax: float, rad: float, seed_: int, segs: int) -> ArrayMesh:
 	var r := RandomNumberGenerator.new(); r.seed = seed_; var v := PackedVector3Array(); var nr := PackedVector3Array()
 	for i in n:
@@ -131,6 +132,7 @@ func _grass_init() -> void:
 	_blade = _blades(16, 0.0042, 0.035, 0.085, 0.085, 3, 2); _tuft = _blades(9, 0.011, 0.045, 0.085, 0.15, 5, 1)
 	_gm = ShaderMaterial.new(); _gm.shader = load("res://shaders/town_leaf.gdshader"); _gm.set_shader_parameter("kind", 1); _gm.set_shader_parameter("ring", Vector2(-9.0, 17.0)); T.maps.bind(_gm)
 	_gm2 = _gm.duplicate(); _gm2.set_shader_parameter("ring", Vector2(15.0, 52.0)); T.maps.bind(_gm2)
+	_gms = blade_shadow_material(_gm)
 func _chunk(k: Vector2i, near: bool) -> Node3D:
 	var pts := PackedFloat32Array(); var r := RandomNumberGenerator.new(); r.seed = k.x * 73856093 ^ k.y * 19349663; var n := int(CH * CH * (62.0 if near else 16.0)); var o := Vector3(k.x * CH, 0, k.y * CH); var full := 0; var fr: Dictionary = G.world.roads.town.fringe
 	for c: Vector2 in [Vector2.ZERO, Vector2(CH, 0), Vector2(0, CH), Vector2(CH, CH), Vector2(CH, CH) * 0.5]: if TownGround.kind_at(o.x + c.x, o.z + c.y) == TownGround.LAWN: full += 1
@@ -142,7 +144,8 @@ func _chunk(k: Vector2i, near: bool) -> Node3D:
 		pts.append_array([cos(a) * s, 0.0, sin(a) * s, x - o.x, 0.0, s * r.randf_range(0.8, 1.2), 0.0, y, -sin(a) * s, 0.0, cos(a) * s, z - o.z, r.randf(), r.randf(), r.randf(), r.randf()])
 	var nd := Node3D.new(); if pts.is_empty(): return nd
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _blade if near else _tuft; mm.instance_count = pts.size() / 16; mm.buffer = pts
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _gm if near else _gm2; mi.position = o; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; nd.add_child(mi)
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _gm if near else _gm2; mi.position = o; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; nd.add_child(mi)
+	if near: add_blade_shadow(mi, _gms)
 	if near:      # одуванчики и клевер вразброс — как на живом газоне
 		for i in r.randi_range(0, 3):
 			var x := r.randf() * CH; var z := r.randf() * CH; if TownGround.kind_at(o.x + x, o.z + z) != TownGround.LAWN: continue
@@ -169,5 +172,26 @@ func _season() -> void:
 	_doy = doy; _gv = gv; var lk := smoothstep(105.0, 140.0, doy) * (1.0 - LeafFall.fallen(doy)); var ly := LeafFall.yellow(doy);      # сколько ушло из кроны, столько легло на землю
 	var gk := smoothstep(85.0, 125.0, doy) * (1.0 - smoothstep(280.0, 315.0, doy) * 0.75) * clampf(0.62 + 0.45 * gv, 0.62, 1.0)      # газон поливают, но в сушь он всё равно светлеет
 	for m: ShaderMaterial in mats.values(): m.set_shader_parameter("leaf_k", lk); m.set_shader_parameter("leaf_y", ly)
-	for m in [_gm, _gm2]: if m != null: m.set_shader_parameter("green_k", gk)
+	for m in [_gm, _gm2, _gms]: if m != null: m.set_shader_parameter("green_k", gk)
 	if G.world and G.world.roads and G.world.roads.town: for k: int in [TownGround.LAWN, TownGround.FRINGE]: G.world.roads.town.mt[k].set_shader_parameter("green_k", gk)
+
+## Тень ближней травы на землю: вторая отрисовка того же MultiMesh. Тень карты солнца от травинок не используется —
+## при точке около 1 см травинка затеняла сама себя и выглядела чёрным штрихом
+static func blade_shadow_material(src: ShaderMaterial) -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = "#define PSHADOW\n" + (load("res://shaders/town_leaf.gdshader") as Shader).code
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	for u: Dictionary in src.shader.get_shader_uniform_list():
+		m.set_shader_parameter(u.name, src.get_shader_parameter(u.name))
+	m.set_shader_parameter("psh_k", 0.4)
+	return m
+
+static func add_blade_shadow(mi: MultiMeshInstance3D, m: ShaderMaterial) -> void:
+	var s := MultiMeshInstance3D.new()
+	s.name = "Shadow"; s.multimesh = mi.multimesh; s.material_override = m
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	s.set_meta("rt", false)
+	mi.add_child(s)
+	ParticleShadows.register(m, s)
+

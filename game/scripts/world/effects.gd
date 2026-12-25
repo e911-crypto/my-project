@@ -58,12 +58,12 @@ static func _puff_tex() -> Texture2D:
 ## Грязь и пыль на технике (слой поверх материалов модели): k — загрязнённость, высота зоны налипшей грязи — по габаритам
 const DIRT_SH := preload("res://shaders/vehicle_dirt.gdshader")
 static var _dirt_mat: ShaderMaterial
-const DIRT_K := {"haul": 0.1, "excavator": 0.75, "dozer": 0.85, "loader": 0.75, "grader": 0.65, "drill": 0.42, "ural_prm": 0.6, "uaz": 0.5,
-	"hilux": 0.45, "l200": 0.45, "patriot": 0.45, "paz": 0.3, "kamaz_bus": 0.3}
+const DIRT_K := {"haul": 0.1, "excavator": 1.15, "dozer": 1.35, "loader": 1.15, "grader": 1.05, "drill": 0.95, "ural_prm": 0.75, "uaz": 0.65,
+	"hilux": 0.65, "l200": 0.65, "patriot": 0.65, "paz": 0.45, "kamaz_bus": 0.45}
 static func apply_dirt(root: Node3D, kind: String) -> void:
 	if root.has_node("Soiling"): return                      # у нового самосвала загрязнение — в самом материале (Soiling)
 	if _dirt_mat == null: _dirt_mat = ShaderMaterial.new(); _dirt_mat.shader = DIRT_SH
-	var k: float = DIRT_K.get(kind, 0.5)
+	var k: float = DIRT_K.get(kind, 0.5); MachineDirt.attach.call_deferred(root, kind, k)
 	var dims: Vector3 = root.get("dims") if root.get("dims") != null else Vector3(3, 3, 8)
 	if Weathering.AGE.has(kind): Weathering.apply(root, kind, k, clampf(dims.y * 0.62, 1.0, 3.2)); return      # износ и пыль — в самом материале, одним проходом
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):

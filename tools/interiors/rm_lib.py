@@ -47,6 +47,7 @@ def socket(R, pos, ry, n=2, sw=False):
         x = (i - (n - 1) / 2) * 0.071
         if sw: R.box("plastic_white", (0.058, 0.06, 0.008), f(x, 0, 0.011), (0.045, ry, 0), 0.002)
         else:
+            R.outs.append((R.stack[-1][0] @ f(x, 0, 0.004) + R.stack[-1][1], R.stack[-1][0] @ O @ V(0, 0, 1.0)))      # гнездо — для проводки (rm_wire)
             q = rot(0, ry) @ rot(PI / 2); R.stack.append((R.stack[-1][0] @ q, R.stack[-1][0] @ f(x, 0, 0.0095) + R.stack[-1][1]))
             R.lathe("plastic_white", [(0.027, 0.0), (0.027, 0.003), (0.0215, 0.003), (0.0205, -0.006), (0, -0.006)], seg=24)
             R.stack.pop()

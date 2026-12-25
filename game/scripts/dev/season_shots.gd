@@ -27,7 +27,7 @@ static func _watch(m, dir: String) -> Array:
 			"run": await _run(m, " ".join(w.slice(1)))
 			"quit": return []
 			_: out.append(s.strip_edges())
-	return out if not out.is_empty() else await _watch(m, dir)
+	return out if not out.is_empty() else ["go"]      # одни команды без кадров: очередь идёт дальше, а не ждёт кадр
 ## Команда run <файл.gd> [слова]: сценарий с диска, без перезапуска мира — static func run(m, args: PackedStringArray)
 static func _run(m, q: String) -> void:
 	var w := q.split(" ", false); var g := GDScript.new(); g.source_code = FileAccess.get_file_as_string(w[0]); var er := g.reload(); if er != OK: print("RUN не собран ", w[0], " ", er); return
@@ -57,7 +57,9 @@ static func run(m, dir: String) -> void:
 	if small > 0.0: full = small
 	mem("мир собран")
 	var Q: Array = Array(str(a.states).split(";", false))
-	if Q.is_empty() and a.has("watch"): Q = await _watch(m, dir)      # сервер кадров: ждёт первую команду
+	if Q.is_empty() and a.has("watch"):      # сервер кадров: ждёт первую команду с кадром
+		Q = await _watch(m, dir)
+		while Q == ["go"]: Q = await _watch(m, dir)
 	while not Q.is_empty():
 		var st: String = Q.pop_front()
 		if scale > 0.0: full = scale
@@ -71,10 +73,14 @@ static func run(m, dir: String) -> void:
 		m.rig.set_view(Vector3(x, y, z), deg_to_rad(float(c[3])), deg_to_rad(float(c[4])), float(c[5])); var cam: Camera3D = m.rig.cam; if not m.has_meta("fov"): m.set_meta("fov", [cam.fov, cam.near])
 		cam.fov = float(c[6]) if c.size() > 6 else m.get_meta("fov")[0]; cam.near = minf(m.get_meta("fov")[1], float(c[5]) * 0.12) if dv.is_empty() else float(dv[2]); if not dv.is_empty(): cam.global_transform = dv[0]
 		var cm := cam.cull_mask
-		cam.cull_mask = 0; e.sun.shadow_enabled = false; vp.scaling_3d_scale = 0.25; var wk := ":".join(k.slice(1, 9)) + ":" + (k[10] if k.size() > 10 else "")
+		cam.cull_mask = 0; e.sun.shadow_enabled = false; vp.scaling_3d_scale = 0.25; NightLight.pre = 0.0; NightLight.me._ps = 0.0; NightLight.me._lamp = VehicleLights.lux_at(cam.global_position - cam.global_basis.z * 14.0); var wk := ":".join(k.slice(1, 9)) + ":" + (k[10] if k.size() > 10 else "")
 		if wk == _sky_key: await _think(m, 1)      # небо то же — кадр без геометрии не нужен
-		else: for i in 6: await RenderingServer.frame_post_draw      # прогрев света неба без геометрии: программный рендер считает вершины одним потоком
+		else:                                      # замерший мир: небо и привыкание — шагом в секунду; карта отражений неба обновляется по слою за кадр, нужен полный круг
+			G.fixed_dt = 1.0
+			for i in 20: await RenderingServer.frame_post_draw      # прогрев света неба без геометрии: программный рендер считает вершины одним потоком
 		for g: GPUParticles3D in [Precip.me.rain, Precip.me.snow]: if g.emitting: g.preprocess = g.lifetime; g.restart()
+		G.fixed_dt = 0.0
+		await SnapSettle.run(m, k[4], cam.global_position)
 		_sky_key = wk; lap("небо"); mem("небо прогрето"); if TownProps.me != null: TownProps.me._t = 0.0      # фонари включаются раз в секунду — перед снимком сразу
 		if not a.has("nozond"): await RoomSet.warm(cam); lap("зонды")      # внутри помещения — сначала снимок для отражений
 		RayScene.ensure(); if not RayScene.me.on: RayScene.me.build(true)      # деревья лучей — до кадра
@@ -85,6 +91,7 @@ static func run(m, dir: String) -> void:
 			print("ВЕТВИ ", m.get_children().map(func(n): return str(n.name)))
 		for l: Label3D in m.find_children("*", "Label3D", true, false): if l.billboard != BaseMaterial3D.BILLBOARD_DISABLED: l.visible = false      # подписи над людьми — для игры, в снимке их нет
 		if k.size() > 11: AirShot.put(k[11])      # самолёты и птицы в кадре
+		for l: VehicleLights in VehicleLights.all: l._process(0.0)      # техника замерла: яркость фар — под привыкание глаза этого кадра
 		e._ex = 0.0; await _think(m, 2)      # выдержка считается сценарием, рисовать для неё нечего
 		var t1 := Time.get_ticks_msec(); cam.cull_mask = cm; e.sun.shadow_enabled = true; vp.scaling_3d_scale = full; if int(a.get("cull", "1")) > 0: ShotCull.on(m, cam)
 		if OS.get_environment("KADR") == "1" and _new_pipes(m):      # своя сборка движка: сначала мелкий кадр — все нужные конвейеры собираются разом в четыре потока

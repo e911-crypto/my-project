@@ -14,6 +14,11 @@ const KIND := {
 	"can": {"n": 9, "m": 0.013, "a": 0.0070, "mu": 0.12, "r": 0.033, "lift": 0.0, "v": 2},
 	"bottle": {"n": 8, "m": 0.016, "a": 0.0125, "mu": 0.10, "r": 0.032, "lift": 0.0, "v": 1},
 	"cap": {"n": 42, "m": 0.0020, "a": 0.00045, "mu": 0.30, "r": 0.007, "lift": 0.0, "v": 1},
+	"twig": {"n": 0, "m": 0.0040, "a": 0.0012, "mu": 0.60, "r": 0.006, "lift": 0.0, "v": 4},      # ветки, солома, картон — из LitterField
+	"straw": {"n": 0, "m": 0.00025, "a": 0.0008, "mu": 0.40, "r": 0.003, "lift": 0.4, "v": 3},
+	"card": {"n": 0, "m": 0.0100, "a": 0.0090, "mu": 0.50, "r": 0.006, "lift": 0.35, "v": 2},
+	"sheet": {"n": 0, "m": 0.0016, "a": 0.0120, "mu": 0.75, "r": 0.006, "lift": 0.45, "v": 4},
+	"branch": {"n": 0, "m": 0.0600, "a": 0.0060, "mu": 0.70, "r": 0.012, "lift": 0.0, "v": 3},
 }
 static var me: Litter = null
 var T: Terrain; var tg: TownGround; var items: Array = []; var mms := {}; var rng := RandomNumberGenerator.new(); var _t := 0.0; var edges: Array = []; var _acc := 0.0; var _fr := 0; var shown := 1.0
@@ -33,7 +38,8 @@ func setup(t: Terrain, g: TownGround) -> void:
 		it.i = mms[id].size(); mms[id].append(it)
 	for id: String in mms:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = L[id]; mm.instance_count = mms[id].size(); var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _mat(id.get_slice("_", 0)); mi.custom_aabb = AABB(Vector3(80, -60, 70), Vector3(350, 120, 190)); mi.visibility_range_end = 0.0; add_child(mi)
-		for it: Dictionary in mms[id]: it["mm"] = mm; mm.set_instance_custom_data(it.i, Color(it.c, rng.randf(), 0, 1)); _place(it)
+		ParticleShadows.add(mi, 0.25 if mms[id][0].k in ["bag", "bottle"] else 0.6, load("res://assets/textures/plants/leaf_a_d.png") if mms[id][0].k == "leaf" else null)
+		for it: Dictionary in mms[id]: it["mm"] = mm; it["r2"] = rng.randf(); _place(it)
 	print("мусор у бордюров и урн: ", items.size(), " предметов")
 	if OS.get_cmdline_user_args().has("--litter"):      # отладка: где лежит гуще всего
 		var R: Array = []
@@ -97,11 +103,11 @@ func _grit() -> void:
 	var total := 0
 	for k: Vector2i in by:
 		var L: Array = by[k]; if L.is_empty(): continue
-		var o := Vector3(k.x * 16.0 + 8.0, 0, k.y * 16.0 + 8.0); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = gm; mm.instance_count = L.size(); total += L.size()
+		var o := Vector3(k.x * 16.0 + 8.0, 0, k.y * 16.0 + 8.0); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = gm; mm.instance_count = L.size(); total += L.size()
 		for i in L.size():
 			var p: Vector2 = L[i]; var r := 0.0035 + 0.0105 * pow(rng.randf(), 3.2); var g := rng.randf(); var q := Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)).scaled(Vector3(r, r * 0.7, r * rng.randf_range(0.7, 1.3)))
-			mm.set_instance_transform(i, Transform3D(q, Vector3(p.x, _floor(p.x, p.y) + r * 0.22, p.y) - o)); mm.set_instance_color(i, Color(0.30, 0.255, 0.20).lerp(Color(0.36, 0.35, 0.33), g) * (0.55 + 0.75 * rng.randf()))
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = o; mi.material_override = mt; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 34.0; mi.set_meta("rt", false); add_child(mi)
+			mm.set_instance_transform(i, Transform3D(q, Vector3(p.x, _floor(p.x, p.y) + r * 0.22, p.y) - o)); mm.set_instance_color(i, Color(0.30, 0.255, 0.20).lerp(Color(0.36, 0.35, 0.33), g) * (0.55 + 0.75 * rng.randf())); mm.set_instance_custom_data(i, Color(0, 0, r * 0.22, 1))
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = o; mi.material_override = mt; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 34.0; mi.set_meta("rt", false); add_child(mi); ParticleShadows.add(mi)
 	print("кучек у бордюра ", heaps.size(), ", зёрен песка и крошки ", total)
 
 ## Место у камня: на асфальте в 2–14 см от борта, кучками в подветренных углах
@@ -117,17 +123,24 @@ func _spot(near: Vector2) -> Vector2:
 	return Vector2.INF
 func _floor(x: float, z: float) -> float: return tg.road_y(x, z)
 
+## Предмет стоит на покрытии своей нижней точкой: у меша начало внизу, и перевёрнутый лист без этого уходил
+## под асфальт целиком (так пропадало 40 % листьев, фантиков и крышек)
 func _place(it: Dictionary) -> void:
-	var r: float = KIND[it.k].r; var s: float = it.s; (it.mm as MultiMesh).set_instance_transform(it.i, Transform3D((it.q as Basis).scaled(Vector3.ONE * s), it.p + Vector3(0, it.h + (r * absf((it.q as Basis).y.y) * 0.0), 0)))
+	var mm := it.mm as MultiMesh
+	if not it.has("a"): it["a"] = mm.mesh.get_aabb()
+	var q: Basis = it.q; var a: AABB = it.a; var e := a.size * 0.5
+	var low: float = ((q * a.get_center()).y - (absf(q.x.y) * e.x + absf(q.y.y) * e.y + absf(q.z.y) * e.z)) * float(it.s)
+	var up: float = float(it.h) - low
+	mm.set_instance_transform(it.i, Transform3D(q.scaled(Vector3.ONE * float(it.s)), (it.p as Vector3) + Vector3(0, up, 0) - (it.get("o", Vector3.ZERO) as Vector3)))
+	mm.set_instance_custom_data(it.i, Color(it.c, it.r2, up, 1))
 
 ## Скорость воздуха у земли: логарифмический профиль, порывы и вихри, за бордюром — затишье
 func _air(p: Vector3, h: float, w: Vector3) -> Vector3:
 	var k := clampf(log(maxf(h, 0.01) / 0.0015) / log(10.0 / 0.0015), 0.18, 0.9); var a := Vector3(w.x, 0, w.z) * k; var U := a.length()
 	var q := p * 0.31 + Vector3(_t * 0.7, 0, _t * 0.5); a += Vector3(sin(q.x * 2.1 + q.z * 1.3) + 0.5 * sin(q.z * 5.3 - _t * 2.1), 0, cos(q.z * 1.9 - q.x * 1.7) + 0.5 * sin(q.x * 4.7 + _t * 1.7)) * U * 0.33
-	for v in G.world.vehicles:      # след проехавшей машины
-		if not is_instance_valid(v) or not (v is Node3D): continue
-		var o: Vector3 = (v as Node3D).global_position - p; if absf(o.x) > 9.0 or absf(o.z) > 9.0: continue
-		var vv: Vector3 = v.linear_velocity if v is RigidBody3D else Vector3.ZERO; a += vv * 0.55 * maxf(0.0, 1.0 - Vector2(o.x, o.z).length() / 8.0)
+	for v: Array in _near:      # след проехавшей машины
+		var o: Vector3 = (v[0] as Vector3) - p; if absf(o.x) > 9.0 or absf(o.z) > 9.0: continue
+		a += (v[1] as Vector3) * maxf(0.0, 1.0 - Vector2(o.x, o.z).length() / 8.0)
 	return a
 
 func _process(dt: float) -> void:
@@ -135,11 +148,25 @@ func _process(dt: float) -> void:
 func step(dt: float) -> void:
 	_t += dt; var cam := get_viewport().get_camera_3d() if is_inside_tree() else null; var env = G.world.env_ctrl; if env == null: return
 	var w: Vector3 = env.wind_now; var wet: float = env.ground_wet; var deep: float = env.snow_cover; var cp := cam.global_position if cam != null else Vector3(1e6, 0, 0)
-	_fr = (_fr + 1) & 7; var ord := 0
-	for it: Dictionary in items:
-		ord += 1; if it.h <= 0.0 and (ord & 7) != _fr and (it.u as Vector3).is_zero_approx(): continue
-		if absf(it.p.x - cp.x) > 70.0 or absf(it.p.z - cp.z) > 70.0: continue
-		var K: Dictionary = KIND[it.k]; if deep > 0.03: continue                         # под снегом лежит на месте
+	_fr = (_fr + 1) & 31
+	if cp.y - T.height_at(cp.x, cp.z) > 45.0: return      # с высоты соринок не видно — физика не нужна
+	_near.clear()
+	for v in G.world.vehicles:      # только движущиеся машины рядом с камерой
+		if not is_instance_valid(v) or not (v is RigidBody3D): continue
+		var rb := v as RigidBody3D
+		if rb.linear_velocity.length_squared() > 0.25 and absf(rb.global_position.x - cp.x) < 40.0 and absf(rb.global_position.z - cp.z) < 40.0: _near.append([rb.global_position, rb.linear_velocity * 0.55])
+	_act_t -= dt
+	if _act_t <= 0.0 or cp.distance_to(_act_at) > 10.0: _activate(cp)
+	var todo: Array = awake; awake = []
+	if todo.size() < LIVE:
+		for j in range(_fr, act.size(), 32):
+			var q: Dictionary = act[j]
+			if absf(q.p.x - cp.x) < NEAR and absf(q.p.z - cp.z) < NEAR and q.h <= 0.0 and (q.u as Vector3).is_zero_approx(): todo.append(q)
+	for it: Dictionary in todo:
+		if deep > 0.03 or absf(it.p.x - cp.x) > NEAR + 4.0 or absf(it.p.z - cp.z) > NEAR + 4.0:      # под снегом и вдали лежит на месте
+			if it.h > 0.0 or not (it.u as Vector3).is_zero_approx(): it.u = Vector3.ZERO; it.h = 0.0; _place(it)
+			continue
+		var K: Dictionary = KIND[it.k]
 		var a := _air(it.p, it.h + K.r, w); var rel: Vector3 = a - it.u; var rv := rel.length(); var Fd: float = 0.5 * 1.2 * 1.1 * float(K.a) * rv; var g: float = float(K.m) * 9.81
 		var L: float = 0.5 * 1.2 * float(K.a) * float(K.lift) * Vector2(rel.x, rel.z).length_squared() * (0.55 + 0.6 * sin(_t * 3.1 + it.c * 40.0)); var stick: float = 1.0 + 5.0 * smoothstep(0.25, 0.7, wet)
 		if it.h <= 0.0 and it.u.length() < 0.02:
@@ -158,10 +185,44 @@ func step(dt: float) -> void:
 			var ax := Vector3(it.u.z, 0, -it.u.x) / hs; var sp: float = hs / maxf(float(K.r) * 1.6, 0.012) if it.h <= 0.002 else 5.0 + 9.0 * it.c; if it.k == "butt": var qx: Vector3 = (it.q as Basis).x; var turn := signf(qx.dot(ax)); ax = (qx * (turn if turn != 0.0 else 1.0)).lerp(ax, 0.25).normalized()
 			it.q = (Basis(ax, clampf(sp * dt, 0.0, 0.9)) * (it.q as Basis)).orthonormalized()
 		elif it.h <= 0.0 and it.k != "butt": it.q = _settle(it.q, dt)
-		if not TownGround.zone(it.p.x, it.p.z) or (now == 0 and tg.R.lift_at(it.p.x, it.p.z) <= 0.0 and it.p.distance_to(cp) > 25.0): var s := _spot(Vector2.INF); if s != Vector2.INF: it.p = Vector3(s.x, _floor(s.x, s.y), s.y); it.u = Vector3.ZERO; it.h = 0.0
+		if it.has("home") and (it.p as Vector3).distance_to(it.home) > 25.0 and (it.p as Vector3).distance_to(cp) > 30.0: it.p = it.home; it.u = Vector3.ZERO; it.h = 0.0      # унесло далеко — вернулось на место
+		if not it.has("home") and (not TownGround.zone(it.p.x, it.p.z) or (now == 0 and tg.R.lift_at(it.p.x, it.p.z) <= 0.0 and it.p.distance_to(cp) > 25.0)): var s := _spot(Vector2.INF); if s != Vector2.INF: it.p = Vector3(s.x, _floor(s.x, s.y), s.y); it.u = Vector3.ZERO; it.h = 0.0
 		_place(it)
+		if it.h > 0.0 or not (it.u as Vector3).is_zero_approx():
+			if awake.size() < LIVE: awake.append(it)
+			else: it.u = Vector3.ZERO; it.h = 0.0; _place(it)      # очередь полна: эта пока лежит
+## Двигаются только предметы рядом с камерой: раскладка по клеткам, чтобы не перебирать всю территорию каждый кадр
+const CELL := 32.0
+const LIVE := 140          # столько соринок одновременно в движении — дальше такт дорожает
+const NEAR := 26.0         # движение — только рядом: дальше соринка меньше трёх пикселей
+var _near: Array = []
+var cells := {}; var act: Array = []; var awake: Array = []; var _act_t := 0.0; var _act_at := Vector3.INF
+func adopt(extra: Array) -> void:
+	items.append_array(extra); cells.clear(); _act_t = 0.0
+func _bucket(it: Dictionary) -> void:
+	var k := Vector2i(floori(it.p.x / CELL), floori(it.p.z / CELL)); it["cell"] = k
+	if not cells.has(k): cells[k] = []
+	(cells[k] as Array).append(it)
+func _activate(cp: Vector3) -> void:
+	_act_t = 1.0; _act_at = cp
+	if cells.is_empty():
+		for it: Dictionary in items: _bucket(it)
+	else:
+		for it: Dictionary in act:
+			if Vector2i(floori(it.p.x / CELL), floori(it.p.z / CELL)) != it.cell:
+				(cells[it.cell] as Array).erase(it); _bucket(it)
+	act = []
+	if absf(cp.x) > 1e5: return
+	var c := Vector2i(floori(cp.x / CELL), floori(cp.z / CELL))
+	for i in range(-1, 2):
+		for j in range(-1, 2):
+			act.append_array(cells.get(c + Vector2i(i, j), []))
+
 func _settle(q: Basis, dt: float) -> Basis:      # ложится плашмя
 	var y := q.y; var t := Vector3.UP if y.y >= 0.0 else Vector3.DOWN; var ax := y.cross(t); if ax.length() < 0.02: return q
 	return (Basis(ax.normalized(), minf(ax.length(), dt * 6.0)) * q).orthonormalized()
-func state() -> Array: return items.map(func(i): return [i.p.x, i.p.z])
-func restore(a: Array) -> void: for i in mini(a.size(), items.size()): items[i].p = Vector3(a[i][0], _floor(a[i][0], a[i][1]), a[i][1]); items[i].h = 0.0; items[i].u = Vector3.ZERO; _place(items[i])
+func state() -> Array: return items.filter(func(i): return not i.has("home")).map(func(i): return [i.p.x, i.p.z])
+func restore(a: Array) -> void:
+	for i in mini(a.size(), items.size()):
+		items[i].p = Vector3(a[i][0], _floor(a[i][0], a[i][1]), a[i][1]); items[i].h = 0.0; items[i].u = Vector3.ZERO; _place(items[i])
+	awake.clear(); cells.clear(); _act_t = 0.0

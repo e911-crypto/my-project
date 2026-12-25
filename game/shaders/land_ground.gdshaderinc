@@ -80,6 +80,7 @@ vec3 lg_rills(vec3 w, vec3 n, float cell) {
 }
 
 // Смещение подробного рельефа вблизи камеры (NearRelief), м по нормали: выступы и ниши скалы, куски осыпи, кочки, борозды
+#include "res://shaders/work_pads.gdshaderinc"
 float lg_relief(vec3 w, vec3 n, vec4 zc, vec2 dmp, float cell) {
 	LgZone z = lg_zone(w, n, zc, dmp); float d = 0.0;
 	if (z.rock > 0.01) {
@@ -93,6 +94,7 @@ float lg_relief(vec3 w, vec3 n, vec4 zc, vec2 dmp, float cell) {
 	}
 	if (z.steppe > 0.01) d += lf_hummock(w.xz) * z.steppe;
 	float pt = (1.0 - z.steppe) * (1.0 - smoothstep(0.02, 0.4, dmp.x)) * (1.0 - z.rock) * smoothstep(2.0, 7.0, z.sd);      // карьер вне дорог: комья, ямы, кучки после взрыва и ковша
+	if (pt > 0.01) pt *= 1.0 - 0.94 * wp_worked(w.xz, w.y);      // площадку забоя планирует бульдозер
 	if (pt > 0.01) { float hp = lf_noise(w.xz * 0.42 + 2.0); d += ((hp - 0.5) * 0.62 + (lf_noise(w.xz * 1.25 + 7.0) - 0.5) * 0.30 + (lf_noise(w.xz * 3.1) - 0.5) * 0.12 * hp) * pt; }
 	if (z.rill > 0.02) d += lg_rills(w, n, mix(1.3, 2.9, max(1.0 - z.steppe, dmp.x))).x * mix(0.10, 0.17, dmp.x) * z.rill;
 	return d * smoothstep(0.4, 2.6, z.sd) * (1.0 - lf_town(w.xz));

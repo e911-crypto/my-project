@@ -62,6 +62,26 @@ func _shore() -> void:
 	clad("blue", Vector3(-1.6, 2.30, -1.25), Vector3.RIGHT, Vector3(0, 0.16, 1.0).normalized(), 3.2, 2.55)
 	bx("grey", Vector3(1.5, 1.75, 0.45), Vector3(0, 1.05, -0.45)); bx("white", Vector3(0.70, 1.55, 0.02), Vector3(-0.37, 1.05, -0.215)); bx("white", Vector3(0.70, 1.55, 0.02), Vector3(0.37, 1.05, -0.215)); for i in 2: cy_z("lamp", 0.018, 0.02, Vector3(-0.50 + i * 0.74, 1.62, -0.20)); bx("dark", Vector3(0.13, 0.13, 0.02), Vector3(-0.24 + i * 0.74, 1.62, -0.20))
 	F = Transform3D.IDENTITY; tb("belt", bend([b + Vector3(0, 0.25, 0), b + u * 1.6 + Vector3(0, 0.06 + gy(b.x + u.x * 1.6, b.z + u.z * 1.6) - b.y, 0), _hp + Vector3(0, -0.25, 0)], 0.3), 0.022, 8)
+	_des(b, s, u)
+## Питание насосной: дизельная электростанция 200 кВт в кожухе на раме-баке, кабели по земле к щиту. Размеры — ОЦЕНКА по типовым установкам 3,6 × 1,2 × 1,9 м
+func _des(b: Vector3, s: Vector3, u: Vector3) -> void:
+	var c := b + s * 5.2 - u * 0.4; c.y = gy(c.x, c.z) + 0.10; F = Transform3D(Basis(s, Vector3.UP, s.cross(Vector3.UP)), c)
+	for x: float in [-1.35, 1.35]: bx("conc", Vector3(0.30, 0.24, 1.7), Vector3(x, -0.02, 0))
+	bx("steel", Vector3(3.6, 0.30, 1.16), Vector3(0, 0.25, 0)); bx("blue", Vector3(3.5, 1.42, 1.14), Vector3(0, 1.12, 0)); bx("blue", Vector3(3.56, 0.05, 1.20), Vector3(0, 1.855, 0))
+	for sd: float in [-1.0, 1.0]:
+		for x: float in [-1.05, 0.0, 1.05]:
+			bx("blue", Vector3(0.98, 1.24, 0.018), Vector3(x, 1.10, sd * 0.578)); bx("dark", Vector3(0.10, 0.04, 0.03), Vector3(x + 0.36, 1.05, sd * 0.595))
+			for y: float in [0.68, 1.52]: bx("steel", Vector3(0.022, 0.10, 0.025), Vector3(x - 0.48, y, sd * 0.592))
+		for i in 12: bx("dark", Vector3(0.62, 0.022, 0.012), Vector3(-1.05, 0.78 + i * 0.048, sd * 0.592), Vector3(0.5 * sd, 0, 0))
+	for i in 20: bx("dark", Vector3(0.012, 0.024, 0.86), Vector3(1.756, 0.60 + i * 0.054, 0), Vector3(0, 0, 0.5))
+	tb("steel", bend([Vector3(-0.9, 1.86, 0.2), Vector3(-0.9, 2.30, 0.2), Vector3(-1.15, 2.42, 0.2)], 0.12), 0.045, 16); cy("dark", 0.10, 0.10, 0.03, Vector3(-0.9, 1.89, 0.2), 20); cy("dark", 0.045, 0.045, 0.04, Vector3(0.9, 0.42, 0.50), 16)
+	for x: float in [-1.2, 1.2]: tb("steel", [Vector3(x, 1.87, -0.12), Vector3(x, 1.98, -0.12), Vector3(x, 1.98, 0.12), Vector3(x, 1.87, 0.12)], 0.014, 8)
+	bx("grey", Vector3(0.05, 0.50, 0.46), Vector3(-1.775, 0.86, 0.12)); var P := []; for i in 4: P.append(F * Vector3(-1.80, 0.64, -0.02 + i * 0.07))
+	F = Transform3D.IDENTITY
+	for i in 4:      # четыре жилы от станции к щиту: каждая ложится по-своему
+		var a: Vector3 = P[i]; var e := b + s * (0.30 - i * 0.16) + Vector3(0, 0.24, 0); var L := [a, a - s * 0.14 - Vector3(0, 0.10, 0)]
+		for j in 9: var t := (j + 0.5) / 9.0; var p := a.lerp(e, t) + u * sin(t * PI) * (0.18 + i * 0.13) + s * sin(t * 9.0 + i) * 0.03; p.y = maxf(gy(p.x, p.z) + 0.026, b.y + 0.02 if t > 0.86 else -999.0); L.append(p)
+		L.append(e - Vector3(0, 0.06, 0)); L.append(e); tb("belt", bend(L, 0.10), 0.019, 8)
 func cy_z(m: String, r: float, L: float, c: Vector3) -> void: k.tube(M[m], [F * (c - Vector3(0, 0, L * 0.5)), F * (c + Vector3(0, 0, L * 0.5))], r, 16)
 func _outlet() -> void:
 	var side := Vector3.UP.cross(_dir).normalized(); tb("pipe", bend([_end - _dir * 0.1, _end + _dir * 2.1, _end + _dir * 3.0 + Vector3(0, -0.55, 0)], 0.5), R, 20); _end += _dir * 3.0 + Vector3(0, -0.55, 0)
@@ -94,12 +114,20 @@ func _pontoon() -> void:
 		k.tube(M["flange"], [Vector3(x, 0.96, 0.10), Vector3(x, 0.96, 0.42)], 0.29, 32); tb("flange", bend([Vector3(x, 0.96, 0.42), Vector3(x, 0.96, 0.95), Vector3(x, -0.75, 0.95)], 0.25), 0.115, 18); cy("dark", 0.19, 0.19, 0.34, Vector3(x, -0.86, 0.95), 24)      # улитка, всасывающая труба с сеткой
 		tb("pipe", bend([Vector3(x, 1.20, 0.26), Vector3(x, 1.55, 0.26), Vector3(x * 0.2, 1.55, 1.70), Vector3(0, 1.10, 2.30)], 0.22), 0.085, 16)
 	tb("pipe", bend([Vector3(0, 1.10, 2.25), Vector3(0, 0.86, 2.75), Vector3(0, 0.30, 3.30)], 0.25), R, 18); tb("galv", [Vector3(1.40, 0.55, -2.3), Vector3(1.40, 3.2, -2.3)], 0.030, 12); bx("dark", Vector3(0.30, 0.10, 0.22), Vector3(1.40, 3.2, -2.18), Vector3(0.6, 0, 0))
+	bx("grey", Vector3(0.42, 0.34, 0.16), Vector3(0.0, 1.30, 2.02)); bx("steel", Vector3(0.05, 0.75, 0.05), Vector3(0.0, 0.92, 2.02)); bx("dark", Vector3(0.05, 0.05, 0.02), Vector3(0.10, 1.32, 2.11))      # клеммный ящик понтона
+	for x: float in [-1.0, 1.0]:
+		tb("belt", bend([Vector3(x * 0.055, 0.44, 3.25), Vector3(x * 0.10, 0.72, 2.70), Vector3(x * 0.10, 0.98, 2.16), Vector3(x * 0.10, 1.13, 2.02)], 0.15), 0.017, 8)
+		tb("belt", bend([Vector3(x * 0.16, 1.13, 2.02), Vector3(x * 0.18, 0.62, 1.96), Vector3(x * 0.34, 0.575, 1.60), Vector3(x * 0.34, 0.575, -0.85), Vector3(x * 0.46, 0.60, -0.85), Vector3(x * 0.50, 1.20, -0.85), Vector3(x * 0.60, 1.30, -0.85)], 0.09), 0.015, 8)
+	tb("belt", bend([Vector3(0.21, 1.34, 2.02), Vector3(0.40, 1.34, 2.02), Vector3(1.44, 0.62, 1.90), Vector3(1.455, 0.60, -2.24), Vector3(1.44, 0.75, -2.26), Vector3(1.436, 3.05, -2.27), Vector3(1.40, 3.17, -2.24)], 0.08), 0.006, 7)
 	var mi := k.build(pon); mi.name = "pontoon"; k = Kit.new()
 func _hose(y: float) -> void:
 	if hose != null: hose.queue_free()
 	var a := pon.to_global(Vector3(0, 0.30, 3.25)); var b := _hp; var P := []; var n := 26; k = Kit.new(); F = Transform3D.IDENTITY; var dv := b - a; var sd := Vector3(-dv.z, 0, dv.x).normalized()
 	for i in n + 1: var u := float(i) / n; var p := a.lerp(b, u) + sd * sin(u * TAU) * 1.5; p.y = maxf(lerpf(a.y, y + 0.10, smoothstep(0.0, 0.12, u)), gy(p.x, p.z) + 0.13); p.y = lerpf(p.y, b.y, smoothstep(0.9, 1.0, u)); P.append(p)
 	tb("belt", P, 0.118, 16); for i in range(2, n - 2, 3): if gy(P[i].x, P[i].z) < y - 0.15: k.tube(M["org"], [P[i].lerp(P[i - 1], 0.45), P[i].lerp(P[i + 1], 0.45)], 0.27, 20)      # поплавки на воде
+	# силовой кабель агрегатов уложен по рукаву и притянут хомутами; у понтона уходит на стойку и в вводы двигателей
+	for q: float in [-0.055, 0.055]: tb("belt", P.map(func(p: Vector3) -> Vector3: return p + Vector3(0, 0.128, 0) + sd * q), 0.017, 7)
+	for i in range(1, n): tb("galv", range(9).map(func(j: int) -> Vector3: var t := PI * (j / 8.0); return (P[i] as Vector3) + sd * cos(t) * 0.127 + Vector3(0, sin(t) * 0.147, 0)), 0.004, 5)
 	hose = k.build(self); hose.name = "hose"
 ## Поверхность воды зумпфа и пруда
 func _water() -> void:

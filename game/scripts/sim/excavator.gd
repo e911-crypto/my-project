@@ -147,7 +147,7 @@ func dig_once() -> void:
 	working = true; await _move(a.x, a.y, -62.0, 0.8, null, true)
 	var rm := lerpf(r1, toe, 0.5); var m := Vector2(rm, maxf(_pile_h(rm, yw) - 0.55, 0.45)) - _tip(-95.0); await _move(m.x, m.y, -95.0, 2.2, null, true)
 	var got: float = face.pile.take(bucket_cap * WearSystem.fill_k(health.bucket_teeth))   # изношенные зубья — неполное наполнение
-	G.world.fx.dust(bucket.global_position + Vector3(0, -1.5, 0), 8, 0.9); bucket_t = got; _fill(got / bucket_cap, 0.35)
+	G.world.fx.dust(bucket.global_position + Vector3(0, -1.5, 0), 22, 1.3); bucket_t = got; _fill(got / bucket_cap, 0.35)
 	var c := Vector2(toe + 0.7, 0.32) - _tip(-122.0); await _move(c.x, c.y, -122.0, 2.0, null, true, func(u: float) -> void: _fill(got / bucket_cap, lerpf(0.35, 0.9, u)))
 	# износ рабочего оборудования зависит от абразивности породы
 	var abr := 1.4 if face.material == "ore" else 1.0
@@ -166,12 +166,12 @@ func dump_to(truck) -> void:
 		_fill(n, 1.0 - smoothstep(0.30, 0.85, u))
 		if u > 0.30 and not go[0]: go[0] = true; _fall.start(y1))
 	_fill(0.0, 0.0); truck.add_load(bucket_t, face.material); bucket_t = 0.0
-	G.world.fx.dust(bucket.global_position + Vector3(0, -2, 0), 16, 1.3); await get_tree().create_timer(0.5, false, true).timeout
+	G.world.fx.dust(bucket.global_position + Vector3(0, -2, 0), 40, 1.7); await get_tree().create_timer(0.5, false, true).timeout
 
 ## Подъехать за отступившим забоем (или отойти от нового развала): подошва — в 6,4 м от оси; место установки самосвала сдвигается вместе с машиной
 func advance(now := false) -> void:
 	var t := (_toe(0.0) + _toe(0.2) + _toe(-0.2)) / 3.0; if t > 20.0 or (t < 8.4 and t > 5.0): return
-	var d := clampf(creep + t - 6.4, -2.0, 16.0) - creep; if absf(d) < 0.3: return
+	var d := clampf(creep + t - 6.4, -2.0, 20.0) - creep; if absf(d) < 0.3: return
 	creep += d; face.spot = _ground(face.spot + face.f * d); var a := global_position; var b := _ground(a + face.f * d)
 	if now: global_position = b; return
 	working = false; status_text = "Переезд к забою"; await _move(7.6, 4.6 if bucket_t <= 0.0 else 5.4, -165.0, 1.6, 0.0)

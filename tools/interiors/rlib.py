@@ -43,13 +43,25 @@ def _box():
     return np.array(vs, float), np.array(ns, float), np.array(F)
 BV, BN, BF = _box()
 
+def rbox(h, b, n=4):
+    """Короб с настоящим скруглением рёбер и углов: n звеньев на четверть. Мелкая фаска в одну грань на крупном радиусе читалась гранёной (заказчик, кадр 119)."""
+    h = np.asarray(h, float); P = []; N = []; F = []; k = 0
+    ax = [np.concatenate([-hh + b * (1 - np.sin((n - np.arange(n)) / n * math.pi / 4) / math.sin(math.pi / 4)), [-(hh - b)], [hh - b], hh - b * (1 - np.sin(np.arange(1, n + 1) / n * math.pi / 4) / math.sin(math.pi / 4))]) for hh in h]
+    for a in range(3):
+        u, v = (a + 1) % 3, (a + 2) % 3; U, W = np.meshgrid(ax[u], ax[v], indexing="ij"); m, q = U.shape
+        for sg in (-1, 1):
+            p = np.zeros((m * q, 3)); p[:, a] = sg * h[a]; p[:, u] = U.ravel(); p[:, v] = W.ravel(); i = np.clip(p, -(h - b), h - b); d = p - i; d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-12)
+            P.append(i + d * b); N.append(d); I, J = np.meshgrid(np.arange(m - 1), np.arange(q - 1), indexing="ij"); t = k + (I * q + J).ravel(); f = np.concatenate([np.stack([t, t + q, t + q + 1], 1), np.stack([t, t + q + 1, t + 1], 1)])
+            F.append(f if sg > 0 else f[:, ::-1]); k += m * q
+    return np.concatenate(P), np.concatenate(N), np.concatenate(F)
+
 class Room:
     def __init__(s):
-        s.items = []; s.cur = None; s.mats = []; s.stack = [(np.eye(3), np.zeros(3))]
+        s.items = []; s.outs = []; s.cur = None; s.mats = []; s.stack = [(np.eye(3), np.zeros(3))]
     # --- предмет, система координат предмета
     def item(s, name, kind="furn", col=True, at=None, ry=0.0):
         """kind: arch — стены/пол, furn — стоит на полу/мебели, wall — крепится, ceil — к потолку; at/ry — точка и поворот предмета."""
-        s.cur = {"name": name, "kind": kind, "col": col, "P": [], "N": [], "UV": [], "F": [], "M": [], "n": 0}; s.items.append(s.cur)
+        s.cur = {"name": name, "kind": kind, "col": col, "P": [], "N": [], "UV": [], "F": [], "M": [], "n": 0, "o": V(*((0, 0, 0) if at is None else at)), "a": ry}; s.items.append(s.cur)
         s.stack = [(rot(0, ry, 0), V(*((0, 0, 0) if at is None else at)))]; return s
     def m(s, name):
         if name not in s.mats: s.mats.append(name)
@@ -61,6 +73,7 @@ class Room:
     # --- примитивы
     def box(s, mat, size, pos, r=(0, 0, 0), b=0.002):
         h = np.array(size, float) / 2; b = min(b, h.min() * 0.6); In = np.abs(BN)
+        if b >= 0.010: P, N, F = rbox(h, b, 4 if b < 0.03 else 6); R = rot(*r); s.add(mat, P @ R.T + V(*pos), N @ R.T, F); return
         P = BV * (h - b * (1 - In)) ; R = rot(*r); s.add(mat, P @ R.T + V(*pos), BN @ R.T, BF)
     def e(s, mat, x0, x1, y0, y1, z0, z1, b=0.002):
         s.box(mat, (abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)), ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), b=b)

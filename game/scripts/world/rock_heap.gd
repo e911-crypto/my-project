@@ -56,10 +56,10 @@ static func bank(d: float, hm: float, x: float, z: float) -> float:
 	var h := e * TAN; var t := hm * (0.94 + 0.16 * _n1.get_noise_2d(x * 1.7 + 90.0, z * 1.7)); var s := 0.9      # плавный переход откоса в верх
 	var m := -log(exp(-h / s) + exp(-t / s)) * s; return maxf(m, 0.0) + (_n2.get_noise_2d(x, z) + 0.6) * 0.22 * minf(e, 1.0)
 ## Развал перед экскаватором: k — доля оставшейся породы; забой отступает от ковша, рабочий откос круче естественного
-static func muck(c: Vector3, f: Vector3, s: Vector3, k: float, hm: float) -> Callable:
-	_noise(); var front := lerpf(9.0, -9.0, clampf(k, 0.0, 1.0)); var cut := lerpf(1.45, TAN, smoothstep(0.86, 1.0, k))
+static func muck(c: Vector3, f: Vector3, s: Vector3, k: float, hm: float, hw := 15.5, rear := 16.0) -> Callable:
+	_noise(); var front := lerpf(rear - 7.0, -9.0, clampf(k, 0.0, 1.0)); var cut := lerpf(1.45, TAN, smoothstep(0.86, 1.0, k))
 	return func(x: float, z: float) -> float:
-		var fa := (x - c.x) * f.x + (z - c.z) * f.z; var sa := (x - c.x) * s.x + (z - c.z) * s.z; var d := minf(minf(fa + 9.0, 15.5 - absf(sa)), 16.0 - fa); var h := bank(d, hm, x, z)
+		var fa := (x - c.x) * f.x + (z - c.z) * f.z; var sa := (x - c.x) * s.x + (z - c.z) * s.z; var d := minf(minf(fa + 9.0, hw - absf(sa)), rear - fa); var h := bank(d, hm, x, z)
 		return minf(h, (fa - front + _n1.get_noise_2d(x * 1.3, z * 1.3) * 0.9) * cut) if k < 0.995 else h
 ## Штабель рудного склада: слившиеся навалы, верх спланирован бульдозером; передняя кромка упирается в отбойную стенку
 static func stock(cx: float, z_front: float, a: float, b: float, hm: float) -> Callable:

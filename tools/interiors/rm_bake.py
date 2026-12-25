@@ -29,7 +29,7 @@ def geometry():
                 co = co.reshape(-1, 3)[lv]; key = np.round(np.hstack([co * 1e5, no.reshape(-1, 3) * 100, u.reshape(-1, 2) * 1e4])).astype('i8'); _, ix, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); out.append((mi, co[ix].astype(float), no.reshape(-1, 3)[ix].astype(float), u.reshape(-1, 2)[ix].astype(float), inv[tr].reshape(-1, 3), nd)); e.to_mesh_clear(); bpy.data.objects.remove(ob)
             S[n] = out
         return S
-    rlib.scan_load = C.scan_load = load; R, D, lamps = C.build(PH, {k: tuple(v) for k, v in json.load(open(SJ)).items()}); say("предметов", len(R.items), "граней", sum(len(c["F"]) for c in R.items)); return R, D, lamps
+    rlib.scan_load = C.scan_load = load; R, D, lamps = C.build(PH, {k: tuple(v) for k, v in json.load(open(SJ)).items()}); import rm_wire; rm_wire.wire(R, C); say("предметов", len(R.items), "граней", sum(len(c["F"]) for c in R.items)); return R, D, lamps
 
 def cat(R):
     P, N, UV, F, M, I = [], [], [], [], [], []; n = 0

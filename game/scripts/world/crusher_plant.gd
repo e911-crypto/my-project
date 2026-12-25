@@ -233,7 +233,7 @@ func _hopper() -> void:
 	# подпорная стенка из блоков ФБС со стороны погрузчика и колесоотбой
 	var r := RandomNumberGenerator.new(); r.seed = 5
 	for i in 4: for j in 2:
-		bx("conc", Vector3(0.6, 0.58, 2.36), c + Vector3(4.2 + r.randf_range(-0.02, 0.02), 0.29 + j * 0.6 - 0.12, -3.6 + i * 2.4 + (0.0 if j == 0 else 0.6)), Vector3(0, r.randf_range(-0.012, 0.012), 0))
+		bx("conc", Vector3(0.6, 0.58, 2.36), c + Vector3(3.6 + r.randf_range(-0.02, 0.02), 0.29 + j * 0.6 - 0.12, -3.6 + i * 2.4 + (0.0 if j == 0 else 0.6)), Vector3(0, r.randf_range(-0.012, 0.012), 0))
 	var L := Label3D.new(); L.text = "ПРИЁМНЫЙ БУНКЕР\nГАБАРИТ КУСКА ДО 550 мм"; L.font_size = 64; L.outline_size = 0; L.pixel_size = 0.0036; L.modulate = Color(0.06, 0.06, 0.06); L.shaded = true; L.double_sided = false; add_child(L); L.position = c + Vector3(0, yt + 0.62, top.y + 0.03)
 
 # ---------- отводящий конвейер и дроблёная руда ----------

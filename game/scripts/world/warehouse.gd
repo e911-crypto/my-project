@@ -205,6 +205,22 @@ class Worker extends Node3D:
 	var torso: Node3D
 	var working := false
 	var welding := false   # работа — сварка: электрододержатель, щиток на каске, дуга и искры
+	## Показывать ли фигуры людей. false — карьер работает без видимых людей: осмотры, выезды, ремонт и маршруты идут как прежде,
+	## фигура остаётся в мире (логика опирается на её место), но не рисуется и не бросает тень.
+	static var figures: bool = false
+	var _mute_t: float = 0.0
+	func _mute() -> void:
+		for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+			if not figures and g.layers != 0:
+				g.set_meta("vis_layers", g.layers)
+				g.layers = 0
+			elif figures and g.has_meta("vis_layers"):
+				g.layers = g.get_meta("vis_layers")
+				g.remove_meta("vis_layers")
+	static func set_figures(tree: SceneTree, on: bool) -> void:
+		figures = on
+		for w: Node in tree.get_nodes_in_group("workers_all"):
+			w._mute()
 	func _col(c: Color, r := 0.8) -> StandardMaterial3D:
 		var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = r; return m
 	func _refl() -> StandardMaterial3D:   # световозвращающая лента
@@ -3332,6 +3348,10 @@ class Worker extends Node3D:
 			carry = MeshInstance3D.new(); carry.mesh = mesh; carry.position = Vector3(0, 1.0, 0.32); add_child(carry)
 	func _process(dt: float) -> void:
 		if G.fixed_dt > 0.0: dt = G.fixed_dt                    # пошаговая съёмка анимации: ровный шаг
+		_mute_t -= dt
+		if _mute_t <= 0.0 and not figures:                      # инструмент в руках и одежда появляются позже фигуры
+			_mute_t = 0.7
+			_mute()
 		if not is_visible_in_tree(): return                      # скрытая фигура (в кабине, в здании) не анимируется
 		if not walking and seat.is_empty() and lad.is_empty() and not climbing and pose_test != "jump": position = on_ground(position)   # стоит — на покрытии, не в нём
 		if _turning:                                                       # плавный поворот: не быстрее ~290°/с, к концу — замедление
@@ -3346,6 +3366,8 @@ class Worker extends Node3D:
 			if bag != null: _bag_update(dt)
 			if neck_ring != null: _neck_ring_update()
 			return
+		if not seat.is_empty():
+			_sit_simple(dt); return
 		if gait.is_empty(): return
 		var g := gait
 		t += dt * ((6.0 + 2.4 * float(g.cadence)) if walking else 1.5)
@@ -3394,6 +3416,24 @@ class Worker extends Node3D:
 			torso.position.x = lerpf(torso.position.x, 0.012 * float(g.stance), k)
 			torso.position.y = 0.95 + sin(t) * 0.005                               # дыхание
 			if head_node != null: head_node.rotation = head_node.rotation.lerp(Vector3(float(g.head_pitch), sin(t * 0.3) * 0.06, float(g.head_roll)), k)
+	## Посадка запасной фигуры (без головы по фото нет и скелета): таз на сиденье, бёдра вперёд, голени вниз,
+	## кисти к столу или к рулю. Без этого фигура стояла на стуле
+	func _sit_simple(dt: float) -> void:
+		t += dt
+		var desk: bool = seat.get("table", false)
+		var hip: Vector3 = seat.get("hip", Vector3(0.0, 0.07, -0.02))
+		global_position = _frame() * hip - global_transform.basis * Vector3(0.0, 0.93, 0.0)
+		for i in 2:
+			var sd := -1.0 if i == 0 else 1.0
+			legs[i].rotation = Vector3(-1.52, sd * 0.09, 0.0)
+			shins[i].rotation.x = 1.48
+			feet[i].rotation.x = 0.04
+			arms[i][0].rotation = Vector3(-0.42 if desk else -0.75, 0.0, -sd * 0.06)
+			arms[i][1].rotation.x = (-1.20 if desk else -0.60) + sin(t * 2.3 + float(i) * 2.0) * 0.03
+		torso.rotation = Vector3(0.07 if desk else -0.12, 0.0, 0.0)
+		torso.position = Vector3(0.0, 0.95 + sin(t) * 0.004, 0.0)
+		if head_node != null:
+			head_node.rotation = Vector3(0.05, sin(t * 0.3) * 0.12, 0.0)
 	## Пешком к точке (1,3 м/с; с тележкой/грузом — 1,0 м/с)
 	## Ходьба к точке: корпус плавно поворачивается к цели (а не разворачивается мгновенно), скорость нарастает и спадает
 	## по трапеции (разгон и торможение ≈0,45 с) — вместе с плавным переходом поз старт и остановка как у живого человека.

@@ -40,11 +40,14 @@ func hook(x: float, z: float, h := 7.15) -> Vector3:
 		_hk[Vector2(x, z)] = true; var k := Kit.new(); k.cyl(M.steel_light, 0.075, 0.075, 0.05, p); k.cyl(M.steel_light, 0.075, 0.075, 0.05, p - Vector3(0, 0.16, 0)); k.box(M.steel, Vector3(0.05, 0.24, 0.05), p + Vector3(0.09, -0.08, 0)); k.box(M.rubber, Vector3(0.20, 0.07, 0.05), p + Vector3(0.18, 0.0, 0)); k.box(M.rubber, Vector3(0.05, 0.07, 0.20), p + Vector3(0, 0.0, 0.16)); k.build(self)
 	return p
 ## Ввод в здание: луч от столба к стене находит фасад; трубостойка, зажим и спуск кабеля в гофре к щитку
-func drop(from: Vector3, to: Vector2) -> void:
+## fn, fh — фасад без физического тела (склад, РМУ): наружная нормаль и высота крюка
+func drop(from: Vector3, to: Vector2, fn := Vector3.ZERO, fh := 0.0) -> void:
 	var sp := get_world_3d().direct_space_state; var g := _g(to.x, to.y); var o := Vector2(from.x, from.z); var d := (to - o).normalized()
 	for i in 30:
 		var h := 6.6 - i * 0.14; if h < 1.9: break
-		var a := Vector3(to.x - d.x * 5.0, g + h, to.y - d.y * 5.0); var q := PhysicsRayQueryParameters3D.create(a, a + Vector3(d.x, 0, d.y) * 9.0); var r := sp.intersect_ray(q); if r.is_empty() or absf(r.normal.y) > 0.3: continue
+		var a := Vector3(to.x - d.x * 5.0, g + h, to.y - d.y * 5.0); var q := PhysicsRayQueryParameters3D.create(a, a + Vector3(d.x, 0, d.y) * 9.0); var r := sp.intersect_ray(q)
+		if fh > 0.0: r = {"position": Vector3(to.x, g + fh, to.y), "normal": fn}
+		if r.is_empty() or absf(r.normal.y) > 0.3: continue
 		var n: Vector3 = Vector3(r.normal.x, 0, r.normal.z).normalized(); var w: Vector3 = r.position - Vector3(0, 0.45, 0); var e := w + n * 0.34; var k := Kit.new()
 		if w.y - g < 3.2: e = w + n * 0.12 + Vector3(0, 2.1, 0); k.tube(M.steel_light, [w + n * 0.12 + Vector3(0, -0.5, 0), e], 0.028, 8)      # низкое здание — трубостойка над кровлей
 		k.tube(M.steel_light, [w + Vector3(0, -0.7, 0) + n * 0.05, w + Vector3(0, 0.05, 0) + n * 0.05, e + Vector3(0, 0.12, 0)], 0.021, 8); k.box(M.steel_light, Vector3(0.10, 0.03, 0.10), w + n * 0.05 + Vector3(0, -0.3, 0)); k.sphere(M.rubber, 0.035, e)
@@ -90,7 +93,24 @@ func _town() -> void:
 	# через дорогу и к стоянке работников
 	# через дорогу — только в просветах между деревьями; фонари стоянки и АБК питаются кабелем в земле
 	wire(_row(250.0), hook(262.0, 152.0), 0.42, 0.019, SIP); wire(_row(297.0), hook(307.0, 152.0), 0.42, 0.019, SIP)
+	_west(); _down(346.0, ROW_Z)
 	drop(_row(211.0), Vector2(202.0, 164.5)); drop(_row(211.0), Vector2(219.5, 162.0)); drop(hook(262.0, 152.0), Vector2(256.0, 157.0)); drop(hook(284.5, 152.0), Vector2(283.0, 157.0)); drop(hook(307.0, 152.0), Vector2(310.0, 157.0))
+
+## Ремонтная зона: ряд опор за складом и РМУ, вводы на их фасады; с последней опоры кабель уходит в землю к мойке
+func _west() -> void:
+	var P: Array = [_row(211.0)]
+	for q: Vector2 in [Vector2(196.0, 116.5), Vector2(170.0, 116.5), Vector2(144.0, 116.5)]:
+		if T.zone_at(q.x, q.y) == 3: report.append("опора %.0f,%.0f на дороге" % [q.x, q.y])
+		var p := _pole(q.x, q.y, 8.6) - Vector3(0, 0.30, 0); var k := Kit.new(); k.box(M.steel, Vector3(0.30, 0.05, 0.05), p + Vector3(0, 0.02, 0.10)); k.box(M.rubber, Vector3(0.20, 0.07, 0.05), p + Vector3(0.15, 0.0, 0.10)); k.build(self)
+		wire(P[-1], p, P[-1].distance_to(p) * 0.016, 0.019, SIP); P.append(p)
+	drop(P[1], Vector2(188.0, 108.06), Vector3.BACK, 6.4); drop(P[3], Vector2(139.0, 107.06), Vector3.BACK, 6.6); _down(196.0, 116.5)
+## Кабельный спуск по опоре: труба 2,5 м от земли, выше кабель на скобах, концевая муфта
+func _down(x: float, z: float) -> void:
+	var y := _g(x, z); var k := Kit.new(); var n := Vector3(0, 0, -1); var o := Vector3(x + 0.05, y, z - 0.25)
+	k.tube(M.steel_light, [o + Vector3(0, -0.3, 0), o + Vector3(0, 2.5, 0.03)], 0.030, 12); k.tube(M.rubber, [o + Vector3(0, 2.45, 0.03), o + Vector3(0, 2.62, 0.034)], 0.034, 12)
+	k.tube(M.rubber, [o + Vector3(0, 2.5, 0.03), o + Vector3(0, 8.05, 0.095), o + Vector3(-0.05, 8.28, 0.16)], 0.016, 9)
+	for i in 8: var h := 0.35 + i * 1.05; k.box(M.steel, Vector3(0.10, 0.03, 0.012), o + Vector3(0, h, 0.0 + h * 0.0118 + (0.032 if h < 2.5 else 0.020))); k.box(M.steel, Vector3(0.34, 0.03, 0.006), Vector3(x, y + h, z - 0.225 + h * 0.0118))
+	k.build(self)
 
 ## Линия 10 кВ: опоры каждые 48–52 м, три провода АС-70 треугольником на штыревых изоляторах, концевая опора с подкосом у подстанции
 func _line10() -> void:

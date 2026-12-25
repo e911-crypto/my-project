@@ -7,7 +7,7 @@ extends RefCounted
 const PATH := "user://world_v1.dat"
 const VER := 1
 const SOIL := ["top", "side", "mud", "wet", "tread", "wall", "groove", "wash", "film", "hull"]
-const MINE := ["dump_count", "rom_index", "ore_t", "dumped_t", "day_ore", "day_over", "dump_piles"]
+const MINE := ["dump_count", "rom_index", "ore_t", "dumped_t", "day_ore", "day_over", "dump_piles", "pit_m3"]
 
 static func save_all() -> int:
 	var W = G.world; if W == null or W.terrain == null: return -1
@@ -23,6 +23,7 @@ static func save_all() -> int:
 		for k in MINE: d.mine[k] = N.get(k)
 		d.mine.rom_t = N.rom_t; d.mine.faces = {}
 		for id in N.faces: var p = N.faces[id].pile; if p != null: d.mine.faces[id] = p.tonnes
+		d.mine.cut = {}; for id in N.faces: var q: Dictionary = N.faces[id]; d.mine.cut[id] = [q.a, q.p, q.n, q.pile.max_t]      # где стоит забой
 	if DustClouds.me != null and is_instance_valid(DustClouds.me): d.dust = DustClouds.me.img.get_data()
 	if GroundState.get_me() != null: d.water = GroundState.get_me().to_dict()
 	d.veg = VegWater.state(); if Litter.me != null and is_instance_valid(Litter.me): d.litter = Litter.me.state()
@@ -78,6 +79,7 @@ static func load_all() -> bool:
 	if N != null and not mn.is_empty():
 		for k in MINE: if mn.get(k) != null: N.set(k, mn[k])
 		N.set_rom(mn.rom_t)
+		for id in mn.get("cut", {}): if N.faces.has(id): PitGrowth.restore(N.faces[id], mn.cut[id])
 		for id in mn.faces: if N.faces.has(id) and N.faces[id].pile != null: N.faces[id].pile.tonnes = mn.faces[id]; N.faces[id].pile.update_mesh()
 	if d.has("dust"): var dc := DustClouds.get_me(); if (d.dust as PackedByteArray).size() == DustClouds.MAP_N * DustClouds.MAP_N * 4: dc.img.set_data(DustClouds.MAP_N, DustClouds.MAP_N, false, Image.FORMAT_RF, d.dust); dc.tex.update(dc.img)
 	if SoilField.get_me() != null: SoilField.get_me().load_from("user://soil_v1.bin")

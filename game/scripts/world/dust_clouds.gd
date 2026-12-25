@@ -15,6 +15,8 @@ var pm: ShaderMaterial
 var puffs: GPUParticles3D
 var grit: GPUParticles3D
 var clods: GPUParticles3D
+var crumbs: GPUParticles3D        # комья сухого грунта с гусениц
+var muds: GPUParticles3D          # мокрая грязь с протектора и гусениц
 var img: Image
 var tex: ImageTexture
 var _map_t := 0.0
@@ -42,6 +44,7 @@ func _ready() -> void:
 	puffs.process_material = mv; var q := QuadMesh.new(); q.size = Vector2.ONE; q.material = pm; puffs.draw_pass_1 = q; puffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; puffs.fixed_fps = 0; add_child(puffs); puffs.emitting = false
 	# камешки и снежные комья из-под колёс: летят по баллистике (shaders/fling.gdshader)
 	grit = _fling(0.0, 3.0, 5000, Color(0.43, 0.385, 0.33), 0.95); clods = _fling(1.0, 2.2, 5000, Color(0.90, 0.92, 0.95), 0.9)
+	crumbs = _fling(0.0, 5.0, 6000, Color(0.36, 0.30, 0.235), 0.95); muds = _fling(1.0, 2.4, 9000, Color(0.150, 0.112, 0.082), 0.34)
 	img = Image.create(MAP_N, MAP_N, false, Image.FORMAT_RF); tex = ImageTexture.create_from_image(img); RenderingServer.global_shader_parameter_set("dust_map", tex)
 
 func _fling(soft: float, life: float, n: int, c: Color, r: float) -> GPUParticles3D:
@@ -89,11 +92,51 @@ func toss(g: GPUParticles3D, p: Vector3, f: Vector3, rt: Vector3, v: float, n: i
 		var w := f * s * a * (1.0 - cos(th)) * k + Vector3.UP * (a * sin(th) * k + 0.3) + rt * side * (0.4 + 0.16 * a); var q := p - f * s * 1.35 * sin(th) + rt * side * 0.34; q.y = gy + 1.35 * (1.0 - cos(th)) + d
 		g.emit_particle(Transform3D(Basis(Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized(), randf() * TAU), q), w, Color(rho, gy, 0, 1), Color(d, 0.0, 0.0, randf()), GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_ROTATION_SCALE | GPUParticles3D.EMIT_FLAG_VELOCITY | GPUParticles3D.EMIT_FLAG_COLOR | GPUParticles3D.EMIT_FLAG_CUSTOM)
 
+## Комья, которые гусеница роняет и отбрасывает назад: p — низ ленты, side — поперёк машины, back — ход машины, w — ширина ленты
+func shed(g: GPUParticles3D, p: Vector3, side: Vector3, back: Vector3, w: float, n: int, d0: float, d1: float) -> void:
+	if n < 1 or not RenderingServer.render_loop_enabled or get_viewport().disable_3d:
+		return
+	var gy: float = G.world.ground_at(p.x, p.z)
+	for i: int in n:
+		var d: float = d0 * pow(d1 / d0, pow(randf(), 2.0))
+		var q: Vector3 = p + side * randf_range(-0.55, 0.55) * w + Vector3.UP * randf_range(0.0, 0.55)
+		var v: Vector3 = -back * randf_range(0.0, 0.9) + side * randf_range(-0.5, 0.5) + Vector3.UP * randf_range(0.0, 1.1)
+		_emit(g, q, v, d, 1.8, gy)
+
+## Грязь с протектора: ошмётки отрываются за пятном контакта и летят назад-вверх, часть — вбок из-под шины
+func fling_mud(p: Vector3, vel: Vector3, R: float, w: float, n: int) -> void:
+	if n < 1 or not RenderingServer.render_loop_enabled or get_viewport().disable_3d:
+		return
+	var h: Vector3 = Vector3(vel.x, 0.0, vel.z)
+	var sp: float = h.length()
+	var f: Vector3 = h / maxf(sp, 0.01)
+	var side: Vector3 = Vector3(-f.z, 0.0, f.x)
+	var gy: float = G.world.ground_at(p.x, p.z)
+	for i: int in n:
+		var d: float = 0.004 * pow(13.0, pow(randf(), 2.6))
+		var q: Vector3
+		var v: Vector3
+		if randf() < 0.45:      # выдавлено вбок
+			var s: float = -1.0 if randf() < 0.5 else 1.0
+			q = p + side * s * w * 0.5
+			q.y = gy + 0.05
+			v = side * s * sp * randf_range(0.10, 0.45) + f * sp * randf_range(0.0, 0.4) + Vector3.UP * sp * randf_range(0.08, 0.38)
+		else:
+			var th: float = randf_range(0.15, 1.35)
+			q = p - f * R * sin(th) + side * randf_range(-0.5, 0.5) * w
+			q.y = gy + R * (1.0 - cos(th))
+			v = (h * (1.0 - cos(th)) + Vector3.UP * sp * sin(th)) * randf_range(0.5, 0.95) + side * randf_range(-0.12, 0.12) * sp
+		_emit(muds, q, v, d, 1.7, gy)
+
+func _emit(g: GPUParticles3D, q: Vector3, v: Vector3, d: float, rho: float, gy: float) -> void:
+	var b: Basis = Basis(Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized(), randf() * TAU)
+	g.emit_particle(Transform3D(b, q), v, Color(rho, gy, 0.0, 1.0), Color(d, 0.0, 0.0, randf()), GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_ROTATION_SCALE | GPUParticles3D.EMIT_FLAG_VELOCITY | GPUParticles3D.EMIT_FLAG_COLOR | GPUParticles3D.EMIT_FLAG_CUSTOM)
+
 ## Машина идёт по грунту: пыль по точкам контакта колёс; торможение и пробуксовка срезают покрытие — пыли больше
 func drive(v: Node3D, dt: float) -> void:
 	var s := float(v.speed()); var a := (absf(_prev_v.get(v, absf(s))) - absf(s)) / maxf(dt, 0.001); _prev_v[v] = absf(s)
 	if absf(s) < 0.4: return
-	var m: float = v.mass if v is RigidBody3D else 20000.0; var g := road_gps(s, m, wet()) * (1.0 + 4.0 * clampf(a / 2.0, 0.0, 1.5)); if G.world.roads != null and _paved(v.global_position): g *= 0.12
+	var m: float = v.mass if v is RigidBody3D else float(MachineTracks.MASS.get(str(v.get("kind")), 20.0)) * 1000.0; var g := road_gps(s, m, wet()) * _loose(v.global_position) * (1.0 + 4.0 * clampf(a / 2.0, 0.0, 1.5)); if G.world.roads != null and _paved(v.global_position): g *= 0.12
 	var SF := SnowField.get_me(); var sd := 0.0; var pk := 0.0
 	if SF != null and SF.hs > 0.001: sd = SF.at(v.global_position.x, v.global_position.z); pk = SF.packed(v.global_position.x, v.global_position.z); g *= 1.0 - smoothstep(0.004, 0.025, sd)      # дорога под снегом не пылит — из-под колёс идёт снег
 	var acc: float = _acc.get(v, 0.0) + dt; if acc < 0.10: _acc[v] = acc; _hold[v] = _hold.get(v, 0.0) + g * dt; return
@@ -108,6 +151,8 @@ func drive(v: Node3D, dt: float) -> void:
 			if absf(s) > 0.8: toss(clods, p, f, rt, s, mini(16, int(kg * 1.6 + randf())), 0.008, 0.07, 0.30)
 		elif absf(s) > 1.5 and wet() < 0.6: toss(grit, p, f, rt, s, int(absf(s) * tw * (0.35 if _paved(v.global_position) else 1.6) + randf()), 0.004, 0.045, 2.6)
 var _hold := {}
+## Забой и отвал: свежая незакреплённая мелочь, пылеватых частиц около 20 % против 8,5 % на укатанной дороге (ОЦЕНКА): (20/8,5)^0,7
+func _loose(p: Vector3) -> float: return 1.0 if G.world.roads != null and G.world.roads.lift_at(p.x, p.z) > 0.0 else 1.82 if G.world.terrain.zone_at(p.x, p.z) in [1, 2, 3, 4] else 1.25
 var extra := []               ## машины вне списка мира (съёмка)
 func _paved(p: Vector3) -> bool:
 	for P in Layout.PAVED: if p.x > P[0] and p.x < P[2] and p.z > P[1] and p.z < P[3]: return true

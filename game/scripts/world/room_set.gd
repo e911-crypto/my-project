@@ -27,6 +27,18 @@ const PARTS := {"abk": ["abk_1w", "abk_c", "abk_1e", "abk_2w", "abk_2e"]}
 const FAR := 40.0                    # дальше зонды отражений помещения отключены (в атласе движка всего 64 места)
 var zones := []
 
+## Правка материалов готовых комнат без пересборки (значения те же, что в tools/interiors/rm_mats.py):
+## экраны и подсвеченные таблички не выжигаются добела; зерно кожи мелкое, а не «камнями»
+static func tune(m: ShaderMaterial) -> void:
+	var n := m.resource_name
+	if n.ends_with("_tv"):
+		m.set_shader_parameter("glow_k", 0.05)
+	elif n.ends_with("_lit"):
+		m.set_shader_parameter("glow_k", 0.045)
+	elif n.begins_with("leather_"):
+		m.set_shader_parameter("scale", 2.5)
+		m.set_shader_parameter("nk", 0.3)
+
 static func has(name: String) -> bool:
 	for p: String in PARTS.get(name, [name]): if not ResourceLoader.exists(DIR + p + ".scn"): return false
 	return true
@@ -46,10 +58,10 @@ func _load(nm: String) -> void:
 		var mi: MeshInstance3D = c; var n := str(mi.name)
 		for i in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i) as ShaderMaterial
-			if m != null and not seen.has(m) and m.shader.resource_path.contains("interior"): seen[m] = true; mats.append(m)
+			if m != null and not seen.has(m) and m.shader.resource_path.contains("interior"): seen[m] = true; mats.append(m); tune(m)
 		if n.begins_with("подвижное_"): dyn[n.trim_prefix("подвижное_")] = mi.mesh; sc.remove_child(mi); mi.queue_free(); continue
 		mi.layers = SMALL if n.contains("мелочь") else LAYER
-		if n.contains("мелочь"): mi.set_meta("rt", false); mi.visibility_range_end = 32.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if n.contains("мелочь"): mi.set_meta("rt", false); mi.visibility_range_end = 32.0
 		elif n.contains("мебель"): mi.visibility_range_end = 75.0
 		elif n.contains("стекло"): mi.visibility_range_end = 40.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	zones = sc.get_meta("zones")

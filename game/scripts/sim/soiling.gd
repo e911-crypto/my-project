@@ -82,7 +82,7 @@ func expose(grams: float) -> void:
 
 func step(dt: float) -> void:
 	var gw := 0.0; var rain := 0.0; var e = G.world.env_ctrl if G.world != null else null
-	if e != null: gw = GroundState.get_me().wet(truck.global_position.x, truck.global_position.z) if GroundState.get_me() != null else e.ground_wet; rain = 1.0 if e.weather == "rain" else 0.0
+	if e != null: gw = GroundState.get_me().wet(truck.global_position.x, truck.global_position.z) if GroundState.get_me() != null else e.ground_wet; rain = 1.0 if e.weather in ["rain", "storm"] else 0.0
 	_water(dt, gw, rain, e)
 	var v := absf(float(truck.speed())); var es := DustClouds.road_gps(v, truck.mass, gw) / E_REF; var ds := v * dt
 	side += (1.0 - side) * es * dt / 14400.0; top += (1.0 - top) * es * dt / 21600.0; wall += (0.95 - wall) * es * dt / 1200.0

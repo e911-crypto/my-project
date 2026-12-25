@@ -126,7 +126,7 @@ func _process(dt: float) -> void:
 	var ad := rad_to_deg(alt); if ad > -2.0: alt += deg_to_rad(1.02 / tan(deg_to_rad(ad + 10.3 / (ad + 5.11))) / 60.0) * smoothstep(-2.0, -1.0, ad)      # преломление в воздухе: у горизонта Солнце видно на 0,5° выше
 	var az := atan2(-sin(ha), tan(decl) * cos(lat) - sin(lat) * cos(ha))  # от севера по часовой
 	var sun_dir := Vector3(sin(az) * cos(alt), sin(alt), -cos(az) * cos(alt)).normalized()
-	daylight = smoothstep(-0.12, 0.18, sun_dir.y)
+	daylight = smoothstep(-0.12, 0.18, sun_dir.y); ParticleShadows.sun(sun_dir)
 	var F := WeatherFront.me; F.step(dt, sim_dt, sun_dir); weather = F.observed(); var cloudy: float = F.cloudy()
 	sun.look_at_from_position(sun_dir * 100.0, Vector3.ZERO, Vector3.UP)
 	NightLight.me.place(NightLight.jd(d, h), doy, ha); NightLight.me.step(dt, sun_dir.y, cloudy, get_viewport().get_camera_3d())

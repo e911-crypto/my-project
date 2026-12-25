@@ -30,16 +30,21 @@ func _next() -> void:
 	var F: Dictionary = queue.pop_front()
 	run(F, false)
 
-func _vol(F: Dictionary) -> float: return F.pile.max_t / 2.6   # объём блока, м³ (плотность 2,6 т/м³)
+const BLOCK_M3 := 3460.0          # объём блока в целике, м³ — под развал 9000 т (игровое задание, ОЦЕНКА)
+## Блок, который берётся следующим (PitGrowth); пусто — у забоя нет места для отступления
+var cut: Dictionary = {}
+func _vol(F: Dictionary) -> float: return float(cut.v) if not cut.is_empty() else F.pile.max_t / 2.6   # объём блока, м³ (плотность 2,6 т/м³)
 
 func run(F: Dictionary, quick: bool) -> void:
 	active = {"face": F, "stage": "Бурение и заряжание", "docs": {}}
 	F["blast_block"] = true    # на подготовленный к взрыву блок (бурение, заряжание) самосвалы под погрузку не назначаются
 	print("БВР: старт ", F.name, " ", G.format_time())
 	var master := G.staff.on_duty("Горный мастер"); var boss := G.staff.by_position("Мастер взрывных работ", "day")
-	var vol := _vol(F); var holes := int(vol / 7.0 / 7.0 / 13.5) + 1
+	cut = PitGrowth.next(F, BLOCK_M3)
+	if cut.is_empty(): G.add_log("Маркшейдер", F.name + ": до дороги остался целик 9 м, забой дальше не отступает — нужен новый горизонт", "warn")
+	var vol := _vol(F); var tons := vol * PitGrowth.RHO; var holes := int(vol / 7.0 / 7.0 / 13.5) + 1
 	var plan: Dictionary = G.docs.create("blast_plan", {"unit": F.name, "responsible": _r(boss),
-		"fields": {"Блок": F.name, "Объём горной массы": "%d м³ (%d т)" % [int(vol), int(F.pile.max_t)], "Скважины": "%d шт., Ø 250 мм, глубина 13,5 м (перебур 1,5 м)" % holes,
+		"fields": {"Блок": F.name, "Объём горной массы": "%d м³ (%d т)" % [int(vol), int(tons)], "Скважины": "%d шт., Ø 250 мм, глубина 13,5 м (перебур 1,5 м)" % holes,
 			"Сетка скважин": "7 × 7 м", "ВВ": "эмульсионное ВВ, %d кг (расчётно, удельный расход 0,55 кг/м³)" % int(vol * 0.55),
 			"Схема взрывания": "порядная, короткозамедленная (интервал 25–42 мс), неэлектрическая система инициирования",
 			"Опасная зона": "для людей — 300 м, для техники — %d м" % int(R_DANGER), "Время взрыва": "в обеденный перерыв 12:00–13:00"},
@@ -53,7 +58,7 @@ func run(F: Dictionary, quick: bool) -> void:
 	var rep := {"name": "Валендер Артем", "position": "Старший инженер ТОО «Ken Group»"}   # представитель подрядчика — человек чудаковатый
 	G.add_log("Валендер А. (Ken Group)", QUIRKS[randi() % QUIRKS.size()], "info")
 	var rigs: Array = [] if instant else G.world.vehicles.filter(func(v): return v is DrillRig and is_instance_valid(v))
-	var pts := _hole_points(F, 4 if quick else 8)
+	var pts := PitGrowth.holes(F, cut, 4 if quick else 8) if not cut.is_empty() else _hole_points(F, 4 if quick else 8)
 	for i in rigs.size():
 		rigs[i].set_meta("drill_done", false)
 		_rig_work(rigs[i], pts.slice(i * pts.size() / rigs.size(), (i + 1) * pts.size() / rigs.size()), F)
@@ -99,7 +104,7 @@ func run(F: Dictionary, quick: bool) -> void:
 	if ex:   # отъезд за пределы разлёта кусков (по дну карьера)
 		if instant: ex.global_position = ex.global_position - F.f * 150.0; ex.global_position.y = G.world.terrain.height_at(ex.global_position.x, ex.global_position.z)
 		else: await _move_ex(ex, -F.f * 150.0)
-		active["ex_back"] = 150.0 - float(ex.rebase())      # вернётся на исходное место: новый развал ляжет до прежней подошвы
+		ex.rebase()      # место погрузки снова считается от исходной точки забоя: после взрыва её переставит PitGrowth
 	# ожидание освобождения опасной зоны
 	var waited := 0.0
 	while not instant and (_in_zone(center).size() > 0 or _rigs_in_zone(center)) and waited < 40.0:
@@ -123,13 +128,11 @@ func run(F: Dictionary, quick: bool) -> void:
 	await _wait_min(30.0)
 	active.stage = "Осмотр места взрыва"
 	await _wait_min(15.0)
-	F.pile.refill()
-	# рельеф: взорванный блок уступа за навалом выработан — забой отступает на заходку (до 2 заходок), холм не наращивается
+	# рельеф: блок вынут из целика, забой отступил; развал — разрыхлённая порода того же блока
 	F["blasts"] = int(F.get("blasts", 0)) + 1
-	var adv := 6.0 * mini(int(F.blasts), 2)   # не более двух заходок: выше по уступу проходит дорога, до неё оставляется целик
-	G.world.terrain.carve_block(center, F.f, F.s if F.has("s") else Vector3(-F.f.z, 0, F.f.x), 6.0, 10.0 + adv, 17.0, G.world.terrain.height_at(center.x - F.f.x * 14.0, center.z - F.f.z * 14.0))
-	G.world.terrain.refresh()
-	var act: Dictionary = G.docs.create("blast_act", {"unit": F.name, "links": [plan.no, permit.no, jl.no], "fields": {"Взорвано": "%d м³ горной массы (%d т)" % [int(vol), int(F.pile.max_t)],
+	if cut.is_empty(): F.pile.refill()
+	else: vol = PitGrowth.apply(F, cut); tons = vol * PitGrowth.RHO; G.add_log("Маркшейдер", "%s: уступ отступил на %.0f м, вынуто из целика %d м³, с начала работ %d м³" % [F.name, float(cut.t) - float(cut.t0), int(vol), int(G.world.mining.pit_m3)], "good")
+	var act: Dictionary = G.docs.create("blast_act", {"unit": F.name, "links": [plan.no, permit.no, jl.no], "fields": {"Взорвано": "%d м³ горной массы (%d т)" % [int(vol), int(tons)],
 		"Скважин взорвано": "%d из %d, отказов нет" % [holes, holes], "Качество дробления": "удовлетворительное, негабарит < 3 %", "Разлёт кусков": "в пределах опасной зоны"}})
 	G.docs.sign(act, boss, "Руководитель взрыва"); G.docs.sign(act, G.staff.by_position("Участковый маркшейдер", "day"), "Маркшейдерский замер объёма"); G.docs.sign(act, master, "Горный мастер")
 	var ins: Dictionary = G.docs.create("blast_inspection", {"unit": F.name, "links": [act.no], "fields": {"Отказавшие заряды": "не обнаружены", "Состояние уступа и откосов": "заколов и нависей нет",
@@ -138,7 +141,7 @@ func run(F: Dictionary, quick: bool) -> void:
 	_say(jl, "Сигнал", "Сигнал «ОТБОЙ» (3 коротких). Работы в забое возобновить.")
 	_show_sign(center, "ОТБОЙ"); G.world.audio.siren(center, "clear")
 	_evacuate(center, false)
-	if ex: await _move_ex(ex, F.f * float(active.get("ex_back", 150.0))); ex.set("blast_hold", false)
+	if ex: await _move_ex(ex, F.E - ex.global_position); ex.set("blast_hold", false)
 	F["blast_block"] = false
 	active.stage = "Завершено"
 	G.add_log("Горный мастер", "Массовый взрыв на %s выполнен: %d м³, акт %s" % [F.name, int(vol), act.no], "good")
@@ -162,8 +165,11 @@ func _rigs_in_zone(c: Vector3) -> bool:
 
 ## Работа станка: переезд в карьер своим ходом, установка, бурение скважин по сетке, складывание, выезд из опасной зоны
 func _rig_work(rig: DrillRig, pts: Array, F: Dictionary) -> void:
+	await PitWork.call_rig(rig)
 	rig.status_text = "Переезд на блок %s" % F.name
-	await rig.drive_to(F.queue_node, [pts[0]], 0.9)
+	var way: Array = PitGrowth.rig_route(F, pts[0]) if not cut.is_empty() else []      # скважины бурят с кровли блока: по берме верхнего уступа
+	if way.is_empty(): await rig.drive_to(F.queue_node, [pts[0]], 0.9)
+	else: await rig.drive_to("PIT_TOP", way + [pts[0]], 0.9)
 	await rig.set_up()
 	for i in pts.size():
 		if i > 0:
@@ -175,9 +181,12 @@ func _rig_work(rig: DrillRig, pts: Array, F: Dictionary) -> void:
 	rig.set_meta("drill_done", true)
 	rig.status_text = "Выезд из опасной зоны"
 	var away: Vector3 = F.pile.global_position - F.f * (R_DANGER + 40.0)
-	await rig.drive_to(G.world.roads.nearest_node(away), [], 0.9)
+	if way.is_empty(): await rig.drive_to(G.world.roads.nearest_node(away), [], 0.9)
+	else:
+		way.reverse(); await rig.follow(way, false, 0.9)
 	await G.world.field._home(rig)
 	rig.status_text = "На стоянке (ТОО «Ken Group»)"
+	PitWork.free_rig(rig)
 
 func _r(p: Dictionary) -> Dictionary: return {} if p.is_empty() else {"name": p.name, "position": p.position}
 
@@ -214,7 +223,7 @@ func _show_sign(c: Vector3, text: String) -> void:
 ## Короткозамедленный взрыв: серия зарядов по рядам скважин, вспышки, столбы пыли, разлёт камней
 func _explode(F: Dictionary, holes: int) -> void:
 	var f: Vector3 = F.f; var s := Vector3(-f.z, 0, f.x)
-	var c: Vector3 = F.pile.global_position + f * 6.0
+	var c: Vector3 = F.pile.global_position + f * 6.0 if cut.is_empty() else PitGrowth.centre(F, cut)
 	var n := clampi(holes, 12, 36)
 	var rows := 3
 	_shockwave(c); G.world.audio.boom(c)
@@ -222,7 +231,7 @@ func _explode(F: Dictionary, holes: int) -> void:
 	if G.world.args.has("blastshot"): _blast_shots(c, str(G.world.args.blastshot))
 	for i in n:
 		var row := i % rows; var col := i / rows
-		var p := c + s * (-24.0 + col * (48.0 / maxf(1.0, float(n / rows)))) + f * (row * 7.0)
+		var p := c + s * (-15.0 + col * (30.0 / maxf(1.0, float(n / rows)))) + f * (row * 4.0 - 4.0)
 		p.y = G.world.terrain.height_at(p.x, p.z)
 		_burst(p)
 		await get_tree().create_timer(0.09, false, false, true).timeout   # замедление между зарядами (визуально растянуто)

@@ -27,7 +27,7 @@ void soil_hull(vec3 p, vec3 n, out float c, out float m, out float grain) {
 	float side = (0.22 + 0.78 * hd) * (0.40 + 0.75 * back + 0.15 * abs(n.x));
 	float run = smoothstep(0.42, 0.60, texture(soil_noise, vec3(p.x * 1.9, p.y * 0.07, p.z * 1.9)).r) * (1.0 - abs(n.y));  // промоины вниз по стенке
 	float t = soil.x * up * (0.35 + 1.5 * nz) + soil.y * side * (0.25 + 1.5 * nz); t *= 1.0 - 0.75 * soil_w.w * run;
-	c = 1.0 - exp(-2.0 * t);
+	c = 1.0 - exp(-4.2 * t);
 	float ra = min(length(vec2(p.y - AX_Y, p.z - AX_F)), length(vec2(p.y - AX_Y, p.z - AX_R)));                  // брызги летят от колёс: чем дальше от шины, тем реже
 	float s = soil.z * exp(-max(ra - 1.35, 0.0) / 0.8) * (1.0 - 0.4 * up);
 	m = smoothstep(1.02 - s, 1.22 - s, q.y * 0.75 + q.z * 0.45) * (1.0 - 0.6 * soil_w.w * run);

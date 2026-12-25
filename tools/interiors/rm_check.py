@@ -33,6 +33,10 @@ for i in range(len(it)):
                 if inside(T[b], P[q]):
                     d = T[b].find_nearest(Vector(P[q]))[3]
                     if d > dep: dep, at = d, P[q]
+        na, nb = it[i]["name"], it[j]["name"]; pw = [q.startswith(("вилка:", "шнур:")) for q in (na, nb)]; dk = [q.startswith("стол рабочий") for q in (na, nb)]
+        if (pw[0] and dk[1] or pw[1] and dk[0]) and dep < 0.0135: continue                                              # шнур проходит столешницу через кабельный ввод
+        if (pw[0] or pw[1]) and dep < 0.0105: continue                                                                    # шнур прижат ножкой или корпусом: Ø 7 мм
+        if na.startswith("кондиционер") and nb == "кабель-канал: " + na: continue                                       # короб трассы заходит за внутренний блок
         if dep > 0.006: bad.append((round(dep * 1000), it[i]["name"], it[j]["name"], [round(float(v), 2) for v in at]))
 bad.sort(reverse=True, key=lambda q: q[0]); print("ПЕРЕСЕЧЕНИЯ глубже 6 мм:", len(bad), "из", len(it), "предметов"); [print("  ", *b) for b in bad[:60]]
 # 2. висит: у каждого предмета-мебели есть опора (касание ближе 4 мм: пол, стена, потолок, другой предмет)

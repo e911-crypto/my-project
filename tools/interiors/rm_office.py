@@ -21,7 +21,6 @@ def desk(R, f, w=1.4, d=0.7, top="oak_x", side=1, body=WH, front=None, h=0.75, p
     """Сидящий — со стороны +z (передняя кромка z = +d/2), лицом к −z."""
     item(R, name, f); front = front or body; R.e(top, -w / 2, w / 2, h - 0.025, h, -d / 2, d / 2, 0.0025); R.e(body, -w / 2 + 0.06, w / 2 - 0.06, h - 0.40, h - 0.025, -d / 2 + 0.06, -d / 2 + 0.076, 0.001)
     for s in (-1, 1): R.e("alu", s * (w / 2 - 0.05) - 0.025, s * (w / 2 - 0.05) + 0.025, 0, 0.022, -d / 2 + 0.05, d / 2 - 0.05, 0.004); R.e("alu", s * (w / 2 - 0.05) - 0.02, s * (w / 2 - 0.05) + 0.02, 0.022, h - 0.055, -d / 2 + 0.09, -d / 2 + 0.17, 0.004); R.e("alu", s * (w / 2 - 0.05) - 0.018, s * (w / 2 - 0.05) + 0.018, h - 0.055, h - 0.025, -d / 2 + 0.07, d / 2 - 0.07, 0.003)
-    R.cyl("plastic_grey", (w / 2 - 0.16, h - 0.0005, -d / 2 + 0.09), (w / 2 - 0.16, h + 0.0015, -d / 2 + 0.09), 0.03, 22)
     if ped:
         item(R, "тумба подкатная", f, side * (w / 2 - 0.32), 0, 0.02); R.e(body, -0.2, 0.2, 0.055, 0.58, -0.25, 0.24, 0.002); [R.cyl(BK, (q * 0.15, 0, r * 0.18), (q * 0.15, 0.055, r * 0.18), 0.02, 12) for q in (-1, 1) for r in (-1, 1)]
         for k in range(3): R.e(front, -0.198, 0.198, 0.058 + k * 0.174, 0.229 + k * 0.174, 0.2405, 0.258, 0.0015); R.box("alu", (0.12, 0.01, 0.014), (0, 0.2 + k * 0.174, 0.2645), b=0.002)
@@ -32,7 +31,23 @@ def tray(R, f, x, z, a=0.0, h=0.75, n=3):
     for k in range(n):
         y = k * 0.065; R.e(PB, -0.125, 0.125, y + 0.002, y + 0.005, -0.165, 0.165, 0.0008); [R.e(PB, s * 0.125 - 0.002, s * 0.125 + 0.002, y + 0.005, y + 0.03, -0.165, 0.165, 0.0008) for s in (-1, 1)]; [R.cyl(PB, (s * 0.121, y, r * 0.15), (s * 0.121, y + 0.067, r * 0.15), 0.0035, 8) for s in (-1, 1) for r in (-1, 1)]
         if k != 1: R.box("paper", (0.21, 0.012 + 0.006 * k, 0.297), (0, y + 0.012 + 0.003 * k, 0.01), (0, 0.02 * (k - 1), 0), 0.001)
-def lamp_desk(R, S, f, x, z, a, h=0.75): item(R, "лампа настольная", f, x, h + 0.007, z, a, col=False); R.scan(S, "desk_lamp_arm_01", (0, 0, 0), 0, 0.9)
+def lamp_desk(R, S, f, x, z, a, w=1.4, h=0.75, t=0.025):
+    """Лампа на струбцине: зажата на боковой кромке стола шириной w (сторона — знак x), рычаг идёт вдоль кромки и не доходит до монитора.
+    Скан цельный: скоба и винт отделены по связности, рычаг повёрнут вокруг шкворня скобы, винт опущен на толщину столешницы."""
+    sg = 1.0 if x > 0 else -1.0; k = 0.9; c0 = V(0, 0, 0.032); item(R, "лампа настольная", f, sg * (w / 2 - 0.011), h + 0.002, z, sg * PI / 2, col=False); turn = rot(0, -sg * PI / 2 - sg * a)
+    for (mi, P, N, UV, F, nd) in S["desk_lamp_arm_01"]:
+        part = lamp_parts(P, F); low = np.array([P[part == p][:, 1].min() for p in range(part.max() + 1)])[part]; hi = np.array([P[part == p][:, 1].max() for p in range(part.max() + 1)])[part]
+        Q = P.copy(); M = N.copy(); arm = ~((low < -0.05) | ((low > 0.0) & (hi < 0.016))); Q[arm] = (P[arm] - c0) @ turn.T + c0; M[arm] = N[arm] @ turn.T; scr = (low < -0.08) & (hi < -0.01); Q[scr, 1] -= t / k - 0.018
+        R.add("scan_desk_lamp_arm_01_%d" % mi, Q * k, M, F, UV)
+    R.cur["exit"] = f.f(sg * (w / 2 - 0.011), h + 0.002, z, sg * PI / 2).p(0.0, 0.028 * k, 0.045 * k)
+def lamp_parts(P, F):
+    """Связные части сетки (вершины сшиты по месту)."""
+    u, inv = np.unique(np.round(P, 4), axis=0, return_inverse=True); inv = inv.ravel(); lab = np.arange(len(u)); T = inv[F]
+    while True:
+        m = lab[T].min(1); new = lab.copy(); np.minimum.at(new, T.ravel(), np.repeat(m, 3)); new = new[new]
+        if (new == lab).all(): break
+        lab = new
+    return np.unique(lab[inv], return_inverse=True)[1].ravel()
 def calc(R, f, x, z, a, h=0.75):
     item(R, "калькулятор", f, x, h, z, a, col=False); R.box("plastic_grey", (0.13, 0.02, 0.175), (0, 0.013, 0), (0.06, 0, 0), 0.004); R.box("lcd_grey", (0.1, 0.002, 0.032), (0, 0.0275, -0.062), (0.06, 0, 0), 0.0005); [R.box("key", (0.018, 0.005, 0.014), (-0.044 + i * 0.022, 0.0245 - j * 0.0012, -0.022 + j * 0.021), (0.06, 0, 0), 0.0015) for i in range(5) for j in range(5)]
 def notes(R, f, x, z, a, h=0.75, m="hpl_navy", key=None): item(R, "ежедневник", f, x, h, z, a, col=False); (book(R, 0, 0, 0, 0, m, 0.148, 0.21, 0.018) if key is None else book(R, 0, 0, 0, 0, m, 0.148, 0.21, 0.018, key)); pen(R, 0.03, 0.0185 if key is None else 0.0118, 0.02, 0.7)
@@ -53,7 +68,7 @@ def workplace(R, S, f, rnd, key, w=1.4, d=0.7, top="oak_x", side=1, chair=True, 
     if "paper" in extra: item(R, "бумаги на столе", f, side * (w / 2 - 0.22), h, d / 2 - 0.2, side * 0.1, col=False); paper(R, 0, 0, 0, 0, "form", 5); pen(R, 0.02, 0.0045, 0.03, 0.8)
     if "pens" in extra: item(R, "стакан с ручками", f, -side * (w / 2 - 0.36), h, -d / 2 + 0.12, col=False); pens(R, 0, 0, 0, rnd)
     if "plant" in extra: item(R, "цветок на столе", f, -side * (w / 2 - 0.13), h, -d / 2 + 0.13, col=False); flower(R, S, 0, 0, 0, rnd.uniform(0, 6))
-    if lamp: lamp_desk(R, S, f, side * (w / 2 - 0.14), -d / 2 + 0.14, side * -0.9)
+    if lamp: lamp_desk(R, S, f, side, -d / 2 + 0.30, 0.45, w)
     item(R, "корзина для бумаг", f, side * (w / 2 - 0.02) + side * 0.17, 0, -d / 2 + 0.16); bin_(R, 0, 0, 0, 0.115, 0.27)
 
 # ------------------------------------------------ стулья

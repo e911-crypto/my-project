@@ -12,29 +12,43 @@ var dumped_t := 0.0
 var day_ore := 0.0
 var day_over := 0.0
 var rom_t := 25000.0
-var rom_pile: RockHeap; var _rom_drawn := -1.0
+var rom_pile: RockHeap; var rom_fn := Callable(); var _rom_drawn := -1.0
 var blasts: Array = []
+var pit_m3: float = 0.0          # вынуто из целика массовыми взрывами, м³
 
 func setup() -> void:
 	for id in Layout.faces():
 		var F: Dictionary = Layout.faces()[id]
 		F.queue = []; F.loading = null; F.ex = null
-		var S: Vector3 = F.S
-		F.spot = _gy(S)
-		# плавный S-образный отход в карман ожидания (радиус ≥ 10 м), затем петля разворота
-		F.wait_route = []
-		for w in [[-27, 3], [-22, 8], [-18, 13.5], [-15, 18]]: F.wait_route.append(_gy(Layout.face_local(F, w[0], w[1], S)))
-		F.wait_pt = F.wait_route[F.wait_route.size() - 1]
-		F.uturn = [_gy(Layout.face_local(F, -10, 21, S))]
-		for a in [0.0, PI / 4.0, PI / 2.0, 3.0 * PI / 4.0, PI]:
-			F.uturn.append(_gy(Layout.face_local(F, -4.0 + 11.0 * sin(a), 11.0 + 11.0 * cos(a), S)))
-		F.uturn.append(_gy(Layout.face_local(F, -17, 0, S)))
-		F.exit_pt = _gy(Layout.face_local(F, -17, 0, S))
+		F.E0 = F.E; F.a = 25.0 if id == "EX1" else 0.0; F.p = 0.0; F.n = 0                    # сдвиг забоя вглубь и вдоль фронта, взорвано блоков (PitGrowth); №1 — сразу у подошвы уступа, а не в 25 м от неё
+		place(F)
 		F.pile = MuckPile.new(); F.pile.setup(F); add_child(F.pile)
 		faces[id] = F
 	rom_pile = RockHeap.new()
 	add_child(rom_pile); set_rom(rom_t)
 	_rom_complex()
+
+## Рабочее место забоя по его сдвигу: экскаватор, место погрузки, карман ожидания, петля разворота, выезд
+func place(F: Dictionary) -> void:
+	F.E = (F.E0 as Vector3) + (F.f as Vector3) * float(F.a) + (F.s as Vector3) * float(F.p)
+	F.S = F.E + F.s * 9.8 - F.f                                                      # как в Layout._face_from_queue
+	var S: Vector3 = F.S
+	F.spot = _gy(S)
+	# плавный S-образный отход в карман ожидания (радиус ≥ 10 м), затем петля разворота
+	F.wait_route = []
+	for w in [[-27, 3], [-22, 8], [-18, 13.5], [-15, 18]]: F.wait_route.append(_gy(Layout.face_local(F, w[0], w[1], S)))
+	F.wait_pt = F.wait_route[F.wait_route.size() - 1]
+	F.uturn = [_gy(Layout.face_local(F, -10, 21, S))]
+	for a in [0.0, PI / 4.0, PI / 2.0, 3.0 * PI / 4.0, PI]:
+		F.uturn.append(_gy(Layout.face_local(F, -4.0 + 11.0 * sin(a), 11.0 + 11.0 * cos(a), S)))
+	F.uturn.append(_gy(Layout.face_local(F, -17, 0, S)))
+	WorkPads.publish(faces)
+	F.exit_pt = _gy(Layout.face_local(F, -17, 0, S))
+
+## Середина развала: на уровне площадки забоя (в самой точке рельеф может быть уже бровкой — навал «висел» на кромке)
+func pile_at(F: Dictionary) -> Vector3:
+	var c: Vector3 = F.E + F.f * 14.0
+	return Vector3(c.x, minf(_gy(c).y, _gy(F.E).y), c.z)
 
 func _gy(p: Vector3) -> Vector3:
 	return Vector3(p.x, G.world.terrain.height_at(p.x, p.z), p.z)
@@ -47,7 +61,7 @@ func set_rom(t: float) -> void:
 		if hm * (4.0 * a * b + 2.0 * (a + b) * q + PI * q * q / 3.0) > V: hi = b
 		else: lo = b
 	var ha := lo * 1.8; var zf := Layout.ROM_DUMP.z - 5.4; var cx := Layout.ROM_DUMP.x - 4.0 + maxf(0.0, ha + q - 28.0)      # растёт на восток и север: проезд к бункеру свободен
-	rom_pile.shape(RockHeap.stock(cx, zf, ha, lo, hm), Rect2(cx - ha - q - 7.0, zf - lo * 2.0 - q * 1.72 - 7.0, (ha + q + 7.0) * 2.0, lo * 2.0 + q * 1.72 + 8.0), 0.45, true, 2600, 0.95, 3)
+	rom_fn = RockHeap.stock(cx, zf, ha, lo, hm); rom_pile.shape(rom_fn, Rect2(cx - ha - q - 7.0, zf - lo * 2.0 - q * 1.72 - 7.0, (ha + q + 7.0) * 2.0, lo * 2.0 + q * 1.72 + 8.0), 0.45, true, 2600, 0.95, 3)
 
 ## Рудный склад: площадка, отбойная стенка из бетонных блоков у места разгрузки, щит с названием, дробильный комплекс (CrusherPlant)
 func _rom_complex() -> void:
@@ -139,23 +153,30 @@ func _physics_process(dt: float) -> void:
 			G.add_log("Горный мастер", "Произведён массовый взрыв. %s: развал %d т готов к отработке" % [b.face.name, int(b.face.pile.max_t)], "good")
 
 class MuckPile extends MeshInstance3D:
-	## Развал горной массы после взрыва — физически уменьшается при экскавации
+	## Развал горной массы после взрыва — физически уменьшается при экскавации. 46 × 29 м, высота 6,5 м ≈ 5100 м³: столько занимает взорванный блок 3460 м³ (разрыхление 1,4 — ОЦЕНКА)
 	var max_t := 9000.0
 	var tonnes := 9000.0
 	var F: Dictionary
 	var heap: RockHeap; var _drawn := -1.0; var prof := Callable()
+	var hm := 6.5                    # высота развала, м
 	func setup(face: Dictionary) -> void: F = face
+	## Высота — по объёму насыпи: откосы 37°, подошва 46 × 29 м
+	func grow_to(m3: float) -> void:
+		var lo := 2.0; var hi := 10.0
+		for i in 16:
+			var m := (lo + hi) * 0.5; var q := m / RockHeap.TAN
+			if m * (1334.0 - 75.0 * q + 1.333 * q * q) < m3: lo = m
+			else: hi = m
+		hm = lo
 	func _ready() -> void:
-		var c: Vector3 = F.E + F.f * 14.0
-		# на уровне площадки забоя у подошвы уступа (в точке c рельеф может быть уже бровкой — навал «висел» на кромке)
-		global_position = Vector3(c.x, minf(G.world.terrain.height_at(c.x, c.z), G.world.terrain.height_at(F.E.x, F.E.z)), c.z); heap = RockHeap.new(); add_child(heap); update_mesh()
+		global_position = (get_parent() as Mining).pile_at(F); heap = RockHeap.new(); add_child(heap); update_mesh()
 	## Развал отступает от ковша: перестраивается через каждые 2 % объёма
 	func update_mesh() -> void:
 		var k := clampf(tonnes / max_t, 0.0, 1.0); if heap == null or (_drawn >= 0.0 and absf(k - _drawn) < 0.02 and k < 1.0 and k > 0.0): return
-		_drawn = k; var c := global_position; prof = RockHeap.muck(c, F.f, F.s, k, 7.0); heap.shape(prof, Rect2(c.x - 24.0, c.z - 24.0, 48.0, 48.0), 0.42, F.material == "ore", int(300.0 + 1500.0 * k), 1.25, 9 if F.material == "ore" else 8)
+		_drawn = k; var c := global_position; prof = RockHeap.muck(c, F.f, F.s, k, hm, 23.0, 20.0); heap.shape(prof, Rect2(c.x - 31.0, c.z - 31.0, 62.0, 62.0), 0.46, F.material == "ore", int(300.0 + 1500.0 * k), 1.25, 9 if F.material == "ore" else 8)
 	## Высота породы над площадкой забоя в точке мира
 	func height(x: float, z: float) -> float: return maxf(0.0, prof.call(x, z)) if prof.is_valid() else 0.0
 	func take(t: float) -> float:
 		var got := minf(t, tonnes); tonnes -= got; update_mesh(); return got
 	func refill() -> void:
-		tonnes = max_t; update_mesh()
+		tonnes = max_t; _drawn = -1.0; update_mesh()

@@ -14,7 +14,7 @@ static func of(parent: Node3D) -> CampRooms:
 	if not is_instance_valid(inst): inst = CampRooms.new(); inst.name = "CampRooms"; parent.add_child(inst)
 	return inst
 func add(nm: String, xf: Transform3D, half := Vector3.ZERO) -> void:
-	list.append([nm, xf, null, half])
+	list.append([nm, xf, null, half, list.size()])      # последнее — номер комнаты: по нему её личные вещи
 	if not _keep.has(nm): _keep[nm] = null; ResourceLoader.load_threaded_request(RoomSet.DIR + nm + ".scn")
 func _exit_tree() -> void:
 	if inst == self: inst = null
@@ -37,6 +37,8 @@ func _step(p: Vector3, n: int) -> bool:
 			if n == 1 and ResourceLoader.load_threaded_get_status(pt) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return true
 			_keep[r[0]] = ResourceLoader.load_threaded_get(pt) if ResourceLoader.load_threaded_get_status(pt) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else load(pt)
 		var xf: Transform3D = r[1]; r[2] = RoomSet.make(r[0], self, xf.origin, xf.basis.get_euler().y, FAR_PROBE)
+		RoomPersonal.swap_boots(r[2], r[0], r[4])
+		if str(r[0]).begins_with("room_living_"): RoomPersonal.dress(r[2], str(r[0]).right(1), r[4])
 	return best.size() > n
 ## Сразу поставить все комнаты вокруг точки (съёмка, проверки)
 func flush(p: Vector3) -> void: _step(p, 1 << 20)

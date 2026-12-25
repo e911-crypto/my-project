@@ -17,6 +17,9 @@ func _on_hour(d: Dictionary) -> void:
 		_bus_round.call_deferred("В-1", [["PARK", Vector3(46, 0, 70), "Линия готовности (водители самосвалов)"]], 30)
 		_bus_round.call_deferred("В-2", [["DISP", Vector3(200, 0, 150), "АБК, диспетчерская"], ["RMB_YARD", Vector3(150, 0, 64), "РМУ, склад"]], 18)
 	if d.hour in [10, 15, 23, 3]: _inspection.call_deferred()
+	if d.hour in [12, 0]:                          # обед: водители и машинисты — в столовую и обратно
+		_bus_round.call_deferred("В-1", [["PARK", Vector3(46, 0, 70), "Линия готовности"], ["DISP", Vector3(206, 0, 150), "Столовая"], ["PARK", Vector3(46, 0, 70), "Линия готовности"]], 14)
+		_bus_round.call_deferred("В-2", [["RMB_YARD", Vector3(150, 0, 64), "РМУ, склад"], ["DISP", Vector3(198, 0, 150), "Столовая"], ["RMB_YARD", Vector3(150, 0, 64), "РМУ, склад"]], 10)
 
 func _fs() -> FieldService: return G.world.field
 

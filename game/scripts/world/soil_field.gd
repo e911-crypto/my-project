@@ -145,7 +145,9 @@ func _physics_process(dt: float) -> void:
 				var F: float = v.hd.tyre[k] * HaulDrive.K_TIRE; pen += roll(id * 8 + k, w.global_position, f, F, 7.0e5, 0.69) * F; tot += F
 				if GroundState.get_me() != null: GroundState.get_me().wheel(w.get_contact_point(), v.linear_velocity, 0.69, v.linear_velocity.length() * dt)
 				if GroundState.get_me() != null and so != null: GroundState.get_me().fling(w.global_position, v.linear_velocity, 1.30, 0.69, so.film[mini(k, 5)], dt)
+				if v.linear_velocity.length_squared() > 0.6: MachineTracks.mud(w.get_contact_point(), v.linear_velocity, 1.30, 0.69, MachineTracks.wet_at(w.global_position), v.linear_velocity.length() * dt)
 			v.hd.sink = pen / maxf(tot, 1.0)
+		elif v is Node3D and not (v is HaulTruck): MachineTracks.step(self, v, dt)
 	ms = lerpf(ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 
 # ================= окно для шейдера, хранение =================

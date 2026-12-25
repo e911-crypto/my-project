@@ -124,8 +124,7 @@ def fit(R):
         x0, x1, z0, z1 = r.b
         for c in R.items[a:b]:
             P = c["P"]
-            if c["name"] == "лампа настольная": P[:, 1] += r.F + 0.7505 - P[:, 1].min()
-            if c["name"] in ("растение", "лампа настольная", "кресло рабочее", "кресло мягкое"):
+            if c["name"] in ("растение", "кресло рабочее", "кресло мягкое"):
                 m = 0.03; mz0 = 0.14 if c["name"] == "растение" and abs(z0) > 5 else m; mz1 = 0.14 if c["name"] == "растение" and abs(z1) > 5 else m; lo, hi = P.min(0), P.max(0)
                 dx = max(x0 + m - lo[0], 0) or min(x1 - m - hi[0], 0); dz = max(z0 + mz0 - lo[2], 0) or min(z1 - mz1 - hi[2], 0); P[:, 0] += dx; P[:, 2] += dz
 

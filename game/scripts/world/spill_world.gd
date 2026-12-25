@@ -312,6 +312,16 @@ func ground_apply(now := false) -> void:
 		for j in N: for i in N: var k := j * N + i; t.b[k] = T.height_at((t.ix + i + 0.5) * C - 1000.0, (t.iz + j + 0.5) * C - 1000.0) + t.l[k]
 		_touch(tx, tz)
 	if _tt <= 0.0 or now: T._mark_dirty(_tbox.position.x, _tbox.position.y, _tbox.end.x, _tbox.end.y); _tbox = Rect2(); _tt = 1.5
+## Рельеф изменён не слоем (взорван блок уступа): основание плиток — заново по карте высот
+func rebase(r: Rect2) -> void:
+	for key: Vector2i in tiles:
+		var t: Tile = tiles[key]
+		if not r.grow(8.0).intersects(Rect2(t.ix * C - 1000.0, t.iz * C - 1000.0, N * C, N * C)):
+			continue
+		for j: int in N:
+			for i: int in N:
+				t.b[j * N + i] = G.world.terrain.height_at((t.ix + i + 0.5) * C - 1000.0, (t.iz + j + 0.5) * C - 1000.0) + t.l[j * N + i]
+		_touch(key.x, key.y)
 ## Слежавшийся слой отвала становится рельефом (бровка продвигается): вся плитка, кроме покрытия
 func bake(p: Vector3, r: float) -> float:
 	var m := 0.0
@@ -530,7 +540,7 @@ func _view_show(t: Tile, r: Array) -> void:
 		if _lmat.get_shader_parameter("noise_tex") == null: _lmat.set_shader_parameter("noise_tex", G.world.roads.road_mats["haul"].get_shader_parameter("noise_tex"))      # тот же шум, что у полотна
 		t.mi = MeshInstance3D.new(); t.mi.material_override = _lmat; add_child(t.mi); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = RockShapes.small(t.ix * 7 + t.iz); t.pm = MultiMeshInstance3D.new(); t.pm.multimesh = mm; t.pm.material_override = _mat; t.pm.visibility_range_end = 160.0; add_child(t.pm)
 	var am: ArrayMesh = null; if not r[0].is_empty(): am = ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r[0])
-	t.mi.mesh = am; t.mi.visible = am != null; t.mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if float(r[2]) > 0.12 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	t.mi.mesh = am; t.mi.visible = am != null; t.mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var F: PackedFloat32Array = r[1]; var mp := t.pm.multimesh; mp.instance_count = int(F.size() / 20.0); t.pm.visible = not F.is_empty(); if not F.is_empty(): mp.buffer = F
 	t.pm.custom_aabb = AABB(Vector3(float(r[3]), -200, float(r[4])), Vector3(8.5, 400, 8.5))
 

@@ -15,6 +15,7 @@ uniform float dusty = 1.0;                // насколько пыль дер�
 instance uniform float dirt_k = 0.7;      // загрязнённость машины 0…1
 instance uniform float dirt_y0 = 0.0;     // высота начала координат детали над опорой, м
 instance uniform float dirt_h = 2.2;      // высота зоны налипшей грязи, м
+instance uniform float soil_film = 0.0;   // дождевая вода на машине 0…1 (MachineDirt)
 uniform sampler2D wear_tex : repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;      // фотосканы износа (tools/game_dev/wear_atlas.py): R — тон краски, G — ржавые пятна, B — потёки, A — царапины
 varying vec3 lp; varying vec3 ln; varying vec3 wn; varying float hy; varying vec4 ed;
 void vertex() {
@@ -49,6 +50,10 @@ void fragment() {
 	float m = clamp((max(film, top) + crev + spl) * (dirt_k + 0.15) * dusty, 0.0, 0.9);
 	float mw = clamp(ground_wet * (low + spl) * 1.2, 0.0, 1.0); m = clamp(m * (1.0 + 0.5 * mw), 0.0, 0.92); vec3 du = mix(vec3(0.335, 0.280, 0.208) * (0.80 + 0.40 * grn), vec3(0.105, 0.080, 0.058), mw);
 	al = mix(al, du, m); r = mix(r, mix(0.95, 0.40, mw), m); me *= 1.0 - m; s = mix(s, 0.25, m);
+	if (soil_film > 0.01) {                    // сверху сплошная плёнка, по стенкам потёки; пыль под водой темнеет
+		float run = smoothstep(0.30, 0.70, C.b * 0.6 + B.r * 0.4), wf = soil_film * mix(0.30 + 0.70 * run, 1.0, up) * smoothstep(-0.9, -0.2, g.y);
+		al *= mix(1.0, mix(0.86, 0.40, m), wf); r = mix(r, mix(0.10, 0.26, m), wf); s = mix(s, 0.5, wf);
+	}
 #ifdef COAT
 	CLEARCOAT = 0.45 * (1.0 - fd) * (1.0 - pr) * (1.0 - m) * (1.0 - m); CLEARCOAT_ROUGHNESS = 0.25;
 #endif

@@ -360,7 +360,7 @@ func _check_traffic(dt: float):
 		if stop_at == null or gap < stop_at: stop_at = gap; blocker = o
 		wait_reason = "Безопасная дистанция"
 	for w in G.world.workers:
-		if w.hidden_in_vehicle: continue
+		if w.hidden_in_vehicle or not Warehouse.Worker.figures: continue      # фигуры людей отключены — на дороге никого нет
 		var rel := Vector2(w.global_position.x, w.global_position.z) - p2; var along := rel.dot(h2)
 		if along <= 0.0 or along > look: continue
 		if absf(rel.x * h2.y - rel.y * h2.x) > dims.x * 0.5 + 1.2: continue
@@ -405,6 +405,22 @@ func _check_rescue(dt: float, v: float, target_v: float) -> void:
 		_rescue_t = 0.0; _stall_t = 0.0; _recover_t = 0.0
 		_return_to_road()
 
+## Отладка (--jamlog): какие тела касаются машины или стоят вплотную — причина застревания
+func _log_obstacles() -> void:
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(dims.x + 1.6, 3.2, dims.z + 2.4)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = bx
+	q.transform = global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 2.2, 0.0))
+	q.collision_mask = 0xFFFFFFFF
+	q.exclude = [get_rid()]
+	for r: Dictionary in get_world_3d().direct_space_state.intersect_shape(q, 12):
+		var c: Object = r.collider
+		if c is Node3D:
+			print("    ПОМЕХА №", number, ": ", (c as Node3D).get_path(), " форма ", r.shape, " @ ", (c as Node3D).global_position, " слой ", c.get("collision_layer"))
+		else:
+			print("    ПОМЕХА №", number, ": тело без узла ", r.rid)
+
 func _return_to_road() -> void:
 	var i := clampi(ri, 0, route.size() - 1)
 	var a: Vector3 = route[maxi(i - 1, 0)].p; var b: Vector3 = route[i].p
@@ -414,6 +430,7 @@ func _return_to_road() -> void:
 	var q := a.lerp(b, t)
 	var dir := seg if seg.length() > 0.1 else Vector2(fwd().x, fwd().z)
 	var heading := atan2(dir.x, dir.y) + (PI if reverse else 0.0)
+	if log_rescue: _log_obstacles()
 	if log_rescue: print("  ВОЗВРАТ ", G.format_time(), " №", number, " ", Vector3i(global_position), " → ", Vector3i(q), " | ", _rescue_why)
 	freeze = false
 	place(q, heading)

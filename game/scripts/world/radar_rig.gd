@@ -28,7 +28,7 @@ func put(at: Vector3, to: Vector3) -> void:
 	for n in get_children(): n.queue_free()
 	var yaw := atan2(to.x - at.x, to.z - at.z); var B := Basis(Vector3.UP, yaw); var hi := -1e9
 	for q: Vector2 in [Vector2(-2.6, -1.1), Vector2(2.6, -1.1), Vector2(-2.6, 1.1), Vector2(2.6, 1.1), Vector2.ZERO]: var p := at + B * Vector3(q.x, 0, q.y); hi = maxf(hi, T.height_at(p.x, p.z))
-	transform = Transform3D(B, Vector3(at.x, hi, at.z)); k = Kit.new(); F = Transform3D.IDENTITY; _frame_(); _cabinet(); _genset(); _mast(); _cones()
+	transform = Transform3D(B, Vector3(at.x, hi, at.z)); k = Kit.new(); F = Transform3D.IDENTITY; _frame_(); _cabinet(); _genset(); _mast(); _cones(); _wires()
 	var mi := k.build(self); mi.name = "rig"; _turret(mi)
 	lamp = OmniLight3D.new(); lamp.position = Vector3(-0.55, 6.25, -0.72); lamp.light_color = Color(1.0, 0.35, 0.05); lamp.light_energy = 0.0; lamp.omni_range = 16.0; lamp.visible = false; add_child(lamp)
 	for q: Array in [["РАДАР УСТОЙЧИВОСТИ БОРТА · Р-1", 1.50, 0.16, Vector3(0.05, 2.02, 0.572), 0.0], ["РАДАР УСТОЙЧИВОСТИ БОРТА · Р-1", 1.50, 0.16, Vector3(0.05, 2.02, -0.572), PI]]:
@@ -98,6 +98,14 @@ func _mast() -> void:
 	cups = Node3D.new(); cups.position = t + Vector3(0.60, 0.34, 0); add_child(cups); tb("steel", [t + Vector3(0.60, 0.04, 0), t + Vector3(0.60, 0.33, 0)], 0.010, 8); var kk := Kit.new()
 	for q in 3: var a := TAU * q / 3.0; var e := Vector3(cos(a), 0, sin(a)); kk.tube(M["dark"], [Vector3.ZERO, e * 0.085], 0.004, 6); kk.sphere(M["dark"], 0.026, e * 0.105, Vector3.ONE, 12)
 	kk.build(cups)
+## Проводка прицепа: силовой кабель генератора и панелей в шкаф, жгут приборов по мачте со стяжками
+func _wires() -> void:
+	var c := Vector3(0.05, DECK + 0.76, 0.0); var g := Vector3(-1.72, DECK + 0.53, 0.05); var p := Vector3(-0.92, DECK, -0.72); var t := p + Vector3(0, 5.3, 0)
+	tb("belt", bend([g + Vector3(0.68, -0.30, 0.22), g + Vector3(0.78, -0.34, 0.22), Vector3(-0.92, DECK + 0.04, 0.30), Vector3(-0.86, DECK + 0.22, 0.30), Vector3(-0.80, DECK + 0.24, 0.30)], 0.05), 0.016, 9)
+	for sd: float in [-1.0, 1.0]: tb("belt", bend([c + Vector3(sd * 0.50, 1.04, 0.10), c + Vector3(sd * 0.50, 0.80, 0.14), c + Vector3(sd * 0.12, 0.765, 0.14), c + Vector3(sd * 0.05, 0.765, 0.06), c + Vector3(sd * 0.05, 0.74, 0.0)], 0.04), 0.006, 7)
+	tb("belt", bend([Vector3(-0.80, DECK + 0.95, -0.40), Vector3(-0.88, DECK + 0.92, -0.50), p + Vector3(0.0, 1.02, 0.068), p + Vector3(0.0, 2.05, 0.068), p + Vector3(0.0, 2.2, 0.056), p + Vector3(0.0, 3.75, 0.056), p + Vector3(0.0, 3.9, 0.044), t + Vector3(0, -0.10, 0.044)], 0.05), 0.011, 9)
+	for i in 9: var h := 1.15 + i * 0.5; var r := 0.075 if h < 2.0 else (0.063 if h < 3.75 else 0.050); cy("dark", r, r, 0.012, p + Vector3(0, h, 0.004), 20)
+	for e: Vector3 in [Vector3(-0.58, 0.02, 0.0), Vector3(-0.28, -0.10, -0.05), Vector3(0.30, 0.08, 0.0), Vector3(0.37, -0.19, 0.10), Vector3(0.60, 0.04, 0.0), Vector3(0.0, 0.05, 0.07)]: tb("belt", bend([t + Vector3(0, -0.10, 0.044), t + Vector3(signf(e.x) * 0.06, 0.005, 0.03), t + Vector3(e.x * 0.85, 0.005, 0.028), t + e], 0.03), 0.004, 6)
 func _cones() -> void:
 	for q: Vector2 in [Vector2(-3.6, 2.6), Vector2(-1.2, 3.0), Vector2(1.4, 3.0), Vector2(3.7, 2.4), Vector2(3.9, -1.8), Vector2(-4.9, -1.2)]:
 		var p := Vector3(q.x, gl(q.x, q.y), q.y); bx("belt", Vector3(0.38, 0.03, 0.38), p + Vector3(0, 0.015, 0), Vector3(0, q.x, 0)); cy("org", 0.030, 0.135, 0.68, p + Vector3(0, 0.37, 0), 28); cy("white", 0.074, 0.098, 0.15, p + Vector3(0, 0.40, 0), 28); cy("white", 0.050, 0.062, 0.08, p + Vector3(0, 0.575, 0), 28)

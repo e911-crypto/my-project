@@ -136,7 +136,7 @@ func _seldom() -> void:
 
 ## Сколько люкс дают лампы у точки p — к этому свету привыкает глаз
 static func lux_at(p: Vector3) -> float:
-	var s := 0.0
+	var s := LightMast.lux_at(p)
 	for x in all:
 		var d := p.distance_squared_to(x.global_position); if d > 40000.0: continue
 		s += (float(x.on.get("low", 0.0)) * CD.low + float(x.on.get("high", 0.0)) * CD.high * 0.3) * 2.0 / maxf(d, 400.0) * 0.25

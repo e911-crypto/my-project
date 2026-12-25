@@ -113,6 +113,7 @@ func _apply_settings() -> void:
 		env.volumetric_fog_enabled = bool(_gfx_orig.fog) and lvl >= 1
 		env.glow_enabled = bool(_gfx_orig.glow) and lvl >= 1
 	RayScene.want(lvl >= 2 and bool(settings.rays))
+	ParticleShadows.quality(lvl); get_tree().call_group("litter_field", "quality", lvl)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(settings.volume) / 100.0)))
 	AudioServer.set_bus_mute(0, int(settings.volume) <= 0)
 	if not G.world.args.has("shot"): _apply_res()
@@ -381,7 +382,21 @@ func _render_sel() -> void:
 	for k in v.health: t += "%s: %s %d%%\n" % [names.get(k, k), _bar(v.health[k]), int(v.health[k] * 100)]
 	sel_text.text = t
 
+var pause_box: PauseMenu
+
+## Esc: закрыть открытую вкладку или выделение, иначе — меню паузы. В виде от первого лица Esc сначала выходит из него (main.gd)
+func _esc() -> bool:
+	if start_box != null or G.world.fp != null: return false
+	if pause_box != null and is_instance_valid(pause_box): pause_box.close(); pause_box = null
+	elif tab != "": _open(tab)
+	elif selected != null: select(null)
+	else: pause_box = PauseMenu.new(); get_child(0).add_child(pause_box); pause_box.setup(self)
+	return true
+
 func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
+		if _esc(): get_viewport().set_input_as_handled()
+		return
 	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.double_click:
 		var cam := get_viewport().get_camera_3d()
 		var from := cam.project_ray_origin(ev.position); var to := from + cam.project_ray_normal(ev.position) * 3000.0

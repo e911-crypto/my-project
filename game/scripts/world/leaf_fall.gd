@@ -29,11 +29,23 @@ func _setup(t: Terrain, g: TownGround) -> void:
 	var L := TownGreen.lib("litter.glb"); var card := _card(L["leaf_0"])
 	for r: Array in [[24.0, 60000, Vector2(-5.0, 11.0), 1.0, L["leaf_1"]], [72.0, 60000, Vector2(9.0, 34.0), 1.9, card], [200.0, 60000, Vector2(31.0, 98.0), 4.2, card]]:
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/leaf_carpet.gdshader"); T.maps.bind(m); m.set_shader_parameter("tx_d", load("res://assets/textures/plants/leaf_a_d.png")); m.set_shader_parameter("tx_n", load("res://assets/textures/plants/leaf_a_n.jpg"))
-		for q: Array in [["lay_map", tex], ["near_map", _near], ["hgt_map", _hgt], ["size", r[0]], ["total", float(r[1])], ["ring", r[2]], ["grow", r[3]], ["win", Vector4(X0, Z0, NX * C, NZ * C)]]: m.set_shader_parameter(q[0], q[1])
+		for q: Array in [["lay_map", tex], ["near_map", _near], ["hgt_map", _hgt], ["size", r[0]], ["total", float(r[1])], ["ring", r[2]], ["grow", r[3]], ["mesh_h", (r[4] as Mesh).get_aabb().size.y], ["win", Vector4(X0, Z0, NX * C, NZ * C)]]: m.set_shader_parameter(q[0], q[1])
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = r[4]; mm.instance_count = int(r[1]); var bf := PackedFloat32Array(); bf.resize(int(r[1]) * 12)
 		for i in int(r[1]): bf[i * 12] = 1.0; bf[i * 12 + 5] = 1.0; bf[i * 12 + 10] = 1.0
 		mm.buffer = bf; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; mi.custom_aabb = AABB(Vector3(X0, -80, Z0), Vector3(NX * C, 160, NZ * C)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if r[0] < 30.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visible = false; add_child(mi); mats.append(m)
+		if r[0] < 30.0: _leaf_shadow(mi, m)
 	jump(_day()); print("листопад: деревьев ", _tr.size(), ", на земле ", int(total()), " листьев, ", Time.get_ticks_msec() - t0, " мс")
+## Своя тень у листьев ближнего кольца: тот же шейдер ковра, ветка PSHADOW (проекция на покрытие вдоль солнца)
+func _leaf_shadow(mi: MultiMeshInstance3D, src: ShaderMaterial) -> void:
+	var sh := Shader.new(); sh.code = "#define PSHADOW\n" + src.shader.code
+	var sm := ShaderMaterial.new(); sm.shader = sh; T.maps.bind(sm)
+	for u: Dictionary in src.shader.get_shader_uniform_list():
+		var val: Variant = src.get_shader_parameter(u.name)
+		if val != null: sm.set_shader_parameter(u.name, val)
+	var s := MultiMeshInstance3D.new(); s.multimesh = mi.multimesh; s.material_override = sm; s.custom_aabb = mi.custom_aabb
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; s.set_meta("rt", false); mi.add_child(s)
+	mats.append(sm); ParticleShadows.register(sm, s)
+
 func _card(src: Mesh) -> ArrayMesh:      # дальний лист — та же вырезка листа двумя треугольниками
 	var A := src.surface_get_arrays(0); var v: PackedVector3Array = A[Mesh.ARRAY_VERTEX]; var u: PackedVector2Array = A[Mesh.ARRAY_TEX_UV]; var bb := AABB(v[0], Vector3.ZERO); for p in v: bb = bb.expand(p)
 	var o := [Vector3(bb.position.x, 0, bb.position.z), Vector3(bb.end.x, 0, bb.position.z), Vector3(bb.end.x, 0, bb.end.z), Vector3(bb.position.x, 0, bb.end.z)]; var uv := PackedVector2Array(); for c: Vector3 in o:

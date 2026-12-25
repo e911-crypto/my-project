@@ -5,6 +5,7 @@ render_mode blend_disabled, unshaded;
 #include "res://shaders/land_fields.gdshaderinc"
 uniform int what = 0;
 uniform sampler2D src : filter_nearest, repeat_disable;
+#include "res://shaders/work_pads.gdshaderinc"
 
 void fragment() {
 	if (what > 1) { ivec2 b = ivec2(UV * 250.0) * 8; vec4 m = vec4(0.0); for (int i = -1; i < 9; i++) for (int j = -1; j < 9; j++) m = max(m, texelFetch(src, clamp(b + ivec2(i, j), ivec2(0), ivec2(1999)), 0)); COLOR = m; }
@@ -27,6 +28,8 @@ void fragment() {
 			COLOR = vec4(shr, wd, sn, max(st * open * (1.0 - cov0), yd));
 		}
 		COLOR *= 1.0 - lf_town(p);
+		if (what == 0) COLOR *= 1.0 - wp_worked(p, lf_height(p));
+		else COLOR.rg *= 1.0 - wp_worked(p, lf_height(p));
 		if (max(abs(p.x), abs(p.y)) > 994.0) COLOR = vec4(0.0);
 	}
 }

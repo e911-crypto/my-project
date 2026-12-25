@@ -21,6 +21,7 @@ var av: AuxVehicle; var sp: SpillWorld; var d: Dictionary
 var beta := 0.0                # поворот отвала от поперечного положения, рад (плюс — сталкивает вправо)
 var down := false
 var level := NAN               # проектная отметка кромки, м; NAN — по твёрдой поверхности
+var tilt_z: float = NAN        # бровка отвала (z): от неё площадка опускается внутрь; NAN — нож ровный
 var lift := 0.0                # приподнят из-за перегруза, м
 var v := 0.0; var f_res := 0.0; var f_max := 0.0; var prism := 0.0; var rock_kg := 0.0; var cut_kg := 0.0; var moved := 0.0; var over_t := 0.0
 var peak := {"призма, м³": 0.0, "камни, кг": 0.0, "сила, кН": 0.0, "v мин, м/с": 99.0}
@@ -30,6 +31,7 @@ var _up := 1.0; var _fk := 0.0 # средний отвал поднят (1) / о
 var ms := 0.0; var ms_n := 0; var ms_max := 0.0      # цена ножа, мс: сумма, шагов, наибольшая за шаг
 var on_pass := Callable()      # после каждого прохода грейдера — для журнала
 var _eb := INF; var _e0 := Vector3.ZERO; const FRONT_Z := 5.16      # кромка переднего отвала в работе, м от начала координат
+var _held: float = 0.0          # сколько стоит, пропуская машину впереди, с
 var _acc := 0.0; var _last := Vector3.INF; var _yaw := 0.0
 
 static func of(a: AuxVehicle) -> BladeWork:
@@ -64,13 +66,19 @@ func go(pts: Array, vt: float, dn: bool, rev := false) -> void:
 		var yt := atan2(to.x, to.y) + (PI if rev else 0.0); var dy := wrapf(yt - _yaw, -PI, PI); var pivot := av.kind == "dozer" and absf(dy) > 0.25; _yaw += clampf(dy, -0.45 * dt, 0.45 * dt) if av.kind == "dozer" else clampf(dy, -absf(v) * 0.16 * dt, absf(v) * 0.16 * dt)      # грейдер — по радиусу ≥ 6 м
 		var rem := to.length(); for q in range(i + 1, pts.size()): rem += Vector2(pts[q].x - pts[q - 1].x, pts[q].z - pts[q - 1].z).length()
 		_forces(); var want := 0.0 if pivot else minf(vt, sqrt(1.2 * rem) + 0.08); var pull := minf(f_max, d.p / maxf(v, 0.35)); var acc := (pull - f_res) / float(d.m)
+		if av.kind == "grader":                          # самосвал ближе 7 м по ходу — остановиться и пропустить, но не дольше минуты
+			var near: float = av._gap_ahead(Vector2(sin(_yaw), cos(_yaw)) * (-1.0 if rev else 1.0))
+			if near < 7.0 and _held < 60.0:
+				want = 0.0
+				_held += dt
+			elif near > 12.0: _held = 0.0
 		if v > want: v = maxf(want, v - 1.2 * dt)
 		else: v = clampf(v + clampf(acc, -1.5, 0.7) * dt, 0.0, want)
 		if dn and f_res > f_max * 0.92: lift = minf(0.35, lift + 0.12 * dt); over_t += dt                      # буксует — нож вверх
 		else: lift = maxf(0.0, lift - 0.05 * dt)
 		if dn and v > 0.05: peak["v мин, м/с"] = minf(peak["v мин, м/с"], v) if rem > 2.0 and moved > 2.0 else peak["v мин, м/с"]
 		var dir := Vector3(sin(_yaw), 0, cos(_yaw)) * (-1.0 if rev else 1.0); if rev or av.kind == "dozer": dir = Vector3(to.x, 0, to.y).normalized() if not pivot else dir
-		av.v_cur = v; _pose(p + dir * v * dt, dt); moved += v * dt; still = still + dt if v < 0.02 and not pivot else 0.0; if still > 6.0: break
+		av.v_cur = v; _pose(p + dir * v * dt, dt); moved += v * dt; still = still + dt if v < 0.02 and not pivot and want > 0.0 else 0.0; if still > 6.0: break
 		var t0 := Time.get_ticks_usec(); if dn and not front: _blade(v * dt)
 		_body(dt); var tk := (Time.get_ticks_usec() - t0) / 1000.0; ms += tk; ms_n += 1; ms_max = maxf(ms_max, tk); if v > 0.05: sp.keep_hot(edge()[0], 7.0)
 	v = 0.0; av.v_cur = 0.0; if dn and not front: _acc = 1.0; _blade(0.0); sp.slump(edge()[0] + (edge()[2] as Vector3) * 1.5, 3.5)
@@ -100,7 +108,11 @@ func _front(dt: float, _e: Array) -> void:
 	_fk = move_toward(_fk, 1.0 if front and down else 0.0, dt * 0.5); Sdm25.dozer(av, lerpf(0.59, 0.12, _fk)); fbody.global_transform = (av.parts.dozer as Node3D).global_transform      # кромка опускается до 0,12 м: мелочь проходит под ножом
 	if front and down: sp.wake_near(av.global_transform * Vector3(0, 0, FRONT_Z + 0.35), 2.4)
 	if front: _circle(dt, 1.0); body.global_position.y = av.global_position.y + 0.42
-func _edge_y(x: float, z: float) -> float: var g := sp.hard(x, z); return (g if is_nan(level) else maxf(level, g - 0.12)) + lift
+func _edge_y(x: float, z: float) -> float: var g := sp.hard(x, z); return (g if is_nan(level) else maxf(level + _tilt(z), g - 0.12)) + lift
+## Поперечный уклон площадки отвала 3° от бровки внутрь на длину базы самосвала — Правила РК (приказ № 352, п. 1766): вода и машина не уходят к бровке
+const TILT := 0.0524            # tg 3°
+const TILT_FROM := 15.0         # начало подъёма, м от бровки: до вала (5 м) — колёсная база HD785-7 4,95 м и свес
+func _tilt(z: float) -> float: return 0.0 if is_nan(tilt_z) else clampf(tilt_z + TILT_FROM - z, 0.0, TILT_FROM - 5.0) * TILT
 
 ## Сопротивление движению, Н, и наибольшая тяга по сцеплению
 func _forces() -> void:
@@ -127,11 +139,12 @@ func _blade(ds: float) -> void:
 		var x := (x0 + i + 0.5) * K - 1000.0 - c.x; var z := (z0 + j + 0.5) * K - 1000.0 - c.z; var a := x * n.x + z * n.z; if a > 0.0 or a < -(face + step + 0.1): continue
 		var s := x * u.x + z * u.z; if absf(s) > hb: continue
 		var k := j * nx + i; if a > -face: bar[k] = 1
-		var y := B[k] + film if is_nan(level) or P[k] == 1 else maxf(level, B[k] - 0.12); y += lift; var h := V[k] * S[k]; var ov := B[k] + h - y; if ov <= 0.0: continue
+		var y := B[k] + film if is_nan(level) or P[k] == 1 else maxf(level + _tilt(z + c.z), B[k] - 0.12); y += lift; var h := V[k] * S[k]; var ov := B[k] + h - y; if ov <= 0.0: continue
 		var tk := minf(h, ov); var q := tk / S[k]; if V[k] - q < 1e-6: q = V[k]
 		var g := 0.0; if P[k] == 0 and ov > h: g = (ov - h) / SpillWorld.KR_DUMP; sp.ground_add(x + c.x, z + c.z, -g); cut_kg += g * SpillWorld.A * SpillWorld.RHO_B; chip += (ov - h) * K * K / maxf(step, 0.1)      # коренное: из рельефа в призму
 		V[k] -= q; q += g; if q <= 0.0: continue
 		var go_ := (0.16 - a) / dn; var ti := clampi(int((x + dv_.x * go_ + c.x + 1000.0) / K) - x0, 0, nx - 1); var tj := clampi(int((z + dv_.z * go_ + c.z + 1000.0) / K) - z0, 0, nz - 1); var t := tj * nx + ti; S[t] = (V[t] * S[t] + q * SpillWorld.KR) / (V[t] + q); V[t] += q
+	_ruts(c, u, n, hb, step, x0, z0, nx, nz, V, S)
 	SpillWorld.relax(nx, nz, W, 5, bar); prism = 0.0; _loose = 0.0; _chip = lerpf(_chip, chip, 0.4)
 	for j in nz: for i in nx:
 		var k := j * nx + i; if V[k] <= 0.0: continue
@@ -139,6 +152,37 @@ func _blade(ds: float) -> void:
 		var over := maxf(0.0, V[k] * S[k] - film * 2.0) * K * K; prism += over / S[k]; _loose += over
 	sp.store_win(x0, z0, nx, nz, W)
 	var dc := DustClouds.get_me(); if dc != null and v > 0.2 and prism > 0.05: dc.puff(c + n * 0.6 + Vector3.UP * 0.3, minf(40.0, DustClouds.drop_g(prism * SpillWorld.RHO_B * 0.05, 2.0, dc.wet())), 0.8, n * v * 0.5 + Vector3.UP * 0.3)
+
+## Колеи живого грунта под кромкой, на каждом шаге ножа: гребни срезаются в призму, впадины заполняются из неё же. Объём сохраняется
+func _ruts(c: Vector3, u: Vector3, n: Vector3, hb: float, step: float, x0: int, z0: int, nx: int, nz: int, V: PackedFloat32Array, S: PackedFloat32Array) -> void:
+	var sf: SoilField = SoilField.get_me()
+	if sf == null or sf.tiles.is_empty():
+		return
+	var y: float = clampf(_edge_y(c.x, c.z) - sp.hard(c.x, c.z), 0.0, 0.4)      # кромка над грунтом
+	var have: float = minf(_loose * 0.5, 1.5)
+	var rest: float = sf.blade(c - u * hb - n * step, c + u * hb - n * step, n, y, step, have)
+	var d: float = rest - have                       # плюс — срезано с гребней, минус — ушло в колеи, м³ рыхлого
+	if absf(d) < 0.0005:
+		return
+	var K: float = SpillWorld.C
+	var L: PackedInt32Array = PackedInt32Array()
+	for j: int in nz:
+		for i: int in nx:
+			var x: float = (x0 + i + 0.5) * K - 1000.0 - c.x
+			var z: float = (z0 + j + 0.5) * K - 1000.0 - c.z
+			var a: float = x * n.x + z * n.z
+			if a > 0.0 and a < 0.7 and absf(x * u.x + z * u.z) < hb and (d > 0.0 or V[j * nx + i] > 0.0):
+				L.append(j * nx + i)
+	if L.is_empty():
+		return
+	var q: float = d / (K * K * L.size())
+	for k: int in L:
+		if d > 0.0:
+			var v0: float = q / SpillWorld.KR
+			S[k] = (V[k] * S[k] + q) / (V[k] + v0)
+			V[k] += v0
+		else:
+			V[k] = maxf(0.0, V[k] + q / maxf(S[k], 1.0))
 
 # ================= бульдозер на отвале =================
 var rounds := 0
@@ -149,15 +193,15 @@ func _site(p: Vector3, crest: float) -> float:
 	return q * SpillWorld.A
 ## Навал у бровки: по две полосы на нож. Первый проход полосы сталкивает грунт под откос, второй — останавливается в 3 м от бровки и оставляет призму валом
 func doze(p: Vector3, crest: float) -> void:
-	var hs := []; for a in range(-5, 6): for b in range(9, 25): hs.append(sp.hard(p.x + a, crest + b))
-	hs.sort(); level = hs[hs.size() / 2] + 0.02; var first := true                                      # отметка площадки — медиана: срезаются только бугры, а не вся площадка
+	var hs := []; for a in range(-5, 6): for b in range(16, 30): hs.append(sp.hard(p.x + a, crest + b))
+	hs.sort(); level = hs[hs.size() / 2] + 0.02; tilt_z = crest; var first := true                                      # отметка площадки — медиана: срезаются только бугры, а не вся площадка
 	for pas in 6:                                                                                        # навал самосвала — ≈ 59 м³, нож несёт 8–10: сталкивать, пока на месте больше, чем нужно на вал
 		var berm := pas == 5 or (pas > 0 and _site(p, crest) < 35.0)
 		for lat in [-3.6, 0.0, 3.6]:
 			await go([Vector3(p.x + lat, 0, p.z + 14.0)], 1.8, false, not first); first = false
 			await go([Vector3(p.x + lat, 0, crest + (7.6 if berm else 3.9))], 1.0, true)
 		rounds = pas + 1; if berm: break
-	await go([Vector3(p.x, 0, p.z + 16.0)], 1.6, false, true); level = NAN; sp.bake(Vector3(p.x, 0, crest), 12.0)
+	await go([Vector3(p.x, 0, p.z + 16.0)], 1.6, false, true); level = NAN; tilt_z = NAN; sp.bake(Vector3(p.x, 0, crest), 12.0)
 
 ## Крупные камни: наехать передним отвалом под 28° к оси дороги и столкнуть к обочине, вернуться задним ходом
 func _push_big(axis: Array, half_w: float) -> void:
@@ -175,14 +219,31 @@ var pushed := 0
 # ================= автогрейдер на дороге =================
 ## Рабочий цикл: раз в минуту ищет засорённый участок технологической дороги, едет туда, чистит его к обочине и возвращается
 static func grader_loop(a: AuxVehicle) -> void:
+	await a.get_tree().create_timer(60.0, false).timeout
 	while a.is_inside_tree():
-		await a.get_tree().create_timer(60.0, false).timeout
-		var s := SpillWorld.get_me(); if s == null or a.fault != null or a.service or a.at_service or a.moving: continue
-		var q: Dictionary = s.dirty_road(); if q.is_empty(): continue
+		await a.get_tree().create_timer(8.0, false).timeout
+		var s := SpillWorld.get_me()
+		if s == null or a.fault != null or a.service or a.at_service or a.moving:
+			continue
+		var q: Dictionary = s.dirty_road()
+		if q.is_empty() or not PitWork.road_free(a, q.e):
+			q = PitWork.next_section(a)                 # просыпей нет — плановая планировка своих дорог
+		if q.is_empty() or not PitWork.road_free(a, q.e):
+			continue
+		var plan: bool = q.has("plan")
+		PitWork.claim(a, q.e)
 		if G.world.args.has("spilltest"): print("засорён участок %s–%s: %.0f кг, ось от %s" % [q.e.a, q.e.b, q.kg, q.axis[0]])
-		a.status = "work"; a.status_text = "Очистка дороги от просыпавшейся породы"; G.add_log("Дороги", "Автогрейдер №%s: на участке %s–%s просыпано %.1f т — выехал на очистку" % [a.number, q.e.a, q.e.b, q.kg / 1000.0])
-		await a.drive_to(q.node, [q.axis[0]], 6.0); await of(a).grade(q.axis, q.hw, 5); if G.world.args.has("spilltest"): print("очищен, осталось на худшем участке: ", s.dirty_road(0.0).get("kg", 0.0))
-		a.status = "idle"; a.status_text = "На стоянке"; await a.drive_to("RMB_YARD", [a.home], 6.0)
+		a.status = "work"
+		a.status_text = "Планировка дороги %s–%s" % [q.e.a, q.e.b] if plan else "Очистка дороги от просыпавшейся породы"
+		if not plan: G.add_log("Дороги", "Автогрейдер №%s: на участке %s–%s просыпано %.1f т — выехал на очистку" % [a.number, q.e.a, q.e.b, q.kg / 1000.0])
+		var f0: Vector3 = ((q.axis[1] as Vector3) - q.axis[0]).normalized()
+		await a.drive_to(q.node, [q.axis[0] - f0 * 11.0] if plan else [q.axis[0]], 6.0)
+		await of(a).grade(q.axis, q.hw, 1 if plan else 5)
+		if G.world.args.has("spilltest"): print("очищен, осталось на худшем участке: ", s.dirty_road(0.0).get("kg", 0.0))
+		PitWork.release(a)
+		a.status = "idle"
+		if plan: continue
+		a.status_text = "На стоянке"
 ## Очистка: проходы вдоль оси от середины к обочине, косой нож каждый раз сдвигает вал дальше. axis — точки оси, side — половина полотна вправо от хода
 func grade(axis: Array, half_w: float, passes: int) -> void:
 	level = NAN; beta = 0.0; await _push_big(axis, half_w); beta = deg_to_rad(40.0); var eff: float = d.b * cos(beta); var gap := (half_w - 0.4 - eff * 0.5 - eff * 0.5) / maxf(1.0, passes - 1.0)

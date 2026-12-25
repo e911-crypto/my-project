@@ -439,6 +439,7 @@ func give_way(to) -> bool:
 		_pre_yield_status = status_text
 		status_text = ("Отъезжает на стоянку в стороне от петли (уступает №%s)" if far else "Уступает дорогу №%s") % to.number
 		_yield_status = status_text
+		_free_nodes()      # уступающий отпускает перекрёсток: иначе самосвал ждёт узел, а машина — самосвал
 		if log_yield: print("  УСТУПАЕТ ", G.format_time(), " ", kind, " №", number, " → №", to.number, " (", to.get("kind"), ")", " в карьере" if in_pit() else " на поверхности")
 		return true
 	return false
@@ -506,7 +507,9 @@ func _physics_process(dt: float) -> void:
 		_scan_t -= dt
 		if _scan_t <= 0.0: _scan_t = 0.4; _scan_mining()
 		if _yield_pt != null: return
-	if not moving: return
+	if not moving:
+		if not _nodes_held.is_empty(): _free_nodes()
+		return
 	var p := global_position; var p2 := Vector2(p.x, p.z)
 	var f := fwd(); var h := Vector2(f.x, f.z).normalized() * (-1.0 if rev else 1.0)
 	while _i < _pts.size() - 1 and (Vector2(_pts[_i].x, _pts[_i].z).distance_to(p2) < maxf(3.0, absf(v_cur))): _i += 1
@@ -563,6 +566,14 @@ func _physics_process(dt: float) -> void:
 			var rel := Vector2(blocking.global_position.x, blocking.global_position.z) - p2
 			if absf(wrapf(atan2(t2.x, t2.y) - atan2(rel.x, rel.y), -PI, PI)) > 0.6: vg = 1.5
 		vt = minf(vt, vg)
+	_node_t -= dt
+	if _node_t <= 0.0:
+		_node_t = 0.25
+		_node_gap = _junction_gap(h, p2)
+	if _node_gap < 1e8:
+		_node_wait += dt
+		if _node_wait < 90.0: vt = minf(vt, sqrt(2.0 * 1.5 * maxf(0.0, _node_gap)))      # дольше полутора минут не ждёт: затор разъезжается сам
+	else: _node_wait = 0.0
 	# стоим за неподвижной помехой дольше 12 с — объезжаем её сбоку
 	# неподвижность помехи — по фактическому перемещению (застрявший в манёвре самосвал тоже «стоит»)
 	if blocking != _blk_ref or (blocking != null and blocking.global_position.distance_to(_blk_pos) > 1.5):
@@ -600,6 +611,45 @@ func _pose(np: Vector3, yaw: float) -> void:
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, _roll_t)
 	var y0 := base_xf.origin.y if feel != null and feel.rigid and base_xf.origin.distance_squared_to(global_position) < 0.25 else global_position.y
 	base_xf = Transform3D(b, Vector3(np.x, lerpf(y0, (yf + yr) * 0.5, 0.3), np.z)); global_transform = base_xf * feel.rel if feel != null and feel.rigid else base_xf
+
+## Очередь на перекрёстке, та же, что у самосвалов (Roads.try_lock): узел занят — стоять за 24 м до него; занял сам — самосвалы ждут
+var _nodes_held: Dictionary = {}
+var _node_t: float = 0.0
+var _node_gap: float = 1e9
+var _node_wait: float = 0.0
+func _junction_gap(h: Vector2, p2: Vector2) -> float:
+	var R: Roads = G.world.roads
+	var best: float = 1e9
+	for id: String in R.nodes:
+		var n: Dictionary = R.nodes[id]
+		if n.degree < 3: continue
+		var to: Vector2 = Vector2(n.pos.x, n.pos.z) - p2
+		var d: float = to.length()
+		var ahead: float = to.dot(h)
+		if _nodes_held.has(id):
+			if (d > 20.0 and ahead < 0.0) or d > 60.0:
+				R.release(id, self)
+				_nodes_held.erase(id)
+			continue
+		if d > 38.0 or d < 16.0 or ahead < d * 0.7 or absf(n.pos.y - global_position.y) > 6.0: continue
+		if _node_wait < 90.0 and _haul_near(n.pos): best = minf(best, d - 24.0)      # самосвалу дорога первому
+		elif R.try_lock(id, self): _nodes_held[id] = true
+		else: best = minf(best, d - 24.0)
+	return maxf(best, 0.0)
+
+## Самосвал подходит к узлу (ближе 45 м, едет к нему) — служебной машине узел не занимать
+func _haul_near(at: Vector3) -> bool:
+	for v: Variant in G.world.vehicles:
+		if not is_instance_valid(v) or not v is HaulTruck: continue
+		var t: HaulTruck = v
+		var to: Vector3 = at - t.global_position
+		if to.length() > 45.0 or absf(t.speed()) < 0.3: continue
+		if to.length() < 8.0 or to.dot(t.global_transform.basis.z) * signf(t.speed()) > 0.0: return true
+	return false
+
+func _free_nodes() -> void:
+	for id: String in _nodes_held: G.world.roads.release(id, self)
+	_nodes_held.clear()
 
 var blocking = null   # машина, перед которой стоим
 var _t_near := 0.0

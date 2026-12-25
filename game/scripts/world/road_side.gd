@@ -196,6 +196,6 @@ static func flush(o: Node3D, D: Dictionary) -> Vector3i:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = RockShapes.small(key.w * 3) if key.z == 0 else (RockShapes.big(key.w * 5 + key.x + key.y) if key.z == 2 else RockShapes.hull(key.w * 5 + key.x * 3 + key.y)); mm.instance_count = X.size()
 		for q in X.size(): var t: Transform3D = X[q]; t.origin -= c0; mm.set_instance_transform(q, t); mm.set_instance_color(q, C[q])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = c0; mi.material_override = mat; mi.visibility_range_end = [150.0, 330.0, 800.0][key.z]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if key.z == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		o.add_child(mi); tot += Vector3i(X.size(), 1, 0)
 	return tot

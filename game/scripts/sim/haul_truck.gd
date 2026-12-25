@@ -123,7 +123,7 @@ static func create(s: Dictionary) -> HaulTruck:
 	_num(t.body_pivot, s.number, 0.22, Vector3(-2.687, 3.456, 0.28) - piv, -PI / 2, Color.BLACK)
 	t.hd = HaulDrive.new(t)
 	t.add_child(VehicleLights.new(t))
-	if t.v2: var so := Soiling.new(t); t.add_child(so); so.age(1.0 + float(hash(str(s.number)) % 60) / 10.0)      # у каждой машины — своё время после мойки, 1…7 ч
+	if t.v2: var so := Soiling.new(t); t.add_child(so); so.age(6.0 + float(hash(str(s.number)) % 120) / 10.0, 0.22)      # у каждой машины — своё время после мойки, 6…18 ч: сутки в карьере
 	return t
 
 ## Ход, тормоза, руль, подвеска, шины — по фактической массе (HaulDrive)
@@ -698,23 +698,10 @@ func _update_load() -> void:
 	load_mi.scale = Vector3(2.95, maxf(0.01, 1.7 * k), 3.9 * (0.7 + 0.3 * k)); load_mi.position.y = 0.3 + 0.75 * k
 	var lm: StandardMaterial3D = load_mat("ore" if load_type == "ore" else "rock").duplicate(); load_mi.material_override = lm
 	lm.uv1_scale *= load_mi.scale                                                  # «шапка» растянута масштабом — камни на фото остаются своего размера
-	# глыбы 0,4–1,2 м по поверхности «шапки» груза (утоплены на треть), крупнее — ближе к краям (скатываются при погрузке)
+	# обломки трёх крупностей по всей «шапке» груза (LoadPile)
 	load_rocks.visible = load_mi.visible
 	if not load_mi.visible: return
-	if load_rocks.multimesh == null:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = RockShapes.hull(3); mm.instance_count = 18
-		load_rocks.multimesh = mm
-	load_rocks.material_override = RockMat.stone("ore" if load_type == "ore" else "rock")
-	var rng := RandomNumberGenerator.new(); rng.seed = hash(number)
-	var sx := 2.95 * 0.92; var sz := 3.9 * (0.7 + 0.3 * k) * 0.92; var top := 1.7 * k
-	for i in 18:
-		var a := rng.randf() * TAU; var r := sqrt(rng.randf()) * 0.95
-		var x := cos(a) * r * sx; var z := sin(a) * r * sz
-		var hgt := top * sqrt(maxf(0.0, 1.0 - r * r)) * 0.92
-		var sz_r := rng.randf_range(0.4, 0.8) + r * rng.randf_range(0.1, 0.45)
-		var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.5))
-		b = b.scaled(Vector3(sz_r * rng.randf_range(0.8, 1.3), sz_r * rng.randf_range(0.6, 0.9), sz_r * rng.randf_range(0.8, 1.3)))
-		load_rocks.multimesh.set_instance_transform(i, Transform3D(b, load_mi.position + Vector3(x, hgt - sz_r * 0.2, z)))
+	LoadPile.fill(load_rocks, RockMat.stone("ore" if load_type == "ore" else "rock"), Vector3(load_mi.scale.x * 0.985, load_mi.scale.y, load_mi.scale.z * 0.985), load_mi.position, hash(number))
 
 func run() -> void:
 	var mining: Mining = G.world.mining
@@ -759,7 +746,7 @@ func run() -> void:
 			if service: continue
 			at_park = false; G.world.parking.release(self)
 			var p := global_position
-			await drive_points([p + fwd() * 9.0, Vector3(minf(p.x + 14.0, 84.0), 0, 84)], false, 3.0)   # выезд с линии готовности на магистраль
+			await drive_points([p + fwd() * 9.0, Vector3(minf(p.x + 14.0, 78.0), 0, 84), Vector3(84.0, 0, 84)], false, 5.0)   # выезд с линии готовности на магистраль
 			node_id = "J_PK"
 		if evacuate:   # БВР: выезд из карьера за пределы опасной зоны и ожидание сигнала «Отбой»
 			status = "idle"; status_text = "Эвакуация: массовый взрыв (ожидание отбоя)"

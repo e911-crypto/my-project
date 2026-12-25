@@ -135,9 +135,9 @@ func _ready() -> void:
 		G.inv.from_dict(sv.inv); G.docs.docs = sv.docs.docs; G.docs.counters = sv.docs.counters; G.photo_queue = sv.get("photo_queue", [])
 	TownProps.ensure()
 	var infra := Infrastructure.new(); infra.name = "Infrastructure"; add_child(infra); infra.build()
-	var props := SiteProps.new(); props.name = "SiteProps"; add_child(props); props.build(); TownProps.me.flush(); roads.town.flush_marks()
+	var props := SiteProps.new(); props.name = "SiteProps"; add_child(props); props.build(); Alley.props(TownProps.me); Alley.buildings(self); TownProps.me.flush(); roads.town.flush_marks()
 	var fl := Birds.new(); add_child(fl); fl.setup(terrain)      # птицы
-	var green := TownGreen.new(); add_child(green); green.setup(terrain); green.keep = TownProps.me.spots; green.build(); var wild: Node3D = load("res://scripts/world/town_wild.gd").new(); add_child(wild); wild.setup(terrain, roads); var lit := Litter.new(); add_child(lit); lit.setup(terrain, roads.town); var pw: Node3D = load("res://scripts/world/power_lines.gd").new(); add_child(pw); pw.setup(terrain); LeafFall.ensure(terrain, roads.town); ShadowLights.ensure(); RainFx.ensure()      # деревья, изгородь, цветники и газон
+	var green := TownGreen.new(); add_child(green); green.setup(terrain); green.keep = TownProps.me.spots; green.build(); var alley := Alley.new(); add_child(alley); alley.setup(terrain, green); var wild: Node3D = load("res://scripts/world/town_wild.gd").new(); add_child(wild); wild.setup(terrain, roads); var lit := Litter.new(); add_child(lit); lit.setup(terrain, roads.town); var lf: Node3D = load("res://scripts/world/litter_field.gd").new(); add_child(lf); lf.setup(terrain, roads.town, lit); var pw: Node3D = load("res://scripts/world/power_lines.gd").new(); add_child(pw); pw.setup(terrain); LeafFall.ensure(terrain, roads.town); ShadowLights.ensure(); RainFx.ensure()      # деревья, изгородь, цветники и газон
 	warehouse = Warehouse.new(); warehouse.name = "Warehouse"; add_child(warehouse)
 	maintenance = MaintenanceService.new(); maintenance.name = "Maintenance"; add_child(maintenance)
 	maintenance.setup(warehouse)
@@ -147,6 +147,7 @@ func _ready() -> void:
 	vhms = VhmsService.new(); vhms.name = "VHMS"; add_child(vhms)
 	transport = TransportService.new(); transport.name = "Transport"; add_child(transport)
 	blasting = BlastService.new(); blasting.name = "Blasting"; add_child(blasting)
+	var work := PitWork.new(); work.name = "PitWork"; add_child(work); work.setup.call_deferred()      # свои задания у погрузчика, второго бульдозера, буровых и служебных машин
 	components = ComponentSystem.new(); components.name = "Components"; add_child(components); components.call_deferred("setup")
 	wear = WearSystem.new(); wear.name = "Wear"; add_child(wear); wear.call_deferred("setup")
 	development = Development.new(); development.name = "Development"; add_child(development)
@@ -221,6 +222,9 @@ func _ready() -> void:
 	if args.has("camveh"): _cam_to_veh()
 	if args.has("drivedemo"): _drive_demo(str(args.drivedemo))
 	world_ready = true
+	LightMast.start(mining, terrain)
+	SiteCables.start(terrain, self)
+	TrackHistory.start(self)
 	G.add_log("Руководитель проекта", "Смена началась. Техника выходит на линию.", "good")
 	if args.has("to"):   # отладка: внеочередной цикл ТО сегодня (номера через запятую, вид ТО — первый по графику)
 		for item in str(args.to).split(","):   # «715», «716:ТО2» или «716:ТО2:field» (полевое ТО)
@@ -306,12 +310,9 @@ func _ready() -> void:
 		var bf: Dictionary = mining.faces.get(str(args.blast), {})
 		if not bf.is_empty(): blasting.call_deferred("run", bf, true)
 		blasting.force_hit = args.has("rockhit")
-	if args.has("carve"):   # отладка: рельеф забоя после N взрывов (--carve=EX1:3)
-		var cp: PackedStringArray = str(args.carve).split(":"); var cf: Dictionary = mining.faces.get(cp[0], {})
-		if not cf.is_empty():
-			var cc: Vector3 = cf.pile.global_position
-			terrain.carve_block(cc, cf.f, cf.s if cf.has("s") else Vector3(-cf.f.z, 0, cf.f.x), 6.0, 10.0 + 6.0 * mini(int(cp[1]) if cp.size() > 1 else 1, 2), 17.0, terrain.height_at(cc.x - cf.f.x * 14.0, cc.z - cf.f.z * 14.0)); terrain.refresh()
-			print("ЗАБОЙ ", cp[0], " центр ", cc, " f ", cf.f)
+	if args.has("carve"):   # отладка: рельеф после N взрывов (--carve=EX1:3,EX2:5)
+		for one: String in str(args.carve).split(","):
+			PitGrowth.stand(mining.faces.get(one.get_slice(":", 0), {}), int(one.get_slice(":", 1)))
 	if args.has("pitvisit"):   # отладка: отправить служебный транспорт на дно карьера (номера через запятую или all) — проверка, что он уступает горной технике
 		var pv: PackedStringArray = str(args.pitvisit).split(",")
 		for av in vehicles:
@@ -351,7 +352,7 @@ const STALL_W := {"hilux": 3.4, "l200": 3.4, "patriot": 3.4, "uaz": 3.5, "paz": 
 func _spawn_fleet() -> void:
 	for s0 in Fleet.LIST:
 		var s := Fleet.spec(s0)
-		if s.has("arrival_day") and not (args.has("dozernow") and s.kind == "dozer"): pending.append(s); continue   # поступит позже: тралы, сборка (этап «Поставка техники»); --dozernow — отладка
+		if s.has("arrival_day") and args.has("schedule"): pending.append(s); continue   # --schedule: поступление по графику (тралы, сборка); без ключа весь парк сразу в работе — решение заказчика 25.12.2026
 		_spawn_one(s)
 	G.hour_passed.connect(_check_arrivals)
 	_check_arrivals.call_deferred(G.date())
@@ -415,7 +416,9 @@ func _spawn_one(s: Dictionary) -> void:
 				var a := AuxVehicle.create(s); add_child(a); a._setup_driver(); vehicles.append(a); a.add_child(VehicleLights.new(a))
 				if s.kind == "dozer" and dump_dozer == null:          # первый введённый бульдозер сразу едет на отвал (планировка), второй — в резерве
 					dump_dozer = a; a.run.call_deferred()
-				if s.kind == "grader" and road_grader == null: road_grader = a; a.run.call_deferred()
+				if s.kind == "grader":                              # оба грейдера в работе: просыпи, потом плановая планировка своих дорог
+					if road_grader == null: road_grader = a
+					a.run.call_deferred()
 				# две стоянки: спецтехника — у РМУ (носом к проезду площадки), служебные машины и автобусы — у АБК
 				var lot: Dictionary = _lots["lv"] if s.kind in LV_KINDS else _lots["heavy"]
 				var wdt: float = STALL_W.get(s.kind, 4.0)
@@ -548,6 +551,8 @@ func _auto_shot() -> void:
 		hud._set_speed(1)
 		get_viewport().disable_3d = false
 		if args.has("saveexit"): G.save_game(); print("СОХРАНЕНО ", G.format_time(), " документов: ", G.docs.docs.size()); get_tree().quit(); return
+	if args.has("zzloader"): await load("res://scripts/dev/zz_loader.gd").run(self, float(args.zzloader)); return
+	if args.has("workcheck"): await load("res://scripts/dev/work_check.gd").run(self, float(args.workcheck)); return      # отладка: кто что делает и где стоит
 	var sim := float(args.get("sim", "0")) if not args.has("until_h") else 0.0
 	if sim > 0.0:
 		hud._set_speed(int(args.get("speed", "10")))
