@@ -1,0 +1,1 @@
+. @S@/env.sh; cp $S/int48/dump.gd $S/int48/game/scripts/dev/door_check.gd; bash $S/int48/g.sh dump 900 --doorcheck; cp $S/int48/door_check.keep $S/int48/game/scripts/dev/door_check.gd; echo КОНЕЦ >> $S/int48/log/g_dump.txt

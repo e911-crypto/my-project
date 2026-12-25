@@ -1,0 +1,1 @@
+. @S@/env.sh; . $S/int48/lk.sh; cd $S/int48/tools; nice timeout 3000 python3 bed_sim.py $S/int48/tools/bed_new.npz > $S/int48/log/bed.txt 2>&1; r=$?; echo "rc $r $(date +%T)" >> $S/int48/log/bed.txt; [ $r = 0 ] && mv $S/int48/tools/bed.npz $S/int48/tools/bed_stub.npz && mv $S/int48/tools/bed_new.npz $S/int48/tools/bed.npz

@@ -1,0 +1,1 @@
+. @S@/env.sh; date +%T; cat $S/int48/log/q3.txt $S/int48/log/geo_camp.txt; for p in "$@"; do echo "[$p]"; grep -v "Deprec\|use_nodes" $S/int48/log/bake_$p.txt | tail -1 | cut -c1-150; done; free -m | sed -n 2p; ps -eo pid,rss,etimes,args --sort=-rss | head -4 | tail -3 | cut -c1-130

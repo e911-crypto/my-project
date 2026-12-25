@@ -1,0 +1,2 @@
+# po.sh — краткое состояние моей очереди (до 38 с ожидания смены строки в журнале)
+S=@S@; f() { tail -qn 1 $S/rmu48/log/bake_*.txt $S/rmu48/log/vws_store_in.txt $S/rmu48/log/step.txt 2>/dev/null; }; a=$(f); for i in $(seq 12); do sleep 3; [ "$(f)" != "$a" ] && break; done; date +%T; f; tail -qn 1 $S/int48/log/bed.txt | cut -c1-100; awk '/^MemAvailable|^SwapFree/{s+=$2} END{print "память+подкачка ГБ", int(s/1048576)}' /proc/meminfo; ls $S/m48/pic/q3 | wc -l; pgrep -f -- '--seasons=' > /dev/null && echo "съёмка идёт"

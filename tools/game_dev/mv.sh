@@ -1,0 +1,3 @@
+# mv.sh <имя> [ключи] — стенд машины (scripts/dev/model_view.tscn); без --views — без окна
+. @S@/env.sh; export XDG_DATA_HOME=$S/m48/xdg_mv VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json; n=$1; shift; cd $S/m48/game; mkdir -p $S/m48/pic/mv_$n; G4=$S/godot48/Godot_v4.8-stable_linux.x86_64
+case "$*" in *--views=*) timeout ${T:-600} xvfb-run -a -s "-screen 0 ${RES:-1600x1000}x24" $G4 --path . --rendering-driver vulkan --rendering-method forward_plus --resolution ${RES:-1600x1000} --audio-driver Dummy res://scripts/dev/model_view.tscn -- --out=$S/m48/pic/mv_$n "$@";; *) timeout ${T:-110} $G4 --headless --path . res://scripts/dev/model_view.tscn -- "$@";; esac > $S/m48/log/mv_$n.txt 2>&1; echo "rc $?" >> $S/m48/log/mv_$n.txt

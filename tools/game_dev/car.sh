@@ -1,0 +1,2 @@
+. @S@/env.sh; export XDG_DATA_HOME=$S/m48/xdg_c VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json; cd $S/m48/game
+timeout 170 xvfb-run -a -s "-screen 0 1920x1080x24" $S/godot48/Godot_v4.8-stable_linux.x86_64 --path . --rendering-driver vulkan --rendering-method forward_plus --resolution 1920x1080 --audio-driver Dummy -s scripts/dev/car_shot.gd -- $S/m48/pic/car "$@" > $S/m48/log/car.txt 2>&1; echo rc $? >> $S/m48/log/car.txt

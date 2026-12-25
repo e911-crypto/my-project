@@ -1,0 +1,2 @@
+# w.sh <файл> <шаблон> — ждать до 9,5 минуты появления строки
+. @S@/env.sh; for i in $(seq 57); do grep -qE "$2" $1 2>/dev/null && break; sleep 10; done; date +%T; cat $S/int48/log/q5.txt; f=$(ls -t $S/int48/log/bake_* | head -1); echo "$(basename $f): $(grep -v 'Deprec\|use_nodes' $f | tail -1 | cut -c1-120)"; tail -4 $S/int48/log/q_camp.txt 2>/dev/null; free -m | awk '/^Mem/{print "своб", $7}/^Swap/{print "подкачка", $4}'; df -m /tmp | awk 'NR==2{print "диск", $4}'

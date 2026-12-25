@@ -1,0 +1,1 @@
+S=@S@; for i in $(seq 13); do sleep 3; tail -n 1 $S/rmu48/log/${1:-bake_rmu_off}.txt | grep -q "^rc\|КОНЕЦ" && break; done; date +%T; grep -a "FINISHED\|^rc\|КОНЕЦ" $S/rmu48/log/${1:-bake_rmu_off}.txt | tail -n 1 | cut -c1-110

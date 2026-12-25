@@ -1,0 +1,1 @@
+S=@S@; date -u +%T; ls -t $S/m48/pic/q6/*.png | head -3 | xargs -n1 basename | tr '\n' ' '; echo; tail -1 $S/m48/log/ssn_q6.txt | cut -c1-130; free -m | awk 'NR>1{print $1,$3,$7,$4}'; for n in "$@"; do ls $S/m48/pic/mini_$n | tr '\n' ' '; grep -a "rror\|СТАНОК\|ВИД\|rc" $S/m48/log/mini_$n.txt | tail -5 | cut -c1-220; done
