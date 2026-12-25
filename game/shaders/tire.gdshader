@@ -7,7 +7,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 #include "res://shaders/soil.gdshaderinc"
 
-uniform vec3 albedo : source_color = vec3(0.042, 0.040, 0.038);   // резина с въевшейся пылью; 0,025 в тени читалась чёрной дырой
+uniform vec3 albedo : source_color = vec3(0.055, 0.052, 0.049);   // резина с въевшейся пылью; 0,025 в тени читалась чёрной дырой
 uniform float r_base = 1.2783;          // радиус основания протектора, м
 uniform float lugs = 36.0;              // грунтозацепов на сторону
 instance uniform float wear = 0.0;
@@ -54,7 +54,7 @@ void vertex() {
 float n3(vec3 p) { return 0.5 + 0.25 * sin(p.x * 1.7 + sin(p.y * 2.3)) + 0.25 * sin(p.z * 2.9 + sin(p.x * 1.3)); }
 
 void fragment() {
-	vec3 c = albedo * COLOR.rgb;
+	vec3 c = albedo * mix(vec3(0.35), vec3(1.0), COLOR.rgb);
 	float rough = 0.88;
 	// заполированный верх изношенных грунтозацепов: светлее и глаже; сколы — темнее и шероховатее
 	float pol = tread * clamp(wear * 1.3, 0.0, 1.0);

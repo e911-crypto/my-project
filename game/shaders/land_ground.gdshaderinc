@@ -45,6 +45,12 @@ float lg_rock_h(sampler2D ta, vec2 st, float lod) {
 // доля разбитой выветрелой скалы: верхние уступы и зоны дробления
 float lg_shat(vec3 w) { return smoothstep(0.42, 0.62, lf_noise(vec2(w.x + w.z, w.x - w.z) / 61.0 + 3.0) * 0.7 + smoothstep(-34.0, -4.0, w.y) * 0.45); }
 
+// Крупная пестрота грунта — из тех же фотосканов камня в двух больших масштабах (плитки 7,3 и 24 м, повёрнуты): у пятен резкий каменистый край. Гладкий шум давал акварельные разводы. x — мельче, y — крупнее, среднее 1
+vec2 lg_crisp(vec2 p, vec2 dx, vec2 dy) {
+	mat2 A = mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80)) / 7.3, B = mat2(vec2(-0.28, 0.96), vec2(-0.96, -0.28)) / 24.0;
+	return clamp(vec2(dot(textureGrad(dg_rub_d, A * p, A * dx, A * dy).rgb, vec3(0.333)) / 0.196, dot(textureGrad(dg_pad_d, B * p, B * dx, B * dy).rgb, vec3(0.333)) / 0.19), 0.35, 1.8);
+}
+
 struct LgZone { float sd; float steppe; float rock; float rub; float rill; vec3 zone; };      // дорога, доля степи, доля скалы, рыхлость, борозды, цвет породы щебня
 
 // Что где лежит: по цвету зоны, крутизне и расстоянию до дороги; границы рваные
@@ -117,6 +123,9 @@ void lg_steppe(vec3 w, vec2 dx, vec2 dy, float px, vec3 n, float dist, float roa
 	// крупная неоднородность — видна с отвала: увалы светлее и суше, ложбины темнее
 	float far = lf_noise(LF_R2 * p / 330.0 + 2.0) * 0.55 + lf_noise(LF_R1 * p / 97.0 + 6.0) * 0.30 + lf_noise(p / 29.0 + 1.0) * 0.15;
 	c *= mix(vec3(0.80, 0.84, 0.80), vec3(1.20, 1.15, 1.10), smoothstep(0.25, 0.75, far));
+	// кочки, дернины и тени между ними на среднем расстоянии: на снимках сухой степи разброс светлоты 32…68, а не ровный тон
+	float pg = sqrt(max(length(dx) * length(dy), 1e-8)); vec3 tw = (1.0 - smoothstep(vec3(0.10, 0.32, 1.1), vec3(0.34, 1.0, 3.6), vec3(pg))) * smoothstep(12.0, 55.0, dist);
+	float tf = (lf_noise(p / 0.42 + 9.0) - 0.5) * tw.x * 0.95 + (lf_noise(LF_R1 * p / 1.25 + 3.0) - 0.5) * tw.y * 0.55 + (lf_noise(LF_R2 * p / 4.3 + 7.0) - 0.5) * tw.z * 0.22; c *= clamp(1.0 + tf * mix(0.8, 1.15, k), 0.45, 1.5); g += vec2(lf_noise(p / 0.9 + 21.0) - 0.5, lf_noise(p / 0.9 + 57.0) - 0.5) * tw.y * 0.6;
 	c = mix(c, vec3(0.30, 0.262, 0.212), 0.42 * exp(-max(road, 0.0) / 9.0) * (1.0 - bare));      // пыль с дороги осела на траве
 }
 

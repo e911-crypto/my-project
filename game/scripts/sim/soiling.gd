@@ -69,7 +69,8 @@ func _ready() -> void:
 			var b := mi.get_active_material(i) as BaseMaterial3D
 			if b != null: mi.set_surface_override_material(i, _mat(b, org, wheel))
 		_mi.append(mi); _wi.append(wi)
-	_push()
+	age(1.2)                       # машина в работе: сутки без мойки, шины в дорожной пыли (сохранение ставит свои числа позже)
+	if G.world != null and G.world.get("env_ctrl") != null and float(G.world.env_ctrl.snow_cover) > 0.2: top *= 0.15; side *= 0.5; wall *= 0.35; tread *= 0.3; _push()
 
 ## Состояние после h часов работы без мойки (сухая дорога; w — доля сырых смен)
 func age(h: float, w := 0.15) -> void:

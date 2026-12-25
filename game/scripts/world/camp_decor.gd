@@ -1,5 +1,6 @@
 class_name CampDecor
 extends SiteProps
+const TUBS := [[282.9, 152.4], [291.1, 155.4], [250.6, 155.0], [323.4, 155.0]]      # вазоны
 ## Благоустройство вахтового городка: деревья (берёзы — ели заменены; вязы без листвы), живые изгороди,
 ## клумбы и грядки (зимой под снегом), дорожки, поддоны для мойки и чистки обуви у каждого выхода,
 ## курилки с навесом, беседка, спортивная площадка, лавочки, урны, фонари, стенды, сушилка для белья.
@@ -12,54 +13,25 @@ var m_stone := _mat(Color(0.6, 0.58, 0.55), 0.95); var m_shrub := _mat(Color(0.1
 var rng := RandomNumberGenerator.new()
 
 func decorate(o: Vector3, wing_x: Array, cz1: float, wl: float, half_bar: float, south_z: float) -> void:
-	M = Kit.mats(); k = Kit.new(); rng.seed = 1977
-	var half_w: float = 7.28                       # полуширина крыла
-	var z_tip: float = cz1 + wl
-	# ---- дворики между крыльями: дорожка, клумбы, лавочки, урны, молодые деревья, фонари ----
-	for i in 2:
-		var x0: float = wing_x[i] + half_w; var x1: float = wing_x[i + 1] - half_w; var xc := (x0 + x1) * 0.5
-		k.box(m_pave, Vector3(1.8, 0.08, wl - 2.0), Vector3(xc, _y(xc, cz1 + wl * 0.5) + 0.05, cz1 + wl * 0.5))
-		var z := cz1 + 5.0
-		var n := 0
-		while z < z_tip - 4.0:
-			if n % 3 == 0:
-				flowerbed(xc - 3.6, z); flowerbed(xc + 3.6, z)
-			elif n % 3 == 1:
-				bench(xc - 1.5, z, PI / 2.0); bench(xc + 1.5, z, -PI / 2.0); bin(xc - 1.5, z + 1.3); bin(xc + 1.5, z + 1.3)
-			else:
-				pine(xc - 4.2, z, 0.55); birch(xc + 4.2, z, 0.8)
-			z += 6.0; n += 1
-		lamp(xc - 1.2, cz1 + wl * 0.33, PI / 2.0); lamp(xc + 1.2, cz1 + wl * 0.7, -PI / 2.0)
-		if i == 1: garden(xc, z_tip - 8.0)      # грядки во втором дворике
-	# ---- у каждого выхода: поддон для мойки и чистки обуви, урна, лавочка ----
-	for wi in 3:
-		var ex: float = wing_x[wi]
-		boot_tray(ex + 1.9, z_tip + 3.6, 0.0); bin(ex - 2.3, z_tip + 3.3); bench(ex + 4.5, z_tip + 3.0, PI)
-	for sx in [-1.0, 1.0]:
-		var bx: float = o.x + sx * (half_bar + 4.0)
-		boot_tray(bx, o.z + 3.2, PI / 2.0); bin(bx, o.z + 5.2)
-	# ---- север: курилки (вдали от входов), беседка, спортплощадка, сушилка, стенд ----
-	var zn := z_tip + 13.0
-	smoking(o.x - 40.0, zn); smoking(o.x + 40.0, zn)
-	gazebo(o.x - 13.0, zn + 2.0)
-	sports(o.x + 13.0, zn + 1.0)
-	dryer(o.x - 26.8, zn + 6.0)
-	banner(o.x + 9.0, z_tip + 8.2, PI, 3.0, 1.2, "rasporyadok")
-	# ---- ели в кадках у торцевых выходов перекладины ----
-	for sx in [-1.0, 1.0]:
-		spruce_tub(o.x + sx * (half_bar + 3.0), south_z + 0.6); spruce_tub(o.x + sx * (half_bar + 3.0), o.z + 8.5)
-	# ---- периметр у ограждения: деревья и живая изгородь ----
-	var x := 240.0
-	while x < 334.0:
-		if rng.randf() < 0.55: pine(x, 243.0, rng.randf_range(0.8, 1.3))
-		else: birch(x, 243.0, rng.randf_range(0.9, 1.3))
-		x += rng.randf_range(5.0, 8.0)
-	var zz := 170.0
-	while zz < 240.0:
-		hedge(239.5, zz, 4.0); hedge(334.5, zz, 4.0)
-		if rng.randf() < 0.5: pine(240.5, zz + 2.0, rng.randf_range(0.7, 1.1))
-		if rng.randf() < 0.5: birch(333.5, zz + 2.0, rng.randf_range(0.8, 1.2))
-		zz += 6.0
+	M = Kit.mats(); k = Kit.new(); rng.seed = 1977; var tp := TownProps.ensure()
+	var z_tip: float = cz1 + wl; var plamp := func(x: float, z: float, r: float) -> void: lamp(x, z, r, true, true)
+	# ---- дворики между крыльями: лавки на площадках лицом друг к другу, фонари вдоль дорожек ----
+	for q: Array in [[273.6, 194.0, 2.45], [300.4, 190.0, 2.45], [273.4, 172.6, 2.05], [300.6, 209.0, 2.05]]:
+		bench(q[0] - q[2], q[1], PI / 2.0); bench(q[0] + q[2], q[1], -PI / 2.0); bin(q[0] - q[2] + 0.1, q[1] + 1.35)
+	along([Vector2(273.4, 166.5), Vector2(273.3, 172.6), Vector2(274.0, 183.0), Vector2(273.6, 194.0), Vector2(273.0, 206.0), Vector2(273.6, 217.0)], 13.0, 1.45, plamp, 0.9)
+	along([Vector2(300.4, 166.5), Vector2(300.8, 178.0), Vector2(300.4, 190.0), Vector2(300.0, 200.0), Vector2(300.6, 209.0), Vector2(300.4, 217.0)], 13.0, 1.45, plamp, 0.9)
+	along([Vector2(245.6, 156.5), Vector2(246.1, 172.0), Vector2(245.0, 190.0), Vector2(246.2, 208.0), Vector2(247.4, 219.0)], 15.0, 1.65, plamp)
+	along([Vector2(328.6, 156.5), Vector2(328.0, 172.0), Vector2(329.2, 190.0), Vector2(328.2, 208.0), Vector2(326.6, 219.0)], 15.0, 1.65, plamp)
+	along([Vector2(249.4, 224.5), Vector2(268.0, 224.8), Vector2(287.0, 224.2), Vector2(306.0, 224.8), Vector2(324.6, 224.5)], 12.5, 1.95, plamp, 0.7, 1)
+	# ---- у каждого выхода: поддон для чистки обуви, урна, лавка на аллее ----
+	for ex: float in wing_x: boot_tray(ex + 1.75, z_tip + 3.5, 0.0); bin(ex - 2.0, z_tip + 3.3); bench(ex + 4.6, z_tip + 4.3, 0.0); bench(ex - 4.6, z_tip + 4.3, 0.0)
+	for sx: float in [-1.0, 1.0]: var bx: float = o.x + sx * (half_bar + 3.4); boot_tray(bx, o.z + 2.7, PI / 2.0); bin(bx, o.z - 2.6)
+	# ---- отдых: курилки поодаль от входов, беседка, спортплощадка, стол на площадке, сушилка белья ----
+	for x: float in [247.0, 327.0]: tp.add("smoke", x, 232.4, PI if x > 300.0 else PI, 2.4); banner(x + (2.7 if x < 300.0 else -2.7), 229.3, PI, 1.5, 0.5, "kurenie", 1.9)
+	tp.add("gazebo", 274.0, 234.2, 0.35, 3.0); tp.add("s_picnic", 284.7, 234.2, 0.5, 1.6); tp.add("s_picnic", 289.6, 231.0, -0.4, 1.6); bin(290.6, 234.4); bin(271.4, 230.9)
+	sports(o.x + 13.0, z_tip + 14.0); dryer(260.2, 237.6)
+	banner(291.6, 228.0, PI, 3.0, 1.2, "rasporyadok")
+	for q: Array in TUBS: tp.add("tub", q[0], q[1], 0.0, 0.5)
 	k.build(self)
 
 # ---------- элементы ----------

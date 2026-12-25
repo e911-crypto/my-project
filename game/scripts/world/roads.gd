@@ -6,6 +6,7 @@ extends Node3D
 var nodes := {}      # id -> {pos: Vector3, lock: Object, degree: int}
 var edges: Array = []
 var adj := {}        # id -> [{to, e, rev}]
+var trims := {}      # отступ лент от узлов, м: «id ребра» + «a»/«b»
 var road_mat: StandardMaterial3D
 var main_mat: StandardMaterial3D
 
@@ -247,7 +248,7 @@ func build_visual(T) -> void:
 		mats[ty[0]] = m
 	road_mats = mats
 	# обрезка лент у узлов: место под скруглённое сопряжение
-	var trim := {}
+	var trim := {}; trims = trim
 	for id in nodes:
 		var hwm := 0.0
 		for r in adj[id]: hwm = maxf(hwm, r.e.w / 2.0)
@@ -326,6 +327,7 @@ var _cums := {}
 ## Подъём видимого покрытия над сеткой рельефа: лента дороги и сопряжения узлов — +0,13 м, площадки — +0,11 м, вне покрытия — 0.
 ## По нему ставятся люди, лёгкая техника и прицепы — иначе ступни и колёса «тонут» в покрытии на 11–13 см.
 const LIFT_ROAD := 0.13
+const RINGS := 7
 const LIFT_PAD := 0.11
 const LIFT_CELL := 24.0
 var _lift_hash := {}      # ячейка 24×24 м → [[A: Vector2, B: Vector2, полуширина]] — отрезки осей дорог и круги узлов
@@ -413,7 +415,8 @@ func _junction(T, id: String, trim: Dictionary, mats: Dictionary) -> void:
 		# поперечное сечение ветви (стык с лентой): от «минус»-кромки к «плюс»-кромке
 		var Am: Vector2 = a.p - na * a.hw; var Ami: Vector2 = a.p - na * (a.hw - EDGE_W)
 		outer.append(Am); inner.append(Ami)
-		outer.append(a.p); inner.append(a.p)
+		for o: float in RoadSide.offsets(a.hw):      # те же узлы сечения, что у ленты: стык без щели на любом рельефе
+			if absf(o) < a.hw - EDGE_W - 0.05: var q: Vector2 = a.p + na * o; outer.append(q); inner.append(q)
 		# кривая сопряжения A → B (кубическая Безье с касательными вдоль кромок)
 		var k: float = A.distance_to(B) * (0.66 if arms.size() == 1 else 0.45)
 		var c1: Vector2 = A - a.d * k; var c2: Vector2 = B - b.d * k
@@ -434,10 +437,10 @@ func _junction(T, id: String, trim: Dictionary, mats: Dictionary) -> void:
 		var j := (i + 1) % n
 		var o0: Array = mk.call(outer[i], 0.0 if outer[i] != inner[i] else 1.0); var o1: Array = mk.call(outer[j], 0.0 if outer[j] != inner[j] else 1.0)
 		var i0: Array = mk.call(inner[i], 1.0); var i1: Array = mk.call(inner[j], 1.0)
-		var m0: Array = mk.call((inner[i] + c0) / 2.0, 1.0); var m1: Array = mk.call((inner[j] + c0) / 2.0, 1.0)
 		if outer[i] != inner[i] or outer[j] != inner[j]: _quad(st, o0, o1, i1, i0)
-		_quad(st, i0, i1, m1, m0)
-		_tri(st, m0, m1, vc)
+		for r in RINGS:      # кольца к центру через 2–4 м: полотно повторяет перегиб, а не срезает его хордой
+			if r == RINGS - 1: _tri(st, i0, i1, vc); break
+			var u := float(r + 1) / RINGS; var m0: Array = mk.call(inner[i].lerp(c0, u), 1.0); var m1: Array = mk.call(inner[j].lerp(c0, u), 1.0); _quad(st, i0, i1, m1, m0); i0 = m0; i1 = m1
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit()
 	mi.material_override = mats.get(wide.type, mats.haul)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

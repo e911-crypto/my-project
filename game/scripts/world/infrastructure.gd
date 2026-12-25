@@ -64,7 +64,8 @@ func _glb(name: String, o: Vector3, rot_y := 0.0) -> bool:
 	cs.shape = mi.mesh.create_trimesh_shape(); sb.add_child(cs)
 	sb.position = mi.position; sb.rotation.y = rot_y; add_child(sb)
 	_doors(name, mi.position, rot_y)
-	_lights(name, mi.position, rot_y)
+	if RoomSet.has(name): RoomSet.make(name, self, mi.position, rot_y)      # отделка и обстановка с рассчитанным светом
+	else: _lights(name, mi.position, rot_y)
 	return true
 
 ## Освещение помещений: точечный свет у каждого потолочного светильника (<имя>.lights.json); включается, когда камера ближе 60 м
@@ -86,6 +87,7 @@ func _doors(name: String, pos: Vector3, rot_y: float) -> void:
 	var path := BLD + name + "_doors.glb"
 	if not ResourceLoader.exists(path): return
 	var root := Node3D.new(); root.name = name + "_doors"; root.position = pos; root.rotation.y = rot_y; add_child(root)
+	var lj: Variant = JSON.parse_string(FileAccess.get_file_as_string(BLD + name + "_doors.json")) if FileAccess.file_exists(BLD + name + "_doors.json") else null; var lims: Dictionary = lj if lj is Dictionary else {}
 	var sc: Node = (load(path) as PackedScene).instantiate()
 	for ch in sc.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = ch
@@ -96,9 +98,11 @@ func _doors(name: String, pos: Vector3, rot_y: float) -> void:
 			p = p.get_parent()
 		mi.get_parent().remove_child(mi); mi.owner = null
 		for i in mi.mesh.get_surface_count():
-			mi.set_surface_override_material(i, GlbModel._material(mi.mesh.surface_get_material(i)))   # затенение из Blender — в цвет
+			var sm := mi.mesh.surface_get_material(i); var gk := str(sm.resource_name).get_slice(".", 0) if sm != null else ""
+			mi.set_surface_override_material(i, TexLib.glass(gk.substr(4)) if gk.begins_with("bld_glass") else GlbModel._material(sm))   # затенение из Blender — в цвет
 		mi.transform = Transform3D.IDENTITY
 		var d := AutoDoor.new(); d.transform = xf; root.add_child(d); d.add_child(mi); d.setup(mi)
+		var lm: Variant = lims.get(str(mi.name)); if lm is Array: d.lim = Vector2(minf(deg_to_rad(lm[0]), AutoDoor.OPEN), minf(deg_to_rad(lm[1]), AutoDoor.OPEN))
 	sc.queue_free()
 
 func _flush_mm() -> void:
@@ -106,7 +110,7 @@ func _flush_mm() -> void:
 		var xf: Array = _mm[name]
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = GlbModel.load_merged(BLD + name + ".glb").mesh; mm.instance_count = xf.size()
-		TexLib.apply_mesh(mm.mesh)
+		TexLib.apply_mesh(mm.mesh, true)
 		for i in xf.size(): mm.set_instance_transform(i, xf[i])
 		var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; add_child(mmi)
 	_mm.clear()
@@ -146,13 +150,13 @@ func _room(model: String, gpos: Vector3, rot_y: float) -> void:
 	_mm[model].append(xf); _rooms.append([model, xf])
 
 func _flush_rooms() -> void:
-	var sb := StaticBody3D.new(); sb.name = "CampRooms"; add_child(sb)
+	var sb := StaticBody3D.new(); sb.name = "CampRoomsBody"; add_child(sb)
 	for r in _rooms:
-		var model: String = r[0]; var xf: Transform3D = r[1]
+		var model: String = r[0]; var xf: Transform3D = r[1]; var fit: String = model + (r[2] if r.size() > 2 else ""); var baked := RoomSet.has(fit)      # обстановка с рассчитанным светом (CampRooms)
 		if not _shape_cache.has(model):
 			_shape_cache[model] = GlbModel.load_merged(BLD + model + ".glb").mesh.create_trimesh_shape()
 			var ip := BLD + model + "_int.glb"
-			_int_cache[model] = GlbModel.load_merged(ip).mesh if ResourceLoader.exists(ip) else null
+			_int_cache[model] = GlbModel.load_merged(ip).mesh if not baked and ResourceLoader.exists(ip) else null
 			if _int_cache[model] != null:
 				TexLib.apply_mesh(_int_cache[model]); _shape_cache[model + "_int"] = _int_cache[model].create_trimesh_shape()
 		var cs := CollisionShape3D.new(); cs.shape = _shape_cache[model]; cs.transform = xf; sb.add_child(cs)
@@ -162,7 +166,8 @@ func _flush_rooms() -> void:
 			add_child(mi)
 			var ci := CollisionShape3D.new(); ci.shape = _shape_cache[model + "_int"]; ci.transform = xf; sb.add_child(ci)
 		_doors(model, xf.origin, xf.basis.get_euler().y)
-		_lights(model, xf.origin, xf.basis.get_euler().y, 22.0)
+		if baked: CampRooms.of(self).add(fit, xf)
+		else: _lights(model, xf.origin, xf.basis.get_euler().y, 22.0)
 	_rooms.clear()
 
 ## Табличка у двери жилой комнаты: номер и фамилии проживающих
@@ -170,6 +175,7 @@ func _room_plate(xf: Transform3D, number: int, residents: Dictionary) -> void:
 	var names: Array = residents.get(number, [])
 	var lines := []
 	for p in names: lines.append(G.staff.short(p))
+	_rooms.back().append("_d" if names.is_empty() else "_c" if bool(names[0].get("female", false)) else ["_a", "_b"][(number * 7 + number / 5) % 2])      # вариант обстановки: свободная, женская, две мужские
 	if lines.is_empty(): lines.append("свободна")
 	_door_sign(xf, "Комната %d" % number, lines, "living")
 
@@ -216,6 +222,7 @@ func _deco(name: String, xf: Transform3D, scl := 1.0) -> MeshInstance3D:
 	if name != "deco_frame":
 		var sb := StaticBody3D.new(); sb.collision_layer = 2; sb.collision_mask = 0
 		var cs := CollisionShape3D.new(); var b := BoxShape3D.new(); var bb: AABB = mi.mesh.get_aabb()
+		if name == "deco_shoerack": bb = AABB(Vector3(-0.61, 0, -0.17), Vector3(1.22, 0.52, 0.34))      # без коврика: по нему ходят
 		b.size = bb.size * scl; cs.shape = b; cs.position = bb.get_center() * scl; sb.add_child(cs); mi.add_child(sb)
 	return mi
 
@@ -243,7 +250,7 @@ func _painting(xf: Transform3D, scl := 1.0) -> void:
 func _camp_decor_inside(o: Vector3, y0: float, half_bar: float, cz0: float, cz1: float, wing_x: Array, wl: float) -> void:
 	var nz := cz1 - 0.07                                      # внутренняя грань северной стены перекладины
 	var face_s := Basis(Vector3.UP, PI)                       # «лицом» к −z (в коридор от северной стены)
-	var x0 := o.x - half_bar; var x1 := o.x + half_bar
+	var x0 := o.x - half_bar; var x1 := o.x + half_bar; var baked := RoomSet.has("room_camp_bar")      # скамьи, цветы, обувницы, доски, кулер — в рассчитанной сцене коридора
 	var cuts := [x0]
 	for wx in wing_x: cuts.append(wx - CAMP_W * 0.5); cuts.append(wx + CAMP_W * 0.5)
 	cuts.append(x1)
@@ -253,18 +260,18 @@ func _camp_decor_inside(o: Vector3, y0: float, half_bar: float, cz0: float, cz1:
 		for i in nwin - 1:                                    # простенки между окнами: картина и скамья
 			var xp := a + L * (i + 1.0) / nwin
 			_painting(Transform3D(face_s, Vector3(xp, y0 + 1.6, nz - 0.02)))
-			_deco("deco_bench", Transform3D(Basis.IDENTITY, Vector3(xp, y0, nz - 0.3)))
-		if k > 0: _deco("deco_ficus", Transform3D(Basis.IDENTITY, Vector3(a + 0.35, y0, nz - 0.32)))
-		if k < cuts.size() - 2: _deco("deco_ficus", Transform3D(Basis.IDENTITY, Vector3(b - 0.35, y0, nz - 0.32)))
-	for sx in [-1.0, 1.0]:                                    # у выходов перекладины: обувница, доска объявлений
+			if not baked: _deco("deco_bench", Transform3D(Basis.IDENTITY, Vector3(xp, y0, nz - 0.3)))
+		if k > 0 and not baked: _deco("deco_ficus", Transform3D(Basis.IDENTITY, Vector3(a + 0.35, y0, nz - 0.32)))
+		if k < cuts.size() - 2 and not baked: _deco("deco_ficus", Transform3D(Basis.IDENTITY, Vector3(b - 0.35, y0, nz - 0.32)))
+	for sx in [] if baked else [-1.0, 1.0]:                   # у выходов перекладины: обувница, доска объявлений
 		var xe: float = o.x + sx * (half_bar - 0.9)
 		_deco("deco_shoerack", Transform3D(Basis.IDENTITY, Vector3(xe, y0, nz - 0.2)))
 		_deco("deco_board", Transform3D(face_s, Vector3(o.x + sx * (half_bar - 2.6), y0 - 0.1, nz - 0.01)))
-	_deco("deco_cooler", Transform3D(Basis.IDENTITY, Vector3(o.x + 4.0, y0, nz - 0.22)))
-	for wx in wing_x:                                         # крылья: цветы у выхода, обувница
-		var ze: float = cz1 + wl - 0.45
-		for sx in [-1.0, 1.0]: _deco("deco_plant_stand", Transform3D(Basis.IDENTITY, Vector3(wx + sx * 0.95, y0, ze)))
-		_deco("deco_shoerack", Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(wx - 0.98, y0, ze - 1.6)), 0.85)
+	if not baked: _deco("deco_cooler", Transform3D(Basis.IDENTITY, Vector3(o.x + 4.0, y0, nz - 0.22)))
+	for wx in [] if RoomSet.has("room_camp_wing") else wing_x:                                         # крылья: цветы у выхода, обувница
+		var ze: float = cz1 + wl - 0.36      # подставка с цветами — в простенке между выходом и дверью последней комнаты
+		for sx in [-1.0, 1.0]: _deco("deco_plant_stand", Transform3D(Basis.IDENTITY, Vector3(wx + sx * 0.91, y0, ze)), 0.72)
+		_deco("deco_shoerack", Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(wx - 1.07, y0, cz1 + wl - CAMP_W)), 0.85)      # спинкой к стене, между дверями двух последних комнат
 
 ## Полый коридор городка: пол (линолеум), потолок, светильники; продольные стены — торцы комнат с дверями.
 ## along_z — коридор вдоль z (крыло) или вдоль x (перекладина: северная стена с окнами и проёмами в крылья opens=[[x0,x1],…])
@@ -273,7 +280,9 @@ func _corridor(c: Vector3, length: float, width: float, along_z: bool, opens: Ar
 	var fl: Material = TexLib.mat("lino_old"); var wl: Material = TexLib.mat("plaster_paint"); var ce: Material = TexLib.mat("plaster_paint")
 	var sz := Vector3(width, 0.04, length) if along_z else Vector3(length, 0.04, width)
 	var y0 := c.y
-	k.box(fl, sz, Vector3(c.x, y0 - 0.01, c.z)); k.box(ce, sz, Vector3(c.x, y0 + 2.22, c.z))
+	var bk := "room_camp_wing" if along_z and length > 40.0 else "room_camp_block" if along_z else "room_camp_bar"; var baked := RoomSet.has(bk)      # отделка, обстановка и рассчитанный свет (CampRooms); дальний вид — коробки ниже
+	if baked: CampRooms.of(self).add(bk, Transform3D(Basis.IDENTITY, Vector3(c.x, y0 - 0.35, c.z)), Vector3(sz.x * 0.5, 2.0, sz.z * 0.5))
+	k.box(fl, sz, Vector3(c.x, y0 - (0.018 if baked else 0.01), c.z)); k.box(ce, sz, Vector3(c.x, y0 + 2.22, c.z))
 	var cb := StaticBody3D.new(); add_child(cb)
 	var col := func(size: Vector3, pos: Vector3) -> void:
 		var s2 := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = size; s2.shape = b; s2.position = pos; cb.add_child(s2)
@@ -302,7 +311,7 @@ func _corridor(c: Vector3, length: float, width: float, along_z: bool, opens: Ar
 				k.box(M.glass, Vector3(1.0, 0.8, 0.02), Vector3(wx2, y0 + 1.45, zw))
 				k.box(M.white, Vector3(1.0, 0.05, 0.06), Vector3(wx2, y0 + 1.07, zw)); k.box(M.white, Vector3(1.0, 0.05, 0.06), Vector3(wx2, y0 + 1.83, zw))
 				k.box(M.white, Vector3(0.04, 0.8, 0.06), Vector3(wx2, y0 + 1.45, zw))
-				k.box(M.white, Vector3(1.1, 0.03, 0.22), Vector3(wx2, y0 + 1.04, zw - 0.08))       # подоконник внутри
+				if not baked: k.box(M.white, Vector3(1.1, 0.03, 0.22), Vector3(wx2, y0 + 1.04, zw - 0.08))       # подоконник внутри
 				k.box(M.steel_light, Vector3(1.1, 0.02, 0.16), Vector3(wx2, y0 + 1.03, zw + 0.12))  # отлив снаружи
 			var pr: float = sgm[1] - a2
 			if pr > 0.01: k.box(wl, Vector3(pr, 0.8, 0.1), Vector3(a2 + pr * 0.5, y0 + 1.45, zw))
@@ -325,6 +334,7 @@ func _corridor(c: Vector3, length: float, width: float, along_z: bool, opens: Ar
 		var t := -length * 0.5 + length * (i + 0.5) / n
 		var lp := Vector3(c.x, y0 + 2.19, c.z + t) if along_z else Vector3(c.x + t, y0 + 2.19, c.z)
 		k.box(M.light, Vector3(0.6, 0.03, 0.6), lp)
+		if baked: continue                             # лампы — в сцене коридора
 		var gk := int((t + length * 0.5) / 12.0)
 		if not groups.has(gk):
 			var il := InteriorLights.new(); il.radius = 25.0; il.position = lp; add_child(il); groups[gk] = il
@@ -338,11 +348,11 @@ func _exit_door(p: Vector3, dir: Vector3) -> void:
 	var side := Vector3(-dir.z, 0, dir.x)
 	var leaf := MeshInstance3D.new(); var am := ArrayMesh.new()
 	var kk := Kit.new()
-	kk.box(M.dark_grey, Vector3(1.18, 2.08, 0.05), Vector3(0.6, 1.04, 0)); kk.box(M.glass, Vector3(0.5, 0.7, 0.06), Vector3(0.6, 1.5, 0))
-	kk.box(M.steel_light, Vector3(0.03, 0.3, 0.1), Vector3(1.05, 1.0, 0))
+	kk.box(M.dark_grey, Vector3(1.18, 2.08, 0.05), Vector3(0.56, 1.06, 0)); kk.box(M.glass, Vector3(0.5, 0.7, 0.06), Vector3(0.56, 1.5, 0))      # ось петли — в 3 см от края полотна, низ на 2 см выше пола
+	kk.box(M.steel_light, Vector3(0.03, 0.3, 0.1), Vector3(1.01, 1.0, 0))
 	var holder := Node3D.new(); kk.build(holder)
-	var d := AutoDoor.new()
-	d.transform = Transform3D(Basis(Vector3.UP, atan2(side.x, side.z) - PI / 2.0), p - side * 0.6)
+	var d := AutoDoor.new(); d.lim = Vector2(AutoDoor.OPEN, 0.0)      # эвакуационный выход открывается только наружу
+	d.transform = Transform3D(Basis(Vector3.UP, atan2(side.x, side.z) - PI / 2.0), p - side * 0.56)
 	add_child(d)
 	for ch in holder.get_children():
 		if ch is MeshInstance3D:
@@ -359,7 +369,7 @@ const CAMP_WING_DX := 26.8
 func _camp_sh(o: Vector3) -> void:
 	var k := Kit.new()
 	var blue := _mat(Color(0.2, 0.42, 0.7), 0.6); var white := _mat(Color(0.88, 0.89, 0.9), 0.6); var yel := _mat(Color(0.95, 0.72, 0.12), 0.6)
-	var corr := _mat(Color(0.8, 0.82, 0.84), 0.6); var plinth := _mat(Color(0.3, 0.31, 0.33), 0.8); var trim := _mat(Color(0.16, 0.33, 0.62), 0.5)
+	var corr := _mat(Color(0.8, 0.82, 0.84), 0.6); var plinth := TexLib.facade(Color(0.3, 0.31, 0.33), 2, false, _gy(o.x, o.z)); var trim := TexLib.facade(Color(0.16, 0.33, 0.55), 2, false, _gy(o.x, o.z))
 	var y0 := _gy(o.x, o.z) + 0.35; var top := y0 + MOD_H
 	var kl := Kit.new(); var lit := StandardMaterial3D.new(); lit.albedo_color = Color(1.0, 0.85, 0.55); lit.emission_enabled = true
 	lit.emission = Color(1.0, 0.8, 0.5); lit.emission_energy_multiplier = 1.6
@@ -393,8 +403,9 @@ func _camp_sh(o: Vector3) -> void:
 	_gable_roof(k, bar_r, top, false)
 	for i in CAMP_N_BAR + 1: k.box(trim, Vector3(0.1, MOD_H, 0.06), Vector3(o.x - half_bar + i * CAMP_W, y0 + MOD_H * 0.5, bz - MOD_L * 0.5 - 0.03))   # синие стыки модулей
 	# выходы на торцах перекладины (запад и восток)
-	_exit(k, Vector3(o.x - half_bar, y0, (bz + cz1) * 0.5 - 1.0), Vector3(-1, 0, 0), "ВЫХОД · Санитарно-бытовой блок")
-	_exit(k, Vector3(o.x + half_bar, y0, (bz + cz1) * 0.5 - 1.0), Vector3(1, 0, 0), "ВЫХОД · Санитарно-бытовой блок")
+	# по оси коридора: раньше двери стояли против боковой стены крайнего модуля
+	_exit(k, Vector3(o.x - half_bar, y0, (cz0 + cz1) * 0.5), Vector3(-1, 0, 0), "ВЫХОД · Санитарно-бытовой блок")
+	_exit(k, Vector3(o.x + half_bar, y0, (cz0 + cz1) * 0.5), Vector3(1, 0, 0), "ВЫХОД · Санитарно-бытовой блок")
 	# три жилых крыла: два ряда модулей встык и закрытый коридор между ними
 	var off := CAMP_W * 0.5 + MOD_L * 0.5
 	var residents: Dictionary = G.staff.room_residents() if G.staff else {}          # центр модуля от оси коридора
@@ -412,7 +423,7 @@ func _camp_sh(o: Vector3) -> void:
 					_painting(rxf * Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(-MOD_L * 0.5 - 0.012, 1.55, -0.8)), 0.55)
 				_painting(rxf * Transform3D(Basis(Vector3.UP, PI), Vector3(1.5, 0.36 + 1.55, 1.126)), 0.6)   # в комнате — над тумбочкой
 				var ex: float = wx + sx * (off + MOD_L * 0.5 + 0.03)
-				k.box(M.white, Vector3(0.28, 0.45, 0.7), Vector3(ex + sx * 0.16, y0 + 2.25, z + 0.55))      # наружный блок кондиционера
+				_ac(Vector3(ex, y0 + 2.2, z + 0.55), sx)      # наружный блок кондиционера
 		_corridor(Vector3(wx, y0, cz1 + wl * 0.5), wl, CAMP_W, true, [])
 		var wr := Rect2(wx - off - MOD_L * 0.5, cz1, (off + MOD_L * 0.5) * 2.0, wl)
 		_block_shell(k, wr, y0, top, plinth, trim)
@@ -423,15 +434,8 @@ func _camp_sh(o: Vector3) -> void:
 	k.build(self); _flush_mm(); _flush_rooms()
 	_camp_decor_inside(o, y0, half_bar, cz0, cz1, wing_x, CAMP_N_WING * CAMP_W)
 	var lw := kl.build(self, false); lw.add_to_group("night_lights")   # свет в окнах включается в тёмное время
-	# дорожка вдоль перекладины и освещение
-	var kk := Kit.new()
-	kk.box(_mat(Color(0.5, 0.5, 0.52), 0.85), Vector3(CAMP_N_BAR * CAMP_W + 10.0, 0.1, 2.0), Vector3(o.x, _gy(o.x, bz - 5.0) + 0.06, bz - MOD_L * 0.5 - 1.6))
-	for x in [o.x - 40.0, o.x - 16.0, o.x + 16.0, o.x + 40.0]:
-		kk.cyl(M.steel, 0.08, 0.1, 7.0, Vector3(x, _gy(x, bz - 7.0) + 3.5, bz - 7.0))
-		kk.box(M.light, Vector3(0.5, 0.15, 0.3), Vector3(x, _gy(x, bz - 7.0) + 7.0, bz - 6.8))
-	kk.build(self)
-	_sign("ВАХТОВЫЙ ГОРОДОК «ЁШЛИК-1»", Vector3(o.x, top + 1.2, bz - MOD_L * 0.5 - 0.2), 0.9)
-	for wi in 3: _sign("Жилое крыло %d" % (wi + 1), Vector3(wing_x[wi], top + 0.8, cz1 + wl + 0.3), 0.45)
+	_fascia("ВАХТОВЫЙ ГОРОДОК «ЁШЛИК-1»", Vector3(o.x, top + 0.62, bz - MOD_L * 0.5 - 0.62), PI, 9.6, 0.86, 0.50)
+	for wi in 3: _fascia("ЖИЛОЕ КРЫЛО %d" % (wi + 1), Vector3(wing_x[wi], top + 0.52, cz1 + wl + 0.03), 0.0, 3.4, 0.52, 0.30)
 	var cd := CampDecor.new(); cd.name = "CampDecor"; add_child(cd); cd.decorate(o, wing_x, cz1, wl, half_bar, bz - MOD_L * 0.5)
 
 ## Развитие предприятия («Жилые модули ×10»): отдельный жилой блок восточнее крыла 3 — два ряда по 5 модулей,
@@ -455,7 +459,7 @@ func add_living_block() -> void:
 			var rxf := Transform3D(Basis(Vector3.UP, PI if sx < 0.0 else 0.0), Vector3(rx, _gy(rx, z), z))
 			_room("room_living", rxf.origin, PI if sx < 0.0 else 0.0)
 			_room_plate(rxf, bn * 100 + i * 2 + (1 if sx < 0.0 else 2), residents)
-			k.box(M.white, Vector3(0.28, 0.45, 0.7), Vector3(wx + sx * (off + MOD_L * 0.5 + 0.03) + sx * 0.16, y0 + 2.25, z + 0.55))   # наружный блок кондиционера
+			_ac(Vector3(wx + sx * (off + MOD_L * 0.5 + 0.03), y0 + 2.2, z + 0.55), sx)
 	_corridor(Vector3(wx, y0, z0 + wl * 0.5), wl, CAMP_W, true, [])
 	var wr := Rect2(wx - off - MOD_L * 0.5, z0, (off + MOD_L * 0.5) * 2.0, wl)
 	_block_shell(k, wr, y0, top, plinth, trim)
@@ -465,7 +469,7 @@ func add_living_block() -> void:
 	_exit(k, Vector3(wx, y0, z0 + wl), Vector3(0, 0, 1), "ВЫХОД · Жилой блок %d" % bn)
 	_exit(k, Vector3(wx, y0, z0), Vector3(0, 0, -1), "ВХОД · Жилой блок %d" % bn)
 	k.build(self); _flush_mm(); _flush_rooms()
-	_sign("Жилой блок %d (модули ×10)" % bn, Vector3(wx, top + 0.8, z0 - 0.3), 0.45)
+	_fascia("ЖИЛОЙ БЛОК %d" % bn, Vector3(wx, top + 0.52, z0 - 0.03), PI, 3.4, 0.52, 0.30)
 
 ## Оболочка блока: тёмный фундамент-цоколь, синие полосы обвязки внизу и под карнизом (единое здание)
 func _block_shell(k: Kit, r: Rect2, y0: float, top: float, plinth: Material, trim: Material) -> void:
@@ -487,8 +491,8 @@ func _gable_roof(k: Kit, r: Rect2, y: float, ridge_z: bool) -> void:
 	var basis := Basis(Vector3.UP, PI / 2.0) if ridge_z else Basis.IDENTITY     # профиль вытягивается вдоль x → вдоль конька
 	var along: Vector3 = Vector3(0, 0, 1) if ridge_z else Vector3(1, 0, 0)
 	var across: Vector3 = Vector3(1, 0, 0) if ridge_z else Vector3(0, 0, 1)
-	var roof := _mat(Color(0.1, 0.25, 0.72), 0.45); roof.metallic = 0.45
-	var gable := _mat(Color(0.93, 0.94, 0.95), 0.6); var blue := _mat(Color(0.12, 0.3, 0.7), 0.5)
+	var gy := _gy(c.x, c.z); var roof := TexLib.facade(Color(0.1, 0.25, 0.62), 1, false, gy).duplicate(); roof.set_shader_parameter("geo", 1.0); if G.world.terrain != null: G.world.terrain.maps.bind(roof)
+	var gable := TexLib.facade(Color(0.80, 0.81, 0.82), 0, false, gy); var blue := TexLib.facade(Color(0.12, 0.3, 0.55), 2, false, gy)
 	# объём чердака с треугольными фронтонами
 	k.profile(gable, PackedVector2Array([Vector2(-span * 0.5, 0), Vector2(span * 0.5, 0), Vector2(0, h)]), length - 0.02, 0.0, 0.0, Transform3D(basis, c))
 	# скаты кровли со свесами
@@ -497,13 +501,25 @@ func _gable_roof(k: Kit, r: Rect2, y: float, ridge_z: bool) -> void:
 		var mid: Vector3 = c + across * sd * (span * 0.25 + ov * 0.5) + Vector3(0, h * 0.5 - ov * 0.5 * tan(pitch) + 0.06, 0)
 		var tilt := Basis(along, -sd * pitch) if ridge_z else Basis(along, sd * pitch)
 		var sz := Vector3(length + ov * 2.0, 0.07, w) if not ridge_z else Vector3(w, 0.07, length + ov * 2.0)
-		k.box(roof, sz, mid, tilt.get_euler())
+		var vd: Vector3 = (across * sd * cos(pitch) - Vector3(0, sin(pitch), 0)).normalized(); var nn: Vector3 = (across * sd * sin(pitch) + Vector3(0, cos(pitch), 0)).normalized()
+		Cladding.sheet(self, roof, mid + nn * 0.012, along, vd, length + ov * 2.0, w); k.box(M.steel_light, sz * (Vector3(1.0, 0.45, 0.985) if not ridge_z else Vector3(0.985, 0.45, 1.0)), mid - nn * 0.012, tilt.get_euler())      # профлист по обрешётке, снизу подшив свеса
+		var ge: Vector3 = mid + vd * (w * 0.5 - 0.75) + nn * 0.05; Cladding.snow_guard(k, blue, ge - along * (length * 0.5 + 0.2), ge + along * (length * 0.5 + 0.2), nn, vd)
 		# ветровые планки по скатам на фронтонах
 		for e in [-1.0, 1.0]:
 			var ep: Vector3 = mid + along * e * (length * 0.5 + ov) + Vector3(0, -0.06, 0)
 			var bsz := Vector3(0.12, 0.22, w) if not ridge_z else Vector3(w, 0.22, 0.12)
 			k.box(blue, bsz, ep, tilt.get_euler())
-	k.box(blue, (Vector3(length + ov * 2.0, 0.14, 0.4) if not ridge_z else Vector3(0.4, 0.14, length + ov * 2.0)), c + Vector3(0, h + 0.1, 0))   # конёк
+	var tp3 := tan(pitch); var rc := PackedVector2Array([Vector2(-0.23, -0.23 * tp3 - 0.014), Vector2(-0.215, -0.215 * tp3), Vector2(-0.03, -0.03 * tp3), Vector2(-0.014, 0.012), Vector2(0.014, 0.012), Vector2(0.03, -0.03 * tp3), Vector2(0.215, -0.215 * tp3), Vector2(0.23, -0.23 * tp3 - 0.014), Vector2(0.21, -0.21 * tp3 - 0.012), Vector2(0.0, -0.016), Vector2(-0.21, -0.21 * tp3 - 0.012)])
+	k.profile(blue, rc, length + ov * 2.0, 0.0, 0.0, Transform3D(basis, c + Vector3(0, h + 0.135, 0)))      # коньковая планка
+	# водосток: желоб под каждым свесом, трубы по концам до отмостки
+	for sd: float in [-1.0, 1.0]:
+		var gz: Vector3 = c + across * sd * (span * 0.5 + ov + 0.05) + Vector3(0, -ov * tan(pitch) - 0.02, 0); var gb := Basis(Vector3.UP, 0.0 if not ridge_z else PI / 2.0)
+		k.box(blue, Vector3(length + ov * 2.0, 0.012, 0.13), gz + Vector3(0, -0.05, 0), gb.get_euler())
+		for w2: float in [-1.0, 1.0]: k.box(blue, Vector3(length + ov * 2.0, 0.11, 0.012), gz + across * w2 * 0.062, gb.get_euler())
+		for e: float in [-1.0, 1.0]:
+			var dp: Vector3 = c + along * e * (length * 0.5 - 0.25) + across * sd * (span * 0.5 + 0.09); var tp2: Vector3 = gz + along * e * (length * 0.5 - 0.25)
+			k.chain(blue, [tp2 + Vector3(0, -0.05, 0), tp2 + Vector3(0, -0.16, 0), Vector3(dp.x, tp2.y - 0.42, dp.z), Vector3(dp.x, gy + 0.42, dp.z), Vector3(dp.x, gy + 0.34, dp.z) + across * sd * 0.14], [0.045, 0.045, 0.045, 0.045, 0.045], 10)
+			RainFx.outlet(Vector3(dp.x, gy + 0.33, dp.z) + across * sd * 0.16, across * sd * 0.7 + Vector3.DOWN, (length * 0.5 + ov) * (span * 0.5 + ov))      # вода с половины ската
 	# жалюзийное окно на каждом фронтоне
 	for e in [-1.0, 1.0]:
 		var gp: Vector3 = c + along * e * (length * 0.5 + 0.01) + Vector3(0, h * 0.42, 0)
@@ -522,9 +538,9 @@ func _exit(k: Kit, p: Vector3, dir: Vector3, label: String) -> void:
 	k.box(M.steel, Vector3(1.0, 0.06, 2.6), c + dir * 2.4 - side * 2.4 + Vector3(0, -0.25, 0), rot + Vector3(0.12, 0, 0))     # пандус
 	for sx in [-1.8, 1.8]: k.box(M.steel_light, Vector3(0.05, 1.0, 1.8), c + dir * 2.0 + side * sx + Vector3(0, 0.45, 0), rot)  # перила
 	k.box(_mat(Color(0.16, 0.33, 0.62), 0.5), Vector3(3.8, 0.12, 2.2), c + dir * 1.9 + Vector3(0, MOD_H + 0.1, 0), rot)        # козырёк
-	k.box(M.light, Vector3(0.35, 0.12, 0.2), c + dir * 1.3 + Vector3(0, 2.4, 0), rot)                                         # светильник
+	TownProps.ensure().put("s_walllamp", Transform3D(Basis(Vector3.UP, rot.y), c + dir * 1.22 + Vector3(0, 2.45, 0) - side * 0.95))      # светильник
 	k.box(_mat(Color(0.1, 0.6, 0.25), 0.4), Vector3(0.8, 0.28, 0.04), c + dir * 1.24 + Vector3(0, 2.25, 0) + side * 1.0, rot) # табличка «Выход»
-	_sign(label, c + dir * 1.4 + Vector3(0, MOD_H + 0.55, 0), 0.32)
+	_fascia(label.to_upper(), c + dir * 3.02 + Vector3(0, MOD_H + 0.30, 0), rot.y, 3.7, 0.30, 0.17)
 
 ## АБК: двухэтажное модульное здание (администрация, нарядная, медпункт), вывеска предприятия
 func _admin(o: Vector3) -> void:
@@ -569,14 +585,18 @@ func _canteen(o: Vector3) -> void:
 	k.build(self)
 	_sign("СТОЛОВАЯ", Vector3(o.x, y + 5.6, o.z - 6.5), 0.6)
 
-func _bus_stop(o: Vector3) -> void:
-	var k := Kit.new(); var y := _gy(o.x, o.z)
-	k.box(M.grey, Vector3(10, 0.25, 3), Vector3(o.x, y + 0.12, o.z))
-	k.box(M.glass, Vector3(6, 2.4, 0.05), Vector3(o.x, y + 1.45, o.z + 1.2))
-	k.box(M.blue, Vector3(6.4, 0.12, 2.0), Vector3(o.x, y + 2.7, o.z + 0.4))
-	k.box(M.steel, Vector3(4.5, 0.08, 0.45), Vector3(o.x, y + 0.7, o.z + 0.85))
-	k.build(self)
-	_sign("Остановка вахтового транспорта", Vector3(o.x, y + 3.4, o.z), 0.35)
+func _bus_stop(_o: Vector3) -> void: pass      # павильон — SiteProps (модель shelter)
+
+## Вывеска на фасаде: композитный щит с отбортовкой на кронштейнах, буквы с двух метров до сотни
+func _fascia(text: String, p: Vector3, rot_y: float, w: float, h: float, th: float, col := Color(0.018, 0.085, 0.27)) -> void:
+	var b := Basis(Vector3.UP, rot_y); var kk := Kit.new(); var m := TownProps.mat("sign_blue"); kk.box(m, Vector3(w, h, 0.05), p + b * Vector3(0, 0, 0.05), Vector3(0, rot_y, 0))
+	for sy: float in [-1.0, 1.0]: kk.box(M.steel_light, Vector3(w + 0.04, 0.025, 0.07), p + b * Vector3(0, sy * h * 0.5, 0.05), Vector3(0, rot_y, 0))
+	for sx: float in [-0.35, 0.35]: kk.box(M.steel_light, Vector3(0.05, h * 0.9, 0.05), p + b * Vector3(sx * w, 0, 0.0), Vector3(0, rot_y, 0))
+	kk.build(self); var l := Label3D.new(); l.text = text; l.font_size = 96; l.pixel_size = th / 96.0; l.outline_size = 0; l.modulate = Color(0.94, 0.94, 0.93); l.double_sided = false; l.visibility_range_end = 140.0; l.position = p + b * Vector3(0, 0, 0.078); l.rotation.y = rot_y; add_child(l)
+
+## Наружный блок кондиционера на кронштейнах с трассой в стену; sx — сторона фасада по x
+func _ac(p: Vector3, sx: float) -> void:
+	var b := Basis(Vector3.UP, sx * PI / 2); for id: String in ["s_ac_l0", "ac_bracket"]: TownProps.ensure().put(id, Transform3D(b, p + Vector3(sx * 0.24, 0, 0)))
 
 func _gate(o: Vector3) -> void:
 	var k := Kit.new(); var y := _gy(o.x, o.z)

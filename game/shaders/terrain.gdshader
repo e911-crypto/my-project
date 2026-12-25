@@ -4,6 +4,7 @@ shader_type spatial;
 // альфа — коэффициент снегонакопления, 1 — природный грунт. Вблизи камеры сетку рельефа заменяет подробная (NearRelief): UV2.x = 1.
 render_mode diffuse_burley, specular_schlick_ggx;
 
+uniform vec4 ore_heap[8];      // кучи руды на дне: x, z, радиус, высота (PitTracks)
 uniform sampler2D snow_d : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform sampler2D dust_map : repeat_disable, filter_linear;      // осевшая пыль: 0…1 (DustClouds)
 uniform sampler2D tex_grain : filter_linear_mipmap, repeat_enable;     // процедурный шум для смешивания слоёв
@@ -14,6 +15,7 @@ uniform vec3 veg_color : source_color = vec3(0.55, 0.5, 0.33);
 uniform float veg_k = 0.0;
 
 #include "res://shaders/cloud_shadow.gdshaderinc"
+#include "res://shaders/ray_trace.gdshaderinc"
 varying vec3 wpos;
 #include "res://shaders/ground_water.gdshaderinc"
 #include "res://shaders/dump_ground.gdshaderinc"
@@ -40,7 +42,7 @@ void vertex() {
 		float k = (1.0 - smoothstep(0.6, 0.92, e / nr_area.z)) * smoothstep(0.5, 4.0, hd);
 		vec3 q = wpos; if (k > 0.0) q += wnrm * lg_relief(wpos, wnrm, COLOR, v_dump, UV2.y) * k;
 		q.y += sf_height(p) * smoothstep(-0.2, 0.5, rd) * (1.0 - smoothstep(0.6, 0.92, e / nr_area.z));      // колеи и валики — геометрией
-		if (snow_state.x > 0.001) q.y += sw_depth(p, length(g), smoothstep(0.02, 0.12, -sf_height(p))) * smoothstep(-0.2, 0.6, rd);
+		if (snow_state.x > 0.001) q.y += sw_depth(p, length(g), max(smoothstep(0.02, 0.12, -sf_height(p)), smoothstep(0.3, 0.6, sf_mark(p)))) * smoothstep(-0.2, 0.6, rd);
 		q.y -= 0.3 * (1.0 - smoothstep(-0.9, 0.1, rd)) + (hd < -1.2 || max(abs(p.x), abs(p.y)) > 998.0 ? 5.0 : 0.0);      // под полотном и местом разгрузки — ниже
 		VERTEX = q - MODEL_MATRIX[3].xyz; NORMAL = wnrm; TANGENT = normalize(vec3(1.0, g.x, 0.0)); BINORMAL = cross(NORMAL, TANGENT);
 	} else if (e < nr_area.z - 8.0 && max(max(nr_hole.x - wpos.x, wpos.x - nr_hole.z), max(nr_hole.y - wpos.z, wpos.z - nr_hole.w)) > 0.01) VERTEX.y -= 2.5;
@@ -73,9 +75,9 @@ void fragment() {
 	float ptk = (1.0 - rk) * (1.0 - step(0.9, COLOR.a)) * (1.0 - smoothstep(0.02, 0.4, v_dump.x)) * smoothstep(2.0, 7.0, lf_road(wpos.xz)) * smoothstep(50.0, 90.0, dist) * (1.0 - smoothstep(500.0, 1100.0, dist));      // карьер дальше подробной сетки: те же комья и кучки — нормалью
 	if (ptk > 0.01) { vec2 pg = lf_noised(wpos.xz * 0.42 + 2.0).yz * 0.26 + lf_noised(wpos.xz * 0.13 + 5.0).yz * 0.14; n_dump = normalize(n_dump - vec3(pg.x, 0.0, pg.y) * ptk); col *= mix(1.0, 0.74 + 0.52 * lf_noise(wpos.xz * 0.9 + 4.0), ptk * 0.7); }
 	// снег: толщина по SnowField; ложится в углубления, сквозь тонкий торчат камни и кочки, на крутом держится полками
-	float pxm = max(length(dwx), length(dwy)), tn = length(n.xz) / max(n.y, 0.05), sdp = 0.0, snk = 0.0, sfs = sf_height(wpos.xz), ctr = clamp(tk + smoothstep(0.02, 0.12, -sfs), 0.0, 1.0);
+	float pxm = max(length(dwx), length(dwy)), tn = length(n.xz) / max(n.y, 0.05), sdp = 0.0, snk = 0.0, sfs = sf_height(wpos.xz), ctr = clamp(tk + smoothstep(0.02, 0.12, -sfs), 0.0, 1.0); SnowMark smk; smk.g = vec2(0.0); smk.press = 0.0; smk.berm = 0.0; smk.lug = 0.0;
 	if (snow_state.x > 0.001) {
-		float sb = sw_base(wpos.xz); sdp = sw_depth(wpos.xz, tn, ctr); snk = smoothstep(0.0, 0.05, sdp - (hgt - 0.35) * 0.16 * (1.0 - far * 0.6) - 0.012);
+		float sb = sw_base(wpos.xz); smk = sf_snow(wpos.xz, sw_depth(wpos.xz, tn, 0.0), pxm); ctr = max(ctr, smk.press); sdp = sw_depth(wpos.xz, tn, ctr) + smk.berm; snk = smoothstep(0.0, 0.05, sdp - (hgt - 0.35) * 0.16 * (1.0 - far * 0.6) - 0.012);
 		snk = max(snk, smoothstep(0.02, 0.10, sb) * smoothstep(0.62, 0.86, n_dump.y + (hgt - 0.5) * 0.25) * smoothstep(0.6, 1.0, tn) * 0.92); snk *= 1.0 - tk * 0.25;
 	}
 	// следы техники: грунт в колее уплотнён — темнее и глаже; снег в колее укатан, с грязью из-под колёс
@@ -83,7 +85,7 @@ void fragment() {
 	float rgh = mix(mix(0.8 + rough * 0.2, rough, kdump), 0.95, far * 0.5);   // грунт и скала матовые
 	float spc = mix(0.5, 0.3, kdump * (1.0 - snk)); float nmk = mix(1.0, 1.25, rk) * (1.0 - far * 0.4); vec3 Vw = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	if (snow_state.y > 0.01) ice_look(wpos.xz, (1.0 - snk) * (1.0 - 0.6 * smoothstep(0.3, 0.9, tn)), pxm, col, rgh, spc, n_dump, n);
-	if (snk > 0.003) { vec3 stx = two(snow_d, wpos.xz * 0.5, m2).rgb; snow_look(wpos.xz, sdp, snk, pxm, ctr, 0.55 * smoothstep(-6.0, -40.0, wpos.y) * (0.3 + 0.7 * big) + 0.45 * exp(-max(lf_road(wpos.xz), 0.0) / 5.0) * (0.4 + 0.9 * m2) + tk * 0.3, Vw, stx, col, rgh, spc, n_dump, n, tn); }
+	if (snk > 0.003) { vec3 stx = two(snow_d, wpos.xz * 0.5, m2).rgb; snow_look(wpos.xz, sdp, snk, pxm, ctr, 0.55 * smoothstep(-6.0, -40.0, wpos.y) * (0.3 + 0.7 * big) + 0.45 * exp(-max(lf_road(wpos.xz), 0.0) / 5.0) * (0.4 + 0.9 * m2) + tk * 0.3, Vw, stx, col, rgh, spc, n_dump, n, tn); n_dump = normalize(n_dump - vec3(smk.g.x, 0.0, smk.g.y) * snk); col *= 1.0 - snk * (0.10 * smk.press + 0.14 * smk.lug); }
 	float strm = sw_stream(wpos.xz, anim_time, dist); col = mix(col, vec3(0.86, 0.88, 0.91), strm); rgh = mix(rgh, 0.9, strm);
 	vec3 nv = NORMAL; vec3 nd = kdump > 0.0 ? normalize((VIEW_MATRIX * vec4(n_dump, 0.0)).xyz) - normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz) : vec3(0.0);
 	// сырость, грязь, лужи: вода стоит в колеях и впадинах (на рабочих площадках, отвале, дне карьера — чаще, чем в степи)
@@ -97,9 +99,23 @@ void fragment() {
 	float dfall = texture(dust_map, wpos.xz / 2000.0 + 0.5).r * (1.0 - snk) * (0.55 + 0.45 * (1.0 - hgt)); col = mix(col, vec3(0.330, 0.285, 0.232) * (0.85 + 0.3 * big), dfall * 0.8);      // осевшая пыль — сперва в углублениях
 	ground_water(col, rgh, spc, nmk, nv, vec3(wpos.x, wpos.y + sfh + (hgt - 0.4) * 0.03 + snk * 0.3, wpos.z), por, hollow, slope, mudk, VIEW_MATRIX);
 	// дымка: общая по погоде и приземная; гуще в ложбинах, у горизонта земля сходится по цвету с небом — без тёмной полосы
-	float od = dist * haze_d + max(dist - 900.0, 0.0) * 0.00010 * mix(0.6, 1.0, exp(-max(wpos.y, 0.0) / 25.0)); FOG = vec4(haze_col, 1.0 - exp(-od));
+	float od = dist * haze_d + max(dist - 900.0, 0.0) * 0.000062 * mix(0.6, 1.0, exp(-max(wpos.y, 0.0) / 25.0)); FOG = vec4(haze_col, 1.0 - exp(-od));
+	vec2 crisp = lg_crisp(wpos.xz, dwx.xz, dwy.xz); float gz = mix(0.28, 1.0, max(smoothstep(0.03, 0.30, abs(normalize(CAMERA_POSITION_WORLD - wpos).y)), 1.0 - smoothstep(-90.0, -78.0, wpos.y)));      // на скользящем взгляде пятна сплющены в полосы («мазки») — там их почти нет, рисунок держат трава и камни
+	{ float flr = (1.0 - snk) * (1.0 - smoothstep(-90.0, -86.0, wpos.y)) * (1.0 - smoothstep(0.10, 0.30, slope)) * (1.0 - step(0.9, COLOR.a)); if (flr > 0.01) { float fl_l = dot(col, vec3(0.30, 0.55, 0.15)); col = mix(col, vec3(1.17, 1.0, 0.78) * (0.13 + fl_l * 0.75), flr * 0.85); rk *= 1.0 - flr; }      // дно карьера — укатанный мелкозём, а не скала
+	float nat = (1.0 - snk) * (1.0 - rk * 0.55), sp = (lf_noise(wpos.xz / 0.34 + 5.0) - 0.5) * 0.34 * (1.0 - smoothstep(0.10, 0.45, pxm)) + gz * (crisp.x - 1.0) * 0.34 * smoothstep(3.0, 14.0, dist) * (1.0 - smoothstep(0.8, 3.0, pxm)) + gz * (crisp.y - 1.0) * 0.26 * smoothstep(6.0, 30.0, dist); col *= mix(1.0, 0.645, nat) * (1.0 + sp * nat); col = mix(col, vec3(dot(col, vec3(0.33))) * vec3(1.16, 1.0, 0.72), 0.25 * nat);
+		float pt = nat * (1.0 - step(0.9, COLOR.a)) * (1.0 - smoothstep(0.02, 0.4, v_dump.x));      // карьер
+		if (pt > 0.01) {
+			vec2 p = wpos.xz; float rd = lf_road(p), dn = 1.0 - smoothstep(-90.0, -78.0, wpos.y), far2 = 1.0 - smoothstep(0.5, 2.2, pxm);
+			float tu = lf_noise(p / 17.0 + 71.0) * 0.45 + lf_noise(LF_R1 * p / 5.1 + 9.0) * 0.35 + lf_noise(p / 1.5 + 27.0) * 0.20, tuf = smoothstep(0.44, 0.66, tu) * (1.0 - dn) * smoothstep(2.5, 6.0, rd) * (1.0 - smoothstep(0.12, 0.35, slope));      // те же куртины, что у травы (veg_map)
+			float cl = smoothstep(0.52, 0.66, lf_noise(p / 0.8 + 13.0) * 0.6 + lf_noise(p / 2.1 + 3.0) * 0.4 + (crisp.x - 1.0) * 0.14); col = mix(col * mix(1.0, 1.20, (1.0 - dn) * (1.0 - tuf)), vec3(0.074, 0.060, 0.034) * (0.55 + 1.0 * hgt), tuf * (0.22 + 0.70 * mix(0.42, cl, gz) * far2));      // дернина: тёмная у корня
+			col *= mix(vec3(1.0), vec3(1.10, 1.0, 0.86), 0.55 * (1.0 - dn)); 
+			float ps = lf_noise(p / 23.0 + 3.0) * 0.5 + lf_noise(LF_R2 * p / 8.3 + 6.0) * 0.3 + lf_noise(p / 2.9 + 8.0) * 0.2; ps += (hgt - 0.5) * 0.10 + (crisp.x - 1.0) * 0.09 + (crisp.y - 1.0) * 0.07; col *= mix(1.0, mix(0.66, 1.26, smoothstep(0.42, 0.54, ps)), pt * gz * mix(0.55, 0.95, dn));      // пятна: сырой тёмный мелкозём и светлая сухая корка
+			col = mix(col, vec3(0.300, 0.262, 0.205) * (0.82 + 0.36 * hgt), dn * smoothstep(0.02, 0.62, gw_tracks(wpos + vec3(lf_noise(p / 3.3 + 31.0) - 0.5, 0.0, lf_noise(p / 2.7 + 57.0) - 0.5) * 2.2)) * (0.55 + 0.5 * lf_noise(p / 6.1 + 15.0)) * (1.0 - 0.8 * ground_wet));      // накатанные проезды на дне — светлая пыль
+			for (int i = 0; i < 8; i++) { float hd = length(p - ore_heap[i].xy) / max(ore_heap[i].z, 0.01) + (lf_noise(p / 3.1 + 21.0) - 0.5) * 0.7 + (lf_noise(p / 0.7 + 4.0) - 0.5) * 0.3; col = mix(col, vec3(0.082, 0.078, 0.076) * (0.45 + 1.1 * hgt), dn * (1.0 - smoothstep(0.85, 1.55, hd)) * mix(0.55, 0.92, 1.0 - smoothstep(0.6, 1.0, hd))); }      // просыпанная руда: тёмная куча и россыпь вокруг
+		} }
 	EMISSION = cloud_light(wpos) * lg_bounce(col, n_dump, ao, sun_k * (1.0 - snk)) * mix(vec3(1.0), vec3(1.9, 1.65, 1.35), rk);      // стенку уступа освещают и дно карьера, и противоположный борт
 	ALBEDO = min(col * cloud_light(wpos), vec3(1.0));
+	if (rgh < 0.30) { vec3 rn_ = normalize(mat3(INV_VIEW_MATRIX) * normalize(nv + nd * kdump * clamp(nmk, 0.0, 1.0))); EMISSION += rt_wet(wpos, rn_, CAMERA_POSITION_WORLD, rgh, spc); }
 	ROUGHNESS = rgh; SPECULAR = spc; NORMAL = normalize(nv + nd * kdump * clamp(nmk, 0.0, 1.0));      // под водой рельеф грунта не виден; под снегом n_dump — уже его поверхность
 	AO = mix(ao, 1.0, snk * 0.6 + far * 0.5); AO_LIGHT_AFFECT = 0.25;
 }

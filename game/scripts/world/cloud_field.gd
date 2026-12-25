@@ -19,10 +19,10 @@ static func _rank(a: PackedFloat32Array) -> PackedFloat32Array:
 static func bake() -> void:
 	if tex != null: return
 	var t0 := Time.get_ticks_msec()
-	var big := _fnl(11, FastNoiseLite.TYPE_SIMPLEX_SMOOTH, 0.006, 2).get_seamless_image(N, N, false, false, 0.15, true).get_data(); var cell := _fnl(5, FastNoiseLite.TYPE_CELLULAR, 0.030, 3).get_seamless_image(N, N, true, false, 0.12, true).get_data()
+	var big := _fnl(11, FastNoiseLite.TYPE_SIMPLEX_SMOOTH, 0.006, 2).get_seamless_image(N, N, false, false, 0.15, true).get_data(); var cell := _fnl(5, FastNoiseLite.TYPE_CELLULAR, 0.021, 4).get_seamless_image(N, N, true, false, 0.12, true).get_data()
 	var per := _fnl(7, FastNoiseLite.TYPE_SIMPLEX_SMOOTH, 0.022, 4).get_seamless_image(N, N, false, false, 0.12, true).get_data(); var ci := _fnl(3, FastNoiseLite.TYPE_SIMPLEX_SMOOTH, 0.012, 6).get_seamless_image(N, N, false, false, 0.12, true).get_data()
 	var a := PackedFloat32Array(); a.resize(N * N); var c := PackedFloat32Array(); c.resize(N * N)
-	for i in N * N: a[i] = cell[i] * 0.0030 + per[i] * 0.0026 + big[i] * 0.0030; c[i] = ci[i]
+	for i in N * N: a[i] = cell[i] * 0.0024 + per[i] * 0.0024 + big[i] * 0.0046; c[i] = ci[i]
 	map = _rank(a); c = _rank(c); var d := PackedByteArray(); d.resize(N * N * 2); for i in N * N: d[i * 2] = int(map[i] * 255.0); d[i * 2 + 1] = int(c[i] * 255.0)
 	tex = ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RG8, d))
 	var w := _fnl(21, FastNoiseLite.TYPE_CELLULAR, 0.075, 3).get_seamless_image_3d(V, V, V, true, 0.2, true); vol = ImageTexture3D.new(); vol.create(Image.FORMAT_L8, V, V, V, false, w)

@@ -14,7 +14,7 @@
 
 ## 2. Окружение (ставится заново в каждой сессии)
 
-- Godot 4.4.1: `Godot_v4.4.1-stable_linux.x86_64` из релиза `4.4.1-stable` на GitHub (godotengine/godot), класть в
+- Godot 4.8: `Godot_v4.8-stable_linux.x86_64` из релиза `4.8-stable` на GitHub (godotengine/godot), класть в
   `/tmp/`. После новых файлов с `class_name` или новых ассетов: `Godot --headless --path game --import`.
 - Графика только программная (llvmpipe), кадры медленные. Всегда запускать через
   `xvfb-run -a -s "-screen 0 2400x2400x24"` — на экране по умолчанию окна больше 1280×1024 искажаются.

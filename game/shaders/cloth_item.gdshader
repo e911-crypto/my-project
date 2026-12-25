@@ -4,7 +4,9 @@ shader_type spatial;
 // Цвет вершины: R — подвижность, G — заломы у локтей, B — у колен, A — в паху (запекается в Blender, casual_mh.py).
 render_mode diffuse_burley, specular_schlick_ggx;
 global uniform float anim_time;
-global uniform vec3 wind_vec;
+
+#include "res://shaders/wind_global.gdshaderinc"
+
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;

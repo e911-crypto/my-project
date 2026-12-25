@@ -6,7 +6,7 @@ global uniform float ground_wet;
 #include "res://shaders/stone_look.gdshaderinc"
 
 void vertex() {
-	float sz = max(length(MODEL_MATRIX[0].xyz), 0.01), dy = 0.0; vec2 o = MODEL_MATRIX[3].xz;
+	float sz = max(length(MODEL_MATRIX[0].xyz), 0.01), dy = 0.0; vec2 o = MODEL_MATRIX[3].xz; tone = stone_tone(o);
 	if (sf_in(o)) {                                                  // камень лежит на грунте: осел вместе с колеёй, а где прошло колесо — вдавлен почти вровень
 		float h = sf_height(o); vec4 c = sf_cell(o); dy = h - sz * 0.30 * clamp(abs(c.a), 0.0, 1.0) * smoothstep(0.002, 0.015, -h);
 	}

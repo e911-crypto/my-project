@@ -36,11 +36,7 @@ static func _material(m: Material) -> Material:
 		if out.emission_enabled: out.emission_energy_multiplier = 0.0   # фары включаются системой освещения
 		# стёкла кабин и салонов прозрачные (слегка тонированные, с бликами) — из кабины видно наружу, снаружи — салон
 		if str(m.resource_name).begins_with("glass"):
-			out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			out.vertex_color_use_as_albedo = false
-			out.albedo_color = Color(0.55, 0.65, 0.7, 0.22)
-			out.metallic = 0.0; out.roughness = 0.03; out.metallic_specular = 1.0
-			out.cull_mode = BaseMaterial3D.CULL_DISABLED
+			out = TexLib.car_glass(Color(0.78, 0.86, 0.85), 0.55)
 		else: _pbr(out, str(m.resource_name).get_slice(".", 0))
 	_mat_cache[m] = out
 	return out

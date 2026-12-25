@@ -110,7 +110,10 @@ func _build_rmu() -> void:
 	k.box(TexLib.mat("concrete_shop"), Vector3(26, 0.2, 18), o + Vector3(0, 0.1, 0))       # пол бокса РМУ (фототекстура)
 	for x in range(-12, 13, 6):
 		for z in [-8.5, 8.5]: k.box(M.steel, Vector3(0.35, 10, 0.35), o + Vector3(x, 5, z))
-	k.box(M.grey, Vector3(26, 10, 0.12), o + Vector3(0, 5, 9)); for sx in [-1, 1]: k.box(M.grey, Vector3(0.12, 10, 18), o + Vector3(sx * 13, 5, 0))
+	k.box(M.grey, Vector3(26, 10, 0.12), o + Vector3(0, 5, 9)); k.box(M.grey, Vector3(0.12, 10, 18), o + Vector3(-13, 5, 0))
+	# восточная стена — с окнами кабинетов старшего механика и инженера (z 5,0…6,4 и 0,6…2,0; y 1,1…2,5)
+	k.box(M.grey, Vector3(0.12, 1.1, 18), o + Vector3(13, 0.55, 0)); k.box(M.grey, Vector3(0.12, 7.5, 18), o + Vector3(13, 6.25, 0))
+	for p in [[-9.0, 0.6], [2.0, 5.0], [6.4, 9.0]]: k.box(M.grey, Vector3(0.12, 1.4, p[1] - p[0]), o + Vector3(13, 1.8, (p[0] + p[1]) * 0.5))
 	k.box(M.yellow, Vector3(26.5, 0.2, 18.5), o + Vector3(0, 10.2, 0))
 	for x in range(-11, -3, 4): k.box(M.steel_light, Vector3(0.1, 2.4, 0.8), o + Vector3(x, 1.2, 7.5))
 	for lvl in 3: k.box(M.orange, Vector3(8.2, 0.08, 0.8), o + Vector3(-7, 0.25 + lvl * 0.8, 7.5))
@@ -149,36 +152,17 @@ func build_post2() -> void:
 
 ## Площадка отходов: маркированные контейнеры и ёмкость отработанного масла
 func _build_waste() -> void:
-	var k := Kit.new(); var o := waste_pos
-	k.box(M.grey, Vector3(22, 0.25, 8), o + Vector3(0, 0.12, 0))
-	k.build(self)
-	_label("ПЛОЩАДКА ВРЕМЕННОГО ХРАНЕНИЯ ОТХОДОВ", o + Vector3(0, 4.2, 0), 0.8, Color(1, 0.8, 0.2))
+	WastePad.build(self, waste_pos)
 
-func add_container(cat: String, title: String, idx: int, col: Color, tank := false) -> void:
-	var p := waste_pos + Vector3(-8.0 + idx * 4.0, 0.25, 0)
-	var k := Kit.new(); var h := 1.6
-	var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 0.6
-	if tank:
-		h = 2.4
-		k.cyl(M.steel_light, 1.1, 1.1, h, p + Vector3(0, h / 2, 0), Vector3.ZERO, 20)
-	else:
-		k.box(m, Vector3(0.1, h, 2.0), p + Vector3(-1.2, h / 2, 0)); k.box(m, Vector3(0.1, h, 2.0), p + Vector3(1.2, h / 2, 0))
-		k.box(m, Vector3(2.5, h, 0.1), p + Vector3(0, h / 2, 1.0)); k.box(m, Vector3(2.5, h, 0.1), p + Vector3(0, h / 2, -1.0))
-		k.box(m, Vector3(2.5, 0.1, 2.0), p + Vector3(0, 0.05, 0))
-	k.build(self)
-	var fill := MeshInstance3D.new(); var fb := BoxMesh.new()
-	fb.size = Vector3(1.8, 1.0, 1.4) if tank else Vector3(2.3, 1.0, 1.8)
-	var fm := StandardMaterial3D.new(); fm.albedo_color = Color(0.1, 0.08, 0.05) if tank else Color(0.3, 0.28, 0.25); fb.material = fm
-	fill.mesh = fb; fill.position = p + Vector3(0, 0.1, 0) if not tank else p + Vector3(0, 0.1, -1.2); fill.scale = Vector3(1, 0.001, 1); add_child(fill)
-	var lab := _label(title, p + Vector3(0, h + 0.7, 0), 0.26)
-	waste_vis[cat] = {"fill": fill, "label": lab, "h": h - 0.2, "title": title, "base": fill.position}
+func add_container(cat: String, title: String, idx: int, _col: Color, tank := false) -> void:
+	waste_vis[cat] = WastePad.tank(self, waste_pos, title) if tank else WastePad.container(self, waste_pos, idx, title)
 
 func update_waste(cat: String, frac: float, txt: String) -> void:
 	if not waste_vis.has(cat): return
 	var w: Dictionary = waste_vis[cat]
 	var hh: float = maxf(0.001, clampf(frac, 0.0, 1.0) * w.h)
 	w.fill.scale = Vector3(1, hh, 1); w.fill.position = w.base + Vector3(0, hh / 2.0, 0)
-	w.label.text = "%s\n%s" % [w.title, txt]
+	w.label.text = txt
 
 func _process(_dt: float) -> void:
 	if not _dirty or inv == null: return

@@ -3,7 +3,9 @@
 // Снег слоем с толщиной (SnowField): карта толщины 4 м + мелкие заструги и рябь по ветру. Используют рельеф, дороги, валики.
 global uniform sampler2D snow_map : filter_linear, repeat_disable;
 global uniform vec4 snow_state;      // ровный снег, м; гололедица 0…1; позёмок 0…1; свежий снег, м
-global uniform vec3 wind_vec;
+
+#include "res://shaders/wind_global.gdshaderinc"
+
 float sw_h(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); vec4 s = vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7)), dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7))); s = fract(sin(s) * 43758.5453); return mix(mix(s.x, s.y, f.x), mix(s.z, s.w, f.x), f.y); }
 // толщина по карте, м (сглажено, без граней сетки)
 float sw_base(vec2 p) {
@@ -28,8 +30,13 @@ void snow_look(vec2 p, float d, float cov, float px, float trk, float dirt, vec3
 	if (cov < 0.003) return;
 	float e = max(0.25, px * 1.5); vec2 g = vec2(sw_depth(p + vec2(e, 0.0), k, 0.0) - sw_depth(p - vec2(e, 0.0), k, 0.0), sw_depth(p + vec2(0.0, e), k, 0.0) - sw_depth(p - vec2(0.0, e), k, 0.0)) / (2.0 * e) * (1.0 - 0.7 * trk);
 	float fn = (1.0 - smoothstep(0.02, 0.10, px)); vec2 q = vec2(p.x * 0.94 + p.y * 0.34, -p.x * 0.34 + p.y * 0.94); float r0 = sw_h(q * vec2(5.0, 9.0)), rx = sw_h((q + vec2(0.05, 0.0)) * vec2(5.0, 9.0)) - r0, ry = sw_h((q + vec2(0.0, 0.05)) * vec2(5.0, 9.0)) - r0;      // мелкая рябь
-	g += vec2(rx * 0.94 - ry * 0.34, rx * 0.34 + ry * 0.94) * 0.5 * fn; vec3 ns = normalize(vec3(ng.x - g.x * ng.y, ng.y, ng.z - g.y * ng.y));
-	vec3 c = mix(vec3(0.80, 0.82, 0.85), vec3(0.87, 0.88, 0.90), sw_h(p * 0.35)) * mix(1.0, dot(tex, vec3(0.36)), 0.35 * fn); c = mix(c, vec3(0.70, 0.73, 0.77), trk * 0.45); c = mix(c, vec3(0.40, 0.355, 0.30), clamp(dirt, 0.0, 0.85));
+	g += vec2(rx * 0.94 - ry * 0.34, rx * 0.34 + ry * 0.94) * 0.32 * fn; float gm = 0.0;
+	if (px < 0.05) {      // комки, корка и зерно снега: 6 см, 2 см, 7 мм — каждый слой гаснет раньше, чем станет рябью
+		vec3 w = vec3(1.0 - smoothstep(0.012, 0.030, px), 1.0 - smoothstep(0.004, 0.010, px), 1.0 - smoothstep(0.0014, 0.0035, px)) * vec3(0.55, 0.60, 0.65); vec3 fr = vec3(17.0, 51.0, 143.0);
+		for (int i = 0; i < 3; i++) { if (w[i] < 0.01) continue; vec2 u = (i == 1 ? q.yx : q) * fr[i]; float h0 = sw_h(u); g += (vec2(sw_h(u + vec2(0.25, 0.0)), sw_h(u + vec2(0.0, 0.25))) - h0) * w[i]; gm += (h0 - 0.5) * w[i] * 0.16; }
+	}
+	vec3 ns = normalize(vec3(ng.x - g.x * ng.y, ng.y, ng.z - g.y * ng.y));
+	vec3 c = mix(vec3(0.80, 0.82, 0.85), vec3(0.87, 0.88, 0.90), sw_h(p * 0.35)) * mix(1.0, dot(tex, vec3(0.36)), 0.15 * fn) * (1.0 + gm); c = mix(c, vec3(0.70, 0.73, 0.77), trk * 0.45); c = mix(c, vec3(0.40, 0.355, 0.30), clamp(dirt, 0.0, 0.85));
 	float gl = step(0.992, fract(sin(dot(floor(p / 0.012), vec2(12.9898, 78.233))) * 43758.5453)) * (1.0 - smoothstep(0.004, 0.012, px)) * step(0.82, fract(dot(V, vec3(37.0, 61.0, 43.0))));      // блёстки кристаллов
 	alb = mix(alb, c, cov); rgh = mix(rgh, mix(mix(0.80, 0.55, trk), 0.15, gl), cov); spc = mix(spc, 0.22 + 0.5 * gl, cov); nw = normalize(mix(nw, ns, cov));
 }

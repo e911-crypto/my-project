@@ -26,5 +26,6 @@ void fragment() {
 	c = mix(c, vec3(0.78), slv); c *= 1.0 - 0.12 * hem; c *= 1.0 - 0.25 * st1;
 	float wv = 1.0 - smoothstep(0.0003, 0.0012, px); vec2 w = pm / 0.0011 * 3.14159; float th = sin(w.x) * sin(w.y); c *= 1.0 + 0.10 * th * wv;      // полотняное переплетение вблизи
 	vec3 n = FRONT_FACING ? NORMAL : -NORMAL; n = normalize(n + (TANGENT * cos(w.x) * sin(w.y) + BINORMAL * sin(w.x) * cos(w.y)) * 0.10 * wv);
-	ALBEDO = c; NORMAL = n; ROUGHNESS = 0.74; SPECULAR = 0.32; RIM = 0.18; RIM_TINT = 0.7; BACKLIGHT = c * mix(0.42, 0.16, max(hem, slv));      // флажный полиэстер просвечивает, подгиб вдвое плотнее
+	c = mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))), c, 0.86) * 0.80;      // краска на ткани тусклее, чем цвет на экране: выгорание и пыль
+	ALBEDO = c; NORMAL = n; ROUGHNESS = 0.74; SPECULAR = 0.32; RIM = 0.18; RIM_TINT = 0.7; BACKLIGHT = c * mix(0.26, 0.10, max(hem, slv));      // флажный полиэстер просвечивает, подгиб вдвое плотнее
 }

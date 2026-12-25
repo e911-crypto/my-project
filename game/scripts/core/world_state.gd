@@ -25,6 +25,10 @@ static func save_all() -> int:
 		for id in N.faces: var p = N.faces[id].pile; if p != null: d.mine.faces[id] = p.tonnes
 	if DustClouds.me != null and is_instance_valid(DustClouds.me): d.dust = DustClouds.me.img.get_data()
 	if GroundState.get_me() != null: d.water = GroundState.get_me().to_dict()
+	d.veg = VegWater.state(); if Litter.me != null and is_instance_valid(Litter.me): d.litter = Litter.me.state()
+	if LeafFall.me != null and is_instance_valid(LeafFall.me): d.leaves = LeafFall.me.state()
+	if CatLife.me != null and is_instance_valid(CatLife.me) and not CatLife.me.cats.is_empty(): d.cats = CatLife.me.to_dict()
+	if OverlandConveyor.me != null and is_instance_valid(OverlandConveyor.me) and OverlandConveyor.me.line != null: d.ore_line = OverlandConveyor.me.line.to_dict()
 	var f := FileAccess.open_compressed(PATH, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); if f == null: return -1
 	f.store_var(d); f.close(); var r := FileAccess.open(PATH, FileAccess.READ); var n := r.get_length() if r != null else 0
 	if SoilField.get_me() != null: n += maxi(0, SoilField.get_me().save_to("user://soil_v1.bin"))
@@ -53,6 +57,10 @@ static func load_all() -> bool:
 	if T.track_img != null and (t.track as PackedByteArray).size() == Terrain.TRACK_N * Terrain.TRACK_N: T.track_img.set_data(Terrain.TRACK_N, Terrain.TRACK_N, false, Image.FORMAT_L8, t.track); T._track_dirty = true
 	var en = W.env_ctrl; var q: Dictionary = d.env
 	if en != null and not q.is_empty(): en.set_weather(q.weather); en.weather_timer = q.timer; en.snow_cover = q.snow; en.ground_wet = q.wet; WeatherFront.me.from_dict(q.get("front", {})); en.weather = WeatherFront.me.observed()
+	VegWater.restore(d.get("veg", [])); if d.has("litter") and Litter.me != null: Litter.me.restore(d.litter)
+	if d.has("leaves") and LeafFall.me != null: LeafFall.me.restore(d.leaves)
+	if d.has("ore_line") and OverlandConveyor.me != null: OverlandConveyor.me.line.from_dict(d.ore_line)
+	if d.has("cats"): CatLife.saved = d.cats      # применится, когда кошки появятся
 	for v in W.vehicles:
 		var s: Dictionary = d.veh.get(v.number, {}); if s.is_empty(): continue
 		v.engine_hours = s.hours; for k in ["fuel", "odometer", "engine_temp"]: if s.has(k): v.set(k, s[k])

@@ -15,7 +15,9 @@ uniform float metal = 0.0;
 uniform float rough_mul = 1.0;
 uniform float rough_add = 0.0;
 uniform float rough_fixed = -1.0;          // ≥0 — шероховатость задана (световозвращающая лента)
-global uniform vec3 wind_vec;
+
+#include "res://shaders/wind_global.gdshaderinc"
+
 instance uniform vec3 sway = vec3(0.0);     // инерция корпуса, м (в координатах модели)
 instance uniform float wind_k = 1.0;        // 0 — в помещении
 instance uniform float phase = 0.0;

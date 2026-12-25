@@ -1,9 +1,9 @@
-# Заметки разработчика (Godot 4.4, проект в game/)
+# Заметки разработчика (Godot 4.8, проект в game/)
 
 ## Запуск и проверка
-- Быстрая проверка (без графики, ~5 с старт): `cd game && timeout 120 /tmp/Godot_v4.4.1-stable_linux.x86_64 --headless --path . -- --shot=none --newgame --sim=60 --speed=20 --wait=2 --report 2>&1 | grep "SCRIPT ERROR\|Parse Error\|== " -A2`
+- Быстрая проверка (без графики, ~5 с старт): `cd game && timeout 120 /tmp/Godot_v4.8-stable_linux.x86_64 --headless --path . -- --shot=none --newgame --sim=60 --speed=20 --wait=2 --report 2>&1 | grep "SCRIPT ERROR\|Parse Error\|== " -A2`
   - `--sim=N` — N сим-секунд (1 сим-с = 10 игровых с), `--speed` — ускорение (1..20), `--day=D --hour=H` — старт (декабрь 2026), `--newgame` — без загрузки сохранения, `--report` — печать состояния в конце (main.gd `_report`).
-  - После добавления НОВОГО файла с `class_name` один раз: `timeout 240 /tmp/Godot_v4.4.1-stable_linux.x86_64 --headless --path . --import`.
+  - После добавления НОВОГО файла с `class_name` один раз: `timeout 240 /tmp/Godot_v4.8-stable_linux.x86_64 --headless --path . --import`.
 - Скриншот (медленно, только при необходимости): `xvfb-run -a /tmp/Godot... --path . --rendering-driver vulkan --rendering-method forward_plus --resolution 1280x720 -- --shot=/tmp/x.png --newgame --cam=x,-999,z,yaw°,pitch°,dist --hour=12 --sim=0 --wait=6`.
 
 ## Архитектура
@@ -24,6 +24,13 @@
 - Городок: `TownGround` — план фигурами (`plan()`), `top(x, z)` — высота тротуара или газона над рельефом, `kind_at` — вид покрытия. Материалы `shaders/town.gdshader`, разметка `town_paint.gdshader`, листва и газон `town_leaf.gdshader`, флаг `flag.gdshader` (движение из `assets/flags/cloth.bin`). Генераторы — `tools/town`.
 - Кадр сезона и погоды: `scripts/dev/season_shots.gd` (`--seasons=папка --states="имя:месяц:день:час:погода:снег:намело:лёд:сырость" --view=x,y,z,yaw,pitch,dist [--truck=x,z,yaw]`). Проверка сборки шейдеров: `-s scripts/dev/shader_check.gd -- res://…`.
 - Машину на стоянке нельзя держать записью в `linear_velocity` — теряются силы подвески; только силами.
+
+- Дробильный комплекс: `crusher_plant.gd` (корпус, галереи, приёмный бункер), навалы руды — `rock_heap.gd` (`RockHeap`). АЗС — `fuel_site.gd` + `tools/town/fuel.py`.
+- Магистральный конвейер: `overland_conveyor.gd` (трасса, перегрузка, галерея, склад, фабрика — только сборка) и `scripts/sim/ore_line.gd` (`OreLine`: пуск, остановка, аварии, масса руды по секциям, энергия, сохранение). Руду берёт через `mining.set_rom`. Источники и допущения — `docs/IDEAS_REAL_MINES.md`.
+- Погода: завеса дождя `shaders/rain_veil.gdshader`, дымка и пыль в воздухе `air_volume.gd`, молния `lightning.gd`, перистые облака `assets/textures/sky/cirrus.png` (`tools/town/cirrus.py`).
+- Проверка сборки всех сценариев: сцена `scripts/dev/load_check.tscn` (автозагрузка `G` доступна, в отличие от `--check-only`). Рельеф в файл: `scripts/dev/height_dump.tscn -- --out=папка`.
+- Одна постройка на настоящем рельефе без остального мира: `scripts/dev/mini_world.tscn -- --what=conveyor --views=x,y,z,yaw,pitch,dist[,fov];… --out=папка`, расчёт линии — `--sim=секунд`.
+- Крупные модели: `meshes/generate_lods=false` в `.import`, если на плоских панелях пропадают грани.
 
 ## Правила GDScript (частые ошибки)
 - `var x := <значение из Dictionary/Array/Variant>` не компилируется — пишите тип явно: `var x: float = d.k`.

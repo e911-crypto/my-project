@@ -31,7 +31,7 @@ static func mats() -> Dictionary:
 		"steel_light": mk.call(Color(0.6, 0.62, 0.65), 0.35, 0.85),
 		"chrome": mk.call(Color(0.85, 0.86, 0.88), 0.15, 1.0),
 		"rubber": mk.call(Color(0.06, 0.06, 0.065), 0.92, 0.0, 2.0),
-		"glass": mk.call(Color(0.12, 0.18, 0.22), 0.05, 0.6),
+		"glass": mk.call(Color(0.030, 0.038, 0.040), 0.015, 0.0),
 		"grille": mk.call(Color(0.05, 0.05, 0.055), 0.6, 0.5),
 		"white": mk.call(Color(0.88, 0.89, 0.9), 0.45, 0.1, 1.0),
 		"silver": mk.call(Color(0.66, 0.69, 0.7), 0.4, 0.45, 1.0),

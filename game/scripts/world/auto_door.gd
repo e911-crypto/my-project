@@ -12,6 +12,7 @@ var _free_dir := Vector3.RIGHT      # от петли к свободному к
 var _hold := 0.0
 var _chk := 0.0
 const OPEN := 1.66                  # ≈95°
+var lim := Vector2(OPEN, OPEN)      # предел хода в стороны + и − (мебель, унитаз в кабинке): <здание>_doors.json, считает tools/blender/door_geom.py --limits
 const SPEED := 2.2                  # рад/с — около 0,8 с на открытие
 
 func setup(mi: MeshInstance3D) -> void:
@@ -46,7 +47,8 @@ func _physics_process(dt: float) -> void:
 			if goal == 0.0:
 				# сторона, где стоит человек, относительно плоскости закрытой створки: открываем от него
 				var side := (global_transform.basis * Vector3.UP.cross(_free_dir)).dot(p - global_position)
-				goal = -OPEN if side > 0.0 else OPEN
+				goal = -lim.y if side > 0.0 else lim.x
+				if absf(goal) < 1.4 and maxf(lim.x, lim.y) > absf(goal): goal = lim.x if goal < 0.0 else -lim.y      # в ту сторону не открыться — дверь односторонняя
 			_hold = 1.5
 		else:
 			_hold -= 0.15

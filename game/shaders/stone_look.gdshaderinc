@@ -14,6 +14,13 @@ uniform float sun_k = 0.0;      // доля солнца: свет, отражё
 varying vec3 wp;
 varying vec3 wn;
 varying float rel;
+varying flat vec3 tone;
+// у каждого обломка своя порода: серый и бурый известняк, тёмный сланец, ржавый и светлый — редко; одинаково бежевых подряд не бывает
+vec3 stone_tone(vec2 o) {
+	vec3 q = fract(vec3(o.xyx) * vec3(3.171, 2.713, 3.919)); q += dot(q, q.yzx + 33.33); float a = fract((q.x + q.y) * q.z), b = fract((q.x + q.z) * q.y);
+	vec3 c = a < 0.34 ? vec3(0.80, 0.80, 0.80) : a < 0.62 ? vec3(0.86, 0.76, 0.66) : a < 0.80 ? vec3(0.52, 0.52, 0.54) : a < 0.92 ? vec3(0.84, 0.64, 0.50) : vec3(1.10, 1.07, 1.00);
+	return c * mix(0.82, 1.14, b);
+}
 
 void fragment() {
 	vec3 n = normalize(wn); vec3 bw = pow(abs(n), vec3(5.0)); bw /= bw.x + bw.y + bw.z;
@@ -23,11 +30,11 @@ void fragment() {
 	vec2 nx = texture(rk_n, p.zy).rg * 2.0 - 1.0, ny = texture(rk_n, p.xz).rg * 2.0 - 1.0, nz = texture(rk_n, p.xy).rg * 2.0 - 1.0;
 	vec3 g = vec3(0.0, nx.y, -nx.x) * bw.x + vec3(-ny.x, 0.0, ny.y) * bw.y + vec3(-nz.x, nz.y, 0.0) * bw.z;      // уклон рельефа по осям мира
 	n = normalize(n - (g - n * dot(g, n)) * 0.9);
-	c *= COLOR.rgb;
+	c *= COLOR.rgb * tone;
 	vec3 nl = normalize(n + vec3(0.0, 0.42, 0.0));                                       // свет, отражённый грунтом: теневая сторона мелких камней не чёрная
-	float kd = smoothstep(0.45, 1.0, n.y + (0.5 - a.b) * 0.5) * 0.6 + 0.16;                 // пыль осела на верхних гранях и во впадинах
-	c = mix(c, dust * (0.8 + 0.4 * a.b), kd);
-	float bs = smoothstep(0.24, 0.02, rel + (a.b - 0.5) * 0.12);
+	float kd = smoothstep(0.45, 1.0, n.y + (0.5 - a.b) * 0.5) * 0.42 + 0.14;                 // пыль осела на верхних гранях и во впадинах
+	c = mix(c, dust * (0.72 + 0.5 * a.b) * mix(vec3(1.0), tone, 0.35), kd);
+	float bs = smoothstep(0.34, 0.04, rel + (a.b - 0.5) * 0.18);
 	c = mix(c, soil, bs * 0.75);
 	float wet = clamp(ground_wet, 0.0, 1.0); c *= mix(1.0, 0.55, wet);
 	float sn = smoothstep(0.4, 0.75, n.y + (a.b - 0.5) * 0.4) * smoothstep(0.02, 0.10, snow_state.x); c = mix(c, vec3(0.80, 0.82, 0.86), sn); float ic = snow_state.y * (1.0 - sn) * smoothstep(-0.2, 0.5, n.y); c *= mix(1.0, 0.7, ic);

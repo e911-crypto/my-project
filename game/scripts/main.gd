@@ -116,7 +116,7 @@ func _ready() -> void:
 	add_child(terrain); terrain.build_visual()
 	add_child(roads); roads.build_visual(terrain)
 	print("Мир построен за ", Time.get_ticks_msec() - t0, " мс")
-	env_ctrl = EnvironmentCtrl.new(); env_ctrl.name = "Environment"; add_child(env_ctrl)
+	env_ctrl = EnvironmentCtrl.new(); env_ctrl.name = "Environment"; add_child(env_ctrl); CameraLook.ensure(self)
 	if args.has("weather"): env_ctrl.set_weather(str(args.weather), true); env_ctrl.weather_timer = 1e12      # отладка: погода для снимков (clear, cloudy, snow, blizzard, rain, fog) — не меняется до конца прогона
 	if args.has("audiorec"): _audio_rec()   # отладка: запись звука игры в WAV (--audiorec=путь.wav --audiosec=N) для проверки громкости и спектра
 	if args.has("wind"): WeatherFront.me.wind_fix = float(args.wind)   # отладка: сила ветра, м/с
@@ -133,8 +133,11 @@ func _ready() -> void:
 	if not sv.is_empty():
 		G.minutes = sv.minutes; G.balance = sv.balance; G.month_totals = sv.get("month_totals", {})
 		G.inv.from_dict(sv.inv); G.docs.docs = sv.docs.docs; G.docs.counters = sv.docs.counters; G.photo_queue = sv.get("photo_queue", [])
+	TownProps.ensure()
 	var infra := Infrastructure.new(); infra.name = "Infrastructure"; add_child(infra); infra.build()
-	var props := SiteProps.new(); props.name = "SiteProps"; add_child(props); props.build()
+	var props := SiteProps.new(); props.name = "SiteProps"; add_child(props); props.build(); TownProps.me.flush(); roads.town.flush_marks()
+	var fl := Birds.new(); add_child(fl); fl.setup(terrain)      # птицы
+	var green := TownGreen.new(); add_child(green); green.setup(terrain); green.keep = TownProps.me.spots; green.build(); var lit := Litter.new(); add_child(lit); lit.setup(terrain, roads.town); var pw: Node3D = load("res://scripts/world/power_lines.gd").new(); add_child(pw); pw.setup(terrain); LeafFall.ensure(terrain, roads.town); ShadowLights.ensure(); RainFx.ensure()      # деревья, изгородь, цветники и газон
 	warehouse = Warehouse.new(); warehouse.name = "Warehouse"; add_child(warehouse)
 	maintenance = MaintenanceService.new(); maintenance.name = "Maintenance"; add_child(maintenance)
 	maintenance.setup(warehouse)
@@ -150,6 +153,7 @@ func _ready() -> void:
 	audio = AudioCtrl.new(); audio.name = "Audio"; add_child(audio)
 	npc = NpcLife.new(); npc.name = "NpcLife"; add_child(npc); npc.call_deferred("setup")
 	var canteen := CanteenLife.new(); canteen.name = "CanteenLife"; add_child(canteen); canteen.call_deferred("setup")   # очередь, раздача, обед, кухня
+	var ct := CatLife.new(); add_child(ct); ct.call_deferred("setup")      # кошки у столовой
 	var shw := ShowerService.new(); shw.name = "Showers"; add_child(shw); shw.call_deferred("setup", infra)
 	safety = SafetyAudit.new(); safety.name = "Safety"; add_child(safety)
 	payroll = Payroll.new(); payroll.name = "Payroll"; add_child(payroll)
@@ -235,6 +239,9 @@ func _ready() -> void:
 		var hp = warehouse.get_node_or_null("Hamster")
 		if hp: hp.call_deferred("debug_pose", str(args.hampose))
 	if args.has("jamlog"): AuxVehicle.log_yield = true; WheeledVehicle.log_rescue = true
+	if args.has("tris"): get_tree().create_timer(2.0).timeout.connect(func(): await load("res://scripts/dev/tri_count.gd").run(self, str(args.tris)); OS.kill(OS.get_process_id()))      # отладка: из чего складывается вес кадра
+	if args.has("who"): get_tree().create_timer(3.0).timeout.connect(func(): WhoAt.run(self, str(args.who)); OS.kill(OS.get_process_id()))      # отладка: что лежит в точке плана
+	if args.has("rtstat"): get_tree().create_timer(3.0).timeout.connect(func(): RayScene.ensure(); RayScene.me.build(true); OS.kill(OS.get_process_id()))      # отладка: деревья лучей
 	if args.has("printlog"): G.log_added.connect(func(e): print("ЖУРНАЛ ", e.t, " · ", e.who, ": ", e.text))   # отладка: журнал в консоль
 	if args.has("headcheck"):   # отладка: у каждого ли сотрудника есть своя голова
 		var hmiss := 0; var hused := {}
@@ -368,12 +375,16 @@ func _build_aux_parking() -> void:
 		var dirz: float = 1.0 if lot.heading == 0.0 else -1.0
 		var edges := [x0]
 		for st in lot.stalls: edges.append(st[0] + st[1] / 2.0)
-		for x in edges: k.box(mline, Vector3(0.14, 0.02, 12.0), Vector3(x, gy + 0.16, lot.z))
-		k.box(mline, Vector3(edges[edges.size() - 1] - x0, 0.02, 0.12), Vector3((x0 + edges[edges.size() - 1]) / 2.0, gy + 0.16, lot.z - dirz * 6.0))
+		var pv: bool = TownGround.zone(lot.x0, lot.z)
+		for x in edges:
+			if pv: roads.town.line(Vector2(x, lot.z - 6.0), Vector2(x, lot.z + 6.0), 0.12)
+			else: k.box(mline, Vector3(0.14, 0.02, 12.0), Vector3(x, gy + 0.16, lot.z))
+		if not pv: k.box(mline, Vector3(edges[edges.size() - 1] - x0, 0.02, 0.12), Vector3((x0 + edges[edges.size() - 1]) / 2.0, gy + 0.16, lot.z - dirz * 6.0))
 		k.build(self)
 		for i in lot.stalls.size():
-			var l := Label3D.new(); l.text = str(i + 1); l.font_size = 64; l.pixel_size = 0.012; l.modulate = Color(0.95, 0.85, 0.2)
-			l.rotation.x = -PI / 2; l.position = Vector3(lot.stalls[i][0], gy + 0.18, lot.z - dirz * 5.0); add_child(l)
+			var l := Label3D.new(); l.text = str(i + 1); l.font_size = 64; l.pixel_size = 0.012; l.modulate = Color(0.75, 0.75, 0.72) if pv else Color(0.95, 0.85, 0.2)
+			l.rotation.x = -PI / 2; l.position = Vector3(lot.stalls[i][0], roads.town.road_y(lot.stalls[i][0], lot.z - dirz * 5.0) + 0.012 if pv else gy + 0.18, lot.z - dirz * 5.0); l.visibility_range_end = 90.0; add_child(l)
+		if pv: continue
 		var sign := Label3D.new(); sign.text = lot.title; sign.font_size = 64; sign.pixel_size = 0.009
 		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED; sign.position = Vector3(x0, gy + 3.0, lot.z - dirz * 8.0); sign.outline_size = 8; add_child(sign)
 
@@ -553,7 +564,10 @@ func _auto_shot() -> void:
 	if args.has("dumpfilm"): await DumpFilm.run(self, str(args.dumpfilm)); return           # отладка: съёмка разгрузки самосвала
 	if args.has("spilltest"): await SpillTest.run(self, str(args.spilltest)); return        # отладка: просыпавшаяся порода, бульдозер, грейдер, наезд
 	if args.has("truckshots"): await TruckShots.run(self, str(args.truckshots)); return   # отладка: восемь видов самосвала в игре
+	if args.has("towncheck"): TownCheck.dump(self, str(args.towncheck)); return
 	if args.has("seasons"): await SeasonShots.run(self, str(args.seasons)); return
+	if args.has("doorcheck"): await load("res://scripts/dev/door_check.gd").run(self); return
+	if args.has("lifecheck"): await load("res://scripts/dev/life_check.gd").run(self); return
 	if args.has("viewshots"): await ViewShots.run(self, str(args.viewshots)); return   # отладка: кадры «было / стало» с одной точки
 	if args.has("blastshot"):   # кадры снимет служба БВР в момент взрыва и закроет игру
 		if args.has("nohud"): hud.visible = false

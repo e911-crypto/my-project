@@ -35,7 +35,7 @@ cd tools/blender && PREVIEW=0 AO_SAMPLES=2 python3 hd785.py -- $S/full
 python3 tools/hd785_catalog/check_node.py $S/cat tools/hd785_catalog/nodes/<узел>.json
 ```
 В `tools/hd785_catalog/nodes/*.json` пути к `*.parts.json` указывают на старую черновую папку — заменить на свою сборку.
-Godot 4.4.1 для проверки игры: скачать `Godot_v4.4.1-stable_linux.x86_64` с GitHub releases, `--headless --path game`.
+Godot 4.8 для проверки игры: скачать `Godot_v4.8-stable_linux.x86_64` с GitHub releases, `--headless --path game`.
 
 Служебные стенды (скопированы из черновиков, пути внутри — на старую папку `/tmp/claude-0/s/704453742176/scratchpad`,
 заменить на свою): `tools/hd785_dev/`

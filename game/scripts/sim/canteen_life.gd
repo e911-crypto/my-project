@@ -9,8 +9,8 @@ extends Node3D
 
 const O := Vector3(228, 0, 168)
 const FL := 0.315                       # пол над землёй
-const TX := [-8.3, -6.0, -3.7, -1.4]
-const TZ := [-3.5, 0.9]
+const LX := 0.34                        # линия очереди и раздачи (0,3 м до направляющих подноса)
+const TABLES := [[-8.3, -3.5], [-8.3, 0.9], [-6.0, -3.5], [-6.0, 0.9], [-3.7, -3.5], [-3.7, 0.9], [-1.4, -3.5], [-1.4, 0.9], [-8.3, 4.35], [-6.0, 4.35], [-3.7, 4.35]]      # 11 столов, 44 места (tools/blender/rm_canteen.py)
 var gy := 0.0
 var chairs: Array = []                  # {p: Vector3 (модель), yaw, tx, tz, busy}
 var queue: Array = []                   # посетители в очереди (по порядку)
@@ -20,11 +20,11 @@ var _used := {}
 
 func setup() -> void:
 	gy = G.world.terrain.height_at(O.x, O.z)
-	for tx in TX:
-		for tz in TZ:
-			for cx in [-0.3, 0.3]:
-				for cs in [-1, 1]:
-					chairs.append({"p": Vector3(tx + cx, 0, tz + cs * 0.62), "yaw": 0.0 if cs < 0 else PI, "tx": tx, "tz": tz, "cs": cs, "busy": false})
+	for tb in TABLES:
+		for cx in [-0.3, 0.3]:
+			for cs in [-1, 1]:
+				if tb[0] < -8.0 and cx < 0.0 and ((tb[1] > 0.0 and tb[1] < 2.0 and cs < 0) or (tb[1] > 2.0 and cs > 0)): continue      # рядом растение — место свободно только игроку
+				chairs.append({"p": Vector3(tb[0] + cx, 0, tb[1] + cs * 0.62), "yaw": 0.0 if cs < 0 else PI, "tx": tb[0], "tz": tb[1], "cs": cs, "busy": false})
 	# персонал кухни
 	for p in G.staff.people:
 		if p.dept != "canteen": continue
@@ -66,7 +66,7 @@ func _stage(n: int) -> void:
 		if p.is_empty(): break
 		_used[p.name] = true; visitors += 1
 		var w = Warehouse.Worker.new(_dress(p), Color(0.15, 0.17, 0.2), Color(0.25, 0.25, 0.3)); add_child(w); w.indoor()
-		if k == 0: w.position = W(0.5, -0.4); w.rotation.y = PI / 2; w.hold(_tray_mesh()); serving_z = -0.4
+		if k == 0: w.position = W(LX, -0.4); w.rotation.y = PI / 2; w.hold(_tray_mesh()); serving_z = -0.4
 		else: w.position = _queue_pt(k - 1); w.rotation.y = 0.0
 		queue.append(w)
 
@@ -94,16 +94,16 @@ func _bulbul(p: Dictionary, w) -> void:
 		if not _on_duty_cook(p): w.visible = false; await get_tree().create_timer(600.0, false).timeout; continue
 		if not w.visible: w.position = W(2.5, -1.0); w.visible = true
 		if meal_time() and not queue.is_empty():
-			await w.walk_to(W(2.45, clampf(serving_z, -3.4, 1.4))); await w.turn_to(-PI / 2)
+			await w.walk_to(W(2.52, clampf(serving_z, -3.4, 1.4))); await w.turn_to(-PI / 2)
 			await w.work(randf_range(6.0, 10.0))                              # кладёт порцию, подаёт тарелку через окно
 		elif randf() < 0.45:
 			await w.walk_to(W(4.2, -1.6)); await w.turn_to(PI); await w.work(randf_range(20.0, 40.0))    # у плиты: помешивает, накладывает
-			w.hold(_pot_mesh()); await w.walk_to(W(2.45, randf_range(-3.0, 1.2))); await w.turn_to(-PI / 2)
+			w.hold(_pot_mesh()); await w.walk_to(W(2.52, -1.45)); await w.walk_to(W(2.52, randf_range(-3.0, 1.2))); await w.turn_to(-PI / 2)
 			await w.work(6.0); w.hold(null)                                    # пополняет гастроёмкость на раздаче
 		else:
 			var z0 := randf_range(-3.4, -0.5)
-			await w.walk_to(W(2.45, z0)); await w.turn_to(-PI / 2); w.working = true
-			await w.walk_to(W(2.45, z0 + 2.4)); await w.turn_to(-PI / 2)      # протирает раздачу вдоль линии
+			await w.walk_to(W(2.52, z0)); await w.turn_to(-PI / 2); w.working = true
+			await w.walk_to(W(2.52, z0 + 2.4)); await w.turn_to(-PI / 2)      # протирает раздачу вдоль линии
 			await get_tree().create_timer(3.0, false).timeout; w.working = false
 
 ## Повара: горячий цех (плиты, котёл), разделочные столы у стены
@@ -112,10 +112,18 @@ func _cook(p: Dictionary, w) -> void:
 	var spots := [[W(3.3, -1.6), PI], [W(5.1, -1.6), PI], [W(7.0, -1.6), PI], [W(4.6, -4.9), PI]]
 	while is_instance_valid(w):
 		if not _on_duty_cook(p): w.visible = false; await get_tree().create_timer(600.0, false).timeout; continue
-		if not w.visible: w.position = W(6.0, 2.0); w.visible = true
+		if not w.visible: w.position = W(3.2, 1.6); w.visible = true
 		var s: Array = spots[randi() % spots.size()]
-		await w.walk_to(s[0]); await w.turn_to(s[1])
+		await _kitchen_way(w, s[0]); await w.turn_to(s[1])
 		await w.work(randf_range(40.0, 120.0))
+
+## Путь по кухне: горячий остров и центральный стол обходятся по проходам (z = −1,3; торец острова x = 8,2; дорожка у фасада z = −4,9)
+func _kitchen_way(w, to: Vector3) -> void:
+	var a := Vector2(w.position.x - O.x, w.position.z - O.z); var b := Vector2(to.x - O.x, to.z - O.z)
+	if a.y > 0.0: await w.walk_to(W(3.2, -1.3)); a = Vector2(3.2, -1.3)
+	if (a.y > -3.2) != (b.y > -3.2):
+		await w.walk_to(W(8.2, -1.4 if a.y > -3.2 else -4.9)); await w.walk_to(W(8.2, -4.9 if a.y > -3.2 else -1.4))
+	await w.walk_to(to)
 
 ## Поток посетителей: интенсивность по времени суток (обед дневной смены — пик)
 func _flow() -> void:
@@ -150,7 +158,7 @@ func _visit(p: Dictionary) -> void:
 	var tray := _tray_mesh()
 	for st in [[-3.6, 4.0, true], [-2.0, 7.0, false], [-0.4, 7.0, false], [1.2, 5.0, false], [2.25, 6.0, false]]:
 		serving_z = st[0]
-		await w.walk_to(W(0.5, st[0])); await w.turn_to(PI / 2)
+		await w.walk_to(W(LX, st[0])); await w.turn_to(PI / 2)
 		if st[2]: w.hold(tray)
 		await get_tree().create_timer(st[1], false).timeout
 	queue.erase(w)
@@ -158,8 +166,9 @@ func _visit(p: Dictionary) -> void:
 	if c.is_empty():                                                          # мест нет — обед с собой
 		await w.walk_to(W(0.0, -5.4)); await w.walk_to(W(0.0, -7.5)); _leave(w, p); return
 	c.busy = true
-	var gap_x: float = c.tx + (0.82 if c.p.x > c.tx else -0.82)
-	await w.walk_to(W(0.3, -1.3)); await w.walk_to(W(gap_x, -1.3)); await w.walk_to(W(gap_x, c.p.z))
+	var gap_x: float = maxf(c.tx + (0.82 if c.p.x > c.tx else -0.82), -9.14)
+	var row: float = 2.62 if c.tz > 2.0 or (gap_x < -9.0 and c.tz > 0.0) else -1.3      # проход между рядами
+	await w.walk_to(W(LX - 0.25, row)); await w.walk_to(W(gap_x, row)); await w.walk_to(W(gap_x, c.p.z))
 	await w.turn_to(c.yaw)                                                    # подошёл сбоку от стула и повернулся к столу
 	w.hold(null)
 	var food := _food(c)
@@ -171,7 +180,9 @@ func _visit(p: Dictionary) -> void:
 	w.position = W(gap_x, c.p.z)                                               # встаёт и выходит вбок, к торцу стола
 	food.queue_free(); c.busy = false
 	await get_tree().create_timer(0.9, false).timeout                        # сначала встаёт, потом уходит
-	await w.walk_to(W(gap_x, c.p.z)); await w.walk_to(W(gap_x, -1.3)); await w.walk_to(W(-0.4, -1.3))
+	w.hold(_tray_mesh()); await w.walk_to(W(gap_x, c.p.z)); await w.walk_to(W(gap_x, row)); await w.walk_to(W(-0.1, row)); await w.walk_to(W(-0.1, 2.62))      # относит поднос к окну приёма посуды
+	await w.walk_to(W(1.1, 3.4)); await w.turn_to(PI / 2); await get_tree().create_timer(2.5, false).timeout; w.hold(null)
+	await w.walk_to(W(-0.1, 2.62)); await w.walk_to(W(-0.2, -1.3))
 	await w.walk_to(W(0.0, -5.4)); await w.walk_to(W(0.0, -7.5))
 	_leave(w, p)
 
@@ -180,8 +191,8 @@ func _leave(w, p: Dictionary) -> void:
 	get_tree().create_timer(3600.0, false).timeout.connect(func(): _used.erase(p.name))   # следующий приём пищи — не раньше чем через час
 
 func _queue_pt(i: int) -> Vector3:
-	if i <= 2: return W(0.5, -3.6 - 0.75 * i)
-	return W(0.5 - 0.75 * (i - 2), -5.1)
+	if i <= 2: return W(LX, -3.6 - 0.75 * i)
+	return W(LX - 0.75 * (i - 2), -5.1)
 
 func _free_chair() -> Dictionary:
 	var free := chairs.filter(func(c): return not c.busy)
@@ -192,7 +203,9 @@ func _free_chair() -> Dictionary:
 ## Обед на подносе у места: поднос, суп, второе (пюре и котлета), хлеб, чай в подстаканнике (его берут в руку)
 func _food(c: Dictionary) -> Node3D:
 	var root := Node3D.new(); add_child(root)
-	root.global_position = W(c.p.x, c.p.z) + Vector3(0, 0.75, 0); root.rotation.y = c.yaw
+	root.global_position = W(c.p.x, c.p.z) + Vector3(0, 0.75, 0); root.rotation.y = c.yaw; var lu := _dyn("dyn_lunch"); var te := _dyn("dyn_tea")
+	if lu != null and te != null:
+		var a := MeshInstance3D.new(); a.mesh = lu; a.position = Vector3(0, 0.0005, 0.47); root.add_child(a); var g := MeshInstance3D.new(); g.mesh = te; g.position = Vector3(-0.17, 0.0052, 0.585); root.add_child(g); root.set_meta("glass", g); return root
 	var mk := func(mesh: Mesh, col: Color, pos: Vector3, scl := Vector3.ONE, parent: Node3D = null) -> void:
 		var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 0.35
 		var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = m; mi.position = pos; mi.scale = scl; (parent if parent else root).add_child(mi)
@@ -214,13 +227,19 @@ func _food(c: Dictionary) -> Node3D:
 	root.set_meta("glass", gl)
 	return root
 
+## Подвижные предметы из обстановки помещения (поднос, обед, гастроёмкость)
+func _dyn(n: String) -> Mesh:
+	for r in RoomSet.all: if r.dyn.has(n): return r.dyn[n]
+	return null
 var _tm: Mesh
 func _tray_mesh() -> Mesh:
+	if _tm == null: _tm = _dyn("dyn_tray")
 	if _tm == null:
 		var b := BoxMesh.new(); b.size = Vector3(0.46, 0.03, 0.34); var m := StandardMaterial3D.new(); m.albedo_color = Color(0.85, 0.35, 0.08); b.material = m; _tm = b
 	return _tm
 var _pm: Mesh
 func _pot_mesh() -> Mesh:
+	if _pm == null: _pm = _dyn("dyn_gn")
 	if _pm == null:
 		var c := CylinderMesh.new(); c.top_radius = 0.2; c.bottom_radius = 0.18; c.height = 0.22; var m := StandardMaterial3D.new(); m.albedo_color = Color(0.78, 0.8, 0.82); m.metallic = 0.85; m.roughness = 0.25; c.material = m; _pm = c
 	return _pm

@@ -14,7 +14,9 @@ uniform float wave = 0.0;
 uniform float tex_con = 1.0;                 // контраст рисунка прядей (1 — как в текстуре; меньше — ровнее, без «соломы»)
 uniform float root_dark = 0.0;               // корни темнее (естественный переход цвета у блондинок)
 uniform float sheen = 0.0;                   // мягкий блеск ухоженных волос                    // волна прядей (локоны), м
-global uniform vec3 wind_vec;
+
+#include "res://shaders/wind_global.gdshaderinc"
+
 instance uniform vec3 sway = vec3(0.0);
 instance uniform vec3 sway_v = vec3(0.0);     // скорость отклонения: у каждой пряди своё запаздывание
 instance uniform float wind_k = 1.0;

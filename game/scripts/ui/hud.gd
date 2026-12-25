@@ -81,7 +81,7 @@ func _start_panel(root: Control) -> void:
 
 # ---------- настройки: качество графики, громкость, полный экран (хранятся в user://settings.cfg) ----------
 const SETTINGS_PATH := "user://settings.cfg"
-var settings := {"gfx": 2, "volume": 80, "fullscreen": false, "res": "1600x900"}
+var settings := {"gfx": 2, "volume": 80, "fullscreen": false, "res": "1600x900", "rays": true}
 const RES := ["1280x720", "1600x900", "1920x1080", "2560x1440", "3840x2160"]   # выбор разрешения (заказчик 24.12.2026)
 var _gfx_orig := {}
 
@@ -112,6 +112,7 @@ func _apply_settings() -> void:
 		env.sdfgi_enabled = bool(_gfx_orig.sdfgi) and lvl >= 2
 		env.volumetric_fog_enabled = bool(_gfx_orig.fog) and lvl >= 1
 		env.glow_enabled = bool(_gfx_orig.glow) and lvl >= 1
+	RayScene.want(lvl >= 2 and bool(settings.rays))
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, float(settings.volume) / 100.0)))
 	AudioServer.set_bus_mute(0, int(settings.volume) <= 0)
 	if not G.world.args.has("shot"): _apply_res()
@@ -148,6 +149,8 @@ func _settings_row(vb: VBoxContainer) -> void:
 	var l2 := Label.new(); l2.text = "   Громкость:"; row.add_child(l2)
 	var sl := HSlider.new(); sl.min_value = 0; sl.max_value = 100; sl.step = 5; sl.value = float(settings.volume); sl.custom_minimum_size = Vector2(120, 0); sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	sl.value_changed.connect(func(v: float): settings.volume = int(v); _apply_settings(); _save_settings()); row.add_child(sl)
+	var rc := CheckButton.new(); rc.text = "Отражения лучами"; rc.tooltip_text = "Настоящие отражения на стёклах, кузовах и воде. Работают при высоком качестве графики."; rc.button_pressed = bool(settings.rays)
+	rc.toggled.connect(func(v: bool): settings.rays = v; _apply_settings(); _save_settings()); row.add_child(rc)
 	var cb := CheckButton.new(); cb.text = "Полный экран"; cb.button_pressed = bool(settings.fullscreen)
 	cb.toggled.connect(func(on: bool): settings.fullscreen = on; _apply_settings(); _save_settings()); row.add_child(cb)
 
@@ -234,6 +237,7 @@ func _render() -> void:
 		"prod":
 			var m: Mining = w.mining
 			t = "[b][color=#f4b400]Производство[/color][/b]\n\nДобыто руды: [b]%d т[/b]\nВскрыша на отвал: [b]%d т[/b]\nРуда за сутки: %d т · Вскрыша за сутки: %d т\nОстаток на рудном складе: %d т\nТопливо на АЗС: %s %d л\nРасход ДТ всего: %d л\n\n" % [int(m.ore_t), int(m.dumped_t), int(m.day_ore), int(m.day_over), int(m.rom_t), _bar(w.fuel_station.stock / w.fuel_station.cap), int(w.fuel_station.stock), int(G.fuel_liters)]
+			if OverlandConveyor.me != null: t += OverlandConveyor.me.line.render()
 			if w.get("goals"): t += w.goals.render()
 			for F in m.faces.values(): t += "%s: развал %s %d т · очередь %d\n" % [F.name, _bar(F.pile.tonnes / F.pile.max_t), int(F.pile.tonnes), F.queue.size()]
 			if w.get("blasting"): t += w.blasting.render()

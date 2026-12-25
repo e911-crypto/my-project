@@ -5,7 +5,7 @@ config_version=5
 config/name="Mining Industry Simulator — Ёшлик-1"
 config/description="Симулятор горнодобывающего предприятия ТОО «Горно-рудные технологии»"
 run/main_scene="res://main.tscn"
-config/features=PackedStringArray("4.4", "Forward Plus")
+config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://assets/logo.jpg"
 boot_splash/bg_color=Color(0.05, 0.06, 0.08, 1)
 
@@ -27,6 +27,16 @@ jolt_physics_3d/limits/max_body_pairs=262144
 jolt_physics_3d/limits/max_contact_constraints=131072
 
 [rendering]
+
+environment/volumetric_fog/volume_size=96
+environment/volumetric_fog/volume_depth=96
+lights_and_shadows/contact_shadow/enabled=true
+lights_and_shadows/directional_shadow/16_bits=false
+lights_and_shadows/positional_shadow/atlas_16_bits=false
+lights_and_shadows/multi_bounce_occlusion/enabled=true
+
+reflections/reflection_atlas/reflection_size=512
+reflections/reflection_atlas/reflection_count=24
 anti_aliasing/quality/msaa_3d=2
 anti_aliasing/quality/screen_space_aa=0
 lights_and_shadows/directional_shadow/size=8192
@@ -36,6 +46,10 @@ textures/default_filters/anisotropic_filtering_level=4
 
 [shader_globals]
 
+wind_run={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 wind_vec={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
@@ -44,7 +58,95 @@ anim_time={
 "type": "float",
 "value": 0.0
 }
+room_dim={
+"type": "float",
+"value": 1.0
+}
 ground_wet={
+"type": "float",
+"value": 0.0
+}
+rt_node={
+"type": "sampler2D",
+"value": ""
+}
+rt_tri={
+"type": "sampler2D",
+"value": ""
+}
+rt_att={
+"type": "sampler2D",
+"value": ""
+}
+rt_ins={
+"type": "sampler2D",
+"value": ""
+}
+rt_mat={
+"type": "sampler2D",
+"value": ""
+}
+rt_dyn={
+"type": "sampler2D",
+"value": ""
+}
+rt_lmp={
+"type": "sampler2D",
+"value": ""
+}
+bolt_tex={
+"type": "sampler2D",
+"value": ""
+}
+bolt_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+bolt_b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+rt_hgt={
+"type": "sampler2D",
+"value": ""
+}
+rt_col={
+"type": "sampler2D",
+"value": ""
+}
+rt_tex={
+"type": "sampler2DArray",
+"value": ""
+}
+rt_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+rt_sun={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+rt_sunc={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+rt_up={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+rt_dn={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+rt_hz={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+veg_wet={
+"type": "vec2",
+"value": Vector2(0.5, 0)
+}
+rain_mm={
 "type": "float",
 "value": 0.0
 }

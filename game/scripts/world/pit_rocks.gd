@@ -4,7 +4,7 @@ extends Node3D
 ## Рабочие площадки забоев и дороги свободны. Камни стоят на рельефе, видны до 800 м (мелкие — до 330 и 150 м).
 
 func setup(T: Terrain) -> void:
-	name = "PitRocks"; var side: RoadSide = G.world.roads.side; var B := Layout.PIT_BOX; var r := RandomNumberGenerator.new(); r.seed = 909; var D := {}
+	name = "PitRocks"; PitTracks.lay(T); var side: RoadSide = G.world.roads.side; var B := Layout.PIT_BOX; var r := RandomNumberGenerator.new(); r.seed = 909; var D := {}
 	var nz := FastNoiseLite.new(); nz.seed = 31; nz.frequency = 0.045; var F := []; for f: Dictionary in Layout.faces().values(): F.append(Vector2(f.E.x, f.E.z))
 	var i0 := int((B.x0 - Layout.WORLD_MIN) * 0.5) + 4; var i1 := int((B.x1 - Layout.WORLD_MIN) * 0.5) - 4; var j0 := int((B.z0 - Layout.WORLD_MIN) * 0.5) + 4; var j1 := int((B.z1 - Layout.WORLD_MIN) * 0.5) - 4
 	var H := T.h; var Z := T.zone; var N := T.n; var n1 := 0
@@ -29,4 +29,5 @@ func setup(T: Terrain) -> void:
 				for q in 3 + r.randi() % 4:
 					var a := r.randf() * TAU; var d := r.randf_range(0.5, 2.2); var xx := x + cos(a) * d; var zz := z + sin(a) * d
 					RoadSide.stone(self, D, r, Vector3(xx, T.height_at(xx, zz), zz), 0.08 + 0.34 * pow(r.randf(), 1.8), tint); n1 += 1
+	PitTracks.heaps(self, T, D, r)
 	var s := RoadSide.flush(self, D); print("карьер: обломков у подошвы уступов — ", n1, " в ", s.y, " участках")

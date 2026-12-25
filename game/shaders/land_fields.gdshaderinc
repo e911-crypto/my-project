@@ -8,7 +8,7 @@ uniform sampler2D lf_sdf : filter_linear, repeat_disable, hint_default_white;   
 vec2 lf_uv(vec2 p) { return ((p + 1000.0) * 0.5 + 0.5) / 1001.0; }
 uniform sampler2D lf_geo : filter_linear, repeat_disable, hint_default_black;      // выход породы, наносы в балках (расчёт размыва)
 // Городок и площадь перед АБК (TownGround): вместо степи — покрытия и газоны, поэтому кочек, бурьяна и щебня здесь нет
-float lf_town(vec2 p) { vec2 a = abs(p - vec2(219.0, 188.5)) - vec2(121.0, 58.5), b = abs(p - vec2(376.0, 151.5)) - vec2(39.0, 21.0); return 1.0 - smoothstep(-1.5, 0.5, min(max(a.x, a.y), max(b.x, b.y))); }
+float lf_town(vec2 p) { vec2 a = abs(p - vec2(219.0, 188.5)) - vec2(121.0, 58.5), b = abs(p - vec2(376.0, 151.5)) - vec2(39.0, 21.0), c = abs(p - vec2(164.0, 112.0)) - vec2(11.0, 20.0); return 1.0 - smoothstep(-1.5, 0.5, min(min(max(a.x, a.y), max(b.x, b.y)), max(c.x, c.y))); }
 vec2 lf_geol(vec2 p) { return max(abs(p.x), abs(p.y)) > 1000.0 ? vec2(0.0) : textureLod(lf_geo, lf_uv(p), 0.0).rg; }
 float lf_height(vec2 p) { return textureLod(lf_hgt, lf_uv(p), 0.0).r; }
 float lf_road(vec2 p) { return max(abs(p.x), abs(p.y)) > 1000.0 ? 40.0 : textureLod(lf_sdf, lf_uv(p), 0.0).r; }

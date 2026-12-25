@@ -29,6 +29,7 @@ func setup() -> void:
 	# большой экран на стойке у правой стены (в модели — тёмная заглушка): поверх — живая схема
 	var big := _quad(views.map.vp, Vector2(1.80, 1.0)); add_child(big)
 	big.global_position = Vector3(O.x + 3.2 - 0.04, floor_y + 1.75, O.z + 0.3); big.rotation.y = -PI / 2
+	_chairs()
 	G.hour_passed.connect(func(_d): _staff())
 	_staff()
 
@@ -55,8 +56,7 @@ func _staff() -> void:
 	# за пультом — оба горных диспетчера
 	var all_dsp: Array = G.staff.people.filter(func(q): return str(q.get("position", "")) == "Горный диспетчер")
 	var dsp: Array = all_dsp.filter(func(q): return str(q.get("figure", "")) != "niyara")
-	if dsp.size() > 0: _seat(dsp[0], -1.2, 0.0)
-	if dsp.size() > 1: _seat_arm2(dsp[1])
+	for i in mini(dsp.size(), 2): _seat(dsp[i], ARM_X[i], i * 13.0)
 	if all_dsp.size() > dsp.size() and NiyaraFigure.available(): _stand_niyara()
 
 ## Нияра — детальная модель без скелета: пока стоит в зале за креслами лицом к пульту, каска в помещении снята.
@@ -66,23 +66,21 @@ func _stand_niyara() -> void:
 	niyara = NiyaraFigure.new(); niyara.helmet_on = false; add_child(niyara)
 	niyara.global_position = Vector3(O.x, floor_y, O.z - 0.45); niyara.rotation.y = PI
 
+## Два рабочих места: кресла models/props/dispatch_chair.glb, в них — обычные фигуры сотрудников.
+const CHAIR := "res://assets/models/props/dispatch_chair.glb"
+const ARM_X := [-1.2, 1.2]
+const SEAT_Z := -1.42               # пол под сиденьем относительно O.z: колени и носки не доходят до пульта
+func _chairs() -> void:
+	if not ResourceLoader.exists(CHAIR): return
+	for x: float in ARM_X:
+		var ch: Node3D = (load(CHAIR) as PackedScene).instantiate(); add_child(ch); ch.global_position = Vector3(O.x + x, floor_y, O.z + SEAT_Z); ch.rotation.y = PI
+		for mi: MeshInstance3D in ch.find_children("*", "MeshInstance3D", true, false): mi.visibility_range_end = 80.0
+		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(0.6, 1.08, 0.6); cs.shape = bs; cs.position = Vector3(0, 0.56, 0.05); sb.add_child(cs); ch.add_child(sb)
+
 func _seat(p: Dictionary, x: float, phase: float) -> void:
 	var w = Warehouse.Worker.new(p, Color(0.15, 0.3, 0.2), Color(0.95, 0.75, 0.1)); add_child(w); w.indoor()
-	w.sit_table(Vector3(O.x + x, floor_y + 0.47, O.z - 1.62), PI, floor_y, floor_y + 0.74)
+	w.sit_table(Vector3(O.x + x, floor_y + 0.42, O.z + SEAT_Z - 0.09), PI, floor_y, floor_y + 0.74)
 	w.seat["work"] = "desk"; w.seat["plate_z"] = 0.72; w.t = phase
-	people.append(w)
-
-## Второй АРМ: кресло models/props/dispatch_chair.glb, в нём — обычная фигура сотрудника.
-const ARM2_CHAIR := "res://assets/models/props/dispatch_chair.glb"
-const ARM2_SEAT_Z := -1.42          # пол под сиденьем относительно O.z: колени и носки не доходят до пульта
-func _seat_arm2(p: Dictionary) -> void:
-	var at := Vector3(O.x + 1.2, floor_y, O.z + ARM2_SEAT_Z)
-	if ResourceLoader.exists(ARM2_CHAIR):
-		var ch: Node3D = (load(ARM2_CHAIR) as PackedScene).instantiate(); add_child(ch); ch.global_position = at; ch.rotation.y = PI
-		for mi: MeshInstance3D in ch.find_children("*", "MeshInstance3D", true, false): mi.visibility_range_end = 80.0
-	var w = Warehouse.Worker.new(p, Color(0.15, 0.3, 0.2), Color(0.95, 0.75, 0.1)); add_child(w); w.indoor()
-	w.sit_table(Vector3(at.x, floor_y + 0.42, at.z - 0.09), PI, floor_y, floor_y + 0.74)
-	w.seat["work"] = "desk"; w.seat["plate_z"] = 0.72; w.t = 13.0
 	people.append(w)
 
 func _process(dt: float) -> void:

@@ -90,12 +90,12 @@ void dump_ground(vec3 w, vec3 wx, vec3 wy, vec3 n, vec3 view_w, float dist, floa
 	vec3 c = A.c; vec2 g = A.g; vec3 a = A.a; a.r = mix(1.0, a.r, 0.7);
 	if (r > 0.02) {
 		DgS B = dg_sample(dg_rub_d, dg_rub_n, dg_rub_a, p / 2.7, dx / 2.7, dy / 2.7, vt, prx * 0.028);
-		float k = smoothstep(0.42, 0.58, r + (B.a.b - 0.5) * 0.62 - (a.b - 0.5) * 0.25);
+		float k = smoothstep(0.46, 0.54, r + (B.a.b - 0.5) * 0.70 - (a.b - 0.5) * 0.30);
 		c = mix(c, B.c * mix(vec3(0.84, 0.865, 0.9), vec3(0.95, 0.965, 0.98), rub), k); g = mix(g, B.g, k); a = mix(a, vec3(B.a.rg, 0.35 + B.a.b * 0.65), k);
 	}
 	// пыль и мелочь: ложится в углубления, на накатке — сплошь
 	DgS D = dg_sample(dg_dst_d, dg_dst_n, dg_dst_a, p / 2.1, dx / 2.1, dy / 2.1, vt, 0.0);
-	float kd = smoothstep(0.38, 0.62, d + (0.42 - a.b) * 0.75 + (D.a.b - 0.5) * 0.2);
+	float kd = smoothstep(0.43, 0.57, d + (0.42 - a.b) * 0.95 + (D.a.b - 0.5) * 0.3);
 	vec3 dust_c = D.c * vec3(1.0, 1.17, 1.6);                              // фото охристое: пыль вскрыши светлее и серее
 	c = mix(c, dust_c, kd * 0.8); g = mix(g, D.g * 0.7, kd * 0.8); a = mix(a, vec3(mix(1.0, D.a.r, 0.7), 0.97, max(a.b, 0.3)), kd * 0.85);
 	// второй масштаб: вблизи — зерно (песчинки, крошка), дальше 15 м — комья и неровности в метры

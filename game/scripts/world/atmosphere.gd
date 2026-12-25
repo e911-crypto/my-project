@@ -10,6 +10,8 @@ static func _chap(X: float, h: float, cz: float) -> float:
 	var x0 := sqrt(maxf(1.0 - cz * cz, 0.0)) * (X + h); return maxf(2.0 * sqrt(x0) * exp(minf(X - x0, 50.0)) - c / (1.0 - c * cz) * exp(-h), 0.0)
 static func trans(alt: float, cz: float, haze: float) -> Vector3:
 	var o := (BR + BO) * _chap(RE / 8000.0, alt / 8000.0, cz) * 8000.0 + Vector3.ONE * haze * 1.1 * _chap(RE / 1200.0, alt / 1200.0, cz) * 1200.0; return Vector3(exp(-o.x), exp(-o.y), exp(-o.z))
+## Три расчётные длины волн (680, 550, 440 нм) — не три цвета экрана: чувствительность глаза перекрывается, и без пересчёта небо выходит зеленоватым, а Солнце жёлтым
+static func rgb(v: Vector3) -> Vector3: return Vector3(v.x * 0.78 + v.y * 0.22, v.y, v.z * 0.94 + v.y * 0.06)
 static func _e(v: Vector3) -> Vector3: return Vector3(exp(-v.x), exp(-v.y), exp(-v.z))
 static func sky(d: Vector3, s: Vector3, haze: float, y0 := 300.0, n := 12) -> Vector3:
 	d.y = maxf(d.y, 0.0); d = d.normalized(); var R := RE + y0; var b := R * d.y; var top := RE + 60000.0; var L := -b + sqrt(maxf(b * b + top * top - R * R, 0.0)); var mu := d.dot(s); var g := 0.76

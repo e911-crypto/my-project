@@ -20,7 +20,7 @@ uniform vec4 nr_hole = vec4(1e9);
 void vertex() {
 	vec2 o = MODEL_MATRIX[3].xz, r = lf_hash2(o * 7.31 + 3.7), r2 = lf_hash2(o * 3.17 + 41.3), p = o + (r - 0.5) * jitter; float r3 = lf_hash(o * 1.93 + 9.1), d = distance(p, MAIN_CAM_INV_VIEW_MATRIX[3].xz);
 	float fade = smoothstep(ring.x, ring.y, d + 0.05) * (1.0 - smoothstep(ring.z, ring.w, d)); bool on = fade > 0.02 && max(abs(p.x), abs(p.y)) < 990.0 && !(p.x > nr_hole.x && p.y > nr_hole.y && p.x < nr_hole.z && p.y < nr_hole.w);
-	vec2 g = vec2(0.0), dm = vec2(0.0); float h = 0.0; vec4 zc = vec4(0.0); wp = vec3(0.0); wn = vec3(0.0, 1.0, 0.0); rel = 0.0;
+	vec2 g = vec2(0.0), dm = vec2(0.0); float h = 0.0; vec4 zc = vec4(0.0); wp = vec3(0.0); wn = vec3(0.0, 1.0, 0.0); rel = 0.0; tone = stone_tone(o);
 	if (on) { vec4 vm = textureLod(vm_b, (p + 1000.0) / 2000.0, 0.0); float dn = vm.b + vm.a * bare_k;
 		if (road_k > 0.0) { float e = -lf_road(p), nz = 0.35 + 1.1 * smoothstep(0.38, 0.68, lf_noise(p / 1.7 + 19.0) * 0.6 + lf_noise(p / 5.1 + 4.0) * 0.4); dn = max(dn, road_k * nz * max(smoothstep(-5.0, -0.5, e) * (1.0 - smoothstep(1.2, 3.0, e)), 0.38 * smoothstep(4.6, 5.3, e) * (1.0 - smoothstep(6.2, 7.0, e)))); }
 		on = (float(INSTANCE_ID) + 0.5) * inv_n < dn * (1.0 - lf_town(p)) * (1.0 - smoothstep(0.08, 0.3, gw_tracks(vec3(p.x, 0.0, p.y)))); }
@@ -33,7 +33,7 @@ void vertex() {
 		vec3 uy = normalize(up3 - fx * dot(up3, fx)), fz = cross(fx, uy), L = VERTEX * vec3(0.8 + 0.5 * r.y, 0.62 + 0.4 * r2.y, 0.8 + 0.45 * r3); mat3 R = mat3(fx, uy, fz); vec3 nw = normalize(vec3(-g.x, 1.0, -g.y));
 		float near = nr_area.z > 0.0 ? 1.0 - smoothstep(0.6, 0.92, max(abs(p.x - nr_area.x), abs(p.y - nr_area.y)) / nr_area.z) : 0.0, dy = near > 0.0 ? lg_relief(vec3(p.x, h, p.y), nw, zc, dm, 0.25) * near : 0.0;
 		wp = vec3(p.x, h, p.y) + nw * dy + vec3(0.0, sf_height(p) + sz * 0.10 + (road_k > 0.0 ? max(0.0, mix(-0.10, 0.13, smoothstep(0.0, 1.6, -lf_road(p)))) : 0.0), 0.0) + R * L * sz; wn = normalize(R * (NORMAL / vec3(1.0, 0.8, 1.0))); rel = L.y + 0.16;
-		float lum = max(dot(zc.rgb, vec3(0.3, 0.59, 0.11)), 0.1); COLOR = vec4(mix(vec3(1.0), zc.rgb / lum, 0.45) * mix(0.70, 1.12, r2.y) * mix(1.0, clamp(lum / 0.46, 0.72, 1.2), 0.7), 1.0);
+		float lum = max(dot(zc.rgb, vec3(0.3, 0.59, 0.11)), 0.1); COLOR = vec4(mix(vec3(1.0), zc.rgb / lum, 0.80) * mix(0.70, 1.12, r2.y) * mix(1.0, clamp(lum / 0.46, 0.72, 1.2), 0.7), 1.0);
 		VERTEX = inverse(mat3(MODEL_MATRIX)) * (wp - MODEL_MATRIX[3].xyz); NORMAL = wn;
 	}
 }

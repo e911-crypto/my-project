@@ -52,30 +52,27 @@ func banner(x: float, z: float, rot: float, w: float, h: float, img: String, y0 
 
 ## Дорожный знак на стойке: speed / stop / warn / info / park / cross
 func rsign(x: float, z: float, rot: float, kind: String, text := "") -> void:
-	var y := _y(x, z); var b := Basis(Vector3.UP, rot)
-	k.cyl(M.steel_light, 0.035, 0.035, 2.9, Vector3(x, y + 1.45, z))
-	var c := Vector3(x, y + 2.55, z) + b * Vector3(0, 0, 0.05)
-	match kind:
-		"speed":
-			k.cyl(m_red, 0.36, 0.36, 0.03, c, Vector3(PI / 2, rot, 0), 24); k.cyl(m_white, 0.28, 0.28, 0.035, c + b * Vector3(0, 0, 0.004), Vector3(PI / 2, rot, 0), 24)
-			_text(text, c + b * Vector3(0, 0, 0.03), rot, 0.3, Color.BLACK)
-		"stop":
-			k.cyl(m_red, 0.4, 0.4, 0.03, c, Vector3(PI / 2, rot, PI / 8), 8)
-			_text("STOP", c + b * Vector3(0, 0, 0.03), rot, 0.2, Color.WHITE)
-		"warn":
-			k.cyl(m_yel, 0.42, 0.42, 0.03, c, Vector3(PI / 2, rot, 0), 3)
-			_text("!", c + b * Vector3(0, -0.05, 0.03), rot, 0.34, Color.BLACK)
-			if text != "":
-				k.box(m_white, Vector3(0.9, 0.3, 0.02), c + Vector3(0, -0.62, 0), Vector3(0, rot, 0)); _text(text, c + Vector3(0, -0.62, 0) + b * Vector3(0, 0, 0.02), rot, 0.11, Color.BLACK, 0.85)
-		"park":
-			k.box(m_blue, Vector3(0.6, 0.6, 0.03), c, Vector3(0, rot, 0)); _text("P", c + b * Vector3(0, 0, 0.03), rot, 0.42, Color.WHITE)
-			if text != "":
-				k.box(m_white, Vector3(1.1, 0.3, 0.02), c + Vector3(0, -0.5, 0), Vector3(0, rot, 0)); _text(text, c + Vector3(0, -0.5, 0) + b * Vector3(0, 0, 0.02), rot, 0.1, Color.BLACK, 1.05)
-		"cross":
-			k.box(m_blue, Vector3(0.6, 0.6, 0.03), c, Vector3(0, rot, 0)); k.cyl(m_white, 0.26, 0.26, 0.035, c + b * Vector3(0, 0, 0.003), Vector3(PI / 2, rot, 0), 3)
-			k.box(M.dark_grey, Vector3(0.07, 0.2, 0.01), c + b * Vector3(0, -0.02, 0.035), Vector3(0, rot, 0)); k.sphere(M.dark_grey, 0.045, c + b * Vector3(0, 0.13, 0.035))
-		_:
-			k.box(m_blue, Vector3(1.1, 0.5, 0.03), c, Vector3(0, rot, 0)); _text(text, c + b * Vector3(0, 0, 0.03), rot, 0.14, Color.WHITE, 1.05)
+	var y := _y(x, z); var b := Basis(Vector3.UP, rot); var r := Vector3(0, rot, 0)
+	k.cyl(M.steel_light, 0.038, 0.038, 3.0, Vector3(x, y + 1.5, z), Vector3.ZERO, 20); k.sphere(M.steel_light, 0.038, Vector3(x, y + 3.0, z), Vector3(1, 0.4, 1), 14); k.cyl(m_conc, 0.17, 0.20, 0.10, Vector3(x, y + 0.03, z), Vector3.ZERO, 20)
+	var c := Vector3(x, y + 2.58, z) + b * Vector3(0, 0, 0.062); var id: String = {"speed": "speed" + text, "stop": "stop", "warn": "warn", "park": "park", "cross": "cross"}.get(kind, "")
+	if id == "":      # указатель с надписью
+		k.box(M.steel_light, Vector3(1.10, 0.50, 0.010), c, r); k.box(m_blue, Vector3(1.09, 0.49, 0.004), c + b * Vector3(0, 0, 0.0065), r); _rim(c, b, 1.10, 0.50); _text(text, c + b * Vector3(0, 0, 0.012), rot, 0.14, Color.WHITE, 1.02); return
+	var w := 0.70; var q := QuadMesh.new(); q.size = Vector2(w, w); var mi := MeshInstance3D.new(); mi.mesh = q; mi.transform = Transform3D(b, c + b * Vector3(0, 0, 0.0065)); mi.material_override = _sign_mat(id, false); add_child(mi)
+	var bk := MeshInstance3D.new(); bk.mesh = q; bk.transform = Transform3D(b * Basis(Vector3.UP, PI), c + b * Vector3(0, 0, -0.0065)); bk.material_override = _sign_mat(id, true); add_child(bk)      # тыльная сторона — голый металл
+	for sy: float in [-0.17, 0.17]: k.box(M.steel_light, Vector3(w * (0.62 if kind == "warn" else 0.80), 0.030, 0.022), c + b * Vector3(0, sy - (0.06 if kind == "warn" else 0.0), -0.018), r); k.cyl(M.steel_light, 0.046, 0.046, 0.034, Vector3(x, c.y + sy - (0.06 if kind == "warn" else 0.0), z), Vector3.ZERO, 18)      # полки и хомуты
+	if text != "" and kind != "speed":
+		var p := c + Vector3(0, -0.52, 0); k.box(M.steel_light, Vector3(1.0, 0.26, 0.008), p, r); k.box(m_white, Vector3(0.99, 0.25, 0.003), p + b * Vector3(0, 0, 0.0055), r); _rim(p, b, 1.0, 0.26); _text(text, p + b * Vector3(0, 0, 0.010), rot, 0.095, Color(0.05, 0.05, 0.05), 0.92)
+func _rim(c: Vector3, b: Basis, w: float, h: float) -> void:      # отбортовка щитка
+	for s: float in [-1.0, 1.0]: k.box(M.steel_light, Vector3(w, 0.006, 0.024), c + b * Vector3(0, s * h * 0.5, -0.006), b.get_euler()); k.box(M.steel_light, Vector3(0.006, h, 0.024), c + b * Vector3(s * w * 0.5, 0, -0.006), b.get_euler())
+static var _sm := {}
+static func _sign_mat(id: String, back: bool) -> StandardMaterial3D:
+	var key := id + str(back); if _sm.has(key): return _sm[key]
+	var m := StandardMaterial3D.new(); m.albedo_texture = load("res://assets/textures/signs/%s.png" % id); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = 0.5; m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; m.roughness = 0.36; m.metallic_specular = 0.5
+	if back:
+		var im: Image = (m.albedo_texture as Texture2D).get_image(); if im.is_compressed(): im.decompress()
+		im.clear_mipmaps(); im.resize(256, 256); im.convert(Image.FORMAT_RGBA8); for j in 256: for i in 256: im.set_pixel(i, j, Color(0.55, 0.56, 0.57, im.get_pixel(i, j).a))
+		im.generate_mipmaps(); m.albedo_texture = ImageTexture.create_from_image(im); m.metallic = 0.8; m.roughness = 0.45
+	_sm[key] = m; return m
 
 ## Табло «Экран безопасности»: дни без происшествий — от последнего акта о происшествии, без актов — от начала работы
 func _safety_count(c: Vector3, rot: float, w: float, h: float) -> void:
@@ -84,28 +81,11 @@ func _safety_count(c: Vector3, rot: float, w: float, h: float) -> void:
 	var l := Label3D.new(); l.text = str(maxi(0, int((G.minutes - last) / 1440.0))); l.font_size = 160; l.pixel_size = 0.30 * h / 1.7 / 115.0 * 1.15; l.modulate = Color(1.0, 0.16, 0.08); l.outline_size = 0; l.double_sided = false
 	l.position = c + Basis(Vector3.UP, rot) * Vector3((402.0 / 1300.0 - 0.5) * w, (0.5 - 350.0 / 850.0) * h, 0.02); l.rotation.y = rot; add_child(l)
 
-func bench(x: float, z: float, rot: float) -> void:
-	var y := _y(x, z); var b := Basis(Vector3.UP, rot)
-	for sx in [-0.7, 0.7]:
-		k.box(M.dark_grey, Vector3(0.08, 0.45, 0.5), Vector3(x, y + 0.24, z) + b * Vector3(sx, 0, 0), Vector3(0, rot, 0))
-		k.box(M.dark_grey, Vector3(0.08, 0.5, 0.06), Vector3(x, y + 0.7, z) + b * Vector3(sx, 0, -0.24), Vector3(0, rot, 0))
-	for i in 3: k.box(m_wood, Vector3(1.7, 0.04, 0.13), Vector3(x, y + 0.47, z) + b * Vector3(0, 0, -0.15 + i * 0.15), Vector3(0, rot, 0))
-	for i in 2: k.box(m_wood, Vector3(1.7, 0.12, 0.04), Vector3(x, y + 0.68 + i * 0.17, z) + b * Vector3(0, 0, -0.26), Vector3(0, rot, 0))
+func bench(x: float, z: float, rot: float) -> void: TownProps.ensure().add("bench", x, z, rot, 1.2)
 
-func bin(x: float, z: float, col: Material = null) -> void:
-	var y := _y(x, z)
-	k.cyl(col if col else M.dark_grey, 0.22, 0.17, 0.6, Vector3(x, y + 0.42, z), Vector3.ZERO, 12)
-	k.cyl(M.steel, 0.04, 0.04, 0.2, Vector3(x, y + 0.1, z)); k.cyl(M.steel_light, 0.24, 0.24, 0.03, Vector3(x, y + 0.73, z), Vector3.ZERO, 12)
+func bin(x: float, z: float, _col: Material = null) -> void: TownProps.ensure().add("bin", x, z, x * 3.7, 0.6)
 
-func lamp(x: float, z: float, rot: float, light := true) -> void:
-	var y := _y(x, z); var b := Basis(Vector3.UP, rot)
-	k.cyl(M.steel_light, 0.07, 0.11, 8.0, Vector3(x, y + 4.0, z), Vector3.ZERO, 8)
-	k.box(M.steel_light, Vector3(0.08, 0.08, 1.6), Vector3(x, y + 7.95, z) + b * Vector3(0, 0, 0.75), Vector3(0, rot, 0))
-	k.box(M.dark_grey, Vector3(0.3, 0.12, 0.6), Vector3(x, y + 7.9, z) + b * Vector3(0, 0, 1.4), Vector3(0, rot, 0))
-	k.box(m_lamp, Vector3(0.22, 0.03, 0.45), Vector3(x, y + 7.83, z) + b * Vector3(0, 0, 1.4), Vector3(0, rot, 0))
-	if light:
-		var L := OmniLight3D.new(); L.position = Vector3(x, y + 7.6, z) + b * Vector3(0, 0, 1.4); L.omni_range = 26.0; L.light_energy = 3.0
-		L.light_color = Color(1.0, 0.93, 0.78); L.shadow_enabled = false; L.add_to_group("night_lights"); add_child(L)
+func lamp(x: float, z: float, rot: float, _light := true, path := false) -> void: TownProps.ensure().lamp(x, z, rot, path)
 
 var flags: Array = []        # полотнища: разворот по ветру, ступень силы ветра, кадр движения ткани
 const FLAG_U := [0.3, 2.0, 4.0, 6.5, 9.5, 13.0, 18.0]      # скорости ветра в расчёте ткани, м/с (assets/flags/cloth.bin)
@@ -155,68 +135,77 @@ func flag(x: float, z: float, img: String, size := Vector2(2.0, 1.222), twin := 
 	cloth_flag(Vector3(x, y + 8.92, z), img, size, twin)
 
 func fire_shield(x: float, z: float, rot: float) -> void:
-	var y := _y(x, z); var b := Basis(Vector3.UP, rot)
-	k.box(m_red, Vector3(1.4, 1.2, 0.05), Vector3(x, y + 1.5, z), Vector3(0, rot, 0))
-	for sx in [-0.6, 0.6]: k.box(m_red, Vector3(0.06, 2.1, 0.06), Vector3(x, y + 1.05, z) + b * Vector3(sx, 0, -0.05), Vector3(0, rot, 0))
-	k.box(M.steel, Vector3(0.04, 0.9, 0.03), Vector3(x, y + 1.5, z) + b * Vector3(-0.4, 0, 0.04), Vector3(0, rot, 0.5))            # багор
-	k.box(M.steel, Vector3(0.04, 0.8, 0.03), Vector3(x, y + 1.5, z) + b * Vector3(-0.05, 0, 0.04), Vector3(0, rot, -0.4))          # лопата
-	k.cyl(m_red, 0.14, 0.02, 0.3, Vector3(x, y + 1.35, z) + b * Vector3(0.4, 0, 0.1), Vector3(PI, rot, 0), 10)                     # ведро-конус
-	for i in 2: k.cyl(m_red, 0.08, 0.08, 0.5, Vector3(x, y + 0.3, z) + b * Vector3(-0.2 + i * 0.4, 0, 0.15), Vector3.ZERO, 10)   # огнетушители
-	k.box(m_red, Vector3(1.0, 0.6, 0.6), Vector3(x, y + 0.3, z) + b * Vector3(1.4, 0, 0), Vector3(0, rot, 0))                      # ящик с песком
-	_text("ПЕСОК", Vector3(x, y + 0.35, z) + b * Vector3(1.4, 0, 0.31), rot, 0.16, Color.WHITE)
-	_text("ПОЖАРНЫЙ ЩИТ", Vector3(x, y + 2.0, z) + b * Vector3(0, 0, 0.03), rot, 0.12, Color.WHITE)
+	TownProps.ensure().add("fire_shield", x, z, rot, 1.5); var y := _y(x, z); var b := Basis(Vector3.UP, rot)
+	_text("ПЕСОК", Vector3(x, y + 0.34, z) + b * Vector3(1.35, 0, 0.384), rot, 0.15, Color.WHITE); _text("ПОЖАРНЫЙ ЩИТ № 1", Vector3(x, y + 1.895, z) + b * Vector3(0, 0, 0.016), rot, 0.075, Color(0.7, 0.03, 0.02))
 
-func zebra(x: float, z0: float, z1: float) -> void:
-	var n := int(absf(z1 - z0) / 1.0)
-	for i in n:
-		var z := z0 + (z1 - z0) * (i + 0.5) / n
-		if i % 2 == 0: k.box(m_white, Vector3(3.0, 0.02, 0.5), Vector3(x, _y(x, z) + 0.15, z))
 
-func fence(x0: float, z0: float, x1: float, z1: float) -> void:
-	var L := Vector2(x1 - x0, z1 - z0).length(); var n := maxi(1, int(L / 3.0)); var rot := -atan2(z1 - z0, x1 - x0)
-	for i in n + 1:
-		var t := float(i) / n; var x := lerpf(x0, x1, t); var z := lerpf(z0, z1, t)
-		k.cyl(M.steel_light, 0.035, 0.035, 2.2, Vector3(x, _y(x, z) + 1.1, z), Vector3.ZERO, 6)
-	var mx := (x0 + x1) / 2.0; var mz := (z0 + z1) / 2.0; var y := _y(mx, mz)
-	k.box(m_mesh, Vector3(L, 1.9, 0.02), Vector3(mx, y + 1.15, mz), Vector3(0, rot, 0))
-	k.box(M.steel_light, Vector3(L, 0.05, 0.05), Vector3(mx, y + 2.15, mz), Vector3(0, rot, 0))
 
-func wheel_stop(x: float, z: float) -> void:
-	k.box(m_yel, Vector3(2.6, 0.18, 0.3), Vector3(x, _y(x, z) + 0.2, z))
+func fence(x0: float, z0: float, x1: float, z1: float) -> void: TownProps.ensure().fence([Vector2(x0, z0), Vector2(x1, z1)])
+
+func wheel_stop(x: float, z: float) -> void: TownProps.ensure().add("wheel_stop", x, z, 0.0, 0.0, 0.0 if TownGround.top(x, z) > 0.0 else G.world.roads.town.road_y(x, z) - _y(x, z))
+
+## Вдоль дорожки: через step метров, на off от оси, попеременно с двух сторон, лицом к дорожке; только на газоне
+func along(pts: Array, step: float, off: float, put: Callable, first := 0.5, one_side := 0) -> void:
+	var acc := step * first; var n := 0
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]; var b: Vector2 = pts[i + 1]; var L := a.distance_to(b); var d := (b - a) / L
+		while acc < L:
+			for s: float in ([1.0, -1.0] if (n % 2 == 0 and one_side == 0) or one_side > 0 else [-1.0, 1.0]):
+				var o := Vector2(-d.y, d.x) * s; var p := a + d * acc + o * off
+				if TownGround.kind_at(p.x, p.y) in [0, TownGround.LAWN]: put.call(p.x, p.y, atan2(-o.x, -o.y)); break
+				if one_side != 0: break
+			acc += step; n += 1
+		acc -= L
 
 func build() -> void:
-	M = Kit.mats(); k = Kit.new()
-	var S := PI   # лицом на юг (к дороге z=140 с севера)
-	# --- въезд, КПП ---
-	banner(338.0, 149.5, -PI / 2, 5.0, 1.6, "vezd")
-	rsign(338.0, 133.0, -PI / 2, "stop"); rsign(332.0, 133.0, -PI / 2, "info", "Предъяви пропуск")
-	rsign(326.0, 133.0, -PI / 2, "speed", "20")
+	M = Kit.mats(); k = Kit.new(); var tp := TownProps.ensure(); var plamp := func(x: float, z: float, r: float) -> void: lamp(x, z, r, true, true)
+	var S := PI   # лицом к дороге z = 140 (в сторону −z); знаки: встречным (едут −x) — rot +PI/2 на обочине −z, выезжающим (+x) — rot −PI/2 на обочине +z
+	# --- КПП: стоп и предъявление пропуска — обоим направлениям, до шлагбаума ---
+	rsign(340.6, 147.0, -PI / 2, "stop"); rsign(336.0, 147.0, -PI / 2, "info", "Предъяви пропуск")
+	rsign(350.4, 132.7, PI / 2, "stop"); rsign(354.4, 132.7, PI / 2, "info", "Предъяви пропуск")
+	banner(361.0, 130.4, PI / 2, 5.0, 1.6, "vezd", 1.8); rsign(334.0, 133.9, PI / 2, "speed", "20"); rsign(143.0, 134.0, PI / 2, "speed", "20"); rsign(222.0, 147.6, -PI / 2, "speed", "20")
 	banner(318.0, 152.4, S, 4.2, 1.4, "bezopasnost")
-	# --- внутренняя дорога: освещение, знаки, переходы ---
-	for x in range(110, 340, 28): lamp(float(x), 147.2, PI)
-	for x in [118.0, 205.0, 300.0]: rsign(x, 133.2, PI / 2, "speed", "20")
-	for x in [170.0, 248.0]:
-		zebra(x, 134.5, 145.5); rsign(x - 2.5, 146.8, PI / 2, "cross"); rsign(x + 2.5, 133.2, -PI / 2, "cross")
-	# --- площадь перед АБК: флаги, стенды, скамейки, урны ---
-	flag(152.0, 159.0, "flag_grt"); flag(155.0, 159.0, "flag_yosh"); flag(158.0, 159.0, "flag_ot")
+	tp.fence([Vector2(345.0, 153.4), Vector2(345.0, 155.6), Vector2(341.4, 158.6), Vector2(341.4, 246.2), Vector2(240.6, 246.2), Vector2(240.6, 186.0), Vector2(98.6, 186.0), Vector2(98.6, 146.8)])
+	tp.fence([Vector2(345.0, 134.0), Vector2(345.0, 131.7), Vector2(223.4, 131.7)])
+	tp.signpost(335.6, 153.0, [["Городок", -PI / 2], ["Остановка", -PI / 2 - 0.03], ["Проходная", PI / 2], ["Стоянка работников", PI / 2]])
+	# --- освещение улицы, стоянки служебных машин и дорожек ---
+	for x: float in [152.0, 180.0, 194.6, 218.6, 234.0]: lamp(x, 147.6, PI)
+	for x: float in [262.0, 284.5, 307.0, 329.5]: lamp(x, 152.0, PI)
+	for x: float in [160.0, 188.5, 230.0, 251.0, 273.0, 295.0, 318.0]: lamp(x, 134.1, 0.0)
+	for x: float in [111.0, 128.5, 146.0]: lamp(x, 163.1, PI)
+	lamp(239.6, 178.6, -PI / 2); lamp(336.6, 178.0, PI / 2); lamp(336.6, 206.0, PI / 2); lamp(336.2, 234.4, PI / 2)
+	for x: float in [159.6, 175.4, 221.6, 234.6]: plamp.call(x, 161.05, PI)
+	along([Vector2(170.0, 131.0), Vector2(169.4, 125.4), Vector2(165.6, 120.6), Vector2(160.2, 117.6), Vector2(157.5, 112.6), Vector2(157.3, 106.0), Vector2(157.3, 93.1)], 11.0, 1.7, plamp)
+	plamp.call(174.6, 119.6, PI - 0.5); plamp.call(192.6, 168.0, -PI / 2)
+	# --- переход к ремонтной зоне: знаки обоим направлениям, указатели пешеходам на обеих сторонах ---
+	rsign(172.6, 133.9, PI / 2, "cross"); rsign(167.4, 146.9, -PI / 2, "cross")
+	tp.signpost(173.0, 148.3, [["АБК, медпункт", 0.0], ["Столовая", PI / 2 - 0.25], ["Диспетчерская", PI / 2 - 0.4], ["Городок, остановка", PI / 2], ["РМУ, склад", PI]])
+	tp.signpost(167.0, 122.8, [["РМУ, склад", PI + 0.9], ["Площадка отходов", PI - 1.1], ["АБК, столовая", 0.15]])
+	# --- площадь перед АБК: флаги на островке, стенды у входа, лавки и урны вдоль тротуара ---
+	flag(153.4, 147.9, "flag_grt"); flag(156.2, 147.9, "flag_yosh"); flag(159.0, 147.9, "flag_ot")
 	var yb := _y(177.0, 158.5) + 7.75; cloth_flag(Vector3(177.0, yb, 158.5), "kz", Vector2(2.4, 1.2)); cloth_flag(Vector3(179.4, yb, 158.5), "uz", Vector2(2.4, 1.2))      # флагштоки у входа — часть модели АБК
 	banner(186.5, 160.9, S, 2.6, 1.7, "politika")
 	banner(189.6, 160.9, S, 2.6, 1.7, "ekran"); _safety_count(Vector3(189.6, _y(189.6, 160.9) + 1.2 + 0.85, 160.9), S, 2.6, 1.7)
-	banner(183.4, 160.9, S, 2.6, 1.7, "info")
-	for x in [163.0, 177.0]: bench(x, 160.2, S);
-	bin(165.0, 160.4); bin(175.0, 160.4); bin(196.0, 162.5); bin(236.5, 160.5); bin(219.0, 160.5)
-	bench(215.0, 160.2, S); bench(222.0, 160.2, S)
-	rsign(104.5, 147.5, S, "park", "Служебный транспорт")
-	for st in G.world._lots.lv.stalls: wheel_stop(st[0], 160.3)
-	# курилка у столовой — на удалении от входа
-	banner(243.0, 158.0, S, 1.5, 0.5, "kurenie", 2.0)
-	bench(243.0, 159.5, S); bin(244.6, 159.3, m_red)
-	banner(252.2, 152.6, S, 2.2, 1.0, "raspisanie", 1.0)
+	banner(183.6, 160.9, S, 2.6, 1.7, "info")
+	for x: float in [162.6, 176.9, 216.0, 222.9, 233.2]: bench(x, 160.05, S)
+	for x: float in [164.1, 175.3, 217.5, 224.3, 234.6]: bin(x, 160.15)
+	bin(195.2, 161.4); rsign(100.6, 147.2, S, "park", "Служебный транспорт")
+	for st in G.world._lots.lv.stalls: wheel_stop(st[0], 160.15)
+	# --- курительный дворик, хоздвор столовой, остановка ---
+	tp.add("smoke", 190.6, 176.6, PI, 2.4); banner(187.6, 173.2, S, 1.5, 0.5, "kurenie", 2.0); bin(193.4, 174.4)
+	tp.add("waste_bin", 214.4, 183.2, PI, 1.0); tp.add("waste_bin", 216.0, 183.2, PI, 1.0); for x: float in [214.2, 216.2]: tp.add("screen", x, 184.0, PI, 1.0)
+	tp.add("shelter", 248.4, 150.45, PI, 0.0); banner(252.6, 150.9, S, 2.2, 1.0, "raspisanie", 1.0); bin(245.6, 150.9)
+	# --- площадка ТБО городка: ограждение с трёх сторон, контейнеры лицом к проезду ---
+	for z: float in [237.0, 239.0, 241.0]: tp.add("screen", 332.75, z, PI / 2, 1.0)
+	tp.add("screen", 333.8, 235.95, 0.0, 1.0); tp.add("screen", 333.8, 242.05, PI, 1.0)
+	for z: float in [236.9, 238.5, 240.1, 241.4]: if z < 241.0: tp.add("waste_bin", 333.6, z, PI / 2, 1.0)
+	# --- колодцы ---
+	for q: Array in [[159.0, 138.9], [201.5, 141.3], [262.0, 138.7], [309.0, 141.4], [211.0, 151.0], [338.8, 190.0]]: var yr: float = G.world.roads.town.road_y(q[0], q[1]); tp.put("s_manhole", Transform3D(Basis(Vector3.UP, float(q[0])), Vector3(q[0], yr - 0.034, q[1])))
+	tp.add("s_ubox2", 185.36, 170.2, PI / 2, 0.8); tp.add("s_ubox1", 238.4, 171.6, PI / 2, 0.8); tp.add("s_ubox2", 217.55, 170.0, -PI / 2, 0.8)
 	# --- городок «Ш» ---
-	for x in [262.0, 275.0, 300.0, 312.0]: bench(x, 153.8, 0.0)
-	for x in [268.0, 306.0]: bin(x, 153.8)
-	banner(287.0, 157.6 - 6.4, S, 3.6, 1.2, "gorodok")
-	fence(236.0, 153.0, 236.0, 246.0); fence(338.0, 153.0, 338.0, 246.0); fence(236.0, 246.0, 338.0, 246.0)
+	banner(280.4, 152.5, S, 3.6, 1.2, "gorodok"); tp.signpost(291.6, 152.8, [["Крылья 1–3", 0.0], ["Беседка, спортплощадка", PI / 2 - 0.2], ["Столовая, АБК", -PI / 2], ["Проходная", PI / 2]])
+	for x: float in [262.0, 271.0, 303.0, 312.0]: bench(x, 154.1, 0.0); bin(x + 1.5, 154.05)
+	for x: float in [267.0, 279.0, 295.0, 307.5, 319.0]: plamp.call(x, 153.1, 0.0)
 	# --- магистраль и ремонтная зона ---
 	banner(110.5, -18.0, -PI / 2, 5.0, 2.0, "vnimanie", 2.5)
 	rsign(108.5, 28.0, -PI / 2, "speed", "20"); rsign(81.5, 100.0, PI / 2, "speed", "20")
@@ -228,10 +217,10 @@ func build() -> void:
 	fire_shield(156.5, 88.6, S); fire_shield(159.5, 91.6, S)
 	rsign(133.0, 68.5, S, "info", "Пост ТО"); rsign(124.5, 88.0, S, "warn", "Работает кран")
 	banner(197.5, 91.6, S, 1.6, 0.9, "ogne", 1.9)
-	bin(155.0, 88.5); bin(161.5, 91.5); bench(122.5, 88.6, S)
+	bin(155.4, 91.2); bench(122.5, 88.6, S)
 	rsign(108.5, 51.5, PI / 2, "park", "Спецтехника")
 	for st in G.world._lots.heavy.stalls: wheel_stop(st[0], 38.2)
-	banner(190.0, 127.5, S, 3.4, 1.0, "othody", 1.6)
+	banner(178.4, 114.6, -PI / 2, 3.4, 1.0, "othody", 1.6)
 	for x in range(120, 200, 26): lamp(float(x), 69.5, 0.0)
 	lamp(108.5, 20.0, -PI / 2); lamp(108.5, 80.0, -PI / 2); lamp(108.5, 125.0, -PI / 2)
 	# --- линия готовности самосвалов и АЗС ---

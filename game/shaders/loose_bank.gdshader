@@ -20,5 +20,6 @@ void fragment() {
 	float sn = smoothstep(0.35, 0.75, n.y + (hgt - 0.5) * 0.4) * smoothstep(0.01, 0.10, snow_state.x); alb = mix(alb, vec3(0.70, 0.71, 0.73), sn);
 	float spc = 0.3, nmk = 1.0; vec3 nv = normalize((VIEW_MATRIX * vec4(nd, 0.0)).xyz);
 	ground_water(alb, rough, spc, nmk, nv, wpos, 0.75, 0.0, 1.0 - n.y, 0.1, VIEW_MATRIX);
+	alb *= 0.68;      // тон — как у грунта рядом (terrain.gdshader)
 	ALBEDO = min(alb * cloud_light(wpos), vec3(1.0)); ROUGHNESS = rough; SPECULAR = spc; NORMAL = nv; AO = max(ao, 0.5); AO_LIGHT_AFFECT = 0.25;
 }

@@ -16,6 +16,7 @@ vec3 at_trans(float alt, float cz, float haze) {
 	float r = at_chap(AT_RE / AT_HR, alt / AT_HR, cz) * AT_HR, m = at_chap(AT_RE / AT_HM, alt / AT_HM, cz) * AT_HM;
 	return exp(-(AT_BR + AT_BO) * r - vec3(haze * 1.1 * m));
 }
+vec3 at_rgb(vec3 v) { return vec3(v.x * 0.78 + v.y * 0.22, v.y, v.z * 0.94 + v.y * 0.06); }      // расчётные длины волн → цвета экрана (Atmosphere.rgb)
 vec3 at_sky(vec3 d, vec3 s, float haze, float y0, int n) {
 	d.y = max(d.y, 0.0); d = normalize(d); float R = AT_RE + y0, b = R * d.y, top = AT_RE + 60000.0;
 	float L = -b + sqrt(max(b * b + top * top - R * R, 0.0)), mu = dot(d, s), g = 0.76;

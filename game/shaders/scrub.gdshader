@@ -17,7 +17,9 @@ uniform float inv_n = 0.001;
 uniform sampler2D vm_b : filter_linear, repeat_disable, hint_default_black;      // VegMap: кусты, сухостой, камни, голый грунт
 uniform float leaf_k = 1.0;       // листва на кустах 0…1
 uniform float leaf_y = 0.0;       // осенняя желтизна 0…1
-global uniform vec3 wind_vec;
+
+#include "res://shaders/wind_global.gdshaderinc"
+
 global uniform float anim_time;
 global uniform float ground_snow;
 global uniform sampler2D track_map : filter_linear, hint_default_black;
@@ -36,7 +38,7 @@ void vertex() {
 		float y = lf_height(p); vec2 g = lf_grad(p); float e = max(abs(p.x - nr_area.x), abs(p.y - nr_area.y)) / max(nr_area.z, 1.0); y += lf_hummock(p) * (1.0 - smoothstep(0.6, 0.92, e)) - 0.05;
 		float a = r.y * 6.2831853, ca = cos(a), sa = sin(a); mat3 R = mat3(vec3(ca, 0.0, -sa), vec3(0.0, 1.0, 0.0), vec3(sa, 0.0, ca)); L = R * L; if (shrub > 0.5 && UV2.y >= 1.0 && fract(UV2.y * 7.7) > leaf_k) L = vec3(0.0); vec3 tg = R * NORMAL; float t = UV.y, leaf = step(1.0, UV2.y), rn = fract(UV2.y);
 		float kind = step(0.72, r2.x) * (1.0 - shrub), sz = shrub > 0.5 ? mix(0.45, 1.25, pow(r.x, 1.6)) : mix(0.38, 1.20, pow(r.x, 1.7)) * mix(0.7, 1.2, lf_noise(p / 5.3 + 2.0)); L *= vec3(mix(0.85, 1.3, r2.x), mix(0.8, 1.15, r2.y * 3.0 - floor(r2.y * 3.0)), mix(0.85, 1.3, r2.x)) * sz * (0.4 + 0.6 * sc);
-		float ws = length(wind_vec.xz); vec2 wd = ws > 0.05 ? wind_vec.xz / ws : vec2(1.0, 0.0); float gust = lf_noise((p - wd * anim_time * (1.0 + ws * 0.6)) / 7.0);
+		float ws = length(wind_vec.xz); vec2 wd = ws > 0.05 ? wind_vec.xz / ws : vec2(1.0, 0.0); float gust = wd_gust(p) * 0.7 + 0.3 * lf_noise((p - wind_run.xy) / 3.1);
 		float sway = L.y * L.y * clamp(0.02 + ws * 0.022, 0.0, 0.3) * (0.35 + 1.1 * gust) * mix(1.0, 0.45, shrub); vec2 jt = vec2(sin(anim_time * 4.1 + rn * 50.0 + r.x * 9.0), cos(anim_time * 3.7 + rn * 31.0)) * 0.010 * leaf * min(ws, 6.0) * 0.5;
 		vec3 q = vec3(p.x, y, p.y) + L; q.xz += wd * sway + jt; q.y -= sway * sway * 0.4 / max(L.y, 0.05);
 		vec3 V = cam - q; float dv = length(V); V /= max(dv, 1e-3); vec3 sd = normalize(cross(normalize(tg), V) + vec3(1e-5));
@@ -56,5 +58,5 @@ void vertex() {
 
 void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v_nrm), 0.0)).xyz);
-	ALBEDO = min(v_col * cloud_light(v_w), vec3(1.0)); ROUGHNESS = 0.82; SPECULAR = 0.22; BACKLIGHT = v_col * 0.35;
+	ALBEDO = min(v_col * 0.78 * cloud_light(v_w), vec3(1.0)); ROUGHNESS = 0.82; SPECULAR = 0.22; BACKLIGHT = v_col * 0.35;
 }

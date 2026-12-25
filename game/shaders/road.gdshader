@@ -10,6 +10,7 @@ uniform vec3 tint = vec3(0.6, 0.54, 0.47);      // тон покрытия по 
 global uniform sampler2D dust_map : repeat_disable, filter_linear;      // осевшая пыль: 0…1 (DustClouds)
 uniform float sun_k = 0.0;      // доля солнца (GroundMaps.air)
 #include "res://shaders/cloud_shadow.gdshaderinc"
+#include "res://shaders/ray_trace.gdshaderinc"
 varying vec3 wpos;
 varying vec3 wnrm;
 #include "res://shaders/ground_water.gdshaderinc"
@@ -33,6 +34,8 @@ void fragment() {
 	LgZone z = lg_zone(wpos, vec3(0.0, 1.0, 0.0), vec4(LG_ROAD, 1.0), vec2(0.0)); float mid = smoothstep(0.5, -3.0, z.sd);
 	vec3 alb, nd; float rough, ao, hgt; float tk = clamp(tr * 0.85 + tkr * 0.5 + 0.22 * mid, 0.0, 1.0);
 	dump_ground(wpos, dwx, dwy, n, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), dist, z.rub * (1.0 - tr * 0.6), tk, mix(z.zone, tint * 1.08, mid * 0.6), noise_tex, alb, nd, rough, ao, hgt);
+	// кромка рваная: щебень полотна сходит на грунт языками и отдельными камнями, прямой линии обреза нет даже там, где рельеф за кромкой уходит вниз
+	{ float en = textureLod(noise_tex, wpos.xz * 0.043 + 0.37, 0.0).r * 0.55 + textureLod(noise_tex, wpos.xz * 0.21 + 0.11, 0.0).r * 0.45; if (COLOR.r < clamp(0.10 + smoothstep(0.30, 0.72, en) * 0.72 + (0.5 - hgt) * 0.34, 0.02, 0.47)) discard; }      // не дальше линии, где полотно выходит из грунта: выше обрезанный край висел бы в воздухе чёрной щелью
 	// продольные полосы: колёса и нож грейдера растаскивают мелочь вдоль дороги
 	float lw = lane * mid;
 	if (lw > 0.01) {
@@ -58,13 +61,15 @@ void fragment() {
 
 	// снег: по обочинам и пятнами между колеями, на накате — счищен
 	float sn = 0.0, pxm = max(length(dwx), length(dwy)), lin = lane * mid, wtr = clamp(tr * 0.9 + tkr * 0.4, 0.0, 1.0);      // укатано колёсами
+	SnowMark smk; smk.g = vec2(0.0); smk.press = 0.0; smk.berm = 0.0; smk.lug = 0.0;
 	float sdp = 0.0; if (snow_state.x > 0.001) {      // свежий снег лежит сплошь; колёса прикатывают колеи — после многих проездов и ножа видно полотно
-		vec3 sm = sw_map(wpos.xz); float im = smoothstep(0.15, 0.6, abs(sf_cell(wpos.xz).a)) * (sf_in(wpos.xz) ? 1.0 : 0.0); wtr = clamp(max(wtr * sm.y, im), 0.0, 1.0); sdp = sw_depth(wpos.xz, 0.0, wtr * 0.9);
+		vec3 sm = sw_map(wpos.xz); float im = smoothstep(0.15, 0.6, abs(sf_cell(wpos.xz).a)) * (sf_in(wpos.xz) ? 1.0 : 0.0); wtr = clamp(max(wtr * sm.y, im), 0.0, 1.0); smk = sf_snow(wpos.xz, sw_depth(wpos.xz, 0.0, 0.0), pxm); sdp = sw_depth(wpos.xz, 0.0, wtr * 0.9) + smk.berm;
 		sn = smoothstep(0.0, 0.030, sdp * (1.0 + 0.5 * sw_wave(wpos.xz * 1.7)) - (hgt - 0.35) * 0.030 - wtr * sm.y * 0.016 - 0.004) * (1.0 - wtr * sm.y * 0.45 * smoothstep(0.35, 0.6, textureLod(noise_tex, vec2(off * 0.09, s * 0.03), 0.0).r));
 	}
 	float rgh = mix(rough, 0.86, tr * 0.6), spc = 0.3, nmk = 1.0;
 	if (snow_state.y > 0.01) ice_look(wpos.xz, 1.0 - sn, pxm, alb, rgh, spc, nd, n);
 	if (sn > 0.003) snow_look(wpos.xz, sdp, sn, pxm, clamp(sw_map(wpos.xz).y * 0.35 + wtr, 0.0, 1.0), (0.10 + 0.40 * wtr * hgt + 0.25 * (1.0 - mid)) * sw_map(wpos.xz).y, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), texture(snow_d, wpos.xz * 0.5).rgb, alb, rgh, spc, nd, n, 0.0);
+	if (sn > 0.003) { nd = normalize(nd - vec3(smk.g.x, 0.0, smk.g.y) * sn); alb *= 1.0 - sn * (0.10 * smk.press + 0.14 * smk.lug); }      // отпечаток протектора в снегу
 	{ float st = sw_stream(wpos.xz, anim_time, dist); alb = mix(alb, vec3(0.86, 0.88, 0.91), st); rgh = mix(rgh, 0.9, st); }
 	 vec3 nv = NORMAL, nd_v = normalize((VIEW_MATRIX * vec4(nd, 0.0)).xyz) - normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	// сырость: лужи в колеях и выбоинах, грязь по накату и у обочин (из-под колёс выносится на полотно)
@@ -73,6 +78,7 @@ void fragment() {
 	float sfh = sf_height(wpos.xz); hollow = max(hollow, smoothstep(0.008, 0.05, -sfh) * (1.0 - sn)); mudk = max(mudk, smoothstep(0.006, 0.03, abs(sfh)) * (1.0 - sn));
 	ground_water(alb, rgh, spc, nmk, nv, vec3(wpos.x, wpos.y + sfh + (hgt - 0.4) * 0.03 + sn * 0.3, wpos.z), mix(0.55, 0.3, tr), hollow, 0.0, mudk, VIEW_MATRIX);
 	EMISSION = cloud_light(wpos) * lg_bounce(clamp(alb, vec3(0.015), vec3(0.8)), nd, ao, sun_k * (1.0 - sn));
-	ALBEDO = min(clamp(alb, vec3(0.015), vec3(0.8)) * cloud_light(wpos), vec3(1.0)); ROUGHNESS = rgh; SPECULAR = spc; NORMAL = normalize(nv + nd_v * clamp(nmk, 0.0, 1.0));
+	ALBEDO = min(clamp(alb, vec3(0.015), vec3(0.8)) * cloud_light(wpos), vec3(1.0)); if (rgh < 0.30) { vec3 rn_ = normalize(mat3(INV_VIEW_MATRIX) * normalize(nv + nd_v * clamp(nmk, 0.0, 1.0))); EMISSION += rt_wet(wpos, rn_, CAMERA_POSITION_WORLD, rgh, spc); }
+	ROUGHNESS = rgh; SPECULAR = spc; NORMAL = normalize(nv + nd_v * clamp(nmk, 0.0, 1.0));
 	AO = max(ao, 0.45); AO_LIGHT_AFFECT = 0.25;
 }

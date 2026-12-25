@@ -13,7 +13,9 @@ uniform vec3 veg_color : source_color = vec3(0.56, 0.54, 0.3);
 uniform float veg_k = 0.65;
 uniform float inv_n = 0.001;     // порог густоты — номер кустика × inv_n (ScatterLayer)
 uniform sampler2D vm_a : filter_linear, repeat_disable, hint_default_black;      // VegMap: трава, полынь, зелень, ковыль
-global uniform vec3 wind_vec;
+
+#include "res://shaders/wind_global.gdshaderinc"
+
 global uniform float anim_time;
 global uniform float ground_snow;
 varying vec3 v_col;
@@ -35,7 +37,7 @@ void vertex() {
 		float hs = 1.22 * (0.60 + 0.75 * r.x) * mix(0.75, 1.25, lf_noise(p / 15.0)) * (1.0 + 0.55 * feather) * sc * (1.0 - 0.20 * ground_snow);
 		L *= vec3(mix(0.8, 1.15, r2.x) * (0.5 + 0.5 * sc), hs, mix(0.8, 1.15, r2.x) * (0.5 + 0.5 * sc));
 		// ветер: порывы бегут по степи, кончики гнутся сильнее
-		float ws = length(wind_vec.xz); vec2 wd = ws > 0.05 ? wind_vec.xz / ws : vec2(1.0, 0.0); float gust = lf_noise((p - wd * anim_time * (1.0 + ws * 0.6)) / 7.0);
+		float ws = length(wind_vec.xz); vec2 wd = ws > 0.05 ? wind_vec.xz / ws : vec2(1.0, 0.0); float gust = wd_gust(p) * 0.7 + 0.3 * lf_noise((p - wind_run.xy) / 3.1);
 		float sway = t * t * L.y * clamp(0.05 + ws * 0.055, 0.0, 0.8) * (0.35 + 1.1 * gust) * (1.0 - sage * 0.6); vec2 jt = vec2(sin(anim_time * 3.1 + r.x * 40.0 + UV2.y * 6.0), cos(anim_time * 2.6 + r.y * 40.0)) * 0.012 * t * t * min(ws, 4.0);
 		vec3 q = vec3(p.x, y, p.y) + L; q.xz += wd * sway + jt * (1.0 - sage * 0.7); q.y -= sway * sway * 0.45 / max(L.y, 0.05);
 		vec3 V = CAMERA_POSITION_WORLD - q; float dv = length(V); V /= max(dv, 1e-3); vec3 sd = normalize(cross(normalize(tg + vec3(wd.x, 0.0, wd.y) * sway), V) + vec3(1e-5));
@@ -54,5 +56,5 @@ void vertex() {
 
 void fragment() {
 	vec3 n = normalize((VIEW_MATRIX * vec4(normalize(v_nrm), 0.0)).xyz); NORMAL = n;      // ленты двусторонние: нормаль не переворачивается
-	ALBEDO = v_col; ROUGHNESS = 0.9; SPECULAR = 0.18; BACKLIGHT = v_col * 0.28;
+	ALBEDO = v_col * 0.74; ROUGHNESS = 0.9; SPECULAR = 0.18; BACKLIGHT = v_col * 0.28;
 }

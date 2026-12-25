@@ -12,7 +12,7 @@ var dumped_t := 0.0
 var day_ore := 0.0
 var day_over := 0.0
 var rom_t := 25000.0
-var rom_pile: MeshInstance3D
+var rom_pile: RockHeap; var _rom_drawn := -1.0
 var blasts: Array = []
 
 func setup() -> void:
@@ -32,8 +32,7 @@ func setup() -> void:
 		F.exit_pt = _gy(Layout.face_local(F, -17, 0, S))
 		F.pile = MuckPile.new(); F.pile.setup(F); add_child(F.pile)
 		faces[id] = F
-	rom_pile = MeshInstance3D.new()
-	rom_pile.mesh = _rom_mesh(); rom_pile.material_override = Kit.mats().ore
+	rom_pile = RockHeap.new()
 	add_child(rom_pile); set_rom(rom_t)
 	_rom_complex()
 
@@ -41,78 +40,28 @@ func _gy(p: Vector3) -> Vector3:
 	return Vector3(p.x, G.world.terrain.height_at(p.x, p.z), p.z)
 
 func set_rom(t: float) -> void:
-	rom_t = t; var r := 8.0 + sqrt(t) * 0.12; var h := 2.0 + sqrt(t) * 0.055
-	# штабель растёт назад от отбойного вала (самосвалы разгружаются у вала, навал не наползает на площадку разгрузки)
-	var c := Vector3(Layout.ROM_DUMP.x - 4, 0, Layout.ROM_DUMP.z - 7.0 - r * 0.85)
-	rom_pile.scale = Vector3(r, h, r); rom_pile.global_position = Vector3(c.x, G.world.terrain.height_at(c.x, c.z) - 0.3, c.z)
+	rom_t = t; if _rom_drawn >= 0.0 and absf(t - _rom_drawn) < maxf(_rom_drawn, 4000.0) * 0.03: return      # перестраивается, когда объём изменился на 3 %
+	_rom_drawn = t; var V := maxf(t, 300.0) / 1.95; var hm := clampf(pow(V / 4.0, 0.3333), 2.0, 8.5); var q := hm / RockHeap.TAN; var lo := 0.0; var hi := 90.0      # насыпная плотность руды 1,95 т/м³ — ОЦЕНКА; выше 8,5 м бульдозер не толкает
+	for i in 24:
+		var b := (lo + hi) * 0.5; var a := b * 1.8
+		if hm * (4.0 * a * b + 2.0 * (a + b) * q + PI * q * q / 3.0) > V: hi = b
+		else: lo = b
+	var ha := lo * 1.8; var zf := Layout.ROM_DUMP.z - 5.4; var cx := Layout.ROM_DUMP.x - 4.0 + maxf(0.0, ha + q - 28.0)      # растёт на восток и север: проезд к бункеру свободен
+	rom_pile.shape(RockHeap.stock(cx, zf, ha, lo, hm), Rect2(cx - ha - q - 7.0, zf - lo * 2.0 - q * 1.72 - 7.0, (ha + q + 7.0) * 2.0, lo * 2.0 + q * 1.72 + 8.0), 0.45, true, 2600, 0.95, 3)
 
-## Штабель руды: конус из «кусков» (шум двух масштабов, гранёная светотень), подошва неровная
-func _rom_mesh() -> ArrayMesh:
-	var nz := FastNoiseLite.new(); nz.frequency = 2.4; nz.seed = 11
-	var nb := FastNoiseLite.new(); nb.noise_type = FastNoiseLite.TYPE_CELLULAR; nb.frequency = 8.0; nb.seed = 5
-	var seg := 72; var rings := 18
-	var pts := []
-	for j in rings + 1:
-		var row := []
-		var hy := 1.0 - float(j) / rings                       # j = 0 — вершина, j = rings — подошва
-		for i in seg:
-			var a := TAU * i / seg
-			var rr := float(j) / rings
-			var q := Vector3(cos(a) * rr, hy, sin(a) * rr)
-			var k := 1.0 + nz.get_noise_3dv(q * 1.3) * 0.16 + nb.get_noise_3dv(q) * 0.05
-			var y := hy * (1.0 + nz.get_noise_3dv(q + Vector3(5, 0, 0)) * 0.1)
-			if j == rings: y = 0.0
-			row.append(Vector3(q.x * k, y, q.z * k))
-		pts.append(row)
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for j in rings:
-		for i in seg:
-			var i2 := (i + 1) % seg
-			var a0: Vector3 = pts[j][i]; var a1: Vector3 = pts[j][i2]; var b0: Vector3 = pts[j + 1][i]; var b1: Vector3 = pts[j + 1][i2]
-			for v in [a0, b0, a1, a1, b0, b1]: st.add_vertex(v)
-	st.generate_normals()
-	return st.commit()
-
-## Рудный склад: площадка, отбойный вал из бетонных блоков у места разгрузки, табличка; приёмный бункер с колосниковой
-## решёткой, наклонная конвейерная галерея на опорах и корпус крупного дробления (руда со склада подаётся погрузчиком)
+## Рудный склад: площадка, отбойная стенка из бетонных блоков у места разгрузки, щит с названием, дробильный комплекс (CrusherPlant)
 func _rom_complex() -> void:
-	var R := Layout.ROM_DUMP; var M := Kit.mats(); var k := Kit.new()
-	var T = G.world.terrain
-	var gy := func(x: float, z: float) -> float: return T.height_at(x, z)
-	# отбойный вал: бетонные блоки 2×1,4 м вдоль линии разгрузки (5 мест по 9 м)
+	var R := Layout.ROM_DUMP; var k := Kit.new(); var T: Terrain = G.world.terrain; var w := StandardMaterial3D.new(); w.albedo_color = Color.WHITE; var conc: Material = TexLib.ext_mat(w, "concrete"); var paint := TexLib.facade(Color(0.74, 0.50, 0.05), 2, false, 0.0); var steel := TexLib.facade(Color(0.30, 0.32, 0.34), 2, false, 0.0); var r := RandomNumberGenerator.new(); r.seed = 12
 	var zb := R.z - 4.5
-	for i in 25:
-		var x := R.x - 26.0 + i * 2.15
-		k.box(M.grey, Vector3(2.0, 1.4, 1.5), Vector3(x, gy.call(x, zb) + 0.7, zb), Vector3(0, randf_range(-0.03, 0.03), 0))
-		if i % 5 == 2: k.box(M.yellow, Vector3(2.02, 0.25, 1.52), Vector3(x, gy.call(x, zb) + 1.3, zb))   # жёлтая маркировка мест
-	# приёмный бункер (западнее штабеля)
-	var hx := R.x - 52.0; var hz := R.z - 34.0; var hy: float = gy.call(hx, hz)
-	for sx in [-3.5, 3.5]:
-		for sz in [-3.5, 3.5]: k.box(M.steel, Vector3(0.5, 6.0, 0.5), Vector3(hx + sx, hy + 3.0, hz + sz))
-	k.cyl(M.yellow_dirty, 6.2, 2.0, 4.5, Vector3(hx, hy + 8.2, hz), Vector3(0, PI / 4.0, 0), 4)            # воронка бункера
-	for i in 9: k.box(M.steel, Vector3(8.2, 0.18, 0.22), Vector3(hx, hy + 10.5, hz - 3.6 + i * 0.9))     # колосниковая решётка
-	k.box(M.steel, Vector3(9.0, 0.3, 9.0), Vector3(hx, hy + 6.0, hz))
-	# конвейерная галерея: от бункера к корпусу дробления, подъём 16 м, опоры каждые 12 м
-	var a := Vector3(hx, hy + 5.5, hz); var cx := R.x - 120.0; var cz := R.z - 70.0; var cy: float = gy.call(cx, cz)
-	var b := Vector3(cx + 9.0, cy + 16.0, cz + 5.0)
-	var d := b - a; var L := d.length()
-	var yaw := atan2(d.x, d.z); var pitch := -asin(d.y / L)
-	k.box(M.blue_light, Vector3(3.2, 2.6, L), (a + b) * 0.5, Vector3(pitch, yaw, 0))                     # кожух галереи
-	k.box(M.dark_grey, Vector3(3.4, 0.25, L), (a + b) * 0.5 - Vector3(0, 1.4, 0), Vector3(pitch, yaw, 0))
-	var n := int(L / 12.0)
-	for i in range(1, n):
-		var p := a.lerp(b, float(i) / n); var g: float = gy.call(p.x, p.z)
-		k.box(M.steel, Vector3(0.6, p.y - 1.4 - g, 0.6), Vector3(p.x, (p.y - 1.4 + g) * 0.5, p.z))
-	# корпус крупного дробления
-	k.box(M.blue_light, Vector3(20, 18, 16), Vector3(cx, cy + 9.0, cz))
-	k.box(M.dark_grey, Vector3(21, 0.6, 17), Vector3(cx, cy + 18.3, cz))
-	k.box(M.steel, Vector3(6, 6, 0.3), Vector3(cx, cy + 3.0, cz + 8.05))                                   # ворота
-	for i in 4: k.box(M.glass, Vector3(3.0, 1.2, 0.1), Vector3(cx - 6.0 + i * 4.0, cy + 13.0, cz + 8.05))   # ленточное остекление
-	k.build(self)
-	var pl := Kit.plate("РУДНЫЙ СКЛАД · ПРИЁМНЫЙ БУНКЕР", 7.0, 1.0, Color(0.1, 0.38, 0.78), Color.WHITE); add_child(pl)
-	pl.global_position = Vector3(R.x + 32.0, gy.call(R.x + 32.0, R.z + 6.0) + 3.2, R.z + 6.0)
-	var pl2 := Kit.plate("КОРПУС КРУПНОГО ДРОБЛЕНИЯ", 9.0, 1.2, Color(0.1, 0.38, 0.78), Color.WHITE); add_child(pl2)
-	pl2.global_position = Vector3(cx, cy + 15.5, cz + 8.2)
+	for i in 25:      # блоки ФБС 2×1,4×1,5 м: стоят чуть вразнобой, каждый пятый помечен — ось места разгрузки
+		var x := R.x - 26.0 + i * 2.10; var y: float = T.height_at(x, zb); var rot := Vector3(r.randf_range(-0.01, 0.01), r.randf_range(-0.035, 0.035), r.randf_range(-0.012, 0.012)); var p := Vector3(x, y + 0.62, zb + r.randf_range(-0.05, 0.05))
+		k.box(conc, Vector3(2.04, 1.4, 1.5), p, rot); for sd: float in [-0.55, 0.55]: k.tube(Kit.mats().steel, [p + Vector3(sd, 0.68, -0.14), p + Vector3(sd, 0.80, -0.08), p + Vector3(sd, 0.80, 0.08), p + Vector3(sd, 0.68, 0.14)], 0.012)
+		if i % 5 == 2: k.box(paint, Vector3(2.05, 0.30, 0.012), p + Vector3(0, 0.42, 0.757), rot)
+	var bx := R.x + 33.0; var bz := R.z + 5.0; var by: float = T.height_at(bx, bz)
+	for sd: float in [-2.6, 2.6]: k.box(steel, Vector3(0.12, 3.6, 0.12), Vector3(bx + sd, by + 1.7, bz)); k.box(conc, Vector3(0.5, 0.4, 0.5), Vector3(bx + sd, by, bz))
+	k.box(TexLib.facade(Color(0.12, 0.30, 0.55), 2, false, 0.0), Vector3(6.0, 1.3, 0.05), Vector3(bx, by + 2.85, bz + 0.09)); k.build(self)
+	var L := Label3D.new(); L.text = "РУДНЫЙ СКЛАД\nразгрузка по команде горного мастера"; L.font_size = 80; L.outline_size = 0; L.modulate = Color(0.85, 0.85, 0.84); L.shaded = true; L.double_sided = false; L.pixel_size = 0.0038; add_child(L); L.position = Vector3(bx, by + 2.85, bz + 0.12); var tw: float = L.get_aabb().size.x; if tw > 5.6: L.pixel_size *= 5.6 / tw
+	CrusherPlant.build(self, T); OverlandConveyor.start(self, T); var cc := CrusherPlant.OUT_HEAD; var h := 7.0; var q := h / RockHeap.TAN + 3.0; var fine := RockHeap.new(); add_child(fine); fine.shape(RockHeap.cone(cc.x - 1.2, cc.z, h), Rect2(cc.x - 1.2 - q, cc.z - q, q * 2.0, q * 2.0), 0.3, true, 900, 0.30, 5)
 
 func rom_spot() -> Dictionary:
 	var R := Layout.ROM_DUMP; var k := (rom_index % 5) - 2; rom_index += 1
@@ -190,35 +139,16 @@ class MuckPile extends MeshInstance3D:
 	var max_t := 9000.0
 	var tonnes := 9000.0
 	var F: Dictionary
-	func setup(face: Dictionary) -> void:
-		F = face
-		# развал: плотная полусфера с крупными «кусками» (два масштаба шума), нормали пересчитаны — объёмная светотень, а не плоская заливка
-		var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = 64; sm.rings = 24; sm.is_hemisphere = true
-		var arr := sm.get_mesh_arrays(); var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var nz := FastNoiseLite.new(); nz.frequency = 2.2; nz.seed = randi()
-		var nb := FastNoiseLite.new(); nb.noise_type = FastNoiseLite.TYPE_CELLULAR; nb.frequency = 7.0; nb.seed = randi()
-		for i in v.size():
-			var q: Vector3 = v[i]
-			var r := 0.84 + nz.get_noise_3dv(q) * 0.22 + nb.get_noise_3dv(q) * 0.07
-			if q.y < 0.02: r = 1.0 + nz.get_noise_3dv(q) * 0.15      # подошва — ровный край по площадке
-			v[i] = Vector3(q.x * r, q.y * r, q.z * r)
-		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in idx: st.add_vertex(v[i])
-		st.generate_normals()
-		var am := st.commit()
-		am.surface_set_material(0, Kit.mats().ore if face.material == "ore" else Kit.mats().rock)
-		mesh = am
+	var heap: RockHeap; var _drawn := -1.0
+	func setup(face: Dictionary) -> void: F = face
 	func _ready() -> void:
 		var c: Vector3 = F.E + F.f * 14.0
 		# на уровне площадки забоя у подошвы уступа (в точке c рельеф может быть уже бровкой — навал «висел» на кромке)
-		var floor_y: float = minf(G.world.terrain.height_at(c.x, c.z), G.world.terrain.height_at(F.E.x, F.E.z))
-		global_position = Vector3(c.x, floor_y - 0.3, c.z)
-		rotation.y = atan2(F.f.x, F.f.z)
-		update_mesh()
+		global_position = Vector3(c.x, minf(G.world.terrain.height_at(c.x, c.z), G.world.terrain.height_at(F.E.x, F.E.z)), c.z); heap = RockHeap.new(); add_child(heap); update_mesh()
+	## Развал отступает от ковша: перестраивается через каждые 2 % объёма
 	func update_mesh() -> void:
-		var k := maxf(0.05, tonnes / max_t)
-		scale = Vector3(9.0 * (0.5 + 0.5 * k), 4.5 * k + 0.3, 6.0 * (0.6 + 0.4 * k))
+		var k := clampf(tonnes / max_t, 0.0, 1.0); if heap == null or (_drawn >= 0.0 and absf(k - _drawn) < 0.02 and k < 1.0 and k > 0.0): return
+		_drawn = k; var c := global_position; heap.shape(RockHeap.muck(c, F.f, F.s, k, 7.0), Rect2(c.x - 24.0, c.z - 24.0, 48.0, 48.0), 0.42, F.material == "ore", int(300.0 + 1500.0 * k), 1.25, 9 if F.material == "ore" else 8)
 	func take(t: float) -> float:
 		var got := minf(t, tonnes); tonnes -= got; update_mesh(); return got
 	func refill() -> void:
