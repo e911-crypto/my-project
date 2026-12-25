@@ -31,9 +31,10 @@ static func build(a: AuxVehicle) -> void:
 	var re := m._node("rear", a, Vector3.ZERO); var fr := m._node("front", a, Vector3.ZERO)
 	m._rear(); m._hood(); m._cab(re); m._platforms(); m._flush(re, "zl50_rear"); m._cabin(); m._flush(re, "zl50_cabin").visibility_range_end = 60.0
 	m._front(); m._flush(fr, "zl50_front"); m._arm(fr); m._signs(re)
+	var ox := m._node("axle_1", re, Vector3.ZERO); m._axle(-1.65); m._flush(ox, "zl50_axle"); a.swing.append([ox, "a", Vector3(0, WY + 0.10, -1.65), 1, 3])      # задний мост качается на пальце
 	for sd: float in [-1.0, 1.0]:
 		for z: float in [1.65, -1.65]:
-			var n := m._node("wheel_%s_%s" % [sd * 1.125, z], fr if z > 0.0 else re, Vector3(sd * 1.125, WY, z)); m._wheel(); m._flush(n, "zl50_wheel"); if sd < 0.0: n.rotation.y = PI
+			var n := m._node("wheel_%s_%s" % [sd * 1.125, z], fr if z > 0.0 else ox, Vector3(sd * 1.125, WY, z)); m._wheel(); m._flush(n, "zl50_wheel"); if sd < 0.0: n.rotation.y = PI
 			a.wheel_nodes.append([n, WR, false, n.rotation.y, 0.0, 3.3])
 	for sd: float in [-1.0, 1.0]:
 		a.cyls.append(Sd32.Ram.new(a, fr, p3(B, sd * 0.545), a.parts["boom"], Vector3(sd * 0.545, J.y - A.y, J.x - A.x), 0.085, 0.10, 1.20, 0.045, m, "dark", 1.14))
@@ -63,7 +64,7 @@ func _rear() -> void:
 		var pp := PackedVector2Array(); for i in 13: var a := PI * i / 12.0; pp.append(Vector2(cos(a) * 0.17, sin(a) * 0.17))
 		pp.append(Vector2(-0.40, -0.16)); pp.append(Vector2(0.40, -0.16)); pan("dark", sheet(Vector3(0, y[0], 0), Vector3.LEFT, Vector3.BACK), pp, [], y[1])
 	cyl("steel", Vector3(0, 0.41, 0), Vector3(0, 0.67, 0), 0.055, 20); cyl("steel", Vector3(0, 1.28, 0), Vector3(0, 1.50, 0), 0.055, 20); bolts(Vector3(0, 1.485, 0), Vector3.UP, 0.10, 6, 0.012); rbx("dark", Vector3(0.80, 0.92, 0.04), Vector3(0, 0.98, -0.14), 0.01)
-	_axle(-1.65); _axle_mount(-1.65)
+	_axle_mount(-1.65)
 	tb("hose", bend([Vector3(0.15, 1.20, -0.16), Vector3(0.22, 1.22, 0.06), Vector3(0.18, 1.16, 0.34)], 0.08), 0.022, 8); tb("hose", bend([Vector3(-0.15, 1.12, -0.16), Vector3(-0.24, 1.12, 0.06), Vector3(-0.18, 1.08, 0.34)], 0.08), 0.022, 8); tb("hose", bend([Vector3(-0.08, 1.24, -0.16), Vector3(-0.14, 1.27, 0.06), Vector3(-0.10, 1.22, 0.34)], 0.08), 0.018, 8)
 	cyl("steel", Vector3(0, 0.80, -0.16), Vector3(0, 0.80, 0.34), 0.055, 18); for z: float in [-0.10, 0.28]: cyl("dark", Vector3(0, 0.80, z - 0.03), Vector3(0, 0.80, z + 0.03), 0.10, 18)      # карданный вал в шарнире
 	# бак и ящик под площадками

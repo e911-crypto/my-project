@@ -27,6 +27,7 @@ static func save_all() -> int:
 	if GroundState.get_me() != null: d.water = GroundState.get_me().to_dict()
 	d.veg = VegWater.state(); if Litter.me != null and is_instance_valid(Litter.me): d.litter = Litter.me.state()
 	if LeafFall.me != null and is_instance_valid(LeafFall.me): d.leaves = LeafFall.me.state()
+	if StoneSense.get_me() != null: d.stones = StoneSense.get_me().to_dict()
 	if CatLife.me != null and is_instance_valid(CatLife.me) and not CatLife.me.cats.is_empty(): d.cats = CatLife.me.to_dict()
 	if DroneSurvey.me != null and is_instance_valid(DroneSurvey.me): d.drone = DroneSurvey.me.to_dict()
 	if PitDrain.me != null and is_instance_valid(PitDrain.me): d.drain = PitDrain.me.to_dict()
@@ -66,6 +67,7 @@ static func load_all() -> bool:
 	if d.has("drain") and PitDrain.me != null and is_instance_valid(PitDrain.me): PitDrain.me.from_dict(d.drain)
 	if d.has("slopes") and SlopeRadar.me != null and is_instance_valid(SlopeRadar.me): SlopeRadar.me.from_dict(d.slopes)
 	if d.has("ore_line") and OverlandConveyor.me != null: OverlandConveyor.me.line.from_dict(d.ore_line)
+	if d.has("stones") and StoneSense.get_me() != null: StoneSense.get_me().from_dict(d.stones)
 	if d.has("cats"): CatLife.saved = d.cats      # применится, когда кошки появятся
 	for v in W.vehicles:
 		var s: Dictionary = d.veh.get(v.number, {}); if s.is_empty(): continue

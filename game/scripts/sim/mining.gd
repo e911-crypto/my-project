@@ -51,12 +51,16 @@ func set_rom(t: float) -> void:
 
 ## Рудный склад: площадка, отбойная стенка из бетонных блоков у места разгрузки, щит с названием, дробильный комплекс (CrusherPlant)
 func _rom_complex() -> void:
-	var R := Layout.ROM_DUMP; var k := Kit.new(); var T: Terrain = G.world.terrain; var w := StandardMaterial3D.new(); w.albedo_color = Color.WHITE; var conc: Material = TexLib.ext_mat(w, "concrete"); var paint := TexLib.facade(Color(0.74, 0.50, 0.05), 2, false, 0.0); var steel := TexLib.facade(Color(0.30, 0.32, 0.34), 2, false, 0.0); var r := RandomNumberGenerator.new(); r.seed = 12
+	var R := Layout.ROM_DUMP; var k := Kit.new(); var T: Terrain = G.world.terrain; var w := StandardMaterial3D.new(); w.albedo_color = Color(0.70, 0.69, 0.66); var conc: Material = TexLib.ext_mat(w, "concrete"); var paint := TexLib.facade(Color(0.74, 0.50, 0.05), 2, false, 0.0); var steel := TexLib.facade(Color(0.30, 0.32, 0.34), 2, false, 0.0); var r := RandomNumberGenerator.new(); r.seed = 12
 	var zb := R.z - 4.5
-	for i in 25:      # блоки ФБС 2×1,4×1,5 м: стоят чуть вразнобой, каждый пятый помечен — ось места разгрузки
-		var x := R.x - 26.0 + i * 2.10; var y: float = T.height_at(x, zb); var rot := Vector3(r.randf_range(-0.01, 0.01), r.randf_range(-0.035, 0.035), r.randf_range(-0.012, 0.012)); var p := Vector3(x, y + 0.62, zb + r.randf_range(-0.05, 0.05))
-		k.box(conc, Vector3(2.04, 1.4, 1.5), p, rot); for sd: float in [-0.55, 0.55]: k.tube(Kit.mats().steel, [p + Vector3(sd, 0.68, -0.14), p + Vector3(sd, 0.80, -0.08), p + Vector3(sd, 0.80, 0.08), p + Vector3(sd, 0.68, 0.14)], 0.012)
-		if i % 5 == 2: k.box(paint, Vector3(2.05, 0.30, 0.012), p + Vector3(0, 0.42, 0.757), rot)
+	for row in 2: for i in 44:      # блоки ФБС 1,2×0,9×0,67 м в два ряда вперевязку, с фасками (эталон заказчика); каждый пятый верхний помечен
+		var x := R.x - 26.0 + i * 1.20 + 0.6 * row; var y: float = T.height_at(x, zb) - 0.05 + 0.675 * row
+		var rot := Vector3(r.randf_range(-0.008, 0.008), r.randf_range(-0.025, 0.025), r.randf_range(-0.008, 0.008)); var p := Vector3(x, y, zb + r.randf_range(-0.035, 0.035))
+		var X := Transform3D(Basis.from_euler(rot), p)
+		k.profile(conc, PackedVector2Array([Vector2(-0.45, 0.0), Vector2(0.45, 0.0), Vector2(0.45, 0.665), Vector2(-0.45, 0.665)]), 1.12, 0.0, 0.032, X)
+		if row == 1:
+			for sd: float in [-0.32, 0.32]: k.tube(Kit.mats().steel, [p + Vector3(sd, 0.66, -0.12), p + Vector3(sd, 0.75, -0.07), p + Vector3(sd, 0.75, 0.07), p + Vector3(sd, 0.66, 0.12)], 0.011)
+			if i % 5 == 2: k.box(paint, Vector3(0.95, 0.16, 0.012), p + Vector3(0, 0.45, 0.458), rot)
 	var bx := R.x + 33.0; var bz := R.z + 5.0; var by: float = T.height_at(bx, bz)
 	for sd: float in [-2.6, 2.6]: k.box(steel, Vector3(0.12, 3.6, 0.12), Vector3(bx + sd, by + 1.7, bz)); k.box(conc, Vector3(0.5, 0.4, 0.5), Vector3(bx + sd, by, bz))
 	k.box(TexLib.facade(Color(0.12, 0.30, 0.55), 2, false, 0.0), Vector3(6.0, 1.3, 0.05), Vector3(bx, by + 2.85, bz + 0.09)); k.build(self)

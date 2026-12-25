@@ -118,11 +118,21 @@ static func warm(cam: Camera3D) -> void:
 			o._warm[i] = true
 			for k in (2 if own else 1):      # второй снимок — свет для людей, нужен только в своей комнате
 				var rp: ReflectionProbe = o.probes[i + k]; if rp.get_parent() == null: o.add_child(rp)
+				var cl := rp.cull_mask; var cut: bool = int(G.world.args.get("cull", "1")) > 0      # в снимок отражений идёт только видимое из его точки
+				if cut:
+					await ShotCull.aim_probe(G.world, rp, cl); rp.cull_mask = ShotCull.PRB
+					for l: DirectionalLight3D in far0: l.shadow_caster_mask = ShotCull.PCAST
 				cam.look_at(rp.global_position + Vector3(0.01, 0.0, 0.02))      # движок берётся за зонд, попавший в поле зрения
-				for q in 2: await RenderingServer.frame_post_draw
-				vp.disable_3d = true
-				for q in 18: await RenderingServer.frame_post_draw
-				vp.disable_3d = false; cnt += 1
+				var own_gd := OS.get_environment("KADR") == "1"      # своя сборка движка: первый проход только заказывает конвейеры — все собираются разом
+				for step in ([1, 0] if own_gd else [0]):
+					if own_gd: OS.set_environment("KADR_SKIP", str(step)); rp.max_distance = 60.0 + 0.01 * (step + 1)
+					for q in 2: await RenderingServer.frame_post_draw
+					vp.disable_3d = true
+					for q in (6 if step == 1 else 18): await RenderingServer.frame_post_draw
+					vp.disable_3d = false
+				cnt += 1
+				if cut:
+					for l: DirectionalLight3D in far0: l.shadow_caster_mask = 0xFFFFFFFF
 	for l in suns: l.shadow_enabled = false
 	for l in far0: l.directional_shadow_max_distance = far0[l]
 	RenderingServer.directional_shadow_atlas_set_size(int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size", 8192)), true)

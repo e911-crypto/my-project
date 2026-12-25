@@ -56,6 +56,10 @@ func _ready() -> void:
 			print("СТАНОК ", dr.global_position, " граней ", tr, " глаза ", dr.eye.global_position)
 	if "fuel" in what: TownProps.ensure(); FuelSite.build(self, Vector3(55, 0, 8), terrain.height_at(55, 8))
 	if "truck" in what: await _trucks()
+	if "wheel" in what:
+		if SoilField.get_me() == null: terrain.add_child(SoilField.new())
+		if GroundState.get_me() == null: terrain.add_child(GroundState.new())
+		var spw := SpillWorld.new(); add_child(spw); await get_tree().physics_frame; await WheelTest.run(self)
 	var sec := float(arg("sim", "0")); if sec > 0.0: _sim(sec)
 	if arg("viewtest") != "": for vt in arg("viewtest").split(";"): print("КАМЕРА ", vt, " ", DemoFleet.view(self, vt.split(",")))
 	if arg("views") == "": OS.kill(OS.get_process_id()); return

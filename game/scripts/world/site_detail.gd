@@ -93,14 +93,31 @@ func _gate(o: Vector3) -> void:
 	for dz: float in [-0.72, 0.92]: k.box(M.steel_light, Vector3(0.08, 2.5, 0.08), Vector3(bx, y + 1.25 + TownGround.top(bx, tz), tz + dz))
 	for sx: float in [-1.0, 1.0]: _plate(Vector3(bx + sx * 0.03, y + 2.62, tz + 0.1), sx * PI / 2, 1.7, 0.34, M.blue, "ПРОХОДНАЯ", 0.17)
 
-## Резиновая «лежачая» неровность: выпуклые секции по 0,5 м, каждая лежит на асфальте по его уклону
+## Резиновая «лежачая» неровность: выпуклые секции по 0,5 м, каждая лежит на асфальте по его уклону. Длина — по настоящему
+## полотну (лучом по сетке дороги): там, где кромка уходит под грунт, секций нет — иначе конец повисает над землёй; торцы закруглены
 func _hump(x: float, z0: float, z1: float) -> void:
-	var n := int((z1 - z0) / 0.5)
+	for i in 2: await get_tree().physics_frame      # тела дорог и грунта должны встать в физику
+	var sp := get_world_3d().direct_space_state
+	var surf := func(z: float) -> float:
+		var y := _y(x, z); var q := PhysicsRayQueryParameters3D.create(Vector3(x, y + 1.0, z), Vector3(x, y - 0.5, z)); var h := sp.intersect_ray(q)
+		return maxf(y, (h.position as Vector3).y) if not h.is_empty() else y
+	var on := func(z: float) -> bool: return (surf.call(z) as float) - _y(x, z) >= 0.05      # асфальт заметно выше грунта
+	const CAP := 0.20
+	var mid := (z0 + z1) * 0.5
+	while z1 - mid > 0.6 and not on.call(z1 + CAP + 0.10): z1 -= 0.1
+	while mid - z0 > 0.6 and not on.call(z0 - CAP - 0.10): z0 += 0.1
+	StoneSense.bumps.append([x, (z0 + z1) * 0.5, 0.25, (z1 - z0) * 0.5, [[0.25, 0.018], [0.21, 0.034], [0.16, 0.046], [0.10, 0.054], [0.05, 0.058]]])      # тот же профиль — для колёс
+	var hk := Kit.new(); var n := maxi(1, int(round((z1 - z0) / 0.5))); var step := (z1 - z0) / n; const PR := [[0.50, 0.018], [0.42, 0.034], [0.32, 0.046], [0.20, 0.054], [0.10, 0.058]]
 	for i in n:
-		var z := z0 + (i + 0.5) * 0.5; var ya := _road(x, z - 0.25); var yb := _road(x, z + 0.25); var a := -atan2(yb - ya, 0.5); var m: Material = M.yellow if i % 2 == 0 else M.black_paint; var o := Vector3(x, (ya + yb) * 0.5, z)
-		for q: Array in [[0.50, 0.018], [0.42, 0.034], [0.32, 0.046], [0.20, 0.054], [0.10, 0.058]]: k.box(m, Vector3(q[0], 0.02, 0.494), o + Vector3(0, float(q[1]) - 0.010, 0), Vector3(a, 0, 0))
-		for sx: float in [-0.17, 0.17]: k.cyl(M.steel, 0.012, 0.012, 0.006, o + Vector3(sx, 0.043, 0), Vector3.ZERO, 8)
-func _road(x: float, z: float) -> float: return TownGround.me.road_y(x, z) if TownGround.me else _y(x, z) + 0.13
+		var z := z0 + (i + 0.5) * step; var ya: float = surf.call(z - step * 0.5); var yb: float = surf.call(z + step * 0.5); var a := -atan2(yb - ya, step); var m: Material = M.yellow if i % 2 == 0 else M.black_paint; var o := Vector3(x, (ya + yb) * 0.5, z)
+		for q: Array in PR: hk.box(m, Vector3(q[0], 0.02, step - 0.006), o + Vector3(0, float(q[1]) - 0.010, 0), Vector3(a, 0, 0))
+		for sx: float in [-0.17, 0.17]: hk.cyl(M.steel, 0.012, 0.012, 0.006, o + Vector3(sx, 0.043, 0), Vector3.ZERO, 8)
+	for e: Array in [[z0, -1.0, M.yellow], [z1, 1.0, M.yellow if (n - 1) % 2 == 0 else M.black_paint]]:      # закруглённые торцевые накладки
+		var ze: float = e[0]; var y: float = surf.call(ze + float(e[1]) * CAP * 0.5)
+		for j in PR.size():
+			var q: Array = PR[j]; var L: float = CAP * [1.0, 0.82, 0.62, 0.40, 0.18][j]
+			hk.box(e[2], Vector3(float(q[0]) - 0.02 * j, 0.02, L), Vector3(x, y + float(q[1]) - 0.010, ze + float(e[1]) * L * 0.5))
+	hk.build(self)
 
 ## Простая будка КПП (запасной вариант, если модели нет)
 func _booth(bx: float, bz: float, y: float, wall: Material, band: Material, plinth: Material) -> void:

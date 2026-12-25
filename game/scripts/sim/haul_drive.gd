@@ -81,6 +81,19 @@ func masses() -> void:
 ## Сила стойки от её сжатия: рабочий ход 320 / 127 мм (брошюра), в конце хода — упор
 static func strut(x: float, fr: bool) -> float: return (K_F if fr else K_R) * x + (6.0e6 * maxf(0.0, x - 0.27) if fr else 2.0e7 * maxf(0.0, x - 0.118))
 
+## Камни россыпи под шиной (StoneSense): на сколько они приподнимают колесо, м. Вдали от камеры не считается
+var runs: Array[StoneSense.Run] = []
+var crunch := 0.0
+var _near := true
+func _stones(i: int, cp: Vector3) -> float:
+	if StoneSense.get_me() == null: return 0.0
+	if i == 0:
+		var cam := t.get_viewport().get_camera_3d(); _near = cam != null and cam.global_position.distance_squared_to(t.global_position) < 25600.0 or t.has_meta("bodylog"); crunch = 0.0
+		if runs.is_empty(): for k in t.wheels.size(): var q := StoneSense.Run.new(); q.setup(SpillWorld.W_TYRE, R0 + 0.06, 2.0e5, SpillWorld.P_TYRE, K_TIRE, SpillWorld.T_TREAD); runs.append(q)
+	var u := runs[i]; if not _near: u.p = Vector2.INF; return 0.0
+	var f := t.fwd(); var fw := Vector2(f.x, f.z).normalized(); var c := Vector2(cp.x, cp.z); u.F = maxf(3.0e4, tyre[i] * K_TIRE); u.crunch = 0.0; u.roll(c, fw, t.speed(), t); crunch += u.crunch
+	return u.lift(c, fw, tyre[i]) / K_TIRE
+
 ## Стойка и шина — две пружины подряд. Луч Godot начинается на радиус выше крепления, и сжатие он занижает в (l + 2r)/(l + r) раз,
 ## поэтому прогиб берётся прямо по точке контакта, из него — сила, а из силы — жёсткость для Godot и место ступицы.
 const Y0 := ModelHD785.R + ModelHD785.SUSP_REST - 0.10
@@ -91,7 +104,7 @@ func tyres(dt: float) -> void:
 		if w.is_in_contact():
 			var hp := g * Vector3(w.position.x, Y0, w.position.z); var cp := w.get_contact_point(); var sf := SoilField.get_me()
 			if sf != null: soil[i] = lerpf(soil[i], sf.under(cp, t.global_transform.basis.x, 0.69), minf(1.0, dt * 30.0))      # протектор перекрывает мелкие неровности
-			var e0 := l + R0 - (hp - cp).dot(up); d = clampf((hp - cp).dot(up) - soil[i], 0.6, l + R0); e = l + R0 - d
+			var e0 := l + R0 - (hp - cp).dot(up); d = clampf((hp - cp).dot(up) - soil[i] - _stones(i, cp), 0.6, l + R0); e = l + R0 - d
 			var ks: float = K_F if fr else K_R; var kb := 6.0e6 if fr else 2.0e7; var x0 := 0.27 if fr else 0.118; var x := e / (1.0 + ks / K_TIRE)      # ход стойки x и прогиб шины f/K в сумме дают e
 			if x > x0: x = (e + kb * x0 / K_TIRE) / (1.0 + (ks + kb) / K_TIRE)
 			f = strut(x, fr); e = maxf(e0, 0.004) if e > 0.002 else 0.0      # Godot знает только исходную поверхность: сила — от настоящего прогиба, деление — на его сжатие

@@ -35,8 +35,8 @@ func wall(m: String, P: Array, y0: float, y1: float, th: float) -> void:
 	loft(m, R)
 
 static func build(a: AuxVehicle) -> void:
-	var m := Ural.new(); m.v = a; m.mats(Color(0.93, 0.60, 0.035), Color(0.045, 0.047, 0.052))
-	m.M["van"] = paint(Color(0.075, 0.235, 0.56)); m.M["crane"] = paint(Color(0.075, 0.235, 0.56)); m.M["alu"] = plain(Color(0.60, 0.61, 0.62), 0.38, 0.85); m.M["yel"] = plain(Color(0.88, 0.58, 0.03), 0.45); m.M["mat"] = plain(Color(0.040, 0.040, 0.042), 0.92)
+	var m := Ural.new(); m.v = a; m.mats(Color(0.90, 0.635, 0.16), Color(0.045, 0.047, 0.052))
+	m.M["van"] = paint(Color(0.145, 0.315, 0.545)); m.M["crane"] = paint(Color(0.145, 0.315, 0.545)); m.M["alu"] = plain(Color(0.60, 0.61, 0.62), 0.38, 0.85); m.M["yel"] = plain(Color(0.88, 0.58, 0.03), 0.45); m.M["mat"] = plain(Color(0.040, 0.040, 0.042), 0.92)
 	m.M["vinyl"] = plain(Color(0.035, 0.035, 0.038), 0.42, 0.0, 0.5); m.M["cloth"] = m.M["vinyl"]; m.M["plast"] = plain(Color(0.028, 0.029, 0.031), 0.50); m.M["dial"] = plain(Color(0.012, 0.012, 0.013), 0.35); m.M["head"] = plain(Color(0.52, 0.52, 0.50), 0.85); m.M["wood"] = plain(Color(0.30, 0.23, 0.15), 0.85)
 	m.B = m._node("body", a, Vector3.ZERO)
 	m._frame(); m._under(); m._flush(m.B, "ural_frame"); m._nose(); m._fenders(); m._shell(); m._flush(m.B, "ural_cab"); m._van(); m._bed(); m._flush(m.B, "ural_van"); m._cabin(); m._flush(m.B, "ural_cabin").visibility_range_end = 60.0
@@ -137,16 +137,16 @@ func _nose() -> void:
 		var a := Vector3(sd * 0.846, 0, 2.668); var b := Vector3(sd * 0.488, 0, 4.18); var u := (a - b).normalized() * sd; var L := a.distance_to(b); var X := sheet(b if sd > 0.0 else a, u, Vector3.UP); pan("body", X, PackedVector2Array([Vector2(0, 1.20), Vector2(L, 1.20), Vector2(L, 1.806), Vector2(0, 1.806)]), [], 0.012)
 		for i in 9:
 			var t := (3.640 - i * 0.0986 - 4.18) / (2.668 - 4.18); var c := b.lerp(a, t); var n := X.basis.z; var G := Transform3D(X.basis, c + Vector3(0, 1.733, 0)); var F0 := F; F = F0 * G; var s := sd
-			strip("body", [Vector2(0.000, 0.056), Vector2(0.018, 0.050), Vector2(0.020, 0.030), Vector2(0.020, -0.030), Vector2(0.018, -0.050), Vector2(0.000, -0.056)], -0.030, 0.030, 0.004); bx("black", Vector3(0.004, 0.092, 0.017), Vector3(s * 0.0315, 0, 0.0085)); F = F0
+			strip("body", [Vector2(0.000, 0.056), Vector2(0.026, 0.050), Vector2(0.030, 0.030), Vector2(0.030, -0.030), Vector2(0.026, -0.050), Vector2(0.000, -0.056)], -0.030, 0.030, 0.004); bx("black", Vector3(0.005, 0.094, 0.025), Vector3(s * 0.0315, 0, 0.0130)); F = F0
 		tb("steel", [b.lerp(a, 0.17) + Vector3(sd * 0.018, 1.86, 0), b.lerp(a, 0.17) + Vector3(sd * 0.018, 1.71, 0)], 0.008, 8); for y: float in [1.86, 1.71]: turn("rubber", b.lerp(a, 0.17) + Vector3(sd * 0.018, y - 0.012, 0), b.lerp(a, 0.17) + Vector3(sd * 0.018, y + 0.012, 0), [Vector2(0.0, 0.0), Vector2(0.018, 0.004), Vector2(0.018, 0.020), Vector2(0.0, 0.024)], 12)
 		# скруглённые бока облицовки
 		wall("body", [Vector2(sd * 0.488, 4.17), Vector2(sd * 0.497, 4.215), Vector2(sd * 0.495, 4.255), Vector2(sd * 0.478, 4.285), Vector2(sd * 0.446, 4.302)], 1.219, 1.806, -sd * 0.014)
 	# облицовка: лист с проёмом, рёбра, сердцевина радиатора
-	var N := sheet(Vector3(0, 0, 4.304), Vector3.RIGHT, Vector3.UP); pan("body", N, PackedVector2Array([Vector2(-0.449, 1.219), Vector2(0.449, 1.219), Vector2(0.449, 1.806), Vector2(-0.449, 1.806)]), [rrect(-0.418, 1.352, 0.418, 1.760, 0.045)], 0.014); pan("black", N.translated_local(Vector3(0, 0, -0.075)), rrect(-0.43, 1.33, 0.43, 1.78, 0.02), [], 0.006)
-	for i in 34: bar("dark", Vector3(-0.405 + i * 0.0245, 1.345, 4.240), Vector3(-0.405 + i * 0.0245, 1.765, 4.240), 0.004, 0.012)
-	for i in 7: var x := (i - 3) * 0.1055; tb("body", bend([Vector3(x, 1.780, 4.296), Vector3(x, 1.772, 4.330), Vector3(x, 1.345, 4.330), Vector3(x, 1.332, 4.296)], 0.022), 0.0155, 10)
-	for i in 8: var x := (i - 3.5) * 0.1055; for e: float in [-0.036, 0.036]: rbx("body", Vector3(0.007, 0.385, 0.045), Vector3(x + e, 1.556, 4.283), 0.002)
-	bar("body", Vector3(-0.41, 1.554, 4.288), Vector3(0.41, 1.554, 4.288), 0.020, 0.012)
+	var N := sheet(Vector3(0, 0, 4.304), Vector3.RIGHT, Vector3.UP); for r: Rect2 in [Rect2(-0.449, 1.752, 0.898, 0.054), Rect2(-0.449, 1.219, 0.898, 0.141), Rect2(-0.449, 1.360, 0.048, 0.392), Rect2(0.401, 1.360, 0.048, 0.392)]: pan("body", N, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), [], 0.014)
+	for i in 8: rbx("body", Vector3(0.031, 0.394, 0.045), Vector3((i - 3.5) * 0.0925, 1.556, 4.283), 0.004)
+	pan("black", N.translated_local(Vector3(0, 0, -0.075)), rrect(-0.43, 1.33, 0.43, 1.78, 0.02), [], 0.006)
+	for i in 34: bar("black", Vector3(-0.405 + i * 0.0245, 1.345, 4.240), Vector3(-0.405 + i * 0.0245, 1.765, 4.240), 0.004, 0.012)
+	for i in 10: var x := (i - 4.5) * 0.0925; tb("body", bend([Vector3(x, 1.766, 4.300), Vector3(x, 1.752, 4.316), Vector3(x, 1.360, 4.316), Vector3(x, 1.346, 4.300)], 0.012), 0.0135, 8)      # выпуклые рёбра между прорезями
 	for x: float in [-0.262, -0.175, -0.044, 0.044, 0.175, 0.262]: pan("black", N.translated_local(Vector3(x, 1.288, 0.002)), rrect(-0.036, -0.015, 0.036, 0.015, 0.014), [], 0.002)
 	rbx("body", Vector3(0.88, 0.05, 0.10), Vector3(0, 1.195, 4.25), 0.015); for x: float in [-0.372, 0.0, 0.372]: rbx("steel", Vector3(0.06, 0.018, 0.02), Vector3(x, 1.798, 4.312), 0.005)
 	# воздухоочиститель справа: корпус, заборник, гофр, колено в боковину
@@ -167,7 +167,7 @@ func _fenders() -> void:
 		Q.reverse(); P.append_array(Q); pan("body", _x(sd, 1.194), _s(sd, P), [], 0.010)
 		# передняя стенка крыла с фарой
 		pan("body", sheet(Vector3(0, 0, 3.800), Vector3.RIGHT, Vector3.UP), PackedVector2Array([Vector2(sd * 0.50, 1.217), Vector2(sd * 0.849, 1.217), Vector2(sd * 1.003, 1.436), Vector2(sd * 1.003, 1.645), Vector2(sd * 0.50, 1.645)]), [], 0.012)
-		turn("body", Vector3(sd * 0.757, 1.410, 3.795), Vector3(sd * 0.757, 1.410, 3.86), [Vector2(0.128, 0.0), Vector2(0.116, 0.030), Vector2(0.108, 0.052), Vector2(0.100, 0.055)], 32); turn("chrome", Vector3(sd * 0.757, 1.410, 3.83), Vector3(sd * 0.757, 1.410, 3.87), [Vector2(0.104, 0.0), Vector2(0.104, 0.024), Vector2(0.090, 0.030), Vector2(0.088, 0.020)], 32); turn("lens", Vector3(sd * 0.757, 1.410, 3.845), Vector3(sd * 0.757, 1.410, 3.88), [Vector2(0.090, 0.0), Vector2(0.082, 0.012), Vector2(0.050, 0.022), Vector2(0.0, 0.026)], 28)
+		turn("body", Vector3(sd * 0.757, 1.410, 3.795), Vector3(sd * 0.757, 1.410, 3.86), [Vector2(0.128, 0.0), Vector2(0.116, 0.030), Vector2(0.108, 0.052), Vector2(0.100, 0.055)], 32); turn("chrome", Vector3(sd * 0.757, 1.410, 3.83), Vector3(sd * 0.757, 1.410, 3.87), [Vector2(0.104, 0.0), Vector2(0.104, 0.024), Vector2(0.090, 0.030), Vector2(0.088, 0.020)], 32); reflector(Vector3(sd * 0.757, 1.410, 3.862), Vector3(0, 0, 1), 0.089)
 		turn("black", Vector3(sd * 0.917, 1.515, 3.80), Vector3(sd * 0.917, 1.515, 3.84), [Vector2(0.060, 0.0), Vector2(0.060, 0.022), Vector2(0.052, 0.028)], 24); cyl("amber", Vector3(sd * 0.917, 1.515, 3.81), Vector3(sd * 0.917, 1.515, 3.836), 0.052, 24)
 		turn("amber", Vector3(sd * 1.134, 1.649, 2.736), Vector3(sd * 1.134, 1.70, 2.736), [Vector2(0.036, 0.0), Vector2(0.034, 0.016), Vector2(0.026, 0.044), Vector2(0.0, 0.050)], 18)
 		# арка: внутренний фартук и подкосы
@@ -328,6 +328,15 @@ static func _vs(z: float, e := 0.0) -> PackedVector3Array: return PackedVector3A
 func _van() -> void:
 	loft("van", [_vs(VB), _vs(VF)]); for z: float in [VB, VF]: var P := Array(_vs(z, 0.004)); for i in 6: _trim(P[i], P[(i + 1) % 6])
 	for q: Vector2 in [Vector2(1.254, YV), Vector2(1.254, 3.28), Vector2(0.93, 3.584)]: for s: float in [-1.0, 1.0]: _trim(Vector3(s * q.x, q.y, VB), Vector3(s * q.x, q.y, VF))
+	# листы обшивки: накладки с заклёпками по швам и вдоль окантовки
+	for x: float in [-0.42, 0.42]: _rivets(Vector3(x, YV + 0.06, VF), Vector3(x, 3.55, VF), Vector3.BACK)
+	_rivets(Vector3(-1.20, 2.42, VF), Vector3(1.20, 2.42, VF), Vector3.BACK)
+	for sd: float in [-1.0, 1.0]:
+		_rivets(Vector3(sd * 1.20, YV + 0.05, VF), Vector3(sd * 1.20, 3.26, VF), Vector3.BACK, 0.0); _rivets(Vector3(sd * 0.92, 3.54, VF), Vector3(sd * 1.21, 3.27, VF), Vector3.BACK, 0.0)
+		_rivets(Vector3(sd * 1.25, 3.235, VF - 0.03), Vector3(sd * 1.25, 3.235, VB + 0.03), Vector3(sd, 0, 0), 0.0); _rivets(Vector3(sd * 1.25, YV + 0.13, VF - 0.03), Vector3(sd * 1.25, YV + 0.13, VB + 0.03), Vector3(sd, 0, 0), 0.0)
+		for z: float in ([VF - 0.045, VB + 0.045] if sd > 0.0 else [VF - 0.045, -1.72, VB + 0.045]): _rivets(Vector3(sd * 1.25, YV + 0.13, z), Vector3(sd * 1.25, 3.235, z), Vector3(sd, 0, 0), 0.0)
+		var u := Vector3(sd * 0.30, 0.32, 0).normalized(); for z: float in [VF - 0.045, -0.78, VB + 0.045]: _rivets(Vector3(sd * 1.235, 3.296, z), Vector3(sd * 0.95, 3.565, z), u, 0.036 if z == -0.78 else 0.0)
+	_rivets(Vector3(-1.20, YV + 0.05, VF), Vector3(1.20, YV + 0.05, VF), Vector3.BACK, 0.0); _rivets(Vector3(-0.90, 3.545, VF), Vector3(0.90, 3.545, VF), Vector3.BACK, 0.0)
 	for sd: float in [-1.0, 1.0]: bx("yel", Vector3(0.004, 0.055, VF - VB - 0.10), Vector3(sd * 1.252, YV + 0.075, (VF + VB) * 0.5))
 	for z: float in [0.85, -0.10, -1.15, -2.40]: rbx("dark", Vector3(2.30, 0.10, 0.07), Vector3(0, YV - 0.055, z), 0.008)
 	for sd: float in [-1.0, 1.0]: rbx("dark", Vector3(0.09, 0.17, VF - VB - 0.05), Vector3(sd * 0.46, 1.215, (VF + VB) * 0.5), 0.01)
@@ -342,14 +351,29 @@ func _van() -> void:
 	for sd: float in [-1.0, 1.0]: lamp(Vector3(sd * 1.33, 3.17, 0.70 if sd > 0.0 else -0.42), Vector3(sd, -0.7, 0), 0.060); for z: float in [0.9, -0.8, -2.45]: rbx("amber", Vector3(0.018, 0.03, 0.075), Vector3(sd * 1.259, YV + 0.012, z), 0.004)
 	for x: float in [-1.12, 1.12]: rbx("lens", Vector3(0.09, 0.035, 0.015), Vector3(x, 3.22, VF + 0.012), 0.004)
 	pan("van", sheet(Vector3(0, 0, VB - 0.006), Vector3.LEFT, Vector3.UP), rrect(-0.95, 1.50, 0.95, 3.10, 0.02), [], 0.008); tb("alu", [Vector3(0, 1.52, VB - 0.016), Vector3(0, 3.08, VB - 0.016)], 0.006, 6); for x: float in [-0.12, 0.12]: tb("steel", [Vector3(x, 1.55, VB - 0.034), Vector3(x, 3.05, VB - 0.034)], 0.011, 8); rbx("steel", Vector3(0.03, 0.12, 0.02), Vector3(x, 2.15, VB - 0.05), 0.004)
-func _trim(a: Vector3, b: Vector3) -> void: rbx("alu", Vector3(0.036, 0.036, 0.036), a, 0.008); tb("alu", [a, b], 0.017, 6)
+func _trim(a: Vector3, b: Vector3) -> void: rbx("van", Vector3(0.036, 0.036, 0.036), a, 0.008); tb("van", [a, b], 0.017, 6)      # окантовка крашена вместе с кузовом (эталон 25.12.2026)
+## Ряд заклёпок по накладке: от a до b, n — наружу; w — ширина накладной полосы (0 — без полосы)
+func _rivets(a: Vector3, b: Vector3, n: Vector3, w := 0.036, step := 0.075) -> void:
+	var l := a.distance_to(b); var c := maxi(1, roundi(l / step)); var d := (b - a) / l; var B0 := Basis(d, n, d.cross(n)); var A := _raw_dome()
+	if w > 0.0: bx_b("van", Vector3(l, 0.003, w), Transform3D(B0, (a + b) * 0.5 + n * 0.0015))
+	for i in c: add("van", A, Transform3D(B0, a + d * l * (i + 0.5) / c + n * (0.003 if w > 0.0 else 0.0)))
+func bx_b(m: String, sz: Vector3, x: Transform3D) -> void: _bm.size = sz; add(m, _bm.get_mesh_arrays(), x)
+static var _dome: Array = []
+static func _raw_dome() -> Array:      # головка заклёпки Ø14 × 4,5 мм
+	if not _dome.is_empty(): return _dome
+	var V := PackedVector3Array(); var N := PackedVector3Array(); var I := PackedInt32Array(); var K := 8
+	for q: Array in [[0.0070, 0.0, 0.25], [0.0058, 0.0030, 0.62]]: for i in K: var t := TAU * i / K; V.append(Vector3(cos(t) * q[0], q[1], sin(t) * q[0])); N.append(Vector3(cos(t), q[2] * 2.0, sin(t)).normalized())
+	V.append(Vector3(0, 0.0046, 0)); N.append(Vector3.UP)
+	for i in K: var j := (i + 1) % K; I.append_array([i, j, K + i, j, K + j, K + i, K + i, K + j, 2 * K])
+	var o: Array = []; o.resize(Mesh.ARRAY_MAX); o[Mesh.ARRAY_VERTEX] = V; o[Mesh.ARRAY_NORMAL] = N; o[Mesh.ARRAY_INDEX] = I; _dome = o; return o
 func _hatch(sd: float, z0: float, z1: float, y0: float, y1: float, w: Vector4) -> void:
-	var X := _x(sd, 1.268); var O := _s(sd, [Vector2(z0, y0), Vector2(z1, y0), Vector2(z1, y1), Vector2(z0, y1)]); pan("van", X, O, [], 0.018); var L := Array(O); for i in 4: var a: Vector2 = L[i]; var b: Vector2 = L[(i + 1) % 4]; bar("alu", X * Vector3(a.x, a.y, 0.0), X * Vector3(b.x, b.y, 0.0), 0.012, 0.026)
-	for y: float in [lerpf(y0, y1, 0.14), lerpf(y0, y1, 0.86)]: rbx("alu", Vector3(0.022, 0.050, 0.11), Vector3(sd * 1.276, y, z1 - 0.01), 0.005)
+	var X := _x(sd, 1.268); var O := _s(sd, [Vector2(z0, y0), Vector2(z1, y0), Vector2(z1, y1), Vector2(z0, y1)]); pan("van", X, O, [], 0.018); var L := Array(O); for i in 4: var a: Vector2 = L[i]; var b: Vector2 = L[(i + 1) % 4]; bar("van", X * Vector3(a.x, a.y, 0.0), X * Vector3(b.x, b.y, 0.0), 0.012, 0.026)
+	for y: float in [lerpf(y0, y1, 0.14), lerpf(y0, y1, 0.86)]: rbx("dark", Vector3(0.022, 0.050, 0.11), Vector3(sd * 1.276, y, z1 - 0.01), 0.005)
 	var h := Vector3(sd * 1.27, lerpf(y0, y1, 0.42), z0 + 0.07); rbx("black", Vector3(0.022, 0.115, 0.055), h, 0.008); rbx("black", Vector3(0.030, 0.024, 0.085), h + Vector3(sd * 0.018, 0.02, 0.02), 0.007)
 	if w.y != w.x: _window(sd, w.x, w.y, w.z, w.w, 0.020)
 func _window(sd: float, z0: float, z1: float, y0: float, y1: float, e := 0.0) -> void:
-	var X := _x(sd, 1.262 + e); var o := rpoly(Array(_s(sd, [Vector2(z0, y0), Vector2(z1, y0), Vector2(z1, y1), Vector2(z0, y1)])), 0.02); var h := rpoly(Array(_s(sd, [Vector2(z0 + 0.055, y0 + 0.055), Vector2(z1 - 0.055, y0 + 0.055), Vector2(z1 - 0.055, y1 - 0.055), Vector2(z0 + 0.055, y1 - 0.055)])), 0.015); pan("white", X, o, [h], 0.020); pan("dial", X.translated_local(Vector3(0, 0, -0.012)), h, [], 0.003); pan("glass", X.translated_local(Vector3(0, 0, -0.006)), h, [], 0.003)
+	var X := _x(sd, 1.262 + e); var o := rpoly(Array(_s(sd, [Vector2(z0, y0), Vector2(z1, y0), Vector2(z1, y1), Vector2(z0, y1)])), 0.02); var h := rpoly(Array(_s(sd, [Vector2(z0 + 0.055, y0 + 0.055), Vector2(z1 - 0.055, y0 + 0.055), Vector2(z1 - 0.055, y1 - 0.055), Vector2(z0 + 0.055, y1 - 0.055)])), 0.015); pan("van", X, o, [h], 0.020); for i in h.size(): tb("rubber", [X * Vector3(h[i].x, h[i].y, 0.002), X * Vector3(h[(i + 1) % h.size()].x, h[(i + 1) % h.size()].y, 0.002)], 0.007, 5, false)
+	pan("dial", X.translated_local(Vector3(0, 0, -0.012)), h, [], 0.003); pan("glass", X.translated_local(Vector3(0, 0, -0.006)), h, [], 0.003)
 
 func _bed() -> void:
 	var z0 := -4.05; var z1 := -2.63; rbx("dark", Vector3(2.40, 0.09, z1 - z0), Vector3(0, YV - 0.05, (z0 + z1) * 0.5), 0.01); rbx("wood", Vector3(2.36, 0.03, z1 - z0 - 0.04), Vector3(0, YV + 0.012, (z0 + z1) * 0.5), 0.004)

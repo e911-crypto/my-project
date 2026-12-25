@@ -86,6 +86,11 @@ void fragment() {
 			float rch = 5.0 + 6.0 * lf_noise(vec2(ac * 0.9, 3.7)) + 7.0 * wh + (lf_noise(p / 0.6) - 0.5) * 5.0; gv = max(gv, (1.0 - smoothstep(0.0, rch, al)) * step(abs(ac), 14.0)); }      // щебень и пыль с дороги вынесены колёсами языками
 		float cb = texture(curb_map, (p - vec2(88.0, 82.0)) / vec2(330.0, 170.0)).r, sd = lf_road(p) + (lf_noise(p / 1.3 + 4.0) - 0.5) * 1.1 + (lf_noise(p / 0.34 + 9.0) - 0.5) * 0.5; gv = max(gv, smoothstep(-1.9, -0.15, sd) * (1.0 - smoothstep(0.05, 0.45, cb)));      // край без борта выкрошен и засыпан
 		{ float gr = smoothstep(0.62, 1.0, cb) * (0.35 + 0.9 * lf_noise(p / vec2(1.1, 1.1) + 60.0)) * (1.0 - smoothstep(0.02, 0.2, pxm) * 0.4); c = mix(c, vec3(0.105, 0.092, 0.074), clamp(gr * 0.55, 0.0, 0.6)); }      // намытая грязь вдоль камня
+		// кромка без бортового камня не бывает ровной: край выкрошен языками (под ним грунт), перед ним пыль и крошка того же тона, что у грунта, — переход плавный
+		{ float er = lf_road(p), bare = 1.0 - smoothstep(0.05, 0.25, cb);
+			if (bare > 0.5 && er > -1.35 && er < 0.55) { float tongue = smoothstep(0.34, 0.80, lf_noise(p / 1.15 + 31.0)), bite = 0.50 + 0.45 * tongue + 0.22 * lf_noise(p / 0.36 + 12.0) + 0.12 * lf_noise(p / 0.10 + 2.0); if (er > -bite) discard; }
+			float dk = bare * smoothstep(-2.4, -0.75, er + (lf_noise(p / 0.9 + 44.0) - 0.5) * 1.3 + (lf_noise(p / 0.23 + 7.0) - 0.5) * 0.45) * (1.0 - smoothstep(0.55, 0.9, er));
+			c = mix(c, vec3(0.330, 0.292, 0.238) * (0.78 + 0.44 * lf_noise(p / 0.055 + 3.0)) * (0.86 + 0.28 * lf_noise(p / 0.45 + 9.0)), dk * (0.45 + 0.45 * smoothstep(0.35, 0.65, lf_noise(p / 0.17 + 19.0)))); rgh = mix(rgh, 0.95, dk); g *= 1.0 - 0.35 * dk; }
 		if (gv > 0.004) { DgS B = dg_sample(dg_pad_d, dg_pad_n, dg_pad_a, p / 2.3, dwx.xz / 2.3, dwy.xz / 2.3, vec2(0.0), 0.0); float gk = smoothstep(0.62, 0.80, gv * 1.25 + (B.a.b - 0.5) * 0.7 * fine + (n2 - 0.5) * 0.25); c = mix(c, vec3(0.262, 0.232, 0.190), clamp(gv * 0.75, 0.0, 0.7)); c = mix(c, B.c * vec3(1.02, 1.0, 0.95), gk); g = mix(g, B.g, gk); a = mix(a, B.a, gk); rgh = mix(rgh, 0.94, max(gk, gv)); } hol = smoothstep(0.62, 0.80, n1 * 0.7 + n2 * 0.3) * 0.75; g *= 0.75 * fine;
 #ifdef PAINT
 		// Разметка: краска валиком по зерну. Колёса снимают её с вершин зёрен, она лопается по трещинам и отлетает чешуйками; UV — метры вдоль и поперёк, UV2 — размер полосы

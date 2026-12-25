@@ -65,6 +65,7 @@ static func apply_dirt(root: Node3D, kind: String) -> void:
 	if _dirt_mat == null: _dirt_mat = ShaderMaterial.new(); _dirt_mat.shader = DIRT_SH
 	var k: float = DIRT_K.get(kind, 0.5)
 	var dims: Vector3 = root.get("dims") if root.get("dims") != null else Vector3(3, 3, 8)
+	if Weathering.AGE.has(kind): Weathering.apply(root, kind, k, clampf(dims.y * 0.62, 1.0, 3.2)); return      # износ и пыль — в самом материале, одним проходом
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		if mi.name == "BladePrism" or mi.has_meta("decal"): continue      # надпись с прозрачным фоном: плёнка грязи ложилась бы видимым прямоугольником
 		mi.material_overlay = _dirt_mat

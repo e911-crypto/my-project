@@ -10,6 +10,7 @@ const TILE := 1
 const PAVE := 4
 const BRICK := 5
 const HOUSE := 9
+const SLAB := 7                 # дорожка из крупных бетонных плит — к проходной (эталон КПП 25.12.2026)
 const ASPH := 6                 # проезды по дворам: хоздвор столовой, пожарный проезд городка — асфальт вровень с тротуаром
 const LOW := 0.125              # пониженный борт у переходов и въездов
 const CELL := 3.0
@@ -45,6 +46,7 @@ static func disc(x: float, z: float, r: float, n := 28) -> PackedVector2Array:
 	var o := PackedVector2Array(); for i in n: o.append(Vector2(x + cos(i * TAU / n) * r, z + sin(i * TAU / n) * r))
 	return o
 ## Дорожка по плавной кривой через точки
+static var walks: Array = []      # дорожки из плит: [ось, ширина] — им нужны бортики, швы и трава по кромке
 static func _way(k: int, pts: Array, w: float) -> void:
 	var c := PackedVector2Array(); var n := pts.size()
 	if n == 2: c = PackedVector2Array([pts[0], pts[1]])
@@ -53,6 +55,7 @@ static func _way(k: int, pts: Array, w: float) -> void:
 			var p0: Vector2 = pts[maxi(i - 1, 0)]; var p1: Vector2 = pts[i]; var p2: Vector2 = pts[i + 1]; var p3: Vector2 = pts[mini(i + 2, n - 1)]; var m := maxi(2, int(p1.distance_to(p2) / 1.2))
 			for q in m: c.append(p1.cubic_interpolate(p2, p0, p3, float(q) / m))
 		c.append(pts[n - 1])
+	if k == SLAB: walks.append([c, w])
 	for p in Geometry2D.offset_polyline(c, w * 0.5, Geometry2D.JOIN_ROUND, Geometry2D.END_BUTT): if not Geometry2D.is_polygon_clockwise(p): _add(k, p)
 
 static func plan() -> Array:
@@ -71,7 +74,7 @@ static func plan() -> Array:
 	_add(TILE, rect(150.0, 157.2, 240.0, 160.4)); _add(TILE, rect(166.6, 160.3, 173.4, 162.0)); _add(TILE, rect(178.6, 160.3, 191.5, 162.0)); _add(TILE, rect(195.6, 160.3, 198.8, 164.6)); _add(TILE, rect(204.5, 160.3, 206.6, 165.0)); _add(TILE, rect(224.6, 160.3, 231.4, 162.0)); _add(TILE, rect(152.6, 160.3, 155.1, 163.4))
 	_add(TILE, rect(102.8, 160.6, 150.1, 162.3))                                                                              # вдоль стоянки служебных машин
 	_add(TILE, rect(242.0, 148.2, 254.0, 151.4)); _add(TILE, rect(246.4, 151.3, 249.8, 153.7))
-	_add(TILE, rect(336.4, 153.6, 341.2, 155.6)); _way(TILE, [Vector2(341.1, 154.5), Vector2(343.2, 153.2), Vector2(345.0, 152.2), Vector2(347.6, 152.2), Vector2(350.6, 151.0), Vector2(353.6, 148.8), Vector2(358.0, 147.6), Vector2(366.4, 146.4)], 1.7)      # проходная → парковка работников
+	_add(TILE, rect(336.4, 153.6, 341.2, 155.6)); _way(SLAB, [Vector2(341.1, 154.5), Vector2(343.2, 153.2), Vector2(345.0, 152.2), Vector2(347.6, 152.2), Vector2(350.6, 151.0), Vector2(353.6, 148.8), Vector2(358.0, 147.6), Vector2(366.4, 146.4)], 1.7)      # проходная → парковка работников
 	_add(TILE, rect(331.0, 146.3, 342.3, 147.7, 0.6))                                                                         # островок у шлагбаума: знаки выезда
 	# курительный дворик между АБК и диспетчерской
 	_way(TILE, [Vector2(190.6, 160.3), Vector2(190.8, 166.0), Vector2(190.6, 174.2)], 1.6); _add(PAVE, rect(187.2, 173.8, 194.0, 178.6, 0.7))
@@ -111,7 +114,7 @@ static func kind_at(x: float, z: float) -> int:
 	var s := at(x, z); return 0 if s.is_empty() else s[0]
 ## Высота фигуры над рельефом: H, на пандусе — по уклону
 static func rise(s: Array, x: float, z: float) -> float:
-	if s[3] == null: return H
+	if s[3] == null: return 0.07 if s[0] == SLAB else H      # плиты лежат почти на земле: без бордюра и без газонного откоса (эталон КПП)
 	var r: Array = s[3]; return remap(clampf(z if r[0] == 1 else x, r[1], r[3]), r[1], r[3], r[2], r[4])
 ## Высота покрытия над рельефом (0 — тротуара и газона здесь нет)
 static func top(x: float, z: float) -> float:
@@ -127,16 +130,17 @@ func _mat(kind: int, id: String, scl := 2.4, tone := Vector3.ONE) -> ShaderMater
 func setup(r: Roads, t: Terrain, noise: Texture2D) -> void:
 	me = self; R = r; T = t; name = "TownGround"; var t0 := Time.get_ticks_msec(); plan()
 	mt = {0: _mat(0, "asphalt_pit_lane"), TILE: _mat(1, "concrete_pavement", 1.8, Vector3(0.82, 0.84, 0.86)), LAWN: _mat(2, "grass_ground"), 3: _mat(3, "concrete_pavement_02"), PAVE: _mat(4, "herringbone_pavement_02", 2.48, Vector3(0.92, 0.94, 0.95)), BRICK: _mat(4, "herringbone_pavement_02", 2.48, Vector3(0.86, 0.80, 0.76))}
+	mt[SLAB] = _mat(1, "concrete_pavement", 2.6, Vector3(0.64, 0.63, 0.60)); mt[SLAB].set_shader_parameter("pav_unit", Vector2(1.6, 1.7)); mt[SLAB].set_shader_parameter("pav_sat", 0.25)
 	mt[FRINGE] = _mat(2, "grass_ground"); mt[FRINGE].shader = load("res://shaders/town_fringe.gdshader"); mt[ASPH] = mt[0]; mt[TILE].set_shader_parameter("pav_unit", Vector2(0.6, 0.3)); mt[TILE].set_shader_parameter("pav_sat", 0.45); mt[PAVE].set_shader_parameter("pav_unit", Vector2(0.207, 0.207)); mt[PAVE].set_shader_parameter("pav_sat", 0.55); mt[BRICK].set_shader_parameter("pav_ang", 0.785); mt[BRICK].set_shader_parameter("pav_red", 1.0)
 	for m: ShaderMaterial in mt.values(): m.set_shader_parameter("noise_tex", noise)
 	for e: Dictionary in R.edges: if paved(e): e.mesh.material_override = mt[0]
 	for id: String in NODES: if R.jm.has(id): R.jm[id].material_override = mt[0]
 	for p: Array in R.pads: if zone(p[0].x, p[0].y): p[1].material_override = mt[0]
-	_slabs(); _edges(); _curbs(); _fringes(); _ends(); _marks(); print("городок: покрытия ", Time.get_ticks_msec() - t0, " мс; ", stats)
+	_slabs(); _walk_trim(); _edges(); _curbs(); _fringes(); _ends(); _marks(); print("городок: покрытия ", Time.get_ticks_msec() - t0, " мс; ", stats)
 
 func _slabs() -> void:
-	var st := {}; for k: int in [TILE, LAWN, PAVE, BRICK, ASPH]: st[k] = [PackedVector3Array(), PackedVector3Array()]
-	var done := {}; var area := {TILE: 0.0, LAWN: 0.0, PAVE: 0.0, BRICK: 0.0, ASPH: 0.0}
+	var st := {}; for k: int in [TILE, LAWN, PAVE, BRICK, ASPH, SLAB]: st[k] = [PackedVector3Array(), PackedVector3Array()]
+	var done := {}; var area := {TILE: 0.0, LAWN: 0.0, PAVE: 0.0, BRICK: 0.0, ASPH: 0.0, SLAB: 0.0}
 	for s: Array in _s:
 		if s[0] == HOUSE: continue
 		var r: Rect2 = s[2]
@@ -188,6 +192,35 @@ func _edges() -> void:
 					elif ki == LAWN: _fr.append([u, v, out]); _seen[key] = true                # газон переходит в степь без камня: трава редеет неровной кромкой
 					else: _garden.append([u, v]); _bank.append([u, v, out]); _seen[key] = true
 				elif ko == LAWN or ki == LAWN or ko == ki or ko == ASPH or ki == ASPH: _garden.append([u, v]); _seen[key] = true
+
+## Дорожка из плит: тонкий бортик по обеим кромкам и поперечные швы через 1,5 м по ходу дорожки
+func _walk_trim() -> void:
+	var lip := []; var sv := PackedVector3Array(); var sn := PackedVector3Array()
+	var y := func(p: Vector2, h: float) -> Vector3: return Vector3(p.x, T.height_at(p.x, p.y) + h, p.y)
+	for wk: Array in walks:
+		var c: PackedVector2Array = wk[0]; var hw: float = float(wk[1]) * 0.5; var s := 0.0; var next := 0.75
+		for i in c.size() - 1:
+			var a := c[i]; var b := c[i + 1]; var L := a.distance_to(b); if L < 0.01: continue
+			var d := (b - a) / L; var nr := Vector2(-d.y, d.x)
+			var dn := d if i + 2 >= c.size() else (c[i + 2] - b).normalized(); var dp := d if i == 0 else (a - c[i - 1]).normalized()
+			var na := (nr + Vector2(-dp.y, dp.x)).normalized(); var nb := (nr + Vector2(-dn.y, dn.x)).normalized()
+			for side: float in [-1.0, 1.0]: lip.append([a + na * side * (hw + 0.035), b + nb * side * (hw + 0.035)])
+			while next < s + L:
+				var p := a + d * (next - s); var t := d * 0.013; var e := nr * hw
+				for q: Vector2 in [p - t - e, p + t - e, p + t + e, p - t - e, p + t + e, p - t + e]: sv.append(y.call(q, 0.079)); sn.append(Vector3.UP)
+				next += 1.5
+			s += L
+	if lip.is_empty(): return
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = stone_mesh(0.07, 0.010); mm.instance_count = lip.size()
+	for i in lip.size():
+		var a: Vector2 = lip[i][0]; var b: Vector2 = lip[i][1]; var mid := (a + b) * 0.5; var d := b - a; var L := d.length(); d /= L
+		var xa := Vector3(d.x, (T.height_at(b.x, b.y) - T.height_at(a.x, a.y)) / L, d.y)
+		mm.set_instance_transform(i, Transform3D(Basis(xa * (L + 0.004), Vector3.UP, Vector3(-d.y, 0.0, d.x)), Vector3(mid.x, T.height_at(mid.x, mid.y) + 0.108 - 0.16, mid.y)))
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mt[3]; add_child(mi)
+	for i in range(0, sv.size(), 3): if (sv[i + 1] - sv[i]).cross(sv[i + 2] - sv[i]).y > 0.0: var q := sv[i + 1]; sv[i + 1] = sv[i + 2]; sv[i + 2] = q
+	var a_ := []; a_.resize(Mesh.ARRAY_MAX); a_[Mesh.ARRAY_VERTEX] = sv; a_[Mesh.ARRAY_NORMAL] = sn; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_)
+	var jm_ := StandardMaterial3D.new(); jm_.albedo_color = Color(0.11, 0.10, 0.085); jm_.roughness = 0.95
+	var sm_ := MeshInstance3D.new(); sm_.mesh = am; sm_.material_override = jm_; sm_.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(sm_)
 
 ## Бортовой камень: фаски, верх на 2 см выше плитки; w — ширина, местная ось y = 0 — уровень асфальта
 static func stone_mesh(w: float, ch: float) -> ArrayMesh:

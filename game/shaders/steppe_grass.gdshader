@@ -6,6 +6,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "res://shaders/land_fields.gdshaderinc"
 uniform vec4 nr_area = vec4(0.0);
 uniform vec4 ring = vec4(0.0, 0.1, 20.0, 24.0);      // появление и исчезновение по расстоянию, м
+uniform vec4 vg_clear = vec4(0.0);      // двор: центр x, z, радиус, какая доля кустиков остаётся
 uniform float jitter = 0.4;      // разброс места, м
 uniform float wide = 1.0;
 uniform float sage = 0.0;        // 1 — полынь
@@ -29,6 +30,7 @@ void vertex() {
 	if (sc > 0.02 && max(abs(p.x), abs(p.y)) < 996.0) {
 		vm = textureLod(vm_a, (p + 1000.0) / 2000.0, 0.0); if ((float(INSTANCE_ID) + 0.5) * inv_n > (sage > 0.5 ? vm.g : vm.r) * 0.96) sc = 0.0;
 	} else sc = 0.0;
+	if (vg_clear.z > 0.0 && distance(p, vg_clear.xy) < vg_clear.z && fract(r.x * 7.13 + r2.y * 3.7) > vg_clear.w) sc = 0.0;
 	if (sc <= 0.02) { VERTEX = vec3(0.0, -1000.0, 0.0); }
 	else {
 		float y = lf_height(p); vec2 g = lf_grad(p); float e = max(abs(p.x - nr_area.x), abs(p.y - nr_area.y)) / max(nr_area.z, 1.0);

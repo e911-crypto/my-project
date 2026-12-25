@@ -8,13 +8,14 @@ var a: ImageTexture      # трава, полынь, зелень, ковыль
 var b: ImageTexture      # кусты, сухостой, камни, голый грунт
 var ma := PackedByteArray()
 var mb := PackedByteArray()
+var raw_b := PackedByteArray()      # карта b целиком (2000 × 2000 × 4): по ней StoneSense узнаёт, какие камни есть на земле
 var ready_ := false
 signal baked
 func setup(t: Terrain) -> void:
 	me = self; name = "VegMap"; if DisplayServer.get_name() == "headless": return
 	bake.call_deferred(t)
 func bake(t: Terrain) -> void:
-	var A := await _pass(t, 0, 2000, null); var B := await _pass(t, 1, 2000, null); a = ImageTexture.create_from_image(A); b = ImageTexture.create_from_image(B)
+	var A := await _pass(t, 0, 2000, null); var B := await _pass(t, 1, 2000, null); a = ImageTexture.create_from_image(A); b = ImageTexture.create_from_image(B); raw_b = B.get_data()
 	ma = (await _pass(t, 2, 250, a)).get_data(); mb = (await _pass(t, 3, 250, b)).get_data(); ready_ = true; baked.emit()
 func _pass(t: Terrain, what: int, n: int, src: Texture2D) -> Image:
 	var v := SubViewport.new(); v.size = Vector2i(n, n); v.disable_3d = true; v.transparent_bg = true; v.render_target_update_mode = SubViewport.UPDATE_ONCE; var r := ColorRect.new(); r.size = Vector2(n, n)

@@ -58,6 +58,7 @@ func _glb(name: String, o: Vector3, rot_y := 0.0) -> bool:
 	places[name] = Vector3(o.x, y, o.z)
 	mi.position = Vector3(o.x, y, o.z); mi.rotation.y = rot_y
 	add_child(mi)
+	if name == "kpp": for i in mi.mesh.get_surface_count(): var km := _kpp_mat(mi.mesh.surface_get_material(i)); if km != null: mi.set_surface_override_material(i, km)
 	TexLib.apply(mi)                                   # отделка интерьеров: фототекстуры вместо простых цветов
 	# столкновения по точной сетке (стены, перегородки, мебель, дверные проёмы) — внутрь можно войти от первого лица
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new()
@@ -67,6 +68,13 @@ func _glb(name: String, o: Vector3, rot_y := 0.0) -> bool:
 	if RoomSet.has(name): RoomSet.make(name, self, mi.position, rot_y)      # отделка и обстановка с рассчитанным светом
 	else: _lights(name, mi.position, rot_y)
 	return true
+
+## Будка КПП по эталону заказчика (25.12.2026): белая дверь, светлые алюминиевые рамы, стекло с отражением улицы
+func _kpp_mat(sm: Material) -> Material:
+	var k := str(sm.resource_name).get_slice(".", 0) if sm != null else ""
+	if k == "bld_glass": return TexLib.car_glass(Color(0.86, 0.91, 0.92), 0.12)
+	if k != "bld_door_grey" and k != "bld_alu_dark": return null
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.76, 0.77, 0.76) if k == "bld_door_grey" else Color(0.68, 0.70, 0.72); m.roughness = 0.36; m.metallic = 0.0 if k == "bld_door_grey" else 0.5; return m
 
 ## Освещение помещений: точечный свет у каждого потолочного светильника (<имя>.lights.json); включается, когда камера ближе 60 м
 func _lights(name: String, pos: Vector3, rot_y: float, radius := 60.0) -> void:
@@ -99,7 +107,8 @@ func _doors(name: String, pos: Vector3, rot_y: float) -> void:
 		mi.get_parent().remove_child(mi); mi.owner = null
 		for i in mi.mesh.get_surface_count():
 			var sm := mi.mesh.surface_get_material(i); var gk := str(sm.resource_name).get_slice(".", 0) if sm != null else ""
-			mi.set_surface_override_material(i, TexLib.glass(gk.substr(4)) if gk.begins_with("bld_glass") else GlbModel._material(sm))   # затенение из Blender — в цвет
+			var km := _kpp_mat(sm) if name == "kpp" else null
+			mi.set_surface_override_material(i, km if km != null else TexLib.glass(gk.substr(4)) if gk.begins_with("bld_glass") else GlbModel._material(sm))   # затенение из Blender — в цвет
 		mi.transform = Transform3D.IDENTITY
 		var d := AutoDoor.new(); d.transform = xf; root.add_child(d); d.add_child(mi); d.setup(mi)
 		var lm: Variant = lims.get(str(mi.name)); if lm is Array: d.lim = Vector2(minf(deg_to_rad(lm[0]), AutoDoor.OPEN), minf(deg_to_rad(lm[1]), AutoDoor.OPEN))

@@ -23,7 +23,8 @@ void fragment() {
 			float wd = (verge * (0.06 + 0.64 * smoothstep(0.42, 0.66, nest)) * (1.0 - pad * 0.6) + st * (0.02 + 0.33 * smoothstep(0.56, 0.74, nest)) + berm + dump * (1.0 - dm.y) * smoothstep(0.50, 0.70, nest) * 0.35) * clk * smoothstep(1.2, 2.6, road) * (1.0 - smoothstep(0.75, 1.15, gl));
 			float ns = lf_noise(p / 9.0 + 3.0) * 0.55 + lf_noise(p / 31.0 + 8.0) * 0.45, up = lf_height(p + g / max(gl, 0.01) * 6.0) - lf_height(p), pit = 0.22 + 0.78 * smoothstep(0.34, 0.62, ns) + 0.9 * smoothstep(1.5, 5.0, up - gl * 3.0);      // гнёзда; осыпь под уступом
 			float open = smoothstep(0.8, 3.0, road) * (1.0 - smoothstep(0.85, 1.35, gl)) * (1.0 - pad), sn = mix(pit, geo.x * geo.x * smoothstep(0.35, 0.7, ns) * 0.9 + 0.03, st); sn = mix(sn, 0.15 + 0.85 * dm.y, dump) * open;
-			COLOR = vec4(shr, wd, sn, st * open * (1.0 - cov0));
+			float yd = pad * smoothstep(0.2, 1.4, road) * (0.28 + 0.34 * smoothstep(0.30, 0.72, lf_noise(p / 3.1 + 41.0) * 0.65 + lf_noise(p / 9.0 + 7.0) * 0.35));      // стоянка техники: дресва и щебень поверх укатанного грунта (эталон 25.12.2026)
+			COLOR = vec4(shr, wd, sn, max(st * open * (1.0 - cov0), yd));
 		}
 		COLOR *= 1.0 - lf_town(p);
 		if (max(abs(p.x), abs(p.y)) > 994.0) COLOR = vec4(0.0);

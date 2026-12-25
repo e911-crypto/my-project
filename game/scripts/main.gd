@@ -137,7 +137,7 @@ func _ready() -> void:
 	var infra := Infrastructure.new(); infra.name = "Infrastructure"; add_child(infra); infra.build()
 	var props := SiteProps.new(); props.name = "SiteProps"; add_child(props); props.build(); TownProps.me.flush(); roads.town.flush_marks()
 	var fl := Birds.new(); add_child(fl); fl.setup(terrain)      # птицы
-	var green := TownGreen.new(); add_child(green); green.setup(terrain); green.keep = TownProps.me.spots; green.build(); var lit := Litter.new(); add_child(lit); lit.setup(terrain, roads.town); var pw: Node3D = load("res://scripts/world/power_lines.gd").new(); add_child(pw); pw.setup(terrain); LeafFall.ensure(terrain, roads.town); ShadowLights.ensure(); RainFx.ensure()      # деревья, изгородь, цветники и газон
+	var green := TownGreen.new(); add_child(green); green.setup(terrain); green.keep = TownProps.me.spots; green.build(); var wild: Node3D = load("res://scripts/world/town_wild.gd").new(); add_child(wild); wild.setup(terrain, roads); var lit := Litter.new(); add_child(lit); lit.setup(terrain, roads.town); var pw: Node3D = load("res://scripts/world/power_lines.gd").new(); add_child(pw); pw.setup(terrain); LeafFall.ensure(terrain, roads.town); ShadowLights.ensure(); RainFx.ensure()      # деревья, изгородь, цветники и газон
 	warehouse = Warehouse.new(); warehouse.name = "Warehouse"; add_child(warehouse)
 	maintenance = MaintenanceService.new(); maintenance.name = "Maintenance"; add_child(maintenance)
 	maintenance.setup(warehouse)

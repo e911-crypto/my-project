@@ -56,6 +56,11 @@ vec4 two(sampler2D t, vec2 uv, float m) {
 	return mix(texture(t, uv), texture(t, r), m);
 }
 
+// грунтовый двор с накатанной дорогой (эталон «Урал на стоянке»): центр x, z, радиус; ось дороги — ломаная
+uniform vec4 vg = vec4(0.0); uniform vec2 vg_road[8]; uniform int vg_n = 0;
+uniform sampler2D vg_d : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D vg_nt : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D vg_p : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 void fragment() {
 	vec3 n = normalize(wnrm);
 	if (COLOR.a > 0.95 && max(abs(wpos.x), abs(wpos.z)) < 994.0) { vec2 gr = lf_grad(wpos.xz); n = normalize(vec3(-gr.x, 1.0, -gr.y)); }      // степь: промоины и лощины по карте 2 м, а не по вершинам
@@ -72,6 +77,36 @@ void fragment() {
 	vec3 col, n_dump; float rough, ao, hgt, rk; const float kdump = 1.0;
 	float caus = 0.0; vec3 vwd = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), wbd = wpos; if (dist < 160.0) wbd.xz += clamp(gw_refract(wpos, vwd, caus), vec2(-1.5), vec2(1.5));      // дно под водой — по закону преломления
 	land_surface(wbd, dwx, dwy, n, vwd, dist, COLOR, v_dump, tk, tex_grain, veg_color, veg_k, col, n_dump, rough, ao, hgt, rk);
+	float yard = smoothstep(0.42, 0.50, COLOR.a) * (1.0 - smoothstep(0.72, 0.85, COLOR.a)) * (1.0 - smoothstep(0.02, 0.4, v_dump.x)) * (1.0 - rk);      // стоянка техники (эталон 25.12.2026): бурый укатанный грунт с крошкой и сырыми пятнами
+	if (yard > 0.01) {
+		vec2 p = wpos.xz; float n1 = lf_noise(p / 2.3 + 17.0) * 0.6 + lf_noise(LF_R1 * p / 0.9 + 5.0) * 0.4, n2 = lf_noise(p / 0.21 + 31.0), n3 = lf_noise(LF_R2 * p / 0.075 + 9.0), fz = 1.0 - smoothstep(0.015, 0.06, max(length(dwx.xz), length(dwy.xz)));
+		col *= mix(vec3(1.0), vec3(0.87, 0.815, 0.735), yard); col *= 1.0 - yard * 0.24 * smoothstep(0.56, 0.74, n1);      // сырые и промасленные пятна
+		col *= 1.0 + yard * ((n2 - 0.5) * 0.34 + (n3 - 0.5) * 0.52) * fz;      // комочки 1–5 см тоном
+		vec2 cg = lf_noised(p / 0.16 + 3.0).yz * 0.34 + lf_noised(LF_R1 * p / 0.55 + 11.0).yz * 0.18; n_dump = normalize(n_dump - vec3(cg.x, 0.0, cg.y) * yard * fz);
+	}
+	{ float mnd = lf_town(wpos.xz) * smoothstep(0.012, 0.06, slope) * (1.0 - rk) * (1.0 - step(0.9, COLOR.a)); if (mnd > 0.01) {      // бугры в городке: комья, камни, клочья бурьяна — темнее и неровнее ровного двора
+		vec2 p = wpos.xz; float fz = 1.0 - smoothstep(0.02, 0.08, max(length(dwx.xz), length(dwy.xz)));
+		float patch = smoothstep(0.48, 0.70, lf_noise(p / 0.9 + 21.0) * 0.6 + lf_noise(LF_R1 * p / 0.33 + 4.0) * 0.4);
+		col *= mix(vec3(1.0), vec3(0.80, 0.77, 0.70), mnd) * (1.0 + mnd * ((lf_noise(p / 0.31 + 6.0) - 0.5) * 0.55 + (lf_noise(LF_R2 * p / 0.085 + 2.0) - 0.5) * 0.55 * fz));
+		col = mix(col, col * vec3(0.62, 0.70, 0.42), patch * mnd * 0.75);
+		vec2 cg = lf_noised(p / 0.42 + 8.0).yz * 0.40 + lf_noised(LF_R1 * p / 0.13 + 3.0).yz * 0.30 * fz; n_dump = normalize(n_dump - vec3(cg.x, 0.0, cg.y) * mnd); } }
+	float vgw = 0.0;
+	if (vg.z > 0.0) {
+		vec2 p = wpos.xz; float r = length(p - vg.xy) / vg.z + (lf_noise(p * 0.31) - 0.5) * 0.5 + (lf_noise(p * 1.7) - 0.5) * 0.12; vgw = 1.0 - smoothstep(0.82, 1.0, r);
+		if (vgw > 0.001) {
+			float d = 1e5; for (int i = 0; i + 1 < vg_n; i++) { vec2 a = vg_road[i], b = vg_road[i + 1] - a; float t = clamp(dot(p - a, b) / dot(b, b), 0.0, 1.0); d = min(d, length(p - a - b * t)); }
+			float onr = 1.0 - smoothstep(1.9, 3.2, d + (lf_noise(p * 0.9) - 0.5) * 0.9), rut = onr * (1.0 - smoothstep(0.18, 0.55, abs(d - 1.05)));
+			vec3 c = texture(vg_d, p / 2.6).rgb, c2 = texture(vg_d, LF_R1 * p / 9.7).rgb, pb = texture(vg_p, p / 2.9).rgb;
+			float l = dot(c, vec3(0.333)), l2 = dot(c2, vec3(0.333)), lp = dot(pb, vec3(0.333));
+			vec3 soil = vec3(0.300, 0.232, 0.162) * (0.55 + 1.35 * l) * (0.80 + 0.70 * l2);
+			soil = mix(soil, soil * (0.40 + 2.1 * lp), 0.6 * (1.0 - 0.6 * onr));      // крошка и камешки
+			soil *= mix(1.0, 0.74, smoothstep(0.60, 0.80, lf_noise(p * 0.23 + 7.0) * 0.6 + lf_noise(p * 0.71) * 0.4));      // тёмные пятна
+			soil = mix(soil, vec3(0.375, 0.305, 0.215) * (0.75 + 0.75 * l), onr * 0.65);      // накатанная светлее
+			soil = mix(soil, soil * 0.80, rut);
+			col = mix(col, soil, vgw); rough = mix(rough, 0.95, vgw); ao = mix(ao, 1.0, vgw * 0.5);
+			vec3 nt = texture(vg_nt, p / 2.6).xyz * 2.0 - 1.0; n_dump = normalize(mix(n_dump, n, vgw * 0.7) + vec3(nt.x, 0.0, -nt.y) * 0.9 * vgw * (1.0 - 0.55 * onr));
+		}
+	}
 	float ptk = (1.0 - rk) * (1.0 - step(0.9, COLOR.a)) * (1.0 - smoothstep(0.02, 0.4, v_dump.x)) * smoothstep(2.0, 7.0, lf_road(wpos.xz)) * smoothstep(50.0, 90.0, dist) * (1.0 - smoothstep(500.0, 1100.0, dist));      // карьер дальше подробной сетки: те же комья и кучки — нормалью
 	if (ptk > 0.01) { vec2 pg = lf_noised(wpos.xz * 0.42 + 2.0).yz * 0.26 + lf_noised(wpos.xz * 0.13 + 5.0).yz * 0.14; n_dump = normalize(n_dump - vec3(pg.x, 0.0, pg.y) * ptk); col *= mix(1.0, 0.74 + 0.52 * lf_noise(wpos.xz * 0.9 + 4.0), ptk * 0.7); }
 	// снег: толщина по SnowField; ложится в углубления, сквозь тонкий торчат камни и кочки, на крутом держится полками

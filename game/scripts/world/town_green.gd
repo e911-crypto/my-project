@@ -40,7 +40,7 @@ func spot_ok(x: float, z: float, wall: float, path: float) -> bool:
 	if TownGround.kind_at(x, z) != TownGround.LAWN: return false
 	for i in 16:
 		var a := i * TAU / 16.0; var d := Vector2(cos(a), sin(a))
-		if TownGround.kind_at(x + d.x * path, z + d.y * path) in [TownGround.TILE, TownGround.PAVE, TownGround.BRICK, TownGround.ASPH, 0]: return false
+		if TownGround.kind_at(x + d.x * path, z + d.y * path) in [TownGround.TILE, TownGround.PAVE, TownGround.BRICK, TownGround.ASPH, TownGround.SLAB, 0]: return false
 		for r in [wall * 0.5, wall]: if TownGround.kind_at(x + d.x * r, z + d.y * r) == TownGround.HOUSE: return false
 	for k: Array in keep: if Vector2(k[0] - x, k[1] - z).length() < k[2]: return false
 	return true
@@ -142,7 +142,7 @@ func _chunk(k: Vector2i, near: bool) -> Node3D:
 		pts.append_array([cos(a) * s, 0.0, sin(a) * s, x - o.x, 0.0, s * r.randf_range(0.8, 1.2), 0.0, y, -sin(a) * s, 0.0, cos(a) * s, z - o.z, r.randf(), r.randf(), r.randf(), r.randf()])
 	var nd := Node3D.new(); if pts.is_empty(): return nd
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _blade if near else _tuft; mm.instance_count = pts.size() / 16; mm.buffer = pts
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _gm if near else _gm2; mi.position = o; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; nd.add_child(mi)
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _gm if near else _gm2; mi.position = o; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; nd.add_child(mi)
 	if near:      # одуванчики и клевер вразброс — как на живом газоне
 		for i in r.randi_range(0, 3):
 			var x := r.randf() * CH; var z := r.randf() * CH; if TownGround.kind_at(o.x + x, o.z + z) != TownGround.LAWN: continue

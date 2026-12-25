@@ -17,9 +17,14 @@ func mats(body: Color, dark: Color) -> void:
 		"white": plain(Color(0.78, 0.78, 0.76), 0.5), "red": plain(Color(0.50, 0.03, 0.02), 0.4), "green": plain(Color(0.03, 0.26, 0.07), 0.4), "amber": glow(Color(0.85, 0.36, 0.03)), "lens": glow(Color(0.86, 0.87, 0.84)), "screen": glow(Color(0.10, 0.17, 0.20)), "core": plain(Color(0.045, 0.046, 0.048), 0.55, 0.6),
 		"galv": plain(Color(0.50, 0.51, 0.52), 0.42, 0.9), "glass": TexLib.car_glass(Color(0.93, 0.952, 0.945), 0.38),
 		"mirror": CarLook.metal(Color(0.93, 0.94, 0.95), 0.02, 0.05)}      # зеркало заднего вида: отражение своим лучом — видно то, что сзади
+	# фара как настоящая: зеркальный отражатель под прозрачным стеклом (заказчик 25.12.2026: «Почему фары белые?» — был плоский белый материал)
+	var lr := M.lens as StandardMaterial3D; lr.albedo_color = Color(0.60, 0.62, 0.65); lr.metallic = 0.95; lr.roughness = 0.13
+	var lg := StandardMaterial3D.new(); lg.resource_name = "lensglass"; lg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lg.albedo_color = Color(0.72, 0.78, 0.80, 0.17); lg.roughness = 0.02; lg.metallic_specular = 0.95; M["lensglass"] = lg
 	(M.screen as StandardMaterial3D).emission_energy_multiplier = 0.9
 
-func add(m: String, arr: Array, x: Transform3D) -> void: k._append(M[m], arr, F * x)
+func add(m: String, arr: Array, x: Transform3D) -> void:
+	if (M[m] as Material).resource_name == "" and M[m] is BaseMaterial3D: (M[m] as Material).resource_name = m      # по имени Weathering узнаёт краску, металл и резину
+	k._append(M[m], arr, F * x)
 func bx(m: String, s: Vector3, p: Vector3, r := Vector3.ZERO) -> void:
 	_bm.size = s; add(m, _bm.get_mesh_arrays(), Kit.xform(p, r))
 ## Брус со снятыми кромками: e — фаска
@@ -276,7 +281,13 @@ func mesh_guard(m: String, X: Transform3D, W: float, H: float, s := 0.055, r := 
 	for i in int(H / s) + 1: var y := minf(i * s, H); bar(m, X * Vector3(0, y, r * 2.0), X * Vector3(W, y, r * 2.0), r * 2.0, r * 2.0)
 ## Рабочая фара: корпус, ободок, рассеиватель; n — куда светит
 func lamp(p: Vector3, n: Vector3, r := 0.075) -> void:
-	n = n.normalized(); turn("black", p - n * r * 1.1, p, [Vector2(0.0, 0.0), Vector2(r * 0.55, 0.0), Vector2(r * 0.98, r * 0.6), Vector2(r * 1.04, r * 1.15), Vector2(r * 0.90, r * 1.15)], 20); cyl("lens", p - n * 0.004, p + n * 0.004, r * 0.90, 20); tb("black", [p - n * r * 0.7 - Vector3(0, r, 0), p - n * r * 0.7 - Vector3(0, r * 2.0, 0)], 0.010, 6)
+	n = n.normalized(); turn("black", p - n * r * 1.1, p, [Vector2(0.0, 0.0), Vector2(r * 0.55, 0.0), Vector2(r * 0.98, r * 0.6), Vector2(r * 1.04, r * 1.15), Vector2(r * 0.90, r * 1.15)], 20); reflector(p, n, r * 0.90); tb("black", [p - n * r * 0.7 - Vector3(0, r, 0), p - n * r * 0.7 - Vector3(0, r * 2.0, 0)], 0.010, 6)
+## Нутро фары: вогнутый отражатель, лампа и выпуклое стекло; p — середина кромки, n — куда светит, r — радиус стекла
+func reflector(p: Vector3, n: Vector3, r: float) -> void:
+	n = n.normalized()
+	turn("lens", p - n * r * 0.55, p, [Vector2(r, r * 0.55), Vector2(r * 0.86, r * 0.34), Vector2(r * 0.62, r * 0.16), Vector2(r * 0.34, r * 0.05), Vector2(0.001, 0.0)], 28)
+	turn("bright", p - n * r * 0.52, p, [Vector2(r * 0.16, 0.0), Vector2(r * 0.13, r * 0.16), Vector2(r * 0.07, r * 0.25), Vector2(0.001, r * 0.28)], 12)
+	turn("lensglass", p, p + n * r * 0.3, [Vector2(r, 0.0), Vector2(r * 0.88, r * 0.11), Vector2(r * 0.58, r * 0.21), Vector2(0.001, r * 0.27)], 28)
 ## Стрелочный прибор на листе X в точке c
 func gauge(X: Transform3D, c: Vector2, r: float, v := 0.6) -> void:
 	var o := X * Vector3(c.x, c.y, 0); var n := X.basis.z; turn("chrome", o, o + n, [Vector2(r * 1.12, 0.0), Vector2(r * 1.12, 0.010), Vector2(r * 0.98, 0.013), Vector2(r * 0.96, 0.004)], 24); cyl("white", o + n * 0.001, o + n * 0.0035, r * 0.96, 24)

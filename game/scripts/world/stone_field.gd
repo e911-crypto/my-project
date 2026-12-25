@@ -22,6 +22,7 @@ func setup(t: Terrain) -> void:
 		if q == 3: L.extra = 7; L.extra_k = 0.8; L.base = 0.75; m.set_shader_parameter("bare_k", 0.8); m.set_shader_parameter("road_k", 0.7)
 		_l.append(L); tris += L.tris
 	if VegMap.get_me() != null: VegMap.me.baked.connect(func() -> void: for L in _l: L.mat.set_shader_parameter("vm_b", VegMap.me.b))
+	var S := StoneSense.new(); add_child(S); S.setup(self, T)      # те же камни — для колёс
 	print("россыпь: граней вокруг камеры до ", tris)
 
 func _process(_dt: float) -> void:

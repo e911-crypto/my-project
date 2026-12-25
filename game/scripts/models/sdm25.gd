@@ -30,9 +30,12 @@ static func build(a: AuxVehicle, orange: bool) -> void:
 	var m := Sdm25.new(); m.v = a; m.mats(Color(0.86, 0.235, 0.035) if orange else Color(0.90, 0.60, 0.05), Color(0.125, 0.130, 0.142)); m.M["mat"] = plain(Color(0.040, 0.040, 0.042), 0.92); m.M["wear"] = plain(Color(0.34, 0.325, 0.31), 0.40, 0.8); m.M["tyre"] = m.M["rubber"]; m.M["blue"] = plain(Color(0.03, 0.10, 0.34), 0.45); m.M["wood"] = plain(Color(0.30, 0.20, 0.12), 0.70)
 	var f := m._node("frame", a, Vector3.ZERO); m._frame(); m._axles(); m._hood(); m._decks(); m._cab(f); m._flush(f, "sdm25_frame"); m._cabin(); m._flush(f, "sdm25_cabin").visibility_range_end = 60.0
 	m._drawbar(); m._dozer(); m._ripper()
+	var ZS: Array[float] = [3.50, -1.78, -3.79]; var ax: Array[Node3D] = []
+	for i in 3: var X := m._node("axle_%d" % i, a, Vector3.ZERO); m._axle(ZS[i]); m._flush(X, "sdm25_axle"); ax.append(X); a.swing.append([X, "a", Vector3(0, 0.96 if i == 0 else 0.60, ZS[i]), i, i + 3])
+	for sd: float in [-1.0, 1.0]: var X := m._node("bogie_%d" % int(sd), a, Vector3.ZERO); m._bogie(sd); m._flush(X, "sdm25_bogie"); a.swing.append([X, "b", Vector3(0, 0.60, BZ), 1 if sd < 0.0 else 4, 2 if sd < 0.0 else 5])
 	for sd: float in [-1.0, 1.0]:
-		for z: float in [3.50, -1.78, -3.79]:
-			var n := m._node("wheel_%s_%s" % [sd * 1.05, z], a, Vector3(sd * 1.05, WY, z)); m._wheel(); m._flush(n, "sdm25_wheel"); if sd < 0.0: n.rotation.y = PI
+		for i in 3:
+			var n := m._node("wheel_%s_%s" % [sd * 1.05, ZS[i]], ax[i], Vector3(sd * 1.05, WY, ZS[i])); m._wheel(); m._flush(n, "sdm25_wheel"); if sd < 0.0: n.rotation.y = PI
 			a.wheel_nodes.append([n, WY, false, n.rotation.y, 0.0, 6.285])
 	var P: Dictionary = a.parts; var C: Node3D = P["circle"]
 	for sd: float in [1.0, -1.0]: a.cyls.append(Sd32.Ram.new(a, f, Vector3(sd * 0.56, 2.335, 0.83), C, Vector3(sd * 0.588, -0.09, -2.0), 0.070, 0.56, 0.44, 0.036, m, "dark", 1.50, Vector3.BACK))      # подъём отвала
@@ -104,23 +107,26 @@ func _frame() -> void:
 	for i in 6: tb("hose", bend([Vector3(-0.10 + i * 0.04, 2.02, -0.70), Vector3(-0.10 + i * 0.04, 2.14, -0.82), Vector3(-0.12 + i * 0.05, 2.10, -1.02), Vector3(-0.12 + i * 0.05, 1.92, -1.12)], 0.08), 0.014, 6)
 	rbx("steel", Vector3(0.42, 0.12, 0.16), Vector3(0, 2.00, -0.72), 0.01)      # гидрораспределитель перед кабиной
 
-func _axles() -> void:
-	for z: float in [3.50, -1.78, -3.79]:
+## Мост: балка с редуктором; передний — на пальце, со своими рулевыми цилиндрами и тягой, качается вместе с колёсами
+func _axle(z: float) -> void:
+	if true:
 		cyl("dark", Vector3(-0.84, WY, z), Vector3(0.84, WY, z), 0.115, 24); turn("dark", Vector3(-0.24, WY, z), Vector3(1, WY, z), [Vector2(0.115, 0.0), Vector2(0.20, 0.03), Vector2(0.275, 0.10), Vector2(0.300, 0.18), Vector2(0.300, 0.30), Vector2(0.275, 0.38), Vector2(0.20, 0.45), Vector2(0.115, 0.48)], 32); bolts(Vector3(0.10, WY, z), Vector3(1, 0, 0), 0.285, 16, 0.010, 0.02)
 		for sd: float in [-1.0, 1.0]: turn("dark", Vector3(sd * 0.70, WY, z), Vector3(sd * 0.90, WY, z), [Vector2(0.115, 0.0), Vector2(0.17, 0.02), Vector2(0.27, 0.08), Vector2(0.27, 0.17), Vector2(0.10, 0.18)], 28)
-	cyl("steel", Vector3(0, WY + 0.02, 3.18), Vector3(0, 0.98, 2.40), 0.045, 16)
+	if z < 0.0: return
 	# передний мост: балка на пальце, рулевые цилиндры и поперечная тяга сзади
 	rbx("dark", Vector3(0.36, 0.20, 0.46), Vector3(0, 0.96, 3.48), 0.03); tb("steel", [Vector3(-0.78, WY - 0.02, 3.16), Vector3(0.78, WY - 0.02, 3.16)], 0.026, 12)
 	for sd: float in [-1.0, 1.0]: cyl("dark", Vector3(sd * 0.20, WY + 0.12, 3.20), Vector3(sd * 0.56, WY + 0.06, 3.17), 0.045, 18); cyl("chrome", Vector3(sd * 0.56, WY + 0.06, 3.17), Vector3(sd * 0.76, WY + 0.03, 3.16), 0.022, 14); cyl("dark", Vector3(sd * 0.80, WY - 0.17, 3.50), Vector3(sd * 0.80, WY + 0.17, 3.50), 0.060, 18)
-	# балансиры задних мостов на общей оси, опоры на раме, реактивные тяги, карданы
-	cyl("steel", Vector3(-0.70, 0.60, BZ), Vector3(0.70, 0.60, BZ), 0.058, 22)
-	for sd: float in [-1.0, 1.0]:
+## Балансир одного борта: качается на общей оси, на концах — задние мосты
+func _bogie(sd: float) -> void:
+	if true:
 		var P: Array = []; for q: Vector2 in [Vector2(-0.45, 0.745), Vector2(0.45, 0.745), Vector2(0.64, 0.66), Vector2(0.80, 0.555), Vector2(1.12, 0.555), Vector2(1.12, 0.44), Vector2(0.72, 0.41), Vector2(0.50, 0.46), Vector2(-0.50, 0.46), Vector2(-0.72, 0.41), Vector2(-1.12, 0.44), Vector2(-1.12, 0.555), Vector2(-0.80, 0.555), Vector2(-0.64, 0.66)]: P.append(q + Vector2(BZ, 0))
 		pan("dark", _x(sd, 0.63), _s(sd, P), [], 0.34); rbx("dark", Vector3(0.20, 0.10, 0.26), Vector3(sd * 0.46, 0.79, BZ), 0.02); turn("dark", Vector3(sd * 0.62, 0.60, BZ), Vector3(sd * 0.72, 0.60, BZ), [Vector2(0.0, 0.0), Vector2(0.125, 0.0), Vector2(0.125, 0.03), Vector2(0.085, 0.05), Vector2(0.05, 0.075), Vector2(0.0, 0.08)], 28); bolts(Vector3(sd * 0.65, 0.60, BZ), Vector3(sd, 0, 0), 0.105, 8, 0.010, 0.012)
 		for e: float in [-1.0, 1.0]:
 			var z := BZ + e * 1.005; rbx("dark", Vector3(0.24, 0.08, 0.22), Vector3(sd * 0.46, 0.60, z), 0.015); cyl("steel", Vector3(sd * 0.30, 0.50, z), Vector3(sd * 0.655, 0.50, z), 0.040, 18); for q: float in [-0.13, 0.13]: tb("steel", bend([Vector3(sd * 0.40, 0.58, z + q), Vector3(sd * 0.40, 0.86, z + q), Vector3(sd * 0.52, 0.86, z + q), Vector3(sd * 0.52, 0.58, z + q)], 0.05), 0.012, 6)
 			rbx("dark", Vector3(0.10, 0.18, 0.12), Vector3(sd * 0.32, 0.92, z), 0.02); tb("steel", [Vector3(sd * 0.32, 0.98, z), Vector3(sd * 0.34, 1.00, BZ + e * 0.12)], 0.026, 12); for p: Vector3 in [Vector3(sd * 0.32, 0.98, z), Vector3(sd * 0.34, 1.00, BZ + e * 0.12)]: cyl("steel", p - Vector3(0.045, 0, 0), p + Vector3(0.045, 0, 0), 0.050, 18)
 			turn("dark", Vector3(sd * 0.36, 0.80, z + e * 0.20), Vector3(sd * 0.36, 0.80, z + e * 0.40), [Vector2(0.0, 0.0), Vector2(0.075, 0.01), Vector2(0.080, 0.04), Vector2(0.080, 0.10), Vector2(0.0, 0.12)], 22)
+func _axles() -> void:
+	cyl("steel", Vector3(0, WY + 0.02, 3.18), Vector3(0, 0.98, 2.40), 0.045, 16); cyl("steel", Vector3(-0.70, 0.60, BZ), Vector3(0.70, 0.60, BZ), 0.058, 22)      # вал переднего моста, общая ось балансиров, карданы
 	_shaft(Vector3(0.0, 0.80, -1.50), Vector3(0.0, 1.05, -0.30)); _shaft(Vector3(0.0, 0.78, -3.48), Vector3(0.0, 0.78, -2.10)); _shaft(Vector3(0, 1.34, -0.25), Vector3(0, 1.10, 2.10)); _shaft(Vector3(0, 1.08, 2.15), Vector3(0, WY + 0.02, 3.22)); rbx("dark", Vector3(0.24, 0.34, 0.22), Vector3(0, 1.18, -0.30), 0.03); bar("body", Vector3(0, 1.36, -0.30), Vector3(0, 1.72, -0.30), 0.20, 0.10)
 	rbx("dark", Vector3(0.62, 0.62, 1.05), Vector3(0, 1.32, -2.30), 0.05); for i in 6: bx("dark", Vector3(0.66, 0.02, 1.0), Vector3(0, 1.10 + i * 0.09, -2.30))
 	rbx("dark", Vector3(0.56, 0.62, 1.30), Vector3(0, 1.46, -3.95), 0.05)      # КПП и двигатель под полом

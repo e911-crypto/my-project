@@ -44,6 +44,14 @@ void fragment() {
 	ALBEDO = mix(vec3(0.55, 0.50, 0.42) * dz, smoke * smoke_a, step(0.001, smoke_a)); NORMAL = vn; ROUGHNESS = 0.0; METALLIC = 0.0;
 	// зеркальная составляющая: R / F — вклад всех граней стеклопакета
 	SPECULAR = clamp(refl * sqrt((1.0 - pow(0.96, 2.0 * panes)) / 0.16), 0.0, 1.0);
-	vec4 rf = length(VERTEX) < 220.0 ? rt_reflect(wp, nn, mat3(INV_VIEW_MATRIX) * reflect(-VIEW, vn)) : vec4(0.0); EMISSION = rf.rgb * R * rf.a * refl; SPECULAR *= 1.0 - rf.a;
+	bool near_ = length(VERTEX) < 220.0; vec4 rf = near_ ? rt_reflect(wp, nn, mat3(INV_VIEW_MATRIX) * reflect(-VIEW, vn)) : vec4(0.0);
+	// сглаживание отражения: где соседние точки видят разное (перила, края), — ещё четыре луча внутри точки; на ровных местах хватает одного
+	vec3 px_ = dFdx(wp), py_ = dFdy(wp); vec4 fw_ = fwidth(rf); float ed_ = max(max(fw_.r, fw_.g), max(fw_.b, fw_.a * 0.2)) / (0.03 + max(max(rf.r, rf.g), rf.b));
+	if (near_ && ed_ > 0.08) {
+		const vec2 J[4] = vec2[4](vec2(-0.125, -0.375), vec2(0.375, -0.125), vec2(0.125, 0.375), vec2(-0.375, 0.125));
+		vec4 q_ = vec4(0.0); for (int i = 0; i < 4; i++) { vec3 w_ = wp + px_ * J[i].x + py_ * J[i].y; q_ += rt_reflect(w_, nn, reflect(normalize(w_ - CAMERA_POSITION_WORLD), nn)); }
+		rf = q_ * 0.25;
+	}
+	EMISSION = rf.rgb * R * rf.a * refl; SPECULAR *= 1.0 - rf.a;
 	ALPHA = 1.0 - dot(tr, vec3(0.3333)) * (outdoor ? room_dim : 1.0);
 }

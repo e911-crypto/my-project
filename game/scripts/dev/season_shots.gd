@@ -24,9 +24,17 @@ static func _watch(m, dir: String) -> Array:
 			"hide": for n in m.get_children(): if str(n.name) in w: n.visible = false
 			"show": for n in m.get_children(): if str(n.name) in w: n.visible = true
 			"scale": scale = float(w[1])
+			"run": await _run(m, " ".join(w.slice(1)))
 			"quit": return []
 			_: out.append(s.strip_edges())
 	return out if not out.is_empty() else await _watch(m, dir)
+## Команда run <файл.gd> [слова]: сценарий с диска, без перезапуска мира — static func run(m, args: PackedStringArray)
+static func _run(m, q: String) -> void:
+	var w := q.split(" ", false); var g := GDScript.new(); g.source_code = FileAccess.get_file_as_string(w[0]); var er := g.reload(); if er != OK: print("RUN не собран ", w[0], " ", er); return
+	print("RUN ", q); await g.call("run", m, w.slice(1))
+static var _sky_key := ""      # погода и час прошлого кадра: небо уже прогрето
+static var _tm := 0; static var _tl: Array = []
+static func lap(tag: String) -> void: var t := Time.get_ticks_msec(); _tl.append("%s %.1f" % [tag, (t - _tm) / 1000.0]); _tm = t
 static func run(m, dir: String) -> void:
 	RayScene.open_q = float(m.args.get("openq", "1")); DirAccess.make_dir_recursive_absolute(dir); var tree: SceneTree = m.get_tree(); var vp: Viewport = m.get_viewport(); var a: Dictionary = m.args; var e = m.env_ctrl; var W := WeatherFront.me; var SF := SnowField.get_me()
 	# техника оседает на подвеске и встаёт на грунт до того, как время остановится (IMG_2760: снималась до первого шага физики)
@@ -49,10 +57,11 @@ static func run(m, dir: String) -> void:
 	if small > 0.0: full = small
 	mem("мир собран")
 	var Q: Array = Array(str(a.states).split(";", false))
+	if Q.is_empty() and a.has("watch"): Q = await _watch(m, dir)      # сервер кадров: ждёт первую команду
 	while not Q.is_empty():
 		var st: String = Q.pop_front()
 		if scale > 0.0: full = scale
-		var k: PackedStringArray = st.split(":"); var t0 := Time.get_ticks_msec(); G.start_month = int(k[1]) - 1; G.start_day = int(k[2]); G.start_hour = int(k[3]); G.minutes = 0.0; e._veg_day = -1
+		var k: PackedStringArray = st.split(":"); var t0 := Time.get_ticks_msec(); G.start_month = int(k[1]) - 1; G.start_day = int(k[2]); G.start_hour = int(k[3]); G.minutes = 0.0; e._veg_day = -1; _tm = t0; _tl = []
 		W.wind_fix = float(k[10]) if k.size() > 10 and k[10] != "" else (0.6 if k[4] == "snow" else -1.0); W.aim(k[4], true); W.hold = -1.0; W._ft = 99.0; e.wet_fixed = float(k[8]); e.weather_timer = 1.0e9; VegWater.jump((int(k[1]) - 1) * 30.4 + int(k[2]), float(k[8]) if int(k[1]) in [4, 5, 6, 7, 8, 9] else 0.0); SF.base.fill(0.0); SF.hs = float(k[5]); SF.fresh = minf(SF.hs, 0.06); SF.glaze = float(k[7]); SF.storm = float(k[6])
 		if SF.hs > 0.0:
 			var R := SnowField.blow(m.terrain.h, m.terrain.n, W.ang); SF.pat = R[0]; SF.expo = R[1]; SF._ang = W.ang
@@ -62,20 +71,27 @@ static func run(m, dir: String) -> void:
 		m.rig.set_view(Vector3(x, y, z), deg_to_rad(float(c[3])), deg_to_rad(float(c[4])), float(c[5])); var cam: Camera3D = m.rig.cam; if not m.has_meta("fov"): m.set_meta("fov", [cam.fov, cam.near])
 		cam.fov = float(c[6]) if c.size() > 6 else m.get_meta("fov")[0]; cam.near = minf(m.get_meta("fov")[1], float(c[5]) * 0.12) if dv.is_empty() else float(dv[2]); if not dv.is_empty(): cam.global_transform = dv[0]
 		var cm := cam.cull_mask
-		cam.cull_mask = 0; e.sun.shadow_enabled = false; vp.scaling_3d_scale = 0.25; for i in 6: await RenderingServer.frame_post_draw      # прогрев света неба без геометрии: программный рендер считает вершины одним потоком
+		cam.cull_mask = 0; e.sun.shadow_enabled = false; vp.scaling_3d_scale = 0.25; var wk := ":".join(k.slice(1, 9)) + ":" + (k[10] if k.size() > 10 else "")
+		if wk == _sky_key: await _think(m, 1)      # небо то же — кадр без геометрии не нужен
+		else: for i in 6: await RenderingServer.frame_post_draw      # прогрев света неба без геометрии: программный рендер считает вершины одним потоком
 		for g: GPUParticles3D in [Precip.me.rain, Precip.me.snow]: if g.emitting: g.preprocess = g.lifetime; g.restart()
-		mem("небо прогрето"); if TownProps.me != null: TownProps.me._t = 0.0      # фонари включаются раз в секунду — перед снимком сразу
-		await RoomSet.warm(cam)      # внутри помещения — сначала снимок для отражений
+		_sky_key = wk; lap("небо"); mem("небо прогрето"); if TownProps.me != null: TownProps.me._t = 0.0      # фонари включаются раз в секунду — перед снимком сразу
+		if not a.has("nozond"): await RoomSet.warm(cam); lap("зонды")      # внутри помещения — сначала снимок для отражений
 		RayScene.ensure(); if not RayScene.me.on: RayScene.me.build(true)      # деревья лучей — до кадра
-		mem("деревья лучей")
+		lap("лучи"); mem("деревья лучей")
+		if int(a.get("cull", "1")) > 0: ShotCull.mask = cm; RenderingServer.render_loop_enabled = false; await ShotCull.aim(m, cam, float(vp.size.x)); RenderingServer.render_loop_enabled = true; lap("отсев"); TexUnpack.visible(ShotCull.L, ShotCull.CAM | ShotCull.CAST); lap("текстуры")
 		if a.has("only"):      # отладка: в кадре только названные ветви мира
 			for n in m.get_children(): if n is Node3D and not str(n.name).contains("Environment") and not str(a.only).split(",").has(str(n.name)) and n != m.rig: n.visible = false
 			print("ВЕТВИ ", m.get_children().map(func(n): return str(n.name)))
 		for l: Label3D in m.find_children("*", "Label3D", true, false): if l.billboard != BaseMaterial3D.BILLBOARD_DISABLED: l.visible = false      # подписи над людьми — для игры, в снимке их нет
 		if k.size() > 11: AirShot.put(k[11])      # самолёты и птицы в кадре
-		e._ex = 0.0; for i in 2: await RenderingServer.frame_post_draw
-		var t1 := Time.get_ticks_msec(); cam.cull_mask = cm; e.sun.shadow_enabled = true; vp.scaling_3d_scale = full; for i in int(a.get("frames", "1")): await RenderingServer.frame_post_draw
-		mem("кадр снят"); vp.get_texture().get_image().save_png("%s/%s.png" % [dir, k[0]])
+		e._ex = 0.0; await _think(m, 2)      # выдержка считается сценарием, рисовать для неё нечего
+		var t1 := Time.get_ticks_msec(); cam.cull_mask = cm; e.sun.shadow_enabled = true; vp.scaling_3d_scale = full; if int(a.get("cull", "1")) > 0: ShotCull.on(m, cam)
+		if OS.get_environment("KADR") == "1" and _new_pipes(m):      # своя сборка движка: сначала мелкий кадр — все нужные конвейеры собираются разом в четыре потока
+			OS.set_environment("KADR_SKIP", "1"); await RenderingServer.frame_post_draw; OS.set_environment("KADR_SKIP", "0"); lap("заказ")
+		for i in int(a.get("frames", "1")): await RenderingServer.frame_post_draw
+		lap("кадр"); mem("кадр снят"); vp.get_texture().get_image().save_png("%s/%s.png" % [dir, k[0]])
+		ShotCull.off(m, cam); lap("запись"); print("СТАДИИ, с: ", ", ".join(_tl))
 		if a.has("hdr"):      # тот же кадр до тонирования, линейный свет ×0,02 — по нему подбирается тон без пересъёмки
 			var ev: Environment = e.env; var keep := [ev.tonemap_mode, ev.tonemap_exposure, ev.adjustment_enabled, vp.use_hdr_2d]; e.tone_hold = true; ev.tonemap_mode = Environment.TONE_MAPPER_LINEAR; ev.tonemap_exposure = 0.02; ev.adjustment_enabled = false; vp.use_hdr_2d = true
 			for i in 2: await RenderingServer.frame_post_draw
@@ -94,7 +110,32 @@ static func run(m, dir: String) -> void:
 		if a.has("probe"): await ShadowProbe.run(m, dir, k[0])
 		if a.has("weight"): load("res://scripts/dev/tri_count.gd").report(m, k[0])      # из чего складывается вес кадра
 		print("КАДР ", k[0], " t ", snappedf(e.temp, 0.1), "°, снег ", SF.hs, " сугроб до ", Array(SF.map).max(), " ветер ", snappedf(W.now.length(), 0.1), " экспозиция ", snappedf(e._ex, 0.01), " ", Time.get_ticks_msec() - t0, " мс, сам кадр ", Time.get_ticks_msec() - t1, ", граней ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
-		if a.has("watch") and (Q.is_empty() or FileAccess.file_exists(dir + "/cmd.txt")):      # команды принимаются и между кадрами; «go» — продолжить очередь
-			var N0 := await _watch(m, dir); if N0.is_empty(): break
+		while a.has("watch") and (Q.is_empty() or FileAccess.file_exists(dir + "/cmd.txt")):      # команды принимаются и между кадрами; «go» — продолжить очередь
+			var N0 := await _watch(m, dir)
+			if N0.is_empty(): print("КОНЕЦ СЪЁМКИ"); OS.kill(OS.get_process_id()); return
 			Q = N0.filter(func(q): return q != "go") + Q
 	print("КОНЕЦ СЪЁМКИ"); OS.kill(OS.get_process_id())
+## дать сценариям игры n тактов, ничего не рисуя
+static func _think(m, n: int) -> void:
+	var was: bool = RenderingServer.render_loop_enabled; RenderingServer.render_loop_enabled = false
+	for i in n: await m.get_tree().process_frame
+	RenderingServer.render_loop_enabled = was
+## есть ли в кадре шейдеры или виды сеток, которых ещё не рисовали: только тогда нужен проход-заказ конвейеров
+static var _pipes := {}
+static func _new_pipes(m) -> bool:
+	var n0 := _pipes.size(); var B: int = ShotCull.CAM | ShotCull.CAST | ShotCull.LC
+	for e: Array in ShotCull.L:
+		if not is_instance_valid(e[0]) or (e[0].layers & B) == 0: continue
+		var g: GeometryInstance3D = e[0]; var me: Mesh = null; var mu := 0
+		if g is MeshInstance3D: me = g.mesh
+		elif g is MultiMeshInstance3D and g.multimesh != null: me = g.multimesh.mesh; mu = 1 + int(g.multimesh.use_colors) + 2 * int(g.multimesh.use_custom_data)
+		if me == null: continue
+		for i in me.get_surface_count():
+			var mt: Material = g.material_override
+			if mt == null and mu == 0: mt = (g as MeshInstance3D).get_active_material(i)
+			if mt == null: mt = me.surface_get_material(i)
+			var sh: Variant = 0
+			if mt is ShaderMaterial: sh = mt.shader.get_rid() if mt.shader != null else RID()
+			elif mt is BaseMaterial3D: sh = [mt.transparency, mt.cull_mode, mt.shading_mode, mt.normal_enabled, mt.emission_enabled, mt.clearcoat_enabled, mt.billboard_mode, mt.vertex_color_use_as_albedo, mt.texture_filter, mt.albedo_texture != null, mt.no_depth_test, mt.blend_mode]
+			_pipes[[sh, (me as ArrayMesh).surface_get_format(i) if me is ArrayMesh else me.get_class(), mu, me.surface_get_primitive_type(i) if me is ArrayMesh else 0, g.material_overlay != null, signf(g.global_transform.basis.determinant()), (int(e[0].layers) & B)]] = true
+	return _pipes.size() > n0
