@@ -56,6 +56,7 @@ func _make() -> void:
 	# операторская и пожарный пост
 	var ox := o.x - 18.2; var oz := o.z - 12.2; _put(L, "booth", Vector3(ox, top, oz), 0.0, 700.0); _box(Vector3(ox, top + 1.45, oz), Vector3(3.3, 2.9, 2.5)); _txt("ОПЕРАТОРСКАЯ", Vector3(ox - 0.4, top + 2.50, oz + 1.192), 0.0, 0.17, red)
 	_put(L, "sandbox", Vector3(ox + 5.6, top, oz + 0.2), 0.0, 260.0); _txt("ПЕСОК", Vector3(ox + 5.6, top + 0.40, oz + 0.582), 0.0, 0.17, Color(0.95, 0.95, 0.95)); _put(L, "spillbox", Vector3(ox + 7.3, top, oz + 0.2), 0.0, 260.0); _txt("СОРБЕНТ · ЛАРН", Vector3(ox + 7.3, top + 0.36, oz + 0.556), 0.0, 0.09, Color(0.06, 0.06, 0.06))
+	FuelBoxes.dress(self, Vector3(ox + 5.6, top, oz + 0.2), Vector3(ox + 7.3, top, oz + 0.2))
 
 func _process(dt: float) -> void:
 	_t -= dt; if _t > 0.0: return

@@ -50,6 +50,7 @@ func _ready() -> void:
 	env.ssr_enabled = true; env.ssr_max_steps = 96; env.ssr_fade_in = 0.12; env.ssr_fade_out = 2.5; env.ssr_depth_tolerance = 0.25
 	env.adjustment_enabled = true; env.adjustment_saturation = 1.10   # AgX сам по себе блёклый: к нему положена кривая контраста (ставит _expose, ночью её нет)
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+	if RenderingServer.get_rendering_device() != null: FireflyGuard.attach(we)      # белые шары: одиночные перегоревшие точки гасятся до свечения
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	# экранные контактные тени выключены: без TAA они дают шахматную рябь и чёрные точки на траве, листве и шерсти, а стойки отбрасывают ложные «штрихованные» пятна (проверка 25.12.2026, docs/RENDER_TECH.md); мелкие тени даёт карта 8192
@@ -82,6 +83,7 @@ var _run := Vector3.ZERO      # путь порыва и фаза листа: к
 var _veg_day := -1; var _vh := 0.0; var _vg := -1.0
 ## Сырость грунта: дождь мочит быстро (≈ 10 мин), сохнет медленно (часы); весной оттепель (талый снег) — слякоть,
 ## осенью сыро, летом сухо, в мороз вода — лёд. Отладка: --wet=0..1 — сырость для снимков (не меняется).
+var _bow: Rainbow
 var ground_wet := 0.0
 var wet_fixed := -1.0
 func _wet_update(sim_dt: float, cloudy: float) -> void:
@@ -91,7 +93,7 @@ func _wet_update(sim_dt: float, cloudy: float) -> void:
 	elif weather == "fog": target = maxf(target, 0.45)
 	elif weather == "cloudy": target = maxf(target, target + 0.1)
 	if temp > 0.5 and snow_cover > 0.03: target = maxf(target, 0.8)                  # оттепель: тает снег — слякоть
-	var rate := (0.0018 if weather != "rain" else 0.0006 + 0.0006 * WeatherFront.me.rain) if target > ground_wet else 0.00012 * (1.0 + maxf(temp, 0.0) * 0.08) * (1.0 - cloudy * 0.6)
+	var rate := (0.0018 if weather != "rain" else 0.0006 + 0.0006 * WeatherFront.me.rain) if target > ground_wet else 0.000042 * (1.0 + maxf(temp, 0.0) * 0.08) * (1.0 - cloudy * 0.6) * (0.35 + 0.65 * daylight)      # грунт сохнет часами: ясный летний день — около 2,5 ч, ночь — втрое дольше
 	ground_wet = move_toward(ground_wet, target, rate * sim_dt)
 	if wet_fixed >= 0.0: ground_wet = wet_fixed
 	RenderingServer.global_shader_parameter_set("ground_wet", ground_wet)
@@ -130,10 +132,12 @@ func _process(dt: float) -> void:
 	var F := WeatherFront.me; F.step(dt, sim_dt, sun_dir); weather = F.observed(); var cloudy: float = F.cloudy()
 	sun.look_at_from_position(sun_dir * 100.0, Vector3.ZERO, Vector3.UP)
 	NightLight.me.place(NightLight.jd(d, h), doy, ha); NightLight.me.step(dt, sun_dir.y, cloudy, get_viewport().get_camera_3d())
-	var hz := F.light(sky_mat, sun, sun_dir, dt); var hor_c := Color(hz.x, hz.y, hz.z).linear_to_srgb()      # свет Солнца и неба — из расчёта атмосферы
+	var hz := F.light(sky_mat, sun, sun_dir, dt); hz *= 1.0 - 0.27 * smoothstep(0.10, 0.35, sun_dir.y) * (1.0 - smoothstep(0.45, 0.85, sun_dir.y)); var hor_c := Color(hz.x, hz.y, hz.z).linear_to_srgb()      # свет Солнца и неба — из расчёта атмосферы
 	env.ambient_light_color = Color.BLACK; env.ambient_light_energy = 1.0; env.ambient_light_sky_contribution = lerpf(0.59, 1.0, smoothstep(0.2, 0.8, cloudy))      # доля неба ослабляет только рассеянный свет: отражения неба в лаке и стекле остаются в полную силу
 	# в ясный день тени плотнее: плёнка и глаз видят их темнее, чем даёт рассеянный свет без препятствий
 	env.fog_sky_affect = 0.0; _expose(dt, F.lum)
+	if _bow == null: _bow = Rainbow.new(); add_child(_bow)
+	_bow.step(sim_dt, sun_dir, sun)
 	_wet_update(sim_dt, cloudy)   # в пасмурную погоду свет рассеянный — небо светлее, солнце слабее
 	env.fog_light_color = hor_c
 	env.fog_density = AirVolume.step(env, F, daylight, 0.0001 + F.rain * 0.000028 + F.fog)      # сам дождь: крупные капли гасят контраст вдвое слабее, чем считает полное ослабление
@@ -169,6 +173,6 @@ func _expose(dt: float, lum: float) -> void:
 	if _roof_t <= 0.0 and cam != null and cam.is_inside_tree():
 		_roof_t = 0.4; var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + Vector3(0, 15, 0)); _roof = 0.0 if cam.get_world_3d().direct_space_state.intersect_ray(q).is_empty() else 1.0
 	# в отделанной комнате (RoomSet) глаз привыкает к свету комнаты
-	var l := maxf(lum * lerpf(1.0, 0.15 if cam != null and RoomSet.at(cam.global_position) != null else 0.3, _roof), 0.02); var to := clampf(1.02 * pow(l, -0.42 if l > 1.0 else -0.58), 0.68, lerpf(1.75, 1.15, smoothstep(5.0, 60.0, NightLight.pre_sky))) * lerpf(1.0, 0.62, WeatherFront.me.v[11] * smoothstep(0.05, 0.4, lum))      # под грозовой тучей темно и для глаза
+	var l := maxf(lum * lerpf(1.0, 0.15 if cam != null and RoomSet.at(cam.global_position) != null else 0.3, _roof), 0.02); var to := clampf(1.02 * pow(l, -0.42 if l > 1.0 else -0.58), 0.68, lerpf(1.75, 1.15, smoothstep(5.0, 60.0, NightLight.pre_sky))) * lerpf(1.0, 0.62, WeatherFront.me.v[11] * smoothstep(0.05, 0.4, lum)) * lerpf(1.0, 1.24, clampf(WeatherFront.me.rain / 4.0, 0.0, 1.0) * smoothstep(0.05, 0.4, lum)) / (1.0 + 0.45 * SunGlare.open)      # под грозовой тучей темно и для глаза
 	RenderingServer.global_shader_parameter_set("room_dim", lerpf(lerpf(1.0, 0.30, smoothstep(0.05, 0.6, lum)), 1.0, _roof))      # в кадр с солнечной улицы комната входит тёмной: света там в десятки раз меньше
 	_ex = to if _ex <= 0.0 else lerpf(_ex, to, 1.0 - exp(-dt / 1.2)); env.tonemap_exposure = _ex; _curve(1.0 - NightLight.me.scot)

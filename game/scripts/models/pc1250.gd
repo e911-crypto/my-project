@@ -139,14 +139,23 @@ func door(sd: float, x: float, z0: float, z1: float, y0: float, y1: float, latch
 	P.append(P[0]); tb("black", P, 0.006, 5, false)
 	if latch != 0: var z := (z0 if latch > 0 else z1) + (0.16 if (z0 < z1) == (latch > 0) else -0.16); rbx("black", Vector3(0.012, 0.13, 0.19), Vector3(sd * (x + 0.010), minf(2.87, (y0 + y1) * 0.5 + 0.1), z), 0.005); rbx("steel", Vector3(0.012, 0.05, 0.10), Vector3(sd * (x + 0.017), minf(2.87, (y0 + y1) * 0.5 + 0.1), z), 0.004)
 func _frame() -> void:
-	rbx("dark", Vector3(3.36, 0.10, 5.60), Vector3(0.135, 1.83, -1.18), 0.03); rbx("body", Vector3(1.50, 0.36, 5.60), Vector3(0, 2.02, -1.40), 0.03)
+	rbx("dark", Vector3(3.36, 0.10, 4.98), Vector3(0.135, 1.83, -1.49), 0.03); rbx("body", Vector3(1.50, 0.36, 5.20), Vector3(0, 2.02, -1.60), 0.03)
+	for q: Vector2 in [Vector2(0.965, 1.815), Vector2(-1.545, -0.965)]: rbx("dark", Vector3(q.y - q.x, 0.10, 0.70), Vector3((q.x + q.y) * 0.5, 1.83, 1.27), 0.03)      # перед цилиндрами палуба вырезана: там ходят проушины
 	# кронштейн стрелы: два листа с бобышками, между ними — пятка
-	var B := v2([-1950, 1870, -1950, 2220, -1150, 2600, 100, 3440, 330, 3530, 600, 3530, 780, 3380, 830, 3120, 1130, 2640, 1720, 2240, 1720, 1870])
+	var B := v2([-1950, 1870, -1950, 2220, -1150, 2600, 100, 3440, 330, 3530, 600, 3530, 780, 3380, 830, 3120, 1000, 2700, 1055, 2420, 1055, 1870])
 	for sd: float in [-1.0, 1.0]:
 		pan("body", _x(sd, 0.735), rpoly(Array(_s(sd, B)), 0.06), [], 0.075); turn("body", Vector3(sd * 0.655, P0.y, P0.z), Vector3(sd * 0.785, P0.y, P0.z), [Vector2(0.0, 0.0), Vector2(0.24, 0.0), Vector2(0.24, 0.115), Vector2(0.21, 0.13), Vector2(0.0, 0.13)], 36); bolts(Vector3(sd * 0.785, P0.y, P0.z), Vector3(sd, 0, 0), 0.10, 4, 0.014, 0.014); cyl("steel", Vector3(sd * 0.785, P0.y, P0.z), Vector3(sd * 0.792, P0.y, P0.z), 0.065, 24)
 		# проушины цилиндра стрелы на лобовом листе
-		for c: float in [-0.155, 0.155]: pan("body", sheet(Vector3(sd * BC.x + c - 0.03, 0, 0), Vector3(0, 0, -1), Vector3.UP), rpoly([Vector2(-0.98, 1.66), Vector2(-0.98, 2.16), Vector2(-1.30, 2.13), Vector2(-1.54, 1.98), Vector2(-1.55, 1.82), Vector2(-1.36, 1.68)], 0.06), [], 0.06)
-		cyl("steel", BC * Vector3(sd, 1, 1) - Vector3(0.20, 0, 0), BC * Vector3(sd, 1, 1) + Vector3(0.20, 0, 0), 0.075, 22); for c: float in [-1.0, 1.0]: cyl("body", BC * Vector3(sd, 1, 1) + Vector3(c * 0.185, 0, 0), BC * Vector3(sd, 1, 1) + Vector3(c * 0.205, 0, 0), 0.115, 24)
+		for c: float in [-0.195, 0.195]:
+			pan("body", sheet(Vector3(sd * BC.x + c - 0.0325, 0, 0), Vector3(0, 0, -1), Vector3.UP), rpoly([Vector2(-0.99, 1.62), Vector2(-0.99, 2.34), Vector2(-1.16, 2.20), Vector2(-1.42, 2.09), Vector2(-1.53, 1.98), Vector2(-1.55, 1.84), Vector2(-1.47, 1.73), Vector2(-1.34, 1.69)], 0.05), [], 0.065)
+			var o := Vector3(sd * BC.x + c, BC.y, BC.z); var u := Vector3(signf(c), 0, 0); turn("body", o + u * 0.030, o + u, [Vector2(0.0, 0.0), Vector2(0.140, 0.0), Vector2(0.140, 0.022), Vector2(0.128, 0.030), Vector2(0.0, 0.030)], 36)      # бобышка
+			cyl("steel", o + u * 0.058, o + u * 0.074, 0.074, 30); cyl("steel", o + u * 0.074 + Vector3(0, 0.030, 0.030), o + u * 0.082 + Vector3(0, 0.030, 0.030), 0.008, 6)
+			if c * sd > 0.0: rbx("steel", Vector3(0.012, 0.050, 0.150), o + u * 0.080 + Vector3(0, 0.074, 0), 0.004); for z: float in [-0.050, 0.050]: cyl("steel", o + u * 0.084 + Vector3(0, 0.085, z), o + u * 0.098 + Vector3(0, 0.085, z), 0.015, 6)      # стопорная планка пальца на двух болтах
+			tb("body", bend([o + Vector3(-0.034, -0.26, -0.325), o + Vector3(-0.034, 0.36, -0.325)], 0.01), 0.010, 6, false); tb("body", bend([o + Vector3(0.034, -0.26, -0.325), o + Vector3(0.034, 0.36, -0.325)], 0.01), 0.010, 6, false)      # угловые швы
+		cyl("steel", BC * Vector3(sd, 1, 1) - Vector3(0.22, 0, 0), BC * Vector3(sd, 1, 1) + Vector3(0.22, 0, 0), 0.070, 26)
+		pan("body", sheet(Vector3(sd * 0.30 - 0.29 + (0.33 if sd > 0.0 else -0.33), 0, 1.02), Vector3.RIGHT, Vector3.UP), rrect(0.0, 1.62, 0.56, 2.36, 0.03), [], 0.05)      # лобовой лист под проушинами
+		# рукава цилиндра стрелы: от муфт на лобовом листе к штуцеру донышка
+		for i in 2: var hx := sd * (BC.x - 0.075 + i * 0.15); tb("hose", bend([Vector3(hx, 2.30, 1.03), Vector3(hx, 2.31, 1.17), Vector3(sd * BC.x + (hx - sd * BC.x) * 0.7, 2.18, 1.36), Vector3(sd * BC.x + (hx - sd * BC.x) * 0.55, 2.13, 1.47)], 0.07), 0.024, 12); cyl("steel", Vector3(hx, 2.30, 1.045), Vector3(hx, 2.30, 1.095), 0.036, 6)
 	pan("body", sheet(Vector3(0, 0, 1.02), Vector3.RIGHT, Vector3.UP), rrect(-0.735, 1.66, 0.735, 2.66, 0.03), [rrect(-0.32, 2.05, 0.32, 2.52, 0.10)], 0.05); pan("body", sheet(Vector3(0, 0, -1.02), Vector3.RIGHT, Vector3.UP), rrect(-0.70, 1.86, 0.70, 2.62, 0.03), [rrect(-0.40, 2.05, 0.40, 2.50, 0.12)], 0.04)
 	turn("dark", Vector3(0, 1.70, 0), Vector3(0, 2.4, 0), [Vector2(1.20, 0.0), Vector2(1.26, 0.02), Vector2(1.26, 0.12), Vector2(0.0, 0.12)], 72)
 func _bodies() -> void:
@@ -319,7 +328,7 @@ func _cab() -> void:
 	# лоб: ветровое стекло и нижнее, жёлтая полоса под ним
 	var a := Vector3(CI, 2.70, 1.800); var b := Vector3(CI, 3.985, 1.610); var v := (b - a).normalized(); var X := sheet(a + Vector3(0, 0, 0.012), Vector3.RIGHT, v); var W := CO - CI; var L := a.distance_to(b); var h1 := rrect(0.07, 0.30, W - 0.07, L - 0.07, 0.06); var h2 := rrect(0.07, 0.03, W - 0.07, 0.24, 0.04)
 	pan("dark", X, PackedVector2Array([Vector2(0, -0.02), Vector2(W, -0.02), Vector2(W, L), Vector2(0, L)]), [h1, h2], 0.045, "liner"); pane(X, h1); pane(X, h2); pan("body", sheet(Vector3(CI, 0, 1.812), Vector3.RIGHT, Vector3.UP), rrect(0, 2.38, W, 2.70, 0.02), [], 0.05)
-	tb("black", [X * Vector3(W * 0.5, 0.27, 0.030), X * Vector3(W * 0.68, 0.78, 0.022)], 0.008, 6); tb("black", [X * Vector3(W * 0.56, 0.62, 0.016), X * Vector3(W * 0.80, 0.98, 0.012)], 0.007, 6); rbx("black", Vector3(0.14, 0.07, 0.05), X * Vector3(W * 0.5, 0.27, 0.02), 0.015)
+	# дворник — Wipers
 	pan("dark", sheet(Vector3(CO, 0, CZ), Vector3.LEFT, Vector3.UP), rrect(0, 2.38, W, RF - 0.03, 0.02), [rrect(0.10, 3.06, W - 0.10, 3.82, 0.07)], 0.045, "liner"); pane(sheet(Vector3(CO, 0, CZ), Vector3.LEFT, Vector3.UP), rrect(0.10, 3.06, W - 0.10, 3.82, 0.07))
 	# крыша с козырьком, фары, маяк, антенна
 	rbx("dark", Vector3(W + 0.02, 0.09, 1.50), Vector3(1.3025, RF - 0.015, 0.80), 0.035); rbx("dark", Vector3(W + 0.02, 0.045, 0.40), Vector3(1.3025, RF + 0.010, 1.68), 0.018); for x: float in [CI + 0.03, CO - 0.03]: pan("dark", sheet(Vector3(x + 0.01, 0, 0), Vector3(0, 0, -1), Vector3.UP), PackedVector2Array([Vector2(-1.86, 4.07), Vector2(-1.55, 4.07), Vector2(-1.60, 3.84), Vector2(-1.68, 3.84)]), [], 0.02)

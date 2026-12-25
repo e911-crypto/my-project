@@ -65,6 +65,13 @@ static func tube(pts: Array, r: float, seg := 8, caps := true) -> Array:
 			for s in seg + 1: V.append(V[(0 if e == 0 else (n - 1) * (seg + 1)) + s]); N.append(d); U.append(Vector2.ZERO)
 			for s in seg: I.append_array([o, o + 1 + s, o + 2 + s] if e == 0 else [o, o + 2 + s, o + 1 + s])
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_TEX_UV] = U; arr[Mesh.ARRAY_INDEX] = I; return arr
+## Скруглённый прямоугольник 2a × 2b в плоскости z — сечение для loft; hoop_z — окружность для сварного шва
+static func rrect_z(a: float, b: float, r: float, z: float) -> PackedVector3Array:
+	var o := PackedVector3Array(); for q: Vector2 in rrect(-a, -b, a, b, r): o.append(Vector3(q.x, q.y, z))
+	return o
+static func hoop_z(r: float, z: float, n := 32) -> Array:
+	var o := []; for i in n + 1: var t := TAU * i / n; o.append(Vector3(cos(t) * r, sin(t) * r, z))
+	return o
 static func bend(P: Array, R: float, q := 6) -> Array:
 	var o := [P[0]]
 	for i in range(1, P.size() - 1):

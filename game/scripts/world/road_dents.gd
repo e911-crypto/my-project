@@ -39,6 +39,38 @@ static func lay(sf: SoilField) -> int:
 			s += r.randf_range(16.0, 46.0)
 	return n
 
+## Петли самосвалов у забоев: две колеи по маршруту, глубже на развороте и у места погрузки, с наплывами по краям.
+## Колея HD785 — 4,3 м по наружным парам, ширина пары ≈ 1,3 м; глубина 5–14 см — ОЦЕНКА по сырому полотну забоя.
+static func pads(sf: SoilField, faces: Dictionary) -> int:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = 905
+	var n: int = 0
+	for F: Dictionary in faces.values():
+		if not F.has("Q") or not F.has("uturn"):
+			continue
+		var L: PackedVector2Array = ServiceSpot._loop(F, Vector3(F.Q.x, F.level, F.Q.z))
+		for pass_: int in 3:                               # самосвалы идут не след в след
+			var off: float = [0.0, -0.95, 1.15][pass_] + r.randf_range(-0.2, 0.2)
+			for i: int in range(1, L.size()):
+				var a: Vector2 = L[i - 1]
+				var b: Vector2 = L[i]
+				var len_: float = a.distance_to(b)
+				if len_ < 1.0:
+					continue
+				var d: Vector2 = (b - a) / len_
+				var f: Vector3 = Vector3(d.x, 0.0, d.y)
+				var side: Vector3 = Vector3(-d.y, 0.0, d.x)
+				var turn: float = 1.25 if len_ < 12.0 else 1.0
+				for sd: float in [-1.0, 1.0]:
+					var s: float = 0.0
+					while s < len_:
+						var c: Vector3 = Vector3(a.x, 0.0, a.y) + f * minf(s + 3.0, len_) + side * (sd * 1.95 + off)
+						if absf(G.world.terrain.height_at(c.x, c.z) - float(F.level)) < 1.2:
+							_sag(sf, r, c, f, side, r.randf_range(6.5, 9.5), r.randf_range(0.50, 0.72), r.randf_range(0.05, 0.11) * turn * (1.0 - 0.22 * pass_))
+							n += 1
+						s += 5.0
+	return n
+
 static func _hole(sf: SoilField, r: RandomNumberGenerator, c: Vector3, f: Vector3, side: Vector3, a: float, b: float, depth: float) -> void:
 	var ph: float = r.randf() * TAU
 	var R: float = maxf(a, b) * 1.5

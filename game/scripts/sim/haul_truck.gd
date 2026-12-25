@@ -123,6 +123,7 @@ static func create(s: Dictionary) -> HaulTruck:
 	_num(t.body_pivot, s.number, 0.22, Vector3(-2.687, 3.456, 0.28) - piv, -PI / 2, Color.BLACK)
 	t.hd = HaulDrive.new(t)
 	t.add_child(VehicleLights.new(t))
+	Wipers.fit.call_deferred(t, "haul")      # после Soiling: стекло получает свой материал там
 	if t.v2: var so := Soiling.new(t); t.add_child(so); so.age(6.0 + float(hash(str(s.number)) % 120) / 10.0, 0.22)      # у каждой машины — своё время после мойки, 6…18 ч: сутки в карьере
 	return t
 

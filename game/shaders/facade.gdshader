@@ -44,5 +44,5 @@ void fragment() {
 	c = mix(c, dust * mix(0.85, 1.1, fine), clamp(g, 0.0, 0.75)); r = mix(r + (big - 0.5) * 0.14, 0.93, clamp(g * 1.3, 0.0, 1.0));
 	float vc = mix(1.0, COLOR.r, use_vc); c *= mix(1.0, 0.72, ground_wet * smoothstep(-0.1, 0.4, n.y)); r = mix(r, 0.18, ground_wet * 0.7 * smoothstep(-0.3, 0.2, n.y));
 	float sn = smoothstep(0.006, 0.05, snow_state.x) * smoothstep(0.25, 0.55, n.y + (big - 0.5) * 0.25); c = mix(c, vec3(0.84, 0.86, 0.90), sn); r = mix(r, 0.85, sn); dn *= 1.0 - sn * 0.8;
-	vec3 nw = normalize(n - t * dn - s * dv); rain_on(wpos, n, 0.12, max(ground_wet * 0.35, clamp(rain_mm / 1.5, 0.0, 1.0)) * (1.0 - ground_freeze) * (1.0 - sn), anim_time, length(fwidth(wpos)), c, r, nw); ALBEDO = c * vc * cloud_light(wpos); ROUGHNESS = clamp(r, 0.05, 1.0); METALLIC = metal * (1.0 - clamp(g * 1.5, 0.0, 0.9)) * (1.0 - sn); AO = ao * vc; AO_LIGHT_AFFECT = 0.25; NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	vec3 nw = normalize(n - t * dn - s * dv); rain_on(wpos, n, 0.12, max(ground_wet * 0.35, clamp(rain_mm / 1.5, 0.0, 1.0)) * (1.0 - ground_freeze) * (1.0 - sn), anim_time, length(fwidth(wpos)), c, r, nw); ALBEDO = c * vc * cloud_light(wpos); ROUGHNESS = clamp(r, 0.075, 1.0); METALLIC = metal * (1.0 - clamp(g * 1.5, 0.0, 0.9)) * (1.0 - sn); AO = ao * vc; AO_LIGHT_AFFECT = 0.25; NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 }

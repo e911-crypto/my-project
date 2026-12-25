@@ -14,9 +14,19 @@ signal baked
 func setup(t: Terrain) -> void:
 	me = self; name = "VegMap"; if DisplayServer.get_name() == "headless": return
 	bake.call_deferred(t)
+## Площадка забоя ушла вперёд или задана впервые — карта считается заново; повторные просьбы во время счёта сливаются в одну
+var _busy := false
+var _again := false
+func refresh(t: Terrain) -> void:
+	if _busy or not ready_:
+		_again = true
+		return
+	bake.call_deferred(t)
 func bake(t: Terrain) -> void:
+	_busy = true; _again = false
 	var A := await _pass(t, 0, 2000, null); var B := await _pass(t, 1, 2000, null); a = ImageTexture.create_from_image(A); b = ImageTexture.create_from_image(B); raw_b = B.get_data()
-	ma = (await _pass(t, 2, 250, a)).get_data(); mb = (await _pass(t, 3, 250, b)).get_data(); ready_ = true; baked.emit()
+	ma = (await _pass(t, 2, 250, a)).get_data(); mb = (await _pass(t, 3, 250, b)).get_data(); ready_ = true; _busy = false; baked.emit()
+	if _again: bake.call_deferred(t)
 func _pass(t: Terrain, what: int, n: int, src: Texture2D) -> Image:
 	var v := SubViewport.new(); v.size = Vector2i(n, n); v.disable_3d = true; v.transparent_bg = true; v.render_target_update_mode = SubViewport.UPDATE_ONCE; var r := ColorRect.new(); r.size = Vector2(n, n)
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/veg_map.gdshader"); t.maps.bind(m); m.set_shader_parameter("lf_sdf", t.material.get_shader_parameter("lf_sdf")); m.set_shader_parameter("what", what); if src != null: m.set_shader_parameter("src", src)

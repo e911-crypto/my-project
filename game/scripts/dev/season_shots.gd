@@ -91,7 +91,8 @@ static func run(m, dir: String) -> void:
 			print("ВЕТВИ ", m.get_children().map(func(n): return str(n.name)))
 		for l: Label3D in m.find_children("*", "Label3D", true, false): if l.billboard != BaseMaterial3D.BILLBOARD_DISABLED: l.visible = false      # подписи над людьми — для игры, в снимке их нет
 		if k.size() > 11: AirShot.put(k[11])      # самолёты и птицы в кадре
-		for l: VehicleLights in VehicleLights.all: l._process(0.0)      # техника замерла: яркость фар — под привыкание глаза этого кадра
+		if WaterDrips.me != null: WaterDrips.me.shot()
+		Wipers.settle(); for l: VehicleLights in VehicleLights.all: l._process(0.0)      # техника замерла: яркость фар — под привыкание глаза этого кадра
 		e._ex = 0.0; await _think(m, 2)      # выдержка считается сценарием, рисовать для неё нечего
 		var t1 := Time.get_ticks_msec(); cam.cull_mask = cm; e.sun.shadow_enabled = true; vp.scaling_3d_scale = full; if int(a.get("cull", "1")) > 0: ShotCull.on(m, cam)
 		if OS.get_environment("KADR") == "1" and _new_pipes(m):      # своя сборка движка: сначала мелкий кадр — все нужные конвейеры собираются разом в четыре потока

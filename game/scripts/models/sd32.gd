@@ -27,12 +27,22 @@ class Ram extends RefCounted:
 	var root: Node3D; var pa: Node3D; var pb: Node3D; var a: Vector3; var b: Vector3; var bar: Node3D; var rod: Node3D; var ax := Vector3.RIGHT      # ось пальца
 	func _init(rt: Node3D, na: Node3D, qa: Vector3, nb: Node3D, qb: Vector3, r: float, back: float, fwd_: float, rr: float, S: MachineKit, m := "body", rl := -1.0, ax_ := Vector3.RIGHT) -> void:
 		root = rt; ax = ax_; pa = na; a = qa; pb = nb; b = qb; var k0 := S.k; var F0 := S.F; S.F = Transform3D.IDENTITY
-		S.k = Kit.new(); S.turn(m, Vector3(0, 0, -back), Vector3.ZERO, [Vector2(0.0, 0.0), Vector2(r * 0.92, 0.0), Vector2(r * 1.02, 0.015), Vector2(r * 1.02, 0.06), Vector2(r, 0.065), Vector2(r, back + fwd_ - 0.09), Vector2(r * 1.16, back + fwd_ - 0.085), Vector2(r * 1.16, back + fwd_ - 0.02), Vector2(r * 0.95, back + fwd_), Vector2(rr * 1.05, back + fwd_)], 24)
-		S.bolts(Vector3(0, 0, fwd_ - 0.02), Vector3(0, 0, 1), r * 1.0, 8, 0.012, 0.012); S.tb("steel", [Vector3(0, r + 0.03, -back + 0.10), Vector3(0, r + 0.03, fwd_ - 0.10)], 0.016, 8); for z: float in [-back + 0.10, fwd_ - 0.10]: S.rbx("steel", Vector3(0.06, 0.07, 0.07), Vector3(0, r + 0.02, z), 0.01)
+		# у цилиндра на пальце гильза начинается выше проушины: донышко, шейка, проушина с втулками и пресс-маслёнкой
+		var z0 := -back if back > 0.1 else r * 1.22; var Lg := fwd_ - z0
+		S.k = Kit.new(); S.turn(m, Vector3(0, 0, z0), Vector3(0, 0, z0 + 1.0), [Vector2(0.0, 0.0), Vector2(r * 0.80, 0.0), Vector2(r * 0.96, 0.012), Vector2(r * 1.02, 0.030), Vector2(r * 1.02, 0.075), Vector2(r * 1.045, 0.080), Vector2(r * 1.045, 0.092), Vector2(r, 0.098), Vector2(r, Lg - 0.13), Vector2(r * 1.045, Lg - 0.124), Vector2(r * 1.045, Lg - 0.110), Vector2(r * 1.02, Lg - 0.106), Vector2(r * 1.02, Lg - 0.090), Vector2(r * 1.16, Lg - 0.085), Vector2(r * 1.16, Lg - 0.02), Vector2(r * 0.95, Lg), Vector2(rr * 1.30, Lg), Vector2(rr * 1.25, Lg + 0.012), Vector2(rr * 1.02, Lg + 0.014)], 40)
+		S.bolts(Vector3(0, 0, fwd_ - 0.02), Vector3(0, 0, 1), r * 1.02, 12, 0.011, 0.012)
+		var y0 := r + 0.034; var za := z0 + 0.14; var zb := fwd_ - 0.10; S.tb("steel", MachineKit.bend([Vector3(0, r * 0.9, za), Vector3(0, y0, za), Vector3(0, y0, zb), Vector3(0, r * 0.9, zb)], 0.035), 0.015, 12, false)      # маслопровод к штоковой полости
+		for z: float in [za, zb]: S.rbx(m, Vector3(0.075, 0.035, 0.085), Vector3(0, r + 0.008, z), 0.008); S.cyl("steel", Vector3(0, r + 0.02, z), Vector3(0, r + 0.040, z), 0.024, 6)
+		for i in maxi(1, int(Lg / 0.9)): var zc := lerpf(za, zb, (i + 1.0) / (int(Lg / 0.9) + 1.0)); S.rbx("steel", Vector3(0.060, 0.012, 0.030), Vector3(0, y0 + 0.014, zc), 0.003); S.rbx(m, Vector3(0.055, y0 - r + 0.006, 0.026), Vector3(0, (y0 + r) * 0.5 - 0.004, zc), 0.004); S.cyl("steel", Vector3(0.021, y0 + 0.018, zc), Vector3(0.021, y0 + 0.028, zc), 0.008, 6)      # хомуты на приварных лапках
 		if back > 0.1: S.cyl(m, Vector3(-r - 0.07, 0, 0), Vector3(r + 0.07, 0, 0), 0.045, 18); S.turn(m, Vector3(0, 0, -0.07), Vector3(0, 0, 0.07), [Vector2(r, 0.0), Vector2(r + 0.03, 0.01), Vector2(r + 0.03, 0.13), Vector2(r, 0.14)], 24)
-		else: S.cyl(m, Vector3(-r * 0.8, 0, 0), Vector3(r * 0.8, 0, 0), r * 0.95, 20)
+		else:
+			var w := r * 0.94; var er := r * 1.02
+			S.turn(m, Vector3(-w, 0, 0), Vector3(w, 0, 0), [Vector2(0.0, 0.0), Vector2(er * 0.90, 0.0), Vector2(er, 0.010), Vector2(er, w * 2.0 - 0.010), Vector2(er * 0.90, w * 2.0), Vector2(0.0, w * 2.0)], 36)
+			S.loft(m, [MachineKit.rrect_z(w * 0.97, er * 0.94, 0.03, r * 0.30), MachineKit.rrect_z(w * 0.92, er * 0.86, 0.03, r * 0.95), MachineKit.rrect_z(w * 0.86, er * 0.80, 0.03, z0 + 0.012)]); S.tb(m, MachineKit.hoop_z(r * 0.86, z0 + 0.002), 0.0075, 6, false)      # шейка и сварной шов у донышка
+			for sd: float in [-1.0, 1.0]: S.turn("black", Vector3(sd * w, 0, 0), Vector3(sd * (w + 1.0), 0, 0), [Vector2(er * 0.80, 0.0), Vector2(er * 0.78, 0.010), Vector2(er * 0.60, 0.014), Vector2(0.0, 0.014)], 28)      # уплотнения пальца
+			S.cyl("steel", Vector3(0, er * 0.7, -er * 0.72), Vector3(0, er * 0.7, -er * 0.72) * 1.045, 0.010, 6)
 		bar = Node3D.new(); rt.add_child(bar); S.k.build(bar)
-		S.k = Kit.new(); S.cyl("chrome", Vector3(0, 0, 0.04), Vector3(0, 0, rl if rl > 0.0 else (1.75 if back > 0.4 else 0.95)), rr, 18); S.cyl(m, Vector3(-0.06, 0, 0), Vector3(0.06, 0, 0), rr * 1.75, 20); S.cyl("steel", Vector3(-0.10, 0, 0), Vector3(0.10, 0, 0), rr * 0.8, 14)
+		S.k = Kit.new(); S.cyl("chrome", Vector3(0, 0, 0.04), Vector3(0, 0, rl if rl > 0.0 else (1.75 if back > 0.4 else 0.95)), rr, 28); S.turn(m, Vector3(-0.07, 0, 0), Vector3(0.07, 0, 0), [Vector2(0.0, 0.0), Vector2(rr * 1.64, 0.0), Vector2(rr * 1.78, 0.008), Vector2(rr * 1.78, 0.132), Vector2(rr * 1.64, 0.14), Vector2(0.0, 0.14)], 32); S.turn(m, Vector3(0, 0, rr * 1.2), Vector3(0, 0, rr * 1.2 + 1.0), [Vector2(rr * 1.45, 0.0), Vector2(rr * 1.20, rr * 1.1), Vector2(rr * 1.02, rr * 1.2)], 28); S.cyl("steel", Vector3(-0.10, 0, 0), Vector3(0.10, 0, 0), rr * 0.8, 20)
 		rod = Node3D.new(); rt.add_child(rod); S.k.build(rod); S.k = k0; S.F = F0; update()
 	func update() -> void:
 		if not is_instance_valid(pa) or not is_instance_valid(pb): return

@@ -610,7 +610,7 @@ func _fascia(text: String, p: Vector3, rot_y: float, w: float, h: float, th: flo
 static var AC: Array = []      # места блоков — для кабелей (SiteCablesPlan)
 func _ac(p: Vector3, sx: float) -> void:
 	AC.append(Transform3D(Basis(Vector3.UP, sx * PI / 2), p))
-	var b := Basis(Vector3.UP, sx * PI / 2); for id: String in ["s_ac_l0", "ac_bracket"]: TownProps.ensure().put(id, Transform3D(b, p + Vector3(sx * 0.24, 0, 0)))
+	pass      # сам блок ставит AcUnits
 
 func _gate(o: Vector3) -> void:
 	var k := Kit.new(); var y := _gy(o.x, o.z)

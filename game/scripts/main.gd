@@ -223,6 +223,8 @@ func _ready() -> void:
 	if args.has("drivedemo"): _drive_demo(str(args.drivedemo))
 	world_ready = true
 	LightMast.start(mining, terrain)
+	AcUnits.start(self)
+	StormDrains.start(self)
 	SiteCables.start(terrain, self)
 	TrackHistory.start(self)
 	G.add_log("Руководитель проекта", "Смена началась. Техника выходит на линию.", "good")
@@ -361,7 +363,7 @@ func _spawn_fleet() -> void:
 	for i in 2:
 		var dr := DrillRig.make("БС-%d" % (i + 1)); add_child(dr)
 		var hp := Vector3(36.0 + i * 16.0, 0, -112.0); dr.place(hp, -PI / 2.0); dr.home = hp; dr.home_yaw = -PI / 2.0
-		vehicles.append(dr); Effects.apply_dirt(dr, "drill")
+		vehicles.append(dr); Effects.apply_dirt(dr, "drill"); Wipers.fit(dr, "dml")
 
 ## Разметка стоянок: покрытие, линии мест, номера, табличка
 func _build_aux_parking() -> void:
@@ -411,9 +413,9 @@ func _spawn_one(s: Dictionary) -> void:
 				var F: Dictionary = mining.faces[s.site]
 				var e := Excavator.create(s); add_child(e); e.face = F; F.ex = e
 				e.global_position = _gy(F.E); e.rotation.y = atan2(F.f.x, F.f.z)
-				vehicles.append(e); e.run.call_deferred(); Effects.apply_dirt(e, "excavator")
+				vehicles.append(e); e.run.call_deferred(); Effects.apply_dirt(e, "excavator"); Wipers.fit(e, "excavator")
 			_:
-				var a := AuxVehicle.create(s); add_child(a); a._setup_driver(); vehicles.append(a); a.add_child(VehicleLights.new(a))
+				var a := AuxVehicle.create(s); add_child(a); a._setup_driver(); vehicles.append(a); a.add_child(VehicleLights.new(a)); Wipers.fit(a, str(s.kind))
 				if s.kind == "dozer" and dump_dozer == null:          # первый введённый бульдозер сразу едет на отвал (планировка), второй — в резерве
 					dump_dozer = a; a.run.call_deferred()
 				if s.kind == "grader":                              # оба грейдера в работе: просыпи, потом плановая планировка своих дорог

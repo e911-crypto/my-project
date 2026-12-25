@@ -18,6 +18,7 @@ func _water(a: float) -> StandardMaterial3D:
 func _ps(n: int, life: float, q: Vector2, a: float) -> GPUParticles3D:
 	var g := GPUParticles3D.new(); g.amount = n; g.lifetime = life; g.local_coords = false; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY; var m := QuadMesh.new(); m.size = q; m.material = _water(a); g.draw_pass_1 = m; var p := ParticleProcessMaterial.new(); p.gravity = Vector3(0, -9.8, 0); g.process_material = p; g.emitting = false; add_child(g); return g
 func _ready() -> void:
+	add_child(WaterDrips.new()); ExhaustFx.get_me.call_deferred()
 	film = ShaderMaterial.new(); film.shader = load("res://shaders/wet_overlay.gdshader")
 	for i in 8: var g := _ps(260, 0.9, Vector2(0.010, 0.085), 0.42); jets.append(g); var p: ParticleProcessMaterial = g.process_material; p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = 0.028; p.spread = 5.0; p.scale_min = 0.6; p.scale_max = 1.3; p.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
 	for i in 12: var g := _ps(90, 1.3, Vector2(0.006, 0.05), 0.40); drips.append(g); var p: ParticleProcessMaterial = g.process_material; p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; p.initial_velocity_max = 0.05; p.spread = 5.0; p.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT

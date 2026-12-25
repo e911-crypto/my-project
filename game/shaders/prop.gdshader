@@ -38,7 +38,7 @@ void fragment() {
 	c = mix(c, dust_c * mix(0.8, 1.1, u3), clamp(g, 0.0, 0.8)); r = mix(r + (u3 - 0.5) * 0.10, 0.92, clamp(g * 1.4, 0.0, 1.0)); m *= 1.0 - clamp(g * 1.5, 0.0, 0.9);
 	float w = ground_wet * 0.8; c *= mix(1.0, 0.68, w * (1.0 - m)); r = mix(r, 0.16, w * 0.7);
 	float sn = smoothstep(0.004, 0.05, snow_state.x) * smoothstep(0.62, 0.86, n.y + (u3 - 0.5) * 0.15); c = mix(c, vec3(0.84, 0.86, 0.90), sn); r = mix(r, 0.8, sn); m *= 1.0 - sn;
-	ALBEDO = c * cloud_light(wpos); ROUGHNESS = clamp(r, 0.04, 1.0); METALLIC = m; AO = ao; AO_LIGHT_AFFECT = 0.3;
-	if (rain_mm > 0.02) { vec3 c2 = ALBEDO, n2 = mode == 1 ? nw : normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); float r2 = r; rain_on(wpos, n, 0.35, clamp(rain_mm / 1.5, 0.0, 1.0) * (1.0 - ground_freeze), anim_time, length(fwidth(wpos)), c2, r2, n2); ALBEDO = c2; ROUGHNESS = clamp(r2, 0.03, 1.0); nw = n2; if (mode >= 2) NORMAL_MAP_DEPTH = 0.0; NORMAL = normalize((VIEW_MATRIX * vec4(n2, 0.0)).xyz); }
+	ALBEDO = c * cloud_light(wpos); ROUGHNESS = clamp(r, 0.07, 1.0); METALLIC = m; AO = ao; AO_LIGHT_AFFECT = 0.3;
+	if (rain_mm > 0.02) { vec3 c2 = ALBEDO, n2 = mode == 1 ? nw : normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); float r2 = r; rain_on(wpos, n, 0.35, clamp(rain_mm / 1.5, 0.0, 1.0) * (1.0 - ground_freeze), anim_time, length(fwidth(wpos)), c2, r2, n2); ALBEDO = c2; ROUGHNESS = clamp(r2, 0.07, 1.0); nw = n2; if (mode >= 2) NORMAL_MAP_DEPTH = 0.0; NORMAL = normalize((VIEW_MATRIX * vec4(n2, 0.0)).xyz); }
 	else if (mode == 1) NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 }

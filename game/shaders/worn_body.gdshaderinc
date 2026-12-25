@@ -2,6 +2,9 @@
 // осевшая пыль, брызги и грязь снизу. Эталон — docs/reference/etalon/ural_prm_25122026.jpg, замер по участкам — tools/game_dev/cmpreg.py.
 // CUSTOM0 (scripts/render/weathering.gd): xyz — расстояния до трёх острых кромок своей грани, м; w — случайное число детали.
 global uniform float ground_wet;
+global uniform float anim_time;
+global uniform float ground_freeze;
+#include "res://shaders/rain_film.gdshaderinc"
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
 uniform float rough = 0.6; uniform float metal = 0.0; uniform float spec = 0.5;
@@ -48,14 +51,18 @@ void fragment() {
 	float film = (0.055 + 0.56 * low * low) * (0.72 + 0.56 * grn); float top = smoothstep(0.35, 0.95, g.y) * (0.22 + 0.45 * grn) * (1.0 - 0.4 * smoothstep(0.9, 1.9, h));
 	float crev = exp(-e / 0.012) * 0.22 * (0.4 + low); float spl = smoothstep(0.80, 0.97, B.g) * low * 0.35;
 	float m = clamp((max(film, top) + crev + spl) * (dirt_k + 0.15) * dusty, 0.0, 0.9);
-	float mw = clamp(ground_wet * (low + spl) * 1.2, 0.0, 1.0); m = clamp(m * (1.0 + 0.5 * mw), 0.0, 0.92); vec3 du = mix(vec3(0.335, 0.280, 0.208) * (0.80 + 0.40 * grn), vec3(0.105, 0.080, 0.058), mw);
+	float mw = clamp(ground_wet * (low + spl) * 1.2, 0.0, 1.0); m = clamp(m * (1.0 + 0.5 * mw), 0.0, 0.92); vec3 du = mix(vec3(0.335, 0.280, 0.208) * (0.80 + 0.40 * grn), vec3(0.158, 0.119, 0.082) * (0.78 + 0.44 * grn), mw);
+	vec3 al0 = al; float wz = smoothstep(0.25, 0.8, ground_wet) * dusty * clamp(dirt_k + 0.25, 0.0, 1.0), dz = 0.0;      // сырая дорога: брызги жидкой грязи из-под колёс — внизу сплошь, выше реже и мельче
+	if (wz > 0.01 && ground_freeze < 0.5) { float hz = h + (A.r - 0.5) * 0.45, zn = 1.0 - smoothstep(0.10, 1.35, hz); for (int k = 0; k < 3; k++) { float cs = k == 0 ? 0.075 : (k == 1 ? 0.031 : 0.013); vec2 q = uv / cs + float(k) * 7.3, i = floor(q), o = q - i - 0.5; float rr = rf_h(i + 3.1), rd = (0.10 + 0.34 * rr * rr) ; o += (vec2(rf_h(i + 11.0), rf_h(i + 23.0)) - 0.5) * (0.9 - 2.0 * rd); o.y *= 0.62;
+		if (rf_h(i + 41.0) < zn * zn * (k == 0 ? 0.55 : 0.95)) dz = max(dz, 1.0 - smoothstep(rd - 0.10, rd + 0.02, length(o))); }
+		float sheet = (1.0 - smoothstep(0.05, 0.62, hz + (B.r - 0.5) * 0.35)) * (0.70 + 0.3 * grn); dz = max(dz * 0.88, sheet * 0.90) * wz; mw = max(mw, dz * ground_wet); m = max(m, dz); du = mix(du, vec3(0.158, 0.119, 0.082) * (0.78 + 0.44 * grn), clamp(dz * 1.4, 0.0, 1.0)); }
 	al = mix(al, du, m); r = mix(r, mix(0.95, 0.40, mw), m); me *= 1.0 - m; s = mix(s, 0.25, m);
-	if (soil_film > 0.01) {                    // сверху сплошная плёнка, по стенкам потёки; пыль под водой темнеет
-		float run = smoothstep(0.30, 0.70, C.b * 0.6 + B.r * 0.4), wf = soil_film * mix(0.30 + 0.70 * run, 1.0, up) * smoothstep(-0.9, -0.2, g.y);
-		al *= mix(1.0, mix(0.86, 0.40, m), wf); r = mix(r, mix(0.10, 0.26, m), wf); s = mix(s, 0.5, wf);
+	if (soil_film > 0.01 && ground_freeze < 0.5) {      // дождь смывает пыль полосами, поверхность мокнет, по стенкам бегут струйки, на полках стоит вода с кругами
+		float run = smoothstep(0.30, 0.70, C.b * 0.6 + B.r * 0.4), rn = clamp(rain_mm / 6.0, 0.0, 1.0); al = mix(al, al0, (1.0 - smoothstep(0.25, 0.8, m)) * soil_film * rn * mix(0.35 + 0.5 * run, 0.75, up) * mix(1.0, smoothstep(0.45, 1.2, h), 0.8));
+		vec3 wr = mat3(MODEL_MATRIX) * lp, nw = g; float px = length(fwidth(wr)); rain_on(wr, g, 0.10 + 0.55 * m, soil_film, anim_time, px, al, r, nw); s = mix(s, 0.5, soil_film * 0.8); NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	}
 #ifdef COAT
 	CLEARCOAT = 0.45 * (1.0 - fd) * (1.0 - pr) * (1.0 - m) * (1.0 - m); CLEARCOAT_ROUGHNESS = 0.25;
 #endif
-	ALBEDO = al; ROUGHNESS = clamp(r, 0.05, 1.0); METALLIC = me; SPECULAR = s; EMISSION = emit * (1.0 - 0.7 * m);
+	ALBEDO = al; ROUGHNESS = clamp(r, 0.075, 1.0); METALLIC = me; SPECULAR = s; EMISSION = emit * (1.0 - 0.7 * m);
 }

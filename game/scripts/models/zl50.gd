@@ -148,11 +148,10 @@ func _cab(re: Node3D) -> void:
 	var dn := _node("door", re, Vector3(0.73, 0, -0.645)); var kk := k; k = Kit.new(); F = Transform3D(Basis.IDENTITY, -dn.position); _door(1.0); F = Transform3D.IDENTITY; _flush(dn, "zl50_door"); k = kk; _door(-1.0)
 	# задняя стенка со стеклом
 	var L := sheet(Vector3(0, FY, -1.10), Vector3.LEFT, Vector3.UP); pan("dark", L, rrect(-0.73, 0.0, 0.73, 0.66, 0.005), [], 0.04, "liner2"); var U := sheet(Vector3(0, 2.48, -1.10), Vector3.LEFT, Vector3(0, 0.90, 0.08)); var w := rrect(-0.62, 0.06, 0.62, 0.84, 0.05); pan("dark", U, rrect(-0.73, 0.0, 0.73, 0.905, 0.005), [w], 0.04, "liner"); pane(U, w)
-	# крыша с козырьком, рымы, дворник
+	# крыша с козырьком, рымы (дворник — Wipers)
 	loft("body", [ring(-0.735, -1.085, 0.735, 0.345, 0.10, 3.375), ring(-0.755, -1.105, 0.755, 0.375, 0.12, 3.40), ring(-0.75, -1.10, 0.75, 0.365, 0.12, 3.465), ring(-0.71, -1.06, 0.71, 0.325, 0.12, 3.49)])
 	for x: float in [-0.62, 0.62]: _eye(Vector3(x, 3.455, -0.06)); _eye(Vector3(x, 3.455, -0.78))
 	for i in 3: rbx("body", Vector3(0.02, 0.012, 0.95), Vector3(-0.22 + i * 0.22, 3.492, -0.38), 0.004)
-	cyl("black", Vector3(-0.10, 2.20, 0.545), Vector3(-0.10, 2.21, 0.60), 0.022, 14); bar("black", Vector3(-0.10, 2.21, 0.592), Vector3(0.05, 2.80, 0.455), 0.016, 0.010); bar("black", Vector3(-0.02, 2.50, 0.520), Vector3(0.10, 3.10, 0.365), 0.012, 0.020)
 	for sd: float in [-1.0, 1.0]: tb("hose", [Vector3(sd * 0.44, 1.70, 0.40), Vector3(sd * 0.44, 1.62, 0.20), Vector3(sd * 0.40, 1.55, -0.05)], 0.012, 6)
 func _door(sd: float) -> void:
 	var X := _x(sd, 0.735); var a := rpoly(Array(_s(sd, [Vector2(-0.085, 2.46), Vector2(-0.085, 3.335), Vector2(-0.56, 3.335), Vector2(-0.56, 3.09), Vector2(-0.59, 3.05), Vector2(-0.59, 2.525)])), 0.045); var b := rpoly(Array(_s(sd, [Vector2(-0.09, 1.905), Vector2(-0.09, 2.23), Vector2(-0.38, 2.28), Vector2(-0.455, 2.40), Vector2(-0.58, 2.42), Vector2(-0.58, 2.15), Vector2(-0.555, 2.11), Vector2(-0.555, 1.905)])), 0.035)

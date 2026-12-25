@@ -68,5 +68,5 @@ void soil_rain(vec3 p, vec3 n, float c, float m, inout vec3 al, inout float rg, 
 	if (soil_film < 0.01) return;
 	float run = texture(soil_noise, vec3(p.x * 2.6, p.y * 0.16, p.z * 2.6)).r * 0.6 + texture(soil_noise, p * 2.1 + 0.2).r * 0.4;
 	float w = soil_film * mix(smoothstep(0.62, 0.38, run) * 0.75 + 0.25, 1.0, smoothstep(0.2, 0.8, n.y)) * smoothstep(-0.9, -0.2, n.y); float d = clamp(c + m, 0.0, 1.0);
-	al *= mix(1.0, mix(0.90, 0.38, d), w); rg = mix(rg, mix(0.10, 0.28, d), w); sp = mix(sp, 0.5, w);
+	al *= mix(1.0, mix(0.90, 0.56, d), w); rg = mix(rg, mix(0.10, 0.28, d), w); sp = mix(sp, 0.5, w);
 }

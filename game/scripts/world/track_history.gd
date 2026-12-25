@@ -35,7 +35,7 @@ static func start(host: Node) -> void:
 				t0 = Time.get_ticks_usec()
 	used += Time.get_ticks_usec() - t0
 	var dents: int = RoadDents.lay(sf)
-	print("выбоин и просадок на дорогах: ", dents)
+	print("выбоин и просадок на дорогах: ", dents, ", участков колеи на петлях забоев: ", RoadDents.pads(sf, G.world.mining.faces))
 	print("следы прошлых смен: ", L.size(), " проходов, плиток ", sf.tiles.size() + sf.cold.size(), ", ", used / 1000, " мс")
 
 static func _axle(sf: SoilField, id: int, p: Vector3, f: Vector3, r: Vector3, kind: String) -> void:

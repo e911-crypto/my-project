@@ -155,8 +155,6 @@ func _nose() -> void:
 		for q: Array in [[0.600, 1.206, 0.062, 0.048], [0.645, 0.718, 0.055, 0.070]]:
 			var h := at_side(sd, q[0], q[1], 0.004); var w := (at_side(sd, q[0] - 0.03, q[1], 0.004) - at_side(sd, q[0] + 0.03, q[1], 0.004)).normalized(); var B0 := Basis(w.cross(Vector3.UP).normalized() * sd, Vector3.UP, w * sd); rbx("plast", Vector3(0.020, q[3], q[2] * 1.55), h, 0.006, B0.orthonormalized().get_euler()); cyl("black", h + Vector3(sd * 0.010, -q[3] * 0.5, 0.0), h + Vector3(sd * 0.010, q[3] * 0.5, 0.0), 0.011, 12)
 		_mirror(sd)
-		# дворник: поводок от наружного угла к середине, щётка вдоль нижнего края стекла
-		var a := at_face(sd * 0.52, 1.352, 0.012); var b := at_face(sd * 0.20, 1.420, 0.030); cyl("black", a - Vector3(0, 0.0, 0.03), a + Vector3(0, 0.012, 0.012), 0.013, 12); tb("black", [a, a.lerp(b, 0.35) + Vector3(0, 0.004, 0.012), b], 0.0055, 6); tb("black", [at_face(sd * 0.40, 1.424, 0.012), at_face(sd * 0.22, 1.431, 0.014), at_face(sd * 0.04, 1.432, 0.012)], 0.0065, 6); tb("black", [at_face(sd * 0.32, 1.428, 0.022), b, at_face(sd * 0.10, 1.432, 0.022)], 0.0045, 6)
 		# буксирные проушины
 		tb("dark", bend([Vector3(sd * 0.40, 0.575, 0.86), Vector3(sd * 0.40, 0.555, 1.045), Vector3(sd * 0.46, 0.555, 1.045), Vector3(sd * 0.46, 0.575, 0.86)], 0.025), 0.009, 8)
 	# накладка под номер и знак

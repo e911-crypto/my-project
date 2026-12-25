@@ -102,6 +102,13 @@ func jump(d: float) -> void:
 			a = b
 		if d < 78.0: _rot((d + 30.0) * 24.0 * 0.5, 50.0)
 	_push()
+## Листьев на квадратном метре в точке
+func amount(x: float, z: float) -> float:
+	var i: int = int((x - X0) / C)
+	var j: int = int((z - Z0) / C)
+	if i < 0 or j < 0 or i >= NX or j >= NZ:
+		return 0.0
+	return lay[j * NX + i] / 400.0
 func _push() -> void:
 	var b := PackedByteArray(); b.resize(NX * NZ); for i in lay.size(): b[i] = int(clampf(lay[i] / 400.0, 0.0, 1.0) * 255.0)
 	tex.update(Image.create_from_data(NX, NZ, false, Image.FORMAT_L8, b)); _dirty = false; var on := total() > 50.0; for c in get_children(): if c is MultiMeshInstance3D: c.visible = on

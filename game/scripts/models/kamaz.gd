@@ -185,11 +185,6 @@ func _front() -> void:
 		var F1 := PackedVector2Array([Vector2(6.10 * sd, 1.375), Vector2(7.35 * sd, 1.375), Vector2(7.35 * sd, 1.600), Vector2(6.35 * sd, 1.600)]); body("black", F1, [], 0.006, "", 0.033); gasket(F1, 0.006, 0.032, "body"); body("olens", PackedVector2Array([Vector2(6.35 * sd, 1.40), Vector2(7.15 * sd, 1.40), Vector2(7.15 * sd, 1.575), Vector2(6.50 * sd, 1.575)]), [], 0.004, "", 0.038)
 		# поручень на передней панели
 		tb("black", bend([at_face(sd * 0.93, 1.98, 0.0), at_face(sd * 0.93, 1.98, 0.045), at_face(sd * 0.93, 1.80, 0.045), at_face(sd * 0.93, 1.80, 0.0)], 0.03), 0.009, 8)
-	# три щётки
-	for i in 3:
-		var x: float = [-0.62, 0.02, 0.62][i]; var a := at_face(x + 0.30, 2.088, 0.012); var b := at_face(x - 0.02, 2.225, 0.030); cyl("black", a - Vector3(0, 0.012, 0.015), a + Vector3(0, 0.014, 0.016), 0.015, 12); tb("black", [a + Vector3(0, 0.010, 0.012), a.lerp(b, 0.4) + Vector3(0, 0.0, 0.020), b], 0.0060, 6)
-		var L: Array = []; for j in 5: L.append(at_face(x + 0.25 - j * 0.135, 2.185 + j * 0.020, 0.010))
-		tb("black", L, 0.0060, 6); tb("black", [at_face(x + 0.12, 2.205, 0.022), b, at_face(x - 0.16, 2.247, 0.022)], 0.0045, 6)
 	# чёрная щель между панелью и бампером
 	rbx("black", Vector3(1.60, 0.14, 0.03), Vector3(0, 1.235, 4.115), 0.006); for y: float in [1.232, 1.252]: rbx("plast", Vector3(1.24, 0.010, 0.05), Vector3(0, y, 4.150), 0.003)
 	# зеркало переднего обзора справа вверху

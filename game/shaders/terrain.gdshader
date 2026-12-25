@@ -145,7 +145,7 @@ void fragment() {
 		float pt = nat * (1.0 - step(0.9, COLOR.a)) * (1.0 - smoothstep(0.02, 0.4, v_dump.x));      // карьер
 		if (pt > 0.01) {
 			vec2 p = wpos.xz; float rd = lf_road(p), dn = 1.0 - smoothstep(-90.0, -78.0, wpos.y), far2 = 1.0 - smoothstep(0.5, 2.2, pxm);
-			float tu = lf_noise(p / 17.0 + 71.0) * 0.45 + lf_noise(LF_R1 * p / 5.1 + 9.0) * 0.35 + lf_noise(p / 1.5 + 27.0) * 0.20, tuf = smoothstep(0.44, 0.66, tu) * (1.0 - dn) * smoothstep(2.5, 6.0, rd) * (1.0 - smoothstep(0.12, 0.35, slope));      // те же куртины, что у травы (veg_map)
+			float tu = lf_noise(p / 17.0 + 71.0) * 0.45 + lf_noise(LF_R1 * p / 5.1 + 9.0) * 0.35 + lf_noise(p / 1.5 + 27.0) * 0.20, tuf = smoothstep(0.44, 0.66, tu) * (1.0 - dn) * smoothstep(2.5, 6.0, rd) * (1.0 - smoothstep(0.12, 0.35, slope)) * (1.0 - wp_worked(p, wpos.y));      // те же куртины, что у травы (veg_map)
 			float cl = smoothstep(0.52, 0.66, lf_noise(p / 0.8 + 13.0) * 0.6 + lf_noise(p / 2.1 + 3.0) * 0.4 + (crisp.x - 1.0) * 0.14); col = mix(col * mix(1.0, 1.20, (1.0 - dn) * (1.0 - tuf)), vec3(0.074, 0.060, 0.034) * (0.55 + 1.0 * hgt), tuf * (0.22 + 0.70 * mix(0.42, cl, gz) * far2));      // дернина: тёмная у корня
 			col *= mix(vec3(1.0), vec3(1.10, 1.0, 0.86), 0.55 * (1.0 - dn)); 
 			float ps = lf_noise(p / 23.0 + 3.0) * 0.5 + lf_noise(LF_R2 * p / 8.3 + 6.0) * 0.3 + lf_noise(p / 2.9 + 8.0) * 0.2; ps += (hgt - 0.5) * 0.10 + (crisp.x - 1.0) * 0.09 + (crisp.y - 1.0) * 0.07; col *= mix(1.0, mix(0.66, 1.26, smoothstep(0.42, 0.54, ps)), pt * gz * mix(0.55, 0.95, dn));      // пятна: сырой тёмный мелкозём и светлая сухая корка
@@ -154,7 +154,8 @@ void fragment() {
 		} }
 	EMISSION = cloud_light(wpos) * lg_bounce(col, n_dump, ao, sun_k * (1.0 - snk)) * mix(vec3(1.0), vec3(1.9, 1.65, 1.35), rk) + cloud_light(wpos) * lg_sky(col, n_dump, ao, sun_k * (1.0 - snk));      // стенку уступа освещают и дно карьера, и противоположный борт
 	ALBEDO = min(col * cloud_light(wpos), vec3(1.0));
-	if (rgh < 0.30) { vec3 rn_ = normalize(mat3(INV_VIEW_MATRIX) * normalize(nv + nd * kdump * clamp(nmk, 0.0, 1.0))); EMISSION += rt_wet(wpos, rn_, CAMERA_POSITION_WORLD, rgh, spc); }
+	if (rgh < 0.30) { vec3 rn_ = normalize(mat3(INV_VIEW_MATRIX) * normalize(nv + nd * kdump * clamp(nmk, 0.0, 1.0) * mix(0.18, 0.55, smoothstep(0.12, 0.30, rgh))));      // плёнка воды сглаживает мелкие неровности: без этого отражение рассыпалось в точки
+	 EMISSION += rt_wet(wpos, rn_, CAMERA_POSITION_WORLD, rgh, spc); }
 	ROUGHNESS = rgh; SPECULAR = spc; NORMAL = normalize(nv + nd * kdump * clamp(nmk, 0.0, 1.0));      // под водой рельеф грунта не виден; под снегом n_dump — уже его поверхность
 	AO = mix(ao, 1.0, snk * 0.6 + far * 0.5); AO_LIGHT_AFFECT = 0.25;
 }

@@ -24,6 +24,7 @@ class Basin:
 	var wet := 0                     # сколько из них — чаша (без кромки)
 	var vmax := 0.0; var catch := 0.0; var spill := 0.0
 	var vol := 0.0; var ice := 0.0; var lvl := -1.0e9; var area := 0.0; var kind := "steppe"
+	var near_: float = -1.0      # ливнёвка рядом: сколько воды уводит решётка, мм/ч; −1 — ещё не искали
 
 static var me: GroundState = null
 static func get_me() -> GroundState: return me if me != null and is_instance_valid(me) else null
@@ -210,6 +211,10 @@ func _tile_step(key: Vector2i) -> void:
 			b.vol = clampf(b.vol + (inp * float(k[0]) * b.catch - (float(k[1]) * wh + (ev if b.ice < 0.002 else 0.0)) * b.area) * 0.001, 0.0, b.vmax)
 			if fz > 0.0 and b.vol > 0.0: b.ice = minf(sqrt(b.ice * b.ice + 2.0 * 2.2 * fz * 3600.0 / (917.0 * 334000.0)), maxf(0.0, b.lvl - b.bed[0]))      # Стефан: лёд растёт тем медленнее, чем толще
 			if th > 0.0 and b.ice > 0.0: b.ice = maxf(0.0, b.ice - 0.0004 * th)
+			if b.near_ < 0.0 and StormDrains.me != null:
+				b.near_ = StormDrains.drain(_x(b.cells[0]), _z(b.cells[0]))
+			if b.near_ > 0.0 and b.ice < 0.002:      # решётка забирает воду, пока лужа выше её края
+				b.vol = maxf(0.0, b.vol - b.near_ * wh * b.area * 0.001)
 			_level(b)
 
 ## Сдвинуть часы воды сразу на несколько часов (проверка, прокрутка времени)

@@ -297,45 +297,8 @@ static func _yard(s: SiteCables) -> void:
 
 # ---------------------------------------------------------------- наружные блоки кондиционеров: кабель питания и дренаж у каждого
 static func _ac(s: SiteCables) -> void:
-	var A: Array = load("res://scripts/world/infrastructure.gd").get("AC")
-	if A == null or A.is_empty():
-		s.report.append("блоки кондиционеров не найдены")
-		return
-	s.flush()
-	var kk: Kit = Kit.new()
-	# оси: x — вдоль стены, z — от стены; стена z = 0
-	kk._append(s.M.rubber, MachineKit.tube(MachineKit.bend([Vector3(0.36, 0.02, 0.22), Vector3(0.435, 0.0, 0.21), Vector3(0.45, -0.22, 0.14), Vector3(0.44, -0.26, 0.03), Vector3(0.44, 0.20, 0.016), Vector3(0.44, 0.34, 0.012)], 0.05), 0.0065, 7), Transform3D.IDENTITY)
-	kk._append(s.M.grey, MachineKit.tube([Vector3(0.44, 0.34, 0.0), Vector3(0.44, 0.34, 0.022)], 0.026, 14), Transform3D.IDENTITY)
-	kk._append(s.M.steel_light, MachineKit.tube(MachineKit.bend([Vector3(0.05, -0.27, 0.22), Vector3(0.05, -0.34, 0.20), Vector3(-0.30, -0.37, 0.03), Vector3(-0.30, -1.10, 0.022)], 0.05), 0.009, 7), Transform3D.IDENTITY)
-	var bm: BoxMesh = BoxMesh.new()
-	bm.size = Vector3(0.036, 0.012, 0.026)
-	for y: float in [0.08, -0.12]:
-		kk._append(s.M.steel, bm.get_mesh_arrays(), Transform3D(Basis.IDENTITY, Vector3(0.44, y, 0.013)))
-	for y: float in [-0.55, -0.95]:
-		kk._append(s.M.steel, bm.get_mesh_arrays(), Transform3D(Basis.IDENTITY, Vector3(-0.30, y, 0.020)))
-	var hold: Node3D = Node3D.new()
-	var mi: MeshInstance3D = kk.build(hold)
-	var cells: Dictionary = {}
-	for t: Transform3D in A:
-		var key: Vector2i = Vector2i(int(t.origin.x / 24.0), int(t.origin.z / 24.0))
-		if not cells.has(key):
-			cells[key] = []
-		cells[key].append(t)
-	for key: Vector2i in cells:
-		var mm: MultiMesh = MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mi.mesh
-		mm.instance_count = cells[key].size()
-		for i: int in mm.instance_count:
-			mm.set_instance_transform(i, cells[key][i])
-		var m: MultiMeshInstance3D = MultiMeshInstance3D.new()
-		m.multimesh = mm
-		m.visibility_range_end = 90.0
-		m.visibility_range_end_margin = 10.0
-		s.add_child(m)
-	hold.free()
-	for t: Transform3D in A:
-		s.fed("кондиционер городка")
+	for t: Transform3D in AcUnits.all:      # кабель, трасса и слив — в самой модели и в AcUnits
+		s.fed("кондиционер")
 
 
 # ---------------------------------------------------------------- кабели в земле: пикеты по трассе

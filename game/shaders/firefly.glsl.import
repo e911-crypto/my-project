@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bjfo4f1fvqpp"
+path="res://.godot/imported/firefly.glsl-6d2f8f1f73ab6f9d623d5f2314108ed1.res"
+
+[deps]
+
+source_file="res://shaders/firefly.glsl"
+dest_files=["res://.godot/imported/firefly.glsl-6d2f8f1f73ab6f9d623d5f2314108ed1.res"]
+
+[params]
+

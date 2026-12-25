@@ -1,6 +1,7 @@
 shader_type spatial;
 // Дождь дальше ближних капель: четыре прозрачных цилиндра вокруг камеры, на каждом — столбцы падающих штрихов. Штрих — след крупной капли за выдержку кадра,
 // его наклон — по ветру, густота — по силе дождя. Штрих тоньше точки кадра бледнеет, а не пропадает. Свет — от неба, вспышек, фонарей и фар.
+// Наклон отсчитывается от высоты камеры: от нуля карты на дне карьера (−96 м) штрихи сгибались в дуги (кадр 124).
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, diffuse_lambert_wrap, specular_disabled;
 global uniform float rain_mm;
 global uniform vec3 wind_vec;
@@ -11,7 +12,7 @@ float rv_h(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec3 d = wp - CAMERA_POSITION_WORLD; float th = atan(d.z, d.x), vf = mix(5.5, 8.5, clamp(rain_mm / 20.0, 0.0, 1.0)), sl = dot(wind_vec, vec3(-sin(th), 0.0, cos(th))) * 0.8 / vf;
-	float px = length(d) * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y) * 0.75, s = th * rad + wp.y * sl, a = 0.0, dn = 0.10 + 0.75 * pow(clamp(rain_mm / 28.0, 0.0, 1.0), 0.6);
+	float px = length(d) * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y) * 0.75, s = th * rad + d.y * sl, a = 0.0, dn = 0.10 + 0.75 * pow(clamp(rain_mm / 28.0, 0.0, 1.0), 0.6);
 	for (int k = 0; k < 3; k++) {
 		float cw = 0.052 + 0.019 * float(k), c = floor(s / cw) + float(k) * 317.0, h = rv_h(vec2(c, rad)), Lc = 0.55 + 0.6 * h, y = (wp.y + anim_time * vf) * (0.9 + 0.2 * h) + h * 41.0, r = floor(y / Lc), f = y - r * Lc, h2 = rv_h(vec2(c, r + rad)), h3 = rv_h(vec2(r, c * 1.7 + 5.0));
 		if (h2 > dn) continue;

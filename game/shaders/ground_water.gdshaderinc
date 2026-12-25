@@ -65,6 +65,7 @@ vec2 gw_refract(vec3 w, vec3 v, out float caust) {
 void ground_water(inout vec3 alb, inout float rough, inout float spec, inout float nm_k, inout vec3 n_view, vec3 w, float por,
 		float hollow, float slope, float mud_k, mat4 view) {
 	vec2 gw = gw_water(w.xz); float wet = clamp(ground_wet + gw.y, 0.0, 1.0);
+	if (rain_mm < 0.05 && wet > 0.01 && wet < 0.99) { float pt = rf_n(w.xz * 0.55) * 0.5 + rf_n(w.xz * 2.7) * 0.3 + rf_n(w.xz * 11.0) * 0.2; wet = clamp(wet + (hollow * 0.45 + (pt - 0.5) * 1.5 - 0.10) * wet * (1.0 - wet) * 2.4, 0.0, 1.0); }      // сохнет пятнами: бугры светлеют первыми, в низинах и колеях сыро дольше всего
 	if (wet <= 0.001 && gw.x < w.y - 0.05) return;
 	float frz = clamp(ground_freeze, 0.0, 1.0);
 	float flt = 1.0 - smoothstep(0.015, 0.06, slope);
@@ -86,6 +87,9 @@ void ground_water(inout vec3 alb, inout float rough, inout float spec, inout flo
 		vec2 rr = gw_ripples(w.xz * 1.8 + 3.0, anim_time) * clamp(rain_mm / 5.0, 0.2, 1.0) * 0.55 * nr + (vec2(rf_n(w.xz * 8.7 + anim_time * 1.7), rf_n(w.xz * 9.1 - anim_time * 1.9)) - 0.5) * 0.09 * (1.0 - nr) + fl.xy; rough = mix(rough, mix(0.085, mix(0.11, 0.46, smoothstep(0.50, 0.85, por)), smoothstep(0.012, 0.16, px)), film * 0.92);      // издали мелкие неровности мокрого грунта сливаются в матовый блеск, а не в зеркало
 		 spec = mix(spec, 0.27, film); nm_k *= 1.0 - film * 0.7; alb *= 1.0 - 0.15 * film;
 		n_view = normalize(n_view + (view * vec4(-rr.x, 0.0, -rr.y, 0.0)).xyz * film);
+		// ручейки: дождевая вода собирается в струи и бежит по уклону — по дороге, откосу, валу; несёт муть
+		vec4 st = rf_streams(w.xz, nw.xz / max(nw.y, 0.2), anim_time, px) * smoothstep(0.30, 0.65, wet);
+		if (st.z > 0.01) { alb = mix(alb, mix(alb * 0.55, vec3(0.150, 0.118, 0.084), 0.35 + 0.35 * por), st.z * 0.80); alb = mix(alb, vec3(0.34, 0.30, 0.25), st.w * 0.30); rough = mix(rough, 0.085, st.z * 0.92); spec = mix(spec, 0.30, st.z); nm_k *= 1.0 - 0.85 * st.z; n_view = normalize(n_view + (view * vec4(-st.x, 0.0, -st.y, 0.0)).xyz); }
 	}
 	// 3) вода: зеркало чаши рельефа (уровень считает GroundState) против настоящей высоты земли в этой точке — кромка там, где они пересеклись;
 	//    в колеях и мелких ямках — слой ground_pond
@@ -100,7 +104,7 @@ void ground_water(inout vec3 alb, inout float rough, inout float spec, inout flo
 		if (frz < 0.5) {
 			// вода: дно темнеет с глубиной (поглощение), сама вода почти чёрная — видно отражение
 			alb = mix(alb, mix(vec3(0.080, 0.066, 0.048), alb * 0.35, exp(-max(dw, 0.0) * 14.0)), depth);      // взвесь: мелко — видно дно, глубже — мутная бурая вода
-			rough = mix(rough, 0.02, depth);
+			rough = mix(rough, 0.05, depth);
 			spec = mix(spec, 0.25, depth);
 			vec2 rp = (gw_ripples(w.xz, anim_time) + gw_ripples(w.xz * 3.3 + 7.0, anim_time * 1.35) * smoothstep(5.0, 25.0, rain_mm) * 0.8) * ground_rain + gw_wind(w.xz, anim_time) * smoothstep(0.02, 0.25, dw);
 			vec3 n_w = normalize(vec3(-rp.x, 1.0, -rp.y));

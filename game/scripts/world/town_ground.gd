@@ -21,7 +21,7 @@ var R: Roads
 var T: Terrain
 var mt := {}
 var lawn_tri := PackedVector2Array()      # треугольники газонов — по ним сеется трава
-var _curb := []; var _garden := []; var _seen := {}; var _bank := []; var _fr := []; var fringe := {}      # fringe: клетка 0,5 м → 1…0 — кромка газона, где трава сходит на нет
+var _curb := []; var _garden := []; var _seen := {}; var _fr := []; var fringe := {}      # fringe: клетка 0,5 м → 1…0 — кромка газона, где трава сходит на нет
 var stats := {}
 
 static func zone(x: float, z: float) -> bool:
@@ -191,7 +191,7 @@ func _edges() -> void:
 					if hi < 0.16: _seen[key] = true                                       # пониженный борт — без камня
 					elif R.lift_at(w.x, w.y) > 0.0: _curb.append([u, v]); _seen[key] = true
 					elif ki == LAWN: _fr.append([u, v, out]); _seen[key] = true                # газон переходит в степь без камня: трава редеет неровной кромкой
-					else: _garden.append([u, v]); _bank.append([u, v, out]); _seen[key] = true
+					else: _garden.append([u, v]); _fr.append([u, v, out]); _seen[key] = true      # плитка у степи: тот же рваный дёрн с травой (было: гладкая полоса-«коврик», кадр 125)
 				elif ko == LAWN or ki == LAWN or ko == ki or ko == ASPH or ki == ASPH: _garden.append([u, v]); _seen[key] = true
 
 ## Дорожка из плит: тонкий бортик по обеим кромкам и поперечные швы через 1,5 м по ходу дорожки
@@ -248,20 +248,7 @@ func _curbs() -> void:
 			mm.set_instance_transform(i, Transform3D(Basis(xa * (L - 0.007), Vector3(0.0, 1.0, 0.0), Vector3(-d.y, 0.0, d.x)).rotated(Vector3.UP, (j - 0.5) * 0.010), Vector3(c.x, (ya + yb) * 0.5 + float(q[2]) + (j - 0.5) * 0.008, c.y))); i += 1
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mt[3]; add_child(mi)
 	stats["бордюр, м"] = _curb.size(); stats["поребрик, м"] = _garden.size()
-	# откос газона к степи там, где дальше нет ни дороги, ни плитки
-	var v := PackedVector3Array(); var nr := PackedVector3Array(); var pn := {}; const W := 0.9
-	var pt := func(p: Vector2, y: float) -> Vector3: return Vector3(p.x, T.height_at(p.x, p.y) + y, p.y)
-	for e: Array in _bank:
-		var a: Vector2 = e[0]; var b: Vector2 = e[1]; var o: Vector2 = e[2]; var n := Vector3(o.x * 0.32, 1.0, o.y * 0.32).normalized()
-		for q: Vector3 in [pt.call(a, H), pt.call(b, H), pt.call(b + o * W, -0.06), pt.call(a, H), pt.call(b + o * W, -0.06), pt.call(a + o * W, -0.06)]: v.append(q); nr.append(n)
-		for p: Vector2 in [a, b]:
-			var k := Vector2i(roundi(p.x * 20.0), roundi(p.y * 20.0)); if not pn.has(k): pn[k] = [p, o]; continue
-			var o2: Vector2 = pn[k][1]; if o2.dot(o) > 0.999: continue
-			var t := [pt.call(p, H), pt.call(p + o * W, -0.06), pt.call(p + o2 * W, -0.06)]; if (o.cross(o2)) < 0.0: t = [t[0], t[2], t[1]]
-			for q: Vector3 in t: v.append(q); nr.append(n)
-	if not v.is_empty():
-		for i in range(0, v.size(), 3): if (v[i + 1] - v[i]).cross(v[i + 2] - v[i]).y > 0.0: var q := v[i + 1]; v[i + 1] = v[i + 2]; v[i + 2] = q
-		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = nr; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = mt[LAWN]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+
 ## Кромка газона: полоса 3,4 м, сходящая с высоты газона на рельеф; доля дернины 1 → 0 — в цвете вершины, рваный край делает шейдер
 const FW := 3.4
 const FRINGE := 99

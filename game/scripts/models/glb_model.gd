@@ -16,6 +16,7 @@ static func load_merged(path: String) -> MeshInstance3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if data.get("door") != null:
 		var dm := MeshInstance3D.new(); dm.name = "Door"; dm.mesh = data.door; mi.add_child(dm)
+	if path.contains("/buildings/"): AcUnits.mark(mi, path); WaterDrips.house(mi, path)
 	return mi
 
 static func _tag(name: String) -> String:

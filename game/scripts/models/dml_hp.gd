@@ -184,9 +184,7 @@ func _cab() -> void:
 	var B := sheet(Vector3(0, 0, 3.02), Vector3.LEFT, Vector3.UP); var bw := rrect(-2.35, 2.55, -1.55, 3.35, 0.06); pan("body", B, PackedVector2Array([Vector2(-CX1, 1.36), Vector2(-CX0, 1.36), Vector2(-CX0, 3.55), Vector2(-CX1, 3.55)]), [bw], 0.045, "liner"); pane(B, bw)
 	rbx("body", Vector3(1.72, 0.075, 2.30), Vector3(1.83, 3.585, 4.135), 0.02); for sd: float in [-1.0, 1.0]: bar("body", Vector3(1.83 + sd * 0.85, 3.53, 5.27), Vector3(1.83 + sd * 0.85, 3.53, 3.0), 0.02, 0.05)
 	rbx("dark", Vector3(1.66, 0.40, 1.98), Vector3(1.83, 1.165, 3.975), 0.02); bx("mat", Vector3(1.58, 0.012, 1.86), Vector3(1.83, FLOOR, 3.98))
-	# стеклоочиститель, фары, маяк, антенны, кондиционер
-	var q := func(a: float, b: float, c: float) -> Vector3: return L * Vector3(a, b, c)
-	tb("black", [q.call(1.78, 1.33, 0.03), q.call(1.72, 0.62, 0.035)], 0.009, 8); bar("rubber", q.call(1.60, 0.98, 0.022), q.call(1.86, 0.28, 0.022), 0.012, 0.018); bx("black", Vector3(0.14, 0.07, 0.05), q.call(1.78, 1.35, 0.03))
+	# фары (дворник — Wipers), маяк, антенны, кондиционер
 	tb("body", [Vector3(1.10, 3.60, 5.12), Vector3(1.10, 3.86, 5.12)], 0.018, 8); lamp(Vector3(1.10, 3.80, 5.20), Vector3(-0.15, -0.35, 1.0)); lamp(Vector3(1.26, 3.76, 5.22), Vector3(0.12, -0.28, 1.0)); lamp(Vector3(1.00, 3.78, 5.04), Vector3(-1.0, -0.45, 0.10)); lamp(Vector3(2.50, 3.76, 5.20), Vector3(0.15, -0.30, 1.0)); lamp(Vector3(2.70, 3.70, 3.25), Vector3(1.0, -0.55, 0.0))
 	turn("amber", Vector3(2.35, 3.625, 3.35), Vector3(2.35, 3.80, 3.35), [Vector2(0.065, 0.0), Vector2(0.062, 0.05), Vector2(0.052, 0.10), Vector2(0.0, 0.115)], 20); for z: float in [3.15, 3.62]: tb("black", [Vector3(1.12, 3.62, z), Vector3(1.12, 4.05 + z * 0.02, z)], 0.006, 6)
 	rbx("body", Vector3(0.92, 0.70, 0.24), Vector3(2.12, 1.95, 2.89), 0.02); for i in 11: bx("dark", Vector3(0.70, 0.012, 0.012), Vector3(2.12, 1.72 + i * 0.042, 2.766), Vector3(0.6, 0, 0))
