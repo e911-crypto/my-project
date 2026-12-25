@@ -118,7 +118,7 @@ func generate(roads) -> void:
 	_build_dump()
 	for F in Layout.faces().values(): _stamp_face_pad(F)
 	if roads: roads.stamp_terrain(self)
-	_dump_ramp_berms()
+	_dump_ramp_berms(); PitDrain.carve(self); PitEdge.ditch(self)      # нагорная канава за валом верхней бровки
 	original = h.duplicate()
 
 func _carve_pit() -> void:
@@ -623,4 +623,5 @@ func refresh() -> void:
 		_commit_patch(P); maps.touch(P)
 	if site: site.refresh(b)
 	if GroundState.get_me() != null: GroundState.get_me().changed(b)
+	if PitDrain.me != null and is_instance_valid(PitDrain.me): PitDrain.me.refit(b)
 	collision_shape.map_data = h

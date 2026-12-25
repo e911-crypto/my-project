@@ -18,7 +18,7 @@ void fragment() {
 	vec2 q = UV * 2.0 - 1.0; float r2 = dot(q, q); if (r2 >= 1.0) discard;
 	vec3 p = vec3(q * 0.16 + seed * 7.0, seed * 3.0 + age * 0.018);
 	float n = texture(soil_noise, p).r * 0.62 + texture(soil_noise, p * 2.7 + 0.3).r * 0.38;
-	float body = sqrt(1.0 - r2); float d = max(0.0, body * 1.25 - 0.28 + (n - 0.5) * 2.1); d *= smoothstep(0.0, 0.35, body);
+	float body = sqrt(1.0 - r2); float d = max(0.0, body * body * 1.55 - 0.42 + (n - 0.5) * 2.3); d *= smoothstep(0.0, 0.75, body);      // край рвётся шумом, а не обрезан кругом
 	float z = texture(depth_tex, SCREEN_UV).r; vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0); float gap = VERTEX.z - v.z / v.w;      // мягкое касание земли и машины
 	d *= clamp(gap / (rad * 0.7), 0.0, 1.0) * smoothstep(0.3, 2.5, -VERTEX.z);
 	vec3 dc = mix(dust, vec3(0.90, 0.92, 0.95), sno); ALPHA = 1.0 - exp(-tau * d); ALBEDO = dc; NORMAL = normalize(vec3(q.x, -q.y, body + 0.25)); ROUGHNESS = 1.0;

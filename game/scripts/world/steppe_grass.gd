@@ -17,7 +17,7 @@ var _vc: Variant = null      # цвет степи, уже переданный 
 func setup(t: Terrain) -> void:
 	T = t; name = "SteppeGrass"; var r := RandomNumberGenerator.new(); r.seed = 5151; var tris := 0
 	for A: Dictionary in LAYERS:
-		var m := ShaderMaterial.new(); m.shader = load("res://shaders/steppe_grass.gdshader"); T.maps.bind(m); m.set_shader_parameter("lf_sdf", T.material.get_shader_parameter("lf_sdf"))
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/steppe_grass.gdshader"); T.maps.bind(m); T.maps.mats.append(m); m.set_shader_parameter("lf_sdf", T.material.get_shader_parameter("lf_sdf"))
 		m.set_shader_parameter("wide", A.wide); m.set_shader_parameter("sage", A.sage); m.set_shader_parameter("jitter", A.cell / sqrt(float(A.n)) * 0.9)
 		var L := ScatterLayer.new(self, A, [_sage(r)] if A.sage > 0.5 else [_tuft(r, A.tuft[0], A.tuft[1], A.tuft[2])], m, 1 if A.sage > 0.5 else 0, float(A.ring.w) < 25.0 or A.sage > 0.5); _l.append(L); tris += L.tris
 	if VegMap.get_me() != null: VegMap.me.baked.connect(func() -> void: for L in _l: L.mat.set_shader_parameter("vm_a", VegMap.me.a))

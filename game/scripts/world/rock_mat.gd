@@ -1,8 +1,8 @@
 class_name RockMat
 ## Одна порода вскрыши на всём пути: в кузове, в падающих камнях, в навале и в обломках отвала. Фото приведены к средней яркости 0,20 —
-## множитель цвета даёт альбедо породы (вскрыша серо-бурая ≈ 0,19–0,21, руда серо-зелёная темнее).
+## множитель цвета даёт альбедо породы (вскрыша серо-бурая ≈ 0,19–0,21, руда — серый порфирит, темнее).
 static var _m := {}
-static func _tone(kind: String) -> Color: return Color(0.78, 0.88, 0.84) if kind == "ore" else Color(1.04, 0.97, 0.89)
+static func _tone(kind: String) -> Color: return Color(0.86, 0.87, 0.86) if kind == "ore" else Color(1.04, 0.97, 0.89)
 
 static func _std(id: String, tile: float, kind: String) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); PBR.dress(m, id, tile, true, 1.0)

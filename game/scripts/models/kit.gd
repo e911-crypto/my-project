@@ -107,6 +107,13 @@ func profile(mat: Material, pts: PackedVector2Array, depth: float, x := 0.0, bev
 	var arr := Kit.prism(pts, depth, bevel)
 	_append(mat, arr, base * Transform3D(Basis.IDENTITY, Vector3(x, 0, 0))); return self
 
+## Контур, сдвинутый внутрь на d, — вершина в вершину (фаска соединяет их попарно); если сдвиг выворачивает кромку — без фаски
+static func _inset(pts: PackedVector2Array, d: float) -> PackedVector2Array:
+	var n := pts.size(); var o := PackedVector2Array()
+	for i in n:
+		var e := (pts[i] - pts[(i + n - 1) % n]).normalized(); var f := (pts[(i + 1) % n] - pts[i]).normalized(); var a := Vector2(-e.y, e.x); var b := Vector2(-f.y, f.x); o.append(pts[i] + (a + b) * (d / maxf(1.0 + a.dot(b), 0.25)))
+	for i in n: if (o[(i + 1) % n] - o[i]).dot(pts[(i + 1) % n] - pts[i]) <= 0.0: return pts
+	return o
 static func prism(pts: PackedVector2Array, depth: float, bevel := 0.0) -> Array:
 	var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var ind := PackedInt32Array()
 	var cnt := pts.size()
@@ -116,7 +123,7 @@ static func prism(pts: PackedVector2Array, depth: float, bevel := 0.0) -> Array:
 	if area < 0.0: pts.reverse()
 	var tri := Geometry2D.triangulate_polygon(pts)
 	var hx := depth / 2.0
-	var inner := pts if bevel <= 0.0 else Geometry2D.offset_polygon(pts, -bevel, Geometry2D.JOIN_MITER)[0] if Geometry2D.offset_polygon(pts, -bevel, Geometry2D.JOIN_MITER).size() > 0 else pts
+	var inner := pts if bevel <= 0.0 else _inset(pts, bevel)
 	var tri_in := Geometry2D.triangulate_polygon(inner) if inner != pts else tri
 	var hb := hx + (bevel if inner != pts else 0.0)
 	var cap_pts := inner if inner != pts else pts
@@ -144,7 +151,7 @@ static func prism(pts: PackedVector2Array, depth: float, bevel := 0.0) -> Array:
 				var a := pts[i]; var c := pts[(i + 1) % cnt]; var ai := inner[i]; var ci := inner[(i + 1) % cnt]
 				var b := v.size()
 				var p0 := Vector3(side * hx, a.y, a.x); var p1 := Vector3(side * hx, c.y, c.x); var p2 := Vector3(side * hb, ci.y, ci.x); var p3 := Vector3(side * hb, ai.y, ai.x)
-				var nrm := (p1 - p0).cross(p3 - p0).normalized() * (1.0 if side > 0 else -1.0)
+				var nrm := (p1 - p0).cross(p2 - p0).normalized() * (-1.0 if side > 0 else 1.0)      # наружу: по ходу контура векторное произведение у x > 0 смотрит внутрь
 				v.append_array([p0, p1, p2, p3])
 				for _k in 4: n.append(nrm)
 				uv.append_array([Vector2.ZERO, Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)] as PackedVector2Array)
@@ -171,7 +178,7 @@ func lathe(mat: Material, pts: PackedVector2Array, pos: Vector3, seg := 28, rot 
 	for s in seg:
 		for i in m - 1:
 			var a := s * m + i; var b := (s + 1) * m + i
-			ind.append_array([a, b, a + 1, a + 1, b, b + 1])
+			ind.append_array([a, a + 1, b, a + 1, b + 1, b])      # лицо — по часовой стрелке, в ту же сторону, что нормаль (dev/lathe_t.gd)
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ind
 	_append(mat, arr, xform(pos, rot)); return self

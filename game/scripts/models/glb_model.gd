@@ -59,7 +59,7 @@ static func _pbr(out: BaseMaterial3D, nm: String) -> void:
 		out.metallic = 0.35 if car else 0.0
 		out.roughness = 0.32 if car else (0.62 if worn else 0.42)
 		out.clearcoat_enabled = true; out.clearcoat = 1.0 if car else (0.25 if worn else 0.55); out.clearcoat_roughness = 0.04 if car else 0.22
-		out.detail_enabled = true; out.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2; out.uv2_triplanar = true; out.uv2_world_triplanar = false
+		out.detail_enabled = worn; out.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2; out.uv2_triplanar = true; out.uv2_world_triplanar = false
 		out.uv2_scale = Vector3(0.35, 0.35, 0.35); out.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL; out.detail_albedo = _grime_tex()
 		return
 	match nm:

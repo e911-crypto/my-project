@@ -21,7 +21,9 @@ var load_rocks: MultiMeshInstance3D   # глыбы на поверхности �
 static func load_mat(kind: String) -> StandardMaterial3D: return RockMat.heap(kind)
 var cyls: Array = []
 var v2 := false          # модель из полного двойника (TruckV2)
-var hubs: Array = []     # ступицы передних колёс: правая, левая
+var hubs: Array = []     # кулаки с тормозами передних колёс: правый, левый — ход подвески и руль
+var spin: Array = []     # то, что вращается с колесом (тарелка, водило, шпильки, гайки): [узел, номер колеса]
+var axle: Node3D = null  # задний мост: идёт за задними колёсами
 var assigned = null
 var at_spot := false
 var load_done := false
@@ -49,6 +51,8 @@ static func create(s: Dictionary) -> HaulTruck:
 		for pn in ["units", "cabin", "labels"]:
 			var un := TruckV2.part(pn)
 			if un != null: vis.add_child(un); TruckV2.cut_far(un, 90.0)
+		# знак владельца «Горно-рудные технологии»: только боковина кабины за дверью; на кузове и на баке не нужен (заказчик 25.12.2026)
+		MachineKit.grt(vis, Vector3(2.728, 3.43, 2.80), Vector3(0, 0, -1), 0.38)
 	var dm := chassis.get_node_or_null("Door") as MeshInstance3D
 	if dm != null:
 		t.door_pivot = Node3D.new(); t.door_pivot.name = "DoorPivot"; t.door_pivot.position = DOOR_HINGE; vis.add_child(t.door_pivot)
@@ -67,6 +71,11 @@ static func create(s: Dictionary) -> HaulTruck:
 		for sd in ["R", "L"]:                               # ступицы с тормозами: поворот и ход подвески — по физическому колесу
 			var hb := TruckV2.part("hub_" + sd)
 			if hb != null: vis.add_child(hb); t.hubs.append(hb)
+			for q: Array in [["fhub_", 0], ["rhub_", 2]]:
+				var sp := TruckV2.part(q[0] + sd)
+				if sp != null: vis.add_child(sp); t.spin.append([sp, q[1] + (0 if sd == "R" else 3)])
+		t.axle = TruckV2.part("axle")
+		if t.axle != null: vis.add_child(t.axle)
 	elif hi:   # логотип компании — небольшой, на дверях/боковинах кабины (на кузове не нужен)
 		var k := Kit.new()
 		k.logo(0.42, 0.21, Vector3(ModelHD785.CAB.x0 - 0.008, 3.57, 3.5), -PI / 2)
@@ -183,12 +192,32 @@ static func _tire_dress(w: Node3D) -> void:
 		lb.transform = Transform3D(turn * Basis(Vector3.UP, sd * PI / 2.0), turn * Vector3(sd * (ModelHD785.TW / 2.0 + 0.004), 0.995, 0.0))
 		mi.add_child(lb)
 
+## До первого шага физики узлы колёс стоят в точке крепления подвески — на 0,4 м выше оси, а базис ещё не отражён:
+## колёса, ступицы и мост сразу ставятся в положение модели, иначе у только что поставленной машины они разъезжаются (IMG_2760).
+func _ready() -> void: _rest_pose()
+func _rest_pose() -> void:
+	if not v2: return
+	for w: VehicleWheel3D in wheels: w.transform = Transform3D(Basis(Vector3.RIGHT, Vector3.UP, Vector3.FORWARD), Vector3(w.position.x, ModelHD785.R, w.position.z))
+	_follow_wheels()
+
+## Ступицы и мост — по физическим колёсам. Узел VehicleWheel3D отражён по Z (см. _wvis), детали ступиц записаны в осях машины.
+func _follow_wheels() -> void:
+	if hubs.is_empty() or wheels.size() < 6: return
+	for i in hubs.size():                                    # wheels[0] — правое переднее, wheels[3] — левое
+		var wt: Transform3D = wheels[i * 3].transform; var ax := wt.basis.x * signf(wt.basis.x.x)
+		hubs[i].transform = Transform3D(Basis(Vector3.UP, atan2(-ax.z, ax.x)), wt.origin)
+	for q: Array in spin:
+		var w: Transform3D = wheels[q[1]].transform; var c := w.origin
+		if q[1] % 3 != 0: c.x = 0.0                             # задние ступицы: начало — середина моста
+		q[0].transform = Transform3D(w.basis * Basis.from_scale(Vector3(1, 1, -1)), c)
+	if axle != null:
+		var r: float = (wheels[1].position.y + wheels[2].position.y) * 0.5; var l: float = (wheels[4].position.y + wheels[5].position.y) * 0.5
+		axle.transform = Transform3D(Basis(Vector3.BACK, atan2(l - r, 2.0 * 1.735)), Vector3(0, (l + r) * 0.5, wheels[1].position.z))
+
 var trips_done := 0      # рейсов с начала игры (для PLM в отчёте VHMS)
 func _process(_dt: float) -> void:
 	for c in cyls: c.update()
-	for i in hubs.size():                                    # ступицы: wheels[0] — правое переднее, wheels[3] — левое
-		var wt: Transform3D = wheels[i * 3].transform; var ax := wt.basis.x * signf(wt.basis.x.x)
-		hubs[i].transform = Transform3D(Basis(Vector3.UP, atan2(-ax.z, ax.x)), wt.origin)
+	_follow_wheels()
 	_cab_t -= _dt
 	if _cab_t <= 0.0: _cab_t = 1.0; _cab_driver_update()
 

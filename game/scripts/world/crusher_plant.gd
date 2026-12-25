@@ -128,7 +128,7 @@ func _house() -> void:
 	# вывеска: стальной щит на стойках над окнами, буквы внутри поля
 	var sg := Vector3(X0 + 7.0, y + 12.7, Z1 + 0.16); bx("trim", Vector3(11.0, 1.1, 0.05), sg); for sd: float in [-1.0, 1.0]: bx("white", Vector3(11.0, 0.05, 0.07), sg + Vector3(0, sd * 0.55, 0))
 	var L := Label3D.new(); L.text = "КОРПУС КРУПНОГО ДРОБЛЕНИЯ"; L.font_size = 96; L.outline_size = 0; L.modulate = Color(0.82, 0.82, 0.81); L.double_sided = false; L.shaded = true; add_child(L); L.position = sg + Vector3(0, 0, 0.032); L.pixel_size = 0.0058
-	var tw: float = L.get_aabb().size.x; if tw > 10.2: L.pixel_size *= 10.2 / tw
+	var tw: float = OverlandConveyor.text_px(L) * L.pixel_size; if tw > 10.2: L.pixel_size *= 10.2 / tw
 
 # ---------- наружная лестница на площадку привода ----------
 func _stairs() -> void:

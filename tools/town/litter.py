@@ -6,10 +6,13 @@ def nrm(v,f):
     n=np.zeros_like(v); a=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]); [np.add.at(n,f[:,i],a) for i in range(3)]; return n/np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-12)
 def grid(a,b): i=np.arange(a-1)[:,None]*b+np.arange(b-1)[None]; i=i.ravel(); return np.concatenate([np.stack([i,i+b,i+1],1),np.stack([i+1,i+b,i+b+1],1)])
 ln=np.linalg.norm(K[:,1]*2,axis=1); good=np.where((ln>np.percentile(ln,60))&(ln<np.percentile(ln,97))&(cnt>8))[0]
+# отдельные листья на картинке leaf_a (доли стороны): раньше бралась целая веточка из восьми листьев, сжатая до размера одного листа
+LEAF=[(168,124,262,173),(166,288,290,353),(182,371,299,441),(194,465,301,516),(51,507,164,576),(51,607,139,663)]
+def leaf_uv(i,A_,B_): x0,y0,x1,y1=[v/700 for v in LEAF[i]]; return np.column_stack([x0+(np.clip(A_,-1,1)+1)/2*(x1-x0),y0+(np.clip(B_,-1,1)+1)/2*(y1-y0)])
 for i in range(6):      # лист: сетка 9×7 по развёртке, скручен вдоль и поперёк, край подсох и загнут
-    k=int(rng.choice(good)); A_,B_=np.meshgrid(np.linspace(-1.02,1.02,9),np.linspace(-1.04,1.04,7),indexing='ij'); A_,B_=A_.ravel(),B_.ravel(); L=rng.uniform(.052,.075); W_=L*np.linalg.norm(K[k,2])/np.linalg.norm(K[k,1])
+    k=int(rng.choice(good)); A_,B_=np.meshgrid(np.linspace(-1.02,1.02,9),np.linspace(-1.04,1.04,7),indexing='ij'); A_,B_=A_.ravel(),B_.ravel(); L=rng.uniform(.048,.078); W_=L*(LEAF[i][3]-LEAF[i][1])/(LEAF[i][2]-LEAF[i][0])
     c1,c2,tw=rng.uniform(.5,1.7),rng.uniform(.4,1.5),rng.uniform(-.7,.7); x=np.sin(A_*c1)/c1*L/2; y=(1-np.cos(A_*c1))/c1*L/2; b=B_*W_/2*(1-.12*A_**2); z=np.sin(B_*c2)/c2*W_/2; y=y+(1-np.cos(B_*c2))/c2*W_/2+.0016*np.sin(B_*9+A_*5)*np.abs(B_)
-    an=tw*A_; v=np.column_stack([x,y*np.cos(an)-z*np.sin(an),y*np.sin(an)+z*np.cos(an)]); v[:,1]-=v[:,1].min(); a=(A_+1)/2*(s1-s0)[k]+s0[k]; bb=(B_+1)/2*(q1-q0)[k]+q0[k]; u=um[k]+a[:,None]*ax[k]+bb[:,None]*ay[k]; f=grid(9,7); M[f'leaf_{i}']=[('leaf',v,nrm(v,f),u,np.full((63,4),255.),f)]
+    an=tw*A_; v=np.column_stack([x,y*np.cos(an)-z*np.sin(an),y*np.sin(an)+z*np.cos(an)]); v[:,1]-=v[:,1].min(); a=(A_+1)/2*(s1-s0)[k]+s0[k]; bb=(B_+1)/2*(q1-q0)[k]+q0[k]; u=leaf_uv(i,A_,B_); f=grid(9,7); M[f'leaf_{i}']=[('leaf',v,nrm(v,f),u,np.full((63,4),255.),f)]
 for i in range(3):      # окурок: фильтр, бумага, обгоревший край; примят и чуть согнут
     N=14; pr=[(0,.0001,0),(0,.0036,0),(.0004,.0039,0),(.0185,.0039,0),(.0187,.0040,0),(.0192,.0039,1),(.0192+rng.uniform(.003,.009),.0039,1)]; e=pr[-1][0]; pr+=[(e+.0008,.0037,2),(e+.0022,.0028,2),(e+.0026,.0001,2)]; V=[];C_=[]; col=[(.62,.36,.16),(.80,.78,.72),(.045,.04,.038)]; sq=rng.uniform(.55,.95); bend=rng.uniform(-14,14)
     for j,(l,r,c) in enumerate(pr):

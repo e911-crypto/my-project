@@ -26,6 +26,7 @@ func setup(t: Terrain) -> void:
 	bind(T.material); mats = [T.material, RockMat.ground_stone()]
 
 func bind(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("dg_taps", 6 if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU else 1)      # пробы вдоль вытянутого отпечатка — только программному рендеру
 	m.set_shader_parameter("lf_hgt", hgt); m.set_shader_parameter("lf_col", col); m.set_shader_parameter("lf_aux", aux)
 	if geo != null: m.set_shader_parameter("lf_geo", geo)
 

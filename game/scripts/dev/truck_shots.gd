@@ -50,7 +50,7 @@ static func run(m, dir: String) -> void:
 	m.get_viewport().disable_3d = true; await m.get_tree().create_timer(3.0).timeout; m.get_viewport().disable_3d = false        # машина оседает на подвеске
 	print("  через 3 с: ", wy.call(), " колесо от рамы ", t.wheels.map(func(w): return snappedf(w.position.y, 0.001)))
 	Engine.time_scale = 0.0001; t.freeze = true
-	for w in t.wheels: w.position.y = ModelHD785.R                                       # расчётная осадка: ось колеса на радиусе шины над грунтом
+	t._rest_pose()                       # расчётная осадка: ось колеса на радиусе
 	t._process(0.0)
 	for v in m.vehicles: if v != t and v is HaulTruck: v.visible = false               # остальные самосвалы на стоянке вне кадра — программный рендер быстрее
 	if a.has("truckdump"): t.body_pivot.rotation.x = -TruckV2.DUMP

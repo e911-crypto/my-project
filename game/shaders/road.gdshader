@@ -77,7 +77,7 @@ void fragment() {
 	float hollow = clamp(tr * 0.72 + tkr * 0.3 + pot * 0.55, 0.0, 1.0) * (1.0 - sn), mudk = clamp(tr * 0.55 + tkr * 0.35 + (1.0 - COLOR.r) * 0.35, 0.0, 1.0) * (1.0 - sn);
 	float sfh = sf_height(wpos.xz); hollow = max(hollow, smoothstep(0.008, 0.05, -sfh) * (1.0 - sn)); mudk = max(mudk, smoothstep(0.006, 0.03, abs(sfh)) * (1.0 - sn));
 	ground_water(alb, rgh, spc, nmk, nv, vec3(wpos.x, wpos.y + sfh + (hgt - 0.4) * 0.03 + sn * 0.3, wpos.z), mix(0.55, 0.3, tr), hollow, 0.0, mudk, VIEW_MATRIX);
-	EMISSION = cloud_light(wpos) * lg_bounce(clamp(alb, vec3(0.015), vec3(0.8)), nd, ao, sun_k * (1.0 - sn));
+	EMISSION = cloud_light(wpos) * (lg_bounce(clamp(alb, vec3(0.015), vec3(0.8)), nd, ao, sun_k * (1.0 - sn)) + lg_sky(clamp(alb, vec3(0.015), vec3(0.8)), nd, ao, sun_k * (1.0 - sn)));
 	ALBEDO = min(clamp(alb, vec3(0.015), vec3(0.8)) * cloud_light(wpos), vec3(1.0)); if (rgh < 0.30) { vec3 rn_ = normalize(mat3(INV_VIEW_MATRIX) * normalize(nv + nd_v * clamp(nmk, 0.0, 1.0))); EMISSION += rt_wet(wpos, rn_, CAMERA_POSITION_WORLD, rgh, spc); }
 	ROUGHNESS = rgh; SPECULAR = spc; NORMAL = normalize(nv + nd_v * clamp(nmk, 0.0, 1.0));
 	AO = max(ao, 0.45); AO_LIGHT_AFFECT = 0.25;

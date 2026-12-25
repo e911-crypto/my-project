@@ -8,8 +8,8 @@ extends RefCounted
 ## ОЦЕНКА: сцепление, удельное сопротивление резанию, трение грунта, КПД хода; угол резания 55°.
 
 const KINDS := {
-	"dozer": {"m": 37200.0, "b": 4.21, "h": 1.55, "p": 235000.0 * 0.75, "phi": 0.80, "roll": 0.06, "edge": Vector3(0, 0.0, 3.80), "face": 0.30, "base": 2.6, "gauge": 1.07, "film": 0.008},
-	"grader": {"m": 23700.0, "b": 4.20, "h": 0.74, "p": 173000.0 * 0.75, "phi": 0.60, "roll": 0.03, "edge": Vector3(0, 0.0, 0.0), "face": 0.25, "base": 6.3, "gauge": 1.05, "film": 0.003}}
+	"dozer": {"m": 37200.0, "b": 4.13, "h": 1.55, "p": 235000.0 * 0.75, "phi": 0.80, "roll": 0.06, "edge": Vector3(0, 0.0, 4.33), "face": 0.30, "base": 2.6, "gauge": 1.07, "film": 0.008},
+	"grader": {"m": 23700.0, "b": 4.20, "h": 0.74, "p": 173000.0 * 0.75, "phi": 0.60, "roll": 0.03, "edge": Vector3(0, 0.0, 0.0), "face": 0.25, "base": 6.285, "gauge": 1.05, "film": 0.003}}
 const K_CUT := 70000.0         # резание слежавшейся отсыпки, Н на м² стружки (II группа) — ОЦЕНКА
 const MU_SS := 0.70            # грунт по грунту
 const MU_ST := 0.50            # грунт по стали
@@ -29,6 +29,7 @@ var front := false             # работает передний отвал г
 var _up := 1.0; var _fk := 0.0 # средний отвал поднят (1) / опущен (0); передний опущен (1)
 var ms := 0.0; var ms_n := 0; var ms_max := 0.0      # цена ножа, мс: сумма, шагов, наибольшая за шаг
 var on_pass := Callable()      # после каждого прохода грейдера — для журнала
+var _eb := INF; var _e0 := Vector3.ZERO; const FRONT_Z := 5.16      # кромка переднего отвала в работе, м от начала координат
 var _acc := 0.0; var _last := Vector3.INF; var _yaw := 0.0
 
 static func of(a: AuxVehicle) -> BladeWork:
@@ -40,17 +41,16 @@ func _setup(a: AuxVehicle) -> void:
 	for q in ([[0.10, 0.35, 0.02], [0.45, 0.50, -0.10], [0.95, 0.60, -0.02]] if a.kind == "dozer" else [[0.05, 0.30, 0.04], [0.35, 0.39, -0.08]]):      # лобовой лист — вогнутый: низ, середина, верх (у модели середина на 0,2 м глубже кромки)
 		var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(d.b, q[1], 0.24); cs.shape = bx; cs.position = Vector3(0, q[0] + q[1] * 0.5 - 0.10, q[2] - 0.12); body.add_child(cs)
 	av.add_child(body)
-	if a.kind == "grader" and ResourceLoader.exists("res://assets/models/sdm25/sdm25_ring.glb"):      # круг поворачивается отдельно от тяговой рамы; ось круга — z 0,90 (tools/blender/sdm25.py)
-		var c: Node3D = a.parts.circle; for ch in c.get_children(): c.remove_child(ch); ch.queue_free()
-		c.add_child(GlbModel.load_merged("res://assets/models/sdm25/sdm25_drawbar.glb")); ring = Node3D.new(); ring.position = Vector3(0, 0.92, 0.90); a.add_child(ring); ring.add_child(GlbModel.load_merged("res://assets/models/sdm25/sdm25_ring.glb"))
-		var bl: Node3D = a.parts.blade; bl.get_parent().remove_child(bl); ring.add_child(bl); bl.position = Vector3(0, 0.46, -0.02) - ring.position
-		fbody = AnimatableBody3D.new(); fbody.sync_to_physics = false; fbody.collision_layer = RockLoad.L_TRAY; fbody.collision_mask = 0; fbody.top_level = true; fbody.physics_material_override = pm      # передний отвал 3,2 × 0,83 м в осях своей детали
-		var cf := CollisionShape3D.new(); var bf := BoxShape3D.new(); bf.size = Vector3(3.2, 0.82, 0.24); cf.shape = bf; cf.position = Vector3(0, -0.34, 0.66); fbody.add_child(cf); av.add_child(fbody)
+	if a.kind == "grader":
+		ring = a.parts.ring; fbody = AnimatableBody3D.new(); fbody.sync_to_physics = false; fbody.collision_layer = RockLoad.L_TRAY; fbody.collision_mask = 0; fbody.top_level = true; fbody.physics_material_override = pm      # передний отвал 3,2 × 1,06 м в осях своей детали
+		var cf := CollisionShape3D.new(); var bf := BoxShape3D.new(); bf.size = Vector3(3.2, 1.04, 0.24); cf.shape = bf; cf.position = Vector3(0, 0.18, 0.02); fbody.add_child(cf); av.add_child(fbody)
 ## Плоскость ножа в мире: [середина кромки, вдоль ножа (вправо), нормаль вперёд]
 func edge() -> Array:
 	var x := av.global_transform; var f := x.basis.z; f.y = 0.0; f = f.normalized(); var r := Vector3(-f.z, 0, f.x); var n := f * cos(beta) + r * sin(beta); var u := r * cos(beta) - f * sin(beta); var c := x * (d.edge as Vector3)
-	if front: return [x * Vector3(0, 0, 5.25), r, f]
-	if ring != null: c = x * Vector3(0, 0, 0.90) - n * 0.38; c.y = x.origin.y                          # кромка на 0,38 м позади оси круга
+	if front: return [x * Vector3(0, 0, FRONT_Z), r, f]
+	if ring != null:
+		if beta != _eb: _eb = beta; _e0 = Sdm25.edge_at(beta)                                                # место кромки под машиной: тяговая рама качается на шаре, круг повёрнут
+		c = x * _e0; c.y = x.origin.y
 	return [c, u, n]
 
 ## Проход по точкам: опущенный нож сгребает; rev — задним ходом с поднятым ножом. Возвращается, когда машина дошла или встала окончательно
@@ -93,13 +93,12 @@ func _body(dt := 0.0) -> void:
 	body.global_transform = Transform3D(Basis((e[2] as Vector3).cross(Vector3.UP) * -1.0, Vector3.UP, e[2]), c)
 	if ring != null: _circle(dt, 0.0 if down else 1.0)
 	if down: sp.wake_near(c + (e[2] as Vector3) * 0.4, float(d.b) * 0.5 + 0.8)
-## Круг с отвалом поднимается на 0,28 м вокруг шаровой опоры тяговой рамы (z 3,05), штоки цилиндров подъёма идут следом
+## Отвал поднимается на 0,42 м вокруг шара тяговой рамы; крен рамы держит кромку горизонтальной; штоки идут следом (Sdm25.blade)
 func _circle(dt: float, k: float) -> void:
-	_up = move_toward(_up, k, dt * 0.5) if dt > 0.0 else k; var h := 0.28 * _up + lift; var th := asin(clampf(h / 2.15, 0.0, 0.3)); (av.parts.circle as Node3D).rotation.x = th; ring.position.y = 0.92 + h; ring.basis = Basis(Vector3.RIGHT, th) * Basis(Vector3.UP, -beta)
-	for i in [0, 3, 6]: if i < av.cyls.size(): av.cyls[i].b_local.y = 1.08 + h
+	_up = move_toward(_up, k, dt * 0.5) if dt > 0.0 else k; Sdm25.blade(av, 0.42 * _up + lift, beta)
 func _front(dt: float, _e: Array) -> void:
-	_fk = move_toward(_fk, 1.0 if front and down else 0.0, dt * 0.5); var p: Node3D = av.parts.dozer; p.rotation.x = 0.25 * _fk; fbody.global_transform = p.global_transform; if 7 < av.cyls.size(): av.cyls[7].b_local = Vector3(0, 0.98 - 0.11 * _fk, 5.02)      # кромка с 0,30 опускается до 0,12 м: мелочь проходит под ней
-	if front and down: sp.wake_near(av.global_transform * Vector3(0, 0, 5.6), 2.4)
+	_fk = move_toward(_fk, 1.0 if front and down else 0.0, dt * 0.5); Sdm25.dozer(av, lerpf(0.59, 0.12, _fk)); fbody.global_transform = (av.parts.dozer as Node3D).global_transform      # кромка опускается до 0,12 м: мелочь проходит под ножом
+	if front and down: sp.wake_near(av.global_transform * Vector3(0, 0, FRONT_Z + 0.35), 2.4)
 	if front: _circle(dt, 1.0); body.global_position.y = av.global_position.y + 0.42
 func _edge_y(x: float, z: float) -> float: var g := sp.hard(x, z); return (g if is_nan(level) else maxf(level, g - 0.12)) + lift
 
@@ -170,7 +169,7 @@ func _push_big(axis: Array, half_w: float) -> void:
 		var o := sp.xf[i].origin; var lt := (o - a).dot(r); if lt > half_w - 0.1: break
 		await go([o - dr * 16.0, o - dr * 9.0], 2.2, false, (av.global_position - (o - dr * 16.0)).dot(f) > 0.0)
 		if av.fwd().dot(dr) < 0.97: await go([o - dr * 9.0], 2.0, false)                              # выровняться по направлению толкания
-		front = true; await go([o + dr * ((half_w + 1.0 - lt) / sin(al) - 5.3)], 1.2, true); front = false; pushed += 1; await go([o - dr * 12.0], 2.2, false, true)
+		front = true; await go([o + dr * ((half_w + 1.0 - lt) / sin(al) - FRONT_Z)], 1.2, true); front = false; pushed += 1; await go([o - dr * 12.0], 2.2, false, true)
 var pushed := 0
 
 # ================= автогрейдер на дороге =================
@@ -188,7 +187,7 @@ static func grader_loop(a: AuxVehicle) -> void:
 func grade(axis: Array, half_w: float, passes: int) -> void:
 	level = NAN; beta = 0.0; await _push_big(axis, half_w); beta = deg_to_rad(40.0); var eff: float = d.b * cos(beta); var gap := (half_w - 0.4 - eff * 0.5 - eff * 0.5) / maxf(1.0, passes - 1.0)
 	for k in passes:
-		var off := eff * 0.5 - 0.1 + gap * k + 0.5 * sin(beta); var line := []                          # 0,5·sin β — вынос середины ножа от оси машины
+		var off := eff * 0.5 - 0.1 + gap * k + Sdm25.edge_at(beta).x; var line := []                    # вынос середины ножа от оси машины (x влево)
 		for i in axis.size(): var a: Vector3 = axis[maxi(0, i - 1)]; var b: Vector3 = axis[mini(axis.size() - 1, i + 1)]; var q := (b - a); q.y = 0; q = q.normalized(); line.append(axis[i] + Vector3(-q.z, 0, q.x) * off)
 		var fe: Vector3 = ((line[-1] as Vector3) - line[-2]).normalized(); line.append(line[-1] + fe * (0.5 + 2.5 * k))      # каждый следующий проход чуть длиннее: подбирает кучку, оставленную в конце прежнего
 		if k > 0: var bk := line.duplicate(); bk.reverse(); await go(bk, 2.6, false, true)

@@ -4,7 +4,7 @@ extends Node3D
 ## кинематика следования за тягачом по рельефу. Начало координат — центр оси на грунте, +z — к дышлу.
 
 ## Сцепное устройство тягача (локальные координаты): погрузчик ZL50 — задний противовес, УАЗ «Фермер» и ПРМ — фаркоп
-const HITCH_BY_KIND := {"loader": Vector3(0, 0.75, -3.75), "uaz": Vector3(0, 0.5, -2.75), "ural_prm": Vector3(0, 0.85, -4.25)}
+const HITCH_BY_KIND := {"loader": Vector3(0, 0.75, -3.75), "uaz": Vector3(0, 0.56, -2.20), "ural_prm": Vector3(0, 1.0, -4.92)}
 var eye_h := 0.75                         # высота сцепной петли
 static func hitch_of(t) -> Vector3: return HITCH_BY_KIND.get(t.kind, Vector3(0, 0.7, -t.dims.z * 0.5 - 0.2))
 var L := 4.6                              # от оси до сцепной петли

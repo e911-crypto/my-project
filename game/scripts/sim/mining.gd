@@ -60,8 +60,8 @@ func _rom_complex() -> void:
 	var bx := R.x + 33.0; var bz := R.z + 5.0; var by: float = T.height_at(bx, bz)
 	for sd: float in [-2.6, 2.6]: k.box(steel, Vector3(0.12, 3.6, 0.12), Vector3(bx + sd, by + 1.7, bz)); k.box(conc, Vector3(0.5, 0.4, 0.5), Vector3(bx + sd, by, bz))
 	k.box(TexLib.facade(Color(0.12, 0.30, 0.55), 2, false, 0.0), Vector3(6.0, 1.3, 0.05), Vector3(bx, by + 2.85, bz + 0.09)); k.build(self)
-	var L := Label3D.new(); L.text = "РУДНЫЙ СКЛАД\nразгрузка по команде горного мастера"; L.font_size = 80; L.outline_size = 0; L.modulate = Color(0.85, 0.85, 0.84); L.shaded = true; L.double_sided = false; L.pixel_size = 0.0038; add_child(L); L.position = Vector3(bx, by + 2.85, bz + 0.12); var tw: float = L.get_aabb().size.x; if tw > 5.6: L.pixel_size *= 5.6 / tw
-	CrusherPlant.build(self, T); OverlandConveyor.start(self, T); var cc := CrusherPlant.OUT_HEAD; var h := 7.0; var q := h / RockHeap.TAN + 3.0; var fine := RockHeap.new(); add_child(fine); fine.shape(RockHeap.cone(cc.x - 1.2, cc.z, h), Rect2(cc.x - 1.2 - q, cc.z - q, q * 2.0, q * 2.0), 0.3, true, 900, 0.30, 5)
+	var L := Label3D.new(); L.text = "РУДНЫЙ СКЛАД\nразгрузка по команде горного мастера"; L.font_size = 80; L.outline_size = 0; L.modulate = Color(0.85, 0.85, 0.84); L.shaded = true; L.double_sided = false; L.pixel_size = 0.0038; add_child(L); L.position = Vector3(bx, by + 2.85, bz + 0.12); var tw: float = OverlandConveyor.text_px(L) * L.pixel_size; if tw > 5.6: L.pixel_size *= 5.6 / tw
+	CrusherPlant.build(self, T); OverlandConveyor.start(self, T); var sr := SlopeRadar.new(); add_child(sr); sr.setup(T); var pd := PitDrain.new(); add_child(pd); pd.setup(T); var ds := DroneSurvey.new(); add_child(ds); ds.setup(T); var cc := CrusherPlant.OUT_HEAD; var h := 7.0; var q := h / RockHeap.TAN + 3.0; var fine := RockHeap.new(); add_child(fine); fine.shape(RockHeap.cone(cc.x - 1.2, cc.z, h), Rect2(cc.x - 1.2 - q, cc.z - q, q * 2.0, q * 2.0), 0.3, true, 900, 0.30, 5)
 
 func rom_spot() -> Dictionary:
 	var R := Layout.ROM_DUMP; var k := (rom_index % 5) - 2; rom_index += 1
@@ -139,7 +139,7 @@ class MuckPile extends MeshInstance3D:
 	var max_t := 9000.0
 	var tonnes := 9000.0
 	var F: Dictionary
-	var heap: RockHeap; var _drawn := -1.0
+	var heap: RockHeap; var _drawn := -1.0; var prof := Callable()
 	func setup(face: Dictionary) -> void: F = face
 	func _ready() -> void:
 		var c: Vector3 = F.E + F.f * 14.0
@@ -148,7 +148,9 @@ class MuckPile extends MeshInstance3D:
 	## Развал отступает от ковша: перестраивается через каждые 2 % объёма
 	func update_mesh() -> void:
 		var k := clampf(tonnes / max_t, 0.0, 1.0); if heap == null or (_drawn >= 0.0 and absf(k - _drawn) < 0.02 and k < 1.0 and k > 0.0): return
-		_drawn = k; var c := global_position; heap.shape(RockHeap.muck(c, F.f, F.s, k, 7.0), Rect2(c.x - 24.0, c.z - 24.0, 48.0, 48.0), 0.42, F.material == "ore", int(300.0 + 1500.0 * k), 1.25, 9 if F.material == "ore" else 8)
+		_drawn = k; var c := global_position; prof = RockHeap.muck(c, F.f, F.s, k, 7.0); heap.shape(prof, Rect2(c.x - 24.0, c.z - 24.0, 48.0, 48.0), 0.42, F.material == "ore", int(300.0 + 1500.0 * k), 1.25, 9 if F.material == "ore" else 8)
+	## Высота породы над площадкой забоя в точке мира
+	func height(x: float, z: float) -> float: return maxf(0.0, prof.call(x, z)) if prof.is_valid() else 0.0
 	func take(t: float) -> float:
 		var got := minf(t, tonnes); tonnes -= got; update_mesh(); return got
 	func refill() -> void:

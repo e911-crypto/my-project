@@ -13,7 +13,7 @@ static func run(m, dir: String) -> void:
 		var q: PackedStringArray = str(m.args.truck).split(","); var t: HaulTruck = null
 		for v in m.vehicles: if v is HaulTruck and t == null: t = v
 		t.freeze = true; t.process_mode = Node.PROCESS_MODE_DISABLED; t.global_transform = TruckShots.stand(m, Vector2(float(q[0]), float(q[1])), deg_to_rad(float(q[2])))
-		for w in t.wheels: w.position.y = ModelHD785.R
+		t._rest_pose()
 		t.load_type = "rock"; t.load_t = 88.0; t._update_load()
 	if m.args.has("probe"):                                          # высоты и виды поверхности отвала — без картинки (можно --headless)
 		var T: Terrain = m.terrain

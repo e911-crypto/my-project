@@ -284,7 +284,7 @@ func build_visual(T) -> void:
 	side = RoadSide.new(); add_child(side); side.setup(self, T, t_n)                 # карта расстояний, валики, предохранительный вал, камни
 	for ty in mats: mats[ty].set_shader_parameter("lf_sdf", side.sdf); T.maps.mats.append(mats[ty])
 	town = TownGround.new(); add_child(town); town.setup(self, T, t_n)              # асфальт, бордюры, брусчатка и газоны городка
-	for D in [VegMap.new(), CliffKit.new(), PitRocks.new(), SteppeRocks.new(), NearRelief.new(), SteppeGrass.new(), StoneField.new(), Scrub.new(), SnowField.new()]: T.add_child(D); D.setup(T)      # осыпи уступов, подробный рельеф и трава вокруг камеры
+	for D in [VegMap.new(), CliffKit.new(), PitRocks.new(), PitEdge.new(), SteppeRocks.new(), NearRelief.new(), SteppeGrass.new(), StoneField.new(), Scrub.new(), SnowField.new()]: T.add_child(D); D.setup(T)      # осыпи уступов, подробный рельеф и трава вокруг камеры
 
 ## Сплошная площадка с тем же покрытием: кромка с плавным сходом по периметру, под дорогой — перекрытие
 func _pad(T, x0: float, z0: float, x1: float, z1: float, m: Material) -> void:

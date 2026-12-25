@@ -30,23 +30,27 @@ float fbm(vec3 p) { return vn(p) * 0.5 + vn(p * 2.13) * 0.3 + vn(p * 4.31) * 0.2
 
 void fragment() {
 	float wet = clamp(ground_wet, 0.0, 1.0);
-	float n = fbm(lp * 1.3);
-	// налёт снизу: плавный переход вверх с рваной кромкой (не пятнами)
-	float low = 1.0 - smoothstep(dirt_h * 0.25, dirt_h * (0.75 + 0.35 * n), hy);
-	// брызги: мелкие и редкие, только в нижней половине машины
-	float sp = fbm(lp * 4.2 + vec3(3.1));                                   // крупные брызги (не мерцающие точки), только низ машины
-	float splash = smoothstep(0.66, 0.8, sp) * (1.0 - smoothstep(dirt_h * 0.6, dirt_h * 1.05, hy));
+	float fw = length(fwidth(lp));
+	float n = fbm(lp * 1.3); float n2 = fbm(lp * 7.3 + vec3(3.1));
+	float fine = mix(vn(lp * 43.0) * 0.5 + vn(lp * 97.0) * 0.5, 0.5, smoothstep(0.005, 0.016, fw));      // зерно пыли, вдали — ровный тон
+	float g = n2 * 0.5 + n * 0.2 + fine * 0.3; float h = hy / dirt_h;
+	// снизу вверх: ровная плёнка пыли, плотнее к низу; край размыт, без пятен
+	float low = 1.0 - smoothstep(0.05, 0.62 + 0.45 * n, h);
+	float film = low * (0.30 + 0.34 * low) * (0.62 + 0.76 * g);
+	// мелкие брызги из-под колёс: капли 5…15 мм, у самого низа гуще
+	float sp = max(smoothstep(0.80, 0.90, vn(lp * 71.0 + vec3(7.0)) * 0.75 + n2 * 0.35), smoothstep(0.86, 0.95, vn(lp * 33.0) * 0.72 + n2 * 0.38)) * (1.0 - smoothstep(0.004, 0.012, fw));
+	float splash = low * low * sp * 0.55;
 	// подтёки вниз по вертикальным бортам
-	float streak = smoothstep(0.66, 0.82, fbm(vec3(lp.x * 9.0, lp.y * 0.7, lp.z * 9.0))) * (1.0 - smoothstep(dirt_h * 0.6, dirt_h * 1.6, hy)) * (1.0 - abs(wn.y));
-	// лёгкая пыль на горизонтальных поверхностях
-	float top = smoothstep(0.6, 0.95, wn.y) * (0.25 + 0.25 * n) * (1.0 - smoothstep(dirt_h * 1.2, dirt_h * 1.8, hy));   // пыль на горизонтальном, кроме высоко (козырёк кузова)
-	float m = clamp(low * (0.45 + 0.35 * n) + splash * 0.3 + streak * 0.3 + top * 0.25, 0.0, 1.0) * dirt_k;
-	// высохшая грязь карьера — серо-бурая (альбедо ≈ 0,3–0,4), мокрая — тёмная
-	vec3 dust = vec3(0.42, 0.37, 0.31) * (0.88 + 0.24 * n);
+	float streak = smoothstep(0.55, 0.90, fbm(vec3(lp.x * 11.0, lp.y * 0.6, lp.z * 11.0))) * (1.0 - smoothstep(0.5, 1.5, h)) * (1.0 - abs(wn.y));
+	// осевшая пыль: полки, крылья, настилы — на любой высоте, выше слабее
+	float top = smoothstep(0.45, 0.95, wn.y) * (0.45 + 0.55 * g) * (1.0 - 0.6 * smoothstep(0.9, 1.9, h));
+	float m = clamp(max(max(film, top * 0.60) + splash, 0.0) + streak * 0.14, 0.0, 1.0) * mix(dirt_k, 1.0, 0.25 * splash);
+	// пыль дорог карьера — охристо-бурая (сухая), мокрая — тёмная
+	vec3 dust = vec3(0.385, 0.310, 0.220) * (0.80 + 0.40 * g);
 	vec3 mud = vec3(0.16, 0.12, 0.09) * (0.85 + 0.3 * n);
-	float mw = clamp(wet * (low + splash) * 1.2, 0.0, 1.0);
+	float mw = clamp(wet * (low + splash) * 1.2, 0.0, 1.0); m = clamp(m * (1.0 + 0.5 * mw), 0.0, 1.0);
 	ALBEDO = mix(dust, mud, mw);
 	ROUGHNESS = mix(0.95, 0.4, mw);
 	SPECULAR = 0.3;
-	ALPHA = clamp(m, 0.0, 0.75);
+	ALPHA = clamp(m, 0.0, 0.88);
 }

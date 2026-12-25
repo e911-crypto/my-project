@@ -123,9 +123,9 @@ void sky() {
 		if (el > 0.01) {                                                                 // перистые, 9 км: волокна по ветру
 			// карта ci_map (tools/town/cirrus.py): ледяные кристаллы падают из зародышей и сносятся ветром — пряди с загнутыми концами, а не растянутый шум; второй слой повёрнут и крупнее, поэтому узор не повторяется
 			float t = 9000.0 / (el + 0.035); vec2 q = d.xz * t + cl_off * 1.6; vec2 u = vec2(dot(q, vec2(0.94, 0.34)), dot(q, vec2(-0.34, 0.94)));
-			vec2 ua = u / 40000.0 + vec2(0.22, 0.0), ub = vec2(u.x * 0.8 + u.y * 0.6, u.y * 0.8 - u.x * 0.6) / 71000.0 + vec2(0.04, 0.15); vec3 A = AT_CUBEMAP_PASS ? textureLod(ci_map, ua, 4.0).rgb : texture(ci_map, ua).rgb, B = AT_CUBEMAP_PASS ? textureLod(ci_map, ub, 4.0).rgb : texture(ci_map, ub).rgb;
-			float veil = smoothstep(0.78 - cl_ci * 0.60, 1.12 - cl_ci * 0.45, A.g * 0.6 + B.g * 0.4), fib = A.r * (0.62 + 0.38 * B.r), ci = veil * (0.10 + 0.90 * pow(smoothstep(0.30, 1.0, fib * 0.85 + veil * 0.22), 1.5)) * 0.46 * smoothstep(0.03, 0.22, el);
-			ci += smoothstep(0.80, 0.98, B.g) * smoothstep(0.52, 0.92, A.b) * cl_ci * 0.16 * smoothstep(0.10, 0.35, el);      // местами — мелкая рябь перисто-кучевых
+			// волокна берутся с размытых уровней карты, у горизонта — сильнее: в перспективе резкие пряди сжимаются в волнистые полосы (заказчик: «Волнистые полосы облаков бесят ужасно»); ряби нет
+			vec2 ua = u / 40000.0 + vec2(0.22, 0.0), ub = vec2(u.x * 0.8 + u.y * 0.6, u.y * 0.8 - u.x * 0.6) / 71000.0 + vec2(0.04, 0.15); float cb = AT_CUBEMAP_PASS ? 5.0 : mix(5.6, 4.1, smoothstep(0.08, 0.75, el)); vec3 A = textureLod(ci_map, ua, cb).rgb, B = textureLod(ci_map, ub, cb).rgb;
+			float veil = smoothstep(0.70 - cl_ci * 0.55, 1.10 - cl_ci * 0.40, A.g * 0.6 + B.g * 0.4), fib = A.r * 0.6 + B.r * 0.4, ci = veil * mix(0.55, 1.0, smoothstep(0.38, 0.72, fib)) * 0.24 * smoothstep(0.03, 0.26, el);
 			vec3 cc = rods(Ts * (0.30 + 0.9 * pow(max(sd, 0.0), 6.0)) + amb_up * 0.7); col = mix(col, cc, ci); vis *= 1.0 - ci * 0.6;
 		}
 		if (!AT_CUBEMAP_PASS && tr_n > 0 && el > 0.0) {                                    // самолёты и следы за ними: выше кучевых, поэтому рисуются до них

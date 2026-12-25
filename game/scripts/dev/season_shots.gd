@@ -11,9 +11,9 @@ static func mem(tag: String) -> void:
 		if l.begins_with("VmRSS") or l.begins_with("VmSwap"): tot += int(l.get_slice(":", 1).strip_edges().get_slice(" ", 0)) / 1024
 	print("ПАМЯТЬ ", tag, ": всего ", tot, ", движок ", OS.get_static_memory_usage() / 1048576, ", текстуры ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, ", буферы ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576, ", видео ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, ", конвейеров ", range(6, 11).map(func(i: int) -> int: return RenderingServer.get_rendering_info(i)))
 static func _watch(m, dir: String) -> Array:
-	var f := dir + "/cmd.txt"; print("ЖДУ КОМАНД"); RenderingServer.render_loop_enabled = false
+	var f := dir + "/cmd.txt"; print("ЖДУ КОМАНД"); RenderingServer.render_loop_enabled = false; m.get_viewport().disable_3d = true
 	while not FileAccess.file_exists(f): await m.get_tree().create_timer(0.3, true, false, true).timeout
-	RenderingServer.render_loop_enabled = true
+	RenderingServer.render_loop_enabled = true; m.get_viewport().disable_3d = false
 	var L := FileAccess.get_file_as_string(f).split("\n", false); DirAccess.remove_absolute(f); var out: Array = []
 	for s: String in L:
 		var w := s.strip_edges().split(" ", false); if w.is_empty(): continue
@@ -29,13 +29,19 @@ static func _watch(m, dir: String) -> Array:
 	return out if not out.is_empty() else await _watch(m, dir)
 static func run(m, dir: String) -> void:
 	RayScene.open_q = float(m.args.get("openq", "1")); DirAccess.make_dir_recursive_absolute(dir); var tree: SceneTree = m.get_tree(); var vp: Viewport = m.get_viewport(); var a: Dictionary = m.args; var e = m.env_ctrl; var W := WeatherFront.me; var SF := SnowField.get_me()
+	# техника оседает на подвеске и встаёт на грунт до того, как время остановится (IMG_2760: снималась до первого шага физики)
+	if m.args.has("aux"): DemoFleet.put(m, str(m.args.aux))      # машины для съёмки: --aux=вид,x,z,курс°;…
+	# render_loop_enabled одного мало: пока у RenderingDevice есть незагруженные ресурсы, Main::iteration всё равно рисует полный кадр (4K × 48 проходов)
+	RenderingServer.render_loop_enabled = false; vp.disable_3d = true; var tq := Time.get_ticks_msec(); var f0 := Engine.get_frames_drawn()
+	for i in 120: await m.get_tree().physics_frame
+	RenderingServer.render_loop_enabled = true; vp.disable_3d = false; print("ТЕХНИКА встала за ", Time.get_ticks_msec() - tq, " мс, нарисовано кадров ", Engine.get_frames_drawn() - f0)
 	m.hud.visible = false; m.rig.set_process(false); m.rig.set_physics_process(false); var t: HaulTruck = null
 	for v in m.vehicles:
 		if v is Node: v.process_mode = Node.PROCESS_MODE_DISABLED
 		if v is HaulTruck and t == null: t = v
 	if a.has("truck"):
 		var q: PackedStringArray = str(a.truck).split(","); t.freeze = true; t.global_transform = TruckShots.stand(m, Vector2(float(q[0]), float(q[1])), deg_to_rad(float(q[2])))
-		for w in t.wheels: w.position.y = ModelHD785.R
+		t._rest_pose()
 		t.load_type = "rock"; t.load_t = 88.0; t._update_load()
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED; vp.msaa_3d = Viewport.MSAA_DISABLED if int(a.get("msaa", "0")) == 0 else Viewport.MSAA_4X; vp.use_taa = false; vp.texture_mipmap_bias = -0.5 if vp.msaa_3d != Viewport.MSAA_DISABLED else 0.0;      # без сглаживания (разрешил заказчик 24.12.2026: быстрее); --msaa=1 включает
 	vp.scaling_3d_scale = float(a.get("ss", "1.5"))      # снимок: полуторный запас точек вместо сглаживания, которое мылит
@@ -50,9 +56,12 @@ static func run(m, dir: String) -> void:
 		W.wind_fix = float(k[10]) if k.size() > 10 and k[10] != "" else (0.6 if k[4] == "snow" else -1.0); W.aim(k[4], true); W.hold = -1.0; W._ft = 99.0; e.wet_fixed = float(k[8]); e.weather_timer = 1.0e9; VegWater.jump((int(k[1]) - 1) * 30.4 + int(k[2]), float(k[8]) if int(k[1]) in [4, 5, 6, 7, 8, 9] else 0.0); SF.base.fill(0.0); SF.hs = float(k[5]); SF.fresh = minf(SF.hs, 0.06); SF.glaze = float(k[7]); SF.storm = float(k[6])
 		if SF.hs > 0.0:
 			var R := SnowField.blow(m.terrain.h, m.terrain.n, W.ang); SF.pat = R[0]; SF.expo = R[1]; SF._ang = W.ang
-		SF.upload(); var c: PackedStringArray = str(k[9] if k.size() > 9 else a.view).split(","); var x := float(c[0]); var z := float(c[2]); var y: float = float(c[1]) if float(c[1]) > -900.0 else m.terrain.height_at(x, z) + 1000.0 + float(c[1])
+		SF.upload(); var c: PackedStringArray = str(k[9] if k.size() > 9 else a.view).split(","); var dv: Array = DemoFleet.view(m, c) if c[0] in ["eye", "@"] else []
+		if not dv.is_empty(): var vo: Vector3 = (dv[0] as Transform3D).origin; c = PackedStringArray([str(vo.x), str(vo.y), str(vo.z), "0", "0", "0.5", str(dv[1])])
+		var x := float(c[0]); var z := float(c[2]); var y: float = float(c[1]) if float(c[1]) > -900.0 else m.terrain.height_at(x, z) + 1000.0 + float(c[1])
 		m.rig.set_view(Vector3(x, y, z), deg_to_rad(float(c[3])), deg_to_rad(float(c[4])), float(c[5])); var cam: Camera3D = m.rig.cam; if not m.has_meta("fov"): m.set_meta("fov", [cam.fov, cam.near])
-		cam.fov = float(c[6]) if c.size() > 6 else m.get_meta("fov")[0]; cam.near = minf(m.get_meta("fov")[1], float(c[5]) * 0.12); var cm := cam.cull_mask
+		cam.fov = float(c[6]) if c.size() > 6 else m.get_meta("fov")[0]; cam.near = minf(m.get_meta("fov")[1], float(c[5]) * 0.12) if dv.is_empty() else float(dv[2]); if not dv.is_empty(): cam.global_transform = dv[0]
+		var cm := cam.cull_mask
 		cam.cull_mask = 0; e.sun.shadow_enabled = false; vp.scaling_3d_scale = 0.25; for i in 6: await RenderingServer.frame_post_draw      # прогрев света неба без геометрии: программный рендер считает вершины одним потоком
 		for g: GPUParticles3D in [Precip.me.rain, Precip.me.snow]: if g.emitting: g.preprocess = g.lifetime; g.restart()
 		mem("небо прогрето"); if TownProps.me != null: TownProps.me._t = 0.0      # фонари включаются раз в секунду — перед снимком сразу

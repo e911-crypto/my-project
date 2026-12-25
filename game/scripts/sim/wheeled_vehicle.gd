@@ -322,6 +322,10 @@ func _check_traffic(dt: float):
 	for i in range(ri, route.size()):
 		if d > 45.0: break
 		if i > ri: d += Vector2(route[i].p.x - route[i - 1].p.x, route[i].p.z - route[i - 1].p.z).length()
+		var ed = route[i].edge      # участок закрыт (SlopeRadar): стоять до него; тот, кто уже внутри, уезжает
+		if ed != null and ed.has("shut") and SlopeRadar.closed(ed, route[i].seg):
+			if route[ri].edge != null and SlopeRadar.closed(route[ri].edge, route[ri].seg) and i == ri: break
+			stop_at = maxf(0.0, d - 22.0) if stop_at == null else minf(stop_at, maxf(0.0, d - 22.0)); wait_reason = "Проезд закрыт: оползневая опасность"; break
 		var nd: String = route[i].node
 		if nd == "" or roads.nodes[nd].degree < 3 or locks.has(nd): continue
 		if roads.try_lock(nd, self): locks[nd] = true

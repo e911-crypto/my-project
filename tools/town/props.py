@@ -9,7 +9,10 @@ def put(mat,V,F,smooth=None,N_=None,UV=None):      # грани-многоуго
     CUR.setdefault(mat,[]).append((V,F,N_,UV))
 def emit(bm,mat,M=None,ang=35):
     if M is not None: bm.transform(M)
-    if all(len(e.link_faces)==2 for e in bm.edges): bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:])      # замкнутое тело: нормали наружу
+    if all(len(e.link_faces)==2 for e in bm.edges):      # замкнутое тело: нормали наружу; Blender у тонких плит иногда выворачивает их внутрь — проверка по знаку объёма
+        bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:]); bm.normal_update()
+        c0=sum((v.co for v in bm.verts),Vector())/len(bm.verts)
+        if sum((f.calc_center_median()-c0).dot(f.normal)*f.calc_area() for f in bm.faces)<0: bmesh.ops.reverse_faces(bm,faces=bm.faces[:])
     bmesh.ops.triangulate(bm,faces=bm.faces[:]); bm.normal_update(); V=[];N_=[];F=[]; c=math.cos(math.radians(ang))
     for f in bm.faces:
         i=len(V)

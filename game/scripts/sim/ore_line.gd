@@ -26,7 +26,7 @@ func toggle() -> void: want = not want; G.add_log("Диспетчер фабри
 
 func _physics_process(dt: float) -> void:
 	if c == null or G.world == null or G.world.get("mining") == null or G.world.mining == null: return
-	var M_ = G.world.mining; var wind: float = WeatherFront.me.wind if WeatherFront.me != null and WeatherFront.me.get("wind") != null else 0.0; var lock := ""
+	var M_ = G.world.mining; var wind: float = WeatherFront.me.now.length() if WeatherFront.me != null else 0.0; var lock := ""
 	if stock > CAP: lock = "склад фабрики полон"
 	elif wind > 22.0: lock = "ветер сильнее 22 м/с"
 	_pt += dt

@@ -59,7 +59,7 @@ const E2_E := 0.83   # горизонт −36: дорога и забой №2 �
 static func _face_from_queue(q: Vector3, f: Vector3) -> Dictionary:
 	var s := Vector3(-f.z, 0, f.x)
 	var S := q + f * 33.0
-	var E := S - s * 11.5 + f
+	var E := S - s * 9.8 + f      # PC1250SP-7 достаёт до середины кузова на высоте разгрузки 7,6…8,5 м при вылете ≤ 10,3 м
 	return {"E": E, "f": f, "s": s, "Q": q, "S": S}
 
 static func faces() -> Dictionary:

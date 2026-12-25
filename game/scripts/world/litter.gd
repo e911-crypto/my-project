@@ -28,6 +28,7 @@ func setup(t: Terrain, g: TownGround) -> void:
 			items.append(_item(k, p))
 	_around_bins()
 	for it: Dictionary in items:
+		if OUT.has(it.k): it.p = _clear(it.p, float(OUT[it.k]) * float(it.s))
 		it.p.y = _floor(it.p.x, it.p.z); var id := "%s_%d" % [it.k, it.v]; if not mms.has(id): mms[id] = []
 		it.i = mms[id].size(); mms[id].append(it)
 	for id: String in mms:
@@ -41,6 +42,16 @@ func setup(t: Terrain, g: TownGround) -> void:
 			R.append([c, h[0].snapped(Vector2(0.1, 0.1)), h[1].snapped(Vector2(0.01, 0.01)), h[2].snapped(Vector2(0.01, 0.01))])
 		R.sort_custom(func(p, q): return p[0] > q[0]); print("КУЧИ ", R.slice(0, 40))
 
+## Банка, бутылка, стакан и пакет не входят в камень борта: отодвигаются от грани на свой размер
+const OUT := {"can": 0.066, "bottle": 0.11, "cup": 0.055, "bag": 0.13, "paper": 0.05, "wrap": 0.022, "leaf": 0.018}
+func _clear(p: Vector3, r: float) -> Vector3:
+	for tr in 5:
+		var y := _floor(p.x, p.z); var push := Vector3.ZERO
+		for i in 12:
+			var d := Vector3(cos(TAU * i / 12.0), 0, sin(TAU * i / 12.0)); if _floor(p.x + d.x * r, p.z + d.z * r) - y > 0.04: push -= d
+		if push.length() < 0.1: break
+		p += push.normalized() * r * 0.35
+	return p
 func _item(k: String, p: Vector2) -> Dictionary: var d: Dictionary = KIND[k]; return {"k": k, "v": rng.randi() % int(d.v), "p": Vector3(p.x, 0.0, p.y), "u": Vector3.ZERO, "h": 0.0, "q": Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, (PI if rng.randf() < 0.4 else 0.0) if k in ["leaf", "wrap", "cap"] else 0.0), "w": Vector3.ZERO, "s": rng.randf_range(0.8, 1.2) * (0.55 if k == "paper" else (1.0 if k != "can" and k != "bottle" else 0.95)), "c": rng.randf(), "mv": true, "i": 0}
 ## Промахнулись мимо урны: у каждой урны, бака, курилки и лавки лежит то, что не долетело. Гуще у самой урны, реже дальше; у задней стенки и ножек больше — там не достаёт метла.
 const MISS := {"bin": [["butt", 1, 4], ["wrap", 1, 2], ["paper", 1, 2], ["cup", 0, 1], ["cap", 0, 1], ["can", 0, 1]], "smoke": [["butt", 6, 13], ["wrap", 1, 2], ["paper", 0, 1], ["cup", 0, 1]],

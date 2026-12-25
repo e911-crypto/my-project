@@ -58,7 +58,7 @@ static func _puff_tex() -> Texture2D:
 ## Грязь и пыль на технике (слой поверх материалов модели): k — загрязнённость, высота зоны налипшей грязи — по габаритам
 const DIRT_SH := preload("res://shaders/vehicle_dirt.gdshader")
 static var _dirt_mat: ShaderMaterial
-const DIRT_K := {"haul": 0.1, "excavator": 0.75, "dozer": 0.85, "loader": 0.75, "grader": 0.65, "drill": 0.7, "ural_prm": 0.6, "uaz": 0.5,
+const DIRT_K := {"haul": 0.1, "excavator": 0.75, "dozer": 0.85, "loader": 0.75, "grader": 0.65, "drill": 0.42, "ural_prm": 0.6, "uaz": 0.5,
 	"hilux": 0.45, "l200": 0.45, "patriot": 0.45, "paz": 0.3, "kamaz_bus": 0.3}
 static func apply_dirt(root: Node3D, kind: String) -> void:
 	if root.has_node("Soiling"): return                      # у нового самосвала загрязнение — в самом материале (Soiling)
@@ -66,7 +66,7 @@ static func apply_dirt(root: Node3D, kind: String) -> void:
 	var k: float = DIRT_K.get(kind, 0.5)
 	var dims: Vector3 = root.get("dims") if root.get("dims") != null else Vector3(3, 3, 8)
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		if mi.name == "BladePrism": continue
+		if mi.name == "BladePrism" or mi.has_meta("decal"): continue      # надпись с прозрачным фоном: плёнка грязи ложилась бы видимым прямоугольником
 		mi.material_overlay = _dirt_mat
 		mi.set_instance_shader_parameter("dirt_k", k)
 		mi.set_instance_shader_parameter("dirt_y0", mi.global_position.y - root.global_position.y)

@@ -14,7 +14,7 @@ var _vc: Variant = null
 func setup(t: Terrain) -> void:
 	T = t; name = "Scrub"; var r := RandomNumberGenerator.new(); r.seed = 77123; var tris := 0
 	for q in LAYERS.size():
-		var A: Dictionary = LAYERS[q]; var m := ShaderMaterial.new(); m.shader = load("res://shaders/scrub.gdshader"); T.maps.bind(m)
+		var A: Dictionary = LAYERS[q]; var m := ShaderMaterial.new(); m.shader = load("res://shaders/scrub.gdshader"); T.maps.bind(m); T.maps.mats.append(m)
 		for s: String in ["lf_sdf", "nr_hole"]: m.set_shader_parameter(s, T.material.get_shader_parameter(s))
 		m.set_shader_parameter("wide", A.wide); m.set_shader_parameter("shrub", A.shrub); m.set_shader_parameter("jitter", A.cell / sqrt(float(A.n)) * 0.9)
 		var L := ScatterLayer.new(self, A, [0, 1, 2].map(func(_w: int) -> Mesh: return _shrub(r, 13, 3, 24) if q == 0 else (_shrub(r, 4, 0, 6, 6.0) if q == 1 else _weed(r, 7 if q == 2 else 4, q == 2))), m, 4 if A.shrub > 0.5 else 5, A.shadow); _l.append(L); tris += L.tris

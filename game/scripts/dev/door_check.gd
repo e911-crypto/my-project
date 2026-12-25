@@ -9,8 +9,12 @@ static func run(m, only := -1) -> void:
 	for d: AutoDoor in ds:
 		n += 1; var bb: AABB = d.leaf.mesh.get_aabb(); var worst := {}; var tx := bb.size.x < bb.size.z      # тонкая ось полотна — x или z
 		# полотно 46 мм без ручек и отдельно ручка у свободного края
+		var th := 0.046; var tc := 0.0; var ft := Vector2(INF, -INF)      # тонкие створки (кабины из панелей 13 мм): толщина по петлевой половине, где нет ручки
+		for v: Vector3 in d.leaf.mesh.get_faces():
+			if absf(v.z if tx else v.x) < 0.4 * (bb.size.z if tx else bb.size.x): ft = Vector2(minf(ft.x, v.x if tx else v.z), maxf(ft.y, v.x if tx else v.z))
+		if ft.y - ft.x > 0.004 and ft.y - ft.x < th: th = ft.y - ft.x; tc = (ft.x + ft.y) * 0.5
 		var parts := []; var L := (bb.size.z if tx else bb.size.x) - 0.012; var mid := bb.position.z + bb.size.z * 0.5 if tx else bb.position.x + bb.size.x * 0.5
-		parts.append([Vector3(0.046, bb.size.y - 0.012, L) if tx else Vector3(L, bb.size.y - 0.012, 0.046), Vector3(0, bb.get_center().y, mid) if tx else Vector3(mid, bb.get_center().y, 0)])
+		parts.append([Vector3(th, bb.size.y - 0.012, L) if tx else Vector3(L, bb.size.y - 0.012, th), Vector3(tc, bb.get_center().y, mid) if tx else Vector3(mid, bb.get_center().y, tc)])
 		var far := mid + signf(mid) * (L * 0.5 - 0.09); parts.append([Vector3(bb.size.x, 0.3, 0.028) if tx else Vector3(0.028, 0.3, bb.size.z), Vector3(0, bb.position.y + 1.07, far) if tx else Vector3(far, bb.position.y + 1.07, 0)])
 		for pt in parts:
 			var bs := BoxShape3D.new(); bs.size = pt[0]; bs.margin = 0.001; var q := PhysicsShapeQueryParameters3D.new(); q.shape = bs; q.margin = 0.0; q.exclude = [d.body.get_rid()]
@@ -28,6 +32,6 @@ static func run(m, only := -1) -> void:
 		if maxf(d.lim.x, d.lim.y) < 1.4: few += 1; print("МАЛЫЙ ХОД ", b, " ", d.lim)
 		if minf(d.lim.x, d.lim.y) < 1.4: one += 1
 		if side.is_empty(): ok += 1; tot[b][1] += 1
-		else: print("ДВЕРЬ ", b, " ", d.name, " в ", d.global_position.snapped(Vector3.ONE * 0.01), " ширина ", snappedf(L, 0.01), " задевает: ", worst)
+		else: print("ДВЕРЬ ", b, " ", d.name, " в ", d.global_position.snapped(Vector3.ONE * 0.01), " ширина ", snappedf(L, 0.01), " толщина ", snappedf(th, 0.001), " задевает: ", worst)
 	print("ДВЕРИ всего ", n, ", ничего не задевают ", ok, " (из всех: односторонних ", one, ", с ходом меньше 80° ", few, ")"); for b in tot: print("  ", b, ": створок ", tot[b][0], ", свободно ", tot[b][1])
 	print("КОНЕЦ ПРОВЕРКИ ДВЕРЕЙ"); OS.kill(OS.get_process_id())

@@ -14,6 +14,7 @@ uniform float shrub = 0.0;       // 1 — куст, 0 — сухостой
 uniform vec3 veg_color : source_color = vec3(0.56, 0.54, 0.3);
 uniform float veg_k = 0.65;
 uniform float inv_n = 0.001;
+uniform float sun_k = 0.0;       // доля солнца (GroundMaps.air)
 uniform sampler2D vm_b : filter_linear, repeat_disable, hint_default_black;      // VegMap: кусты, сухостой, камни, голый грунт
 uniform float leaf_k = 1.0;       // листва на кустах 0…1
 uniform float leaf_y = 0.0;       // осенняя желтизна 0…1
@@ -58,5 +59,6 @@ void vertex() {
 
 void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v_nrm), 0.0)).xyz);
-	ALBEDO = min(v_col * 0.78 * cloud_light(v_w), vec3(1.0)); ROUGHNESS = 0.82; SPECULAR = 0.22; BACKLIGHT = v_col * 0.35;
+	ALBEDO = min(v_col * 0.78 * cloud_light(v_w), vec3(1.0)); ROUGHNESS = 0.82; SPECULAR = 0.22; BACKLIGHT = v_col * 0.75;      // лист и стебель тонкие: против солнца светятся
+	EMISSION = cloud_light(v_w) * v_col * 0.78 * vec3(0.24, 0.27, 0.31) * sun_k;      // рассеянный свет неба внутри куста
 }

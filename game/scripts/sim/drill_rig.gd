@@ -1,117 +1,117 @@
 class_name DrillRig
 extends AuxVehicle
-## Буровой станок Epiroc DML HP (обслуживание и бурение — подрядчик ТОО «Ken Group»)
-## (вращательно-ударное бурение взрывных скважин Ø 150–270 мм, глубина до 53 м,
-## дизель CAT C27 597 кВт, компрессор высокого давления — исполнение HP). Габариты и масса в игре — оценка.
-## Гусеничный ход, кабина спереди слева, машинное отделение с компрессором сзади, пылеуловитель, кассета штанг,
-## 3 выносные гидроопоры, мачта: лёжа на раме при переезде, вертикально при бурении.
+## Буровой станок Epiroc DML HP (обслуживание и бурение — подрядчик ТОО «Ken Group»): вращательно-ударное бурение взрывных скважин, дизель CAT C27, компрессор высокого давления.
+## Наружная модель и кабина — DmlHp (docs/measure/dml_hp.md). Здесь — работа: опоры до грунта, подъём мачты двумя цилиндрами, бурение в два прохода с наращиванием штанги из кассеты, буровая мелочь у устья.
 
 var mast: Node3D
 var head: Node3D
 var rod: Node3D
-var jacks: Array = []
+var stub: Node3D            # нижняя штанга, оставленная в скважине при наращивании
+var carousel: Node3D        # кассета со штангами
+var curtain: Node3D
+var hoses: MeshInstance3D
+var eye: Marker3D           # глаза бурильщика — для вида от первого лица
+var jacks: Array = []; var lifts: Array = []; var spare: Array = []; var lamps: Array = []
+var lens: StandardMaterial3D; var beacon: StandardMaterial3D
 var holes_done := 0
 var drilling := false
+const FEED := 2.3 / 60.0    # подача при бурении, м/с (ОЦЕНКА: 2,3 м/мин для Ø 250 мм в породе средней крепости)
+var _hy := 1e9; var _mx := 1e9; var _p0 := Vector3.INF; var _yaw0 := 0.0; var _bt := 0.0; var _cc := Vector3.ZERO
 
 static func make(no: String) -> DrillRig:
 	var d := DrillRig.new()
 	d.number = no; d.model_name = "Epiroc DML HP"; d.kind = "drill"; d.kind_name = "Буровой станок"
-	d.fuel_cap = 1500.0; d.fuel = 1200.0; d.dims = Vector3(5.0, 4.5, 11.0); d.wheelbase = 6.0; d.priority = 3
+	d.fuel_cap = 1500.0; d.fuel = 1200.0; d.dims = Vector3(5.4, 4.5, 11.0); d.wheelbase = 4.1; d.priority = 3
 	d._build()
 	return d
 
-func _m(c: Color, r := 0.6, met := 0.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = r; m.metallic = met; return m
-
 func _build() -> void:
-	var k := Kit.new()
-	var yel := _m(Color(0.98, 0.76, 0.05), 0.5); var dark := _m(Color(0.13, 0.13, 0.14), 0.7, 0.3); var steel := _m(Color(0.45, 0.46, 0.48), 0.4, 0.7)
-	var glass := _m(Color(0.25, 0.35, 0.42), 0.1, 0.3); var grey := _m(Color(0.55, 0.56, 0.58), 0.6, 0.4); var red := _m(Color(0.75, 0.1, 0.06), 0.5)
-	# гусеничный ход: рамы, башмаки, звёздочки, ленивцы, катки
-	for sx in [-1.95, 1.95]:
-		k.box(dark, Vector3(0.9, 1.0, 7.2), Vector3(sx, 0.55, 0))
-		for i in 30: k.box(dark, Vector3(0.95, 0.08, 0.2), Vector3(sx, 1.07, -3.6 + i * 0.245))
-		for z in [-3.4, 3.4]: k.cyl(steel, 0.52, 0.52, 0.7, Vector3(sx, 0.55, z), Vector3(0, 0, PI / 2), 14)
-		for i in 6: k.cyl(steel, 0.22, 0.22, 0.6, Vector3(sx, 0.25, -2.5 + i * 1.0), Vector3(0, 0, PI / 2), 10)
-	# рама-платформа и площадки с перилами
-	k.box(yel, Vector3(4.6, 0.5, 9.6), Vector3(0, 1.35, 0.4))
-	for sx in [-2.3, 2.3]: k.box(steel, Vector3(0.05, 1.0, 9.4), Vector3(sx, 2.1, 0.4))
-	# машинное отделение (двигатель CAT C27, компрессор HP), жалюзи, выхлоп
-	k.box(yel, Vector3(4.2, 2.6, 4.6), Vector3(0, 2.9, -2.4))
-	for sx in [-1.0, 1.0]:
-		for i in 7: k.box(dark, Vector3(0.03, 0.06, 1.8), Vector3(sx * 2.11, 2.2 + i * 0.22, -3.2))
-		k.box(_m(Color(0.95, 0.72, 0.04), 0.5), Vector3(0.03, 1.8, 1.2), Vector3(sx * 2.11, 2.9, -1.2))
-	k.box(dark, Vector3(3.6, 1.6, 0.06), Vector3(0, 2.9, -4.73))                                   # радиатор
-	k.cyl(dark, 0.14, 0.14, 1.4, Vector3(0.9, 4.9, -1.6)); k.cyl(dark, 0.14, 0.14, 1.4, Vector3(1.3, 4.9, -1.6))
-	# пылеуловитель и топливный бак
-	k.box(grey, Vector3(1.2, 1.8, 1.4), Vector3(1.55, 2.5, 1.6)); k.cyl(grey, 0.3, 0.3, 0.8, Vector3(1.55, 3.6, 1.6))
-	k.box(yel, Vector3(1.0, 1.0, 2.0), Vector3(-1.7, 2.1, 0.2))
-	# кабина спереди слева: стёкла, козырёк, лестница
-	k.box(yel, Vector3(2.0, 2.3, 2.1), Vector3(-1.2, 2.75, 3.6))
-	k.box(glass, Vector3(1.9, 1.3, 0.06), Vector3(-1.2, 3.1, 4.67)); k.box(glass, Vector3(0.06, 1.3, 1.8), Vector3(-2.21, 3.1, 3.6)); k.box(glass, Vector3(0.06, 1.3, 1.8), Vector3(-0.19, 3.1, 3.6))
-	k.box(yel, Vector3(2.3, 0.1, 2.4), Vector3(-1.2, 3.97, 3.65))
-	for i in 5: k.box(steel, Vector3(0.6, 0.04, 0.2), Vector3(-2.6, 0.4 + i * 0.32, 2.4))
-	k.box(red, Vector3(0.25, 0.25, 0.06), Vector3(-0.7, 3.3, 4.7))   # проблесковый маячок/знак
-	k.build(self)
-	# выносные гидроопоры (2 сзади, 1 спереди)
-	for p in [Vector3(-2.0, 1.2, -4.4), Vector3(2.0, 1.2, -4.4), Vector3(0.0, 1.2, 5.0)]:
-		var j := Node3D.new(); j.position = p; add_child(j); jacks.append(j)
-		var kj := Kit.new(); kj.cyl(yel, 0.18, 0.18, 1.2, Vector3(0, 0.2, 0)); kj.cyl(steel, 0.12, 0.12, 1.0, Vector3(0, -0.6, 0)); kj.box(dark, Vector3(0.7, 0.1, 0.7), Vector3(0, -1.1, 0)); kj.build(j)
-	# мачта (решётчатая) — шарнир спереди; при переезде лежит назад над рамой
-	mast = Node3D.new(); mast.position = Vector3(0.6, 1.8, 4.3); add_child(mast)
-	var km := Kit.new()
-	for sx in [-0.45, 0.45]:
-		for sz in [-0.35, 0.35]: km.box(yel, Vector3(0.16, 15.0, 0.16), Vector3(sx, 7.5, sz))
-	for i in 15:
-		km.box(yel, Vector3(0.9, 0.08, 0.08), Vector3(0, 0.6 + i * 1.0, -0.35)); km.box(yel, Vector3(0.9, 0.08, 0.08), Vector3(0, 0.6 + i * 1.0, 0.35))
-		km.box(yel, Vector3(0.08, 0.08, 0.7), Vector3(-0.45, 0.6 + i * 1.0, 0)); km.box(yel, Vector3(0.08, 0.08, 0.7), Vector3(0.45, 0.6 + i * 1.0, 0))
-	km.box(yel, Vector3(1.1, 0.5, 1.0), Vector3(0, 15.1, 0))                                         # кронблок
-	km.cyl(steel, 0.35, 0.35, 2.4, Vector3(-0.85, 6.0, 0), Vector3.ZERO, 10)                          # кассета штанг
-	km.build(mast)
-	head = Node3D.new(); head.position = Vector3(0, 13.5, 0); mast.add_child(head)
-	var kh := Kit.new(); kh.box(dark, Vector3(0.8, 1.0, 0.8), Vector3(0, 0, 0)); kh.cyl(red, 0.25, 0.25, 0.4, Vector3(0, 0.7, 0)); kh.build(head)
-	rod = Node3D.new(); head.add_child(rod)
-	var kr := Kit.new(); kr.cyl(steel, 0.11, 0.11, 13.0, Vector3(0, -7.0, 0), Vector3.ZERO, 8); kr.build(rod)
-	mast.rotation.x = -PI / 2.0     # транспортное положение
-	for side in [1.0, -1.0]:
-		var lab := Label3D.new(); lab.text = "Epiroc DML HP   " + number; lab.font_size = 72; lab.pixel_size = 0.004; lab.modulate = Color(0.1, 0.1, 0.1)
-		lab.position = Vector3(side * 2.13, 3.9, -2.4); lab.rotation.y = side * PI / 2.0; add_child(lab)
-	# логотип подрядчика ТОО «Ken Group» на бортах машинного отделения
-	var tex: Texture2D = load("res://assets/logo_ken.jpg") if ResourceLoader.exists("res://assets/logo_ken.jpg") else null
-	if tex:
-		for side in [1.0, -1.0]:
-			var sp := Sprite3D.new(); sp.texture = tex; sp.pixel_size = 0.0055; sp.position = Vector3(side * 2.12, 2.9, -3.0); sp.rotation.y = side * PI / 2.0
-			sp.shaded = true; add_child(sp)
-	_col(Vector3(4.6, 4.0, 10.0), Vector3(0, 2.0, 0.4))
+	DmlHp.build(self); _cc = carousel.position; mast.rotation.x = -PI / 2.0; _follow_parts(true)
+	_col(Vector3(3.8, 3.4, 9.0), Vector3(0, 1.95, 0.25)); _col(Vector3(0.95, 2.4, 3.4), Vector3(2.95, 2.5, 3.3))
+	for q: Array in [[Vector3(1.10, 3.80, 5.25), Vector3(-0.10, -0.55, 1.0), 9.0], [Vector3(2.52, 3.76, 5.25), Vector3(0.20, -0.45, 1.0), 9.0], [Vector3(2.75, 3.70, 3.25), Vector3(1.0, -0.8, -0.1), 6.0]]:
+		var s := SpotLight3D.new(); s.position = q[0]; s.basis = Basis.looking_at((q[1] as Vector3).normalized()); s.spot_range = 45.0; s.spot_angle = 48.0; s.light_energy = q[2]; s.light_color = Color(1.0, 0.95, 0.86); s.visible = false; s.distance_fade_enabled = true; s.distance_fade_begin = 260.0; add_child(s); lamps.append(s)
+	for q: Array in [[Vector3(0.62, 10.80, 0.30), Vector3(-0.05, -1.0, 0.12), 14.0]]:      # фонарь на верху мачты светит на стол
+		var s := SpotLight3D.new(); s.position = q[0]; s.basis = Basis.looking_at((q[1] as Vector3).normalized(), Vector3.BACK); s.spot_range = 30.0; s.spot_angle = 32.0; s.light_energy = q[2]; s.light_color = Color(1.0, 0.95, 0.86); s.visible = false; s.distance_fade_enabled = true; s.distance_fade_begin = 260.0; mast.add_child(s); lamps.append(s)
 
-func _process(_dt: float) -> void:
-	if drilling: rod.rotate_y(_dt * 6.0)
+func _process(dt: float) -> void:
+	super(dt); if drilling: rod.rotate_y(-dt * 8.0)      # 76 об/мин
+	_follow_parts(); _bt -= dt
+	if is_inside_tree() and _bt <= 0.0:
+		_bt = 0.5; var e = G.world.env_ctrl if G.world != null else null; var on: bool = e != null and float(e.daylight) < 0.30 and (moving or status != "idle" or drilling or mast.rotation.x > -1.5 or not parked)
+		for s: SpotLight3D in lamps: s.visible = on
+		lens.emission_energy_multiplier = 6.0 if on else 0.0
+	beacon.emission_energy_multiplier = 5.0 if (moving or drilling) and fmod(Time.get_ticks_msec() * 0.001, 1.0) < 0.18 else 0.0
 
-## Установка на скважину: опоры вниз, мачта вверх
-func set_up() -> void:
-	for j in jacks: create_tween().tween_property(j, "position:y", 0.2, 6.0)
-	var tw := create_tween(); tw.tween_property(mast, "rotation:x", 0.0, 40.0).set_trans(Tween.TRANS_SINE)
+## Гусеницы по пути машины, цилиндры за мачтой, рукава за вращателем
+func _follow_parts(force := false) -> void:
+	if is_inside_tree():
+		var p := global_position; var f := global_transform.basis.z; var y := atan2(f.x, f.z)
+		if _p0 != Vector3.INF:
+			var d := (p - _p0).dot(f); var w := wrapf(y - _yaw0, -PI, PI)
+			if absf(d) < 3.0 and (absf(d) > 1e-4 or absf(w) > 1e-4):
+				for i in 2: var q := d - w * (-1.4545 if i == 0 else 1.4545); (tracks[i] as MachineKit.Track).roll(q); (sprockets[i] as Node3D).rotate_x(q / 0.40)
+		_p0 = p; _yaw0 = y
+	if force or absf(mast.rotation.x - _mx) > 1e-4:
+		_mx = mast.rotation.x; curtain.scale.y = lerpf(0.12, 1.0, smoothstep(-0.25, 0.0, _mx))
+		for q: Array in lifts:
+			var a: Node3D = q[0]; var b: Node3D = q[1]; var bp := mast.transform * b.position; var v := (bp - a.position).normalized(); a.basis = _aim(v); b.basis = mast.basis.inverse() * _aim(-v)
+	if force or absf(head.position.y - _hy) > 0.03: _hy = head.position.y; _drape()
+static func _aim(z: Vector3) -> Basis: var x := Vector3.RIGHT; var y := z.cross(x).normalized(); return Basis(x, y, z)
+## Петля рукавов: от скобы на мачте вниз и вверх к вращателю, длина постоянная
+func _drape() -> void:
+	var V := PackedVector3Array(); var N := PackedVector3Array(); var I := PackedInt32Array()
+	for i in 5:
+		var a := Vector3(0.40 - i * 0.027, 4.40, 0.42); var b := Vector3(0.31 - i * 0.030, head.position.y + 0.95, 0.70); var L := 6.55 + i * 0.05; var yb := (a.y + b.y - L) * 0.5; var u := Vector3(b.x - a.x, 0, b.z - a.z); var r := u.length() * 0.5; u = u.normalized(); var c := Vector3((a.x + b.x) * 0.5, yb + r, (a.z + b.z) * 0.5); var P := [a, Vector3(a.x, lerpf(a.y, c.y, 0.5), a.z)]
+		for j in 9: var t := PI * j / 8.0; P.append(c - u * r * cos(t) - Vector3(0, r * sin(t), 0))
+		P.append(Vector3(b.x, lerpf(c.y, b.y, 0.5), b.z)); P.append(b); var A := MachineKit.tube(P, 0.015 + 0.004 * (i % 3), 7, false); var o := V.size(); V.append_array(A[Mesh.ARRAY_VERTEX]); N.append_array(A[Mesh.ARRAY_NORMAL]); for q: int in A[Mesh.ARRAY_INDEX]: I.append(o + q)
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_INDEX] = I; var m: ArrayMesh = hoses.mesh if hoses.mesh != null else ArrayMesh.new(); m.clear_surfaces(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); hoses.mesh = m
+
+## Опоры: каждая до своего грунта (плита 0,47 м в поднятом положении) или вверх
+func _jacks_to(down: bool, t := 7.0) -> void:
+	var tw := create_tween().set_parallel(true)
+	for j: Node3D in jacks:
+		var y := 0.0
+		if down: var g := global_transform * Vector3(j.position.x, 0.47, j.position.z); y = clampf(-(g.y - G.world.terrain.height_at(g.x, g.z)), -1.15, 0.0)
+		tw.tween_property(j, "position:y", y, t)
 	await tw.finished
+func _mast_to(a: float, t := 45.0) -> void:
+	var tw := create_tween(); tw.tween_property(mast, "rotation:x", a, t).set_trans(Tween.TRANS_SINE); await tw.finished
+func _head_to(y: float, v: float) -> void:
+	var tw := create_tween(); tw.tween_property(head, "position:y", y, maxf(absf(y - head.position.y) / v, 0.05)); await tw.finished
 
+## Установка на блок: станок на опорах, мачта вверх; между скважинами опоры подняты, мачта стоит
+func set_up() -> void:
+	status_text = "Подъём мачты"; await _jacks_to(true); await _mast_to(0.0); await _jacks_to(false)
 ## Перевод в транспортное положение
 func stow() -> void:
-	var tw := create_tween(); tw.tween_property(mast, "rotation:x", -PI / 2.0, 40.0).set_trans(Tween.TRANS_SINE)
-	await tw.finished
-	for j in jacks: create_tween().tween_property(j, "position:y", 1.2, 6.0)
-	await get_tree().create_timer(6.0, false).timeout
+	await _jacks_to(true); await _mast_to(-PI / 2.0); await _jacks_to(false)
 
-## Бурение одной скважины: вращатель идёт вниз по мачте, пыль у устья, подъём; остаётся конус буровой мелочи
+## Одна скважина: опоры, забуривание, первый проход, наращивание штанги, второй проход, подъём и разборка става. Пыль собирает укрытие; часть уходит по ветру, у устья остаётся вал буровой мелочи
 func drill_hole(depth := 13.5) -> void:
-	drilling = true; status_text = "Бурение скважины №%d (Ø 250 мм, %.1f м)" % [holes_done + 1, depth]
-	var dur := depth / 2.3 * 60.0
-	var tw := create_tween(); tw.tween_property(head, "position:y", 1.2, dur)
-	var t := 0.0
-	var collar := global_transform * Vector3(0.6, 0.0, 4.3)
+	status_text = "Бурение скважины №%d (Ø 250 мм, %.1f м)" % [holes_done + 1, depth]
+	await _jacks_to(true); var y0 := _collar_y(); var touch := y0 + DmlHp.ROD - DmlHp.PIV.y; await _head_to(touch, 0.5); var one := minf(depth, touch - DmlHp.LOW)
+	await _bore(touch - one); var rest := depth - one
+	if rest > 0.05:
+		await _swap(true); await _bore(DmlHp.LOW + DmlHp.ROD - rest); await _head_to(DmlHp.LOW + DmlHp.ROD, 0.45); await _swap(false)
+	await _head_to(DmlHp.TOP, 0.45); holes_done += 1
+	var c := global_transform * Vector3(0, 0, DmlHp.PIV.z + DmlHp.HOLE); var W := SpillWorld.get_me()
+	if W != null: W.pour(Vector3(c.x, 0, c.z), PI * 0.125 * 0.125 * depth * 2650.0, 1.1)
+	await _jacks_to(false)
+func _collar_y() -> float:      # грунт у устья в осях станка
+	var c := global_transform * Vector3(0, 0, DmlHp.PIV.z + DmlHp.HOLE); return clampf(G.world.terrain.height_at(c.x, c.z) - c.y, -1.2, 0.6)
+func _bore(y: float) -> void:
+	drilling = true; var dur := maxf(head.position.y - y, 0.0) / FEED; var tw := create_tween(); tw.tween_property(head, "position:y", y, maxf(dur, 0.05)); var t := 0.0
 	while t < dur:
-		G.world.fx.dust(collar + Vector3(0, 0.6, 0), 4, 1.2)
-		await get_tree().create_timer(3.0, false).timeout; t += 3.0
-	var tw2 := create_tween(); tw2.tween_property(head, "position:y", 13.5, 90.0)
-	await tw2.finished
-	drilling = false; holes_done += 1
-	var kc := Kit.new(); kc.cyl(Kit.mats().rock, 0.08, 0.7, 0.35, Vector3(collar.x, G.world.terrain.height_at(collar.x, collar.z) + 0.17, collar.z), Vector3.ZERO, 10)
-	kc.build(get_parent())
+		var c := global_transform * Vector3(0, 0.5, DmlHp.PIV.z + DmlHp.HOLE); G.world.fx.dust(c, 2, 0.8); await get_tree().create_timer(3.0, false).timeout; t += 3.0
+	if tw.is_running(): await tw.finished
+	drilling = false
+## Наращивание (add) или разборка: ключ держит нижнюю штангу, кассета подводит верхнюю
+func _swap(add: bool) -> void:
+	var tc := _cc + (Vector3(0, 0, DmlHp.HOLE) - Vector3(_cc.x, 0, _cc.z)).normalized() * (Vector2(_cc.x, _cc.z - DmlHp.HOLE).length() - 0.21); var r0: Node3D = spare[0]
+	stub.visible = true; rod.visible = false if add else true
+	if add:
+		await _head_to(DmlHp.TOP, 0.45); await _car(tc); rod.visible = true; r0.visible = false; await _car(_cc); await _head_to(DmlHp.LOW + DmlHp.ROD, 0.25); stub.reparent(rod, false); stub.position = Vector3(0, -DmlHp.ROD, 0); (stub.get_child(0) as Node3D).position = Vector3.ZERO
+	else:
+		stub.reparent(mast, false); stub.position = Vector3(0, DmlHp.LOW, DmlHp.HOLE); await _head_to(DmlHp.TOP, 0.25); await _car(tc); rod.visible = false; r0.visible = true; await _car(_cc); await _head_to(DmlHp.LOW, 0.45); stub.visible = false; rod.visible = true
+func _car(p: Vector3) -> void:
+	var tw := create_tween(); tw.tween_property(carousel, "position", p, 9.0).set_trans(Tween.TRANS_SINE); await tw.finished

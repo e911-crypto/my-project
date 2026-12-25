@@ -140,6 +140,10 @@ func _tower() -> void:
 	for e: Array in [[Vector3(-b, 0, b + 0.05), Vector3(b, 0, b + 0.05)], [Vector3(-b, 0, -b - 0.05), Vector3(b, 0, -b - 0.05)], [Vector3(b + 0.05, 0, -b), Vector3(b + 0.05, 0, b)], [Vector3(-b - 0.05, 0, -b), Vector3(-b - 0.05, 0, b)]]: bar("trim", o + e[0], o + e[1], 0.10, 0.16); bar("trim", o + e[0] + Vector3(0, hh, 0), o + e[1] + Vector3(0, hh, 0), 0.10, 0.20)
 	var t := deg_to_rad(8.0); clad("blue", o + Vector3(-b - 0.4, hh + 0.02, b + 0.4), X, Vector3(0, sin(t), -cos(t)), w + 0.8, (w + 0.8) / cos(t))      # односкатная кровля
 	clad("wall", o + Vector3(b, hh, -b), -X, Y, w, w * tan(t)); for sd: float in [-1.0, 1.0]: bar("trim", o + Vector3(sd * (b + 0.4), hh + 0.02, b + 0.4), o + Vector3(sd * (b + 0.4), hh + 0.02 + (w + 0.8) * tan(t), -b - 0.4), 0.04, 0.24)
+	var nw := int(w / 0.25)      # боковые стены до ската: без них под кровлей был сквозной клин
+	for i in nw:
+		var hr := (i + 0.5) / nw * w * tan(t) + 0.03
+		clad("wall", o + Vector3(b, hh, b - i * 0.25), -Z, Y, 0.25, hr); clad("wall", o + Vector3(-b, hh, -b + (nw - 1 - i) * 0.25), Z, Y, 0.25, hr)
 	# течка: из-под головного барабана на хвост магистрального конвейера, борта загрузки
 	var q := path[n0]; bx("steel", Vector3(1.7, 1.7, 1.9), c + Vector3(0.2, 4.6, 0)); bar("steel", c + Vector3(0.2, 4.6, 0), q * Vector3(0, 0.75, 1.0), 1.25, 1.25); F = q
 	for sd: float in [-1.0, 1.0]: bx("steel", Vector3(0.02, 0.62, 5.6), Vector3(sd * 0.52, 0.52, 3.0)); bx("belt", Vector3(0.02, 0.26, 5.6), Vector3(sd * 0.535, 0.18, 3.0)); for i in 6: bar("steel", Vector3(sd * 0.55, 0.25, 0.4 + i * 1.04), Vector3(sd * 0.55, 0.82, 0.4 + i * 1.04), 0.07, 0.02)
@@ -193,7 +197,9 @@ func _scale(X: Transform3D) -> void:
 	lcd = Label3D.new(); lcd.font_size = 40; lcd.pixel_size = 0.0019; lcd.outline_size = 0; lcd.modulate = Color(0.55, 1.0, 0.62); lcd.double_sided = false; lcd.render_priority = 2; add_child(lcd); lcd.global_transform = Transform3D(Basis(X.basis.z.normalized(), Vector3.UP, -X.basis.x.normalized()).orthonormalized(), X * (p + Vector3(-0.17, 0.46, 0))); _sign("КОНВЕЙЕРНЫЕ ВЕСЫ", X * (p + Vector3(-0.158, 0.13, 0)), -X.basis.x, 0.5)
 var lcd: Label3D
 func _sign(s: String, p: Vector3, n: Vector3, w: float, col := Color(0.05, 0.05, 0.05), fs := 64) -> Label3D:
-	var L := Label3D.new(); L.text = s; L.font_size = fs; L.outline_size = 0; L.modulate = col; L.shaded = true; L.double_sided = false; add_child(L); var z := n.normalized(); var x := Vector3.UP.cross(z).normalized(); L.global_transform = Transform3D(Basis(x, z.cross(x), z), p + z * 0.004); L.pixel_size = 0.004; var a := L.get_aabb().size.x; L.pixel_size = 0.004 * w / maxf(a, 0.01); return L
+	var L := Label3D.new(); L.text = s; L.font_size = fs; L.outline_size = 0; L.modulate = col; L.shaded = true; L.double_sided = false; add_child(L); var z := n.normalized(); var x := Vector3.UP.cross(z).normalized(); L.global_transform = Transform3D(Basis(x, z.cross(x), z), p + z * 0.004); L.pixel_size = w / text_px(L); return L
+## Ширина надписи в пикселях шрифта. Label3D.get_aabb() сразу после создания — ноль: строка раскладывается отложенно, в конце кадра
+static func text_px(L: Label3D) -> float: var f: Font = L.font if L.font != null else ThemeDB.fallback_font; return maxf(f.get_multiline_string_size(L.text, HORIZONTAL_ALIGNMENT_CENTER, -1, L.font_size).x, 8.0)
 ## Металлодетектор: рамка вокруг ленты и шкаф
 func _metal(X: Transform3D) -> void:
 	F = X; for z: float in [2.7, 3.3]: for sd: float in [-1.0, 1.0]: bar("yellow", Vector3(sd * 1.30, -1.4, z), Vector3(sd * 1.30, 1.28, z), 0.09, 0.09)
@@ -240,7 +246,7 @@ var _hm := 18.0; var _c := Vector3.ZERO
 func _stock(force := false) -> void:
 	var t: float = line.stock if line != null else 22000.0; if not force and absf(t - _drawn) < maxf(3000.0, _drawn) * 0.02: return
 	_drawn = t; var V := maxf(t, 200.0) / 1.85; _hm = clampf(pow(3.0 * V * RockHeap.TAN * RockHeap.TAN / PI, 0.3333), 2.0, HEAD.y - 5.0); if _c == Vector3.ZERO: _c = land()
-	var q := _hm / RockHeap.TAN + 6.0; heap.shape(RockHeap.cone(_c.x, _c.z, _hm), Rect2(_c.x - q, _c.z - q, q * 2.0, q * 2.0), 0.6, true, 3200, 0.36, 9)
+	var q := _hm / RockHeap.TAN + 6.0; heap.shape(RockHeap.cone(_c.x, _c.z, _hm), Rect2(_c.x - q, _c.z - q, q * 2.0, q * 2.0), 0.6, true, 5200, 0.34, 9, Vector3(_c.x, _hm, _c.z))
 
 # ---------- руда на ленте и падающая струя ----------
 func _ore_mesh() -> void:
@@ -256,20 +262,29 @@ func _ore_mesh() -> void:
 		for i in 210:
 			var sz := 0.05 + 0.24 * pow(r.randf(), 2.4); var x := r.randf_range(-0.52, 0.52); var y := 0.27 * (1.0 - pow(x / 0.62, 2.0)) + maxf(0.0, absf(x) - 0.26) * 0.70; var m := RockShapes.hull(r.randi() % 8); if m != null: k._append(M.ore, m.surface_get_arrays(0), F * Transform3D(Basis.from_euler(Vector3(r.randf() * TAU, r.randf() * TAU, 0)).scaled(Vector3.ONE * sz), Vector3(x, y - sz * 0.10, r.randf() * MOD)))
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _module(f); mm.instance_count = path.size(); ore = MultiMeshInstance3D.new(); ore.multimesh = mm; ore.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ore.custom_aabb = AABB(Vector3(200, -5, -345), Vector3(500, 45, 100)); add_child(ore)
+## Струя с головного барабана: камни и мелочь движет вершинный шейдер, процессор задаёт только пройденный путь и загрузку
 func _falls() -> void:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _module(func() -> void: var m := RockShapes.hull(3); if m != null: k._append(M.ore, m.surface_get_arrays(0), F)); mm.instance_count = 260; fall = MultiMeshInstance3D.new(); fall.multimesh = mm; fall.custom_aabb = AABB(Vector3(tip.x - 6, 0, tip.z - 8), Vector3(20, 34, 16)); add_child(fall)
-var _seed := PackedVector3Array()
+	var r := RandomNumberGenerator.new(); r.seed = 3; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = RockShapes.hull(3); mm.instance_count = 1100
+	for i in mm.instance_count: mm.set_instance_transform(i, Transform3D.IDENTITY); mm.set_instance_custom_data(i, Color(clampf(r.randfn(0.0, 0.24), -0.50, 0.50), r.randf(), 0.04 + 0.24 * pow(r.randf(), 2.6), r.randf()))
+	fall = MultiMeshInstance3D.new(); fall.multimesh = mm; _stream = [_stream_mat("ore_stream", "rock030"), _stream_mat("ore_sheet", "gray_rocks")]; fall.material_override = _stream[0]
+	var d := (path[-1].basis.z * Vector3(1, 0, 1)).normalized(); fall.transform = Transform3D(Basis(Vector3.UP.cross(d), Vector3.UP, d), tip); fall.custom_aabb = AABB(Vector3(-14, -34, -12), Vector3(28, 36, 32)); fall.set_meta("rt", false); add_child(fall)
+	var N := 28; var Q := 10; var V := PackedVector3Array(); var U := PackedVector2Array(); var W := PackedVector2Array(); var NN := PackedVector3Array(); var I := PackedInt32Array()
+	for sd in 2:
+		for a in N + 1: for b in Q + 1: V.append(Vector3(b * 0.1, -a * 0.4, sd)); NN.append(Vector3.BACK); U.append(Vector2(b * 2.0 / Q - 1.0, a / float(N))); W.append(Vector2(sd, 0))
+		for a in N: for b in Q: var c := sd * (N + 1) * (Q + 1) + a * (Q + 1) + b; I.append_array([c, c + 1, c + Q + 2, c, c + Q + 2, c + Q + 1])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = NN; arr[Mesh.ARRAY_TEX_UV] = U; arr[Mesh.ARRAY_TEX_UV2] = W; arr[Mesh.ARRAY_INDEX] = I
+	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = _stream[1]; mi.transform = fall.transform; mi.custom_aabb = fall.custom_aabb; mi.set_meta("rt", false); add_child(mi)
+var _stream: Array[ShaderMaterial] = []
+func _stream_mat(sh: String, tex: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % sh); m.set_shader_parameter("rk_d", PBR.tex(tex, "diff")); m.set_shader_parameter("v0", OreLine.SPEED * 0.97); m.set_shader_parameter("slope", RockHeap.TAN); T.maps.mats.append(m); T.maps.bind(m); return m
 func show_ore(run: float, load: PackedFloat32Array) -> void:
 	var off := fposmod(run, MOD); var n := path.size()
 	for i in n:
 		var q: float = load[i]; var z := off; var j := i
 		if (j == n - 1 or j == n0 - 1) and off > 0.6: q = 0.0      # последняя секция не выезжает за барабан
 		ore.multimesh.set_instance_transform(i, Transform3D(path[i].basis.scaled_local(Vector3(sqrt(clampf(q, 0.0, 1.3)), clampf(q, 0.0, 1.3), 1.0)) if q > 0.02 else Basis.from_scale(Vector3.ONE * 0.0001), path[i] * Vector3(0, 0.004, z)))
-	if _seed.is_empty(): var r := RandomNumberGenerator.new(); r.seed = 3; for i in fall.multimesh.instance_count: _seed.append(Vector3(r.randf_range(-0.42, 0.42), r.randf(), 0.05 + 0.24 * pow(r.randf(), 2.0)))
-	var d := (path[-1].basis.z * Vector3(1, 0, 1)).normalized(); var s := path[-1].basis.x.normalized(); var h := maxf(0.5, tip.y - gy(tip.x, tip.z) - _hm); var tt := sqrt(2.0 * h / 9.81); var on: float = load[n - 1]
-	for i in fall.multimesh.instance_count:
-		var e := _seed[i]; var t := fposmod(run / OreLine.SPEED / tt + e.y, 1.0) * tt; var p := tip + s * e.x * (1.0 + t * 0.5) + d * OreLine.SPEED * 0.97 * t * (0.92 + 0.16 * fposmod(e.y * 7.0, 1.0)) + Vector3(0, 0.45 - 4.905 * t * t, 0)
-		fall.multimesh.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(e.y * 40.0 + t * 5.0, e.x * 30.0 + t * 3.0, 0)).scaled(Vector3.ONE * (e.z if on * 260.0 > i else 0.0001)), p))
+	var h := maxf(0.5, tip.y - gy(tip.x, tip.z) - _hm)
+	for m in _stream: m.set_shader_parameter("run_t", fposmod(run / OreLine.SPEED, 3600.0)); m.set_shader_parameter("fall_t", sqrt(2.0 * h / 9.81)); m.set_shader_parameter("load", clampf(load[n - 1], 0.0, 1.0))
 func spin(dv: float) -> void:
 	for n in drum: n.rotate_object_local(Vector3.RIGHT, dv / float(n.get_meta("r")))
 

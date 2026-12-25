@@ -23,6 +23,20 @@ uniform vec4 dg_box = vec4(1e9, 1e9, 1.0, 1.0);      // x0, z0, 1/ширина, 
 
 vec2 dg_h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 
+// Отпечаток точки экрана на текстуре под скользящим взглядом вытянут. Видеокарта фильтрует его сама (анизотропия), программный рендер — нет: рисунок тянется полосами.
+// dg_taps > 1 — пробы вдоль длинной оси прямо здесь (GroundMaps.bind ставит 1 на видеокарте). M — длинная ось, m — короткая, ответ — число проб.
+uniform int dg_taps = 6;
+int dg_foot(vec2 dx, vec2 dy, out vec2 M, out vec2 m) {
+	M = dx; m = dy; if (dg_taps <= 1) return 1;
+	if (dot(dy, dy) > dot(dx, dx)) M = dy;
+	float L = max(length(M), 1e-9), s = max(abs(dx.x * dy.y - dx.y * dy.x) / L, L * 0.02); m = vec2(-M.y, M.x) / L * s; return clamp(int(ceil(L / s * 0.75)), 1, dg_taps);
+}
+vec4 dg_tap(sampler2D t, vec2 uv, vec2 M, vec2 m, int n) {
+	if (n == 1) return textureGrad(t, uv, M, m);
+	vec4 s = vec4(0.0); vec2 d = M / float(n); uv -= M * (0.5 - 0.5 / float(n)); for (int j = 0; j < n; j++) { s += textureGrad(t, uv, d, m); uv += d; }
+	return s / float(n);
+}
+
 struct DgS { vec3 c; vec2 g; vec3 a; };      // цвет, уклон рельефа (dh/dx, dh/dz), AO/шероховатость/высота
 
 // Выборка набора: st — координаты в плитках, cell — размер ячейки сетки в плитках, vt — взгляд (xz/y), par — глубина рельефа в плитках (0 — без смещения)
@@ -32,14 +46,14 @@ DgS dg_sample(sampler2D td, sampler2D tn, sampler2D ta, vec2 st, vec2 dx, vec2 d
 	float s = step(0.0, -t.z), s2 = 2.0 * s - 1.0;
 	vec3 w = vec3(-t.z * s2, s - t.y * s2, s - t.x * s2);
 	w = w * w * w; w /= (w.x + w.y + w.z);
-	DgS o; o.c = vec3(0.0); o.g = vec2(0.0); o.a = vec3(0.0); float sum = 0.0;
+	DgS o; o.c = vec3(0.0); o.g = vec2(0.0); o.a = vec3(0.0); float sum = 0.0; vec2 fM, fm; int nt = dg_foot(dx, dy, fM, fm);
 	for (int i = 0; i < 3; i++) {
 		float wi = i == 0 ? w.x : (i == 1 ? w.y : w.z);
 		if (wi < 0.04) continue;                                        // почти всегда работает одна-две выборки из трёх
 		vec2 v = b + (i == 0 ? vec2(s, s) : (i == 1 ? vec2(s, 1.0 - s) : vec2(1.0 - s, s)));
 		vec2 h = dg_h2(v + 17.0); float an = h.x * 6.2831853; float ca = cos(an), sa = sin(an);
 		mat2 R = mat2(vec2(ca, sa), vec2(-sa, ca));
-		vec2 uv = R * st + h * 7.13; vec2 ddx = R * dx, ddy = R * dy;
+		vec2 uv = R * st + h * 7.13; vec2 tM = R * fM, tm = R * fm, ddx = tM / float(nt), ddy = tm;
 		if (par > 0.0) {                                                // смещение по лучу: 12 шагов и уточнение между последними двумя
 			vec2 dv = R * vt * par * 0.0833; float lp = 0.0, dp = 1.0 - textureGrad(ta, uv, ddx, ddy).b; float l = 0.0;
 			for (int k = 0; k < 12; k++) {
@@ -48,10 +62,10 @@ DgS dg_sample(sampler2D td, sampler2D tn, sampler2D ta, vec2 st, vec2 dx, vec2 d
 			}
 			float e = l - dp; uv += dv * clamp(e / max(e - lp, 1e-3), 0.0, 1.0);
 		}
-		vec3 a = textureGrad(ta, uv, ddx, ddy).rgb; vec2 n = textureGrad(tn, uv, ddx, ddy).rg * 2.0 - 1.0;
+		vec3 a = dg_tap(ta, uv, tM, tm, nt).rgb; vec2 n = dg_tap(tn, uv, tM, tm, nt).rg * 2.0 - 1.0;
 		float k = wi * (0.12 + a.b * a.b);                              // на стыке ячеек виден тот камень, который выше
 		float nz = sqrt(max(1.0 - dot(n, n), 0.06));
-		o.c += textureGrad(td, uv, ddx, ddy).rgb * k; o.a += a * k; o.g += (vec2(-n.x, n.y) / nz) * R * k; sum += k;     // v * R — обратный поворот
+		o.c += dg_tap(td, uv, tM, tm, nt).rgb * k; o.a += a * k; o.g += (vec2(-n.x, n.y) / nz) * R * k; sum += k;     // v * R — обратный поворот
 	}
 	o.c /= sum; o.g /= sum; o.a /= sum; return o;
 }
@@ -60,7 +74,7 @@ DgS dg_sample(sampler2D td, sampler2D tn, sampler2D ta, vec2 st, vec2 dx, vec2 d
 // wx, wy — её производные по экрану (берутся вне ветвления), n — нормаль сетки, dist — до камеры. Результат: альбедо, нормаль рельефа (мир), шероховатость, AO, высота рельефа.
 void dump_ground(vec3 w, vec3 wx, vec3 wy, vec3 n, vec3 view_w, float dist, float rub, float tk, vec3 zone, sampler2D nz_t,
 		out vec3 alb, out vec3 nrm, out float rough, out float ao, out float hgt) {
-	float lx = length(wx), ly = length(wy), lim = dg_aniso * length(cross(wx, wy)) / max(max(lx, ly), 1e-6);
+	float lx = length(wx), ly = length(wy), lim = (dg_taps > 1 ? 1000.0 : dg_aniso) * length(cross(wx, wy)) / max(max(lx, ly), 1e-6);
 	wx *= min(1.0, lim / max(lx, 1e-6)); wy *= min(1.0, lim / max(ly, 1e-6));
 	float nb = textureGrad(nz_t, w.xz * 0.0063 + vec2(0.21, 0.47), wx.xz * 0.0063, wy.xz * 0.0063).r;       // участки 10–20 м
 	float nm = textureGrad(nz_t, w.xz * 0.027 + vec2(0.63, 0.18), wx.xz * 0.027, wy.xz * 0.027).r;        // пятна 2–5 м

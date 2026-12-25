@@ -77,16 +77,38 @@ func _visit(p: Dictionary) -> void:
 	await w.turn_to(xf.basis.get_euler().y + PI)       # лицом к скамье и крючкам
 	await w.work(25.0)                               # раздевалка: вещи на крючок (за кадром — только движения рук)
 	if not is_instance_valid(w): _free(key); return
-	w.visible = false                                # ушёл в кабину
+	var door := _cabin_door(xf, cab)
+	if door != null:                                 # распашная матовая створка: открывается от подошедшего, за вошедшим закрывается и запирается
+		await w.walk_to(xf * Vector3(CAB_X[cab] + 0.42, FLY, -0.5)); await w.walk_to(xf * Vector3(CAB_X[cab] + 0.42, FLY, -0.27))
+		await get_tree().create_timer(1.0, false).timeout
+		if not is_instance_valid(w): _free(key); return
+		await w.walk_to(xf * Vector3(CAB_X[cab] + 0.04, FLY, -0.05)); await w.walk_to(xf * Vector3(CAB_X[cab], FLY + 0.08, CAB_Z))
+		if not is_instance_valid(w): _free(key); return
+		door.locked = true; await get_tree().create_timer(2.5, false).timeout
+		if not is_instance_valid(w): door.locked = false; _free(key); return
+	w.visible = false                                # в кабине: дальше — только силуэт за матовым стеклом
 	await _silhouette(xf, cab, randf_range(240.0, 480.0))
+	if door != null and is_instance_valid(door): door.locked = false
 	if not is_instance_valid(w): _free(key); return
-	w.position = xf * Vector3(-1.6, FLY, -0.45); w.visible = true
+	if door != null:
+		w.visible = true; await get_tree().create_timer(1.2, false).timeout
+		if not is_instance_valid(w): _free(key); return
+		await w.walk_to(xf * Vector3(CAB_X[cab] + 0.04, FLY, -0.05)); await w.walk_to(xf * Vector3(CAB_X[cab] + 0.42, FLY, -0.5)); await w.walk_to(xf * Vector3(-1.6, FLY, -0.45))
+		if not is_instance_valid(w): _free(key); return
+		await w.turn_to(xf.basis.get_euler().y + PI)
+	else: w.position = xf * Vector3(-1.6, FLY, -0.45); w.visible = true
 	await w.work(20.0)                               # оделся
 	await w.walk_to(xf * Vector3(-2.3, FLY, 0.0)); await w.walk_to(door_out); await w.walk_to(Vector3(door_out.x, y, bc.z))
 	await w.walk_to(start)
 	p["_showered"] = G.format_time().substr(0, 5)
 	if is_instance_valid(w): w.queue_free()
 	_free(key)
+
+## Створка кабины (AutoDoor у фасада кабин) или null, если у здания старые кабины без распашных створок
+func _cabin_door(xf: Transform3D, cab: int) -> AutoDoor:
+	var p := xf * Vector3(CAB_X[cab] - 0.27, FLY + 0.11, 0.17)
+	for d: AutoDoor in infra.find_children("*", "AutoDoor", true, false): if d.global_position.distance_to(p) < 0.1: return d
+	return null
 
 func _free(key: String) -> void:
 	cabins.erase(key); active = maxi(0, active - 1)

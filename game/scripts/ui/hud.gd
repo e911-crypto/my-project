@@ -33,7 +33,7 @@ func _ready() -> void:
 	l_money = _lbl(top, Color(0.37, 0.83, 0.55)); l_weather = _lbl(top, Color.WHITE); l_prod = _lbl(top, Color(0.85, 0.85, 0.85))
 	# вкладки внизу
 	var bar := HBoxContainer.new(); bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); bar.position = Vector2(10, -48); bar.anchor_top = 1.0; bar.anchor_bottom = 1.0; bar.offset_top = -48; root.add_child(bar)
-	for t in [["disp", "🚛 Диспетчерская"], ["prod", "⛏ Производство"], ["fin", "₸ Финансы"], ["shifts", "👷 Смены"], ["comp", "🔩 Агрегаты"], ["tires", "🛞 Шины"], ["dev", "📈 Развитие"], ["tb", "🦺 ТБ"], ["sched", "📅 График ТО"], ["store", "📦 Склад и ТО"], ["down", "⚠ Простои"], ["docs", "📄 Документы"], ["log", "📋 Журнал"]]:
+	for t in [["disp", "🚛 Диспетчерская"], ["prod", "⛏ Производство"], ["complex", "📡 Комплекс"], ["fin", "₸ Финансы"], ["shifts", "👷 Смены"], ["comp", "🔩 Агрегаты"], ["tires", "🛞 Шины"], ["dev", "📈 Развитие"], ["tb", "🦺 ТБ"], ["sched", "📅 График ТО"], ["store", "📦 Склад и ТО"], ["down", "⚠ Простои"], ["docs", "📄 Документы"], ["log", "📋 Журнал"]]:
 		var b := Button.new(); b.text = t[1]; b.focus_mode = Control.FOCUS_NONE; b.pressed.connect(_open.bind(t[0])); bar.add_child(b)
 	panel = PanelContainer.new(); panel.add_theme_stylebox_override("panel", _sb(Color(0.07, 0.09, 0.12, 0.93)))
 	panel.anchor_top = 1.0; panel.anchor_bottom = 1.0; panel.offset_top = -470; panel.offset_bottom = -56; panel.offset_left = 10; panel.offset_right = 760; panel.visible = false; root.add_child(panel)
@@ -241,6 +241,11 @@ func _render() -> void:
 			if w.get("goals"): t += w.goals.render()
 			for F in m.faces.values(): t += "%s: развал %s %d т · очередь %d\n" % [F.name, _bar(F.pile.tonnes / F.pile.max_t), int(F.pile.tonnes), F.queue.size()]
 			if w.get("blasting"): t += w.blasting.render()
+		"complex":      # наблюдение за карьером и линия руды: радар борта, съёмка, водоотлив, конвейер
+			if SlopeRadar.me != null and is_instance_valid(SlopeRadar.me): t = SlopeRadar.me.render()
+			if PitDrain.me != null and is_instance_valid(PitDrain.me): t += PitDrain.me.render()
+			if DroneSurvey.me != null and is_instance_valid(DroneSurvey.me): t += DroneSurvey.me.render()
+			if OverlandConveyor.me != null and is_instance_valid(OverlandConveyor.me): t += OverlandConveyor.me.line.render() + "[url=line:toggle][color=#9cc7ff]▶ %s линию[/color][/url]\n" % ("Остановить" if OverlandConveyor.me.line.want else "Пустить")
 		"fin":
 			t = "[b][color=#f4b400]Финансы[/color][/b] · %s\n\n[b]Текущий месяц по статьям[/b]\n" % G.fmt_money(G.balance)
 			for c in G.month_totals: t += "%s: [color=%s]%s[/color]\n" % [G.CATEGORY.get(c, c), "#ff8a8a" if G.month_totals[c] < 0 else "#8ee0b0", G.fmt_money(G.month_totals[c])]
@@ -342,6 +347,10 @@ func _on_meta(meta) -> void:
 					var img := Image.load_from_file(ph)
 					if img: panel_text.add_image(ImageTexture.create_from_image(img), 360, 225); panel_text.add_text("  ")
 				return
+	if str(meta).begins_with("radar:"): SlopeRadar.me.move_to(int(str(meta).substr(6))); _render(); return
+	if str(meta).begins_with("drone:"): DroneSurvey.me.start(int(str(meta).get_slice(":", 1))); _render(); return
+	if str(meta) == "drain:toggle": PitDrain.me.toggle(); _render(); return
+	if str(meta) == "line:toggle": OverlandConveyor.me.line.toggle(); _render(); return
 	if str(meta).begins_with("inv:"): G.world.development.buy(str(meta).substr(4)); _render(); return
 	if str(meta).begins_with("sign:"):
 		for d in G.docs.docs: if d.no == str(meta).substr(5): G.docs.request_sign(d); _on_meta("doc:" + d.no)

@@ -99,7 +99,7 @@ func run(F: Dictionary, quick: bool) -> void:
 	if ex:   # отъезд за пределы разлёта кусков (по дну карьера)
 		if instant: ex.global_position = ex.global_position - F.f * 150.0; ex.global_position.y = G.world.terrain.height_at(ex.global_position.x, ex.global_position.z)
 		else: await _move_ex(ex, -F.f * 150.0)
-		active["ex_back"] = 150.0
+		active["ex_back"] = 150.0 - float(ex.rebase())      # вернётся на исходное место: новый развал ляжет до прежней подошвы
 	# ожидание освобождения опасной зоны
 	var waited := 0.0
 	while not instant and (_in_zone(center).size() > 0 or _rigs_in_zone(center)) and waited < 40.0:
@@ -218,6 +218,7 @@ func _explode(F: Dictionary, holes: int) -> void:
 	var n := clampi(holes, 12, 36)
 	var rows := 3
 	_shockwave(c); G.world.audio.boom(c)
+	if SlopeRadar.me != null and is_instance_valid(SlopeRadar.me): SlopeRadar.me.shake(c, 180.0)      # масса на одну ступень замедления, кг — ОЦЕНКА
 	if G.world.args.has("blastshot"): _blast_shots(c, str(G.world.args.blastshot))
 	for i in n:
 		var row := i % rows; var col := i / rows

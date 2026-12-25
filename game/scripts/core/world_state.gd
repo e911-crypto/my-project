@@ -28,6 +28,9 @@ static func save_all() -> int:
 	d.veg = VegWater.state(); if Litter.me != null and is_instance_valid(Litter.me): d.litter = Litter.me.state()
 	if LeafFall.me != null and is_instance_valid(LeafFall.me): d.leaves = LeafFall.me.state()
 	if CatLife.me != null and is_instance_valid(CatLife.me) and not CatLife.me.cats.is_empty(): d.cats = CatLife.me.to_dict()
+	if DroneSurvey.me != null and is_instance_valid(DroneSurvey.me): d.drone = DroneSurvey.me.to_dict()
+	if PitDrain.me != null and is_instance_valid(PitDrain.me): d.drain = PitDrain.me.to_dict()
+	if SlopeRadar.me != null and is_instance_valid(SlopeRadar.me): d.slopes = SlopeRadar.me.to_dict()
 	if OverlandConveyor.me != null and is_instance_valid(OverlandConveyor.me) and OverlandConveyor.me.line != null: d.ore_line = OverlandConveyor.me.line.to_dict()
 	var f := FileAccess.open_compressed(PATH, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); if f == null: return -1
 	f.store_var(d); f.close(); var r := FileAccess.open(PATH, FileAccess.READ); var n := r.get_length() if r != null else 0
@@ -59,6 +62,9 @@ static func load_all() -> bool:
 	if en != null and not q.is_empty(): en.set_weather(q.weather); en.weather_timer = q.timer; en.snow_cover = q.snow; en.ground_wet = q.wet; WeatherFront.me.from_dict(q.get("front", {})); en.weather = WeatherFront.me.observed()
 	VegWater.restore(d.get("veg", [])); if d.has("litter") and Litter.me != null: Litter.me.restore(d.litter)
 	if d.has("leaves") and LeafFall.me != null: LeafFall.me.restore(d.leaves)
+	if d.has("drone") and DroneSurvey.me != null and is_instance_valid(DroneSurvey.me): DroneSurvey.me.from_dict(d.drone)
+	if d.has("drain") and PitDrain.me != null and is_instance_valid(PitDrain.me): PitDrain.me.from_dict(d.drain)
+	if d.has("slopes") and SlopeRadar.me != null and is_instance_valid(SlopeRadar.me): SlopeRadar.me.from_dict(d.slopes)
 	if d.has("ore_line") and OverlandConveyor.me != null: OverlandConveyor.me.line.from_dict(d.ore_line)
 	if d.has("cats"): CatLife.saved = d.cats      # применится, когда кошки появятся
 	for v in W.vehicles:

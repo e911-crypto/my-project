@@ -147,7 +147,15 @@ func _pump() -> void:
 func _exit_tree() -> void: if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
 func _done(key: Vector2i, L: Array) -> void: _res.append([key, L])
 
+## Чужие чаши (зумпф и пруд, PitDrain): объём и уровень ведёт хозяин, здесь — только показ, колёса и лёд
+var own := {}                  # клетка → Basin
+func adopt(b: Basin) -> void:
+	for i in b.wet: own[b.cells[i]] = b
+	for key in tiles: tiles[key] = tiles[key].filter(func(o: Basin) -> bool: return not own.has(o.cells[0]))
+func drop(b: Basin) -> void:
+	for i in b.wet: own.erase(b.cells[i])
 func _accept(key: Vector2i, L: Array) -> void:
+	if not own.is_empty(): L = L.filter(func(o: Basin) -> bool: return not own.has(o.cells[0]))
 	var old: Array = tiles.get(key, []); tiles[key] = L; var at := {}
 	for b: Basin in L:
 		b.kind = kind_at(_x(b.cells[0]), _z(b.cells[0])); b.catch = maxf(b.catch, b.wet * 4.0); for i in b.wet: at[b.cells[i]] = b
@@ -213,7 +221,9 @@ func _process(dt: float) -> void:
 	if not tiles.is_empty():                                       # за кадр — по чуть-чуть: вся карта обходится за несколько секунд, вода не теряется
 		if _q.is_empty(): _q = tiles.keys()
 		var t0 := Time.get_ticks_usec(); while not _q.is_empty() and Time.get_ticks_usec() - t0 < 700: var key = _q.pop_back(); if tiles.has(key): _tile_step(key)
-	if _t < 0.5: return
+	if _t < 0.5:                                                   # камера перескочила (перелёт, съёмка мест) — окно воды сразу, не ждёт полсекунды: понтон насосной висел над сухим дном
+		var c0 := get_viewport().get_camera_3d(); if c0 != null and G.world != null and _far(c0.global_position) and DisplayServer.get_name() != "headless": want(c0.global_position, 128.0); _window(c0.global_position)
+		return
 	var d := _t; _t = 0.0; if G.world == null: return
 	if _min < 0.0: _min = G.minutes
 	var hours := clampf((G.minutes - _min) / 60.0, 0.0, 2.0); _min = G.minutes; step(hours, false)
@@ -221,11 +231,13 @@ func _process(dt: float) -> void:
 	for v in G.world.vehicles: if is_instance_valid(v): want(v.global_position)
 	RenderingServer.global_shader_parameter_set("ground_pond", pond); if cam != null and DisplayServer.get_name() != "headless": _window(cam.global_position)
 
+func _far(c: Vector3) -> bool: return Vector2(floorf(c.x / 64.0) * 64.0 - 224.0, floorf(c.z / 64.0) * 64.0 - 224.0) != _win
 func _window(c: Vector3) -> void:
 	var o := Vector2(floorf(c.x / 64.0) * 64.0 - 224.0, floorf(c.z / 64.0) * 64.0 - 224.0); if o == _win and not _dirty: return
 	_win = o; _dirty = false; var a := PackedFloat32Array(); a.resize(WN * WN * 2); var i0 := int((o.x + 1000.0) / RES); var j0 := int((o.y + 1000.0) / RES); a.fill(-1000.0); for i in WN * WN: a[i * 2 + 1] = 0.0
 	for k in lev: var i: int = k % T.n - i0; var j: int = k / T.n - j0; if i >= 0 and j >= 0 and i < WN and j < WN: a[(j * WN + i) * 2] = lev[k]
 	for k in damp: var i: int = k % T.n - i0; var j: int = k / T.n - j0; if i >= 0 and j >= 0 and i < WN and j < WN: a[(j * WN + i) * 2 + 1] = damp[k]
+	for k in lev: if own.has(k) and lev[k] - T.h[k] > -0.25: var i: int = k % T.n - i0; var j: int = k / T.n - j0; if i >= 0 and j >= 0 and i < WN and j < WN: a[(j * WN + i) * 2 + 1] = 2.0      # зумпф и пруд: воду рисует своя поверхность (pool_water.gdshader), здесь — сырой берег
 	_tex.update(Image.create_from_data(WN, WN, false, Image.FORMAT_RGF, a.to_byte_array())); RenderingServer.global_shader_parameter_set("water_win", Vector4(o.x - 1.0, o.y - 1.0, WN * RES, 1.0))
 
 # ================= что под колесом =================
@@ -242,7 +254,8 @@ func depth(x: float, z: float) -> float:
 	return maxf(0.0, lerpf(lerpf(a, b, u), lerpf(c, d, u), v) - (G.world.roads.lift_at(x, z) if G.world.roads != null else 0.0))
 
 func basin(x: float, z: float) -> Basin:
-	var k := _kn(x, z); for b: Basin in tiles.get(Vector2i(int((x + 1000.0) / 128.0), int((z + 1000.0) / 128.0)), []): if b.vol > 0.0 and b.cells.has(k): return b
+	var k := _kn(x, z); if own.has(k): return own[k] if (own[k] as Basin).vol > 0.0 and deep.get(k, -1.0) > 0.0 else null
+	for b: Basin in tiles.get(Vector2i(int((x + 1000.0) / 128.0), int((z + 1000.0) / 128.0)), []): if b.vol > 0.0 and b.cells.has(k): return b
 	return null
 
 func wet(x: float, z: float) -> float:

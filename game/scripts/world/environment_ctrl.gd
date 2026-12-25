@@ -52,7 +52,8 @@ func _ready() -> void:
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 700.0; sun.directional_shadow_split_1 = 0.045; sun.directional_shadow_split_2 = 0.14; sun.directional_shadow_split_3 = 0.38; sun.directional_shadow_blend_splits = true; sun.shadow_contact_shadows_allow = true; sun.shadow_contact_shadows_blur = 3.0; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 0.9      # прежний сдвиг (2 точки карты) отрывал тень от тонких стенок
+	# экранные контактные тени выключены: без TAA они дают шахматную рябь и чёрные точки на траве, листве и шерсти, а стойки отбрасывают ложные «штрихованные» пятна (проверка 25.12.2026, docs/RENDER_TECH.md); мелкие тени даёт карта 8192
+	sun.directional_shadow_max_distance = 700.0; sun.directional_shadow_split_1 = 0.045; sun.directional_shadow_split_2 = 0.14; sun.directional_shadow_split_3 = 0.38; sun.directional_shadow_blend_splits = true; sun.shadow_contact_shadows_allow = false; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 0.9      # прежний сдвиг (2 точки карты) отрывал тень от тонких стенок
 	sun.shadow_blur = 0.45; sun.light_angular_distance = 0.0   # расчёт полутени по диаметру Солнца (0,53° и 0,25°) давал рябь и точки на краске самосвала; край тени смягчает фильтр (24.12.2026)
 	add_child(sun); NightLight.full(self); WeatherFront.full(self)
 	WeatherFront.me.aim("clear", true)

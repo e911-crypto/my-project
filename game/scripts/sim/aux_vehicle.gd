@@ -18,6 +18,10 @@ var health := {"engine": 1.0}
 var service := false
 var at_service := false
 var cyls: Array = []
+var tracks: Array = []         # гусеницы: слева направо по порядку сборки (x < 0, x > 0)
+var sprockets: Array = []
+var _tr_p := Vector3.INF
+var _tr_yaw := 0.0
 var parts := {}
 var dims := Vector3(3.0, 3.4, 8.0)
 var priority := 2
@@ -99,6 +103,7 @@ func _body_dyn(dt: float) -> void:
 		var st := 0.0
 		if w[2]: st = atan2(float(w[5]) * tsd, float(w[5]) - n.position.x * tsd)
 		n.transform.basis = Basis(Vector3.UP, st) * Basis(Vector3.RIGHT, float(w[4])) * Basis(Vector3.UP, float(w[3]))
+	if kind == "loader" and parts.has("front"): Zl50.fold(self, _steer)          # полурамы складываются в шарнире
 	if sprung == null: return
 	var prm: Array = SPRUNG_KINDS[kind]
 	var w0 := TAU * float(prm[0]); var zt := float(prm[1])
@@ -129,45 +134,20 @@ static func create(s: Dictionary) -> AuxVehicle:
 	v.fuel_cap = s.get("fuel_cap", 100.0); v.fuel = v.fuel_cap * 0.8
 	match s.kind:
 		"dozer":
-			v._part("body", "sd32", "sd32_body.glb", Vector3.ZERO)
-			var bl := v._part("blade", "sd32", "sd32_blade.glb", Vector3(0, 0.62, -0.55))
-			var rp := v._part("ripper", "sd32", "sd32_ripper.glb", Vector3(0, 0.62, -2.98))
-			for sx in [-1.0, 1.0]:
-				v.cyls.append(HydCyl.new(v, Vector3(sx * 1.15, 2.05, 1.15), bl, Vector3(sx * 1.15, 0.60, 3.67), 0.12))
-				v.cyls.append(HydCyl.new(v, Vector3(sx * 0.48, 1.62, -2.86), rp, Vector3(sx * 0.48, 0.56, -0.80), 0.11))
+			Sd32.build(v)                                                    # наружная модель и кабина: scripts/models/sd32.gd
 			v._col(Vector3(3.0, 3.4, 6.5), Vector3(0, 1.7, 0.3))
 		"loader":
-			v._part("rear", "zl50", "zl50_rear.glb", Vector3.ZERO)
-			var fr := v._part("front", "zl50", "zl50_front.glb", Vector3(0, 1.05, 0))
-			v._part("boom", "zl50", "zl50_boom.glb", Vector3(0, 2.10, 0.95))
-			v._part("rocker", "zl50", "zl50_rocker.glb", Vector3(0, 2.12, 2.15))
-			v._part("link", "zl50", "zl50_link.glb", Vector3(0, 1.30, 2.48))
-			v._part("bucket", "zl50", "zl50_bucket.glb", Vector3(0, 0.60, 3.35))
-			for x in [-1.125, 1.125]:
-				for z in [-1.65, 1.65]: v._wheel("zl50", "zl50_wheel.glb", x, 0.79, z)
-			for sx in [-1.0, 1.0]:
-				v.cyls.append(HydCyl.new(v, Vector3(sx * 0.56, 1.15, 0.55), v, Vector3(sx * 0.56, 1.66, 1.75), 0.1))
-				v.cyls.append(HydCyl.new(v, Vector3(sx * 0.62, 1.20, -0.80), v, Vector3(sx * 0.56, 1.20, 0.45), 0.06))
-			v.cyls.append(HydCyl.new(v, Vector3(0, 2.30, 0.62), v, Vector3(0, 2.82, 1.88), 0.1))
+			Zl50.build(v)                                                    # наружная модель, рычажный механизм ковша, кабина: scripts/models/zl50.gd
 			v._col(Vector3(3.0, 3.4, 8.0), Vector3(0, 1.7, 0.4))
 		"ural_prm":
-			v._part("body", "ural", "ural_body.glb", Vector3.ZERO)
-			var col := v._part("crane_column", "ural", "ural_crane_column.glb", Vector3(0, 1.78, -3.50))
-			v._part("crane_boom", "ural", "ural_crane_boom.glb", Vector3(0, 0.67, 0.08), col)
-			for x in [-1.0, 1.0]:
-				for z in [2.28, -1.245, -2.645]: v._wheel("ural", "ural_wheel.glb", x, 0.60, z)
-			v._col(Vector3(2.5, 3.3, 7.7), Vector3(0, 1.7, -0.2))
+			Ural.build(v)                                                    # наружная модель, КМУ, кабина: scripts/models/ural.gd
+			v._col(Vector3(2.5, 3.1, 9.3), Vector3(0, 1.95, -0.25))
 		"uaz":
-			v._part("body", "uaz", "uaz_body.glb", Vector3.ZERO)
-			for x in [-0.72, 0.72]:
-				for z in [1.60, -0.95]: v._wheel("uaz", "uaz_wheel.glb", x, 0.36, z)
-			v._col(Vector3(1.96, 2.0, 5.1), Vector3(0, 1.05, 0))
+			Uaz.build(v)                                                     # наружная модель, платформа с тентом, салон: scripts/models/uaz.gd
+			v._col(Vector3(1.96, 2.1, 4.85), Vector3(0, 1.25, 0.24))
 		"kamaz_bus":
-			v._part("body", "kamaz_bus", "kamaz_bus_body.glb", Vector3.ZERO)
-			v._part("door", "kamaz_bus", "kamaz_bus_door.glb", Vector3(-1.25, 1.45, 1.695))
-			for x in [-1.005, 1.005]:
-				for z in [2.90, -0.79, -2.11]: v._wheel("kamaz_bus", "kamaz_bus_wheel.glb", x, 0.61, z)
-			v._col(Vector3(2.5, 3.4, 8.5), Vector3(0, 1.7, 0))
+			Kamaz.build(v)                                                   # наружная модель, фургон с салоном, кабина: scripts/models/kamaz.gd
+			v._col(Vector3(2.55, 3.1, 8.82), Vector3(0, 1.88, -0.15))
 		"paz":
 			v._part("body", "paz", "paz_body.glb", Vector3.ZERO)
 			v._part("door_front", "paz", "paz_door_front.glb", Vector3(-1.25, 0.40, 1.215))
@@ -186,33 +166,21 @@ static func create(s: Dictionary) -> AuxVehicle:
 			for i in 6: v._part(names[i], k, "%s_%s.glb" % [k, names[i]], Vector3(D[i][0], D[i][1], D[i][2]))
 			for x in [-W[0], W[0]]:
 				for z in [W[2], W[3]]: v._wheel(k, "%s_wheel.glb" % k, x, W[1], z)
+			var gx: float = {"hilux": 0.927, "l200": 0.907, "patriot": 0.900}[k]; var gz := 0.40 if k == "patriot" else 0.51      # знак «Горно-рудные технологии» на передних дверях
+			for i in 2: var sd := 1.0 if i == 0 else -1.0; MachineKit.grt(v.parts[names[i]], Vector3(sd * gx, 0.92, gz) - Vector3(D[i][0], D[i][1], D[i][2]), Vector3(0, 0, -sd), 0.42)
 			v._col(Vector3(1.9, 1.8, 5.3), Vector3(0, 0.95, 0))
 		"grader":
-			var c: String = s.get("color", "yellow")
-			v._part("rear", "sdm25", "sdm25_rear_%s.glb" % c, Vector3.ZERO)
-			v._part("front", "sdm25", "sdm25_front_%s.glb" % c, Vector3(0, 1.10, -0.70))
-			v._part("circle", "sdm25", "sdm25_circle.glb", Vector3(0, 1.22, 3.05))
-			v._part("blade", "sdm25", "sdm25_blade.glb", Vector3(0, 0.46, -0.02))
-			v._part("dozer", "sdm25", "sdm25_dozer.glb", Vector3(0, 1.05, 4.58))
-			v._part("ripper", "sdm25", "sdm25_ripper.glb", Vector3(0, 0.85, -5.69))
-			for x in [-1.20, 1.20]:
-				for z in [3.70, -2.35, -4.05]: v._wheel("sdm25", "sdm25_wheel.glb", x, 0.72, z)
-			for sx in [-1.0, 1.0]:
-				v.cyls.append(HydCyl.new(v, Vector3(sx * 0.62, 2.28, 1.65), v, Vector3(sx * 1.05, 1.08, 1.30), 0.08))
-				v.cyls.append(HydCyl.new(v, Vector3(sx * 0.56, 1.05, -1.25), v, Vector3(sx * 0.32, 1.10, -0.10), 0.06))
-				v.cyls.append(HydCyl.new(v, Vector3(sx * 0.30, 1.45, -5.69), v, Vector3(sx * 0.30, 1.10, -6.28), 0.07))
-			v.cyls.append(HydCyl.new(v, Vector3(0.34, 1.98, 1.65), v, Vector3(-1.05, 1.08, 1.68), 0.06))
-			v.cyls.append(HydCyl.new(v, Vector3(0, 1.78, 4.42), v, Vector3(0, 0.98, 5.02), 0.08))
-			v._col(Vector3(2.9, 3.5, 11.5), Vector3(0, 1.75, -0.4))
-			# бортовой номер: на бортах капота двигателя и на корме над решёткой
-			HaulTruck._num(v, s.number, 0.32, Vector3(0.735, 2.0, -3.9), PI / 2, Color.BLACK)
-			HaulTruck._num(v, s.number, 0.32, Vector3(-0.735, 2.0, -3.9), -PI / 2, Color.BLACK)
-			HaulTruck._num(v, s.number, 0.26, Vector3(0, 2.32, -5.345), PI, Color.BLACK)
+			Sdm25.build(v, s.get("color", "yellow") == "orange")
+			v._col(Vector3(2.55, 3.4, 9.6), Vector3(0, 2.0, -0.9))
+			# бортовой номер: на бортах капота двигателя и на наклонной корме над сеткой
+			HaulTruck._num(v, s.number, 0.24, Vector3(0.592, 2.53, -4.12), PI / 2, Color.BLACK)
+			HaulTruck._num(v, s.number, 0.24, Vector3(-0.592, 2.53, -4.12), -PI / 2, Color.BLACK)
+			HaulTruck._num(v, s.number, 0.20, Vector3(0, 1.80, -5.60), PI, Color.BLACK)
 	v._setup_chassis()
 	return v
 
 func _process(_dt: float) -> void:
-	if kind == "dozer": _dozer_tick(_dt)
+	if kind == "dozer": _dozer_tick(_dt); _tracks_tick()
 	for c in cyls: c.update()
 	if driver_fig != null and is_instance_valid(driver_fig):
 		driver_fig.visible = moving or v_cur > 0.05 or status != "idle" or G.world.args.has("seatshow")      # на стоянке кабина пустая (--seatshow — отладка)
@@ -220,6 +188,7 @@ func _process(_dt: float) -> void:
 ## Водитель в кабине (пикапы, автобусы): кресло, руль и пол берутся из габаритов деталей модели (<модель>_body.glb.parts.json)
 const SEAT_KINDS := ["hilux", "l200", "patriot", "uaz", "paz", "kamaz_bus"]
 var driver_fig = null
+var seat_data := {}                 # место водителя новых моделей: таз, руль, пол, педали (оси машины)
 static func seat_def(dir: String, part_file := "") -> Dictionary:
 	var f := FileAccess.open("res://assets/models/%s/%s.glb.parts.json" % [dir, part_file if part_file != "" else dir + "_body"], FileAccess.READ)
 	if f == null: return {}
@@ -247,7 +216,7 @@ static func seat_def(dir: String, part_file := "") -> Dictionary:
 	return sd
 func _setup_driver() -> void:
 	if not (kind in SEAT_KINDS): return
-	var sd := seat_def(kind)
+	var sd := seat_data if not seat_data.is_empty() else seat_def(kind)
 	if sd.is_empty(): return
 	# мягкая подсветка салона рассеянным светом из окон (в Godot нет переотражений — без неё кабина изнутри чёрная);
 	# считается, только когда камера рядом с машиной
@@ -301,7 +270,7 @@ func _prism_node() -> MeshInstance3D:
 	mat.albedo_texture = PBR.tex("gravel_floor_02", "diff"); mat.normal_enabled = true; mat.normal_texture = PBR.tex("gravel_floor_02", "nor")
 	mat.uv1_triplanar = true; mat.uv1_world_triplanar = true; mat.uv1_scale = Vector3(0.6, 0.6, 0.6)
 	mat.albedo_color = Color(0.62, 0.57, 0.52); mat.roughness = 0.95
-	mi.material_override = mat; mi.position = Vector3(0.0, 0.05, 5.25); mi.visible = false
+	mi.material_override = mat; mi.position = Vector3(0.0, 0.05, 5.25 if kind != "dozer" else 5.05); mi.visible = false
 	add_child(mi); _prism = mi
 	return mi
 func _dz_wait(s: float) -> void:
@@ -379,6 +348,15 @@ func _dz_line(to: Vector3, reverse: bool, v: float) -> void:
 		_pose(p + Vector3(dir.x, 0.0, dir.y) * minf(v_cur * dt, r.length()), yaw)
 	v_cur = 0.0
 
+## Гусеницы по пути машины: на развороте борта идут в противоход
+func _tracks_tick() -> void:
+	if tracks.is_empty() or not is_inside_tree(): return
+	var p := global_position; var f := global_transform.basis.z; var y := atan2(f.x, f.z)
+	if _tr_p != Vector3.INF:
+		var d := (p - _tr_p).dot(f); var w := wrapf(y - _tr_yaw, -PI, PI)
+		if absf(d) < 3.0 and (absf(d) > 1e-4 or absf(w) > 1e-4):
+			for i in tracks.size(): var x: float = (sprockets[i] as Node3D).position.x; var q := d - w * x; (tracks[i] as MachineKit.Track).roll(q); (sprockets[i] as Node3D).rotate_x(q / 0.49)
+	_tr_p = p; _tr_yaw = y
 func _dozer_tick(dt: float) -> void:
 	var bl: Node3D = parts.get("blade")
 	if bl != null:

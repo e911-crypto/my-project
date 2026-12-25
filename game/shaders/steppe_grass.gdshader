@@ -11,6 +11,7 @@ uniform float wide = 1.0;
 uniform float sage = 0.0;        // 1 — полынь
 uniform vec3 veg_color : source_color = vec3(0.56, 0.54, 0.3);
 uniform float veg_k = 0.65;
+uniform float sun_k = 0.0;       // доля солнца (GroundMaps.air)
 uniform float inv_n = 0.001;     // порог густоты — номер кустика × inv_n (ScatterLayer)
 uniform sampler2D vm_a : filter_linear, repeat_disable, hint_default_black;      // VegMap: трава, полынь, зелень, ковыль
 
@@ -22,8 +23,8 @@ varying vec3 v_col;
 varying vec3 v_nrm;
 
 void vertex() {
-	vec3 o = MODEL_MATRIX[3].xyz, L = VERTEX; vec2 r = lf_hash2(o.xz * 3.17 + 0.5), r2 = lf_hash2(o.zx * 1.73 + 9.0);
-	vec2 p = o.xz + (r - 0.5) * jitter; float d = distance(p, CAMERA_POSITION_WORLD.xz) * (0.92 + 0.16 * r2.x);
+	vec3 o = MODEL_MATRIX[3].xyz, L = VERTEX, cam = MAIN_CAM_INV_VIEW_MATRIX[3].xyz; vec2 r = lf_hash2(o.xz * 3.17 + 0.5), r2 = lf_hash2(o.zx * 1.73 + 9.0);
+	vec2 p = o.xz + (r - 0.5) * jitter; float d = distance(p, cam.xz) * (0.92 + 0.16 * r2.x);
 	float sc = smoothstep(ring.x, ring.y, d) * (1.0 - smoothstep(ring.z, ring.w, d)); v_col = vec3(0.0); v_nrm = vec3(0.0, 1.0, 0.0); vec4 vm = vec4(0.0);
 	if (sc > 0.02 && max(abs(p.x), abs(p.y)) < 996.0) {
 		vm = textureLod(vm_a, (p + 1000.0) / 2000.0, 0.0); if ((float(INSTANCE_ID) + 0.5) * inv_n > (sage > 0.5 ? vm.g : vm.r) * 0.96) sc = 0.0;
@@ -40,8 +41,9 @@ void vertex() {
 		float ws = length(wind_vec.xz); vec2 wd = ws > 0.05 ? wind_vec.xz / ws : vec2(1.0, 0.0); float gust = wd_gust(p) * 0.7 + 0.3 * lf_noise((p - wind_run.xy) / 3.1);
 		float sway = t * t * L.y * clamp(0.05 + ws * 0.055, 0.0, 0.8) * (0.35 + 1.1 * gust) * (1.0 - sage * 0.6); vec2 jt = vec2(sin(anim_time * 3.1 + r.x * 40.0 + UV2.y * 6.0), cos(anim_time * 2.6 + r.y * 40.0)) * 0.012 * t * t * min(ws, 4.0);
 		vec3 q = vec3(p.x, y, p.y) + L; q.xz += wd * sway + jt * (1.0 - sage * 0.7); q.y -= sway * sway * 0.45 / max(L.y, 0.05);
-		vec3 V = CAMERA_POSITION_WORLD - q; float dv = length(V); V /= max(dv, 1e-3); vec3 sd = normalize(cross(normalize(tg + vec3(wd.x, 0.0, wd.y) * sway), V) + vec3(1e-5));
-		float px = dv / (0.5 * VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1])); float w = max(UV2.x * wide * (1.0 - 0.45 * feather), px * 0.75) * (sage > 0.5 ? 1.0 : 1.0 - 0.72 * t);
+		vec3 V = cam - q; float dv = length(V); V /= max(dv, 1e-3); vec3 sd = normalize(cross(normalize(tg + vec3(wd.x, 0.0, wd.y) * sway), V) + vec3(1e-5));
+		float px = dv / (0.5 * VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1])); if (PROJECTION_MATRIX[3][3] > 0.5) px = 0.004;      // проход теней: камера игрока та же, ширина стебля как есть
+		float w = max(UV2.x * wide * (1.0 - 0.45 * feather), px * 0.75) * (sage > 0.5 ? 1.0 : 1.0 - 0.72 * t);
 		q += sd * UV.x * w * 0.5; VERTEX = q - o;
 		vec3 gn = normalize(vec3(-g.x, 1.0, -g.y)); v_nrm = normalize(gn * 1.1 + sd * UV.x * 0.45 + vec3(L.x, 0.0, L.z) * 1.6 + V * 0.15);
 		// цвет: солома, зелень низин, сизая полынь, белёсые ости ковыля; у корня темнее
@@ -56,5 +58,5 @@ void vertex() {
 
 void fragment() {
 	vec3 n = normalize((VIEW_MATRIX * vec4(normalize(v_nrm), 0.0)).xyz); NORMAL = n;      // ленты двусторонние: нормаль не переворачивается
-	ALBEDO = v_col * 0.74; ROUGHNESS = 0.9; SPECULAR = 0.18; BACKLIGHT = v_col * 0.28;
+	ALBEDO = v_col * 0.74; ROUGHNESS = 0.9; SPECULAR = 0.18; BACKLIGHT = v_col * 0.45; EMISSION = v_col * 0.74 * vec3(0.20, 0.232, 0.27) * sun_k;      // небо внутри куртины
 }

@@ -103,6 +103,7 @@ func _doors(name: String, pos: Vector3, rot_y: float) -> void:
 		mi.transform = Transform3D.IDENTITY
 		var d := AutoDoor.new(); d.transform = xf; root.add_child(d); d.add_child(mi); d.setup(mi)
 		var lm: Variant = lims.get(str(mi.name)); if lm is Array: d.lim = Vector2(minf(deg_to_rad(lm[0]), AutoDoor.OPEN), minf(deg_to_rad(lm[1]), AutoDoor.OPEN))
+		if lm is Array and lm.size() > 2: d.reach = lm[2]
 	sc.queue_free()
 
 func _flush_mm() -> void:
@@ -152,7 +153,7 @@ func _room(model: String, gpos: Vector3, rot_y: float) -> void:
 func _flush_rooms() -> void:
 	var sb := StaticBody3D.new(); sb.name = "CampRoomsBody"; add_child(sb)
 	for r in _rooms:
-		var model: String = r[0]; var xf: Transform3D = r[1]; var fit: String = model + (r[2] if r.size() > 2 else ""); var baked := RoomSet.has(fit)      # обстановка с рассчитанным светом (CampRooms)
+		var model: String = r[0]; var xf: Transform3D = r[1]; var fit: String = model + (r[2] if r.size() > 2 else ""); var baked: bool = RoomSet.has(fit) and (r.size() < 3 or ["_a", "_b", "_c", "_d"].all(func(q: String) -> bool: return RoomSet.has(model + q)))      # обстановка с рассчитанным светом (CampRooms)
 		if not _shape_cache.has(model):
 			_shape_cache[model] = GlbModel.load_merged(BLD + model + ".glb").mesh.create_trimesh_shape()
 			var ip := BLD + model + "_int.glb"
@@ -346,6 +347,8 @@ func _corridor(c: Vector3, length: float, width: float, along_z: bool, opens: Ar
 ## Дверь выхода из коридора городка (полотно с остеклением на петлях, открывается от подошедшего)
 func _exit_door(p: Vector3, dir: Vector3) -> void:
 	var side := Vector3(-dir.z, 0, dir.x)
+	if ResourceLoader.exists(BLD + "camp_exit_doors.glb"):      # модель: стеклопакет, штанга «антипаника» внутри, скоба снаружи, доводчик
+		_doors("camp_exit", p - side * 0.56, atan2(side.x, side.z) - PI / 2.0); return
 	var leaf := MeshInstance3D.new(); var am := ArrayMesh.new()
 	var kk := Kit.new()
 	kk.box(M.dark_grey, Vector3(1.18, 2.08, 0.05), Vector3(0.56, 1.06, 0)); kk.box(M.glass, Vector3(0.5, 0.7, 0.06), Vector3(0.56, 1.5, 0))      # ось петли — в 3 см от края полотна, низ на 2 см выше пола
@@ -421,7 +424,7 @@ func _camp_sh(o: Vector3) -> void:
 				_room_plate(rxf, (wi + 1) * 100 + i * 2 + (1 if sx < 0.0 else 2), residents)
 				if i % 2 == 0:   # в коридоре — небольшая картина по другую сторону двери от таблички
 					_painting(rxf * Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(-MOD_L * 0.5 - 0.012, 1.55, -0.8)), 0.55)
-				_painting(rxf * Transform3D(Basis(Vector3.UP, PI), Vector3(1.5, 0.36 + 1.55, 1.126)), 0.6)   # в комнате — над тумбочкой
+				_painting(rxf * Transform3D(Basis(Vector3.UP, PI), Vector3(1.5, 0.36 + 1.55, 1.1375 if RoomSet.has("room_living_a") else 1.126)), 0.6)   # в комнате — на длинной стене
 				var ex: float = wx + sx * (off + MOD_L * 0.5 + 0.03)
 				_ac(Vector3(ex, y0 + 2.2, z + 0.55), sx)      # наружный блок кондиционера
 		_corridor(Vector3(wx, y0, cz1 + wl * 0.5), wl, CAMP_W, true, [])

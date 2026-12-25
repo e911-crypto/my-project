@@ -41,6 +41,7 @@ func _make() -> void:
 			for d: Vector2 in [Vector2(-0.95, -0.95), Vector2(0.95, -0.95), Vector2(-0.95, 0.95), Vector2(0.95, 0.95)]: _put(L, "bollard", Vector3(o.x + x + d.x, top, o.z + z + d.y), 0.0, 220.0)
 	for s: float in [-1.0, 1.0]:
 		_txt("АЗС КАРЬЕРНОЙ ТЕХНИКИ", Vector3(o.x, y + 9.33, o.z + s * 11.076), 0.0 if s > 0.0 else PI, 0.46, red); _txt("ДИЗЕЛЬНОЕ ТОПЛИВО", Vector3(o.x + s * 17.076, y + 9.33, o.z), s * PI / 2, 0.42, red)
+	SunBounce.canopy(self, c, Vector2(34, 22), top, y + 8.92)
 	for lx: float in [-10.0, 0.0, 10.0]:
 		for lz: float in [-5.0, 5.0]:
 			var sp := SpotLight3D.new(); sp.position = Vector3(o.x + lx, y + 8.95, o.z + lz); sp.rotation.x = -PI / 2; sp.spot_angle = 68.0; sp.spot_angle_attenuation = 0.8; sp.spot_range = 20.0; sp.spot_attenuation = 0.9; sp.light_energy = 12.0; sp.light_color = Color(1.0, 0.96, 0.90)

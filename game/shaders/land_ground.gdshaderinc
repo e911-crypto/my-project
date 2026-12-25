@@ -25,12 +25,12 @@ void lg_cells(vec2 st, out vec3 w, out vec2 o0, out vec2 o1, out vec2 o2) {
 }
 DgS lg_rock(sampler2D td, sampler2D tn, sampler2D ta, vec2 st, vec2 dx, vec2 dy) {
 	vec3 w; vec2 o0, o1, o2; lg_cells(st, w, o0, o1, o2);
-	DgS o; o.c = vec3(0.0); o.g = vec2(0.0); o.a = vec3(0.0); float sum = 0.0;
+	DgS o; o.c = vec3(0.0); o.g = vec2(0.0); o.a = vec3(0.0); float sum = 0.0; vec2 fM, fm; int nt = dg_foot(dx, dy, fM, fm);
 	for (int i = 0; i < 3; i++) {
 		float wi = i == 0 ? w.x : (i == 1 ? w.y : w.z); if (wi < 0.04) continue;
 		vec2 uv = st + (i == 0 ? o0 : (i == 1 ? o1 : o2)) * 7.0;
-		vec3 a = textureGrad(ta, uv, dx, dy).rgb; vec2 n = textureGrad(tn, uv, dx, dy).rg * 2.0 - 1.0; float k = wi * (0.08 + a.b * a.b);
-		o.c += textureGrad(td, uv, dx, dy).rgb * k; o.a += a * k; o.g += vec2(-n.x, n.y) / sqrt(max(1.0 - dot(n, n), 0.08)) * k; sum += k;
+		vec3 a = dg_tap(ta, uv, fM, fm, nt).rgb; vec2 n = dg_tap(tn, uv, fM, fm, nt).rg * 2.0 - 1.0; float k = wi * (0.08 + a.b * a.b);
+		o.c += dg_tap(td, uv, fM, fm, nt).rgb * k; o.a += a * k; o.g += vec2(-n.x, n.y) / sqrt(max(1.0 - dot(n, n), 0.08)) * k; sum += k;
 	}
 	o.c /= sum; o.g /= sum; o.a /= sum; return o;
 }
@@ -125,7 +125,7 @@ void lg_steppe(vec3 w, vec2 dx, vec2 dy, float px, vec3 n, float dist, float roa
 	c *= mix(vec3(0.80, 0.84, 0.80), vec3(1.20, 1.15, 1.10), smoothstep(0.25, 0.75, far));
 	// кочки, дернины и тени между ними на среднем расстоянии: на снимках сухой степи разброс светлоты 32…68, а не ровный тон
 	float pg = sqrt(max(length(dx) * length(dy), 1e-8)); vec3 tw = (1.0 - smoothstep(vec3(0.10, 0.32, 1.1), vec3(0.34, 1.0, 3.6), vec3(pg))) * smoothstep(12.0, 55.0, dist);
-	float tf = (lf_noise(p / 0.42 + 9.0) - 0.5) * tw.x * 0.95 + (lf_noise(LF_R1 * p / 1.25 + 3.0) - 0.5) * tw.y * 0.55 + (lf_noise(LF_R2 * p / 4.3 + 7.0) - 0.5) * tw.z * 0.22; c *= clamp(1.0 + tf * mix(0.8, 1.15, k), 0.45, 1.5); g += vec2(lf_noise(p / 0.9 + 21.0) - 0.5, lf_noise(p / 0.9 + 57.0) - 0.5) * tw.y * 0.6;
+	float tf = (lf_noise(p / 0.42 + 9.0) - 0.5) * tw.x * 0.95 + (lf_noise(LF_R1 * p / 1.25 + 3.0) - 0.5) * tw.y * 0.24 + (lf_noise(LF_R2 * p / 4.3 + 7.0) - 0.5) * tw.z * 0.16; c *= clamp(1.0 + tf * mix(0.8, 1.15, k), 0.45, 1.5); g += vec2(lf_noise(p / 0.9 + 21.0) - 0.5, lf_noise(p / 0.9 + 57.0) - 0.5) * tw.y * 0.6;
 	c = mix(c, vec3(0.30, 0.262, 0.212), 0.42 * exp(-max(road, 0.0) / 9.0) * (1.0 - bare));      // пыль с дороги осела на траве
 }
 
@@ -168,7 +168,7 @@ void lg_cliff(vec3 w, vec3 wx, vec3 wy, vec3 n, float dist, vec3 zone, sampler2D
 void land_surface(vec3 w, vec3 wx, vec3 wy, vec3 n, vec3 vw, float dist, vec4 zc, vec2 dmp, float tk, sampler2D nz_t, vec3 vegc, float vegk,
 		out vec3 alb, out vec3 nrm, out float rough, out float ao, out float hgt, out float rkw) {
 	LgZone z = lg_zone(w, n, zc, dmp); rkw = z.rock; vec3 er = vec3(0.0);
-	float lx = length(wx), ly = length(wy), lim = dg_aniso * length(cross(wx, wy)) / max(max(lx, ly), 1e-6);
+	float lx = length(wx), ly = length(wy), lim = (dg_taps > 1 ? 1000.0 : dg_aniso) * length(cross(wx, wy)) / max(max(lx, ly), 1e-6);
 	vec3 qx = wx * min(0.72, lim / max(lx, 1e-6)), qy = wy * min(0.72, lim / max(ly, 1e-6)); float pxb = sqrt(max(length(cross(wx, wy)), 1e-8)), inm = 1.0 - smoothstep(985.0, 998.0, max(abs(w.x), abs(w.z)));      // выборка чуть резче обычной
 	if (z.rill > 0.02 && dist < 420.0) er = lg_rills(w, n, mix(1.3, 2.9, max(1.0 - z.steppe, dmp.x))) * (1.0 - smoothstep(90.0, 420.0, dist)) * z.rill;
 	alb = vec3(0.2); nrm = n; rough = 0.95; ao = 1.0; hgt = 0.5; float have = 0.0;
@@ -197,4 +197,6 @@ void land_surface(vec3 w, vec3 wx, vec3 wy, vec3 n, vec3 vw, float dist, vec4 zc
 }
 
 // Свет солнца, отражённый от освещённой земли: теневые откосы, стенки уступов и валы не проваливаются в синеву. k — доля солнца (день, облачность)
+// Рассеянный свет ясного неба на открытой земле: тень самосвала или куста в степи освещает весь небосвод, она синеватая, а не чёрная (в городке небо закрыто домами — там не добавляется)
+vec3 lg_sky(vec3 alb, vec3 n, float ao, float k) { return alb * vec3(0.200, 0.232, 0.290) * (0.55 + 0.45 * n.y) * mix(0.45, 1.0, ao) * k; }
 vec3 lg_bounce(vec3 alb, vec3 n, float ao, float k) { return alb * vec3(0.27, 0.235, 0.195) * (0.12 + 0.88 * clamp(1.0 - n.y, 0.0, 1.0)) * mix(0.6, 1.0, ao) * k; }

@@ -21,7 +21,7 @@ float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 vec3 h3(float n) { vec3 p = fract(vec3(n) * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.xxy + p.yzz) * p.zyx); }
 void vertex() {
 	float i = float(INSTANCE_ID); vec3 a = h3(i + 1.0), b = h3(i * 1.7 + 913.0); float loose = b.z * b.z * (1.0 - 0.95 * ground_wet), ws = length(wind_vec.xz);
-	vec2 cam = CAMERA_POSITION_WORLD.xz, p = a.xy * size + drift * smoothstep(0.55, 1.0, b.z); p = p - size * floor((p - cam) / size + 0.5); vec2 cell = floor(p / size + 0.5); vec3 e = h3(i * 3.1 + dot(cell, vec2(17.0, 131.0)) + 57.0);
+	vec2 cam = MAIN_CAM_INV_VIEW_MATRIX[3].xz, p = a.xy * size + drift * smoothstep(0.55, 1.0, b.z); p = p - size * floor((p - cam) / size + 0.5); vec2 cell = floor(p / size + 0.5); vec3 e = h3(i * 3.1 + dot(cell, vec2(17.0, 131.0)) + 57.0);
 	vec2 u = (p - win.xy) / win.zw; bool out_ = min(u.x, u.y) < 0.002 || max(u.x, u.y) > 0.998; float d = out_ ? 0.0 : textureLod(lay_map, u, 0.0).r * 400.0; vec2 k = out_ ? vec2(0.0) : textureLod(near_map, u, 0.0).rg;
 	d *= 0.45 + 2.6 * k.r * k.r + 1.8 * k.g * k.g; d *= 0.35 + 1.3 * smoothstep(0.30, 0.75, sw_h(p * 0.55) * 0.6 + sw_h(p * 2.3) * 0.4);      // сбивает в кучки
 	float have = total / (size * size), want = d / (grow * grow), r = distance(p, cam), vis = step(e.x * have, want) * step(ring.x + (e.y - 0.5) * 3.0, r) * step(r, ring.y + (e.y - 0.5) * 3.0) * (snow_state.x > 0.04 ? 0.0 : 1.0);

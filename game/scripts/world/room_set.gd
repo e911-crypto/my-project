@@ -95,13 +95,20 @@ func _light(s: Vector3) -> void:
 	for m in mats: m.set_shader_parameter("k_el", ke); m.set_shader_parameter("k_sky", s); m.set_shader_parameter("k_lamp", L0); m.set_shader_parameter("e_dyn", Vector2(e_avg * 1.05, 0.05))
 	var a := ke * e_avg * 0.75 + s * 0.045
 	for rp in _amb: rp.ambient_color = Color(a.x, a.y, a.z).linear_to_srgb(); rp.ambient_color_energy = 1.0
-## Съёмка кадров: движок снимает зонд по одной грани за кадр — сразу снять только зонды помещения, где стоит камера (остальные выключены)
+## Съёмка кадров: движок снимает зонд по одной грани за кадр — сразу снять только зонды помещения, где стоит камера (остальные выключены).
+## Зонду нужно один раз попасть в поле зрения, дальше движок доснимает его сам: главный вид на это время выключен, карта теней — малая
+## (144 полных кадра с тенями 8192 на вестибюль АБК — было больше получаса)
 var _warm := {}
 static func warm(cam: Camera3D) -> void:
 	if is_instance_valid(CampRooms.inst): CampRooms.inst.flush(cam.global_position)
 	var r := at(cam.global_position); if r == null: return
-	r._shot = 99; var cm := cam.cull_mask; cam.cull_mask = PROBE; var xf := cam.global_transform; var suns := []        # солнце в снимке — с тенями, иначе оно светит сквозь крышу
-	for l: DirectionalLight3D in cam.get_tree().root.find_children("*", "DirectionalLight3D", true, false): if l.visible and l.light_energy > 0.0 and not l.shadow_enabled: suns.append(l); l.shadow_enabled = true
+	r._shot = 99; var cm := cam.cull_mask; cam.cull_mask = PROBE; var xf := cam.global_transform; var suns := []; var far0 := {}; var vp := cam.get_viewport(); var t0 := Time.get_ticks_msec(); var cnt := 0
+	RenderingServer.directional_shadow_atlas_set_size(2048, true)
+	var sc := vp.scaling_3d_scale; vp.scaling_3d_scale = minf(sc, 0.25)      # основной вид здесь нужен только чтобы движок взялся за зонд: в мелком размере
+	for l: DirectionalLight3D in cam.get_tree().root.find_children("*", "DirectionalLight3D", true, false):      # солнце в снимке — с тенями, иначе оно светит сквозь крышу
+		if l.visible and l.light_energy > 0.0:
+			far0[l] = l.directional_shadow_max_distance; l.directional_shadow_max_distance = 60.0
+			if not l.shadow_enabled: suns.append(l); l.shadow_enabled = true
 	var here := r._zone(xf.origin); var shut: bool = here >= 0 and r.zones[here].get("closed", false)
 	for o in all:                                                      # все зоны помещения: через проёмы видны и соседние; закрытые комнаты — только если камера в них
 		if o.global_position != r.global_position: continue
@@ -109,10 +116,17 @@ static func warm(cam: Camera3D) -> void:
 			var own := o == r and i / 2 == here; var z: Dictionary = o.zones[i / 2]
 			if o._warm.has(i) or (not own and (shut or z.get("closed", false) or o.probes[i].size.x * o.probes[i].size.z < 12.0 or absf(o.probes[i].position.y - r.probes[maxi(here, 0) * 2].position.y) > 2.0 and PARTS.values().any(func(p: Array) -> bool: return str(o.name).trim_prefix("room_") in p))): continue
 			o._warm[i] = true
-			for k in 2: if o.probes[i + k].get_parent() == null: o.add_child(o.probes[i + k])
-			cam.look_at(o.probes[i].global_position + Vector3(0.01, 0.0, 0.02))      # движок снимает только зонд, попавший в поле зрения
-			for k in 36: await RenderingServer.frame_post_draw
+			for k in (2 if own else 1):      # второй снимок — свет для людей, нужен только в своей комнате
+				var rp: ReflectionProbe = o.probes[i + k]; if rp.get_parent() == null: o.add_child(rp)
+				cam.look_at(rp.global_position + Vector3(0.01, 0.0, 0.02))      # движок берётся за зонд, попавший в поле зрения
+				for q in 2: await RenderingServer.frame_post_draw
+				vp.disable_3d = true
+				for q in 18: await RenderingServer.frame_post_draw
+				vp.disable_3d = false; cnt += 1
 	for l in suns: l.shadow_enabled = false
-	cam.global_transform = xf; cam.cull_mask = cm
+	for l in far0: l.directional_shadow_max_distance = far0[l]
+	RenderingServer.directional_shadow_atlas_set_size(int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size", 8192)), true)
+	vp.scaling_3d_scale = sc
+	cam.global_transform = xf; cam.cull_mask = cm; print("ОТРАЖЕНИЯ помещения: снимков ", cnt, " за ", Time.get_ticks_msec() - t0, " мс")
 func refresh() -> void:
 	for rp in probes: rp.max_distance = 60.0 + randf() * 0.01
