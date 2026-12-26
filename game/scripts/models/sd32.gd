@@ -16,6 +16,7 @@ var v: AuxVehicle
 static func build(a: AuxVehicle) -> void:
 	var m := Sd32.new(); m.v = a; m.mats(Color(0.905, 0.565, 0.055), Color(0.110, 0.108, 0.110))      # жёлтый и чёрный — с фото обложки
 	m.M["eng"] = plain(Color(0.60, 0.36, 0.05), 0.5, 0.1); m.M["soot"] = plain(Color(0.085, 0.075, 0.070), 0.8, 0.4); m.M["edge"] = plain(Color(0.33, 0.30, 0.27), 0.42, 0.8); m.M["mat"] = plain(Color(0.045, 0.045, 0.045), 0.9)
+	CabSkin.all(m.M, {"liner": "hard", "liner2": "satin", "cloth": "weave", "mat": "rubber"})
 	var bn := Node3D.new(); bn.name = "body"; a.add_child(bn); a.parts["body"] = bn
 	m._under(); m._hull(); m._hood(); m._engine(); m._deck(); m._cab(); m.k.build(bn).name = "sd32_body"; m.k = Kit.new()
 	m._cabin(); var ci := m.k.build(bn); ci.name = "sd32_cabin"; ci.visibility_range_end = 60.0; m.k = Kit.new()
@@ -234,13 +235,13 @@ func _cabin() -> void:
 	var S := sheet(Vector3(-0.50, 2.402, -0.86), Vector3.RIGHT, Vector3.FORWARD); for i in 3: for j in 2: switch_(S, Vector2(-0.05 + i * 0.05, -0.04 + j * 0.07), (i + j) % 2 == 0)
 	# узкая панель приборов под передним окном
 	rbx("liner", Vector3(0.44, 0.34, 0.16), Vector3(0, 2.20, 0.10), 0.03); rbx("liner", Vector3(0.30, 0.44, 0.10), Vector3(0, 1.98, 0.14), 0.02); var D := sheet(Vector3(0, 2.335, 0.045), Vector3.LEFT, Vector3(0, 0.80, 0.60)); pan("black", D, rrect(-0.23, -0.13, 0.23, 0.11, 0.03), [], 0.02)
-	gauge(D, Vector2(-0.145, 0.035), 0.050, 0.55); gauge(D, Vector2(0.0, 0.035), 0.056, 0.42); gauge(D, Vector2(0.145, 0.035), 0.050, 0.62); for i in 3: gauge(D, Vector2(-0.10 + i * 0.10, -0.075), 0.032, 0.5 + 0.1 * i)
+	gauge(D, Vector2(-0.145, 0.035), 0.050, 0.55, "temp"); gauge(D, Vector2(0.0, 0.035), 0.056, 0.42, "rpm"); gauge(D, Vector2(0.145, 0.035), 0.050, 0.62, "fuel"); for i in 3: gauge(D, Vector2(-0.10 + i * 0.10, -0.075), 0.032, 0.5 + 0.1 * i, ["oil", "gear", "volt"][i])
 	for i in 6: cyl(["red", "amber", "green", "red", "amber", "green"][i], D * Vector3(-0.17 + i * 0.068, 0.098, 0.0), D * Vector3(-0.17 + i * 0.068, 0.098, 0.004), 0.007, 12)
 	button(D, Vector2(0.195, -0.08), "black", 0.012)
 	# педали: два тормоза бортов и деселератор
 	for q: Array in [[0.15, 0.10], [-0.02, 0.10], [-0.19, 0.08]]: tb("steel", [Vector3(q[0], FL + 0.02, 0.02), Vector3(q[0], FL + 0.17, -0.08)], 0.011, 8); rbx("rubber", Vector3(q[1], 0.02, 0.13), Vector3(q[0], FL + 0.18, -0.09), 0.008, Vector3(-0.75, 0, 0)); for i in 4: bx("steel", Vector3(float(q[1]) * 0.9, 0.004, 0.008), Vector3(q[0], FL + 0.155 + i * 0.022, -0.105 + i * 0.022), Vector3(-0.75, 0, 0))
 	# потолок: плафон, радио, обдув; огнетушитель у задней стенки
-	rbx("liner", Vector3(0.50, 0.06, 0.20), Vector3(0, 3.55, -0.02), 0.02); bx("black", Vector3(0.18, 0.045, 0.01), Vector3(0, 3.55, -0.125)); bx("screen", Vector3(0.07, 0.020, 0.004), Vector3(-0.02, 3.555, -0.131)); rbx("white", Vector3(0.16, 0.02, 0.09), Vector3(0, 3.565, -0.70), 0.008)
+	rbx("liner", Vector3(0.50, 0.06, 0.20), Vector3(0, 3.55, -0.02), 0.02); bx("black", Vector3(0.18, 0.045, 0.01), Vector3(0, 3.55, -0.125)); display(sheet(Vector3(-0.02, 3.555, -0.1312), Vector3.LEFT, Vector3.UP), 0.070, 0.020, "radio"); rbx("white", Vector3(0.16, 0.02, 0.09), Vector3(0, 3.565, -0.70), 0.008)
 	for sd: float in [-1.0, 1.0]: cyl("black", Vector3(sd * 0.18, 3.548, -0.12), Vector3(sd * 0.18, 3.548, -0.14), 0.030, 16); tb("black", bend([Vector3(sd * 0.60, 2.55, -1.28), Vector3(sd * 0.60, 3.25, -1.28)], 0.02), 0.012, 8)
 	turn("red", Vector3(0.52, 2.62, -1.20), Vector3(0.52, 3.62, -1.20), [Vector2(0.0, 0.0), Vector2(0.05, 0.0), Vector2(0.055, 0.02), Vector2(0.055, 0.26), Vector2(0.03, 0.30), Vector2(0.018, 0.33), Vector2(0.0, 0.33)], 20); rbx("black", Vector3(0.03, 0.05, 0.09), Vector3(0.52, 2.96, -1.17), 0.008)
 	tb("black", [Vector3(0, 3.40, 0.17), Vector3(0, 3.52, 0.17)], 0.006, 6); mir(Vector3(0, 3.38, 0.15), Vector3(0, 3.08, -0.66), 0.22, 0.07, 0.022, Vector3(0, -0.10, -1))

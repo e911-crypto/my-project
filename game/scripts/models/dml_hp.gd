@@ -15,6 +15,7 @@ var rig: DrillRig
 static func build(r: DrillRig) -> void:
 	var m := DmlHp.new(); m.rig = r; m.mats(Color(0.955, 0.735, 0.12), Color(0.25, 0.275, 0.305))      # цвета сняты с фото брошюры: жёлтый 247/194/66 на солнце, графит 101/105/116
 	m.M["rust"] = plain(Color(0.20, 0.105, 0.060), 0.82, 0.35); m.M["pipe"] = plain(Color(0.235, 0.225, 0.215), 0.55, 0.7); m.M["mat"] = plain(Color(0.045, 0.045, 0.045), 0.9); m.M["soot"] = plain(Color(0.10, 0.085, 0.075), 0.8, 0.4)
+	CabSkin.all(m.M, {"liner": "hard", "liner2": "satin", "cloth": "weave", "mat": "rubber"})
 	m._under(); m._frame_(); m._cooler(); m._engine(); m._dust(); m._tank(); m._decks(); m._cab(); var mi := m.k.build(r); mi.name = "body"
 	m._cabin(); var ci := m.k.build(r); ci.name = "cabin"; ci.visibility_range_end = 60.0
 	m._jacks(); m._mast(); m._lifts(); m._signs(); r.lens = m.M.lens; r.beacon = m.M.amber
@@ -144,7 +145,7 @@ func _tank() -> void:
 	var c := Vector3(-1.24, 1.50, -2.92); turn("body", c, c + Vector3.UP, [Vector2(0.20, -0.06), Vector2(0.28, 0.0), Vector2(0.31, 0.06), Vector2(0.31, 1.05), Vector2(0.35, 1.06), Vector2(0.35, 1.13), Vector2(0.31, 1.135), Vector2(0.24, 1.20), Vector2(0.0, 1.235)], 36); bolts(c + Vector3(0, 1.13, 0), Vector3.UP, 0.33, 14, 0.016, 0.03)
 	for i in 4: var a := TAU * (i + 0.5) / 4.0; bar("dark", c + Vector3(cos(a) * 0.29, -0.06, sin(a) * 0.29), c + Vector3(cos(a) * 0.29, 0.10, sin(a) * 0.29), 0.05, 0.05)
 	tb("galv", bend([c + Vector3(0, 1.22, 0), c + Vector3(0, 1.40, 0), c + Vector3(0.05, 1.40, 0.42), c + Vector3(0.10, 0.9, 0.55)], 0.12, 8), 0.048, 14); turn("steel", c + Vector3(-0.14, 1.20, -0.10), c + Vector3(-0.14, 1.42, -0.10), [Vector2(0.03, 0.0), Vector2(0.03, 0.08), Vector2(0.045, 0.08), Vector2(0.045, 0.16), Vector2(0.02, 0.20), Vector2(0.0, 0.20)], 14)
-	gauge(sheet(c + Vector3(-0.10, 0.80, -0.315), Vector3(-1, 0, 0), Vector3.UP), Vector2.ZERO, 0.045, 0.7); bx("white", Vector3(0.004, 0.22, 0.16), c + Vector3(-0.312, 0.55, 0.0))
+	gauge(sheet(c + Vector3(-0.10, 0.80, -0.315), Vector3(-1, 0, 0), Vector3.UP), Vector2.ZERO, 0.045, 0.7, "hyd"); bx("white", Vector3(0.004, 0.22, 0.16), c + Vector3(-0.312, 0.55, 0.0))
 
 # ---------- площадки, перила, трапы ----------
 func _decks() -> void:
@@ -195,8 +196,8 @@ func _cabin() -> void:
 	# пульт под лобовым стеклом: стол, панель приборов во всю ширину
 	rbx("liner2", Vector3(1.52, 0.62, 0.22), Vector3(c.x, 1.70, 4.775), 0.02); var T := sheet(Vector3(2.58, 2.02, 4.44), Vector3.LEFT, Vector3(0, 0.12, 0.42)); pan("liner", T, PackedVector2Array([Vector2(0, 0), Vector2(1.50, 0), Vector2(1.50, 0.40), Vector2(0, 0.40)]), [], 0.05); for x: float in [1.12, 2.54]: rbx("liner2", Vector3(0.07, 0.64, 0.40), Vector3(x, 1.69, 4.66), 0.015)
 	var G_ := sheet(Vector3(2.58, 2.13, 4.835), Vector3.LEFT, Vector3(0, 1.0, 0.16)); pan("black", G_, rrect(0, 0, 1.50, 0.215, 0.015), [], 0.05)
-	for i in 3: gauge(G_, Vector2(0.13 + i * 0.165, 0.112), 0.066, [0.62, 0.35, 0.48][i])
-	for i in 6: gauge(G_, Vector2(0.60 + i * 0.085, 0.150), 0.034, [0.5, 0.72, 0.42, 0.55, 0.3, 0.66][i]); button(G_, Vector2(0.60 + i * 0.085, 0.070), ["green", "green", "amber", "red", "green", "amber"][i], 0.007); switch_(G_, Vector2(0.60 + i * 0.085, 0.036), i % 2 == 0)
+	for i in 3: gauge(G_, Vector2(0.13 + i * 0.165, 0.112), 0.066, 0.5, ["hyd", "hyd", "air"][i])
+	for i in 6: gauge(G_, Vector2(0.60 + i * 0.085, 0.150), 0.034, 0.5, ["oil", "temp", "rpm", "volt", "gear", "fuel"][i]); button(G_, Vector2(0.60 + i * 0.085, 0.070), ["green", "green", "amber", "red", "green", "amber"][i], 0.007); switch_(G_, Vector2(0.60 + i * 0.085, 0.036), i % 2 == 0)
 	for i in 8: switch_(G_, Vector2(1.17 + (i % 4) * 0.05, 0.150 - (i / 4) * 0.075), i % 3 == 0)
 	button(G_, Vector2(1.425, 0.110), "red", 0.022)      # аварийный стоп
 	for i in 2: stick(T * Vector3(0.52 + i * 0.13, 0.17, 0), Vector3(-0.10, 0, 0), 0.20, false)      # ход левой и правой гусеницы
@@ -209,14 +210,11 @@ func _cabin() -> void:
 	for i in 3: turn("black", K * Vector3(0.72 + i * 0.09, 0.26, 0), K * Vector3(0.72 + i * 0.09, 0.26, 1.0), [Vector2(0.021, 0.0), Vector2(0.019, 0.016), Vector2(0.0, 0.018)], 16)
 	# экран RCS на кронштейне и экран камер
 	for q: Array in [[Vector3(1.24, 2.46, 4.55), Vector3(0.62, -0.10, -0.78), 0.33, 0.25], [Vector3(2.44, 2.50, 4.72), Vector3(-0.45, -0.12, -0.88), 0.24, 0.17]]:
-		var n: Vector3 = (q[1] as Vector3).normalized(); var u := Vector3.UP.cross(n).normalized(); var S := sheet(q[0], u, n.cross(u)); var w: float = q[2]; var h: float = q[3]; pan("black", S, rrect(-w * 0.5, -h * 0.5, w * 0.5, h * 0.5, 0.015), [], 0.045); pan("screen", S.translated_local(Vector3(0, 0, 0.002)), rrect(-w * 0.44, -h * 0.40, w * 0.44, h * 0.40, 0.004), [], 0.001); tb("black", [S * Vector3(0, 0, -0.04), S * Vector3(0, -h * 0.75, -0.09), (S * Vector3(0, -h * 0.75, -0.09)) + Vector3(0, -0.16, 0)], 0.014, 8)
-		if w > 0.3:
-			for i in 3: var o := S * Vector3(-0.095 + i * 0.095, 0.045, 0.004); tb("white", _ring(Transform3D(S.basis, o), 0.036, 225.0, -45.0, 20), 0.0016, 4, false); bar("red", o, o + S.basis * Vector3(cos(1.0 + i), sin(1.0 + i), 0) * 0.030, 0.002, 0.001)
-			for i in 5: bx("green" if i % 2 == 0 else "amber", Vector3(0.036, 0.018, 0.001), S * Vector3(-0.104 + i * 0.052, -0.055, 0.004), S.basis.get_euler())
+		var n: Vector3 = (q[1] as Vector3).normalized(); var u := Vector3.UP.cross(n).normalized(); var S := sheet(q[0], u, n.cross(u)); var w: float = q[2]; var h: float = q[3]; pan("black", S, rrect(-w * 0.5, -h * 0.5, w * 0.5, h * 0.5, 0.015), [], 0.045); display(S.translated_local(Vector3(0, 0, 0.0022)), w * 0.88, h * 0.80, "drill" if w > 0.3 else "level"); tb("black", [S * Vector3(0, 0, -0.04), S * Vector3(0, -h * 0.75, -0.09), (S * Vector3(0, -h * 0.75, -0.09)) + Vector3(0, -0.16, 0)], 0.014, 8)
 	seat(Vector3(1.95, FLOOR, 3.66), -0.35)
 	# огнетушитель, радиостанция, аптечка, солнцезащитная штора
 	turn("red", Vector3(2.50, FLOOR + 0.02, 3.18), Vector3(2.50, FLOOR + 0.6, 3.18), [Vector2(0.0, 0.0), Vector2(0.060, 0.0), Vector2(0.066, 0.02), Vector2(0.066, 0.34), Vector2(0.050, 0.39), Vector2(0.020, 0.42), Vector2(0.020, 0.45), Vector2(0.0, 0.45)], 20); bx("black", Vector3(0.03, 0.04, 0.11), Vector3(2.50, FLOOR + 0.49, 3.20)); tb("hose", bend([Vector3(2.50, FLOOR + 0.46, 3.23), Vector3(2.46, FLOOR + 0.40, 3.29), Vector3(2.44, FLOOR + 0.12, 3.27)], 0.05), 0.010, 8)
-	rbx("black", Vector3(0.19, 0.055, 0.17), Vector3(2.28, 3.50, 4.90), 0.008); bx("screen", Vector3(0.06, 0.018, 0.002), Vector3(2.26, 3.50, 4.814)); var H := []
+	rbx("black", Vector3(0.19, 0.055, 0.17), Vector3(2.28, 3.50, 4.90), 0.008); display(sheet(Vector3(2.26, 3.50, 4.8125), Vector3.LEFT, Vector3.UP), 0.062, 0.020, "radio"); var H := []
 	for i in 60: H.append(Vector3(2.38 + 0.012 * cos(i * 1.3), 3.45 - i * 0.0045, 4.84 + 0.012 * sin(i * 1.3)))
 	tb("hose", H, 0.0025, 5); rbx("black", Vector3(0.055, 0.085, 0.035), Vector3(2.38, 3.16, 4.84), 0.010)
 	rbx("white", Vector3(0.26, 0.18, 0.09), Vector3(1.20, 2.25, 3.10), 0.012); bx("red", Vector3(0.07, 0.02, 0.004), Vector3(1.20, 2.25, 3.148)); bx("red", Vector3(0.02, 0.07, 0.004), Vector3(1.20, 2.25, 3.148)); cyl("black", Vector3(1.14, 3.38, 5.06), Vector3(2.52, 3.38, 5.06), 0.022, 12)

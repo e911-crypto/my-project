@@ -46,15 +46,22 @@ func _process(dt: float) -> void:
 		var b: float = v.get("bucket_t")
 		if b > _bt + 0.5:
 			w.liters += (b - _bt) * WaterPour.FREE * wet
+			w.seep += (b - _bt) * WaterPour.SEEP * wet
 			w.tau = 6.0
 		elif b < _bt - 0.5:
 			w.liters *= 0.25                # остальное ушло с породой в кузов
 			w.tau = 2.0
+			w.seep *= clampf(b / maxf(_bt, 0.1), 0.05, 1.0)
 		_bt = b
+		if WeatherFront.me.rain > 0.05:      # дождь в ковш: зев 2,4 × 2,1 м; у пустого вода стоит в днище
+			w.liters += WeatherFront.me.rain * 5.0 / 3600.0 * dt
 		return
 	var l: float = v.get("load_t")
 	if l > _lt + 0.5:
 		w.liters += (l - _lt) * WaterPour.FREE * 0.7 * wet
+		w.seep += (l - _lt) * WaterPour.SEEP * 0.5 * wet
+	elif l < _lt - 0.5:
+		w.seep *= clampf(l / maxf(_lt, 0.1), 0.05, 1.0)
 	_lt = l
 	if WeatherFront.me.rain > 0.05:
 		w.liters = minf(w.liters + WeatherFront.me.rain * AREA / 3600.0 * dt, 900.0)

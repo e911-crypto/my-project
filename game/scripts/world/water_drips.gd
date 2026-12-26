@@ -96,6 +96,42 @@ static func house(mi: Node3D, path: String) -> void:
 	if _head.has(k):
 		_houses.append([weakref(mi), k])
 
+## Дерево: капает с нижней стороны веток. Места берутся с сетки один раз на породу: самая низкая точка коры в каждой ячейке 0,22 м
+static func tree(mi: MeshInstance3D, kind: String, surf: PackedInt32Array) -> void:
+	_load()
+	var k: String = "дерево " + kind
+	if not _head.is_empty() and not _head.has(k):
+		var best: Dictionary = {}
+		for s: int in surf:
+			var A: Array = mi.mesh.surface_get_arrays(s)
+			var V: PackedVector3Array = A[Mesh.ARRAY_VERTEX]
+			var N: PackedVector3Array = A[Mesh.ARRAY_NORMAL]
+			for i: int in V.size():
+				if V[i].y < 1.2 or N[i].y > -0.72:
+					continue
+				var c: Vector3i = Vector3i((V[i] / 0.22).floor())
+				if not best.has(c) or V[i].y < (best[c] as Vector3).y:
+					best[c] = V[i]
+		var at: int = _data.size() / 5
+		for c: Vector3i in best:
+			var p: Vector3 = best[c]
+			_data.append_array([p.x, p.y, p.z, p.y, 0.25 + 0.75 * fposmod(sin(p.x * 91.0 + p.z * 47.0) * 437.5, 1.0)])
+		_head[k] = [["", at, best.size()]]
+	if _head.has(k):
+		_houses.append([weakref(mi), k])
+
+static func houses() -> Array:
+	return _houses
+
+## Точки кромок по ключу таблицы (только узел самого здания или корпуса машины): x, y, z, высота падения, расход
+static func points(k: String) -> PackedFloat32Array:
+	_load()
+	var out: PackedFloat32Array = PackedFloat32Array()
+	for p: Array in _head.get(k, []):
+		if str(p[0]) == "":
+			out.append_array(_data.slice(int(p[1]) * 5, (int(p[1]) + int(p[2])) * 5))
+	return out
+
 func _ready() -> void:
 	me = self
 	_load()
@@ -112,7 +148,7 @@ func _process(dt: float) -> void:
 	var e: EnvironmentCtrl = G.world.env_ctrl
 	if e == null or _head.is_empty():
 		return
-	var mm: float = WeatherFront.me.rain
+	var mm: float = maxf(WeatherFront.me.rain, 5.0 * Icicles.melt() if e.temp > 0.0 else 0.0)      # оттепель: снег тает — течёт с кромок и без дождя
 	var dts: float = 0.0 if G.paused else dt * Engine.time_scale
 	if mm > 0.05 and e.temp > -0.5:
 		water += (clampf(0.35 + mm / 9.0, 0.0, 1.0) - water) * (1.0 - exp(-dts / 45.0))
@@ -125,7 +161,7 @@ func _process(dt: float) -> void:
 
 ## Кадр съёмки: время стоит, поэтому вода на поверхностях берётся установившейся для этой погоды
 func shot() -> void:
-	var mm: float = WeatherFront.me.rain
+	var mm: float = maxf(WeatherFront.me.rain, 5.0 * Icicles.melt() if G.world.env_ctrl.temp > 0.0 else 0.0)
 	if mm > 0.05:
 		water = maxf(water, clampf(0.35 + mm / 9.0, 0.0, 1.0))
 	else:

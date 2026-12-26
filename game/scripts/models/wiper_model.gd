@@ -139,8 +139,8 @@ static func _head(k: Kit, m: Material, p: Vector3, d: Vector3, r: float, h: floa
 
 
 ## Подвижная часть. r0, r1 — радиусы начала и конца щётки, м; wash — форсунка на поводке
-static func blade(r0: float, r1: float, wash := true) -> ArrayMesh:
-	var id: String = "%.2f|%.2f|%d" % [r0, r1, int(wash)]
+static func blade(r0: float, r1: float, wash := true, arm := true, link := Vector2.ZERO) -> ArrayMesh:
+	var id: String = "%.2f|%.2f|%d%d|%.3f|%.3f" % [r0, r1, int(wash), int(arm), link.x, link.y]
 	if _mesh.has(id):
 		return _mesh[id]
 	var M: Dictionary = mats()
@@ -198,6 +198,12 @@ static func blade(r0: float, r1: float, wash := true) -> ArrayMesh:
 	_rod(k, M.steel, Vector3(mid, -W * 0.62, zp), Vector3(mid, W * 0.62, zp), 0.0028, 14)
 	for y: float in [-1.0, 1.0]:
 		_head(k, M.steel, Vector3(mid, y * W * 0.60, zp), Vector3(0, y, 0), 0.0046, 0.0020)
+	if not arm:                                            # пантограф: щётку держит планка на пальцах двух рычагов
+		_plate(k, M, link, zp, q)
+		var hb: Node3D = Node3D.new()
+		_mesh[id] = k.build(hb).mesh
+		hb.free()
+		return _mesh[id]
 	var za: float = zp + 0.0105 * q                        # высота поводка над пальцем
 	var hx: float = 0.060 * q                              # шарнир рычага
 	var hz: float = 0.034 * q
@@ -255,18 +261,123 @@ static func blade(r0: float, r1: float, wash := true) -> ArrayMesh:
 	return _mesh[id]
 
 
-## Неподвижная часть на кузове: крышка привода, резиновая шайба, хвостовик оси, вывод шланга
-static func base(r0: float, r1: float) -> ArrayMesh:
-	var q: float = clampf((r1 - r0) / 0.52, 0.80, 1.45)
-	var id: String = "base|%.2f" % q
+## Планка пантографа: стальная полоса с закруглёнными концами, колодка под палец щётки, оси обоих рычагов с шайбами и стопорами
+static func _plate(k: Kit, M: Dictionary, o: Vector2, zp: float, q: float) -> void:
+	var z: float = zp + 0.0125 * q
+	var d: Vector2 = o.normalized()
+	var n: Vector2 = Vector2(-d.y, d.x)
+	var P: PackedVector2Array = PackedVector2Array()
+	var r: float = 0.0125
+	for i: int in 13:
+		var a: float = -PI * 0.5 + PI * i / 12.0
+		P.append(o + d * cos(a) * r + n * sin(a) * r)
+	for i: int in 13:
+		var a: float = PI * 0.5 + PI * i / 12.0
+		P.append(d * cos(a) * r + n * sin(a) * r)
+	var Q: PackedVector2Array = PackedVector2Array()
+	for e: Vector2 in P:
+		Q.append(Vector2(e.x, e.y))
+	var pr: PackedVector2Array = PackedVector2Array()      # сечение протяжки: x — вверх по касательной к щётке, y — поперёк
+	for e: Vector2 in Q:
+		pr.append(Vector2(-e.x, e.y))
+	k._append(M.paint, sweep([Vector3(0, 0, z), Vector3(0, 0, z + 0.0035)], pr), Transform3D.IDENTITY)
+	_box(k, M.paint, Vector3(0.030 * q, 0.0165 * q, 0.012 * q), Vector3(0, 0, z - 0.006 * q), 0.0020)
+	for c: Vector2 in [Vector2.ZERO, o]:
+		_rod(k, M.steel, Vector3(c.x, c.y, z - 0.002), Vector3(c.x, c.y, z + 0.0150), 0.0040, 14)
+		_head(k, M.steel, Vector3(c.x, c.y, z + 0.0125), Vector3.BACK, 0.0075, 0.0048, 18)
+
+
+static func tip_z(H: float) -> float:                      # высота планки над стеклом: сюда приходят оба рычага
+	var q: float = clampf(H / 0.52, 0.80, 1.45)
+	return 0.0225 + 0.0125 * q + 0.0030 * q + 0.0125 * q + 0.0070
+
+
+## Ведущий рычаг пантографа: ось в нуле, вдоль +X, конец на пальце планки; литая головка на шлицах, шарнир с пружиной прижима, жёлоб, полоса, трубка омывателя
+static func panto_arm(L: float, z1: float) -> ArrayMesh:
+	var id: String = "pa|%.3f|%.4f" % [L, z1]
 	if _mesh.has(id):
 		return _mesh[id]
 	var M: Dictionary = mats()
 	var k: Kit = Kit.new()
-	k.lathe(M.rubber, PackedVector2Array([Vector2(0.0, -0.020), Vector2(0.030, -0.020), Vector2(0.030, -0.001), Vector2(0.027, 0.002), Vector2(0.018, 0.0035), Vector2(0.0125, 0.007), Vector2(0.0, 0.007)]), Vector3.ZERO, 32, Vector3(0, -PI * 0.5, 0))
+	var T: Transform3D = Transform3D.IDENTITY
+	var q: float = 1.30
+	var hx: float = 0.072
+	var hz: float = 0.040
+	var xs: float = L * 0.52
+	k._append(M.paint, sweep(MachineKit.bend([Vector3(-0.020, 0, 0.026), Vector3(0.014, 0, 0.027), Vector3(0.044, 0, hz - 0.006), Vector3(hx + 0.008, 0, hz - 0.004)], 0.03, 6), rect(0.0200, 0.0225, 0.0040), func(u: float) -> float: return lerpf(1.25, 0.80, smoothstep(0.0, 0.8, u))), T)
+	_rod(k, M.paint, Vector3(0, 0, 0.006), Vector3(0, 0, 0.046), 0.0200, 32)
+	_rod(k, M.steel, Vector3(0, 0, 0.046), Vector3(0, 0, 0.0480), 0.0145, 28)
+	_rod(k, M.steel, Vector3(0, 0, 0.0480), Vector3(0, 0, 0.0560), 0.0100, 6)
+	_rod(k, M.steel, Vector3(0, 0, 0.0560), Vector3(0, 0, 0.0610), 0.0050, 14)
+	_rod(k, M.steel, Vector3(hx, -0.0170, hz), Vector3(hx, 0.0170, hz), 0.0046, 16)
+	for y: float in [-1.0, 1.0]:
+		_head(k, M.steel, Vector3(hx, y * 0.0165, hz), Vector3(0, y, 0), 0.0076, 0.0032)
+	k._append(M.paint, sweep(MachineKit.bend([Vector3(hx - 0.013, 0, hz - 0.002), Vector3(hx + 0.050, 0, hz + 0.004), Vector3(xs, 0, z1 + 0.0005)], 0.06, 10), channel(0.0270, 0.0165, 0.0018), func(u: float) -> float: return lerpf(1.05, 0.58, u)), T)
+	k._append(M.paint, sweep([Vector3(xs - 0.075, 0, z1 + 0.0040), Vector3(xs, 0, z1 + 0.0035), Vector3(L - 0.06, 0, z1), Vector3(L, 0, z1), Vector3(L + 0.011, 0, z1)], rect(0.0150, 0.0036, 0.0008)), T)
+	k._append(M.paint, MachineKit.tube([Vector3(L, 0, z1 - 0.0024), Vector3(L, 0, z1 + 0.0034)], 0.0112, 22), T)
+	for i: int in 3:
+		_head(k, M.steel, Vector3(xs - 0.012 - 0.022 * i, 0, z1 + 0.0055), Vector3.BACK, 0.0036, 0.0018)
+	var a0: Vector3 = Vector3(0.036, 0, hz - 0.008)
+	var a1: Vector3 = Vector3(lerpf(hx, xs, 0.52), 0, lerpf(hz, z1, 0.52) + 0.001)
+	var sp: Array = []
+	var turns: float = roundf(a0.distance_to(a1) * 0.80 / 0.0052)
+	for i: int in int(turns) * 12 + 1:
+		var u: float = i / (turns * 12.0)
+		sp.append(a0.lerp(a1, 0.10 + 0.80 * u) + Vector3(0, cos(u * TAU * turns), sin(u * TAU * turns)) * 0.0058)
+	k._append(M.steel, MachineKit.tube(sp, 0.0012, 6), T)
+	_rod(k, M.steel, a0, a0.lerp(a1, 0.11), 0.0014, 8)
+	_rod(k, M.steel, a0.lerp(a1, 0.89), a1, 0.0014, 8)
+	_rod(k, M.steel, a1 - Vector3(0, 0.0105, 0), a1 + Vector3(0, 0.0105, 0), 0.0026, 10)
+	var hs: Array = [Vector3(0.004, 0.026, 0.004), Vector3(0.026, 0.022, 0.036)]      # шланг омывателя по рычагу на скобах, форсунка у планки
+	for i: int in 6:
+		var u: float = 0.12 + 0.86 * i / 5.0
+		hs.append(Vector3(lerpf(hx, L - 0.05, u), lerpf(0.0165, 0.0095, u), lerpf(hz + 0.006, z1 + 0.004, minf(u * 1.6, 1.0)) + 0.0015 * sin(i * 2.4)))
+	k._append(M.rubber, MachineKit.tube(MachineKit.bend(hs, 0.03, 6), 0.0032, 12), T)
+	for i: int in [2, 3, 5, 6]:
+		var c: Vector3 = hs[i]
+		_box(k, M.plastic, Vector3(0.007, 0.0230 * lerpf(1.1, 0.75, float(i) / 6.0), 0.0100), Vector3(c.x, c.y * 0.35, c.z - 0.001), 0.0014)
+	var e: Vector3 = hs[7]
+	_box(k, M.plastic, Vector3(0.022, 0.014, 0.012), e + Vector3(0.010, -0.002, -0.001), 0.0024)
+	_rod(k, M.steel, e + Vector3(0.013, -0.001, -0.006), e + Vector3(0.013, -0.001, -0.0090), 0.0019, 12)
+	var hold: Node3D = Node3D.new()
+	_mesh[id] = k.build(hold).mesh
+	hold.free()
+	return _mesh[id]
+
+
+## Ведомый рычаг: пруток с расплющенными ушами, держит щётку в одном наклоне
+static func panto_rod(L: float, z1: float) -> ArrayMesh:
+	var id: String = "pr|%.3f|%.4f" % [L, z1]
+	if _mesh.has(id):
+		return _mesh[id]
+	var M: Dictionary = mats()
+	var k: Kit = Kit.new()
+	var z0: float = 0.024
+	k._append(M.paint, MachineKit.tube(MachineKit.bend([Vector3(0.020, 0, z0), Vector3(0.075, 0, z0 + 0.003), Vector3(L * 0.42, 0, z1 + 0.001), Vector3(L - 0.022, 0, z1)], 0.05, 8), 0.0042, 14), Transform3D.IDENTITY)
+	for c: Array in [[0.0, z0, 0.026], [L, z1, -0.026]]:
+		k._append(M.paint, sweep([Vector3(c[0], 0, c[1]), Vector3(float(c[0]) + float(c[2]), 0, c[1])] if float(c[2]) > 0.0 else [Vector3(float(c[0]) + float(c[2]), 0, c[1]), Vector3(c[0], 0, c[1])], rect(0.0130, 0.0036, 0.0010)), Transform3D.IDENTITY)
+		k._append(M.paint, MachineKit.tube([Vector3(c[0], 0, float(c[1]) - 0.0026), Vector3(c[0], 0, float(c[1]) + 0.0032)], 0.0098, 20), Transform3D.IDENTITY)
+	_rod(k, M.steel, Vector3(0, 0, 0.004), Vector3(0, 0, z0 + 0.010), 0.0050, 14)
+	_rod(k, M.steel, Vector3(0, 0, z0 + 0.0040), Vector3(0, 0, z0 + 0.0100), 0.0085, 6)
+	var hold: Node3D = Node3D.new()
+	_mesh[id] = k.build(hold).mesh
+	hold.free()
+	return _mesh[id]
+
+
+## Неподвижная часть на кузове: крышка привода, резиновая шайба, хвостовик оси, вывод шланга
+static func base(r0: float, r1: float, flat: bool = false) -> ArrayMesh:      # flat — основание стоит на кромке гнутого стекла: ниже плоскости ничего нет, иначе колпачок вылезал в салон (IMG_2842)
+	var q: float = clampf((r1 - r0) / 0.52, 0.80, 1.45)
+	var id: String = "base%d|%.2f" % [int(flat), q]
+	var zb: float = -0.002 if flat else -0.020
+	if _mesh.has(id):
+		return _mesh[id]
+	var M: Dictionary = mats()
+	var k: Kit = Kit.new()
+	k.lathe(M.rubber, PackedVector2Array([Vector2(0.0, zb), Vector2(0.030, zb), Vector2(0.030, -0.001), Vector2(0.027, 0.002), Vector2(0.018, 0.0035), Vector2(0.0125, 0.007), Vector2(0.0, 0.007)]), Vector3.ZERO, 32, Vector3(0, -PI * 0.5, 0))
 	_rod(k, M.steel, Vector3(0, 0, 0.004), Vector3(0, 0, 0.012 * q), 0.0075 * q, 18)
-	k._append(M.rubber, MachineKit.tube(MachineKit.bend([Vector3(0.004, 0.044, -0.015), Vector3(0.004, 0.040, 0.005), Vector3(0.004, 0.0245 * q, 0.006)], 0.01, 5), 0.0030, 10), Transform3D.IDENTITY)
-	k.lathe(M.rubber, PackedVector2Array([Vector2(0.0, -0.016), Vector2(0.0085, -0.016), Vector2(0.0085, -0.002), Vector2(0.0045, 0.002), Vector2(0.0, 0.002)]), Vector3(0.004, 0.044, 0.0), 18, Vector3(0, -PI * 0.5, 0))
+	k._append(M.rubber, MachineKit.tube(MachineKit.bend([Vector3(0.004, 0.044, 0.002 if flat else -0.015), Vector3(0.004, 0.040, 0.005), Vector3(0.004, 0.0245 * q, 0.006)], 0.01, 5), 0.0030, 10), Transform3D.IDENTITY)
+	k.lathe(M.rubber, PackedVector2Array([Vector2(0.0, maxf(zb, -0.016)), Vector2(0.0085, maxf(zb, -0.016)), Vector2(0.0085, -0.0015), Vector2(0.0045, 0.002), Vector2(0.0, 0.002)]), Vector3(0.004, 0.044, 0.0), 18, Vector3(0, -PI * 0.5, 0))
 	var hold: Node3D = Node3D.new()
 	_mesh[id] = k.build(hold).mesh
 	hold.free()

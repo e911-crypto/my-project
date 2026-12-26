@@ -6,6 +6,8 @@ extends Node3D
 const CH := 6.0
 const RAD := 46.0
 const BOOTH := Rect2(341.6, 147.2, 6.4, 4.9)      # будка КПП с крыльцом
+const RMU := Rect2(125.9, 88.9, 28.2, 19.2)        # цех РМУ с отмосткой
+const STORE := Rect2(160.9, 91.8, 34.2, 17.3)      # склад: под бетонным полом ничего не растёт
 var T: Terrain
 var R: Roads
 var _tufts: Array[ArrayMesh] = []
@@ -78,7 +80,7 @@ func _chunk(k: Vector2i) -> Node3D:
 	for pass_: int in 2:      # 0 — трава, 1 — камни
 		for i in int(CH * CH * (20.0 if pass_ == 0 else 34.0)):
 			var x := o.x + r.randf() * CH; var z := o.z + r.randf() * CH
-			if not TownGround.zone(x, z) or TownGround.kind_at(x, z) != 0 or BOOTH.has_point(Vector2(x, z)): continue
+			if not TownGround.zone(x, z) or TownGround.kind_at(x, z) != 0 or BOOTH.has_point(Vector2(x, z)) or STORE.has_point(Vector2(x, z)) or RMU.has_point(Vector2(x, z)): continue
 			var rd := _road_dist(x, z); if rd < (-0.45 if pass_ == 0 else -1.15): continue
 			if rd < 0.9:      # кромка асфальта: крошка с обочины вынесена на полотно, редкие пучки — по самому краю
 				if pass_ == 0:

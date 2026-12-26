@@ -116,6 +116,8 @@ func _push() -> void:
 func _process(dt: float) -> void:
 	var env = G.world.env_ctrl; if env == null: return
 	var w := Vector2(env.wind_now.x, env.wind_now.z); var U := w.length(); if U > 2.6: drift += w * dt * 0.10 * pow(clampf((U - 2.6) / 6.0, 0.0, 1.0), 1.5) * (1.0 - 0.95 * env.ground_wet); for m in mats: m.set_shader_parameter("drift", drift)
+	var now := _day()      # дату сменили сразу на другое время года (съёмка, загрузка): ковёр пересчитать, не дожидаясь часа
+	if absf(now - doy) > 20.0 and absf(now - doy) < 345.0: jump(now); _min = G.minutes; return
 	if _min < 0.0: _min = G.minutes
 	var h := (G.minutes - _min) / 60.0; if h < 1.0: return
 	_min = G.minutes; var d := _day(); if absf(d - doy) > 20.0: jump(d); return

@@ -1,5 +1,8 @@
 #include "res://shaders/soil.gdshaderinc"
 #include "res://shaders/rain_film.gdshaderinc"
+#ifndef GLASS
+#include "res://shaders/machine_snow.gdshaderinc"
+#endif
 global uniform float anim_time;
 global uniform float ground_freeze;
 uniform vec4 albedo : source_color = vec4(1.0);
@@ -35,8 +38,14 @@ void fragment() {
 		mat3 mm = mat3(MODEL_MATRIX); vec3 wr = mm * mp, gn = normalize(mm * n), nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); rain_on(wr, gn, 0.05 + 0.6 * clamp(c + m, 0.0, 1.0), soil_film, anim_time, length(fwidth(wr)), a, r, nw); NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz); r = max(r, 0.07);
 	}
 #endif
+#ifndef GLASS
+	float sn = 0.0;
+	if (wheel < 0.5 && (snow_on > 0.0005 || snow_side.w > 0.01)) {
+		mat3 ms = mat3(MODEL_MATRIX); vec3 wq = ms * mp, gq = normalize(ms * n), nq = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); sn = ms_snow(mp, wq, gq, 0.03, length(fwidth(wq)), a, r, me, s, nq); if (sn > 0.0) NORMAL = normalize((VIEW_MATRIX * vec4(nq, 0.0)).xyz);
+	}
+#endif
 #ifdef COAT
-	CLEARCOAT = 0.5 * (1.0 - c) * (1.0 - c) * (1.0 - m); CLEARCOAT_ROUGHNESS = 0.22;
+	CLEARCOAT = 0.5 * (1.0 - sn) * (1.0 - c) * (1.0 - c) * (1.0 - m); CLEARCOAT_ROUGHNESS = 0.22;
 #endif
 #ifdef GLASS
 	float al = mix(albedo.a, 0.92, clamp(c * 0.75 + m, 0.0, 1.0)), fr = 0.04 + 0.96 * pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 5.0); vec3 em = emit * (1.0 - 0.8 * c); r = mix(0.03, 0.55, clamp(c * 1.2 + m, 0.0, 1.0)); s = 0.5;
@@ -54,6 +63,6 @@ void fragment() {
 	r = max(r, 0.07);      // зеркальнее нельзя: блик лампы выходит за разрядность буфера и превращается в белый шар
 	ALPHA = al; ALBEDO = a; ROUGHNESS = r; METALLIC = me; SPECULAR = s; EMISSION = em;
 #else
-	ALBEDO = a; ROUGHNESS = r; METALLIC = me; SPECULAR = s; EMISSION = emit * (1.0 - 0.8 * c);
+	ALBEDO = a; ROUGHNESS = r; METALLIC = me; SPECULAR = s; EMISSION = emit * (1.0 - 0.8 * c) * (1.0 - sn);
 #endif
 }

@@ -296,9 +296,15 @@ func reflector(p: Vector3, n: Vector3, r: float) -> void:
 	turn("bright", p - n * r * 0.52, p, [Vector2(r * 0.16, 0.0), Vector2(r * 0.13, r * 0.16), Vector2(r * 0.07, r * 0.25), Vector2(0.001, r * 0.28)], 12)
 	turn("lensglass", p, p + n * r * 0.3, [Vector2(r, 0.0), Vector2(r * 0.88, r * 0.11), Vector2(r * 0.58, r * 0.21), Vector2(0.001, r * 0.27)], 28)
 ## Стрелочный прибор на листе X в точке c
-func gauge(X: Transform3D, c: Vector2, r: float, v := 0.6) -> void:
+## Экран w × h м: X — место и оси (x вправо, y вверх, z к водителю); page — что показывает (LiveScreen)
+func display(X: Transform3D, w: float, h: float, page: String) -> void:
+	k.screens.append([F * X, w, h, page])
+func gauge(X: Transform3D, c: Vector2, r: float, v := 0.6, live := "") -> void:
 	var o := X * Vector3(c.x, c.y, 0); var n := X.basis.z; turn("chrome", o, o + n, [Vector2(r * 1.12, 0.0), Vector2(r * 1.12, 0.010), Vector2(r * 0.98, 0.013), Vector2(r * 0.96, 0.004)], 24); cyl("white", o + n * 0.001, o + n * 0.0035, r * 0.96, 24)
 	for i in 11: var a := deg_to_rad(225.0 - i * 27.0); var d := Vector3(cos(a), sin(a), 0); bar("black", X * (Vector3(c.x, c.y, 0.0042) + d * r * (0.72 if i % 5 == 0 else 0.80)), X * (Vector3(c.x, c.y, 0.0042) + d * r * 0.92), r * 0.035, 0.0006)
+	if live != "":      # стрелка отдельной деталью: показывает состояние машины
+		k.dials.append([F * X * Transform3D(Basis.IDENTITY, Vector3(c.x, c.y, 0.006)), r, live, M["red"]]); cyl("black", X * Vector3(c.x, c.y, 0.004), X * Vector3(c.x, c.y, 0.009), r * 0.12, 12)
+		return
 	var an := deg_to_rad(225.0 - 270.0 * v); bar("red", X * Vector3(c.x, c.y, 0.006), X * (Vector3(c.x, c.y, 0.006) + Vector3(cos(an), sin(an), 0) * r * 0.78), r * 0.05, 0.001); cyl("black", X * Vector3(c.x, c.y, 0.004), X * Vector3(c.x, c.y, 0.009), r * 0.12, 12)
 ## Тумблер с пыльником и подписью
 func switch_(X: Transform3D, c: Vector2, on := false) -> void:

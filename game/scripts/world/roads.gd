@@ -255,32 +255,18 @@ func build_visual(T) -> void:
 		for r in adj[id]:
 			var t: float = minf(hwm + 7.0, r.e.len * 0.42)
 			trim[str(r.e.id) + ("a" if r.e.a == id else "b")] = t
-	for e in edges:
-		_cum(e)
-		var s0: float = trim[str(e.id) + "a"]; var s1: float = e.len - trim[str(e.id) + "b"]
-		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var n := maxi(1, int(ceil((s1 - s0) / 3.0)))
-		var hw: float = e.w / 2.0
-		var offs := RoadSide.offsets(hw); var nc := offs.size()
-		var rows := []
-		for i in n + 1:
-			var s: float = lerpf(s0, s1, float(i) / n)
-			var pd := _at(e, s)
-			var rut: float = 0.0 if TownGround.paved(e) else clampf(minf(s - s0, s1 - s) / 9.0, 0.0, 1.0)      # асфальт — без колей
-			var row := []
-			for c in nc:
-				var o: float = offs[c]; var x: float = pd[0].x - pd[1].y * o; var z: float = pd[0].z + pd[1].x * o
-				row.append([Vector3(x, T.height_at(x, z) + RoadSide.lift(absf(o), hw, rut), z), Vector2(o, s), Color(clampf((hw - absf(o)) / EDGE_W, 0.0, 1.0), rut, hw / 32.0), RoadSide.tilt(_nrm(T, x, z), pd[1], o, hw, rut)])
-			rows.append(row)
-		for i in range(1, rows.size()):
-			for c in nc - 1: _quad(st, rows[i - 1][c], rows[i][c], rows[i][c + 1], rows[i - 1][c + 1])
-		var mi := MeshInstance3D.new(); mi.mesh = st.commit()
+	for e in edges: _cum(e)
+	_lift_hash.clear(); _lift_build(); RoadRough.build(self)      # карта неровностей — до сеток: по ней же ходят колёса
+	var tb := Time.get_ticks_msec(); var strips := RoadMesh.strips(self, T, trim)
+	for i in edges.size():
+		var e: Dictionary = edges[i]; var mi := MeshInstance3D.new(); mi.mesh = strips[i]
 		mi.material_override = mats.get(e.type, mats.haul)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi); e.mesh = mi; _surface_body(mi)
 	for id in nodes: _junction(T, id, trim, mats)
 	# площадки, слитые с дорогами в единое покрытие (без разрывов): [x0, z0, x1, z1, тип]
 	for P in Layout.PAVED: _pad(T, P[0], P[1], P[2], P[3], mats.get(P[4], mats.yard))
+	print("сетки дорог: ", Time.get_ticks_msec() - tb, " мс")
 	side = RoadSide.new(); add_child(side); side.setup(self, T, t_n)                 # карта расстояний, валики, предохранительный вал, камни
 	for ty in mats: mats[ty].set_shader_parameter("lf_sdf", side.sdf); T.maps.mats.append(mats[ty])
 	town = TownGround.new(); add_child(town); town.setup(self, T, t_n)              # асфальт, бордюры, брусчатка и газоны городка
@@ -288,25 +274,7 @@ func build_visual(T) -> void:
 
 ## Сплошная площадка с тем же покрытием: кромка с плавным сходом по периметру, под дорогой — перекрытие
 func _pad(T, x0: float, z0: float, x1: float, z1: float, m: Material) -> void:
-	var xs := [x0, x0 + EDGE_W]; var zs := [z0, z0 + EDGE_W]
-	var x := x0 + EDGE_W + 3.0
-	while x < x1 - EDGE_W - 1.0: xs.append(x); x += 3.0
-	xs.append(x1 - EDGE_W); xs.append(x1)
-	var z := z0 + EDGE_W + 3.0
-	while z < z1 - EDGE_W - 1.0: zs.append(z); z += 3.0
-	zs.append(z1 - EDGE_W); zs.append(z1)
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var g := []
-	for j in zs.size():
-		var row := []
-		for i in xs.size():
-			var edge: float = 0.0 if i == 0 or j == 0 or i == xs.size() - 1 or j == zs.size() - 1 else 1.0
-			var v := Vector3(xs[i], T.height_at(xs[i], zs[j]) + (LIFT_PAD if edge > 0.5 else RoadSide.BURY), zs[j])
-			row.append([v, Vector2(0.5, 0.0), Color(edge, 0.0, 0.0), _nrm(T, xs[i], zs[j])])
-		g.append(row)
-	for j in range(1, zs.size()):
-		for i in range(1, xs.size()): _quad(st, g[j - 1][i - 1], g[j - 1][i], g[j][i], g[j][i - 1])
-	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = m
+	var mi := MeshInstance3D.new(); mi.mesh = RoadMesh.pad(T, x0, z0, x1, z1, 0.5 if TownGround.zone((x0 + x1) * 0.5, (z0 + z1) * 0.5) else 1.0); mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _surface_body(mi); pads.append([Vector2((x0 + x1) * 0.5, (z0 + z1) * 0.5), mi])
 
 ## Колёса физической техники и камни катятся по видимому покрытию (оно на 11–13 см выше сетки рельефа)
@@ -327,25 +295,32 @@ var _cums := {}
 ## Подъём видимого покрытия над сеткой рельефа: лента дороги и сопряжения узлов — +0,13 м, площадки — +0,11 м, вне покрытия — 0.
 ## По нему ставятся люди, лёгкая техника и прицепы — иначе ступни и колёса «тонут» в покрытии на 11–13 см.
 const LIFT_ROAD := 0.13
-const RINGS := 7
+const RINGS := 16
 const LIFT_PAD := 0.11
 const LIFT_CELL := 24.0
 var _lift_hash := {}      # ячейка 24×24 м → [[A: Vector2, B: Vector2, полуширина]] — отрезки осей дорог и круги узлов
 func _lift_build() -> void:
 	for e in edges:
 		var pts: Array = e.pts; var hw: float = e.w / 2.0
-		for i in range(1, pts.size()): _lift_add(Vector2(pts[i - 1].x, pts[i - 1].z), Vector2(pts[i].x, pts[i].z), hw)
+		var cu: PackedFloat32Array = _cums.get(e.id, PackedFloat32Array()); var sa: float = trims.get(str(e.id) + "a", 0.0); var sb: float = float(e.len) - float(trims.get(str(e.id) + "b", 0.0))
+		for i in range(1, pts.size()): _lift_add(Vector2(pts[i - 1].x, pts[i - 1].z), Vector2(pts[i].x, pts[i].z), hw, [cu[i - 1] if i <= cu.size() else -1.0, sa, sb, TownGround.paved(e), maxi(RoadNear.KINDS.find(e.type), 0), e.id])
 	for id in nodes:
 		var hwm := 0.0
 		for r in adj[id]: hwm = maxf(hwm, r.e.w / 2.0)
 		var c := Vector2(nodes[id].pos.x, nodes[id].pos.z)
-		_lift_add(c, c, hwm + 2.5)                                   # сопряжение у узла шире ветвей
-func _lift_add(a: Vector2, b: Vector2, r: float) -> void:
+		_lift_add(c, c, hwm + 2.5, [])                                   # сопряжение у узла шире ветвей
+func _lift_add(a: Vector2, b: Vector2, r: float, way: Array) -> void:
 	for i in range(int(floor((minf(a.x, b.x) - r) / LIFT_CELL)), int(floor((maxf(a.x, b.x) + r) / LIFT_CELL)) + 1):
 		for j in range(int(floor((minf(a.y, b.y) - r) / LIFT_CELL)), int(floor((maxf(a.y, b.y) + r) / LIFT_CELL)) + 1):
 			var k := Vector2i(i, j)
 			if not _lift_hash.has(k): _lift_hash[k] = []
-			_lift_hash[k].append([a, b, r])
+			_lift_hash[k].append([a, b, r, way])
+## Профиль с колеями на расстоянии d от оси; в узлах и у сопряжений — ровно (RoadMesh._strip)
+static func _prof(d: float, hw: float, w: Array, at: float) -> float:
+	if d > hw: return 0.0
+	var rut := 0.0
+	if not w.is_empty() and not w[3]: var q: float = w[0] + at; rut = clampf(minf(q - w[1], w[2] - q) / RoadMesh.RUT_FADE, 0.0, 1.0) if w[0] >= 0.0 else 1.0
+	return RoadSide.lift(d, hw, rut)
 func lift_at(x: float, z: float) -> float:
 	var tp := TownGround.top(x, z)
 	if tp > 0.0: return tp                                                  # тротуары, газоны и островки городка
@@ -354,13 +329,17 @@ func lift_at(x: float, z: float) -> float:
 	var cell = _lift_hash.get(Vector2i(int(floor(x / LIFT_CELL)), int(floor(z / LIFT_CELL))))
 	var best := 0.0
 	if cell != null:
-		for s in cell:
-			var d := P.distance_to(Geometry2D.get_closest_point_to_segment(P, s[0], s[1]))
-			if d <= s[2]: best = maxf(best, RoadSide.lift(d, s[2], 0.0 if s[0] == s[1] or TownGround.zone(x, z) else 1.0))      # профиль с колеями; в узлах — ровно
-	if best > 0.0: return best
+		var id: Variant = null; var near := 1.0e9; var hw := 0.0; var way: Array = []; var at := 0.0      # отрезки одной дороги идут в списке подряд: берётся ближайший из них, а уже между дорогами — верхнее покрытие
+		for s in cell:                                                          # (раньше — верхнее из всех отрезков: на каждом стыке в колее вырастал бугор до 5 см)
+			var w: Array = s[3]; var sid: Variant = w[5] if not w.is_empty() else null
+			if w.is_empty() or sid != id:
+				best = maxf(best, _prof(near, hw, way, at)); near = 1.0e9; id = sid
+			var c: Vector2 = Geometry2D.get_closest_point_to_segment(P, s[0], s[1]); var d := P.distance_to(c)
+			if d < near: near = d; hw = s[2]; way = w; at = c.distance_to(s[0])
+		best = maxf(best, _prof(near, hw, way, at))
 	for pd in Layout.PAVED:
-		if x >= pd[0] and x <= pd[2] and z >= pd[1] and z <= pd[3]: return LIFT_PAD
-	return 0.0
+		if x >= pd[0] and x <= pd[2] and z >= pd[1] and z <= pd[3]: best = maxf(best, LIFT_PAD); break
+	return maxf(0.005, RoadMesh.up(x, z, best)) if best > 0.0 else 0.0
 
 func _cum(e: Dictionary) -> void:
 	var c := PackedFloat32Array([0.0])
@@ -422,7 +401,7 @@ func _junction(T, id: String, trim: Dictionary, mats: Dictionary) -> void:
 		var c1: Vector2 = A - a.d * k; var c2: Vector2 = B - b.d * k
 		var ki: float = Ai.distance_to(Bi) * (0.66 if arms.size() == 1 else 0.45)
 		var c1i: Vector2 = Ai - a.d * ki; var c2i: Vector2 = Bi - b.d * ki
-		var steps := maxi(4, int(A.distance_to(B) / 2.0))
+		var steps := maxi(4, int(A.distance_to(B) / 1.2))
 		for s in steps:
 			var u := float(s) / steps; var m := 1.0 - u
 			outer.append(m * m * m * A + 3.0 * m * m * u * c1 + 3.0 * m * u * u * c2 + u * u * u * B)
@@ -431,7 +410,7 @@ func _junction(T, id: String, trim: Dictionary, mats: Dictionary) -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var np: Vector3 = nodes[id].pos; var c0 := Vector2(np.x, np.z)
 	var n := outer.size()
-	var mk := func(p: Vector2, edge: float) -> Array: return [Vector3(p.x, T.height_at(p.x, p.y) + (LIFT_ROAD if edge > 0.5 else RoadSide.BURY), p.y), Vector2(0.5, 0.0), Color(edge, 0.0, 0.0), _nrm(T, p.x, p.y)]
+	var mk := func(p: Vector2, edge: float) -> Array: return [Vector3(p.x, T.height_at(p.x, p.y) + RoadMesh.up(p.x, p.y, LIFT_ROAD if edge > 0.5 else RoadSide.BURY), p.y), Vector2(0.5, 0.0), Color(edge, 0.0, 0.0), RoadMesh.nrm(T, p.x, p.y)]
 	var vc: Array = mk.call(c0, 1.0)
 	for i in n:
 		var j := (i + 1) % n

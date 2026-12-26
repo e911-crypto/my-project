@@ -41,6 +41,10 @@ func route_store_to_rmu() -> Array:
 func route_rmu_to_store() -> Array:
 	var r := route_store_to_rmu(); r.reverse(); return r
 
+## Путь кладовщика от стола комплектации к ячейке — проходами между стеллажами, а не сквозь них
+func store_path(take: Vector3) -> Array:
+	return [_gy(origin + Vector3(1.9, 0, -6.4)), _gy(origin + Vector3(1.9, 0, -4.1)), _gy(origin + Vector3(3.4, 0, -3.4)), _gy(Vector3(origin.x + 3.4, 0, take.z)), take]
+
 func _label(text: String, pos: Vector3, size := 0.5, col := Color.WHITE, parent: Node3D = self) -> Label3D:
 	var l := Label3D.new(); l.text = text; l.pixel_size = size / 64.0; l.font_size = 64; l.modulate = col
 	l.outline_size = 8; l.outline_modulate = Color(0, 0, 0, 0.8); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position = pos
@@ -51,23 +55,33 @@ func _build_shed() -> void:
 	var k := Kit.new(); var o := origin
 	var W := 32.0; var D := 16.0; var H := 7.0
 	k.box(TexLib.mat("concrete_shop"), Vector3(W + 1, 0.2, D + 1), o + Vector3(0, 0.1, 0))   # бетонный пол (фототекстура)
+	var fine := ResourceLoader.exists("res://assets/rooms/store_in.scn")                     # каркас, стеллажи, посты и отделка — в модели store_in
 	for x in range(-16, 17, 8):
-		for z in [-8.0, 8.0]: k.box(M.steel, Vector3(0.3, H, 0.3), o + Vector3(x, H / 2, z))  # колонны
-	k.box(M.grey, Vector3(W, H, 0.12), o + Vector3(0, H / 2, D / 2))                      # задняя стена
-	for sx in [-1, 1]: k.box(M.grey, Vector3(0.12, H, D), o + Vector3(sx * W / 2, H / 2, 0))
-	k.box(M.grey, Vector3(10.0, H, 0.12), o + Vector3(-11, H / 2, -D / 2)); k.box(M.grey, Vector3(10.0, H, 0.12), o + Vector3(11, H / 2, -D / 2))
-	k.box(M.dark_grey, Vector3(12.0, 1.5, 0.12), o + Vector3(0, H - 0.75, -D / 2))           # проём ворот
-	for sz in [-1, 1]: k.box(M.blue, Vector3(W + 1.2, 0.15, D / 2 + 0.8), o + Vector3(0, H + 0.6, sz * D / 4), Vector3(-sz * 0.15, 0, 0))   # двускатная кровля
+		for z in [-8.0, 8.0] if not fine else []: k.box(M.steel, Vector3(0.3, H, 0.3), o + Vector3(x, H / 2, z))  # колонны (при подробной обстановке — внутри, под обшивкой)
+	# наружная грань стен на прежнем месте (±8,06 и ±16,06), внутренняя при подробной обстановке отодвинута от листа отделки: в одной плоскости с ним стена мерцала полосами
+	var wt := 0.09 if fine else 0.12
+	var wc := 0.06 - wt * 0.5
+	var zn := -D / 2 - wc
+	k.box(M.grey, Vector3(W, H, wt), o + Vector3(0, H / 2, D / 2 + wc))                      # задняя стена
+	for sx in [-1, 1]: k.box(M.grey, Vector3(wt, H, D), o + Vector3(sx * (W / 2 + wc), H / 2, 0))
+	k.box(M.grey, Vector3(10.0, H, wt), o + Vector3(-11, H / 2, zn))
+	if not fine: k.box(M.grey, Vector3(10.0, H, wt), o + Vector3(11, H / 2, zn))
+	else:                                                                                  # окно кабинета кладовщика: x 11,2…14,2, y 1,1…2,5
+		for q in [[6.0, 11.2, 0.0, H], [14.2, 16.0, 0.0, H], [11.2, 14.2, 0.0, 1.1], [11.2, 14.2, 2.5, H]]: k.box(M.grey, Vector3(q[1] - q[0], q[3] - q[2], wt), o + Vector3((q[0] + q[1]) * 0.5, (q[2] + q[3]) * 0.5, zn))
+	k.box(M.dark_grey, Vector3(12.0, 1.5, wt), o + Vector3(0, H - 0.75, zn))                 # проём ворот
+	ShedShell.store(self, o)                                                                 # обшивка, кровля, водостоки, цоколь
+	for sz in [-1, 1] if not fine else []: k.box(M.blue, Vector3(W + 1.2, 0.15, D / 2 + 0.8), o + Vector3(0, H + 0.6, sz * D / 4), Vector3(sz * 0.15, 0, 0))   # двускатная кровля: конёк выше карниза
 	# стеллажи: 3 ряда, по 4 яруса
-	for row in 3:
+	for row in 3 if not fine else 0:
 		var z := 5.5 - row * 4.0
 		for x in range(-14, 3, 4): k.box(M.steel_light, Vector3(0.1, 3.2, 1.0), o + Vector3(x, 1.6, z))
 		for lvl in 4: k.box(M.orange, Vector3(16.2, 0.08, 1.0), o + Vector3(-6, 0.25 + lvl * 0.8, z))
-	k.box(M.steel, Vector3(3.0, 0.9, 1.2), o + Vector3(4, 0.45, -5.5))                       # стол комплектации
+	if not fine: k.box(M.steel, Vector3(3.0, 0.9, 1.2), o + Vector3(4, 0.45, -5.5))                       # стол комплектации
 	k.build(self)
-	_label("СКЛАД ТМЦ И ГСМ", o + Vector3(0, H + 1.6, -D / 2), 1.0, Color(1, 0.8, 0.2))
-	_label("Зона комплектации", o + Vector3(4, 1.8, -5.5), 0.35)
-	_label("Масла и техжидкости (бочки 208 л)", o + Vector3(10, 2.6, 2), 0.4)
+	var ttl := _label("СКЛАД ТМЦ И ГСМ", o + Vector3(0, H - 0.75, -D / 2 - 0.075), 0.8, Color(0.93, 0.93, 0.9)); ttl.billboard = BaseMaterial3D.BILLBOARD_DISABLED; ttl.rotation.y = PI; ttl.outline_size = 0; ttl.double_sided = false; ttl.shaded = true      # вывеска на перемычке ворот
+	if not fine:
+		_label("Зона комплектации", o + Vector3(4, 1.8, -5.5), 0.35)
+		_label("Масла и техжидкости (бочки 208 л)", o + Vector3(10, 2.6, 2), 0.4)
 	pick_point = o + Vector3(4, 0, -6.5)
 	# ячейки: фильтры и РТИ — на стеллажах, масла — в зоне бочек
 	var fi := 0; var oi := 0
@@ -79,20 +93,35 @@ func _build_shed() -> void:
 			s.pos = o + Vector3(-13 + col * 4.0, 0.3 + lvl * 0.8, 5.5 - row * 4.0)
 			s.take = o + Vector3(-13 + col * 4.0, 0, 5.5 - row * 4.0 - 1.2)
 			fi += 1
-			_label(str(it.cat), s.pos + Vector3(0, 0.55, -0.55), 0.18, Color(0.9, 0.95, 1.0))
+			if not fine: _label(str(it.cat), s.pos + Vector3(0, 0.55, -0.55), 0.18, Color(0.9, 0.95, 1.0))
 		else:
-			s.pos = o + Vector3(7 + (oi % 2) * 4.5, 0.1, 5.5 - (oi / 2) * 3.4)
+			s.pos = o + Vector3(7 + (oi % 2) * 4.5, 0.355 if fine else 0.1, 5.5 - (oi / 2) * 3.4)
 			s.take = s.pos + Vector3(0, 0, -1.6)
 			oi += 1
-			_label(it.name.replace("Масло ", "") + "\n" + it.unit, s.pos + Vector3(0, 2.0, 0), 0.22, Color(0.9, 0.95, 1.0))
+			if not fine: _label(it.name.replace("Масло ", "") + "\n" + it.unit, s.pos + Vector3(0, 2.0, 0), 0.22, Color(0.9, 0.95, 1.0))
 		s.mm = _mm(it, false); add_child(s.mm)
 		s.mm_rmu = _mm(it, true); add_child(s.mm_rmu)
 		slots[key] = s
 
+## Модели запасов (assets/models/props/stock.glb): коробки фильтров с этикетками, бочки 208 л, канистры 20 л; начало координат — в середине предмета
+const STOCK := "res://assets/models/props/stock"
+var _stock := {}
+func _stock_mesh(it: Dictionary, small: bool) -> Mesh:
+	if _stock.is_empty():
+		_stock["-"] = null
+		if ResourceLoader.exists(STOCK + ".glb") and FileAccess.file_exists(STOCK + ".json"):
+			var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STOCK + ".json")); var sc: Node = (load(STOCK + ".glb") as PackedScene).instantiate(); var by := {}
+			for q in sc.find_children("*", "MeshInstance3D", true, false): by[str(q.name)] = (q as MeshInstance3D).mesh
+			for i in j.cats.size(): _stock["f:" + str(j.cats[i])] = by.get("box_%d" % i)
+			for i in j.oils.size(): _stock["d:" + str(j.oils[i])] = by.get("drum_%d" % i); _stock["c:" + str(j.oils[i])] = by.get("can_%d" % i)
+			sc.free()
+	return _stock.get("f:" + str(it.cat) if it.kind == "filter" else ("c:" if small else "d:") + str(it.get("short", "")))
+
 func _mm(it: Dictionary, small: bool) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
-	var mesh: Mesh
-	if it.kind == "filter":
+	var mesh: Mesh = _stock_mesh(it, small)
+	if mesh != null: pass
+	elif it.kind == "filter":
 		var b := BoxMesh.new(); b.size = Vector3(0.22, 0.26, 0.22); b.material = mat_box; mesh = b
 	elif small:
 		var c := BoxMesh.new(); c.size = Vector3(0.3, 0.38, 0.18)
@@ -108,23 +137,31 @@ func _mm(it: Dictionary, small: bool) -> MultiMeshInstance3D:
 func _build_rmu() -> void:
 	var k := Kit.new(); var o := _gy(Vector3(140, 0, 98))
 	k.box(TexLib.mat("concrete_shop"), Vector3(26, 0.2, 18), o + Vector3(0, 0.1, 0))       # пол бокса РМУ (фототекстура)
-	for x in range(-12, 13, 6):
+	var shop := ResourceLoader.exists("res://assets/rooms/rmu_shop.scn")                   # каркас, стеллаж и отделка цеха — в модели rmu_shop
+	for x in range(-12, 13, 6) if not shop else []:
 		for z in [-8.5, 8.5]: k.box(M.steel, Vector3(0.35, 10, 0.35), o + Vector3(x, 5, z))
-	k.box(M.grey, Vector3(26, 10, 0.12), o + Vector3(0, 5, 9)); k.box(M.grey, Vector3(0.12, 10, 18), o + Vector3(-13, 5, 0))
+	# наружная грань стен на прежнем месте (±13,06 и 9,06), внутренняя при подробном цехе отодвинута от листа отделки: в одной плоскости с ним стена рябила сеткой
+	var wt := 0.09 if shop else 0.12; var wc := 0.06 - wt * 0.5
+	k.box(M.grey, Vector3(26, 10, wt), o + Vector3(0, 5, 9 + wc)); k.box(M.grey, Vector3(wt, 10, 18), o + Vector3(-13 - wc, 5, 0))
 	# восточная стена — с окнами кабинетов старшего механика и инженера (z 5,0…6,4 и 0,6…2,0; y 1,1…2,5)
-	k.box(M.grey, Vector3(0.12, 1.1, 18), o + Vector3(13, 0.55, 0)); k.box(M.grey, Vector3(0.12, 7.5, 18), o + Vector3(13, 6.25, 0))
-	for p in [[-9.0, 0.6], [2.0, 5.0], [6.4, 9.0]]: k.box(M.grey, Vector3(0.12, 1.4, p[1] - p[0]), o + Vector3(13, 1.8, (p[0] + p[1]) * 0.5))
-	k.box(M.yellow, Vector3(26.5, 0.2, 18.5), o + Vector3(0, 10.2, 0))
-	for x in range(-11, -3, 4): k.box(M.steel_light, Vector3(0.1, 2.4, 0.8), o + Vector3(x, 1.2, 7.5))
-	for lvl in 3: k.box(M.orange, Vector3(8.2, 0.08, 0.8), o + Vector3(-7, 0.25 + lvl * 0.8, 7.5))
+	k.box(M.grey, Vector3(wt, 1.1, 18), o + Vector3(13 + wc, 0.55, 0)); k.box(M.grey, Vector3(wt, 7.5, 18), o + Vector3(13 + wc, 6.25, 0))
+	for p in [[-9.0, 0.6], [2.0, 5.0], [6.4, 9.0]]: k.box(M.grey, Vector3(wt, 1.4, p[1] - p[0]), o + Vector3(13 + wc, 1.8, (p[0] + p[1]) * 0.5))
+	k.box(M.grey, Vector3(26.0, 0.06, 18.0), o + Vector3(0, 10.13, 0)); ShedShell.rmu(self, o)      # перекрытие; обшивка, двускатная кровля, водостоки, цоколь
+	if not shop:
+		for x in range(-11, -3, 4): k.box(M.steel_light, Vector3(0.1, 2.4, 0.8), o + Vector3(x, 1.2, 7.5))
+		for lvl in 3: k.box(M.orange, Vector3(8.2, 0.08, 0.8), o + Vector3(-7, 0.25 + lvl * 0.8, 7.5))
 	k.box(M.yellow, Vector3(9, 0.05, 14), _gy(bay) + Vector3(0, 0.03, 0))                  # разметка поста ТО
 	k.build(self)
-	_label("Склад РМУ (выданные комплекты)", o + Vector3(-7, 2.8, 7.5), 0.35)
+	if not shop: _label("Склад РМУ (выданные комплекты)", o + Vector3(-7, 2.8, 7.5), 0.35)
 	_label("Пост ТО", bay + Vector3(0, 0.6, 7.5), 0.6, Color(1, 0.9, 0.3))
 	rmu_point = o + Vector3(-7, 0, 6.2)
-	var i := 0
+	var i := 0; var nf := 0; var no := 0
 	for key in slots:
 		var it: Dictionary = inv.items[key]
+		if shop:                                                                            # свои ячейки: 10 × 3 на стеллаже комплектов, канистры — на поддоне-уловителе
+			if it.kind == "filter": slots[key].rmu_pos = o + Vector3((-10.58 if nf % 10 < 5 else -10.44) + (nf % 10) * 0.78, 0.29 + ((nf / 10) % 3) * 0.8, 7.9); nf += 1
+			else: slots[key].rmu_pos = o + Vector3(-12.2 + (no % 2) * 1.06, 0.355, 1.7 + ((no / 2) % 3) * 0.8); no += 1
+			continue
 		slots[key].rmu_pos = o + Vector3(-10.5 + (i % 8) * 1.0, 0.3 + ((i / 8) % 3) * 0.8, 7.5) if it.kind == "filter" else o + Vector3(-3 + (i % 3) * 1.1, 0.0, 6.5 - (i / 3 % 2) * 1.1)
 		i += 1
 
@@ -183,7 +220,7 @@ func _fill(mm: MultiMesh, it: Dictionary, q: float, base: Vector3, rmu: bool) ->
 		if it.kind == "filter":
 			p = base + Vector3((i % 6) * 0.26 - 0.65, 0.13 + (i / 24) * 0.27, ((i / 6) % 4) * 0.24 - 0.36) if not rmu else base + Vector3((i % 3) * 0.25 - 0.25, 0.13 + (i / 6) * 0.27, ((i / 3) % 2) * 0.24 - 0.12)
 		elif rmu:
-			p = base + Vector3((i % 3) * 0.33 - 0.33, 0.19 + (i / 9) * 0.4, ((i / 3) % 3) * 0.2 - 0.2)
+			p = base + Vector3((i % 3) * 0.33 - 0.33, 0.19 + (i / 9) * 0.4, ((i / 3) % 3) * 0.25 - 0.25)
 		else:
 			p = base + Vector3((i % 4) * 0.62 - 0.93, 0.44 + (i / 12) * 0.9, ((i / 4) % 3) * 0.62 - 0.62)
 		mm.set_instance_transform(i, Transform3D(Basis(), p))

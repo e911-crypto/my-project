@@ -18,7 +18,8 @@ func _add(n: Node) -> void:
 	if not (n is OmniLight3D or n is SpotLight3D) or n.has_meta("no_shadow"): return
 	all.append(n)
 	if n.light_size <= 0.0: n.light_size = 0.10 if n is OmniLight3D else 0.06
-	n.shadow_bias = 0.04; n.shadow_normal_bias = 1.0; n.shadow_blur = 0.8
+	n.shadow_bias = 0.04; n.shadow_blur = 0.8
+	n.shadow_normal_bias = 1.0 if (n.omni_range if n is OmniLight3D else n.spot_range) < 9.0 else 2.6      # у дальних ламп точка карты теней крупнее: при скользящем свете стена рябила
 func pick(cam: Camera3D) -> void:
 	var c := cam.global_position; var f := -cam.global_basis.z; var q: Array = []; var keep: Array = []
 	var e = G.world.get("env_ctrl"); var day: bool = e != null and e.daylight > 0.5 and e.get("_roof") < 0.5      # днём снаружи тени от ламп за окнами не видны, а каждая лампа шесть раз рисует всё здание

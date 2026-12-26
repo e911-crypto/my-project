@@ -76,17 +76,18 @@ func _mats(n: GeometryInstance3D, m: Mesh) -> Array:
 	return o if any else []
 func _key(m: Mesh, ms: Array, who := "") -> String:
 	var fl := 0
-	for i in ms.size(): fl = fl * 4 + (3 if ms[i] == null else (2 if _glass(ms[i]) else (1 if ms[i] is BaseMaterial3D and ms[i].transparency in [BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR, BaseMaterial3D.TRANSPARENCY_ALPHA_HASH] else 0)))
+	for i in ms.size(): fl = fl * 4 + (3 if ms[i] == null else (2 if _glass(ms[i]) else (1 if _holes(ms[i]) else 0)))
 	var k := "%d_%d" % [m.get_rid().get_id(), fl]; if _mesh.has(k): return k
 	var P: Array = []; var sz := m.get_aabb().get_longest_axis_size(); var bud := 5000 if sz < 12.0 else 30000
 	for s in mini(m.get_surface_count(), 63):
 		if ms[s] == null or (m is ArrayMesh and (m as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES): continue
 		var A := m.surface_get_arrays(s); var v: PackedVector3Array = A[Mesh.ARRAY_VERTEX]; if v.is_empty(): continue
 		var ix: PackedInt32Array = A[Mesh.ARRAY_INDEX] if A[Mesh.ARRAY_INDEX] != null else PackedInt32Array(); var tn := ix.size() / 3 if not ix.is_empty() else v.size() / 3
-		if tn > bud: ix = _lod(m, s, v.size(), ix, bud)
+		var top := 24000 if _foliage(ms[s]) else bud      # листья — отдельные карточки: упрощение превращало крону в горсть прямоугольников (кадр 152)
+		if tn > top: ix = _lod(m, s, v.size(), ix, top)
 		var f := 0; if _glass(ms[s]): f = 2
-		elif ms[s] is BaseMaterial3D and ms[s].transparency in [BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR, BaseMaterial3D.TRANSPARENCY_ALPHA_HASH]: f = 1
-		P.append([v, A[Mesh.ARRAY_NORMAL], A[Mesh.ARRAY_TEX_UV], A[Mesh.ARRAY_COLOR], ix, s | f << 6, null, bud])
+		elif _holes(ms[s]): f = 1
+		P.append([v, A[Mesh.ARRAY_NORMAL], A[Mesh.ARRAY_TEX_UV], A[Mesh.ARRAY_COLOR], ix, s | f << 6, null, top])
 	_mesh[k] = {"src": P, "who": who}; _job.append(k); return k
 ## Готовый упрощённый уровень из импорта, ближайший к пределу
 static func _lod(m: Mesh, s: int, nv: int, ix: PackedInt32Array, bud: int) -> PackedInt32Array:
@@ -129,6 +130,9 @@ static func _weld(s: Array) -> void:
 		var h := mini(x, mini(y, z)) << 40 ^ (x + y + z) << 8 ^ (maxi(x, maxi(y, z)) & 0xFF); if seen.has(h): continue
 		seen[h] = true; out.append(x); out.append(y); out.append(z)
 	s[4] = out
+static func _foliage(m: Variant) -> bool: return m is ShaderMaterial and m.shader != null and m.shader.resource_path.get_file() == "plant.gdshader"
+## Материал с прорезями: луч проходит там, где картинка прозрачна
+static func _holes(m: Variant) -> bool: return _foliage(m) or m is BaseMaterial3D and m.transparency in [BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR, BaseMaterial3D.TRANSPARENCY_ALPHA_HASH]
 static func _glass(m: Variant) -> bool: return m is ShaderMaterial and m.shader != null and m.shader.resource_path.get_file() in ["car_glass.gdshader", "window_glass.gdshader", "soiled_glass.gdshader"]
 ## Техника: все детали одной жёсткой группы — одна сетка в осях группы
 func _vehicle(v: Node3D) -> void:
@@ -183,7 +187,13 @@ func _row(m: Material) -> PackedFloat32Array:
 				var md: int = P.call("mode", 0); c = P.call("col", c) if md == 0 or md == 1 else Color.WHITE; if md > 0: tx = P.call("tx_d", null); if md == 1: fl |= 2; sc = Vector2.ONE * float(P.call("scl", 1.0)); dens = sc.x
 			"car_paint": fl |= 4; f0 = 0.055; c = P.call("paint", c); if float(P.call("use_tex", 0.0)) > 0.5: tx = P.call("tx_d", null); c = Color.WHITE
 			"car_glass", "window_glass", "soiled_glass": c = Color(0.10, 0.11, 0.115); fl |= 4; f0 = 0.09
-			"plant", "plant_wood": tx = P.call("tx_d", null); var t: Vector3 = P.call("tone", Vector3.ONE); c = Color(t.x, t.y, t.z); lin = true
+			"plant", "plant_wood":
+				tx = P.call("tx_d", null)
+				var t: Vector3 = P.call("tone", Vector3.ONE)
+				lin = true
+				var kp: int = P.call("kind", 0)
+				var dk: Vector3 = Vector3(0.272, 0.264, 0.152) if kp == 0 else Vector3.ONE * 0.68      # те же множители, что в plant.gdshaderinc: цвет листа и средняя глубина кроны (без них куст в зеркале вчетверо ярче настоящего, кадр 173)
+				c = Color(t.x * dk.x, t.y * dk.y, t.z * dk.z)
 			"town_leaf": c = Color(0.10, 0.16, 0.05); lin = true
 			"interior", "interior_2s":      # отделка и мебель помещений (RoomSet)
 				c = P.call("tint", c); tx = P.call("t_d", null); var mt: float = P.call("metal", 0.0); var rg: float = P.call("rough", 0.5); if rg < 0.22 or (mt > 0.5 and rg < 0.4): fl |= 4
@@ -195,17 +205,18 @@ func _row(m: Material) -> PackedFloat32Array:
 			_:
 				if n.begins_with("town"):
 					var kd: int = P.call("kind", 0); var t: Vector3 = P.call("pav_tone", Vector3.ONE); lin = true
-					if kd == 2: c = Color(0.095, 0.150, 0.040)
+					if kd == 2: c = Color(0.074, 0.090, 0.045)      # как gr в town_common
 					elif kd == 0: c = Color(0.128, 0.122, 0.114)
 					else: tx = P.call("tx_d", null); c = Color(t.x, t.y, t.z); fl |= 2; sc = Vector2.ONE / float(P.call("pav_scl", 2.4)); dens = sc.x
 				else:
 					for k in ["paint", "col", "color", "tint", "base", "albedo"]: var v: Variant = m.get_shader_parameter(k); if v is Color: c = v; break
 					for k in ["tx_d", "albedo_tex", "tex", "s_d", "tex_d"]: var v: Variant = m.get_shader_parameter(k); if v is Texture2D: tx = v; if not (m.get_shader_parameter("tint") is Color): c = Color.WHITE; break
-	var ly := _slot(tx) if tx != null else -1; if tx != null and ly < 0: c = c * _avg(tx)
+	var ly := _slot(tx, _holes(m)) if tx != null else -1; if tx != null and ly < 0: c = c * _avg(tx)
 	var q := c if lin else c.srgb_to_linear(); return PackedFloat32Array([q.r, q.g, q.b, ly, em.r, em.g, em.b, fl, sc.x, sc.y, dens, f0])
-func _slot(t: Texture2D) -> int:
+## need — картинка с прорезями: без неё лист станет прямоугольником, для таких оставлен запас слоёв
+func _slot(t: Texture2D, need := false) -> int:
 	if _layer.has(t): return _layer[t]
-	if _img.size() >= LAYERS: return -1
+	if _img.size() >= (LAYERS if need else LAYERS - 12): return -1
 	var im := t.get_image(); if im == null: _layer[t] = -1; return -1
 	im = im.duplicate(); if im.is_compressed(): im.decompress()
 	im.clear_mipmaps(); im.convert(Image.FORMAT_RGBA8); im.resize(TEX, TEX, Image.INTERPOLATE_BILINEAR if im.get_width() <= TEX * 2 else Image.INTERPOLATE_TRILINEAR); im.generate_mipmaps(); _layer[t] = _img.size(); _img.append(im); return _layer[t]

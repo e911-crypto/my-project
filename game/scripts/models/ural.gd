@@ -38,6 +38,7 @@ static func build(a: AuxVehicle) -> void:
 	var m := Ural.new(); m.v = a; m.mats(Color(0.90, 0.635, 0.16), Color(0.045, 0.047, 0.052))
 	m.M["van"] = paint(Color(0.145, 0.315, 0.545)); m.M["crane"] = paint(Color(0.145, 0.315, 0.545)); m.M["alu"] = plain(Color(0.60, 0.61, 0.62), 0.38, 0.85); m.M["yel"] = plain(Color(0.88, 0.58, 0.03), 0.45); m.M["mat"] = plain(Color(0.040, 0.040, 0.042), 0.92)
 	m.M["vinyl"] = plain(Color(0.035, 0.035, 0.038), 0.42, 0.0, 0.5); m.M["cloth"] = m.M["vinyl"]; m.M["plast"] = plain(Color(0.028, 0.029, 0.031), 0.50); m.M["dial"] = plain(Color(0.012, 0.012, 0.013), 0.35); m.M["head"] = plain(Color(0.52, 0.52, 0.50), 0.85); m.M["wood"] = plain(Color(0.30, 0.23, 0.15), 0.85)
+	CabSkin.all(m.M, {"liner": "hard", "liner2": "satin", "mat": "rubber", "plast": "hard", "vinyl": "hide", "head": "felt"})
 	m.B = m._node("body", a, Vector3.ZERO)
 	m._frame(); m._under(); m._flush(m.B, "ural_frame"); m._nose(); m._fenders(); m._shell(); m._flush(m.B, "ural_cab"); m._van(); m._bed(); m._flush(m.B, "ural_van"); m._cabin(); m._flush(m.B, "ural_cabin").visibility_range_end = 60.0
 	for sd: float in [-1.0, 1.0]: m._door(sd)
@@ -247,8 +248,8 @@ func _door(sd: float) -> void:
 	_flush(n, "ural_door"); F = Transform3D.IDENTITY
 
 # ---------- салон ----------
-func _dial(X: Transform3D, x: float, y: float, r: float, val: float) -> void:      # чёрная шкала, белые деления, чёрный ободок
-	var w = M["white"]; var b = M["black"]; var c = M["chrome"]; var rd = M["red"]; M["white"] = M["dial"]; M["black"] = w; M["chrome"] = M["plast"]; M["red"] = w; gauge(X, Vector2(x, y), r, val); M["white"] = w; M["black"] = b; M["chrome"] = c; M["red"] = rd
+func _dial(X: Transform3D, x: float, y: float, r: float, val: float, live := "") -> void:      # чёрная шкала, белые деления, чёрный ободок
+	var w = M["white"]; var b = M["black"]; var c = M["chrome"]; var rd = M["red"]; M["white"] = M["dial"]; M["black"] = w; M["chrome"] = M["plast"]; M["red"] = w; gauge(X, Vector2(x, y), r, val, live); M["white"] = w; M["black"] = b; M["chrome"] = c; M["red"] = rd
 func _cabin() -> void:
 	# пол, моторный щит, задняя стенка, потолок
 	rbx("mat", Vector3(1.82, 0.03, 1.12), Vector3(0, FL - 0.015, 1.91), 0.004); for i in 44: bx("mat", Vector3(0.012, 0.006, 0.74), Vector3(-0.86 + i * 0.040, FL + 0.002, 2.09))
@@ -266,9 +267,9 @@ func _cabin() -> void:
 	for q: Array in [[112, 722, 485, 872], [500, 722, 705, 872], [708, 722, 800, 872]]:      # три накладные панели приборов
 		var a: Vector2 = pt.call(maxf(q[0], 282.0) if q[0] < 200 else q[0], q[3]); var b: Vector2 = pt.call(q[2], q[1]); pan("dial", Y.translated_local(Vector3(0, 0, 0.002)), rrect(a.x, a.y, b.x, b.y, 0.012), [], 0.002)
 		for c: Vector2 in [Vector2(a.x + 0.010, b.y - 0.010), Vector2(b.x - 0.010, a.y + 0.010)]: cyl("bright", Y * Vector3(c.x, c.y, 0.002), Y * Vector3(c.x, c.y, 0.005), 0.0045, 10)
-	var c1: Vector2 = pt.call(243, 815); turn("plast", Y * Vector3(c1.x, c1.y, 0), Y * Vector3(c1.x, c1.y, 0.012), [Vector2(0.056, 0.0), Vector2(0.056, 0.006), Vector2(0.050, 0.009), Vector2(0.0, 0.009)], 30); _dial(Y.translated_local(Vector3(0, 0, 0.009)), c1.x, c1.y, 0.028, 0.72)
+	var c1: Vector2 = pt.call(243, 815); turn("plast", Y * Vector3(c1.x, c1.y, 0), Y * Vector3(c1.x, c1.y, 0.012), [Vector2(0.056, 0.0), Vector2(0.056, 0.006), Vector2(0.050, 0.009), Vector2(0.0, 0.009)], 30); _dial(Y.translated_local(Vector3(0, 0, 0.009)), c1.x, c1.y, 0.028, 0.72, "air")
 	for s: float in [-1.0, 1.0]: bx("amber", Vector3(0.018, 0.014, 0.004), Y * Vector3(c1.x + s * 0.034, c1.y + 0.034, 0.010))
-	for q: Array in [[330, 765, 28, 0.42], [342, 838, 28, 0.45], [418, 783, 48, 0.0], [574, 783, 46, 0.0], [655, 765, 28, 0.62], [645, 832, 28, 0.5], [740, 832, 30, 0.40]]: var c: Vector2 = pt.call(q[0], q[1]); _dial(Y.translated_local(Vector3(0, 0, 0.003)), c.x, c.y, float(q[2]) * kx, q[3])
+	for q: Array in [[330, 765, 28, "temp"], [342, 838, 28, "oil"], [418, 783, 48, "speed"], [574, 783, 46, "rpm"], [655, 765, 28, "fuel"], [645, 832, 28, "volt"], [740, 832, 30, "air"]]: var c: Vector2 = pt.call(q[0], q[1]); _dial(Y.translated_local(Vector3(0, 0, 0.003)), c.x, c.y, float(q[2]) * kx, 0.5, q[3])
 	var c2: Vector2 = pt.call(757, 758); turn("plast", Y * Vector3(c2.x, c2.y, 0.002), Y * Vector3(c2.x, c2.y, 0.010), [Vector2(0.033, 0.0), Vector2(0.033, 0.005), Vector2(0.029, 0.007), Vector2(0.0, 0.004)], 26)
 	for i in 3:
 		for j in 2: var c: Vector2 = pt.call(832 + j * 43, 762 + i * 54); rbx("black", Vector3(0.026, 0.040, 0.010), Y * Vector3(c.x, c.y, 0.004), 0.003, Vector3(-0.10 + 0.16 * ((i + j) % 2), 0, 0)); bx("white", Vector3(0.010, 0.003, 0.0008), Y * Vector3(c.x, c.y - 0.012, 0.0095))

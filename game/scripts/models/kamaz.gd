@@ -116,12 +116,13 @@ static func build(a: AuxVehicle) -> void:
 	m.M["vseat"] = plain(Color(0.030, 0.052, 0.120), 0.93, 0.0, 0.2); m.M["vback"] = plain(Color(0.10, 0.105, 0.115), 0.55); m.M["curt"] = plain(Color(0.36, 0.44, 0.55), 0.95, 0.0, 0.2); m.M["rail"] = plain(Color(0.72, 0.50, 0.04), 0.45); m.M["alu"] = plain(Color(0.60, 0.61, 0.62), 0.36, 0.85)
 	m.M["rlens"] = plain(Color(0.42, 0.02, 0.015), 0.16); m.M["olens"] = plain(Color(0.80, 0.27, 0.02), 0.18); m.M["wlens"] = plain(Color(0.80, 0.81, 0.80), 0.12); (m.M["curt"] as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 	var ins := plain(Color.WHITE, 0.95, 0.0, 0.2); ins.albedo_texture = load("res://assets/models/uazn/insert.png"); ins.uv1_triplanar = true; ins.uv1_scale = Vector3.ONE * 9.0; m.M["insert"] = ins
+	CabSkin.all(m.M, {"liner": "hard", "liner2": "satin", "cloth": "weave", "mat": "rubber", "plast": "hard", "trim": "hard", "dash": "soft", "head": "felt", "bunk": "hide", "vseat": "weave", "vback": "hard", "curt": "cloth", "vline": "satin", "lino": "rubber"})
 	m.B = m._node("body", a, Vector3.ZERO)
 	m._shell(); m._roof(); m._front(); m._bumper(); m._fender(); m._behind(); m._flush(m.B, "kamaz_cab")
 	for sd: float in [-1.0, 1.0]: m._door(sd)
 	m._frame(); m._under(); m._flush(m.B, "kamaz_frame"); m._van(); m._flush(m.B, "kamaz_van")
 	m._vdoor("door", 1.483, 0.723, 0.880, [1.375, 0.862]); m._vdoor("door_rear", -3.067, -3.817, 1.402, [-3.190, -3.700])
-	m._salon(); m._flush(m.B, "kamaz_salon").visibility_range_end = 60.0; m._cabin(); m._dash(); m._controls(); m._flush(m.B, "kamaz_cabin").visibility_range_end = 60.0; m._signs()
+	m._salon(); var sal := m._flush(m.B, "kamaz_salon"); sal.visibility_range_end = 60.0; m.M["curt"].set_meta("real", true); SwayCloth.fit(m.B, [sal] as Array[Node], m.M["curt"], 0, Vector4(3.035, 2.18, 0.90, 99.0)); m._cabin(); m._dash(); m._controls(); m._flush(m.B, "kamaz_cabin").visibility_range_end = 60.0; m._signs()
 	m._wheel(); var w0 := m.k.build(null); m.k = Kit.new()
 	for z: float in [ZF, Z1, Z2]:
 		for x: float in [-1.0, 1.0]:
@@ -444,7 +445,7 @@ func _dash() -> void:
 	var K := sheet(Vector3(0, 0, 3.690), Vector3.LEFT, Vector3(0, 0.96, -0.28)).translated_local(Vector3(0, 1.830, 0.0)); var o := _dp(425, 0).x; pan("plast", K.translated_local(Vector3(0, 0, 0.012)), rrect(o - 0.172, -0.185, o + 0.172, 0.010, 0.014), [], 0.030); K = K.translated_local(Vector3(o, 0, 0.012))
 	rbx("dash", Vector3(0.075, 0.060, 0.030), K * Vector3(-0.095, -0.050, 0.012), 0.012, Vector3(0.28, 0, 0)); cyl("steel", K * Vector3(-0.110, -0.040, 0.02), K * Vector3(-0.115, -0.010, 0.085), 0.009, 12); pad("plast", K * Vector3(-0.115, -0.002, 0.098), Vector3(0.040, 0.034, 0.052), Vector3(0.4, 0, 0), 0)
 	for q: Vector2 in [Vector2(-0.005, -0.062), Vector2(0.045, -0.062), Vector2(-0.110, -0.140), Vector2(-0.025, -0.140), Vector2(0.045, -0.140), Vector2(-0.150, -0.100)]: turn("black", K * Vector3(q.x, q.y, 0), K * Vector3(q.x, q.y, 0.03), [Vector2(0.018, 0.0), Vector2(0.018, 0.006), Vector2(0.012, 0.010), Vector2(0.013, 0.026), Vector2(0.0, 0.028)], 18); bx("white", Vector3(0.022, 0.004, 0.0006), K * Vector3(q.x, q.y + 0.026, 0.0006))
-	_dial(K, Vector2(0.118, -0.055), 0.028, 0.6); _dial(K, Vector2(0.128, -0.135), 0.034, 0.55); _key(K, Vector2(0.118, -0.008), 0.040, 0.018, true)
+	_dial(K, Vector2(0.118, -0.055), 0.028, 0.6, "air"); _dial(K, Vector2(0.128, -0.135), 0.034, 0.55, "oil"); _key(K, Vector2(0.118, -0.008), 0.040, 0.018, true)
 	# вещевой ящик и отсек предохранителей: крышки со швами
 	for q: Array in [[484, 570], [580, 748]]: var r := rrect(_dp(q[0], 0).x, _dp(0, 239).y, _dp(q[1], 0).x, _dp(0, 155).y, 0.014); pan("dash", Y.translated_local(Vector3(0, 0, 0.007)), r, [], 0.010); tb("black", _loop3(Y.translated_local(Vector3(0, 0, 0.0005)), r), 0.003, 6)
 	var lk := _dp(494, 229); cyl("black", Y * Vector3(lk.x, lk.y, 0.004), Y * Vector3(lk.x, lk.y, 0.018), 0.017, 20); _key(Y, _dp(772, 180), 0.050, 0.026, true)
@@ -454,8 +455,8 @@ func _dash() -> void:
 	turn("black", Vector3(0.0, 2.146, 3.80), Vector3(0.0, 2.166, 3.80), [Vector2(0.034, 0.0), Vector2(0.032, 0.014), Vector2(0.0, 0.020)], 22)
 func _key(X: Transform3D, c: Vector2, w: float, h: float, on: bool) -> void:
 	rbx("black", Vector3(w, h, 0.012), X * Vector3(c.x, c.y, 0.003), 0.003, X.basis.get_euler() + Vector3(0.0, 0, 0)); bx("green" if on else "white", Vector3(w * 0.30, 0.0030, 0.0008), X * Vector3(c.x, c.y + h * 0.22, 0.0094), X.basis.get_euler())
-func _dial(X: Transform3D, c: Vector2, r: float, val: float) -> void:
-	var a = M["white"]; var b = M["black"]; var d = M["chrome"]; var e = M["red"]; M["white"] = M["black"]; M["black"] = a; M["chrome"] = M["plast"]; M["red"] = a; gauge(X, c, r, val); M["white"] = a; M["black"] = b; M["chrome"] = d; M["red"] = e
+func _dial(X: Transform3D, c: Vector2, r: float, val: float, live := "") -> void:
+	var a = M["white"]; var b = M["black"]; var d = M["chrome"]; var e = M["red"]; M["white"] = M["black"]; M["black"] = a; M["chrome"] = M["plast"]; M["red"] = a; gauge(X, c, r, val, live); M["white"] = a; M["black"] = b; M["chrome"] = d; M["red"] = e
 
 func _controls() -> void:
 	# руль Ø500, ступица с широкими спицами, высокий кожух колонки

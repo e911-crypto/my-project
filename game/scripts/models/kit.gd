@@ -6,6 +6,8 @@ extends RefCounted
 var _surf := {}   # Material -> {v, n, uv, i}
 ## Габариты каждой детали (для автоматической проверки пересечений на стенде)
 var tag := ""
+var screens: Array = []      # экраны: [место, ширина, высота, страница] — их рисует LiveScreen
+var dials: Array = []        # стрелки приборов: [место, радиус, показание, материал] — отдельные детали, их двигает LiveDash
 var part_boxes: Array = []   # [{aabb: AABB, tag: String}]
 
 static var MAT := {}
@@ -89,7 +91,13 @@ func _append(mat: Material, arr: Array, xf: Transform3D) -> void:
 static func xform(pos: Vector3, rot := Vector3.ZERO, scl := Vector3.ONE) -> Transform3D:
 	return Transform3D(Basis.from_euler(rot).scaled(scl), pos)
 
+## Узкие горизонтальные кромки предметов под открытым небом — для снега (ThinSnow); копятся, только когда включено
+static var log_thin: bool = false
+static var thin: Array = []
+
 func box(mat: Material, size: Vector3, pos: Vector3, rot := Vector3.ZERO) -> Kit:
+	if log_thin and rot.x == 0.0 and rot.z == 0.0 and minf(size.x, size.z) >= 0.018 and minf(size.x, size.z) < 0.17 and maxf(size.x, size.z) > 0.25:
+		thin.append([xform(pos, rot), size])
 	var m := BoxMesh.new(); m.size = size
 	_append(mat, m.get_mesh_arrays(), xform(pos, rot)); return self
 
@@ -219,6 +227,33 @@ func chain(mat: Material, pts: Array, radii: Array, seg := 10) -> Kit:
 		_append(mat, m.get_mesh_arrays(), Transform3D(bs, (a + b) / 2.0))
 	return self
 
+## Стрелка прибора: клин с противовесом, ось — z местных осей
+static func needle(d: Array) -> MeshInstance3D:
+	var r: float = d[1]
+	var P: PackedVector2Array = PackedVector2Array([Vector2(-0.24, -0.050), Vector2(0.10, -0.040), Vector2(0.80, -0.010), Vector2(0.80, 0.010), Vector2(0.10, 0.040), Vector2(-0.24, 0.050)])
+	var v: PackedVector3Array = PackedVector3Array()
+	var n: PackedVector3Array = PackedVector3Array()
+	for i: int in range(1, P.size() - 1):
+		for q: int in [0, i + 1, i]:      # лицом к водителю
+			v.append(Vector3(P[q].x * r, P[q].y * r, 0.0006))
+			n.append(Vector3(0, 0, 1))
+	var a: Array = []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	var m: ArrayMesh = ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	m.surface_set_material(0, d[3])
+	var o: MeshInstance3D = MeshInstance3D.new()
+	o.mesh = m
+	o.name = "needle"
+	o.set_meta("dial", d[2])
+	if d.size() > 4:      # своя дуга шкалы: начало и ход, градусы
+		o.set_meta("arc", d[4])
+	o.transform = d[0]
+	o.visibility_range_end = 16.0
+	return o
+
 func build(parent: Node3D = null, cast := true) -> MeshInstance3D:
 	var am := ArrayMesh.new()
 	var mats_list := []
@@ -234,6 +269,22 @@ func build(parent: Node3D = null, cast := true) -> MeshInstance3D:
 	part_boxes.clear()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if parent: parent.add_child(mi)
+	for d: Array in dials:
+		mi.add_child(needle(d))
+	dials.clear()
+	for q: Array in screens:
+		var sc: MeshInstance3D = MeshInstance3D.new()
+		var qm: QuadMesh = QuadMesh.new()
+		qm.size = Vector2(q[1], q[2])
+		sc.mesh = qm
+		sc.transform = q[0]
+		sc.name = "Screen"
+		sc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sc.set_meta("screen", q[3])
+		sc.set_meta("decal", true)
+		sc.material_override = LiveScreen.off()
+		mi.add_child(sc)
+	screens.clear()
 	_surf.clear()
 	return mi
 

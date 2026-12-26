@@ -68,12 +68,12 @@ func _load(nm: String) -> void:
 	for z in zones:
 		var b: Array = z.box; var lo := Vector3(b[0], b[1], b[2]); var hi := Vector3(b[3], b[4], b[5]); var c := (lo + hi) * 0.5
 		for k in 2:                                                    # зеркальные отражения: снимок помещения; для людей и дверей — ещё и средний рассеянный свет
-			var rp := ReflectionProbe.new(); rp.update_mode = ReflectionProbe.UPDATE_ONCE; rp.size = hi - lo + Vector3(0.3, 0.1, 0.3); rp.position = c; rp.origin_offset = Vector3(0, 1.75 - (c.y - lo.y), 0); rp.box_projection = true; rp.blend_distance = 0.0; rp.max_distance = 60.0; rp.enable_shadows = true; rp.layers = PROBE; rp.cull_mask = 0xFFFFF & ~SMALL
+			var rp := ReflectionProbe.new(); rp.update_mode = ReflectionProbe.UPDATE_ONCE; rp.size = hi - lo + Vector3(0.3, 0.1, 0.3); rp.position = c; rp.origin_offset = Vector3(z.eye[0], z.eye[1], z.eye[2]) - c if z.has("eye") else Vector3(0, 1.75 - (c.y - lo.y), 0); rp.box_projection = true; rp.blend_distance = 0.0; rp.max_distance = 60.0; rp.enable_shadows = true; rp.layers = PROBE; rp.cull_mask = 0xFFFFF & ~SMALL
 			rp.reflection_mask = (LAYER | SMALL) if k == 0 else (0xFFFFF & ~(LAYER | SMALL)); rp.ambient_mode = ReflectionProbe.AMBIENT_DISABLED if k == 0 else ReflectionProbe.AMBIENT_COLOR; probes.append(rp)
 			if not lazy: add_child(rp)
 			if k == 1: _amb.append(rp)
 	for p in sc.get_meta("lamps"):
-		var o := OmniLight3D.new(); o.set_meta("no_shadow", true); o.position = Vector3(p[0], p[1] - 0.25, p[2]); o.light_color = Color(1.0, 0.95, 0.87); o.omni_range = 5.0; o.omni_attenuation = 1.0; o.light_energy = 0.55; o.light_specular = 0.25; o.light_size = 0.3; o.light_cull_mask = 0xFFFFF & ~(LAYER | SMALL); o.shadow_enabled = false
+		var o := OmniLight3D.new(); o.set_meta("no_shadow", true); o.position = Vector3(p[0], p[1] - 0.25, p[2]); o.light_color = Color(1.0, 0.95, 0.87); o.omni_range = p[3] if p.size() > 3 else 5.0; o.omni_attenuation = 1.0; o.light_energy = p[4] if p.size() > 4 else 0.55; o.light_specular = 0.25; o.light_size = 0.3; o.light_cull_mask = 0xFFFFF & ~(LAYER | SMALL); o.shadow_enabled = false
 		o.distance_fade_enabled = true; o.distance_fade_begin = minf(45.0, far * 2.0); o.distance_fade_length = minf(10.0, far); add_child(o); lights.append(o)
 	_light(Vector3.ONE * 0.5)
 
@@ -111,6 +111,7 @@ func _light(s: Vector3) -> void:
 ## Зонду нужно один раз попасть в поле зрения, дальше движок доснимает его сам: главный вид на это время выключен, карта теней — малая
 ## (144 полных кадра с тенями 8192 на вестибюль АБК — было больше получаса)
 var _warm := {}
+static var sun_mode := 2      # солнце в снимке отражений: 2 — с тенью, 1 — без тени, 0 — погашено (замеры скорости)
 static func warm(cam: Camera3D) -> void:
 	if is_instance_valid(CampRooms.inst): CampRooms.inst.flush(cam.global_position)
 	var r := at(cam.global_position); if r == null: return
@@ -119,8 +120,14 @@ static func warm(cam: Camera3D) -> void:
 	var sc := vp.scaling_3d_scale; vp.scaling_3d_scale = minf(sc, 0.25)      # основной вид здесь нужен только чтобы движок взялся за зонд: в мелком размере
 	for l: DirectionalLight3D in cam.get_tree().root.find_children("*", "DirectionalLight3D", true, false):      # солнце в снимке — с тенями, иначе оно светит сквозь крышу
 		if l.visible and l.light_energy > 0.0:
-			far0[l] = l.directional_shadow_max_distance; l.directional_shadow_max_distance = 60.0
+			far0[l] = [l.directional_shadow_max_distance, l.directional_shadow_mode]; l.directional_shadow_max_distance = 60.0; l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL      # один слой тени: четыре — вчетверо больше граней на каждую из шести сторон
 			if not l.shadow_enabled: suns.append(l); l.shadow_enabled = true
+			if sun_mode == 1: l.shadow_enabled = false
+			if sun_mode == 0: l.visible = false
+	var dim: Array[Light3D] = []      # тени ламп и фар движок строит заново для каждой из шести граней снимка — в 128 точках их не видно
+	for l: Light3D in cam.get_tree().root.find_children("*", "Light3D", true, false):
+		if not l is DirectionalLight3D and l.shadow_enabled: dim.append(l); l.shadow_enabled = false
+	print("ОТРАЖЕНИЯ: ламп с тенями погашено на время снимка ", dim.size(), ", видимых ", dim.filter(func(l: Light3D) -> bool: return l.is_visible_in_tree()).map(func(l: Light3D) -> String: return str(l.get_path()).right(60)).slice(0, 12))
 	var here := r._zone(xf.origin); var shut: bool = here >= 0 and r.zones[here].get("closed", false)
 	for o in all:                                                      # все зоны помещения: через проёмы видны и соседние; закрытые комнаты — только если камера в них
 		if o.global_position != r.global_position: continue
@@ -142,11 +149,13 @@ static func warm(cam: Camera3D) -> void:
 					vp.disable_3d = true
 					for q in (6 if step == 1 else 18): await RenderingServer.frame_post_draw
 					vp.disable_3d = false
-				cnt += 1
+				cnt += 1; print("снимок отражений: ", o.name, " зона ", i / 2, " · ", Time.get_ticks_msec() - t0, " мс")
 				if cut:
 					for l: DirectionalLight3D in far0: l.shadow_caster_mask = 0xFFFFFFFF
+	for l: DirectionalLight3D in far0: l.visible = true; l.shadow_enabled = true
 	for l in suns: l.shadow_enabled = false
-	for l in far0: l.directional_shadow_max_distance = far0[l]
+	for l: Light3D in dim: l.shadow_enabled = true
+	for l in far0: l.directional_shadow_max_distance = far0[l][0]; l.directional_shadow_mode = far0[l][1]
 	RenderingServer.directional_shadow_atlas_set_size(int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size", 8192)), true)
 	vp.scaling_3d_scale = sc
 	cam.global_transform = xf; cam.cull_mask = cm; print("ОТРАЖЕНИЯ помещения: снимков ", cnt, " за ", Time.get_ticks_msec() - t0, " мс")

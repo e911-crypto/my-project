@@ -1,11 +1,12 @@
 class_name Scrub
 extends Node3D
-## Кустарник и сухостой вокруг камеры: четыре слоя MultiMesh участками, как у SteppeGrass; место, густоту и рост считает scrub.gdshader по картам местности.
+## Кустарник и сухостой вокруг камеры: пять слоёв MultiMesh участками, как у SteppeGrass; место, густоту и рост считает scrub.gdshader по картам местности.
 const LAYERS := [      # участок м, штук на участок, появление/исчезновение, ширина побега, куст, тень
-	{"cell": 32.0, "n": 130, "ring": Vector4(-1.0, 0.0, 95.0, 120.0), "wide": 1.0, "shrub": 1.0, "shadow": true},
+	{"cell": 32.0, "n": 130, "ring": Vector4(17.0, 21.0, 95.0, 120.0), "wide": 1.0, "shrub": 1.0, "shadow": true},
 	{"cell": 96.0, "n": 900, "ring": Vector4(92.0, 118.0, 420.0, 540.0), "wide": 1.0, "shrub": 1.0, "shadow": false},
 	{"cell": 16.0, "n": 420, "ring": Vector4(-1.0, 0.0, 50.0, 68.0), "wide": 1.0, "shrub": 0.0, "shadow": true},
-	{"cell": 48.0, "n": 1100, "ring": Vector4(48.0, 67.0, 160.0, 215.0), "wide": 1.7, "shrub": 0.0, "shadow": false}]
+	{"cell": 48.0, "n": 1100, "ring": Vector4(48.0, 67.0, 160.0, 215.0), "wide": 1.7, "shrub": 0.0, "shadow": false},
+	{"cell": 32.0, "n": 130, "ring": Vector4(-1.0, 0.0, 17.0, 21.0), "wide": 1.0, "shrub": 1.0, "shadow": true}]      # те же кусты вблизи: настоящие листья
 var T: Terrain
 var _l: Array[ScatterLayer] = []
 var _t := 9.0
@@ -13,17 +14,25 @@ var _vc: Variant = null
 
 func setup(t: Terrain) -> void:
 	T = t; name = "Scrub"; var r := RandomNumberGenerator.new(); r.seed = 77123; var tris := 0
+	var near: Array = []      # облик куста вблизи и издали один: та же последовательность случайных чисел
+	for w: int in 3:
+		var st: int = r.state
+		near.append(_shrub(r, 13, 3, 24, 1.0, true))
+		r.state = st
+		near.append(_shrub(r, 13, 3, 24))
 	for q in LAYERS.size():
 		var A: Dictionary = LAYERS[q]; var m := ShaderMaterial.new(); m.shader = load("res://shaders/scrub.gdshader"); T.maps.bind(m); T.maps.mats.append(m)
 		for s: String in ["lf_sdf", "nr_hole"]: m.set_shader_parameter(s, T.material.get_shader_parameter(s))
 		m.set_shader_parameter("wide", A.wide); m.set_shader_parameter("shrub", A.shrub); m.set_shader_parameter("jitter", A.cell / sqrt(float(A.n)) * 0.9)
-		var L := ScatterLayer.new(self, A, [0, 1, 2].map(func(_w: int) -> Mesh: return _shrub(r, 13, 3, 24) if q == 0 else (_shrub(r, 4, 0, 6, 6.0) if q == 1 else _weed(r, 7 if q == 2 else 4, q == 2))), m, 4 if A.shrub > 0.5 else 5, A.shadow); _l.append(L); tris += L.tris
+		var L := ScatterLayer.new(self, A, [0, 1, 2].map(func(_w: int) -> Mesh: return near[_w * 2 + (1 if q == 0 else 0)] if q == 0 or q == 4 else (_shrub(r, 4, 0, 6, 6.0) if q == 1 else _weed(r, 7 if q == 2 else 4, q == 2))), m, 4 if A.shrub > 0.5 else 5, A.shadow); _l.append(L); tris += L.tris
 	if VegMap.get_me() != null: VegMap.me.baked.connect(func() -> void: for L in _l: L.mat.set_shader_parameter("vm_b", VegMap.me.b))
 	print("кусты и сухостой: граней вокруг камеры до ", tris)
 
 ## Куст: побеги веером от корня, ветки и мелкие листья по ним. big — во сколько раз крупнее лист у дальнего упрощённого куста
-func _shrub(r: RandomNumberGenerator, stems: int, twigs: int, leaves: int, big := 1.0) -> ArrayMesh:
+func _shrub(r: RandomNumberGenerator, stems: int, twigs: int, leaves: int, big := 1.0, fine := false) -> ArrayMesh:
 	var B := SteppeGrass._Ribbon.new()
+	var rl: RandomNumberGenerator = RandomNumberGenerator.new()
+	rl.seed = 4417 + r.state % 9973
 	for b in stems:
 		var a := (b + r.randf()) * TAU / stems; var out := Vector3(cos(a), 0.0, sin(a)); var h := r.randf_range(0.65, 1.25); var lean := r.randf_range(0.10, 0.80); var p0 := out * r.randf() * 0.10; var ax := PackedVector3Array()
 		for s in 4: var t := s / 3.0; ax.append(p0 + out * lean * t * (0.55 + 0.45 * t) + Vector3(r.randfn(0.0, 0.03) * t, h * t * (1.0 - 0.18 * t * lean), r.randfn(0.0, 0.03) * t))
@@ -32,8 +41,44 @@ func _shrub(r: RandomNumberGenerator, stems: int, twigs: int, leaves: int, big :
 			var t := r.randf_range(0.3, 0.85); var c := _at(ax, t); var d := (out * 0.5 + Vector3(r.randfn(0.0, 0.7), r.randf_range(0.2, 1.0), r.randfn(0.0, 0.7))).normalized() * r.randf_range(0.18, 0.42); var tw := PackedVector3Array([c, c + d]); B.line(tw, 0.007, r.randf() * 0.99); lines.append(tw)
 		for f in leaves:
 			var ln: PackedVector3Array = lines[r.randi() % lines.size()]; var c := _at(ln, r.randf_range(0.22 if ln == ax else 0.1, 1.0)) + Vector3(r.randfn(), r.randfn(), r.randfn()) * 0.035 * big
-			var d := (Vector3(r.randfn(), r.randf_range(-0.2, 1.3), r.randfn())).normalized() * r.randf_range(0.045, 0.085) * big; B.line(PackedVector3Array([c, c + d]), r.randf_range(0.030, 0.050) * big, 1.0 + r.randf() * 0.99)
+			var d := (Vector3(r.randfn(), r.randf_range(-0.2, 1.3), r.randfn())).normalized() * r.randf_range(0.045, 0.085) * big; var wl := r.randf_range(0.030, 0.050) * big; var rn := 1.0 + r.randf() * 0.99
+			if fine: _sprig(B, rl, c, d, rn)
+			else: B.line(PackedVector3Array([c, c + d]), wl, rn)
 	return B.mesh()
+
+## Веточка с листьями: черешок и пять овальных листочков по очереди в обе стороны, последний — на конце
+func _sprig(B: SteppeGrass._Ribbon, r: RandomNumberGenerator, c: Vector3, d: Vector3, rn: float) -> void:
+	var L: float = d.length() * 1.15
+	var t: Vector3 = d.normalized()
+	var u: Vector3 = t.cross(Vector3(0.31, 0.89, 0.33)).normalized()
+	var v: Vector3 = u.cross(t)
+	var a: float = r.randf() * TAU
+	B.line(PackedVector3Array([c, c + t * L]), 0.0022, fmod(rn, 1.0) * 0.98)
+	for i: int in 5:
+		var e: bool = i == 4
+		var side: Vector3 = (u * cos(a) + v * sin(a)) * (1.0 if i % 2 == 0 else -1.0)
+		var q: Vector3 = (t * (1.0 if e else 0.62) + side * (0.0 if e else 0.85) + Vector3(r.randfn(0.0, 0.16), r.randfn(-0.05, 0.16), r.randfn(0.0, 0.16))).normalized()
+		_leaf(B, c + t * L * (0.22 + 0.195 * i), q, r.randf_range(0.022, 0.036) * (1.0 - 0.05 * i), clampf(rn + r.randfn(0.0, 0.05), 1.0, 1.98), r.randf_range(-0.004, -0.001))
+		a += r.randf_range(-0.5, 0.5)
+
+## Лист: овал с острым концом, чуть поникший; ширина — в UV.x
+func _leaf(B: SteppeGrass._Ribbon, c: Vector3, d: Vector3, l: float, rn: float, sag: float) -> void:
+	var o: int = B.v.size()
+	var S: Array[Vector2] = [Vector2(0.0, 0.10), Vector2(0.28, 0.86), Vector2(0.60, 0.92), Vector2(0.84, 0.50)]
+	for q: Vector2 in S:
+		for sd: float in [-1.0, 1.0]:
+			B.v.append(c + d * l * q.x + Vector3(0.0, sag * q.x * q.x, 0.0))
+			B.n.append(d)
+			B.u.append(Vector2(sd * q.y, 0.5))
+			B.u2.append(Vector2(l * 0.50, rn))
+	B.v.append(c + d * l + Vector3(0.0, sag, 0.0))
+	B.n.append(d)
+	B.u.append(Vector2(0.0, 0.5))
+	B.u2.append(Vector2(l * 0.50, rn))
+	for i: int in 3:
+		var k: int = o + i * 2
+		B.ix.append_array([k, k + 1, k + 2, k + 1, k + 3, k + 2])
+	B.ix.append_array([o + 6, o + 7, o + 8])
 
 ## Бурьян: стебли разной длины врозь, часть поломана; веточки с мелкими листьями и метёлками, у корня розетка
 func _weed(r: RandomNumberGenerator, stems: int, full: bool) -> ArrayMesh:

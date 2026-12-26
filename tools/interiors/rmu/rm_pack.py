@@ -9,7 +9,7 @@ E = {k: np.load(B + "/%s.npy" % k) for k in ("el_v", "sky_v", "el_t", "sky_t")};
 
 def oidn(a, tag):
     import subprocess
-    np.save(B + "/dn_in.npy", a.astype('f4')); r = subprocess.run([sys.executable, "/tmp/claude-0/s/858335381994/scratchpad/int48/tools/oidn_run.py", B + "/dn_in.npy", B + "/dn_out.npy"], capture_output=True, text=True); say([l for l in r.stdout.splitlines() if l.startswith("OIDN")] or (r.stdout + r.stderr)[-600:]); return np.load(B + "/dn_out.npy")
+    np.save(B + "/dn_in.npy", a.astype('f4')); r = subprocess.run([sys.executable, "/tmp/claude-0/s/718508550657/scratchpad/m48/rmu/int48/tools/oidn_run.py", B + "/dn_in.npy", B + "/dn_out.npy"], capture_output=True, text=True); say([l for l in r.stdout.splitlines() if l.startswith("OIDN")] or (r.stdout + r.stderr)[-600:]); return np.load(B + "/dn_out.npy")
 
 def cover():
     m = np.zeros((RES, RES), 'u1')

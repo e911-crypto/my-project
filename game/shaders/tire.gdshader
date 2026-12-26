@@ -10,12 +10,12 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform vec3 albedo : source_color = vec3(0.055, 0.052, 0.049);   // резина с въевшейся пылью; 0,025 в тени читалась чёрной дырой
 uniform float r_base = 1.2783;          // радиус основания протектора, м
 uniform float lugs = 36.0;              // грунтозацепов на сторону
-instance uniform float wear = 0.0;
-instance uniform float chunk = 0.0;
-instance uniform float sep_angle = 0.0;
-instance uniform float sep_width = 0.0;
-instance uniform float seed = 0.0;
-instance uniform float squash = 0.0;    // прогиб шины под нагрузкой, м (HaulDrive.tyres)
+instance uniform float wear : instance_index(0) = 0.0;
+instance uniform float chunk : instance_index(1) = 0.0;
+instance uniform float sep_angle : instance_index(2) = 0.0;
+instance uniform float sep_width : instance_index(3) = 0.0;
+instance uniform float seed : instance_index(4) = 0.0;
+instance uniform float squash : instance_index(5) = 0.0;    // прогиб шины под нагрузкой, м (HaulDrive.tyres)
 
 varying float tread;                    // 1 — верх грунтозацепа
 varying float deep;                     // 1 — дно канавки: туда набивается грунт
@@ -45,7 +45,7 @@ void vertex() {
 	}
 	if (squash > 0.001) {                                       // пятно контакта: низ шины плоский, боковина над ним выпучена
 		vec3 dn = transpose(mat3(MODEL_MATRIX)) * vec3(0.0, -1.0, 0.0); vec2 d2 = normalize(dn.yz); float rn = length(VERTEX.yz); float cs = dot(VERTEX.yz, d2) / max(rn, 0.001);
-		float a = max(0.0, 1.3443 * cs - (1.3443 - squash)); float k = smoothstep(0.66, 1.25, rn); VERTEX.yz -= d2 * a * k;
+		float a0 = 1.3443 * cs - (1.3443 - squash), sw = 0.26 * (1.0 - smoothstep(1.16, 1.31, rn)); float a = 0.5 * (a0 + sqrt(a0 * a0 + sw * sw)) * squash / (0.5 * (squash + sqrt(squash * squash + sw * sw))); float k = smoothstep(0.66, 1.25, rn);      // плоский только протектор на земле: боковина прогибается плавной дугой, без излома VERTEX.yz -= d2 * a * k;
 		float bl = squash * 0.42 * smoothstep(0.80, 1.0, cs) * sin(PI * clamp((rn - 0.66) / 0.66, 0.0, 1.0)); VERTEX.x += sign(VERTEX.x) * bl * smoothstep(0.10, 0.34, abs(VERTEX.x));
 	}
 }

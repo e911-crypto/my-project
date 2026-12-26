@@ -36,9 +36,10 @@ static func apply(root: Node3D, kind: String, k: float, h: float) -> void:
 		mi.material_overlay = null; var plain := not _done.has(mi.mesh)
 		for i in over.size():
 			var b := over[i] as BaseMaterial3D
-			if b == null or b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or b.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED: continue
+			if b != null and b.has_meta("skin"): continue      # отделка кабины с зерном: слой износа краски стирал рельеф у восьми машин
+			if b == null or b.cull_mode == BaseMaterial3D.CULL_FRONT or b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or b.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED: continue
 			mi.set_surface_override_material(i, _mat(b, A, plain)); if mi.material_override == b: mi.material_override = null
-		mi.set_instance_shader_parameter("dirt_k", k); mi.set_instance_shader_parameter("dirt_y0", mi.global_position.y - root.global_position.y); mi.set_instance_shader_parameter("dirt_h", h)
+		mi.set_instance_shader_parameter("dirt_v", Vector4(k, mi.global_position.y - root.global_position.y, h, 0.38 if kind in ["excavator", "drill", "dozer"] else 1.0))
 
 ## сетка, которую можно разметить: гибкие рукава (формы изгиба) и заготовки движка остаются как есть — у них сколов нет
 static func _own(m: Mesh) -> bool: return m is ArrayMesh and (m as ArrayMesh).get_blend_shape_count() == 0

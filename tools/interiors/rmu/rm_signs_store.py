@@ -1,7 +1,7 @@
 """Таблички, этикетки деталей, экран и бумаги склада → отдельный атлас: python3 rm_signs_store.py <вывод> <photo> <draw> <данные игры> [высота]
 Номера деталей — из каталога HD785-7 (data/catalog_hd785.json) и норм ТО (data/to_norms.json)."""
 import sys
-S = '/tmp/claude-0/s/858335381994/scratchpad'; src = open(S + '/rmu48/tools/rm_signs_rmu.py').read().replace('render(OUT, 4096, int(sys.argv[5]) if len(sys.argv) > 5 else 6144, True)', ''); exec(compile(src, 'rmu', 'exec'))
+S = '/tmp/claude-0/s/718508550657/scratchpad/m48/rmu'; src = open(S + '/rmu48/tools/rm_signs_rmu.py').read().replace('render(OUT, 4096, int(sys.argv[5]) if len(sys.argv) > 5 else 6144, True)', ''); exec(compile(src, 'rmu', 'exec'))
 KEEP2 = ("exit", "f04", "ext_label", "volt", "w_fire", "w_load", "l_oil", "l_tr", "l_hy", "l_af", "l_gr", "cal", "hands", "form", "meter"); L[:] = [a for a in L if a[0] in KEEP2]
 L[:] = [tuple(x.replace('209 л', '180 кг') if isinstance(x, str) else x for x in a) if a[0] == 'l_gr' else a for a in L]
 wn("s_gsm", 1.6, .5, "<div>ГСМ · ОГНЕОПАСНО<br><span style='font-size:.6em'>Курить запрещено</span></div>", 120, "#fff", "#c4161c"); wn("s_issue", 2.0, .24, "<span style='white-space:nowrap'>ВЫДАЧА ТМЦ — ПО ТРЕБОВАНИЮ</span>", 84, "#fff", "#1558b0"); wn("s_pick", 1.2, .3, "ЗОНА КОМПЛЕКТАЦИИ", 88, "#fff", "#1558b0"); wn("s_recv", 1.0, .3, "ПРИЁМКА", 130, "#fff", "#2c7a4b"); wn("s_tyre", 1.2, .3, "ШИНЫ · КАМЕРЫ", 100, "#fff", "#1558b0"); wn("s_hose", 1.2, .3, "РВД И РУКАВА", 108, "#fff", "#1558b0"); wn("s_weigh", .5, .16, "ДО 2000 кг", 62); wn("s_gate", .5, .4, "<div style='font-size:.9em'>СКОРОСТЬ<br>5 км/ч</div>", 74)

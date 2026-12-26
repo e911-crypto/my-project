@@ -96,18 +96,19 @@ vec3 rt_lamps(vec3 p, vec3 n) {
 // Лучи идут по очереди: отражение → к Солнцу из точки попадания → второй отскок от блестящего → снова к Солнцу.
 vec4 rt_reflect(vec3 o, vec3 n, vec3 d) {
 	if (rt_a.x < 0.5) return vec4(0.0);
-	vec3 T = vec3(1.0), S = vec3(0.0), ro = o + n * 0.012, rd = d, pc = vec3(0.0), no = ro, nd = d; bool sh = false, more = false; int bn = 0;
-	for (int k = 0; k < 4; k++) {
+	vec3 T = vec3(1.0), S = vec3(0.0), ro = o + n * 0.012, rd = d, pc = vec3(0.0), no = ro, nd = d; bool sh = false, more = false; int bn = 0, thr = 0;
+	for (int k = 0; k < 6; k++) {
 		int tri, mt; vec2 hb; vec3 r0, r1, r2; float t = rt_cast(ro, rd, sh ? 120.0 : 600.0, sh, tri, hb, mt, r0, r1, r2);
 		if (sh) { if (t < 0.0) S += pc; if (!more) break; sh = false; ro = no; rd = nd; continue; }
 		float g = rt_land(ro, rd, t > 0.0 ? t : 900.0); vec3 p, m, c, em = vec3(0.0); float gl = 0.0, f0 = 0.04;
 		if (g > 0.0 && (t < 0.0 || g < t - 0.35)) { p = ro + rd * g; m = normalize(vec3(rt_ground(p.xz - vec2(2.0, 0.0)) - rt_ground(p.xz + vec2(2.0, 0.0)), 4.0, rt_ground(p.xz - vec2(0.0, 2.0)) - rt_ground(p.xz + vec2(0.0, 2.0)))); c = textureLod(rt_col, (p.xz * 0.5 + 500.5) / 1001.0, 0.0).rgb; c *= c * 0.8; p += m * 0.05; }
 		else if (t > 0.0) {
 			p = ro + rd * t; vec3 on, vc; vec2 uv = rt_attr(tri, hb, on, vc).xy; m = normalize(on.x * r0 + on.y * r1 + on.z * r2); if (dot(m, rd) > 0.0) m = -m;
+			if (bn == 0 && thr < 2 && t < 5.0 && ((int(rtf(rt_tri, tri * 3).w) >> 6) & 2) != 0) { thr++; float fg = 0.05 + 0.95 * pow(1.0 - abs(dot(m, rd)), 5.0); S += T * fg * rt_sky(reflect(rd, m)); T *= (1.0 - fg) * 0.70; ro = p + rd * 0.02; continue; }      // своё стекло рядом: зеркало салона видит улицу сквозь заднее окно, а не чёрную плиту
 			vec4 A = rtf(rt_mat, mt * 3), B = rtf(rt_mat, mt * 3 + 1), C = rtf(rt_mat, mt * 3 + 2); int fl = int(B.w); c = A.rgb; em = B.rgb; if ((fl & 1) != 0) c *= pow(vc, vec3(2.2));
 			if (A.w >= 0.0) { if ((fl & 2) != 0) { vec3 an = abs(m); uv = an.y > max(an.x, an.z) ? p.xz : (an.x > an.z ? p.zy : p.xy); } uv *= C.xy; float px = t * 0.0007 / max(abs(dot(m, rd)), 0.15) * 512.0 * C.z; vec3 tx = pow(textureLod(rt_tex, vec3(uv, A.w), clamp(log2(max(px, 1.0)), 0.0, 9.0)).rgb, vec3(2.2)); c *= tx; if ((fl & 8) != 0) em *= tx; }
 			if ((fl & 4) != 0) { gl = 1.0; f0 = C.w; }
-		} else { if (bn == 0) return vec4(0.0); S += T * rt_sky(rd); break; }
+		} else { if (bn == 0 && thr == 0) return vec4(0.0); S += T * rt_sky(rd); break; }
 		if (rt_sun.w > 0.01 && m.y > 0.45) c = mix(c, vec3(0.80, 0.82, 0.86), rt_sun.w * smoothstep(0.45, 0.75, m.y));
 		float F = gl > 0.5 ? f0 + (1.0 - f0) * pow(1.0 - clamp(-dot(m, rd), 0.0, 1.0), 5.0) : 0.0, ns = dot(m, rt_sun.xyz); vec3 w = T * c * (1.0 - F); S += T * em + w * (mix(rt_dn.rgb, rt_up.rgb, m.y * 0.5 + 0.5) * 0.85 + rt_lamps(p, m)); T *= F; bn++;
 		if (gl > 0.5 && bn > 1) S += T * rt_sky(reflect(rd, m));

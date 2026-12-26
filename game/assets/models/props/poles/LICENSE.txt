@@ -1,0 +1,2 @@
+poles.glb, marks.png — собственная работа (сценарии tools/town/pickup/poles.py, pole_marks.py).
+conc_d.jpg, conc_n.jpg, conc_r.jpg — «Concrete 030», ambientCG (https://ambientcg.com/view?id=Concrete030), лицензия CC0 1.0.

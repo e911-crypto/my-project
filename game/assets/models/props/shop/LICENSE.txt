@@ -1,0 +1,2 @@
+Собственная работа: модель построена сценариями tools/town/pickup (shop_things.py, shop_units.py).
+units.glb — узлы собственной модели HD785-7 этого проекта (assets_src/hd785_scene). shop.glb, shop_shade.png — свои.

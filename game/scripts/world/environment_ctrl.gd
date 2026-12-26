@@ -3,7 +3,7 @@ extends Node3D
 ## Небо, солнце, смена дня и ночи (северные широты: короткий зимний день), погода, туман,
 ## постобработка (SSAO, SSIL, свечение, тональная компрессия), снежный покров.
 
-const WEATHER_NAMES := {"clear": "Ясно", "cloudy": "Облачно", "rain": "Дождь", "snow": "Снег", "blizzard": "Метель", "fog": "Туман", "storm": "Гроза"}
+const WEATHER_NAMES := {"clear": "Ясно", "cloudy": "Облачно", "rain": "Дождь", "snow": "Снег", "blizzard": "Метель", "fog": "Туман", "dust": "Пыльный ветер", "storm": "Гроза"}
 var weather := "clear"
 var weather_timer := 900.0
 var temp := -18.0
@@ -73,7 +73,7 @@ func _mean() -> Vector3: var F := WeatherFront.me; return Vector3(cos(F.ang), 0.
 func pick_weather() -> String:
 	var s := G.season(); var r := randf()
 	if s == "winter": return "clear" if r < 0.35 else "cloudy" if r < 0.65 else "snow" if r < 0.85 else "blizzard" if r < 0.94 else "fog"
-	if s == "summer": return "clear" if r < 0.55 else "cloudy" if r < 0.8 else "rain" if r < 0.90 else "storm" if r < 0.97 else "fog"
+	if s == "summer": return "clear" if r < 0.55 else "cloudy" if r < 0.8 else "rain" if r < 0.90 else "storm" if r < 0.95 else "dust" if r < 0.985 else "fog"
 	return "clear" if r < 0.35 else "cloudy" if r < 0.6 else "rain" if r < 0.85 else "snow" if r < 0.92 else "fog"
 
 var _wt := 0.0
@@ -132,15 +132,20 @@ func _process(dt: float) -> void:
 	var F := WeatherFront.me; F.step(dt, sim_dt, sun_dir); weather = F.observed(); var cloudy: float = F.cloudy()
 	sun.look_at_from_position(sun_dir * 100.0, Vector3.ZERO, Vector3.UP)
 	NightLight.me.place(NightLight.jd(d, h), doy, ha); NightLight.me.step(dt, sun_dir.y, cloudy, get_viewport().get_camera_3d())
-	var hz := F.light(sky_mat, sun, sun_dir, dt); hz *= 1.0 - 0.27 * smoothstep(0.10, 0.35, sun_dir.y) * (1.0 - smoothstep(0.45, 0.85, sun_dir.y)); var hor_c := Color(hz.x, hz.y, hz.z).linear_to_srgb()      # свет Солнца и неба — из расчёта атмосферы
+	var hz := F.light(sky_mat, sun, sun_dir, dt); hz *= 1.0 - 0.27 * (1.0 - F.flat_k()) * smoothstep(0.10, 0.35, sun_dir.y) * (1.0 - smoothstep(0.45, 0.85, sun_dir.y)); var hor_c := Color(hz.x, hz.y, hz.z).linear_to_srgb()      # свет Солнца и неба — из расчёта атмосферы
+	var DS: DustStorm = DustStorm.ensure(self)      # пыль в воздухе гасит и окрашивает свет
+	DS.step(self, sim_dt)
+	hz = DS.light(sky_mat, sun, hz, sun_dir.y)
+	hor_c = Color(hz.x, hz.y, hz.z).linear_to_srgb()
+	DS.draw(self, sun_dir, hz)
 	env.ambient_light_color = Color.BLACK; env.ambient_light_energy = 1.0; env.ambient_light_sky_contribution = lerpf(0.59, 1.0, smoothstep(0.2, 0.8, cloudy))      # доля неба ослабляет только рассеянный свет: отражения неба в лаке и стекле остаются в полную силу
 	# в ясный день тени плотнее: плёнка и глаз видят их темнее, чем даёт рассеянный свет без препятствий
-	env.fog_sky_affect = 0.0; _expose(dt, F.lum)
+	env.fog_sky_affect = 0.0; _expose(dt, F.lum * DS.dim())
 	if _bow == null: _bow = Rainbow.new(); add_child(_bow)
 	_bow.step(sim_dt, sun_dir, sun)
 	_wet_update(sim_dt, cloudy)   # в пасмурную погоду свет рассеянный — небо светлее, солнце слабее
 	env.fog_light_color = hor_c
-	env.fog_density = AirVolume.step(env, F, daylight, 0.0001 + F.rain * 0.000028 + F.fog)      # сам дождь: крупные капли гасят контраст вдвое слабее, чем считает полное ослабление
+	env.fog_density = AirVolume.step(env, F, daylight, 0.0001 + F.rain * 0.000028 + F.fog + DS.sigma)      # сам дождь: крупные капли гасят контраст вдвое слабее, чем считает полное ослабление
 	if G.world != null and G.world.terrain != null and G.world.terrain.maps != null: G.world.terrain.maps.air(hor_c, env.fog_density, sun.light_energy / 3.6 * clampf(sun_dir.y * 1.6, 0.0, 1.0))      # дымка у горизонта и отражённый от земли свет
 	# снежный покров
 	if SnowField.get_me() != null: SnowField.me.step(self, sim_dt / 3600.0)      # толщина, сугробы, гололедица — SnowField
@@ -167,12 +172,16 @@ func _curve(k: float) -> void:
 ## Экспозиция по освещённости, как у фотоаппарата и глаза: в ясный полдень 0,45, под сплошной облачностью около 1. Под крышей (луч вверх до 15 м) свет измеряется по помещению.
 var _roof := 0.0; var _roof_t := 0.0; var _ex := 0.0
 var tone_hold := false      # отладка: подбор тона в season_shots
+var lum_now := 0.0          # освещённость на улице: ясный полдень ≈ 1; по ней светят окна кабин (cabin_light.gd)
+var _cabin := 0.0
 func _expose(dt: float, lum: float) -> void:
+	lum_now = lum
 	if tone_hold: return
 	_roof_t -= dt; var cam := get_viewport().get_camera_3d()
 	if _roof_t <= 0.0 and cam != null and cam.is_inside_tree():
 		_roof_t = 0.4; var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + Vector3(0, 15, 0)); _roof = 0.0 if cam.get_world_3d().direct_space_state.intersect_ray(q).is_empty() else 1.0
+		_cabin = 0.0 if CabinLight.at(cam.global_position) == null else 1.0
 	# в отделанной комнате (RoomSet) глаз привыкает к свету комнаты
-	var l := maxf(lum * lerpf(1.0, 0.15 if cam != null and RoomSet.at(cam.global_position) != null else 0.3, _roof), 0.02); var to := clampf(1.02 * pow(l, -0.42 if l > 1.0 else -0.58), 0.68, lerpf(1.75, 1.15, smoothstep(5.0, 60.0, NightLight.pre_sky))) * lerpf(1.0, 0.62, WeatherFront.me.v[11] * smoothstep(0.05, 0.4, lum)) * lerpf(1.0, 1.24, clampf(WeatherFront.me.rain / 4.0, 0.0, 1.0) * smoothstep(0.05, 0.4, lum)) / (1.0 + 0.45 * SunGlare.open)      # под грозовой тучей темно и для глаза
+	var l := maxf(lum * lerpf(lerpf(1.0, 0.15 if cam != null and RoomSet.at(cam.global_position) != null else 0.3, _roof), 0.26, _cabin), 0.02); var to := clampf(1.02 * pow(l, -0.42 if l > 1.0 else -0.58), 0.68, lerpf(1.75, 1.15, smoothstep(5.0, 60.0, NightLight.pre_sky))) * lerpf(1.0, 0.62, WeatherFront.me.v[11] * smoothstep(0.05, 0.4, lum)) * lerpf(1.0, 1.24, clampf(WeatherFront.me.rain / 4.0, 0.0, 1.0) * smoothstep(0.05, 0.4, lum)) / (1.0 + 0.45 * SunGlare.open) * lerpf(1.0, 0.64, clampf(snow_cover, 0.0, 1.0) * smoothstep(0.3, 1.2, lum) * (1.0 - _roof))      # под грозовой тучей темно и для глаза; снежная равнина слепит — выдержка короче, иначе снег без рисунка
 	RenderingServer.global_shader_parameter_set("room_dim", lerpf(lerpf(1.0, 0.30, smoothstep(0.05, 0.6, lum)), 1.0, _roof))      # в кадр с солнечной улицы комната входит тёмной: света там в десятки раз меньше
 	_ex = to if _ex <= 0.0 else lerpf(_ex, to, 1.0 - exp(-dt / 1.2)); env.tonemap_exposure = _ex; _curve(1.0 - NightLight.me.scot)

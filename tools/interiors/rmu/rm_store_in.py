@@ -244,7 +244,7 @@ def inside(p):
     if not (X0 - m < x < X1 + m and F - 0.002 < y < roof(z) + 0.02 and -8.001 < z < Z1 + m): return False
     if y < HT + 0.05 and x > KX + 0.0005 and z < KZ - 0.0005: return False
     return True
-ZB = [(X0, F, Z0, -6.0, 6.9, Z1), (-6.0, F, Z0, 3.9, 6.9, Z1), (3.9, F, KZ, X1, 6.9, Z1), (3.9, F, Z0, KX, 6.9, KZ), (K[0], F, K[2], K[1], CL, K[3])]; ZONES = [dict(name=n, closed=n == "кабинет кладовщика", box=[float(v) for v in b]) for n, b in zip(("приёмка", "стеллажи", "масла", "комплектация", "кабинет кладовщика"), ZB)]
+ZB = [(X0, F, Z0, -6.0, 6.9, Z1), (-6.0, F, Z0, 3.9, 6.9, Z1), (3.9, F, KZ, X1, 6.9, Z1), (3.9, F, Z0, KX, 6.9, KZ), (K[0], F, K[2], K[1], CL, K[3])]; ZONES = [dict(name=n, closed=n == "кабинет кладовщика", box=[float(v) for v in b], **(dict(eye=list(e)) if e else {})) for n, b, e in zip(("приёмка", "стеллажи", "масла", "комплектация", "кабинет кладовщика"), ZB, ((-9.0, 1.9, 0.3), (2.9, 1.9, 0.3), (7.6, 1.9, 0.5), (5.6, 1.9, -6.2), None))]      # eye — снимок отражений из прохода, а не изнутри стеллажа
 _bx = np.array(ZB)
 def zonev(p): c = (_bx[:, :3] + _bx[:, 3:]) / 2; h = (_bx[:, 3:] - _bx[:, :3]) / 2; d = np.maximum(np.abs(p[:, None] - c[None]) - h[None], 0).sum(2); d[:, 4] -= 1e-4; return d.argmin(1)
 def zone(p): return int(zonev(np.asarray(p)[None])[0])

@@ -33,6 +33,7 @@ uniform vec3 amb_dn = vec3(0.2);                   // свет от земли �
 uniform float fogk = 0.0;                          // туман и метель: неба не видно
 uniform vec3 fog_col = vec3(0.6);
 uniform vec4 flash = vec4(0.0, 1.0, 0.0, 0.0);     // молния: направление, яркость
+uniform float st_flat = 0.0;                      // 1 — снеговая пелена: слоисто-дождевая туча без рисунка, низ размыт падающим снегом
 uniform vec4 storm = vec4(1.0, 0.0, 0.0, 0.0);     // гроза: куда смотреть на ядро (x, z), сила, ливень под ядром 0…1
 const float CL_TILE = 20000.0;
 
@@ -158,7 +159,7 @@ void sky() {
 		col = mix(col, cc, cu.a * smoothstep(0.012, 0.05, el));
 		if (cl_st > 0.0) {                                                                 // сплошная пелена: к зениту втрое ярче, чем у горизонта (МКО)
 			vec2 q = d.xz * (900.0 / (max(el, 0.0) + 0.05)) + cl_off; float n = textureLod(cl_map, q / 9000.0, 0.0).r * 0.6 + textureLod(cl_map, q / 3100.0 + 0.2, 0.0).r * 0.4;
-			vec3 sc = st_col * (1.0 + 2.0 * max(el, 0.0)) / 3.0 * mix(0.78, 1.22, mix(0.5, n, smoothstep(0.0, 0.2, el))) + Ts * 0.02 * pow(max(sd, 0.0), 24.0);
+			vec3 sc = st_col * mix((1.0 + 2.0 * max(el, 0.0)) / 3.0, 0.84 + 0.05 * el, st_flat) * mix(0.78, 1.22, mix(0.5, n, smoothstep(0.06, 0.55, el) * (1.0 - 0.8 * st_flat))) + Ts * 0.02 * pow(max(sd, 0.0), 24.0);
 			if (storm.z > 0.01) sc = mix(sc, sto, storm.z);
 			float a = cl_st >= 0.99 ? 1.0 : smoothstep(1.0 - cl_st, 1.45 - cl_st, n + 0.22); col = mix(col, rods(sc), a);
 		}
@@ -167,6 +168,6 @@ void sky() {
 		if (AT_CUBEMAP_PASS) col = mix(vec3(dot(col * wb, vec3(0.30, 0.59, 0.11))) / wb, col, 0.55);
 		if (AT_CUBEMAP_PASS) col = mix(col, gnd, smoothstep(0.015, -0.05, el));      // ниже горизонта — земля: стены и днища освещены снизу тёплым отражённым светом, а не небом
 		COLOR = mix(col, rods(fog_col), clamp(fogk * mix(1.0, 0.75, max(el, 0.0)), 0.0, 1.0)) * wb;
-		if (!AT_CUBEMAP_PASS) COLOR *= 1.0 - 0.27 * smoothstep(0.10, 0.35, s.y) * (1.0 - smoothstep(0.45, 0.85, s.y));      // плёнка под вечер придерживает небо (сверено с эталоном карьера, 17 ч); на освещение не влияет
+		if (!AT_CUBEMAP_PASS) COLOR *= 1.0 - 0.27 * (1.0 - st_flat) * smoothstep(0.10, 0.35, s.y) * (1.0 - smoothstep(0.45, 0.85, s.y));      // плёнка под вечер придерживает небо (сверено с эталоном карьера, 17 ч); на освещение не влияет
 	}
 }

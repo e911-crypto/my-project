@@ -9,7 +9,8 @@ const KIND := {
 	"clear": [0.16, 0.0, 0.35, 1700.0, 750.0, 0.0, 0.0, 0.0, 3.0, 0.25, 1.2e-5, 0.0], "cloudy": [0.52, 0.0, 0.6, 1300.0, 1100.0, 0.0, 0.0, 0.0, 5.0, 0.3, 1.6e-5, 0.0],
 	"rain": [0.75, 1.0, 0.8, 800.0, 1200.0, 4.0, 0.0, 0.0006, 6.0, 0.3, 3.0e-5, 0.0], "storm": [0.85, 1.0, 0.8, 900.0, 3500.0, 28.0, 0.0, 0.0003, 13.0, 0.5, 3.0e-5, 1.0],
 	"snow": [0.7, 1.0, 0.8, 700.0, 900.0, 0.0, 1.2, 0.0014, 5.0, 0.25, 2.0e-5, 0.0], "blizzard": [0.8, 1.0, 0.8, 500.0, 900.0, 0.0, 2.0, 0.008, 16.0, 0.4, 2.0e-5, 0.0],
-	"fog": [0.3, 0.8, 0.3, 500.0, 600.0, 0.0, 0.0, 0.012, 1.0, 0.15, 3.0e-5, 0.0]}
+	"fog": [0.3, 0.8, 0.3, 500.0, 600.0, 0.0, 0.0, 0.012, 1.0, 0.15, 3.0e-5, 0.0],
+	"dust": [0.30, 0.1, 0.5, 1700.0, 800.0, 0.0, 0.0, 0.0, 11.0, 0.55, 4.0e-5, 0.0]}
 ## постоянная времени каждого, с игрового времени: облака 12 мин, пелена 15, перистые 20, высоты 20, осадки 4, туман 15, ветер 8, …
 const TAU_S := [720.0, 900.0, 1200.0, 1200.0, 1200.0, 240.0, 300.0, 900.0, 480.0, 600.0, 1200.0, 300.0]
 static var me: WeatherFront
@@ -57,6 +58,8 @@ func observed() -> String:
 	if snow > 0.15: return "blizzard" if v[8] > 11.0 else "snow"
 	if rain > 0.15: return "rain"
 	if v[7] > 0.004: return "fog"
+	if DustStorm.me != null and DustStorm.me.sigma > 0.00035:
+		return "dust"
 	return "cloudy" if v[1] > 0.45 or v[0] > 0.36 else "clear"
 func title() -> String: return "Гроза" if rain > 8.0 and v[11] > 0.4 else ("Ливень" if rain > 8.0 else "")
 
@@ -99,6 +102,9 @@ static func _rumble() -> AudioStreamWAV:
 		d.encode_s16(i * 2, int(clampf((a * 5.5 * e + b * 0.9 * exp(-t * 7.0)) * minf(1.0, (5.0 - t) * 2.0) * 0.8, -1.0, 1.0) * 32000.0))
 	var s := AudioStreamWAV.new(); s.format = AudioStreamWAV.FORMAT_16_BITS; s.mix_rate = 22050; s.data = d; return s
 
+## Снегопад над снежным полем: свет много раз отражается между тучей и снегом, небо у горизонта не темнее земли (кадр 143: небо было вдвое темнее снега)
+func flat_k() -> float: return smoothstep(0.1, 0.8, snow)
+
 ## Весь свет неба: числа шейдеру, яркость и цвет Солнца. Возвращает цвет дымки у горизонта (линейный).
 func light(m: ShaderMaterial, sun: DirectionalLight3D, s: Vector3, dt: float) -> Vector3:
 	var pre: float = NightLight.pre_sky; var T := Atmosphere.rgb(Atmosphere.trans(300.0, s.y, haze)) * Atmosphere.SUN * smoothstep(-0.018, 0.0, s.y); _dt += dt
@@ -111,8 +117,8 @@ func light(m: ShaderMaterial, sun: DirectionalLight3D, s: Vector3, dt: float) ->
 	var dl := T.y * maxf(s.y, 0.0); var fd := dl * (1.0 - smoothstep(0.1, 0.9, st)) / maxf(dl + _df.y, 1e-6); var h1: float = v[3] + v[4] * 0.2      # тени облаков на земле (cloud_shadow.gdshaderinc)
 	RenderingServer.global_shader_parameter_set("cloud_evo", CloudField.evo); RenderingServer.global_shader_parameter_set("cloud_a", Vector4(off.x, off.y, v[0], shade_cam)); RenderingServer.global_shader_parameter_set("cloud_b", Vector4(s.x / maxf(s.y, 0.02), s.z / maxf(s.y, 0.02), h1, fd * smoothstep(0.02, 0.08, s.y)))
 	lum = lerpf(dl * sunlight + _df.y, oc.y, st) * pre
-	var hz := (_hz * pre + nk).lerp(oc * pre * 0.62 + nk, st); var moon_k: float = 0.25 * NightLight.me.lit() / 128000.0 if NightLight.me.dir.y > 0.0 and s.y < -0.06 else 0.0
-	for q in [["wb", wb], ["scot", NightLight.me.scot], ["sun_true", s], ["gain", pre], ["haze", haze], ["night", nk], ["moon_dir", NightLight.me.dir], ["moon_k", moon_k], ["cl_map", CloudField.tex], ["cl_vol", CloudField.vol], ["cl_off", off], ["cl_evo", Vector4(CloudField.evo, boil, cos(ang) * v[8] * 34.0, sin(ang) * v[8] * 34.0)], ["cl_cov", v[0]], ["cl_base", v[3]], ["cl_thick", v[4]], ["cl_st", v[1]], ["cl_ci", v[2]],
+	var hz := (_hz * pre + nk).lerp(oc * pre * lerpf(0.62, 1.02, flat_k()) + nk, st); var moon_k: float = 0.25 * NightLight.me.lit() / 128000.0 if NightLight.me.dir.y > 0.0 and s.y < -0.06 else 0.0
+	for q in [["wb", wb], ["scot", NightLight.me.scot], ["sun_true", s], ["gain", pre], ["haze", haze], ["night", nk], ["moon_dir", NightLight.me.dir], ["moon_k", moon_k], ["cl_map", CloudField.tex], ["cl_vol", CloudField.vol], ["cl_off", off], ["cl_evo", Vector4(CloudField.evo, boil, cos(ang) * v[8] * 34.0, sin(ang) * v[8] * 34.0)], ["cl_cov", v[0]], ["cl_base", v[3]], ["st_flat", flat_k()], ["cl_thick", v[4]], ["cl_st", v[1]], ["cl_ci", v[2]],
 		["st_col", oc * pre * 9.0 / 7.0 + nk], ["amb_up", _df * pre * 1.1 + nk], ["amb_dn", total * pre * 0.18], ["fogk", clampf(fog / 0.008, 0.0, 1.0)], ["fog_col", hz * 1.05], ["flash", Vector4(fdir.x, fdir.y, fdir.z, flash * lerpf(0.45, 1.0, clampf(log(maxf(pre, 1.0)) / 7.0, 0.0, 1.0)))], ["storm", Vector4(cos(core), sin(core), clampf(v[11] * 1.2, 0.0, 1.0) * smoothstep(0.95, 0.995, st), smoothstep(2.0, 20.0, rain))], ["bolt_map", Lightning.tex], ["bolt_p", Lightning.a], ["bolt_q", Lightning.b]]: m.set_shader_parameter(q[0], q[1])
 	hz *= wb; amb_u = (_df.lerp(oc, st) * pre + nk) * wb; var gd := ((T * maxf(s.y, 0.0) * sunlight + _df).lerp(oc, st) * pre + nk) * Vector3(0.165, 0.145, 0.115).lerp(Vector3(0.72, 0.74, 0.76), smoothstep(0.02, 0.10, ctrl.snow_cover)); m.set_shader_parameter("gnd", gd); amb_d = gd * wb;      # альбедо степи и грунта 0,2, снега 0,74 (справочные величины)
 	amb_h = hz

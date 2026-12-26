@@ -25,6 +25,8 @@ float sw_depth(vec2 p, float k, float trk) {
 	float d = lump + b * (1.0 + 0.40 * sw_wave(p) * smoothstep(0.03, 0.25, b) * (1.0 - 0.7 * m.y)) + sw_wave(p * 2.3 + 3.0) * 0.02 * smoothstep(0.02, 0.1, b);
 	return max(d, 0.0) * (1.0 - smoothstep(0.75, 1.35, k)) * mix(1.0, 0.22, clamp(trk, 0.0, 1.0));
 }
+// Пыль дробилки на снегу: пятно вытянуто по ветру, пластами; свежий снег её прикрывает. Размер пятна — ОЦЕНКА
+float sw_dust(vec2 p) { vec2 d = p - vec2(243.0, -165.0); d = vec2(d.x * 0.94 + d.y * 0.34, -d.x * 0.34 + d.y * 0.94); float r = length(vec2(d.x * (d.x > 0.0 ? 0.55 : 1.3), d.y * 1.25)); return exp(-r / 62.0) * (0.45 + 0.75 * sw_h(p * 0.13)) * (0.65 + 0.7 * sw_h(p * 1.1 + 5.0)) * (1.0 - 0.6 * smoothstep(0.01, 0.06, snow_state.w)); }
 // Вид снега. cov — покрытие 0…1; alb, rgh, spc, nw (нормаль мира) меняются; dirt — запылённость у дороги и в карьере
 void snow_look(vec2 p, float d, float cov, float px, float trk, float dirt, vec3 V, vec3 tex, inout vec3 alb, inout float rgh, inout float spc, inout vec3 nw, vec3 ng, float k) {
 	if (cov < 0.003) return;

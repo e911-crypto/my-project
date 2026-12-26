@@ -28,6 +28,18 @@ static func save_all() -> int:
 	if GroundState.get_me() != null: d.water = GroundState.get_me().to_dict()
 	d.veg = VegWater.state(); if Litter.me != null and is_instance_valid(Litter.me): d.litter = Litter.me.state()
 	if LeafFall.me != null and is_instance_valid(LeafFall.me): d.leaves = LeafFall.me.state()
+	if Icicles.me != null and is_instance_valid(Icicles.me):
+		d.icicles = Icicles.me.state()
+	if StallCare.me != null:
+		d.stall_oil = StallCare.me.state()
+	if Tumbleweed.me != null:
+		d.tumbleweed = Tumbleweed.me.state()
+	if MachineSnow.me != null:
+		d.machine_snow = MachineSnow.me.state()
+	if Dents.me != null:
+		d.dents = Dents.me.state()
+	if DustStorm.me != null:
+		d.dust_storm = DustStorm.me.state()
 	if StoneSense.get_me() != null: d.stones = StoneSense.get_me().to_dict()
 	if CatLife.me != null and is_instance_valid(CatLife.me) and not CatLife.me.cats.is_empty(): d.cats = CatLife.me.to_dict()
 	if DroneSurvey.me != null and is_instance_valid(DroneSurvey.me): d.drone = DroneSurvey.me.to_dict()
@@ -64,6 +76,18 @@ static func load_all() -> bool:
 	if en != null and not q.is_empty(): en.set_weather(q.weather); en.weather_timer = q.timer; en.snow_cover = q.snow; en.ground_wet = q.wet; WeatherFront.me.from_dict(q.get("front", {})); en.weather = WeatherFront.me.observed()
 	VegWater.restore(d.get("veg", [])); if d.has("litter") and Litter.me != null: Litter.me.restore(d.litter)
 	if d.has("leaves") and LeafFall.me != null: LeafFall.me.restore(d.leaves)
+	if d.has("icicles") and Icicles.me != null:
+		Icicles.me.restore(d.icicles)
+	if d.has("stall_oil") and StallCare.me != null:
+		StallCare.me.restore(d.stall_oil)
+	if d.has("tumbleweed") and Tumbleweed.me != null:
+		Tumbleweed.me.restore(d.tumbleweed)
+	if d.has("machine_snow") and MachineSnow.me != null:
+		MachineSnow.me.restore(d.machine_snow)
+	if d.has("dents") and Dents.me != null:
+		Dents.me.restore(d.dents)
+	if d.has("dust_storm") and DustStorm.me != null:
+		DustStorm.me.restore(d.dust_storm)
 	if d.has("drone") and DroneSurvey.me != null and is_instance_valid(DroneSurvey.me): DroneSurvey.me.from_dict(d.drone)
 	if d.has("drain") and PitDrain.me != null and is_instance_valid(PitDrain.me): PitDrain.me.from_dict(d.drain)
 	if d.has("slopes") and SlopeRadar.me != null and is_instance_valid(SlopeRadar.me): SlopeRadar.me.from_dict(d.slopes)

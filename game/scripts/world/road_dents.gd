@@ -37,6 +37,48 @@ static func lay(sf: SoilField) -> int:
 					_hole(sf, r, c, f, side, r.randf_range(0.30, 0.85), r.randf_range(0.22, 0.55), r.randf_range(0.04, 0.11) * hard_k)
 					n += 1
 			s += r.randf_range(16.0, 46.0)
+		n += _wash_ends(sf, r, e)
+	return n
+
+## Гребёнка (стиральная доска): поперечные валики в колеях там, где тормозят и разгоняются, — перед перекрёстками.
+## Рождается сама от подпрыгивания колёс на сухом зернистом грунте; шаг 0,6–1,0 м, перепад 2–4,5 см — ОЦЕНКА по дорогам с лёгкими и средними машинами (растёт со скоростью проезда).
+static func _wash_ends(sf: SoilField, r: RandomNumberGenerator, e: Dictionary) -> int:
+	var R: Roads = G.world.roads
+	var n: int = 0
+	var L: float = e.len
+	for end: int in 2:
+		if R.adj[e.b if end == 1 else e.a].size() < 3 or L < 70.0 or r.randf() < 0.25:
+			continue
+		var len_: float = minf(r.randf_range(22.0, 46.0), L * 0.4)
+		var from: float = r.randf_range(9.0, 14.0)
+		for sg: float in [-1.0, 1.0]:
+			if r.randf() < 0.3:
+				continue
+			for tr: float in [0.28, 0.66]:                 # обе колеи полосы: сдвиг фазы у левых и правых колёс небольшой
+				var ph: float = r.randf() * TAU
+				var half: float = r.randf_range(0.55, 0.85)
+				var amp: float = r.randf_range(0.010, 0.022) * (1.0 if tr < 0.5 else 0.8)
+				var lam: float = r.randf_range(0.62, 0.95)
+				var s: float = 0.0
+				while s <= len_:
+					var at: float = from + s if end == 0 else L - from - s
+					var q: Array = R._at(e, at)
+					var d: Vector2 = q[1]
+					var p: Vector3 = q[0]
+					if TownGround.zone(p.x, p.z):
+						s += SoilField.C
+						continue
+					var side: Vector3 = Vector3(-d.y, 0.0, d.x)
+					var env: float = smoothstep(0.0, 5.0, s) * (1.0 - smoothstep(len_ * 0.55, len_, s)) * (0.75 + 0.25 * sin(s * 0.7 + ph))
+					var w: float = -half * 1.25
+					while w <= half * 1.25:
+						var a: float = TAU * s / lam + ph + 0.9 * sin(s * 0.21 + ph) + 0.55 * sin(w * 2.3 + s * 0.4)      # валики не по линейке: изгибаются и сливаются
+						var h: float = sin(a) + 0.28 * sin(2.0 * a + 0.9)                                     # пологий подъём, крутой спад
+						var k: float = env * (1.0 - smoothstep(0.60, 1.25, absf(w) / half))
+						_press(sf, p + side * (float(e.w) * 0.5 * tr * sg + w), amp * k * (h + 0.35))
+						w += SoilField.C
+					s += SoilField.C * 0.9
+				n += 1
 	return n
 
 ## Петли самосвалов у забоев: две колеи по маршруту, глубже на развороте и у места погрузки, с наплывами по краям.

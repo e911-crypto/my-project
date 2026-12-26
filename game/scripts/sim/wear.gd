@@ -43,6 +43,7 @@ func register(v) -> void:
 	for i in 6: ts.append(_new_tire(i, TREAD_NEW - randf_range(0.0, 8.0)))
 	trucks[v.number] = {"v": v, "tires": ts, "liner": {"Днище": LINER_NEW - randf_range(0, 2), "Борта": LINER_NEW - randf_range(0, 1.5), "Козырёк": LINER_NEW - randf_range(0, 1)}, "last_odo": v.odometer, "last_t": 0.0}
 	show_on_wheels(v)
+	BedLiner.fit(v, trucks[v.number].liner)
 
 ## Серийный номер и износ протектора — на колёсах модели (номер на обеих боковинах, высота грунтозацепов по остатку протектора)
 func show_on_wheels(v) -> void:
@@ -69,6 +70,7 @@ func on_load(v, t: float, mat: String) -> void:
 	if w.is_empty(): return
 	var abr := 1.5 if mat == "ore" else 1.0
 	w.liner["Днище"] -= t * 1.3e-5 * abr; w.liner["Борта"] -= t * 0.6e-5 * abr; w.liner["Козырёк"] -= t * 0.3e-5 * abr
+	BedLiner.fit(v, w.liner)
 
 ## Отладка (--wearout): изношенная шина у первого самосвала и зубья ковша у экскаваторов — замена на ближайшем часовом шаге
 func debug_wearout() -> void:
@@ -141,6 +143,7 @@ func _liner_repair(v, zone: String) -> void:
 		v.fault = {"name": "Ремонт футеровки кузова (%s)" % zone, "engine_off": true}
 		await get_tree().create_timer(6.0 * 3600.0, false).timeout
 	w.liner[zone] = LINER_NEW
+	BedLiner.fit(v, w.liner)
 	v.fault = null; busy[v.number] = false
 	G.add_log("Механик", "№%s: футеровка кузова (%s) восстановлена — %d мм" % [v.number, zone.to_lower(), int(LINER_NEW)], "good")
 
@@ -213,5 +216,5 @@ func from_dict(d: Dictionary) -> void:
 		if trucks.has(n):
 			trucks[n].tires = d[n].get("tires", trucks[n].tires); trucks[n].liner = d[n].get("liner", trucks[n].liner)
 			for t in trucks[n].tires: issued[str(t.serial)] = true        # номера из сохранения заняты навсегда
-			show_on_wheels(trucks[n].v)
+			show_on_wheels(trucks[n].v); BedLiner.fit(trucks[n].v, trucks[n].liner)
 	for r in retired: issued[str(r.serial)] = true

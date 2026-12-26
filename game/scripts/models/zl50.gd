@@ -28,6 +28,7 @@ static func _x(sd: float, x: float) -> Transform3D: return sheet(Vector3(sd * x,
 
 static func build(a: AuxVehicle) -> void:
 	var m := Zl50.new(); m.v = a; m.mats(Color(0.905, 0.585, 0.045), Color(0.235, 0.238, 0.248)); m.M["mat"] = plain(Color(0.045, 0.045, 0.045), 0.9); m.M["wear"] = plain(Color(0.36, 0.34, 0.32), 0.40, 0.8); m.M["seatc"] = plain(Color(0.30, 0.31, 0.34), 0.95, 0.0, 0.2); m.M["cloth"] = m.M["seatc"]; m.M["tyre"] = m.M["rubber"]
+	CabSkin.all(m.M, {"liner": "hard", "liner2": "satin", "mat": "rubber", "seatc": "weave"})
 	var re := m._node("rear", a, Vector3.ZERO); var fr := m._node("front", a, Vector3.ZERO)
 	m._rear(); m._hood(); m._cab(re); m._platforms(); m._flush(re, "zl50_rear"); m._cabin(); m._flush(re, "zl50_cabin").visibility_range_end = 60.0
 	m._front(); m._flush(fr, "zl50_front"); m._arm(fr); m._signs(re)
@@ -183,7 +184,7 @@ func _cabin() -> void:
 	var X := sheet(Vector3(0, 2.36, 0.285), Vector3.LEFT, Vector3(0, 0.80, 0.60)); var arch := PackedVector2Array(); for i in 15: var a := PI * i / 14.0; arch.append(Vector2(cos(a) * 0.235, 0.045 + sin(a) * 0.165))
 	arch.append(Vector2(-0.235, -0.03)); arch.append(Vector2(0.235, -0.03)); pan("black", X, arch, [], 0.05); var rim := PackedVector2Array(); for i in 15: var a := PI * i / 14.0; rim.append(Vector2(cos(a) * 0.265, 0.045 + sin(a) * 0.195))
 	rim.append(Vector2(-0.265, -0.05)); rim.append(Vector2(0.265, -0.05)); pan("liner2", X.translated_local(Vector3(0, 0, 0.030)), rim, [arch], 0.10)
-	gauge(X.translated_local(Vector3(0, 0, 0.002)), Vector2(0, 0.105), 0.062, 0.08); for q: Array in [[-0.105, 0.10, 0.040, 0.55], [0.105, 0.10, 0.040, 0.45], [-0.175, 0.030, 0.034, 0.62], [0.175, 0.030, 0.034, 0.70]]: gauge(X.translated_local(Vector3(0, 0, 0.002)), Vector2(q[0], q[1]), q[2], q[3])
+	gauge(X.translated_local(Vector3(0, 0, 0.002)), Vector2(0, 0.105), 0.062, 0.08, "speed"); for q: Array in [[-0.105, 0.10, 0.040, "temp"], [0.105, 0.10, 0.040, "gear"], [-0.175, 0.030, 0.034, "air"], [0.175, 0.030, 0.034, "fuel"]]: gauge(X.translated_local(Vector3(0, 0, 0.002)), Vector2(q[0], q[1]), q[2], 0.5, q[3])
 	for i in 9: button(X, Vector2(-0.10 + i * 0.025, 0.012), "red" if i % 4 == 0 else ("amber" if i % 2 == 0 else "green"), 0.0045)
 	for sd: float in [-1.0, 1.0]:
 		tb("liner2", bend([Vector3(sd * 0.24, 2.40, 0.36), Vector3(sd * 0.39, 2.33, 0.40), Vector3(sd * 0.60, 2.07, 0.12), Vector3(sd * 0.645, 1.95, 0.055), Vector3(sd * 0.645, 1.83, 0.045)], 0.08, 8), 0.062, 16); turn("black", Vector3(sd * 0.325, 2.40, 0.36), Vector3(sd * 0.310, 2.46, 0.31), [Vector2(0.050, 0.0), Vector2(0.056, 0.03), Vector2(0.052, 0.045), Vector2(0.040, 0.040), Vector2(0.0, 0.036)], 22)

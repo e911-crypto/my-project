@@ -207,7 +207,7 @@ def inside(p):
     if not (X0 - m < x < X1 + m and F - 0.002 < y < TOP + 0.002 and -9.001 < z < Z1 + m): return False
     if y < HT + 0.05 and ((x > 4.5505 and z > 3.7505) or (x > 6.7505)): return False
     return True
-ZB = [(X0, F, Z0, -4.5, 9.9, Z1), (-4.5, F, Z0, 6.75, 9.9, 3.75), (-4.5, F, 3.75, 4.55, 9.9, Z1)]; ZONES = [dict(name=n, closed=False, box=[float(v) for v in b]) for n, b in zip(("пост 1", "пост 2", "сварочный пост"), ZB)]
+ZB = [(X0, F, Z0, -4.5, 9.9, Z1), (-4.5, F, Z0, 6.75, 9.9, 3.75), (-4.5, F, 3.75, 4.55, 9.9, Z1)]; EYES = ((-6.4, 1.9, 2.2), (-2.7, 1.9, -1.2), (-2.7, 1.9, 4.7)); ZONES = [dict(name=n, closed=False, box=[float(v) for v in b], eye=list(e)) for n, b, e in zip(("пост 1", "пост 2", "сварочный пост"), ZB, EYES)]      # eye — откуда снимаются отражения: не внутри штор и не внутри двигателя
 _bx = np.array(ZB)
 def zonev(p): c = (_bx[:, :3] + _bx[:, 3:]) / 2; h = (_bx[:, 3:] - _bx[:, :3]) / 2; return np.maximum(np.abs(p[:, None] - c[None]) - h[None], 0).sum(2).argmin(1)
 def zone(p): return int(zonev(np.asarray(p)[None])[0])

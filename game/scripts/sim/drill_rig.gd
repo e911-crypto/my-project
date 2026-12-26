@@ -15,6 +15,7 @@ var jacks: Array = []; var lifts: Array = []; var spare: Array = []; var lamps: 
 var lens: StandardMaterial3D; var beacon: StandardMaterial3D
 var holes_done := 0
 var drilling := false
+var plan: float = 13.5       # проектная глубина текущей скважины, м
 const FEED := 2.3 / 60.0    # подача при бурении, м/с (ОЦЕНКА: 2,3 м/мин для Ø 250 мм в породе средней крепости)
 var _hy := 1e9; var _mx := 1e9; var _p0 := Vector3.INF; var _yaw0 := 0.0; var _bt := 0.0; var _cc := Vector3.ZERO
 
@@ -87,8 +88,8 @@ func stow() -> void:
 	await _jacks_to(true); await _mast_to(-PI / 2.0); await _jacks_to(false)
 
 ## Одна скважина: опоры, забуривание, первый проход, наращивание штанги, второй проход, подъём и разборка става. Пыль собирает укрытие; часть уходит по ветру, у устья остаётся вал буровой мелочи
-func drill_hole(depth := 13.5) -> void:
-	status_text = "Бурение скважины №%d (Ø 250 мм, %.1f м)" % [holes_done + 1, depth]
+func drill_hole(depth_ := 13.5) -> void:
+	plan = depth_; status_text = "Бурение скважины №%d (Ø 250 мм, %.1f м)" % [holes_done + 1, depth_]; var depth: float = depth_
 	await _jacks_to(true); var y0 := _collar_y(); var touch := y0 + DmlHp.ROD - DmlHp.PIV.y; await _head_to(touch, 0.5); var one := minf(depth, touch - DmlHp.LOW)
 	await _bore(touch - one); var rest := depth - one
 	if rest > 0.05:
@@ -97,6 +98,14 @@ func drill_hole(depth := 13.5) -> void:
 	var c := global_transform * Vector3(0, 0, DmlHp.PIV.z + DmlHp.HOLE); var W := SpillWorld.get_me()
 	if W != null: W.pour(Vector3(c.x, 0, c.z), PI * 0.125 * 0.125 * depth * 2650.0, 1.1)
 	await _jacks_to(false)
+## Глубина забоя: на сколько долото ниже устья, м (вторая штанга добавляет свою длину)
+func depth() -> float:
+	if absf(mast.rotation.x) > 0.1:
+		return 0.0
+	var touch: float = _collar_y() + DmlHp.ROD - DmlHp.PIV.y
+	if stub.visible:
+		return maxf(touch - (head.position.y - DmlHp.ROD), 0.0) if stub.get_parent() == rod else maxf(touch - DmlHp.LOW, 0.0)
+	return maxf(touch - head.position.y, 0.0)
 func _collar_y() -> float:      # грунт у устья в осях станка
 	var c := global_transform * Vector3(0, 0, DmlHp.PIV.z + DmlHp.HOLE); return clampf(G.world.terrain.height_at(c.x, c.z) - c.y, -1.2, 0.6)
 func _bore(y: float) -> void:

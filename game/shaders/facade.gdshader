@@ -20,15 +20,21 @@ global uniform float ground_freeze;
 global uniform float anim_time;
 varying vec3 wpos;
 varying vec3 wn;
+varying vec3 pn;      // нормаль листа целиком (для листа с гребнями геометрией), длина 0 — не задана
 float fh(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float fn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fh(i), fh(i + vec2(1, 0)), f.x), mix(fh(i + vec2(0, 1)), fh(i + vec2(1, 1)), f.x), f.y); }
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL); }
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL); pn = geo > 0.5 && UV2.y > 0.5 ? mat3(MODEL_MATRIX) * vec3(UV, UV2.x) : vec3(0.0); }
 void fragment() {
-	vec3 n = normalize(wn), c = col; float flat_top = step(0.985, abs(n.y)); vec3 t = flat_top > 0.5 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), n)), s = cross(n, t);
+	vec3 n = normalize(wn), c = col;
+	if (dot(pn, pn) > 0.25) {      // гребень мельче шести точек кадра — свет считается по листу целиком, иначе по стене идёт рябь дугами (кадр 180)
+		vec3 pp = normalize(pn), pt = abs(pp.y) > 0.985 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), pp));
+		n = normalize(mix(n, pp, smoothstep(pitch * 0.07, pitch * 0.17, max(fwidth(dot(wpos, pt)), 1e-5))));
+	}
+	float flat_top = step(0.985, abs(n.y)); vec3 t = flat_top > 0.5 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), n)), s = cross(n, t);
 	float u = dot(wpos, t), v = dot(wpos, s), fw = max(fwidth(u), 1e-5), h = wpos.y - base_y; float ao = 1.0, dn = 0.0, dv = 0.0, r = rough;
 	float sheet = floor(u / wide), sr = fh(vec2(sheet, floor(dot(wpos, n) * 0.5) + 3.0));
 	if (kind < 2) {
-		float x = fract(u / pitch) , k = 1.0 - smoothstep(pitch * 0.12, pitch * 0.45, fw);
+		float x = fract(u / pitch) , k = 1.0 - smoothstep(pitch * 0.06, pitch * 0.17, fw);
 		float a = kind == 1 ? 0.30 : 0.38, b = kind == 1 ? 0.40 : 0.46, c1 = kind == 1 ? 0.72 : 0.92, d1 = kind == 1 ? 0.82 : 1.0;      // дно — скат — полка — скат
 		float up = smoothstep(a - 0.02, a + 0.02, x) * (1.0 - smoothstep(b - 0.02, b + 0.02, x)), dw = smoothstep(c1 - 0.02, c1 + 0.02, x) * (1.0 - smoothstep(d1 - 0.02, d1 + 0.02, x)); float sl = amp / ((b - a) * pitch);
 		dn = (up - dw) * min(sl, 1.6) * k * (1.0 - geo); ao = 1.0 - (kind == 1 ? 0.30 - 0.12 * geo : 0.06) * (1.0 - smoothstep(a, b, x) + smoothstep(c1, d1, x)) * k;

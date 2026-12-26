@@ -319,7 +319,7 @@ func flush_marks() -> void:
 		for q: Array in _pq:
 			if q[3] != y: continue
 			var a: Vector2 = q[0]; var b: Vector2 = q[1]; var w: float = q[2]; var L := a.distance_to(b); if L < 0.01: continue
-			var d := (b - a) / L; var s := Vector2(-d.y, d.x) * w * 0.5; var n := maxi(1, int(ceil(L / 1.0)))
+			var d := (b - a) / L; var s := Vector2(-d.y, d.x) * w * 0.5; var n := maxi(1, int(ceil(L / 0.5)))      # шаг как у асфальта: краска ложится по его волнам
 			for i in n:
 				var l0 := L * i / n; var l1 := L * (i + 1) / n; var c0 := a + d * l0; var c1 := a + d * l1; var t := []; var u := [Vector2(l0, 0.0), Vector2(l0, w), Vector2(l1, w), Vector2(l1, 0.0)]
 				for p: Vector2 in [c0 - s, c0 + s, c1 + s, c1 - s]: t.append(Vector3(p.x, road_y(p.x, p.y) + 0.006, p.y))

@@ -100,6 +100,10 @@ func _body_dyn(dt: float) -> void:
 		var st := 0.0
 		if w[2]: st = atan2(float(w[5]) * tsd, float(w[5]) - n.position.x * tsd)
 		n.transform.basis = Basis(Vector3.UP, st) * Basis(Vector3.RIGHT, float(w[4])) * Basis(Vector3.UP, float(w[3]))
+		if n.has_meta("still"): (n.get_meta("still") as Node3D).basis = (Basis(Vector3.RIGHT, float(w[4])) * Basis(Vector3.UP, float(w[3]))).inverse() * Basis(Vector3.UP, float(w[3]))      # суппорт и щит тормоза с колесом не крутятся
+	if parts.has("steer_wheel"):      # руль поворачивается вместе с передними колёсами: 3,2 оборота от упора до упора
+		if not has_meta("steer0"): set_meta("steer0", (parts["steer_wheel"] as Node3D).basis)
+		(parts["steer_wheel"] as Node3D).basis = (get_meta("steer0") as Basis) * Basis(Vector3.BACK, _steer * 16.0)
 	if kind == "loader" and parts.has("front"): Zl50.fold(self, _steer)          # полурамы складываются в шарнире
 	if feel == null: return
 	if feel.rigid and base_xf.origin.distance_squared_to(p) > 0.25: base_xf = global_transform; feel.rest_pose()      # поставили в другое место
@@ -133,26 +137,17 @@ static func create(s: Dictionary) -> AuxVehicle:
 			Kamaz.build(v)                                                   # наружная модель, фургон с салоном, кабина: scripts/models/kamaz.gd
 			v._col(Vector3(2.55, 3.1, 8.82), Vector3(0, 1.88, -0.15))
 		"paz":
-			v._part("body", "paz", "paz_body.glb", Vector3.ZERO)
-			v._part("door_front", "paz", "paz_door_front.glb", Vector3(-1.25, 0.40, 1.215))
-			for x in [-0.97, 0.97]: v._wheel("paz", "paz_wheel.glb", x, 0.405, 1.85)
-			for x in [-0.985, 0.985]: v._wheel("paz", "paz_wheel.glb", x, 0.405, -1.75)
-			v._wheel("paz", "paz_wheel.glb", 0.705, 0.405, -1.75, true); v._wheel("paz", "paz_wheel.glb", -0.705, 0.405, -1.75, false)
-			v._col(Vector3(2.5, 2.9, 7.0), Vector3(0, 1.45, 0))
-		"hilux", "l200", "patriot":
-			var k: String = s.kind
-			var W: Array = {"hilux": [0.772, 0.388, 1.5425, -1.5425], "l200": [0.76, 0.3745, 1.5, -1.5], "patriot": [0.80, 0.3745, 1.38, -1.62]}[k]
-			var D: Array = {"hilux": [[0.927, 0.918, 1.035], [-0.927, 0.918, 1.035], [0.927, 0.925, -0.015], [-0.927, 0.925, -0.015], [0, 1.301, 1.29], [0, 0.665, -2.775]],
-				"l200": [[0.907, 0.897, 0.995], [-0.907, 0.897, 0.995], [0.907, 0.897, -0.025], [-0.907, 0.897, -0.025], [0, 1.275, 1.25], [0, 0.66, -2.805]],
-				"patriot": [[0.90, 0.945, 0.785], [-0.90, 0.945, 0.785], [0.90, 0.95, -0.265], [-0.90, 0.95, -0.265], [0, 1.315, 1.03], [0, 0.665, -2.93]]}[k]   # УАЗ Пикап: база 3,0 м, откидной задний борт
-			v._part("body", k, "%s_body.glb" % k, Vector3.ZERO)
-			var names := ["door_fl", "door_fr", "door_rl", "door_rr", "hood", "tailgate"]
-			for i in 6: v._part(names[i], k, "%s_%s.glb" % [k, names[i]], Vector3(D[i][0], D[i][1], D[i][2]))
-			for x in [-W[0], W[0]]:
-				for z in [W[2], W[3]]: v._wheel(k, "%s_wheel.glb" % k, x, W[1], z)
-			var gx: float = {"hilux": 0.927, "l200": 0.907, "patriot": 0.900}[k]; var gz := 0.40 if k == "patriot" else 0.51      # знак «Горно-рудные технологии» на передних дверях
-			for i in 2: var sd := 1.0 if i == 0 else -1.0; MachineKit.grt(v.parts[names[i]], Vector3(sd * gx, 0.92, gz) - Vector3(D[i][0], D[i][1], D[i][2]), Vector3(0, 0, -sd), 0.42)
-			v._col(Vector3(1.9, 1.8, 5.3), Vector3(0, 0.95, 0))
+			Paz.build(v)                                                     # кузов, салон, место водителя: scripts/models/paz.gd
+			v._col(Vector3(2.45, 2.75, 6.90), Vector3(0, 1.66, -0.41))
+		"patriot":
+			Patriot.build(v)                                                 # кузов, салон, ходовая, живые приборы: scripts/models/patriot.gd
+			v._col(Vector3(1.9, 1.75, 5.10), Vector3(0, 1.05, -0.32))
+		"hilux":
+			Hilux.build(v)                                                   # кузов, салон, ходовая, живые приборы: scripts/models/hilux.gd
+			v._col(Vector3(1.9, 1.65, 5.30), Vector3(0, 1.00, -0.18))
+		"l200":
+			L200.build(v)                                                    # кузов, салон, ходовая, живые приборы: scripts/models/l200.gd
+			v._col(Vector3(1.9, 1.65, 5.32), Vector3(0, 1.00, -0.20))
 		"grader":
 			Sdm25.build(v, s.get("color", "yellow") == "orange")
 			v._col(Vector3(2.55, 3.4, 9.6), Vector3(0, 2.0, -0.9))
@@ -204,9 +199,10 @@ func _setup_driver() -> void:
 	if sd.is_empty(): return
 	# мягкая подсветка салона рассеянным светом из окон (в Godot нет переотражений — без неё кабина изнутри чёрная);
 	# считается, только когда камера рядом с машиной
-	var il := InteriorLights.new(); il.radius = 8.0; (sprung if sprung != null else self).add_child(il)
-	var ol := OmniLight3D.new(); ol.light_energy = 0.55; ol.omni_range = 2.4; ol.light_color = Color(0.92, 0.95, 1.0)
-	ol.shadow_enabled = false; ol.light_specular = 0.2; ol.position = Vector3(sd.hip.x * 0.4, sd.hip.y + 0.95, sd.hip.z + 0.35); il.add_child(ol)
+	if find_child("CabinLight", true, false) == null:      # у кабин со светом из окон (cabin_light.gd) вторая лампа лишняя: она горела и ночью
+		var il := InteriorLights.new(); il.radius = 8.0; (sprung if sprung != null else self).add_child(il)
+		var ol := OmniLight3D.new(); ol.light_energy = 0.55; ol.omni_range = 2.4; ol.light_color = Color(0.92, 0.95, 1.0)
+		ol.shadow_enabled = false; ol.light_specular = 0.2; ol.position = Vector3(sd.hip.x * 0.4, sd.hip.y + 0.95, sd.hip.z + 0.35); il.add_child(ol)
 	if G.staff == null: return
 	var p: Dictionary = G.staff.by_position("Водитель вахтового автобуса", "day") if kind in ["paz", "kamaz_bus"] else {}
 	if p.is_empty() or kind == "paz":

@@ -1,7 +1,7 @@
 """Таблички, плакаты, экраны и бумаги РМУ → атлас. python3 rm_signs_rmu.py <папка вывода> <photo> <draw> <данные игры>
 Общие приёмы и часть листов берутся из атласа АБК (его код выполняется без последней строки), лишнее отбрасывается."""
 import sys, os, json, re
-S = '/tmp/claude-0/s/858335381994/scratchpad'; T = S + '/int48/tools'; sys.path[:0] = [T, S + '/rmu48/tools']; DATA = sys.argv[4]; OUT = sys.argv[1]
+S = '/tmp/claude-0/s/718508550657/scratchpad/m48/rmu'; T = S + '/int48/tools'; sys.path[:0] = [T, S + '/rmu48/tools']; DATA = sys.argv[4]; OUT = sys.argv[1]
 src = open(T + '/rm_signs_abk.py').read().replace('render(out, 4096, 9856, True)', '').replace("os.path.dirname(os.path.abspath(__file__))", repr(T)); exec(compile(src, 'abk', 'exec'))
 KEEP = ("exit", "f04", "hands", "clean", "ext_label", "volt", "truck", "cal", "wb2", "sc_xls", "sc_mail", "sc_doc", "tv", "po_med", "form", "photo2", "photo5", "meter")
 L[:] = [a for a in L if a[0] in KEEP]

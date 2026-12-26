@@ -31,7 +31,12 @@ func shape(fn: Callable, box: Rect2, res: float, ore: bool, n: int, big: float, 
 			var k := j * nx + i; var a := id[k]; var b := id[k + 1]; var c := id[k + nx + 1]; var d := id[k + nx]; if a < 0 or b < 0 or c < 0 or d < 0: continue
 			if absf(Y[k] - Y[k + nx + 1]) < absf(Y[k + 1] - Y[k + nx]): I.append_array([a, b, c, a, c, d])
 			else: I.append_array([a, b, d, b, c, d])
-	if V.is_empty(): mi.visible = false; return
+	if V.is_empty():      # порода выбрана вся — обломки уходят вместе с ней, иначе остаются висеть в воздухе
+		mi.visible = false
+		if bits != null:
+			bits.queue_free()
+			bits = null
+		return
 	var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = V; A[Mesh.ARRAY_NORMAL] = N; A[Mesh.ARRAY_COLOR] = C; A[Mesh.ARRAY_INDEX] = I; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)
 	mi.mesh = am; mi.material_override = mat(); mi.position = o; mi.visible = true
 	# обломки: чем ниже по откосу, тем крупнее; у подошвы часть откатилась на площадку

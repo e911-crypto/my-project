@@ -189,8 +189,8 @@ func board(p: Vector3, n: Vector3, w := 0.50, h := 0.65, title := "", glands := 
 	for i: int in 3:
 		var c: Vector3 = p + b * Vector3(-0.07 + i * 0.07, h * 0.36, d + 0.026)
 		k._append([M.red, M.yellow, M.green if M.has("green") else M.white][i], MachineKit.tube([c, c + n * 0.010], 0.010, 12), Transform3D.IDENTITY)
-	var sg: Node3D = Kit.plate("⚡ 380 В", 0.17, 0.10, Color(0.96, 0.78, 0.05), Color(0.05, 0.05, 0.05))
-	sg.position = p + b * Vector3(0.0, h * 0.08, d + 0.0275)
+	var sg: Node3D = Kit.plate("380 В", 0.16, 0.085, Color(0.96, 0.78, 0.05), Color(0.05, 0.05, 0.05))
+	sg.position = p + b * Vector3(-minf(0.035, w * 0.08), h * 0.08, d + 0.0275)
 	sg.basis = b
 	add_child(sg)
 	if title != "":

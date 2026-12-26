@@ -35,6 +35,12 @@ static func offsets(hw: float) -> PackedFloat32Array:
 	for v: float in [a - 1.1, a - 0.55, a, a + 0.55, a + 1.1, b - 1.1, b - 0.55, b, b + 0.55, b + 1.1, hw - EDGE, hw - EDGE * 0.5, hw]:
 		if v > 0.35 and (h.is_empty() or v > h.back() + 0.25): h.append(v)
 	if absf(h.back() - hw) > 0.01: h[h.size() - 1] = hw
+	var g: Array[float] = []; var last := 0.0                       # широкие промежутки делятся: бугры и ямы видны по всей ширине, а не только у колёй
+	for v: float in h:
+		var m := ceili((v - last) / 1.25)
+		for i in range(1, m): g.append(lerpf(last, v, float(i) / m))
+		g.append(v); last = v
+	h = g
 	var o := PackedFloat32Array(); for i in range(h.size() - 1, -1, -1): o.append(-h[i])
 	o.append(0.0); for v in h: o.append(v)
 	return o
@@ -129,17 +135,18 @@ func _bank(e: Dictionary, sd: float, mat: Material) -> void:
 	var w := PROF.size(); var v := PackedVector3Array(); var cl := PackedColorArray(); var ix := PackedInt32Array(); var own := PackedInt32Array(); own.resize(cnt); own.fill(-1)
 	var seed_off := float(e.id) * 31.7 + sd * 9.0
 	for q in cnt:
-		if M[q] <= 0.0: continue
+		if M[q] <= 0.0 and (q == 0 or M[q - 1] <= 0.0) and (q == cnt - 1 or M[q + 1] <= 0.0): continue      # нулевое сечение у конца нужно: без него вал обрывался открытым торцом (кадр 139)
+		var mk := M[q] * M[q] * (3.0 - 2.0 * M[q])
 		own[q] = v.size() / w; var b := K[q]; var s := q * STEP
 		var gap := clampf(_nz.get_noise_2d(s * 0.055, seed_off) * 3.0 + 0.42, 0.0, 1.0)      # валик неровный: местами растащен колёсами
-		var h := lerpf((0.19 if haul else 0.12) * gap + 0.07 * absf(_nz.get_noise_2d(s * 0.4, seed_off + 5.0)), 1.4 + 0.22 * _nz.get_noise_2d(s * 0.12, seed_off), b) * M[q]
-		var half := lerpf(1.25 + 0.9 * _nz.get_noise_2d(s * 0.08, seed_off + 70.0), 1.95, b) * (0.6 + 0.4 * M[q]); var c := P[q] + N[q] * (hw + lerpf(1.45, 2.05, b) + 0.50 * _nz.get_noise_2d(s * 0.05, seed_off + 40.0))
+		var h := lerpf((0.19 if haul else 0.12) * gap + 0.07 * absf(_nz.get_noise_2d(s * 0.4, seed_off + 5.0)), 1.4 + 0.22 * _nz.get_noise_2d(s * 0.12, seed_off), b) * mk
+		var half := lerpf(1.25 + 0.9 * _nz.get_noise_2d(s * 0.08, seed_off + 70.0), 1.95, b) * (0.25 + 0.75 * sqrt(M[q])); var c := P[q] + N[q] * (hw + lerpf(1.45, 2.05, b) + 0.50 * _nz.get_noise_2d(s * 0.05, seed_off + 40.0))
 		var zc := T.maps.color_at(c.x, c.y); var pit := 1.0 - clampf((zc.a - 0.35) * 2.0, 0.0, 1.0)
 		var base := Color(0.565, 0.53, 0.475).lerp(Color(zc.r, zc.g, zc.b), 0.55 * pit); base.a = lerpf(0.62, 0.86, b)
 		for u: float in PROF:
 			var p := c + N[q] * (u * half); var f := 1.0 - pow(absf(u), 1.22); var y := T.height_at(p.x, p.y)
-			var r := _nz.get_noise_3d(p.x * 1.3, u * 3.0, p.y * 1.3) * lerpf(0.10, 0.26, b) * f
-			v.append(Vector3(p.x, maxf(y, lerpf(y, Y[q], b * f)) + h * f + r if absf(u) < 0.99 else y - 0.16, p.y)); cl.append(base)
+			var r := _nz.get_noise_3d(p.x * 1.3, u * 3.0, p.y * 1.3) * lerpf(0.10, 0.26, b) * f * mk
+			v.append(Vector3(p.x, maxf(y, lerpf(y, Y[q], b * f * mk)) + h * f + r if absf(u) < 0.99 else y - 0.16, p.y)); cl.append(base)
 		if q > 0 and own[q - 1] >= 0:
 			var a0 := own[q - 1] * w; var b0 := own[q] * w
 			for j in w - 1:

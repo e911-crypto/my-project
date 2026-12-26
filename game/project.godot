@@ -175,6 +175,18 @@ cloud_evo={
 "type": "float",
 "value": 0.0
 }
+dent_map={
+"type": "sampler2D",
+"value": ""
+}
+rr_map={
+"type": "sampler2D",
+"value": ""
+}
+rr_town={
+"type": "sampler2D",
+"value": ""
+}
 snow_map={
 "type": "sampler2D",
 "value": ""

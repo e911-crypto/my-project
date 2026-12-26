@@ -75,8 +75,9 @@ LgZone lg_zone(vec3 w, vec3 n, vec4 zc, vec2 dmp) {
 // размер борозд: на глинистых откосах 1,1 м, на отсыпке из камня 2,8 м
 vec3 lg_rills(vec3 w, vec3 n, float cell) {
 	vec2 f = n.xz / max(length(n.xz), 1e-3); vec2 warp = vec2(lf_noise(w.xz / (cell * 2.3)), lf_noise(w.xz / (cell * 2.3) + 8.0)) - 0.5;
-	vec3 r = lf_rill(w.xz / cell + warp * 0.95, vec2(-f.y, f.x) * 0.85);
-	r *= smoothstep(0.30, 0.70, lf_noise(LF_R1 * w.xz / 17.0 + 3.0)) * (0.45 + 0.75 * lf_noise(LF_R2 * w.xz / 4.3)); return vec3(r.x, r.yz / cell);      // промоины не сплошной гребёнкой, а участками
+	const float LONG = 2.4;      // промоина тянется вдоль откоса, а не рвётся на короткие чёрточки (кадр 135)
+	vec3 r = lf_rill(w.xz / (cell * LONG) + warp * 0.40, vec2(-f.y, f.x) * 0.85 * LONG);
+	r *= smoothstep(0.30, 0.70, lf_noise(LF_R1 * w.xz / 17.0 + 3.0)) * (0.45 + 0.75 * lf_noise(LF_R2 * w.xz / 4.3)); return vec3(r.x, r.yz / (cell * LONG));      // промоины не сплошной гребёнкой, а участками
 }
 
 // Смещение подробного рельефа вблизи камеры (NearRelief), м по нормали: выступы и ниши скалы, куски осыпи, кочки, борозды
@@ -105,6 +106,9 @@ void lg_steppe(vec3 w, vec2 dx, vec2 dy, float px, vec3 n, float dist, float roa
 	vec2 p = w.xz; float slope = 1.0 - n.y; float bare = lf_trail_bare(p, px);
 	float cov = lf_cover(p, road) * clamp(vegk * 1.55, 0.0, 1.0) * (1.0 - bare * 0.95);
 	cov *= 1.0 - smoothstep(0.03, 0.17, slope) * (0.55 + 0.35 * smoothstep(-0.2, 0.7, rill));      // на откосах дёрн рвётся, в бороздах его нет
+	float l1 = length(dx), l2 = length(dy), gz = clamp(min(l1, l2) / max(max(l1, l2), 1e-6), 0.02, 1.0);      // синус угла взгляда к земле
+	float hide = (1.0 - exp(-0.13 * smoothstep(0.02, 0.45, cov) / gz)) * smoothstep(8.0, 45.0, dist) * (1.0 - 0.9 * bare);      // под острым углом просветы голого грунта закрыты стеблями: иначе пятна сжимаются в тёмные полосы (кадр 149)
+	cov = mix(cov, max(cov, 0.92), hide);
 	DgS G = dg_sample(st_d, st_n, st_a, p / 2.7, dx / 2.7, dy / 2.7, vec2(0.0), 0.0);
 	DgS S = dg_sample(dg_dst_d, dg_dst_n, dg_dst_a, p / 2.9, dx / 2.9, dy / 2.9, vec2(0.0), 0.0);
 	float stony = smoothstep(0.42, 0.76, lf_noise(p / 13.0 + 31.0) * 0.55 + lf_noise(p / 2.6) * 0.27 + lf_noise(p / 0.75 + 4.0) * 0.18 + smoothstep(0.02, 0.10, slope) * 0.50 + lf_geol(p).x * 0.45);      // на откосах щебнистый грунт почти сплошь
@@ -126,7 +130,7 @@ void lg_steppe(vec3 w, vec2 dx, vec2 dy, float px, vec3 n, float dist, float roa
 	float far = lf_noise(LF_R2 * p / 330.0 + 2.0) * 0.55 + lf_noise(LF_R1 * p / 97.0 + 6.0) * 0.30 + lf_noise(p / 29.0 + 1.0) * 0.15;
 	c *= mix(vec3(0.80, 0.84, 0.80), vec3(1.20, 1.15, 1.10), smoothstep(0.25, 0.75, far));
 	// кочки, дернины и тени между ними на среднем расстоянии: на снимках сухой степи разброс светлоты 32…68, а не ровный тон
-	float pg = sqrt(max(length(dx) * length(dy), 1e-8)); vec3 tw = (1.0 - smoothstep(vec3(0.10, 0.32, 1.1), vec3(0.34, 1.0, 3.6), vec3(pg))) * smoothstep(12.0, 55.0, dist);
+	float pg = sqrt(max(length(dx) * length(dy), 1e-8)); vec3 tw = (1.0 - smoothstep(vec3(0.10, 0.32, 1.1), vec3(0.34, 1.0, 3.6), vec3(pg))) * smoothstep(12.0, 55.0, dist) * (1.0 - 0.72 * hide);
 	float tf = (lf_noise(p / 0.42 + 9.0) - 0.5) * tw.x * 0.95 + (lf_noise(LF_R1 * p / 1.25 + 3.0) - 0.5) * tw.y * 0.24 + (lf_noise(LF_R2 * p / 4.3 + 7.0) - 0.5) * tw.z * 0.16; c *= clamp(1.0 + tf * mix(0.8, 1.15, k), 0.45, 1.5); g += vec2(lf_noise(p / 0.9 + 21.0) - 0.5, lf_noise(p / 0.9 + 57.0) - 0.5) * tw.y * 0.6;
 	c = mix(c, vec3(0.30, 0.262, 0.212), 0.42 * exp(-max(road, 0.0) / 9.0) * (1.0 - bare));      // пыль с дороги осела на траве
 }
@@ -182,7 +186,7 @@ void land_surface(vec3 w, vec3 wx, vec3 wy, vec3 n, vec3 vw, float dist, vec4 zc
 		alb = mix(alb, c * mix(0.62, 1.0, smoothstep(0.0, 0.7, a.r)), k); nrm = normalize(mix(nrm, ns, k)); rough = mix(rough, 0.96, k); ao = mix(ao, a.r, k); hgt = mix(hgt, a.b, k); have = 1.0;
 	}
 	if (z.rill > 0.02) {      // борозды размыва: промытое дно темнее, гребни сухие
-		float kk = z.rill * (1.0 - z.rock); alb *= mix(1.0, 0.84 + 0.16 * smoothstep(-0.8, 0.5, er.x) + 0.08 * er.x, kk);
+		float kk = z.rill * (1.0 - z.rock); alb *= mix(1.0, 0.90 + 0.10 * smoothstep(-0.8, 0.5, er.x) + 0.05 * er.x, kk);
 		vec3 gw = vec3(er.y, 0.0, er.z) * mix(0.06, 0.075, dmp.x); nrm = normalize(nrm - (gw - n * dot(gw, n)));
 	}
 	if (z.rock > 0.01) {

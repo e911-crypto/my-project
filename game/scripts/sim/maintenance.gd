@@ -98,8 +98,27 @@ func _initial_stock() -> void:
 		G.inv.set_initial(key, q, doc.no)
 		it.min = 0.0
 		G.docs.add_row(doc, [it.cat, it.name, it.unit, _fmt(q), Inventory.LOCS[G.inv.home(key)]])
+	_rmu_stock(doc)
 	G.docs.sign(doc, G.staff.on_duty("Кладовщица ГСМ"), "Кладовщица ГСМ")
 	G.inv.changed.emit()
+
+## Оперативный запас РМУ на внеплановый ремонт: по каждой позиции — от половины до полутора комплектов самого малого ТО,
+## не больше, чем помещается в ячейку стеллажа (12 фильтров) и на поддон канистр
+func _rmu_stock(doc: Dictionary) -> void:
+	var one := {}
+	for m in norms:
+		for f in norms[m].filters:
+			for c in f.perTO:
+				var q := float(f.perTO[c]) if f.perTO[c] != null else 0.0
+				if q > 0.0: one[f.catNo] = minf(one.get(f.catNo, INF), q)
+	var r := RandomNumberGenerator.new(); r.seed = 98140
+	for key in G.inv.items:
+		var it: Dictionary = G.inv.items[key]; var q := 0.0
+		if it.kind == "filter": q = clampf(roundf(float(one.get(key, 1.0)) * r.randf_range(1.0, 3.2)), 1.0, 11.0) if r.randf() < 0.86 else 0.0
+		else: q = Warehouse.CANISTER * r.randi_range(3, 8)
+		if q <= 0.0: continue
+		G.inv.set_initial_at("rmu", key, q, doc.no)
+		G.docs.add_row(doc, [it.cat, it.name, it.unit, _fmt(q), Inventory.LOCS.rmu])
 
 static func _fmt(v: float) -> String:
 	return str(int(v)) if absf(v - round(v)) < 0.01 else "%.2f" % v
@@ -185,10 +204,11 @@ func _issue(c: Dictionary) -> void:
 		var q: float = it.get("reserved", 0.0)
 		if q <= 0.0: continue
 		var s: Dictionary = wh.slots[it.key]
-		await sk.walk_to(s.take)
+		var way: Array = wh.store_path(s.take)
+		await sk.walk_path(way)
 		await sk.work(40.0)
-		sk.hold(s.mm.multimesh.mesh)
-		await sk.walk_to(wh.pick_point)
+		sk.hold(s.mm_rmu.multimesh.mesh)                     # масла — канистрой 20 л, а не бочкой
+		way.reverse(); await sk.walk_path(way.slice(1) + [wh.pick_point])
 		sk.hold(null)
 		picked.append(it)
 	# документ выдачи и внутреннее перемещение: склад ТМЦ/ГСМ → склад РМУ

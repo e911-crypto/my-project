@@ -28,6 +28,7 @@ static func _x(sd: float, x: float) -> Transform3D: return sheet(Vector3(sd * x,
 
 static func build(a: AuxVehicle, orange: bool) -> void:
 	var m := Sdm25.new(); m.v = a; m.mats(Color(0.86, 0.235, 0.035) if orange else Color(0.90, 0.60, 0.05), Color(0.125, 0.130, 0.142)); m.M["mat"] = plain(Color(0.040, 0.040, 0.042), 0.92); m.M["wear"] = plain(Color(0.34, 0.325, 0.31), 0.40, 0.8); m.M["tyre"] = m.M["rubber"]; m.M["blue"] = plain(Color(0.03, 0.10, 0.34), 0.45); m.M["wood"] = plain(Color(0.30, 0.20, 0.12), 0.70)
+	CabSkin.all(m.M, {"liner": "hard", "liner2": "satin", "cloth": "weave", "mat": "rubber"})
 	var f := m._node("frame", a, Vector3.ZERO); m._frame(); m._axles(); m._hood(); m._decks(); m._cab(f); m._flush(f, "sdm25_frame"); m._cabin(); m._flush(f, "sdm25_cabin").visibility_range_end = 60.0
 	m._drawbar(); m._dozer(); m._ripper()
 	var ZS: Array[float] = [3.50, -1.78, -3.79]; var ax: Array[Node3D] = []
@@ -222,8 +223,8 @@ func _cabin() -> void:
 	quad("liner2", [Vector3(-0.80, 3.685, -0.90), Vector3(0.80, 3.685, -0.90), Vector3(0.80, 3.685, -2.64), Vector3(-0.80, 3.685, -2.64)])
 	# колонка с овальным щитком: экран с тремя приборами, клавиши по бокам, ряд переключателей под ним
 	rbx("liner2", Vector3(0.20, 0.62, 0.13), Vector3(0, FL + 0.32, -1.255), 0.03, Vector3(-0.10, 0, 0)); rbx("liner2", Vector3(0.44, 0.17, 0.17), Vector3(0, FL + 0.09, -1.22), 0.03); var X := sheet(Vector3(0, 2.775, -1.335), Vector3.LEFT, Vector3(0, 0.86, 0.50)); var O := PackedVector2Array(); for i in 36: var a := TAU * i / 36.0; O.append(Vector2(cos(a) * 0.200, sin(a) * 0.128 + 0.010 * cos(2.0 * a)))
-	loft("liner2", [_ov(X, O, 1.0, 0.0), _ov(X, O, 1.03, -0.020), _ov(X, O, 0.96, -0.075), _ov(X, O, 0.60, -0.125)]); pan("black", X.translated_local(Vector3(0, 0, 0.004)), rrect(-0.115, -0.045, 0.115, 0.085, 0.012), [], 0.004); pan("screen", X.translated_local(Vector3(0, 0, 0.0052)), rrect(-0.105, -0.036, 0.105, 0.076, 0.006), [], 0.001)
-	var G := X.translated_local(Vector3(0, 0, 0.0055)); gauge(G, Vector2(0.0, 0.030), 0.034, 0.42); gauge(G, Vector2(-0.070, 0.012), 0.025, 0.62); gauge(G, Vector2(0.070, 0.012), 0.025, 0.55)
+	loft("liner2", [_ov(X, O, 1.0, 0.0), _ov(X, O, 1.03, -0.020), _ov(X, O, 0.96, -0.075), _ov(X, O, 0.60, -0.125)]); pan("black", X.translated_local(Vector3(0, 0, 0.004)), rrect(-0.115, -0.045, 0.115, 0.085, 0.012), [], 0.004); display(X.translated_local(Vector3(0, 0.020, 0.0048)), 0.210, 0.112, "grader")
+	var G := X.translated_local(Vector3(0, 0, 0.0055)); gauge(G, Vector2(0.0, 0.030), 0.034, 0.42, "rpm"); gauge(G, Vector2(-0.070, 0.012), 0.025, 0.62, "temp"); gauge(G, Vector2(0.070, 0.012), 0.025, 0.55, "fuel")
 	for sd: float in [-1.0, 1.0]: for i in 3: pan("black", X.translated_local(Vector3(0, 0, 0.007)), rrect(sd * 0.142 - 0.014, -0.030 + i * 0.036, sd * 0.142 + 0.014, -0.002 + i * 0.036, 0.004), [], 0.006); button(X, Vector2(sd * 0.142, -0.016 + i * 0.036), ["green", "amber", "white"][i], 0.0035)
 	for i in 6: pan("red" if i == 5 else "black", X.translated_local(Vector3(0, 0, 0.009)), rrect(-0.098 + i * 0.034, -0.098, -0.070 + i * 0.034, -0.060, 0.004), [], 0.008); if i < 5: pan("white", X.translated_local(Vector3(0, 0, 0.0096)), rrect(-0.088 + i * 0.034, -0.078, -0.080 + i * 0.034, -0.070, 0.002), [], 0.0006)
 	# трёхспицевый руль с ручкой, рычаг поворотов слева

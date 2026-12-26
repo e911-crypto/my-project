@@ -224,8 +224,13 @@ func _process(dt: float) -> void:
 		return
 	var to: float = clampf(WeatherFront.me.rain / 9.0, 0.0, 1.0) if G.world.env_ctrl.temp > -1.0 else 0.0
 	var k: float = 1.0 - exp(-_t * G.speed / (90.0 if to > _run else 420.0))
-	_run = to if G.world.args.has("seasons") and to > 0.0 else lerpf(_run, to, k)
+	_run = lerpf(_run, to, k)
 	_t = 0.0
+	sync()
+
+## Кадр съёмки: поток установившийся для этой погоды
+func shot() -> void:
+	_run = clampf(WeatherFront.me.rain / 9.0, 0.0, 1.0) if G.world.env_ctrl.temp > -1.0 else 0.0
 	sync()
 
 func sync() -> void:

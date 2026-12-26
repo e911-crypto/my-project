@@ -46,6 +46,15 @@ func place(F: Dictionary) -> void:
 	F.exit_pt = _gy(Layout.face_local(F, -17, 0, S))
 
 ## Середина развала: на уровне площадки забоя (в самой точке рельеф может быть уже бровкой — навал «висел» на кромке)
+## Высота навала породы над грунтом в точке: камера и люди не должны оказаться внутри него
+func heap_at(x: float, z: float) -> float:
+	var h: float = 0.0
+	for F: Dictionary in faces.values():
+		var P: MuckPile = F.get("pile")
+		if P != null and Vector2(x - P.global_position.x, z - P.global_position.z).length() < 44.0:
+			h = maxf(h, P.height(x, z))
+	return h
+
 func pile_at(F: Dictionary) -> Vector3:
 	var c: Vector3 = F.E + F.f * 14.0
 	return Vector3(c.x, minf(_gy(c).y, _gy(F.E).y), c.z)

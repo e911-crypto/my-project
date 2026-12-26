@@ -19,7 +19,8 @@ static func ensure() -> TownProps:
 static func _p(c: Color, r: float, m := 0.0, gr := 0.5, tex := "", scl := 1.0, mode := 1, nk := 1.0) -> ShaderMaterial:
 	var s := ShaderMaterial.new(); s.shader = load("res://shaders/prop.gdshader"); s.set_shader_parameter("col", c); s.set_shader_parameter("rough", r); s.set_shader_parameter("metal", m); s.set_shader_parameter("grime", gr); s.set_shader_parameter("mode", 0 if tex == "" else mode); s.set_shader_parameter("scl", scl); s.set_shader_parameter("nk", nk)
 	if tex != "": for a: Array in [["tx_d", "diff"], ["tx_n", "nor"], ["tx_a", "arm"]]: s.set_shader_parameter(a[0], PBR.tex(tex, a[1]))
-	G.world.terrain.maps.bind(s); return s
+	if G.world != null: G.world.terrain.maps.bind(s)
+	return s
 static func _scan(n: String, m := 1.0, gr := 0.35, c := Color.WHITE) -> ShaderMaterial:
 	var s := _p(c, 1.0, m, gr, "concrete_wall_003", 1.0, 2)
 	for a: Array in [["tx_d", "_d"], ["tx_n", "_n"], ["tx_a", "_a"]]: s.set_shader_parameter(a[0], load(TX + n + a[1] + ".jpg"))
@@ -35,7 +36,7 @@ static func mat(n: String) -> Material:
 	match n:
 		"concrete": m = _p(Color(0.95, 0.95, 0.95), 0.9, 0.0, 0.5, "concrete_cast", 2.6)
 		"steel": m = _p(Color(0.52, 0.535, 0.55), 0.46, 0.85, 0.40)
-		"zinc": m = _p(Color(0.33, 0.34, 0.35), 0.55, 0.55, 0.25)
+		"zinc": m = _p(Color(0.47, 0.485, 0.50), 0.55, 0.52, 0.25)
 		"stainless": m = _p(Color(0.62, 0.61, 0.59), 0.24, 0.95, 0.2)
 		"alu": m = _p(Color(0.40, 0.42, 0.44), 0.42, 0.55, 0.30)
 		"dark": m = _p(Color(0.055, 0.058, 0.062), 0.5, 0.1, 0.45)
@@ -82,6 +83,7 @@ func lamp(x: float, z: float, rot: float, path := false) -> void:
 	var s := SpotLight3D.new(); s.position = Vector3(x, y + (4.2 if path else 7.75), z) + b * Vector3(0, 0, 0.25 if path else 1.25); s.rotation = Vector3(-PI / 2, rot, 0); s.spot_angle = 74.0; s.spot_angle_attenuation = 0.7; s.spot_range = 13.0 if path else 24.0; s.spot_attenuation = 0.9
 	s.light_energy = 5.0 if path else 14.0; s.light_color = Color(1.0, 0.93, 0.82); s.shadow_enabled = not path; s.distance_fade_enabled = true; s.distance_fade_begin = 160.0; s.distance_fade_shadow = 45.0; s.distance_fade_length = 40.0; s.add_to_group("night_lights"); s.visible = false; add_child(s)
 ## Ограда из рабицы с колючей проволокой по ломаной; gaps — разрывы [x, z, полуширина]
+static var panels: Array = []      ## пролёты оград [a, b] — о них цепляется перекати-поле
 func fence(pts: Array, gaps: Array = []) -> void:
 	for i in pts.size() - 1:
 		var a: Vector2 = pts[i]; var b: Vector2 = pts[i + 1]; var D := a.distance_to(b); var n := maxi(1, int(round(D / 2.5))); var d := (b - a) / D; var rot := -atan2(d.y, d.x)
@@ -93,6 +95,7 @@ func fence(pts: Array, gaps: Array = []) -> void:
 			var e := a.lerp(b, float(j + 1) / n); var c := (p + e) * 0.5; cut = false
 			for g: Array in gaps: if c.distance_to(Vector2(g[0], g[1])) < g[2]: cut = true
 			if cut: continue
+			panels.append([p, e])
 			var ya := _y(p.x, p.y); var yb := _y(e.x, e.y); var L2 := p.distance_to(e); var xa := Vector3(d.x * L2, yb - ya, d.y * L2) / 2.5; put("fence_rail", Transform3D(Basis(xa, Vector3.UP, Vector3(-d.y, 0, d.x)), Vector3(c.x, (ya + yb) * 0.5, c.y))); _wire.append([p, e, ya, yb])
 var _wire := []
 ## Щиток-указатель на стойке: стрелки к объектам; arms — [текст, угол на объект]

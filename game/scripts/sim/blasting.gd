@@ -227,6 +227,8 @@ func _explode(F: Dictionary, holes: int) -> void:
 	var n := clampi(holes, 12, 36)
 	var rows := 3
 	_shockwave(c); G.world.audio.boom(c)
+	if PerchBirds.me != null:
+		PerchBirds.me.scare()
 	if SlopeRadar.me != null and is_instance_valid(SlopeRadar.me): SlopeRadar.me.shake(c, 180.0)      # масса на одну ступень замедления, кг — ОЦЕНКА
 	if G.world.args.has("blastshot"): _blast_shots(c, str(G.world.args.blastshot))
 	for i in n:
@@ -290,8 +292,14 @@ func _shockwave(c: Vector3) -> void:
 func _rock(p: Vector3) -> void:
 	var rb := RigidBody3D.new(); var r := randf_range(0.4, 1.4)
 	var cs := CollisionShape3D.new(); var sh := SphereShape3D.new(); sh.radius = r; cs.shape = sh; rb.add_child(cs)
-	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3.ONE * r * 1.6; mi.mesh = bm; mi.rotation = Vector3(randf(), randf(), randf()) * TAU
-	mi.material_override = Kit.mats().rock; rb.add_child(mi)
+	var hold: Node3D = Node3D.new()      # тот же обломок, что лежит в развале, а не куб
+	hold.rotation = Vector3(randf(), randf(), randf()) * TAU
+	rb.add_child(hold)
+	var kinds: Dictionary = {}
+	var rn: RandomNumberGenerator = RandomNumberGenerator.new()
+	rn.seed = randi()
+	RoadSide.stone(hold, kinds, rn, Vector3.ZERO, r * 2.0, Color(0.86, 0.78, 0.69))
+	RoadSide.flush(hold, kinds)
 	rb.mass = 2700.0 * r * r * r * 4.0
 	add_child(rb); rb.global_position = p + Vector3(randf_range(-2, 2), 2.0, randf_range(-2, 2))
 	rb.linear_velocity = Vector3(randf_range(-14, 14), randf_range(18, 38), randf_range(-14, 14))
@@ -312,6 +320,8 @@ var force_hit := false
 func _rock_hit(body: Node, rb: RigidBody3D) -> void:
 	var v = body
 	while v and not (v is WheeledVehicle or v is Excavator or v is AuxVehicle): v = v.get_parent()
+	if v != null and Dents.me != null and rb.linear_velocity.length() > 1.5:
+		Dents.me.strike(v, rb.global_position + rb.linear_velocity.normalized() * (rb.get_child(0).shape as SphereShape3D).radius, rb.linear_velocity, 0.5 * rb.mass * rb.linear_velocity.length_squared(), Dents.STONE, (rb.get_child(0).shape as SphereShape3D).radius)
 	if v == null or _hit_units.has(v.number) or rb.linear_velocity.length() < 6.0: return
 	_hit_units[v.number] = true
 	var what := "разбито остекление кабины" if randf() < 0.5 else "повреждена облицовка / вмятина"

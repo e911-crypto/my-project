@@ -7,15 +7,15 @@ import rm_mats, rm_lib as L, rm_tools as T
 from rm_lib import at, sign, sheet, tub
 from rm_dispatch import pic
 PI = math.pi; BK = "plastic_black"; M_ = rm_mats.M; X_ = rm_mats.X; T_ = rm_mats.T
-C_ = X_ + "hangar_concrete_floor/"; PC = X_ + "painted_concrete/"; BP = X_ + "box_profile_metal_sheet/"; MP = X_ + "metal_plate/"
+C_ = X_ + "concrete_cast/"; PC = X_ + "painted_plaster_wall/"; BP = X_ + "box_profile_metal_sheet/"; MP = X_ + "metal_plate/"
 rm_mats.MATS.update({
-    "floor_shop": M_((0.86, 0.86, 0.85), 0.46, d=C_ + "diff.jpg", n=C_ + "nor.jpg", s=3.1, nk=0.55, q=T_ + "smudge.png"),
-    "plinth_shop": M_((0.50, 0.57, 0.60), 0.55, d=PC + "diff.jpg", n=PC + "nor.jpg", s=2.3, nk=0.7), "panel_in": M_((0.83, 0.84, 0.83), 0.42, tile=[1.19, 60.0, 0.007, 0.003, 0.0, 0.0], gc=[0.42, 0.43, 0.43], tv=0.012, n=T_ + "peel_n.png", s=0.4, nk=0.05, q=T_ + "smudge.png"),
+    "floor_shop": M_((0.88, 0.90, 0.94), 0.46, d=C_ + "diff.jpg", n=C_ + "nor.jpg", s=3.1, nk=0.55, q=T_ + "smudge.png"),
+    "plinth_shop": M_((0.58, 0.70, 0.77), 0.42, d=PC + "diff.jpg", n=PC + "nor.jpg", s=2.3, nk=0.35, q=T_ + "smudge.png"), "panel_in": M_((0.83, 0.84, 0.83), 0.42, tile=[1.19, 60.0, 0.007, 0.003, 0.0, 0.0], gc=[0.42, 0.43, 0.43], tv=0.012, n=T_ + "peel_n.png", s=0.4, nk=0.05, q=T_ + "smudge.png"),
     "deck": M_((0.80, 0.81, 0.80), 0.5, n=BP + "nor.jpg", s=1.7, nk=1.0), "steel_frame": M_((0.47, 0.50, 0.53), 0.5, n=T_ + "peel_n.png", s=0.2, nk=0.12, q=T_ + "smudge.png"), "crane_y": M_((0.93, 0.64, 0.04), 0.42, n=T_ + "peel_n.png", s=0.2, nk=0.12, q=T_ + "smudge.png"),
     "checker": M_((0.44, 0.45, 0.46), 0.42, m=0.9, n=MP + "nor.jpg", s=1.0, nk=1.0, q=T_ + "smudge.png"), "line_y": M_((0.86, 0.66, 0.10), 0.55, q=T_ + "smudge.png", s=0.7), "line_b": M_((0.10, 0.10, 0.10), 0.6), "line_g": M_((0.20, 0.42, 0.31), 0.55, d=C_ + "diff.jpg", s=3.1, q=T_ + "smudge.png"),
     "weld_strip": M_((0.50, 0.07, 0.02), 0.18, trans=0.25), "wood_pal": M_((0.86, 0.74, 0.56), 0.88, d=X_ + "hinoki_planks/diff.jpg", n=X_ + "hinoki_planks/nor.jpg", s=1.1, nk=1.0), "alu_gate": M_((0.72, 0.74, 0.75), 0.45, m=0.2, tile=[60.0, 0.11, 0.012, 0.006, 0.0, 0.0], gc=[0.36, 0.37, 0.38], tv=0.01), "cast": M_((0.33, 0.33, 0.33), 0.62, m=0.6, n=T_ + "roller_n.png", s=0.12, nk=0.5), "rust": M_((0.36, 0.22, 0.14), 0.8, m=0.2, n=T_ + "roller_n.png", s=0.12, nk=0.6), "eng": M_((0.80, 0.56, 0.08), 0.42, n=T_ + "peel_n.png", s=0.2, nk=0.15, q=T_ + "smudge.png"),
     "firebrick": M_((0.62, 0.44, 0.34), 0.9), "oilpool": M_((0.05, 0.04, 0.03), 0.06), "tarp": M_((0.24, 0.32, 0.30), 0.85), "red_oxide": M_((0.45, 0.17, 0.12), 0.65)})
-rm_mats.AVG[C_ + "diff.jpg"] = 0.36; rm_mats.AVG[PC + "diff.jpg"] = 0.6; rm_mats.AVG[X_ + "hinoki_planks/diff.jpg"] = 0.45
+rm_mats.AVG[C_ + "diff.jpg"] = (0.335, 0.306, 0.269); rm_mats.AVG[PC + "diff.jpg"] = (0.407, 0.366, 0.35); rm_mats.AVG[X_ + "hinoki_planks/diff.jpg"] = 0.45
 
 # ------------------------------------------------ каркас и отделка
 def ibeam(R, m, a, b, h=0.4, w=0.2, tw=0.012, tf=0.018):

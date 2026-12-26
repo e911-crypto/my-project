@@ -17,7 +17,7 @@ var _snd: AudioStreamPlayer; var _db := -80.0
 static func full(e) -> void: me = SkyTraffic.new(); me.ctrl = e; me.name = "SkyTraffic"; e.add_child(me)
 func _ready() -> void:
 	rng.randomize()
-	for i in 2: if rng.randf() < 0.75: spawn("", rng.randf_range(60.0, 520.0))      # к началу игры небо уже живёт
+	for i in 2: if rng.randf() < 0.22: spawn("", rng.randf_range(60.0, 520.0))      # к началу игры небо уже живёт
 
 ## Ветер на эшелоне: западный поток средних широт и доля приземного
 func aloft() -> Vector2: var W := WeatherFront.me; return Vector2(24.0 + 1.2 * cos(W.ang) * W.v[8], 5.0 + 1.2 * sin(W.ang) * W.v[8])
@@ -46,7 +46,7 @@ func _process(dt: float) -> void:
 	if G.fixed_dt > 0.0: dt = G.fixed_dt
 	if G.paused: dt = 0.0
 	time = fposmod(time + dt, 3600.0); next -= dt
-	if next <= 0.0: next = 25.0 - log(maxf(rng.randf(), 0.001)) * 170.0; spawn()
+	if next <= 0.0: next = 60.0 - log(maxf(rng.randf(), 0.001)) * 620.0; spawn()
 	var cam := get_viewport().get_camera_3d(); var o := cam.global_position if cam != null else Vector3.ZERO; var w := aloft(); var loud := -80.0
 	for a: Dictionary in all.duplicate():
 		var gs: Vector2 = a.dir * a.v + w; a.p += gs * dt; a.air += a.v * dt; a.t += dt

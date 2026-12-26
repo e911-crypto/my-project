@@ -137,7 +137,7 @@ func _ready() -> void:
 	var infra := Infrastructure.new(); infra.name = "Infrastructure"; add_child(infra); infra.build()
 	var props := SiteProps.new(); props.name = "SiteProps"; add_child(props); props.build(); Alley.props(TownProps.me); Alley.buildings(self); TownProps.me.flush(); roads.town.flush_marks()
 	var fl := Birds.new(); add_child(fl); fl.setup(terrain)      # птицы
-	var green := TownGreen.new(); add_child(green); green.setup(terrain); green.keep = TownProps.me.spots; green.build(); var alley := Alley.new(); add_child(alley); alley.setup(terrain, green); var wild: Node3D = load("res://scripts/world/town_wild.gd").new(); add_child(wild); wild.setup(terrain, roads); var lit := Litter.new(); add_child(lit); lit.setup(terrain, roads.town); var lf: Node3D = load("res://scripts/world/litter_field.gd").new(); add_child(lf); lf.setup(terrain, roads.town, lit); var pw: Node3D = load("res://scripts/world/power_lines.gd").new(); add_child(pw); pw.setup(terrain); LeafFall.ensure(terrain, roads.town); ShadowLights.ensure(); RainFx.ensure()      # деревья, изгородь, цветники и газон
+	var green := TownGreen.new(); add_child(green); green.setup(terrain); green.keep = TownProps.me.spots; green.build(); var alley := Alley.new(); add_child(alley); alley.setup(terrain, green); var wild: Node3D = load("res://scripts/world/town_wild.gd").new(); add_child(wild); wild.setup(terrain, roads); var weeds := CrackWeeds.new(); add_child(weeds); weeds.setup(terrain, roads); var fluff := PoplarFluff.new(); add_child(fluff); fluff.setup(terrain, roads.town); var lit := Litter.new(); add_child(lit); lit.setup(terrain, roads.town); var lf: Node3D = load("res://scripts/world/litter_field.gd").new(); add_child(lf); lf.setup(terrain, roads.town, lit); var pw: Node3D = load("res://scripts/world/power_lines.gd").new(); add_child(pw); pw.setup(terrain); LeafFall.ensure(terrain, roads.town); ShadowLights.ensure(); RainFx.ensure()      # деревья, изгородь, цветники и газон
 	warehouse = Warehouse.new(); warehouse.name = "Warehouse"; add_child(warehouse)
 	maintenance = MaintenanceService.new(); maintenance.name = "Maintenance"; add_child(maintenance)
 	maintenance.setup(warehouse)
@@ -225,6 +225,10 @@ func _ready() -> void:
 	LightMast.start(mining, terrain)
 	AcUnits.start(self)
 	StormDrains.start(self)
+	DustDevils.start(self); Windsock.start(self); Tumbleweed.start(self); StallCare.start(self); RoadNear.start(self); Icicles.start(self); MachineSnow.start(self)
+	RoofSnow.start(self)
+	PerchBirds.start(self)
+	Dents.start(self)
 	SiteCables.start(terrain, self)
 	TrackHistory.start(self)
 	G.add_log("Руководитель проекта", "Смена началась. Техника выходит на линию.", "good")
@@ -363,7 +367,7 @@ func _spawn_fleet() -> void:
 	for i in 2:
 		var dr := DrillRig.make("БС-%d" % (i + 1)); add_child(dr)
 		var hp := Vector3(36.0 + i * 16.0, 0, -112.0); dr.place(hp, -PI / 2.0); dr.home = hp; dr.home_yaw = -PI / 2.0
-		vehicles.append(dr); Effects.apply_dirt(dr, "drill"); Wipers.fit(dr, "dml")
+		vehicles.append(dr); Effects.apply_dirt(dr, "drill"); Wipers.fit(dr, "dml"); LiveDash.fit(dr)
 
 ## Разметка стоянок: покрытие, линии мест, номера, табличка
 func _build_aux_parking() -> void:
@@ -413,9 +417,9 @@ func _spawn_one(s: Dictionary) -> void:
 				var F: Dictionary = mining.faces[s.site]
 				var e := Excavator.create(s); add_child(e); e.face = F; F.ex = e
 				e.global_position = _gy(F.E); e.rotation.y = atan2(F.f.x, F.f.z)
-				vehicles.append(e); e.run.call_deferred(); Effects.apply_dirt(e, "excavator"); Wipers.fit(e, "excavator")
+				vehicles.append(e); e.run.call_deferred(); Effects.apply_dirt(e, "excavator"); Wipers.fit(e, "excavator"); LiveDash.fit(e)
 			_:
-				var a := AuxVehicle.create(s); add_child(a); a._setup_driver(); vehicles.append(a); a.add_child(VehicleLights.new(a)); Wipers.fit(a, str(s.kind))
+				var a := AuxVehicle.create(s); add_child(a); a._setup_driver(); vehicles.append(a); a.add_child(VehicleLights.new(a)); Wipers.fit(a, str(s.kind)); LiveDash.fit(a)
 				if s.kind == "dozer" and dump_dozer == null:          # первый введённый бульдозер сразу едет на отвал (планировка), второй — в резерве
 					dump_dozer = a; a.run.call_deferred()
 				if s.kind == "grader":                              # оба грейдера в работе: просыпи, потом плановая планировка своих дорог

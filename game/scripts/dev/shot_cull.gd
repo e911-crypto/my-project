@@ -57,13 +57,14 @@ static func _split(q: Array) -> Array:
 	var W: AABB = q[0][1]; var c := maxf(W.get_longest_axis_size() / 7.0, 2.5); var by := {}; var x: Transform3D = q[7]
 	if q[1] == null:
 		var B: PackedFloat32Array = q[3]; var st: int = q[5]; var mb: AABB = q[6]; if B.is_empty() or st < 12: return [W]
-		for i in q[4]:
+		for i in mini(q[4], B.size() / st):
 			var o: int = i * st; var t := Transform3D(Vector3(B[o], B[o + 4], B[o + 8]), Vector3(B[o + 1], B[o + 5], B[o + 9]), Vector3(B[o + 2], B[o + 6], B[o + 10]), Vector3(B[o + 3], B[o + 7], B[o + 11])); var b := x * (t * mb); var k := Vector3i(((b.get_center() - W.position) / c).floor())
 			by[k] = by[k].merge(b) if by.has(k) else b
 	else:
 		var w: PackedVector3Array = x * (q[1] as PackedVector3Array); var ix := PackedInt32Array(); if q[2] != null: ix = q[2]
-		var id := not ix.is_empty(); var n := ix.size() if id else w.size()
+		var id := not ix.is_empty(); var n := ix.size() if id else w.size(); var nv := w.size()
 		for t in range(0, n - 2, 3):
+			if id and maxi(ix[t], maxi(ix[t + 1], ix[t + 2])) >= nv: continue      # сетку меняют на ходу (рельеф, следы): номер за концом списка вершин ронял съёмку
 			var a := w[ix[t]] if id else w[t]; var b := w[ix[t + 1]] if id else w[t + 1]; var d := w[ix[t + 2]] if id else w[t + 2]; var lo := a.min(b).min(d); var hi := a.max(b).max(d); var k := Vector3i(((a + b + d) / 3.0 - W.position) / c)
 			if by.has(k): var u: Array = by[k]; u[0] = (u[0] as Vector3).min(lo); u[1] = (u[1] as Vector3).max(hi)
 			else: by[k] = [lo, hi]
@@ -91,7 +92,7 @@ static func _refresh(m) -> void:
 		var g: GeometryInstance3D = e[0]; var x := g.global_transform
 		if x != e[6]: e[6] = x; e[1] = x * _local(g); (e[5] as Array).clear(); mv += 1
 	for g: GeometryInstance3D in m.find_children("*", "GeometryInstance3D", true, false):
-		if _known.has(g.get_instance_id()): continue
+		if _known.has(g.get_instance_id()) or g.has_meta("lite"): continue
 		_known[g.get_instance_id()] = true; L.append([g, g.global_transform * _local(g), g.layers, (g.global_transform * _local(g)).size.length(), 0, [], g.global_transform]); add += 1
 	if mv + add > 0: print("ОТСЕВ: сдвинулось ", mv, ", новых ", add)
 ## Сетка глубин из точки: угол 2·atan(tx) × 2·atan(ty). Возвращает [глубины, точки попаданий]
@@ -120,6 +121,11 @@ static func _others(m, mask: int, bit: int, cells: Dictionary) -> Array:
 	return [n, all]
 static func _box(e: Array) -> AABB:
 	var g: GeometryInstance3D = e[0]; return g.global_transform * _local(g) if _moves(g) or g is GPUParticles3D or g is Label3D else e[1]
+## Предмет слишком подробен для снимка отражений: граней в разы больше, чем точек, которые он там займёт
+static func _fat(e: Array, dn: float, foc: float) -> bool:
+	if e[0] is MultiMeshInstance3D and e[3] < 0.8: return true      # листья, мусор, трава: на снимке 128 точек их не видно, а граней — миллионы
+	var s: float = e[3] / maxf(dn, 0.1) * foc
+	return dn > 3.0 and e[4] > 3000 + s * s * (30.0 if e[2] & (RoomSet.LAYER | RoomSet.SMALL) != 0 else 3.0)
 static func _far(g: GeometryInstance3D, bb: AABB, dn: float) -> bool: return g.visibility_range_end > 0.0 and dn > g.visibility_range_end + bb.size.length() + g.visibility_range_end_margin
 
 ## Отбор для вида камеры. px — точек по ширине снимка
@@ -157,10 +163,10 @@ static func aim_probe(m, rp: ReflectionProbe, cull: int) -> void:
 		for e: Array in L:
 			if not is_instance_valid(e[0]) or vis.has(e[0]): continue
 			var g: GeometryInstance3D = e[0]; if e[2] & cull == 0 or not g.is_visible_in_tree(): continue
-			var bb := _box(e); var dn := (o - o.clamp(bb.position, bb.end)).length(); if _far(g, bb, dn) or (dn > 1.0 and e[3] / dn * foc < 0.6) or not _any(e, bb, I, o, 1.0, 1.0, W, W, M, dn): continue
+			var bb := _box(e); var dn := (o - o.clamp(bb.position, bb.end)).length(); if _far(g, bb, dn) or (dn > 1.0 and e[3] / dn * foc < 0.6) or _fat(e, dn, foc) or not _any(e, bb, I, o, 1.0, 1.0, W, W, M, dn): continue      # тяжёлое вдали в снимке 128 точек не различить
 			vis[g] = true; g.layers |= PRB; tri += e[4]
 	var cells := {}; for p: Vector3 in P: cells[Vector3i((p * 0.5).floor())] = true
-	_others(m, cull, PRB, cells); var cn := _casters(m, P, vis, foc, o, PCAST); print("ОТСЕВ зонда: предметов ", vis.size(), ", ", snappedf(tri / 1e6, 0.1), " млн граней; тень ", cn, "; ", Time.get_ticks_msec() - t0, " мс")
+	_others(m, cull, PRB, cells); var cn := _casters(m, P, vis, foc, o, PCAST); var lt := LiteMesh.swap(L, PRB | PCAST, o); print("ОТСЕВ зонда: предметов ", vis.size(), ", ", snappedf(tri / 1e6, 0.1), " млн граней; тень ", cn, "; ", lt, "; всего ", Time.get_ticks_msec() - t0, " мс")
 ## Пирамида наибольших глубин: ступень 0 — с запасом в одну клетку вокруг
 static func _pyr(D: PackedFloat32Array, W: int, H: int) -> Array:
 	var A := PackedFloat32Array(); A.resize(W * H)
@@ -215,7 +221,7 @@ static func _casters(m, P: PackedVector3Array, vis: Dictionary, foc: float, eye:
 		if not is_instance_valid(e[0]): continue
 		var g: GeometryInstance3D = e[0]; if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or not g.is_visible_in_tree() or g is GPUParticles3D: continue
 		var bb := _box(e); var dn := (eye - eye.clamp(bb.position, bb.end)).length(); if dn > far * 1.6 or (g.visibility_range_end > 0.0 and dn > g.visibility_range_end + bb.size.length()): continue
-		if not vis.has(g) and dn > 4.0 and e[3] / dn * foc < 1.2: continue      # тень тоньше точки
+		if not vis.has(g) and ((dn > 4.0 and e[3] / dn * foc < 1.2) or (bit == PCAST and (_fat(e, dn, foc) or e[2] & (RoomSet.LAYER | RoomSet.SMALL) != 0))): continue      # тень тоньше точки
 		var ok := false
 		for b: AABB in (e[5] if e[5].size() > 1 else [bb]):
 			var lo := Vector3.INF; var hi := -Vector3.INF

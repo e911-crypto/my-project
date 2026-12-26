@@ -59,19 +59,41 @@ static func _puff_tex() -> Texture2D:
 const DIRT_SH := preload("res://shaders/vehicle_dirt.gdshader")
 static var _dirt_mat: ShaderMaterial
 const DIRT_K := {"haul": 0.1, "excavator": 1.15, "dozer": 1.35, "loader": 1.15, "grader": 1.05, "drill": 0.95, "ural_prm": 0.75, "uaz": 0.65,
-	"hilux": 0.65, "l200": 0.65, "patriot": 0.65, "paz": 0.45, "kamaz_bus": 0.45}
+	"hilux": 0.52, "l200": 0.31, "patriot": 0.31, "paz": 0.50, "kamaz_bus": 0.45}
 static func apply_dirt(root: Node3D, kind: String) -> void:
 	if root.has_node("Soiling"): return                      # у нового самосвала загрязнение — в самом материале (Soiling)
 	if _dirt_mat == null: _dirt_mat = ShaderMaterial.new(); _dirt_mat.shader = DIRT_SH
 	var k: float = DIRT_K.get(kind, 0.5); MachineDirt.attach.call_deferred(root, kind, k)
 	var dims: Vector3 = root.get("dims") if root.get("dims") != null else Vector3(3, 3, 8)
 	if Weathering.AGE.has(kind): Weathering.apply(root, kind, k, clampf(dims.y * 0.62, 1.0, 3.2)); return      # износ и пыль — в самом материале, одним проходом
+	var tail: float = _tail(root)
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		if mi.name == "BladePrism" or mi.has_meta("decal"): continue      # надпись с прозрачным фоном: плёнка грязи ложилась бы видимым прямоугольником
+		if mi.name == "BladePrism" or mi.has_meta("decal") or (mi.material_override is BaseMaterial3D and (mi.material_override as BaseMaterial3D).cull_mode == BaseMaterial3D.CULL_FRONT): continue      # тёмная изнанка кузова: второй слой грязи спорил бы с первым; надпись с прозрачным фоном: плёнка грязи ложилась бы видимым прямоугольником
 		mi.material_overlay = _dirt_mat
-		mi.set_instance_shader_parameter("dirt_k", k)
-		mi.set_instance_shader_parameter("dirt_y0", mi.global_position.y - root.global_position.y)
-		mi.set_instance_shader_parameter("dirt_h", clampf(dims.y * 0.62, 1.0, 3.2))   # у HD785 — до низа кузова (≈ 3 м), брызги — на борта
+		# в салоне — лёгкая пыль, а не дорожная грязь; у HD785 высота зоны — до низа кузова (≈ 3 м)
+		var wall: float = float(mi.get_meta("dirt_wall", 1.0))      # стенка между салоном и улицей: снаружи грязь, внутри чисто
+		if mi.layers & CabinLight.LAYER and wall < 1.5 and not ("glass" in String(mi.name)) and CabWear.dress(mi, root, kind):
+			continue
+		var ks: float = k * (0.07 if mi.layers & CabinLight.LAYER and wall < 1.5 else 1.0)      # салон протирают: на чёрном пластике и 5 % охристой пыли видны как бурый налёт (замер 26.12.2026)
+		if "glass" in String(mi.name):
+			ks *= 0.35      # лобовое стекло протирают дворники, своя пыль — в материале стекла
+		elif String(mi.name).begins_with("wiper"):
+			ks *= 0.22      # рычаги и щётки обтирает сама работа и вода: с полным слоем пыли они были бурыми, как ржавые (кадр 170)
+		elif String(mi.name).begins_with("head_") or String(mi.name).begins_with("tail_") or String(mi.name).begins_with("fog_"):
+			ks *= 0.45      # фары и фонари водитель протирает перед выездом
+		var up: Transform3D = root.global_transform.affine_inverse() * mi.global_transform      # место детали в осях машины
+		if up.basis.z.z > 0.9:      # завихрение за кузовом пылит только хвост: дробная часть — от хвоста до начала осей детали, 1/20 м (у колёс, зеркал в дверях и дворников — 0)
+			wall = floorf(wall) + clampf((up.origin.z - tail) / 20.0, 0.0, 0.95)
+		mi.set_instance_shader_parameter("dirt_v", Vector4(ks, mi.global_position.y - root.global_position.y, clampf(dims.y * 0.62, 1.0, 3.2), wall))
+
+## Крайняя задняя точка кузова в осях машины, м
+static func _tail(root: Node3D) -> float:
+	var z: float = 0.0
+	var iv: Transform3D = root.global_transform.affine_inverse()
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh != null and mi.visible:
+			z = minf(z, ((iv * mi.global_transform) * mi.mesh.get_aabb()).position.z)
+	return z
 
 const FLAGS := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY
 

@@ -86,6 +86,7 @@ func build() -> void:
 			var mi := MeshInstance3D.new(); mi.mesh = L["lod%d" % l]; mi.transform = xf; mi.lod_bias = 128.0; mi.extra_cull_margin = 1.0
 			for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, mats["%s_%s" % [["leaf", "branch", "trunk"][_kind(mi.mesh, i)], s]])
 			mi.visibility_range_begin = [0.0, 26.0, 85.0][l]; mi.visibility_range_end = [26.0, 85.0, 900.0][l]; mi.visibility_range_begin_margin = 0.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); mi.set_meta("rt", l == 2)
+			if l == 0: WaterDrips.tree(mi, s, PackedInt32Array(range(mi.mesh.get_surface_count()).filter(func(q: int) -> bool: return _kind(mi.mesh, q) == 1)))
 		for l in [1, 2]:      # тень бросает облегчённая крона: в четырёх картах теней полная (240 тыс. листьев) стоила бы больше самого кадра
 			var sh := MeshInstance3D.new(); sh.mesh = L["lod%d" % l]; sh.transform = xf; sh.lod_bias = 128.0; sh.extra_cull_margin = 1.0; sh.set_meta("rt", false); sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			for i in sh.mesh.get_surface_count(): sh.set_surface_override_material(i, mats["%s_%s" % [["leaf", "branch", "trunk"][_kind(sh.mesh, i)], s]])
@@ -102,6 +103,7 @@ func build() -> void:
 				var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = c; mi.material_override = mats.hedge; mi.visibility_range_begin = [0.0, 26.0, 60.0][l]; mi.visibility_range_end = [26.0, 60.0, 600.0][l]; add_child(mi); mi.set_meta("rt", l == 2)
 	mat("gazania", 2, "flower_gazania_d.png", "flower_gazania_n.jpg", 0.01); mat("periwinkle", 2, "periwinkle_plant_d.png", "periwinkle_plant_n.jpg", 0.01); mat("ursinia", 2, "flower_ursinia_d.png", "flower_ursinia_n.jpg", 0.01)
 	for q: Array in CampDecor.TUBS: _bed(Vector2(q[0], q[1]), 0.23, 0.505, 11, 0.36)
+	for q: Array in TyreBeds.BEDS: _bed(Vector2(q[0], q[1]), 0.40 * q[2], (TyreBeds.SOIL + 0.010) * q[2], 17, 0.0)
 	for q: Array in [[158.0, 161.6], [161.0, 161.6], [164.2, 161.6], [175.0, 161.6], [220.6, 161.7], [233.8, 161.7]]: _bed(Vector2(q[0], q[1]) + Vector2(0, -0.45), 0.55, 0.0, 26, 0.0)
 	print("зелень: деревьев ", trees.size(), ", изгородь ", hedges.size(), " м, ", Time.get_ticks_msec() - t0, " мс")
 ## Цветник: кустик в середине (в вазоне) и куртины цветов вокруг
@@ -110,7 +112,7 @@ func _bed(c: Vector2, rad: float, up: float, n: int, shrub: float) -> void:
 	if shrub > 0.0: var m := MeshInstance3D.new(); m.mesh = lib("hedge.glb")["bush_a_l1"]; m.material_override = mats.hedge; m.transform = Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * shrub), Vector3(c.x, y - 0.02, c.y)); add_child(m)
 	for i in n:
 		var a := i * 2.399963 + rng.randf() * 0.4; var r := rad * sqrt((i + 0.5) / n) if shrub <= 0.0 else rad * rng.randf_range(0.62, 1.0); var id: String = ["gazania", "gazania", "periwinkle", "ursinia"][rng.randi() % 4]; var nm := "%s_%d_l0" % [{"gazania": "flower_gazania", "periwinkle": "periwinkle_plant", "ursinia": "flower_ursinia"}[id], rng.randi() % 5]; if not L.has(nm): continue
-		var p := Vector2(c.x + cos(a) * r, c.y + sin(a) * r); if shrub <= 0.0 and TownGround.kind_at(p.x, p.y) != TownGround.LAWN: continue
+		var p := Vector2(c.x + cos(a) * r, c.y + sin(a) * r); if shrub <= 0.0 and up <= 0.0 and TownGround.kind_at(p.x, p.y) != TownGround.LAWN: continue
 		var q := MeshInstance3D.new(); q.mesh = L[nm]; q.material_override = mats[id]; q.transform = Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.75, 1.1)), Vector3(p.x, y if up > 0.0 else _y(p.x, p.y), p.y)); q.visibility_range_end = 90.0; add_child(q)
 ## Порядок поверхностей в glb — по имени материала
 func _kind(m: Mesh, i: int) -> int:

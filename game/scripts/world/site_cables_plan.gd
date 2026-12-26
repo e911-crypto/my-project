@@ -155,80 +155,91 @@ static func _fuel(s: SiteCables) -> void:
 
 
 # ---------------------------------------------------------------- РМУ: щит, лотки, лампы, кран, сварка, компрессор
+## Лоток вдоль стен, щитки на колоннах и шнуры кабинетов уже есть в отделке помещения (rmu_shop.scn): здесь — только то, чего в ней нет.
+## Места сверены с предметами отделки (tools_py/cabchk.py): ни одна трасса не идёт через окно, шкаф, щит инструмента или вытяжку.
 static func _rmu(s: SiteCables) -> void:
 	s.area("РМУ")
 	var o: Vector3 = Vector3(140.0, s.g(140.0, 98.0), 98.0)
 	var x0: float = o.x - 12.94
 	var zb: float = o.z + 8.94
-	var f: float = o.y + 0.20
-	var B: Array = s.board(Vector3(x0, f + 1.55, zb - 3.65), X, 0.60, 0.85, "ЩР-РМУ", 6)
-	var ty: float = o.y + 6.55
-	var tx: float = x0 + 0.13
-	# от щита вертикальный лоток к магистральному, по двум стенам
-	s.tray(Vector3(x0 + 0.03, f + 2.02, zb - 3.65), Vector3(x0 + 0.03, ty, zb - 3.65), X, 0.14, 5, false)
-	s.tray(Vector3(tx, ty, o.z - 8.3), Vector3(tx, ty, zb - 0.05), X, 0.18, 5)
-	s.tray(Vector3(x0 + 0.05, ty, zb - 0.13), Vector3(o.x + 4.0, ty, zb - 0.13), -Z, 0.18, 4)
-	for z: float in [-4.0, 4.0]:
-		var ry: float = o.y + 10.03
-		s.pipe([Vector3(x0 + 0.02, ty + 0.05, o.z + z), Vector3(x0 + 0.02, ry, o.z + z), Vector3(o.x + 8.0, ry, o.z + z)], -Y, 0.011)
-		for x: float in [-8.0, 0.0, 8.0]:
-			s.jbox(Vector3(o.x + x + 0.10, ry + 0.02, o.z + z), -Y, 0.085)
-			s.cab([Vector3(o.x + x + 0.10, ry - 0.03, o.z + z), Vector3(o.x + x + 0.04, ry - 0.25, o.z + z), Vector3(o.x + x + 0.03, o.y + 9.15, o.z + z), Vector3(o.x + x + 0.02, o.y + 9.02, o.z + z)], 0.006, 0.08)
+	var f: float = o.y + 0.205
+	var ty: float = o.y + 5.30                                # дно лотка отделки
+	# вводной щит — на свободном простенке за компрессором, лоток от него вверх к магистральному
+	var B: Array = s.board(Vector3(x0, f + 1.55, o.z + 8.05), X, 0.60, 0.85, "ЩР-РМУ", 6)
+	s.tray(Vector3(x0 + 0.03, f + 2.02, o.z + 8.05), Vector3(x0 + 0.03, ty - 0.03, o.z + 8.05), X, 0.14, 5, false)
+	# светильники: подъём от лотка по стене, лёгкий лоток под кровлей поперёк цеха, спуск к каждому блоку питания
+	for q: Array in [[-9.5, -9.72], [-3.2, -3.66], [3.1, 3.30], [9.4, 9.60]]:
+		var lx: float = o.x + float(q[0])
+		var rx: float = o.x + float(q[1])
+		var ry: float = o.y + 9.50
+		s.pipe([Vector3(rx, ty + 0.05, zb - 0.018), Vector3(rx, ry + 0.02, zb - 0.018), Vector3(rx, ry + 0.02, zb - 0.16)], -Z, 0.014)
+		s.tray(Vector3(rx, ry, zb - 0.12), Vector3(rx, ry, o.z - 5.75), Y, 0.08, 2, false)
+		for z: float in [-5.2, -2.8, 0.4, 2.8, 5.2, 7.6]:
+			s.line(s.M.steel, [Vector3(rx, ry, o.z + z), Vector3(rx, o.y + 10.04, o.z + z)], 0.004, 0.06, 6)
+		for z: float in [-5.6, 0.0, 5.6]:
+			s.cab([Vector3(rx, ry + 0.02, o.z + z + 0.10), Vector3(lx, ry - 0.10, o.z + z + 0.02), Vector3(lx, o.y + 8.96, o.z + z)], 0.006, 0.08)
 			s.fed("РМУ: светильник")
-	# кран-балка: гирлянда вдоль пути и по мосту, рубильник на стене
-	var cx: float = o.x + 4.0
-	s.jbox(Vector3(x0, f + 1.60, o.z + 7.2), X, 0.20)
-	s.pipe([Vector3(x0 + 0.018, f + 1.70, o.z + 7.2), Vector3(x0 + 0.018, o.y + 7.75, o.z + 7.2)], X, 0.014)
-	s.festoon(Vector3(x0 + 0.10, o.y + 7.72, o.z + 7.25), Vector3(cx - 0.35, o.y + 7.72, o.z + 7.25), 14, 0.55)
-	s.festoon(Vector3(cx - 0.38, o.y + 7.95, o.z + 7.1), Vector3(cx - 0.38, o.y + 7.95, o.z - 1.7), 8, 0.50)
+	# щитки колонн: кабель от верха опуска к лотку светильников
+	for e: float in [-1.0, 1.0]:
+		s.cab([Vector3(o.x, o.y + 6.79, o.z + e * 8.30), Vector3(o.x, o.y + 9.46, o.z + e * 8.30), Vector3(o.x + 0.4, o.y + 9.50, o.z + e * 5.9), Vector3(o.x + 3.26, o.y + 9.52, o.z + e * 5.7)], 0.013, 0.12)
+	# кран-балка: рубильник на стене, гирлянда вдоль подкранового пути и по мосту до шкафа тали
+	var cx: float = o.x + 1.35
+	s.jbox(Vector3(x0, f + 1.95, o.z + 7.24), X, 0.20)
+	s.pipe([Vector3(x0 + 0.018, f + 2.05, o.z + 7.24), Vector3(x0 + 0.018, o.y + 7.78, o.z + 7.24)], X, 0.014)
+	s.cab([B[1], B[1] - Vector3(0, 0.07, 0), Vector3(x0 + 0.04, f + 0.98, o.z + 7.60), Vector3(x0 + 0.03, f + 1.40, o.z + 7.24), Vector3(x0 + 0.03, f + 1.85, o.z + 7.24)], 0.012, 0.07)
+	s.festoon(Vector3(x0 + 0.06, o.y + 7.78, o.z + 7.24), Vector3(cx - 1.02, o.y + 7.78, o.z + 7.24), 14, 0.55)
+	s.festoon(Vector3(cx - 0.34, o.y + 8.10, o.z + 7.24), Vector3(cx - 0.34, o.y + 8.10, o.z - 3.0), 10, 0.45)
+	s.cab([Vector3(cx - 1.02, o.y + 7.72, o.z + 7.24), Vector3(cx - 0.70, o.y + 7.86, o.z + 7.24), Vector3(cx - 0.34, o.y + 8.06, o.z + 7.22)], 0.012, 0.06)
+	s.cab([Vector3(cx - 0.34, o.y + 8.04, o.z - 3.0), Vector3(cx - 0.32, o.y + 7.70, o.z - 3.22), Vector3(cx - 0.14, o.y + 7.46, o.z - 3.22)], 0.012, 0.07)
 	s.fed("РМУ: кран-балка")
-	# сварочный аппарат: пост с розеткой на задней стене, кабель сзади в корпус
-	var wx: float = o.x + 1.86
+	# сварочный аппарат: розетка на задней стене за столом, опуск от лотка между вытяжкой и её коробом
+	var wx: float = o.x + 1.80
 	s.jbox(Vector3(wx, f + 1.35, zb), -Z, 0.17)
-	s.pipe([Vector3(wx, f + 1.43, zb - 0.018), Vector3(wx, ty, zb - 0.018)], -Z, 0.014)
-	s.cab([Vector3(wx, f + 1.27, zb - 0.03), Vector3(wx, f + 0.10, zb - 0.06), Vector3(wx + 0.2, f + 0.03, zb - 0.28), Vector3(o.x + 2.3, f + 0.06, zb - 0.50), Vector3(o.x + 2.3, f + 0.32, zb - 0.76)], 0.014, 0.10)
-	s.gland(Vector3(o.x + 2.3, f + 0.32, zb - 0.78), Z, 0.014)
+	s.pipe([Vector3(wx, f + 1.43, zb - 0.017), Vector3(wx, ty - 0.02, zb - 0.017)], -Z, 0.013)
+	s.cab([Vector3(wx, f + 1.27, zb - 0.03), Vector3(wx, f + 0.40, zb - 0.05), Vector3(wx + 0.10, f + 0.05, zb - 0.14), Vector3(o.x + 2.16, f + 0.10, zb - 0.26), Vector3(o.x + 2.16, f + 0.46, zb - 0.45)], 0.012, 0.09)
+	s.gland(Vector3(o.x + 2.16, f + 0.46, zb - 0.45), Z, 0.012)
 	s.fed("РМУ: сварочный аппарат")
-	# компрессор
-	var kz: float = zb - 1.34
-	s.cab([B[0], B[0] - Vector3(0, 0.10, 0), Vector3(x0 + 0.05, f + 0.92, zb - 3.0), Vector3(x0 + 0.05, f + 0.92, kz)], 0.014, 0.08)
-	s.cab([Vector3(x0 + 0.05, f + 0.92, kz), Vector3(x0 + 0.35, f + 0.88, kz), Vector3(x0 + 0.60, f + 1.05, kz), Vector3(x0 + 0.72, f + 1.12, kz)], 0.014, 0.08)
-	s.gland(Vector3(x0 + 0.76, f + 1.13, kz), -X, 0.014)
+	# компрессор: вдоль стены за ресивером к реле давления
+	var kz: float = o.z + 5.80
+	s.cab([B[0], B[0] - Vector3(0, 0.10, 0), Vector3(x0 + 0.05, f + 0.72, o.z + 7.5), Vector3(x0 + 0.05, f + 0.72, kz), Vector3(x0 + 0.40, f + 0.95, kz), Vector3(o.x - 12.30, f + 0.97, kz + 0.02), Vector3(o.x - 12.30, f + 1.03, kz + 0.10)], 0.012, 0.06)
 	s.fed("РМУ: компрессор")
-	# верстаки: ряд розеток над столешницей
-	for bz: float in [-5.0, -1.4]:
-		s.pipe([Vector3(x0 + 0.018, f + 1.42, o.z + bz), Vector3(x0 + 0.018, ty, o.z + bz)], X, 0.011)
-		for dz: float in [-0.12, 0.12]:
-			s.jbox(Vector3(x0, f + 1.36, o.z + bz + dz), X, 0.09)
+	# верстаки: опуск между светильниками и часами, коробка, розетки под щитами инструмента
+	var vz: float = o.z - 4.10
+	s.pipe([Vector3(x0 + 0.016, ty - 0.02, vz), Vector3(x0 + 0.016, f + 3.05, vz), Vector3(x0 + 0.016, f + 3.05, o.z - 4.65), Vector3(x0 + 0.016, f + 1.24, o.z - 4.65)], X, 0.011)
+	for e: Array in [[-5.60, -5.34, "a"], [-3.55, -3.96, "b"]]:
+		s.pipe([Vector3(x0 + 0.016, f + 1.24, o.z - 4.65), Vector3(x0 + 0.016, f + 1.24, o.z + float(e[0]))], X, 0.010)
+		for dz: float in [-0.06, 0.06]:
+			s.jbox(Vector3(x0, f + 1.24, o.z + float(e[0]) + dz), X, 0.09)
 		s.fed("РМУ: розетки верстака")
+	s.cab([Vector3(x0 + 0.03, f + 3.05, vz), Vector3(x0 + 0.05, f + 2.95, o.z - 4.02), Vector3(x0 + 0.05, f + 2.90, o.z - 3.96)], 0.005, 0.04)
+	s.cab([Vector3(x0 + 0.03, f + 3.05, o.z - 4.65), Vector3(x0 + 0.05, f + 2.95, o.z - 5.05), Vector3(x0 + 0.05, f + 2.90, o.z - 5.34)], 0.005, 0.04)
+	# ванна для мойки деталей: розетка над баком для ветоши, шнур к насосу
+	s.pipe([Vector3(x0 + 0.016, ty - 0.02, o.z + 0.34), Vector3(x0 + 0.016, f + 1.38, o.z + 0.34)], X, 0.011)
+	s.jbox(Vector3(x0, f + 1.32, o.z + 0.34), X, 0.10)
+	s.cab([Vector3(x0 + 0.06, f + 1.30, o.z + 0.34), Vector3(x0 + 0.10, f + 0.90, o.z + 0.32), Vector3(x0 + 0.12, f + 0.42, o.z + 0.30), Vector3(x0 + 0.30, f + 0.44, o.z - 0.08), Vector3(x0 + 0.44, f + 0.48, o.z - 0.25)], 0.006, 0.08)
+	s.fed("РМУ: мойка деталей")
 
 
 # ---------------------------------------------------------------- склад
+## Щит, магистральный лоток и вся проводка кабинета кладовщика — в отделке (store_in.scn). Здесь — отводы к светильникам зала и весы.
 static func _store(s: SiteCables) -> void:
 	s.area("склад")
 	var o: Vector3 = Vector3(178.0, s.g(178.0, 100.0), 100.0)
-	var f: float = o.y + 0.20
-	var x1: float = o.x + 15.94
-	var zf: float = o.z - 7.94
-	var B: Array = s.board(Vector3(x1, f + 1.55, o.z - 6.9), -X, 0.50, 0.70, "ЩР-СКЛАД", 5)
-	var ry: float = o.y + 6.95
-	s.cab([B[4], B[4] - Vector3(0, 0.08, 0), Vector3(x1 - 0.03, f + 1.12, o.z - 7.32), Vector3(x1 - 0.02, f + 1.3, o.z - 7.32)], 0.010, 0.05)
-	s.pipe([Vector3(x1 - 0.018, f + 1.25, o.z - 7.32), Vector3(x1 - 0.018, ry, o.z - 7.32), Vector3(x1 - 0.018, ry, o.z)], -X)
-	s.tray(Vector3(x1 - 0.05, ry, o.z), Vector3(o.x - 10.4, ry, o.z), Y, 0.10, 3, false)
-	for x: float in [-10.0, 0.0, 10.0]:
-		s.cab([Vector3(o.x + x + 0.04, ry, o.z), Vector3(o.x + x + 0.03, ry - 0.4, o.z), Vector3(o.x + x + 0.03, f + 6.0, o.z), Vector3(o.x + x + 0.02, f + 5.92, o.z)], 0.006, 0.05)
-		s.fed("склад: светильник")
-	# пост кладовщика: розетки на стене, шнур монитора через край стола; весы — в напольном канале
-	var bx: float = o.x + 12.5
-	var bz: float = o.z - 6.2
-	s.jbox(Vector3(bx + 0.35, f + 0.35, zf), Z, 0.085)
-	s.pipe([Vector3(bx + 0.35, f + 0.40, zf + 0.012), Vector3(bx + 0.35, f + 2.6, zf + 0.012), Vector3(x1 - 0.02, f + 2.6, zf + 0.012)], Z, 0.010)
-	s.cab([Vector3(bx + 0.10, f + 0.98, bz - 1.17), Vector3(bx + 0.10, f + 0.86, bz - 1.24), Vector3(bx + 0.12, f + 0.815, bz - 1.28), Vector3(bx + 0.14, f + 0.70, bz - 1.335), Vector3(bx + 0.20, f + 0.10, bz - 1.40), Vector3(bx + 0.33, f + 0.12, zf + 0.12), Vector3(bx + 0.35, f + 0.33, zf + 0.055)], 0.0045, 0.05)
-	s.fed("склад: компьютер")
-	var wy: float = f + 0.012
-	s._box(s.M.dark_grey, Vector3(0.07, 0.016, 4.0), Vector3(o.x + 1.95, wy, o.z - 4.95))
-	s._box(s.M.dark_grey, Vector3(4.6, 0.016, 0.07), Vector3(o.x + 4.25, wy, o.z - 6.95))
-	s.cab([Vector3(o.x + 1.80, f + 1.06, o.z - 2.88), Vector3(o.x + 1.86, f + 0.90, o.z - 2.90), Vector3(o.x + 1.86, f + 0.10, o.z - 2.90), Vector3(o.x + 1.95, f + 0.02, o.z - 3.0)], 0.004, 0.04)
+	var f: float = o.y + 0.205
+	for x: float in [-12.0, -4.0, 4.0, 12.0]:
+		var rx: float = o.x + x + 0.20
+		var ry: float = o.y + 6.42
+		s.tray(Vector3(rx, ry, o.z + 5.98), Vector3(rx, ry, o.z - 5.35), Y, 0.08, 2, false)
+		for z: float in [-4.6, -2.4, 0.3, 2.4, 4.6]:
+			s.line(s.M.steel, [Vector3(rx, ry, o.z + z), Vector3(rx, o.y + 8.05 - 0.150 * absf(z), o.z + z)], 0.004, 0.06, 6)
+		for z: float in [-5.2, -0.5, 3.5]:
+			s.cab([Vector3(rx, ry + 0.02, o.z + z + 0.08), Vector3(rx - 0.18, ry - 0.06, o.z + z + 0.02), Vector3(rx - 0.20, o.y + 6.11, o.z + z)], 0.006, 0.06)
+			s.fed("склад: светильник")
+	# весы: шнур от стойки в напольном канале к розетке на наружной стене кабинета (между окном выдачи и дверью)
+	s.jbox(Vector3(o.x + 9.23, f + 0.38, o.z - 5.80), -X, 0.085)
+	s.cab([Vector3(o.x + 8.05, f + 0.93, o.z - 5.885), Vector3(o.x + 8.05, f + 0.60, o.z - 5.865), Vector3(o.x + 8.05, f + 0.05, o.z - 5.865), Vector3(o.x + 8.10, f + 0.012, o.z - 5.80), Vector3(o.x + 8.30, f + 0.012, o.z - 5.80)], 0.004, 0.03)
+	s._box(s.M.dark_grey, Vector3(0.90, 0.014, 0.07), Vector3(o.x + 8.72, f + 0.007, o.z - 5.80))
+	s.cab([Vector3(o.x + 9.10, f + 0.012, o.z - 5.80), Vector3(o.x + 9.18, f + 0.02, o.z - 5.80), Vector3(o.x + 9.17, f + 0.36, o.z - 5.80)], 0.004, 0.03)
 	s.fed("склад: весы")
 
 

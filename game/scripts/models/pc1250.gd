@@ -28,6 +28,7 @@ var e: Excavator
 static func build(x: Excavator) -> void:
 	var m := Pc1250.new(); m.e = x; m.mats(Color(0.945, 0.655, 0.045), Color(0.085, 0.088, 0.094))
 	m.M["edge"] = plain(Color(0.30, 0.285, 0.265), 0.42, 0.75); m.M["mat"] = plain(Color(0.040, 0.040, 0.042), 0.92); m.M["grey"] = plain(Color(0.36, 0.365, 0.37), 0.62); m.M["buck"] = plain(Color(0.115, 0.110, 0.105), 0.58, 0.45); m.M["pol"] = plain(Color(0.42, 0.40, 0.375), 0.34, 0.85)
+	CabSkin.all(m.M, {"liner": "hard", "liner2": "satin", "cloth": "weave", "mat": "rubber", "grey": "hard"})
 	var u := m._node("under", x, Vector3.ZERO); m._under(); m._centre(); m._flush(u, "pc_under")
 	x.upper = m._node("upper", x, Vector3.ZERO); m._frame(); m._bodies(); m._weight(); m._decks(); m._right(); m._well(); m._cab(); m._flush(x.upper, "pc_upper"); m._cabin(); m._flush(x.upper, "pc_cabin").visibility_range_end = 60.0
 	x.boom = m._node("boom", x.upper, P0); m.F = Transform3D(Basis.IDENTITY, -P0); m._boom(); m._flush(x.boom, "pc_boom")
@@ -354,6 +355,7 @@ func _cabin() -> void:
 	# монитор на правой передней стойке, рядом дефлекторы
 	var MX := sheet(Vector3(CI + 0.20, FL + 0.62, 1.42), Vector3(-0.80, 0, -0.60) * -1.0 if false else Vector3(-0.72, 0, 0.69), Vector3(0.12, 0.98, 0.12)); rbx("grey", Vector3(0.28, 0.42, 0.10), MX * Vector3(0, 0, -0.055), 0.03, MX.basis.get_euler()); rbx("grey", Vector3(0.20, 0.60, 0.16), Vector3(CI + 0.16, FL + 0.28, 1.50), 0.04)
 	for i in 2: var p := MX * Vector3(-0.16, -0.10 + i * 0.12, 0.0); rbx("black", Vector3(0.05, 0.09, 0.03), p, 0.008, MX.basis.get_euler())
+	pan("black", MX, rrect(-0.118, -0.020, 0.118, 0.172, 0.010), [], 0.004); display(MX.translated_local(Vector3(0.0, 0.076, 0.0052)), 0.212, 0.164, "monitor"); for i in 6: pan("black", MX.translated_local(Vector3(0, 0, 0.002)), rrect(-0.108 + i * 0.037, -0.062, -0.078 + i * 0.037, -0.036, 0.004), [], 0.007)      # монитор машины: шкалы, часы, топливо; под ним шесть клавиш
 	# ход: два рычага с педалями
 	for sd: float in [-1.0, 1.0]:
 		var x := CX + sd * 0.085; tb("steel", bend([Vector3(x, FL + 0.10, 1.40), Vector3(x + sd * 0.01, FL + 0.42, 1.34), Vector3(x + sd * 0.05, FL + 0.78, 1.16)], 0.12), 0.012, 10); turn("black", Vector3(x + sd * 0.045, FL + 0.75, 1.175), Vector3(x + sd * 0.058, FL + 0.85, 1.125), [Vector2(0.0, 0.0), Vector2(0.018, 0.0), Vector2(0.022, 0.03), Vector2(0.022, 0.085), Vector2(0.012, 0.11), Vector2(0.0, 0.112)], 16)

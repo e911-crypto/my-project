@@ -194,10 +194,46 @@ func _rmu(o: Vector3) -> void:
 	var y := _y(o.x, o.z)
 	var x0 := o.x - 13.0; var x1 := o.x + 13.0; var zb := o.z + 9.0; var zf := o.z - 9.0
 	# фасад: ригель с вывеской, поднятые секционные ворота, отбойники у колонн
-	k.box(M.yellow, Vector3(26.2, 1.4, 0.3), Vector3(o.x, y + 9.3, zf))
+	var fas: Material = TexLib.facade(Color(0.93, 0.70, 0.05), 2, false, y); var seam: Material = TexLib.facade(Color(0.42, 0.31, 0.04), 2, false, y)      # композитные кассеты со швами
+	k.box(fas, Vector3(26.2, 1.4, 0.3), Vector3(o.x, y + 9.3, zf))
+	for i in 17: k.box(seam, Vector3(0.008, 1.4, 0.004), Vector3(o.x - 12.8 + i * 1.6, y + 9.3, zf - 0.1505))
 	_text("РМУ · РЕМОНТНО-МЕХАНИЧЕСКИЙ УЧАСТОК", Vector3(o.x, y + 9.3, zf - 0.17), PI, 0.75, Color(0.1, 0.1, 0.1))
 	for x in [-12, 12]:   # отбойники только у крайних колонн — проходы для людей и техники свободны
 		_bollard(o.x + x - 0.6, zf - 0.6, 1.2); _bollard(o.x + x + 0.6, zf - 0.6, 1.2)
+	# цех: модель rmu_shop.glb (простенки, перемычки) и отделка assets/rooms/rmu_shop.scn; без них — простое оснащение коробками
+	if ResourceLoader.exists("res://assets/rooms/rmu_shop.scn") and get_parent().has_method("_glb") and get_parent()._glb("rmu_shop", Vector3(o.x, 0, o.z)):
+		for x in [-6.0, 0.0]: _flood(Vector3(o.x + x, y + 8.42, zf - 0.16), 2.4, 16.0)
+		ShopJob.build(self, Vector3(o.x, y + 0.205, o.z))      # пост 2: инструмент, прожектор и ноутбук у двигателя на стенде
+		ShopJob.build(self, Vector3(o.x, y + 0.205, o.z), "units")      # двигатель, цилиндр подъёма, стойка подвески, детали на стеллаже, тележки
+	else: _rmu_simple(o, y, x0, x1, zb, zf)
+	# служебный блок: модель rmu_off.glb (кабинеты старшего механика и инженера, инструментальная, комната приёма пищи, санузел, щитовая) и отделка assets/rooms/rmu_off.scn
+	if get_parent().has_method("_glb") and get_parent()._glb("rmu_off", Vector3(o.x, 0, o.z)): return
+	# без модели — простой кабинет старшего механика в северо-восточном углу: перегородки со стеклом, дверь, стол, стул, компьютер, шкаф
+	var ax := x1 - 8.4; var az := zb - 5.2           # угол кабинета (x: ax..x1, z: az..zb)
+	var pw := _m(Color(0.88, 0.9, 0.92))
+	var gl := _m(Color(0.75, 0.88, 0.95, 0.22), 0.05); gl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # прозрачное остекление — кабинет просматривается
+	k.box(pw, Vector3(8.4, 1.0, 0.1), Vector3((ax + x1) / 2.0, y + 0.7, az)); k.box(gl, Vector3(8.4, 1.4, 0.06), Vector3((ax + x1) / 2.0, y + 1.9, az)); k.box(pw, Vector3(8.4, 0.4, 0.1), Vector3((ax + x1) / 2.0, y + 2.8, az))
+	k.box(pw, Vector3(0.1, 1.0, 3.9), Vector3(ax, y + 0.7, az + 3.25)); k.box(gl, Vector3(0.06, 1.4, 3.9), Vector3(ax, y + 1.9, az + 3.25)); k.box(pw, Vector3(0.1, 2.8, 0.1), Vector3(ax, y + 1.6, az))
+	k.box(pw, Vector3(0.1, 0.4, 5.2), Vector3(ax, y + 2.8, az + 2.6)); k.box(pw, Vector3(8.5, 0.08, 5.3), Vector3((ax + x1) / 2.0, y + 3.04, az + 2.6))
+	k.box(_m(Color(0.4, 0.28, 0.18)), Vector3(0.9, 2.0, 0.05), Vector3(ax - 0.47, y + 1.2, az + 1.27))        # дверь открыта настежь (вдоль прохода, проём свободен)
+	_plate(Vector3(ax - 0.06, y + 2.8, az + 2.9), -PI / 2, 3.6, 0.3, M.blue, "СТАРШИЙ МЕХАНИК · ОППЕРМАН В.В.", 0.15)   # над дверью, на стене со стороны бокса
+	var dx := x1 - 2.4; var dz := az + 1.6
+	k.box(_m(Color(0.72, 0.58, 0.4)), Vector3(1.6, 0.05, 0.8), Vector3(dx, y + 0.95, dz)); for e in [-0.75, 0.75]: k.box(_m(Color(0.66, 0.52, 0.36)), Vector3(0.05, 0.75, 0.75), Vector3(dx + e, y + 0.57, dz))
+	_laptop(Vector3(dx - 0.2, y + 0.975, dz + 0.05), PI)        # крышка у дальнего края стола, экран обращён к сидящему (кресло с южной стороны)
+	k.box(M.white, Vector3(0.3, 0.02, 0.21), Vector3(dx + 0.45, y + 0.99, dz - 0.05), Vector3(0, 0.2, 0)); k.cyl(M.red, 0.04, 0.035, 0.1, Vector3(dx + 0.6, y + 1.03, dz + 0.25), Vector3.ZERO, 10)   # бумаги, кружка
+	_office_chair(Vector3(dx - 0.1, y + 0.2, dz - 0.8), 0.0)
+	k.box(_m(Color(0.6, 0.62, 0.65)), Vector3(0.9, 1.9, 0.45), Vector3(x1 - 0.4, y + 1.17, az + 0.8), Vector3(0, PI / 2, 0))     # шкаф для документов
+	k.box(M.red, Vector3(0.3, 0.3, 0.1), Vector3(ax + 0.12, y + 1.3, az + 4.4)); k.box(M.white, Vector3(0.2, 0.06, 0.02), Vector3(ax + 0.18, y + 1.3, az + 4.4))     # аптечка
+	_lamp(Vector3((ax + x1) / 2.0, y + 2.6, az + 2.6), 1.6, 8.0, true)
+	_office_erkabaev(x1, az, y, pw, gl)
+
+## Прожектор на фасаде над воротами: горит в тёмное время
+func _flood(p: Vector3, energy: float, rng: float) -> void:
+	k.box(M.dark_grey, Vector3(0.34, 0.24, 0.1), p, Vector3(0.6, 0, 0)); k.box(M.light, Vector3(0.29, 0.19, 0.01), p + Vector3(0, -0.03, -0.045), Vector3(0.6, 0, 0)); k.box(M.steel, Vector3(0.05, 0.05, 0.16), p + Vector3(0, 0.06, 0.09))
+	_lamp(p + Vector3(0, -0.5, -1.6), energy, rng)
+
+## Простое оснащение цеха (если модель rmu_shop не собрана)
+func _rmu_simple(o: Vector3, y: float, x0: float, _x1: float, zb: float, zf: float) -> void:
 	for b in 3: k.box(M.steel_light, Vector3(5.5, 0.9, 0.5), Vector3(o.x - 9.0 + b * 6.0, y + 8.1, zf + 0.45))    # короба поднятых ворот
 	# кран-балка 5 т: подкрановые пути, мост, тельфер с крюком
 	for sz in [-7.6, 7.6]: k.box(M.yellow, Vector3(25.6, 0.4, 0.3), Vector3(o.x, y + 7.4, o.z + sz))
@@ -262,26 +298,6 @@ func _rmu(o: Vector3) -> void:
 	k.box(M.red, Vector3(0.5, 0.25, 1.1), Vector3(o.x - 2.5, y + 0.33, o.z + 2.0)); k.cyl(M.steel, 0.02, 0.02, 1.1, Vector3(o.x - 2.5, y + 0.8, o.z + 2.7), Vector3(-0.7, 0, 0), 6)
 	for i in 3: k.cyl(M.yellow, 0.1, 0.2, 0.6, Vector3(o.x - 1.2 + i * 0.5, y + 0.5, o.z + 2.4), Vector3.ZERO, 8)
 	k.box(_m(Color(0.6, 0.48, 0.3)), Vector3(1.2, 0.14, 0.8), Vector3(o.x + 3.4, y + 0.27, o.z - 6.5)); k.box(M.steel, Vector3(0.9, 0.4, 0.6), Vector3(o.x + 3.4, y + 0.54, o.z - 6.5)); k.cyl(M.rubber, 0.35, 0.35, 0.25, Vector3(o.x + 4.5, y + 0.33, o.z - 6.5), Vector3.ZERO, 14)
-	# служебный блок: модель rmu_off.glb (кабинеты старшего механика и инженера, инструментальная, комната приёма пищи, санузел, щитовая) и отделка assets/rooms/rmu_off.scn
-	if get_parent().has_method("_glb") and get_parent()._glb("rmu_off", Vector3(o.x, 0, o.z)): return
-	# без модели — простой кабинет старшего механика в северо-восточном углу: перегородки со стеклом, дверь, стол, стул, компьютер, шкаф
-	var ax := x1 - 8.4; var az := zb - 5.2           # угол кабинета (x: ax..x1, z: az..zb)
-	var pw := _m(Color(0.88, 0.9, 0.92))
-	var gl := _m(Color(0.75, 0.88, 0.95, 0.22), 0.05); gl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # прозрачное остекление — кабинет просматривается
-	k.box(pw, Vector3(8.4, 1.0, 0.1), Vector3((ax + x1) / 2.0, y + 0.7, az)); k.box(gl, Vector3(8.4, 1.4, 0.06), Vector3((ax + x1) / 2.0, y + 1.9, az)); k.box(pw, Vector3(8.4, 0.4, 0.1), Vector3((ax + x1) / 2.0, y + 2.8, az))
-	k.box(pw, Vector3(0.1, 1.0, 3.9), Vector3(ax, y + 0.7, az + 3.25)); k.box(gl, Vector3(0.06, 1.4, 3.9), Vector3(ax, y + 1.9, az + 3.25)); k.box(pw, Vector3(0.1, 2.8, 0.1), Vector3(ax, y + 1.6, az))
-	k.box(pw, Vector3(0.1, 0.4, 5.2), Vector3(ax, y + 2.8, az + 2.6)); k.box(pw, Vector3(8.5, 0.08, 5.3), Vector3((ax + x1) / 2.0, y + 3.04, az + 2.6))
-	k.box(_m(Color(0.4, 0.28, 0.18)), Vector3(0.9, 2.0, 0.05), Vector3(ax - 0.47, y + 1.2, az + 1.27))        # дверь открыта настежь (вдоль прохода, проём свободен)
-	_plate(Vector3(ax - 0.06, y + 2.8, az + 2.9), -PI / 2, 3.6, 0.3, M.blue, "СТАРШИЙ МЕХАНИК · ОППЕРМАН В.В.", 0.15)   # над дверью, на стене со стороны бокса
-	var dx := x1 - 2.4; var dz := az + 1.6
-	k.box(_m(Color(0.72, 0.58, 0.4)), Vector3(1.6, 0.05, 0.8), Vector3(dx, y + 0.95, dz)); for e in [-0.75, 0.75]: k.box(_m(Color(0.66, 0.52, 0.36)), Vector3(0.05, 0.75, 0.75), Vector3(dx + e, y + 0.57, dz))
-	_laptop(Vector3(dx - 0.2, y + 0.975, dz + 0.05), PI)        # крышка у дальнего края стола, экран обращён к сидящему (кресло с южной стороны)
-	k.box(M.white, Vector3(0.3, 0.02, 0.21), Vector3(dx + 0.45, y + 0.99, dz - 0.05), Vector3(0, 0.2, 0)); k.cyl(M.red, 0.04, 0.035, 0.1, Vector3(dx + 0.6, y + 1.03, dz + 0.25), Vector3.ZERO, 10)   # бумаги, кружка
-	_office_chair(Vector3(dx - 0.1, y + 0.2, dz - 0.8), 0.0)
-	k.box(_m(Color(0.6, 0.62, 0.65)), Vector3(0.9, 1.9, 0.45), Vector3(x1 - 0.4, y + 1.17, az + 0.8), Vector3(0, PI / 2, 0))     # шкаф для документов
-	k.box(M.red, Vector3(0.3, 0.3, 0.1), Vector3(ax + 0.12, y + 1.3, az + 4.4)); k.box(M.white, Vector3(0.2, 0.06, 0.02), Vector3(ax + 0.18, y + 1.3, az + 4.4))     # аптечка
-	_lamp(Vector3((ax + x1) / 2.0, y + 2.6, az + 2.6), 1.6, 8.0, true)
-	_office_erkabaev(x1, az, y, pw, gl)
 
 ## Кабинет инженера по планированию и учёту Еркабаева А.Е. — рядом с кабинетом старшего механика (общая перегородка),
 ## вдоль восточной стены: офисный стол, кресло, ноутбук, принтер, стеллажи с папками документации, доска с графиком ППР.
@@ -430,6 +446,10 @@ func _tyre(o: Vector3) -> void:
 
 # ============================== Склад ТМЦ и ГСМ (оснащение) ==============================
 func _store(o: Vector3) -> void:
+	# модель store_in.glb (простенки, ворота, кабинет кладовщика) и обстановка assets/rooms/store_in.scn; без них — простое оснащение коробками
+	if ResourceLoader.exists("res://assets/rooms/store_in.scn") and get_parent().has_method("_glb") and get_parent()._glb("store_in", Vector3(o.x, 0, o.z)):
+		for x in [-3.05, 3.05]: _flood(Vector3(o.x + x, _y(o.x, o.z) + 5.62, o.z - 8.16), 1.8, 13.0)
+		return
 	var y := _y(o.x, o.z) + 0.2
 	# освещение: подвесные светильники, свет горит постоянно
 	for x in [-10.0, 0.0, 10.0]:

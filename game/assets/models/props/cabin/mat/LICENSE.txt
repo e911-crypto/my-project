@@ -1,0 +1,3 @@
+Карты подготовлены из материалов ambientCG (https://ambientcg.com), лицензия CC0 1.0:
+hide — Leather037, fine — Plastic012A, cloth — Fabric030, weave — Fabric062, felt — Fabric034.
+Обработка: tools/town/pickup/cab_mat.py (уменьшение до 1024, снятие длинных волн, нормали и множитель цвета).

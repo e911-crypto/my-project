@@ -86,7 +86,7 @@ static func _cell(cx: int, cz: int) -> void:
 
 ## Технологическая дорога и площадки, м. Вверх больше, чем вниз: россыпь прикатывают буграми, а ямы грейдер засыпает
 static func haul(x: float, z: float) -> float:
-	var v: float = 0.055 * _a.get_noise_2d(x, z) + 0.045 * _b.get_noise_2d(x, z)
+	var v: float = 0.060 * _a.get_noise_2d(x, z) + 0.036 * _b.get_noise_2d(x, z)
 	return 0.012 + (v if v > 0.0 else v * 0.7)
 
 ## Площадки (стоянка, склад, АЗС) планируют чаще — там вдвое ровнее
@@ -143,7 +143,7 @@ static func _stamp(a: Vector2, b: Vector2, r: float, depth: float) -> void:
 			if i < 0 or j < 0 or i >= TW or j >= TH:
 				continue
 			var p: Vector2 = Vector2(TX + i * TC, TZ + j * TC)
-			var d: float = p.distance_to(p if a == b and p == a else Geometry2D.get_closest_point_to_segment(p, a, b)) if a != b else p.distance_to(a)
+			var d: float = p.distance_to(a) if a == b else p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
 			t[j * TW + i] -= depth * (1.0 - smoothstep(0.35, 1.0, d / r)) * (0.75 + 0.25 * sin(p.x * 1.3 + p.y * 0.9))
 
 ## Высота неровностей в точке, м (к среднему уровню полотна)

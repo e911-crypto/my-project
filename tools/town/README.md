@@ -9,6 +9,9 @@
 - `town_logic.py <map.json>` — проверка плана: связность дорожек, двери без подхода. Карту пишет игра: `--towncheck=<папка>`.
 - Звери с шерстью: `furlib.py` (тело, кости, волоски, усы) → `cat.py <папка> <ryzhiy|ryaba|kotenok> [тыс. волосков]`, `hamster.py`, клетка — `ham_cage.py <папка>`. Волоски лежат в `*_fur.bin`, рисует их `shaders/fur_strand.gdshader`.
 - Птицы: `birds.py <папка>` — шесть видов, машет крыльями `shaders/bird.gdshader`.
+- Голубь на проводе: `perch.py <папка>` → `pigeon_sit.glb` (система — `scripts/world/perch_birds.gd`).
+- Пикапы и ПАЗ: папка `pickup/`. Кузов и салон собирают `uaz_all.py`, `hil_all.py`, `l2_all.py <выход.glb> <модули…>`, ПАЗ — `paz_*.py`; общие части —
+  `pk_lib.py`, `pk_in.py`, `body_lib.py`, `mesh_lib.py`; `charms.py` — подвески на зеркало; `vw.py`, `pxhit.py` — просмотр и луч по точке кадра. Нужны bpy и OpenCV.
 - КПП: `bld_kpp.py` (запуск — `bld_kpp_run.py`). `thin_edges.py` — тонкие рамы и откосы фасадов без штрихов вдали.
 - `glbw.py` — запись glb; `get.py` — загрузка исходников (CC0/CC-BY, источники и лицензии — `LICENSE.txt` в папках `game/assets/*`).
 

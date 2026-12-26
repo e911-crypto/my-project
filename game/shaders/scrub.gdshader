@@ -43,6 +43,7 @@ void vertex() {
 		float sway = L.y * L.y * clamp(0.02 + ws * 0.022, 0.0, 0.3) * (0.35 + 1.1 * gust) * mix(1.0, 0.45, shrub); vec2 jt = vec2(sin(anim_time * 4.1 + rn * 50.0 + r.x * 9.0), cos(anim_time * 3.7 + rn * 31.0)) * 0.010 * leaf * min(ws, 6.0) * 0.5;
 		vec3 q = vec3(p.x, y, p.y) + L; q.xz += wd * sway + jt; q.y -= sway * sway * 0.4 / max(L.y, 0.05);
 		vec3 V = cam - q; float dv = length(V); V /= max(dv, 1e-3); vec3 sd = normalize(cross(normalize(tg), V) + vec3(1e-5));
+		if (leaf * shrub > 0.5) { float tw = (fract(rn * 23.7) - 0.5) * 2.3; sd = normalize(sd * cos(tw) + cross(normalize(tg), sd) * sin(tw)); }      // лист повёрнут как вырос, а не лицом к камере
 		float px = dv / (0.5 * VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1])); if (PROJECTION_MATRIX[3][3] > 0.5) px = 0.006;      // проход теней: ширина как есть
 		q += sd * UV.x * max(UV2.x * wide, px * mix(0.42, 0.7, shrub)) * 0.5; VERTEX = q - o; v_w = q;
 		vec3 gn = normalize(vec3(-g.x, 1.0, -g.y)), ball = normalize(vec3(L.x, L.y * 0.7, L.z) + vec3(1e-4)); v_nrm = normalize(gn * 0.55 + ball * 0.9 + sd * UV.x * 0.35 + (vec3(rn, fract(rn * 7.3), fract(rn * 13.7)) - 0.5) * 0.8);

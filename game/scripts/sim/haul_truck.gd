@@ -58,7 +58,7 @@ static func create(s: Dictionary) -> HaulTruck:
 		t.door_pivot = Node3D.new(); t.door_pivot.name = "DoorPivot"; t.door_pivot.position = DOOR_HINGE; vis.add_child(t.door_pivot)
 		chassis.remove_child(dm); t.door_pivot.add_child(dm); dm.position = -DOOR_HINGE
 	var piv: Vector3 = TruckV2.v3(TruckV2.meta().piv) if t.v2 else ModelHD785.BODY_PIVOT
-	t.body_pivot = Node3D.new(); t.body_pivot.position = piv; vis.add_child(t.body_pivot)
+	t.body_pivot = Node3D.new(); t.body_pivot.name = "BodyPivot"; t.body_pivot.position = piv; vis.add_child(t.body_pivot)
 	t.body_pivot.add_child(TruckV2.part("body") if t.v2 else (GlbModel.load_merged(GLB + "hd785_body.glb") if hi else ModelHD785.body()))
 	if t.v2:
 		var dr := TruckV2.part("door")

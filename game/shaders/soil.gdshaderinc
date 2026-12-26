@@ -3,9 +3,9 @@
 // Числа состояния считает game/scripts/sim/soiling.gd по пробегу, влажности грунта, дождю и пылевым выбросам.
 global uniform sampler3D soil_noise : repeat_enable, filter_linear_mipmap;
 uniform vec3 part_org = vec3(0.0);                                    // начало детали в осях машины, м
-instance uniform vec4 soil = vec4(0.0);                               // x — осевшая пыль сверху, y — пыль на бортах и сзади, z — грязь из-под колёс, w — её влажность
-instance uniform vec4 soil_w = vec4(0.0);                             // колёса: x — протектор, y — боковина, z — грунт в канавках; w — промоины дождя
-instance uniform float soil_film = 0.0;                                // вода на колесе: 0 — сухое, 1 — только что из лужи (Soiling.film)
+instance uniform vec4 soil : instance_index(9) = vec4(0.0);                               // x — осевшая пыль сверху, y — пыль на бортах и сзади, z — грязь из-под колёс, w — её влажность
+instance uniform vec4 soil_w : instance_index(10) = vec4(0.0);                             // колёса: x — протектор, y — боковина, z — грунт в канавках; w — промоины дождя
+instance uniform float soil_film : instance_index(11) = 0.0;                                // вода на колесе: 0 — сухое, 1 — только что из лужи (Soiling.film)
 const vec3 DUST = vec3(0.330, 0.285, 0.232);                          // высохшая пыль дороги, линейное альбедо
 const vec3 MUD_DRY = vec3(0.215, 0.175, 0.135);
 const vec3 MUD_WET = vec3(0.075, 0.056, 0.041);

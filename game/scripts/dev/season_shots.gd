@@ -26,7 +26,9 @@ static func _watch(m, dir: String) -> Array:
 			"scale": scale = float(w[1])
 			"run": await _run(m, " ".join(w.slice(1)))
 			"quit": return []
-			_: out.append(s.strip_edges())
+			_:
+				if s.split(":").size() > 9: out.append(s.strip_edges())
+				else: print("НЕ ВИД И НЕ КОМАНДА: ", s)
 	return out if not out.is_empty() else ["go"]      # одни команды без кадров: очередь идёт дальше, а не ждёт кадр
 ## Команда run <файл.gd> [слова]: сценарий с диска, без перезапуска мира — static func run(m, args: PackedStringArray)
 static func _run(m, q: String) -> void:
@@ -65,8 +67,17 @@ static func run(m, dir: String) -> void:
 		if scale > 0.0: full = scale
 		var k: PackedStringArray = st.split(":"); var t0 := Time.get_ticks_msec(); G.start_month = int(k[1]) - 1; G.start_day = int(k[2]); G.start_hour = int(k[3]); G.minutes = 0.0; e._veg_day = -1; _tm = t0; _tl = []
 		W.wind_fix = float(k[10]) if k.size() > 10 and k[10] != "" else (0.6 if k[4] == "snow" else -1.0); W.aim(k[4], true); W.hold = -1.0; W._ft = 99.0; e.wet_fixed = float(k[8]); e.weather_timer = 1.0e9; VegWater.jump((int(k[1]) - 1) * 30.4 + int(k[2]), float(k[8]) if int(k[1]) in [4, 5, 6, 7, 8, 9] else 0.0); SF.base.fill(0.0); SF.hs = float(k[5]); SF.fresh = minf(SF.hs, 0.06); SF.glaze = float(k[7]); SF.storm = float(k[6])
+		for ar: PackedFloat32Array in [SF.gone, SF.pile, SF.pack]:
+			ar.fill(0.0)
 		if SF.hs > 0.0:
 			var R := SnowField.blow(m.terrain.h, m.terrain.n, W.ang); SF.pat = R[0]; SF.expo = R[1]; SF._ang = W.ang
+			SF.sweep(0.0, 0.0, 3000.0, {"snow": 0.06, "blizzard": 0.14}.get(k[4], 0.025))      # дороги и дворы уже чистили: валы по обочинам, под снегопадом поверх лёг свежий
+		if DustStorm.me != null:
+			DustStorm.me.sigma = 0.0
+			if k[4] == "dust":
+				e.ground_wet = float(k[8])
+				DustStorm.me.settle(e)
+				SF.storm = 0.0
 		SF.upload(); var c: PackedStringArray = str(k[9] if k.size() > 9 else a.view).split(","); var dv: Array = DemoFleet.view(m, c) if c[0] in ["eye", "@"] else []
 		if not dv.is_empty(): var vo: Vector3 = (dv[0] as Transform3D).origin; c = PackedStringArray([str(vo.x), str(vo.y), str(vo.z), "0", "0", "0.5", str(dv[1])])
 		var x := float(c[0]); var z := float(c[2]); var y: float = float(c[1]) if float(c[1]) > -900.0 else m.terrain.height_at(x, z) + 1000.0 + float(c[1])
@@ -79,12 +90,30 @@ static func run(m, dir: String) -> void:
 			G.fixed_dt = 1.0
 			for i in 20: await RenderingServer.frame_post_draw      # прогрев света неба без геометрии: программный рендер считает вершины одним потоком
 		for g: GPUParticles3D in [Precip.me.rain, Precip.me.snow]: if g.emitting: g.preprocess = g.lifetime; g.restart()
+		for g: GPUParticles3D in [Precip.me.rain, Precip.me.snow]:
+			g.visible = g.emitting      # мир замер: капли прошлого дождливого кадра сами не долетят и видны в ясном небе
 		G.fixed_dt = 0.0
 		await SnapSettle.run(m, k[4], cam.global_position)
 		_sky_key = wk; lap("небо"); mem("небо прогрето"); if TownProps.me != null: TownProps.me._t = 0.0      # фонари включаются раз в секунду — перед снимком сразу
+		if Icicles.me != null:      # до отсева: узлы сосулек и капель появляются у ближних зданий
+			if not Icicles.me.has_meta("ice"):      # лёд задан отдельной командой — не трогать
+				Icicles.me.jump()
+			Icicles.me.drip = Icicles.melt()
+			Icicles.me.sync()
+		if RoadNear.me != null:
+			RoadNear.me.settle(cam.global_position)
+		if MachineSnow.me != null:
+			MachineSnow.me.settle()
+		if RoofSnow.me != null:
+			RoofSnow.me.sync()
+		if StormDrains.me != null:
+			StormDrains.me.shot()
+		if WaterDrips.me != null:
+			WaterDrips.me.shot()
 		if not a.has("nozond"): await RoomSet.warm(cam); lap("зонды")      # внутри помещения — сначала снимок для отражений
 		RayScene.ensure(); if not RayScene.me.on: RayScene.me.build(true)      # деревья лучей — до кадра
 		lap("лучи"); mem("деревья лучей")
+		CabinLight.settle()      # до отсева: погашенные лампы в кадр не отбираются
 		if int(a.get("cull", "1")) > 0: ShotCull.mask = cm; RenderingServer.render_loop_enabled = false; await ShotCull.aim(m, cam, float(vp.size.x)); RenderingServer.render_loop_enabled = true; lap("отсев"); TexUnpack.visible(ShotCull.L, ShotCull.CAM | ShotCull.CAST); lap("текстуры")
 		if a.has("only"):      # отладка: в кадре только названные ветви мира
 			for n in m.get_children(): if n is Node3D and not str(n.name).contains("Environment") and not str(a.only).split(",").has(str(n.name)) and n != m.rig: n.visible = false
@@ -92,8 +121,10 @@ static func run(m, dir: String) -> void:
 		for l: Label3D in m.find_children("*", "Label3D", true, false): if l.billboard != BaseMaterial3D.BILLBOARD_DISABLED: l.visible = false      # подписи над людьми — для игры, в снимке их нет
 		if k.size() > 11: AirShot.put(k[11])      # самолёты и птицы в кадре
 		if WaterDrips.me != null: WaterDrips.me.shot()
+		for d: Node in m.find_children("LiveDash", "Node", true, false):      # стрелки приборов — в установившемся положении
+			(d as LiveDash).settle()
 		Wipers.settle(); for l: VehicleLights in VehicleLights.all: l._process(0.0)      # техника замерла: яркость фар — под привыкание глаза этого кадра
-		e._ex = 0.0; await _think(m, 2)      # выдержка считается сценарием, рисовать для неё нечего
+		e._ex = 0.0; e._roof_t = 0.0; await _think(m, 2)      # выдержка считается сценарием, рисовать для неё нечего
 		var t1 := Time.get_ticks_msec(); cam.cull_mask = cm; e.sun.shadow_enabled = true; vp.scaling_3d_scale = full; if int(a.get("cull", "1")) > 0: ShotCull.on(m, cam)
 		if OS.get_environment("KADR") == "1" and _new_pipes(m):      # своя сборка движка: сначала мелкий кадр — все нужные конвейеры собираются разом в четыре потока
 			OS.set_environment("KADR_SKIP", "1"); await RenderingServer.frame_post_draw; OS.set_environment("KADR_SKIP", "0"); lap("заказ")

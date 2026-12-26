@@ -32,6 +32,7 @@ func decorate(o: Vector3, wing_x: Array, cz1: float, wl: float, half_bar: float,
 	sports(o.x + 13.0, z_tip + 14.0); dryer(260.2, 237.6)
 	banner(291.6, 228.0, PI, 3.0, 1.2, "rasporyadok")
 	for q: Array in TUBS: tp.add("tub", q[0], q[1], 0.0, 0.5)
+	TyreBeds.place(self)
 	k.build(self)
 
 # ---------- элементы ----------
@@ -189,7 +190,4 @@ func sports(x: float, z: float) -> void:
 
 ## Сушилка для белья (летняя), зимой — пустая
 func dryer(x: float, z: float) -> void:
-	var y := _y(x, z)
-	for sx in [-3.0, 3.0]:
-		k.cyl(M.steel_light, 0.04, 0.04, 2.0, Vector3(x + sx, y + 1.0, z)); k.box(M.steel_light, Vector3(0.04, 0.04, 1.6), Vector3(x + sx, y + 2.0, z))
-	for sz in [-0.6, 0.0, 0.6]: k.box(M.steel, Vector3(6.0, 0.01, 0.01), Vector3(x, y + 1.98, z + sz))
+	Laundry.make(self, Vector3(x, _y(x, z), z))

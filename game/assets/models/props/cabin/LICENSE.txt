@@ -1,0 +1,1 @@
+Собственная работа: модель построена сценариями tools/town/pickup (cabin_things.py, charm_v.py); чужих сеток нет. Карты в папке mat — см. mat/LICENSE.txt.

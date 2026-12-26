@@ -28,7 +28,7 @@ instance uniform float wind_k = 1.0;
 instance uniform float phase = 0.0;
 instance uniform vec4 bend = vec4(0.0);
 instance uniform float hip_bend = 0.0;
-instance uniform vec2 hip_flex = vec2(0.0);  // сгиб в тазобедренных 0..1 (левый, правый) — подол куртки ложится на бёдра
+instance uniform vec2 hip_flex : instance_index(6) = vec2(0.0);  // сгиб в тазобедренных 0..1 (левый, правый) — подол куртки ложится на бёдра
 varying float crease;
 
 void vertex() {

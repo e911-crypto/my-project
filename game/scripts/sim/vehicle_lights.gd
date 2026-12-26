@@ -88,7 +88,7 @@ static func _cut(d: Array) -> ArrayMesh:
 
 ## Что включено: ближний — всегда на ходу (правила: и днём), дальний — в темноте без встречных, маяк — при работающем двигателе
 func _logic(dt: float) -> void:
-	var e = G.world.env_ctrl; var dark: float = 1.0 - (e.daylight if e != null else 1.0); var foul: bool = e != null and e.weather in ["fog", "blizzard", "rain", "snow"]
+	var e = G.world.env_ctrl; var dark: float = 1.0 - (e.daylight if e != null else 1.0); var foul: bool = e != null and e.weather in ["fog", "blizzard", "rain", "snow", "dust"]
 	var sp := 0.0; var run := false; var bp := 0.0; var bk := false; var yr := 0.0
 	if v is WheeledVehicle:
 		sp = v.linear_velocity.dot(v.global_transform.basis.z); run = v.engine_on and not (v.parked and absf(sp) < 0.1); bk = v.reverse; yr = v.angular_velocity.y

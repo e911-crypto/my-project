@@ -51,7 +51,7 @@ void vertex() {
 		// цвет: солома, зелень низин, сизая полынь, белёсые ости ковыля; у корня темнее
 		float gr = vm.b * (0.55 + 0.6 * UV2.y); vec3 season = lf_season(veg_color);
 		vec3 c = mix(vec3(0.262, 0.222, 0.092), vec3(0.155, 0.183, 0.066), clamp(gr * 0.75, 0.0, 1.0)); c = mix(c, vec3(0.150, 0.127, 0.060), step(0.66, UV2.y) * 0.7) * season;
-		c = mix(c, vec3(0.36, 0.325, 0.215), feather * smoothstep(0.55, 1.0, t)); c = mix(c, mix(vec3(0.165, 0.180, 0.130), vec3(0.265, 0.285, 0.225), t), sage);
+		c = mix(c, vec3(0.36, 0.325, 0.215), feather * smoothstep(0.55, 1.0, t)); c = mix(c, mix(vec3(0.140, 0.142, 0.092), vec3(0.232, 0.236, 0.172), t), sage);
 		c *= mix(mix(0.32, 0.80, smoothstep(14.0, 60.0, d)), 1.0, smoothstep(0.0, 0.7, t)) * (0.8 + 0.4 * r2.y / 0.96); c = mix(c, vec3(0.30, 0.262, 0.212), 0.5 * exp(-max(lf_road(p), 0.0) / 8.0));
 		v_col = mix(c, vec3(0.75, 0.78, 0.83), smoothstep(0.1, 0.6, ground_snow) * 0.35 * t);
 	}

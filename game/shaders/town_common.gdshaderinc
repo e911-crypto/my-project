@@ -35,6 +35,7 @@ varying float cinst;
 #include "res://shaders/land_fields.gdshaderinc"
 #include "res://shaders/land_ground.gdshaderinc"
 #include "res://shaders/snow_layer.gdshaderinc"
+#include "res://shaders/road_rough.gdshaderinc"
 
 void vertex() {
 #ifdef FRINGE
@@ -66,7 +67,7 @@ void fragment() {
 	vec3 n = normalize(wnrm), dwx = dFdx(wpos), dwy = dFdy(wpos), c, a; vec2 p = wpos.xz, g; float pxm = max(length(dwx), length(dwy)), rgh = 0.9, spc = 0.35, por = 0.6, hol = 0.0, keep = 1.0;
 	float n1 = lf_noise(p / 7.0 + 3.0), n2 = lf_noise(p / 1.9 + 11.0), n3 = lf_noise(p / 23.0 + 5.0);
 	if (kind == 0) {
-		n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.75));
+		vec3 rr = rr_asph(p, pxm); n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.75)); n = normalize(vec3(-rr.x, 1.0, -rr.y) + n - vec3(0.0, 1.0, 0.0));      // волны, просадки у люков и над траншеями
 		vec2 g2; vec3 c2, a2; hexsmp(p, 2.0, dwx.xz, dwy.xz, c, g, a); float fine = 1.0 - smoothstep(0.004, 0.030, pxm);
 		float l = dot(c, vec3(0.33)); c = mix(vec3(l), c, 0.45); float mot = (lf_noise(p / 0.40 + 21.0) - 0.5) * 0.22 + (lf_noise(p / 0.11 + 47.0) - 0.5) * 0.30 + (lf_noise(p / 0.030 + 77.0) - 0.5) * 0.46 * (1.0 - smoothstep(0.010, 0.040, pxm)) + (lf_noise(p / 0.0095 + 9.0) - 0.5) * 0.60 * fine; c = vec3(0.046) + (c - vec3(0.046)) * mix(0.62, 0.95, fine); c = max(c * (1.0 + mot), vec3(0.006));
 		float age = n3 * 0.6 + n1 * 0.4, sy = p.y + (lf_noise(p / 1.7 + 71.0) - 0.5) * 0.10 + (lf_noise(p / 0.16 + 33.0) - 0.5) * 0.035 + (lf_noise(p / 0.035 + 5.0) - 0.5) * 0.012, seam_x = abs(fract(sy / 3.75 + 0.27) - 0.5) * 3.75, sy_px = abs(dwx.z) + abs(dwy.z);                      // вяжущее выгорает пятнами; полосы укладчика 3,75 м
@@ -91,7 +92,7 @@ void fragment() {
 			if (bare > 0.5 && er > -1.35 && er < 0.55) { float tongue = smoothstep(0.34, 0.80, lf_noise(p / 1.15 + 31.0)), bite = 0.50 + 0.45 * tongue + 0.22 * lf_noise(p / 0.36 + 12.0) + 0.12 * lf_noise(p / 0.10 + 2.0); if (er > -bite) discard; }
 			float dk = bare * smoothstep(-2.4, -0.75, er + (lf_noise(p / 0.9 + 44.0) - 0.5) * 1.3 + (lf_noise(p / 0.23 + 7.0) - 0.5) * 0.45) * (1.0 - smoothstep(0.55, 0.9, er));
 			c = mix(c, vec3(0.330, 0.292, 0.238) * (0.78 + 0.44 * lf_noise(p / 0.055 + 3.0)) * (0.86 + 0.28 * lf_noise(p / 0.45 + 9.0)), dk * (0.45 + 0.45 * smoothstep(0.35, 0.65, lf_noise(p / 0.17 + 19.0)))); rgh = mix(rgh, 0.95, dk); g *= 1.0 - 0.35 * dk; }
-		if (gv > 0.004) { DgS B = dg_sample(dg_pad_d, dg_pad_n, dg_pad_a, p / 2.3, dwx.xz / 2.3, dwy.xz / 2.3, vec2(0.0), 0.0); float gk = smoothstep(0.62, 0.80, gv * 1.25 + (B.a.b - 0.5) * 0.7 * fine + (n2 - 0.5) * 0.25); c = mix(c, vec3(0.262, 0.232, 0.190), clamp(gv * 0.75, 0.0, 0.7)); c = mix(c, B.c * vec3(1.02, 1.0, 0.95), gk); g = mix(g, B.g, gk); a = mix(a, B.a, gk); rgh = mix(rgh, 0.94, max(gk, gv)); } hol = smoothstep(0.62, 0.80, n1 * 0.7 + n2 * 0.3) * 0.75; g *= 0.75 * fine;
+		if (gv > 0.004) { DgS B = dg_sample(dg_pad_d, dg_pad_n, dg_pad_a, p / 2.3, dwx.xz / 2.3, dwy.xz / 2.3, vec2(0.0), 0.0); float gk = smoothstep(0.62, 0.80, gv * 1.25 + (B.a.b - 0.5) * 0.7 * fine + (n2 - 0.5) * 0.25); c = mix(c, vec3(0.262, 0.232, 0.190), clamp(gv * 0.75, 0.0, 0.7)); c = mix(c, B.c * vec3(1.02, 1.0, 0.95), gk); g = mix(g, B.g, gk); a = mix(a, B.a, gk); rgh = mix(rgh, 0.94, max(gk, gv)); } hol = max(smoothstep(0.62, 0.80, n1 * 0.7 + n2 * 0.3) * 0.35, smoothstep(0.0015, 0.0090, rr.z + (n2 - 0.5) * 0.002)); g *= 0.75 * fine;
 #ifdef PAINT
 		// Разметка: краска валиком по зерну. Колёса снимают её с вершин зёрен, она лопается по трещинам и отлетает чешуйками; UV — метры вдоль и поперёк, UV2 — размер полосы
 		float t2 = p.y > 148.0 && p.y < 158.0 ? exp(-pow((abs(abs(p.y - 153.2) - 1.8) - 0.85) / 0.42, 2.0)) : 0.0, tk = max(trk, t2), hb = clamp((a.r - 0.45) * 2.2, 0.0, 1.0);

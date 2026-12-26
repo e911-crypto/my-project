@@ -35,6 +35,11 @@ static func put(w: Node3D, spec: String) -> void:
 		print("МАШИНА ", list.size() - 1, " ", q[0], " №", a.number, " место ", a.global_position, " габарит x ", snappedf(bb.position.x, 0.01), "…", snappedf(bb.end.x, 0.01), " y ", snappedf(bb.position.y, 0.01), "…", snappedf(bb.end.y, 0.01), " z ", snappedf(bb.position.z, 0.01), "…", snappedf(bb.end.z, 0.01), " граней ", tri)
 ## Машина по обозначению: число — из этого списка, d0… — буровой станок, t0… — самосвал
 static func unit(w: Node, id: String) -> Node3D:
+	if id.begins_with("#"):      # бортовой номер машины карьера
+		for v: Variant in w.get("vehicles"):
+			if is_instance_valid(v) and str(v.get("number")) == id.substr(1):
+				return v
+		return null
 	if id.is_valid_int(): return list[int(id)]
 	var n := int(id.substr(1)); for c in w.get_children(): if (id[0] == "d" and c is DrillRig) or (id[0] == "t" and c is HaulTruck) or (id[0] == "x" and c is Excavator):
 		if n == 0: return c

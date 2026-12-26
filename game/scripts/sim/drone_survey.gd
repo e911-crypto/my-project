@@ -53,7 +53,7 @@ func why() -> String:
 	if w != null and is_instance_valid(w):
 		if w.now.length() > WIND: return "ветер %d м/с" % int(w.now.length())
 		if w.rain > 0.3: return "дождь"
-	if str(e.weather) in ["fog", "snow", "blizzard", "storm", "rain"]: return "нет видимости"
+	if str(e.weather) in ["fog", "snow", "blizzard", "storm", "rain", "dust"]: return "нет видимости"
 	return ""
 func start(z: int) -> bool:
 	if state != "idle": return false

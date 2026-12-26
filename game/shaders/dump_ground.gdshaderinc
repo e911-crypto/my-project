@@ -54,13 +54,17 @@ DgS dg_sample(sampler2D td, sampler2D tn, sampler2D ta, vec2 st, vec2 dx, vec2 d
 		vec2 h = dg_h2(v + 17.0); float an = h.x * 6.2831853; float ca = cos(an), sa = sin(an);
 		mat2 R = mat2(vec2(ca, sa), vec2(-sa, ca));
 		vec2 uv = R * st + h * 7.13; vec2 tM = R * fM, tm = R * fm, ddx = tM / float(nt), ddy = tm;
-		if (par > 0.0) {                                                // смещение по лучу: 12 шагов и уточнение между последними двумя
+		if (par > 0.0) {                                                // смещение по лучу: 12 шагов и уточнение
 			vec2 dv = R * vt * par * 0.0833; float lp = 0.0, dp = 1.0 - textureGrad(ta, uv, ddx, ddy).b; float l = 0.0;
 			for (int k = 0; k < 12; k++) {
 				if (l >= dp) break;
 				lp = l - dp; l += 0.0833; uv -= dv; dp = 1.0 - textureGrad(ta, uv, ddx, ddy).b;
 			}
-			float e = l - dp; uv += dv * clamp(e / max(e - lp, 1e-3), 0.0, 1.0);
+			if (l > 0.0) {      // точка входа — делением пополам: одна линейная прикидка на отвесной грани камня давала ступеньки полосками (кадр 154)
+				vec2 u0 = uv + dv; float h0 = l - 0.0833, e0 = -lp, e1 = l - dp;
+				for (int k = 0; k < 4; k++) { vec2 um = (u0 + uv) * 0.5; float hm = (h0 + l) * 0.5, em = hm - 1.0 + textureGrad(ta, um, ddx, ddy).b; if (em >= 0.0) { uv = um; l = hm; e1 = em; } else { u0 = um; h0 = hm; e0 = -em; } }
+				uv = mix(uv, u0, clamp(e1 / max(e1 + e0, 1e-4), 0.0, 1.0));
+			}
 		}
 		vec3 a = dg_tap(ta, uv, tM, tm, nt).rgb; vec2 n = dg_tap(tn, uv, tM, tm, nt).rg * 2.0 - 1.0;
 		float k = wi * (0.12 + a.b * a.b);                              // на стыке ячеек виден тот камень, который выше
@@ -80,10 +84,15 @@ void dump_ground(vec3 w, vec3 wx, vec3 wy, vec3 n, vec3 view_w, float dist, floa
 	float nm = textureGrad(nz_t, w.xz * 0.027 + vec2(0.63, 0.18), wx.xz * 0.027, wy.xz * 0.027).r;        // пятна 2–5 м
 	float ns = textureGrad(nz_t, w.xz * 0.17 + vec2(0.05, 0.71), wx.xz * 0.17, wy.xz * 0.17).r;         // мелкая рвань кромок
 	float near = 1.0 - smoothstep(8.0, 14.0, dist);
-	vec2 vt = view_w.xz / max(dot(view_w, n), 0.25) - n.xz; vt *= min(1.0, 1.9 / max(length(vt), 1e-3));      // сдвиг луча вдоль поверхности на единицу глубины, в плане
-	vec2 p = w.xz; vec2 dx = wx.xz, dy = wy.xz;
-	float side = step(n.y + (ns - 0.5) * 0.10, 0.73);                             // круче 43° — проекция сбоку: рисунок нигде не тянется больше чем в 1,4 раза; граница рваная
-	if (side > 0.5) { p = abs(n.x) > abs(n.z) ? w.zy : w.xy; dx = abs(n.x) > abs(n.z) ? wx.zy : wx.xy; dy = abs(n.x) > abs(n.z) ? wy.zy : wy.xy; near = 0.0; }
+	// Рисунок ложится по плоскости самого откоса: 8 сторон света × 3 уклона (0°, 38°, 70°), вытяжка не больше 1,08; границы рваные по шуму.
+	// Прежде до 43° рисунок клался сверху, круче — сбоку: на валах щебень тянулся чешуёй (кадр 151)
+	float ny = n.y + (ns - 0.5) * 0.08, tilt = ny > 0.89 ? 0.0 : (ny > 0.59 ? 0.663 : 1.222); vec3 pT = vec3(1.0, 0.0, 0.0), pB = vec3(0.0, 0.0, 1.0);
+	if (tilt > 0.0) {
+		float az = floor(atan(n.z, n.x) / 0.78539816 + 0.5 + (ns - 0.5) * 0.5) * 0.78539816, ca = cos(az), sa = sin(az), ct = cos(tilt);
+		pT = vec3(-sa, 0.0, ca); pB = vec3(ca * ct, -sin(tilt), sa * ct); if (tilt > 1.0) near = 0.0;
+	}
+	vec2 vt = vec2(dot(view_w, pT), dot(view_w, pB)) / max(dot(view_w, n), 0.25) - vec2(dot(n, pT), dot(n, pB)); vt *= min(1.0, 1.9 / max(length(vt), 1e-3));      // сдвиг луча вдоль поверхности на единицу глубины
+	vec2 p = vec2(dot(w, pT), dot(w, pB)), dx = vec2(dot(wx, pT), dot(wx, pB)), dy = vec2(dot(wy, pT), dot(wy, pB));
 	// следы шин на месте разгрузки: уклон отпечатка и накатка
 	vec2 rut = vec2(0.0); float occ = 0.0, lug = 0.0; vec2 sp = (w.xz - dg_box.xy) * dg_box.zw;
 	if (sp.x > 0.0 && sp.y > 0.0 && sp.x < 1.0 && sp.y < 1.0) {
@@ -139,8 +148,8 @@ void dump_ground(vec3 w, vec3 wx, vec3 wy, vec3 n, vec3 view_w, float dist, floa
 	// мягкие неровности 0,6–2 м (следы ножа, осадка) — уклон по шуму
 	float e = 0.35; float b0 = textureGrad(nz_t, w.xz * 0.052, wx.xz * 0.052, wy.xz * 0.052).r, bx = textureGrad(nz_t, (w.xz + vec2(e, 0.0)) * 0.052, wx.xz * 0.052, wy.xz * 0.052).r, bz = textureGrad(nz_t, (w.xz + vec2(0.0, e)) * 0.052, wx.xz * 0.052, wy.xz * 0.052).r;
 	vec2 und = vec2(bx - b0, bz - b0) / e * 0.13 * (1.0 - smoothstep(60.0, 200.0, dist));
-	g = g * mix(1.0, 0.6, tk) * (1.0 - smoothstep(80.0, 260.0, dist) * 0.6) + und + rut;
-	vec3 gw = side > 0.5 ? (abs(n.x) > abs(n.z) ? vec3(0.0, g.y, g.x) : vec3(g.x, g.y, 0.0)) : vec3(g.x, 0.0, g.y);
+	g = g * mix(1.0, 0.6, tk) * (1.0 - smoothstep(80.0, 260.0, dist) * 0.6); vec2 gp = und + rut;
+	vec3 gw = pT * g.x + pB * g.y + vec3(gp.x, 0.0, gp.y);
 	nrm = normalize(n - (gw - n * dot(gw, n)));
 	alb = clamp(c, vec3(0.015), vec3(0.62)); rough = clamp(0.86 + 0.14 * a.g - damp * 0.05, 0.85, 1.0); ao = a.r * (1.0 - occ * 0.75); hgt = a.b; alb *= 1.0 - occ * 0.5;
 }

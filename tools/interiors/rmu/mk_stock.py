@@ -1,6 +1,6 @@
 """Коробки фильтров, бочки и канистры склада (предметы игры) → bld/stock.glb: box_<i> (по порядку cats.json), drum_<k>, can_<k>; начало координат — середина предмета."""
 import json, sys, math, os, numpy as np, cv2
-S = '/tmp/claude-0/s/858335381994/scratchpad'; D = S + '/rmu48/room/signs_stock'; import bpy
+S = '/tmp/claude-0/s/718508550657/scratchpad/m48/rmu'; D = S + '/rmu48/room/signs_stock'; import bpy
 from rlib import *
 import rm_mats, rm_lib as L, rm_tools as T
 sg = {k: tuple(v) for k, v in json.load(open(D + '/signs.json')).items()}; A0 = cv2.imread(D + '/signs.png'); H0, W0 = A0.shape[:2]; cats = json.load(open(D + '/cats.json')); n = len(cats); cut = lambda k: A0[int(sg[k][1] * H0):int(sg[k][3] * H0), int(sg[k][0] * W0):int(sg[k][2] * W0)]

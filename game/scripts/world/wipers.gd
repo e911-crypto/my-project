@@ -23,10 +23,13 @@ const SPEC: Dictionary = {
 	"kamaz_cab": [[Vector3(-1.05, 2.10, 3.78), Vector3(1.05, 2.78, 4.10), Vector3(0, 0.32, 0.95), [3, 0.62, -0.64, -0.05, 0.10, 0.55, 6.0, 118.0]]],
 	"sdm25_frame": [[Vector3(-0.84, 2.03, -1.12), Vector3(0.84, 3.62, -0.85), Vector3(0, -0.11, 0.99), [1, 0.0, 0.0, 0.02, 0.32, 1.16, 47.0, 133.0]]],
 	"dml": [[Vector3(1.08, 2.20, 4.88), Vector3(2.58, 3.52, 5.25), Vector3(0, -0.21, 0.98), [1, 0.0, 0.0, 0.99, 0.26, 0.96, -139.0, -41.0]]],
-	"paz": [[Vector3(-1.08, 1.22, 2.85), Vector3(1.08, 2.70, 3.38), Vector3(0, 0.26, 0.97), [2, 0.98, -0.52, -0.03, 0.18, 0.84, 7.0, 112.0]]],
-	"hilux": [[Vector3(-0.80, 1.28, 0.28), Vector3(0.80, 1.82, 1.20), Vector3(0, 0.88, 0.47), [2, 0.56, -0.72, -0.03, 0.12, 0.60, 4.0, 98.0]]],
-	"l200": [[Vector3(-0.78, 1.26, 0.30), Vector3(0.78, 1.80, 1.16), Vector3(0, 0.87, 0.50), [2, 0.56, -0.72, -0.03, 0.12, 0.58, 4.0, 98.0]]],
-	"patriot": [[Vector3(-0.83, 1.33, 0.38), Vector3(0.83, 1.95, 0.94), Vector3(0, 0.66, 0.75), [2, 0.60, -0.70, -0.03, 0.12, 0.56, 4.0, 100.0]]],
+	# пантограф ПАЗа: ось на кузове (x, y), плечо рычага, длина щётки, углы покоя и дальнего края от горизонтали наружу, вынос оси ведомого рычага
+	"paz_front_glass": [[Vector3(-0.90, 1.55, 2.70), Vector3(0.90, 2.80, 3.00), Vector3(0, 0.118, 0.993), ["panto", 0.885, 1.505, 0.705, 0.730, 141.0, 99.0, Vector2(-0.048, -0.022)]]],
+	# УАЗ Пикап: оси (0,594) и (−0,044) по снимку, щётки в покое лежат к правому борту
+	"l200_glass_f": [[Vector3(-0.77, 1.28, 0.36), Vector3(0.77, 1.72, 1.34), Vector3(0, 0.907, 0.421), [2, 0.545, 0.0, 0.022, 0.13, 0.62, 174.0, 84.0, true]]],
+	"patriot_glass_f": [[Vector3(-0.74, 1.34, 0.28), Vector3(0.74, 1.88, 1.00), Vector3(0, 0.66, 0.75), [2, 0.638, -0.062, 0.012, 0.13, 0.62, 176.0, 82.0, true]]],
+	# Hilux: оси у левой стойки и посередине, щётки в покое лежат к правому борту вровень с капотом (снимок спереди, зеркально для левого руля)
+	"hilux_glass_f": [[Vector3(-0.75, 1.26, 0.50), Vector3(0.75, 1.72, 1.42), Vector3(0, 0.857, 0.515), [2, 0.530, 0.0, 0.026, 0.13, 0.64, 174.0, 84.0, true]]],
 }
 
 var host: Node3D
@@ -122,7 +125,60 @@ static func _glass(m: Material) -> bool:
 	return m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.resource_path.get_file() in ["car_glass.gdshader", "soiled_glass.gdshader"]
 
 
+## Два пантографа зеркально: щётка держит наклон, рычаг и тяга ходят параллельно. Плоскость каждой половины — по точкам её стекла
+func _panto(mi: MeshInstance3D, f: Array, L: Array) -> void:
+	var n: Vector3 = f[1]
+	var o: Vector3 = f[0]
+	var up: Vector3 = (Vector3.UP - n * n.y).normalized()
+	var rt: Vector3 = up.cross(n)
+	var al: float = L[3]
+	var H: float = L[4]
+	var c: Vector2 = Vector2((Vector3(L[1], L[2], o.z) - o).dot(rt), (Vector3(L[1], L[2], o.z + (o.y - float(L[2])) * n.y / n.z) - o).dot(up))
+	var tz: float = WiperModel.tip_z(H)
+	var S: Array = []
+	for sd: float in [-1.0, 1.0]:
+		var lk: Vector2 = Vector2((L[7] as Vector2).x * sd, (L[7] as Vector2).y)
+		# наклон половины стекла: стекло выгнуто, у середины и у края разная глубина
+		var A: Array[float] = [_depth(mi, f, Vector2(sd * 0.30, 0.55)), _depth(mi, f, Vector2(sd * 0.76, 0.70))]
+		var sl: float = (A[1] - A[0]) / 0.46
+		var X: Transform3D = Transform3D(Basis(rt, up, n) * Basis(Vector3.UP, atan(sl) * sd), o + rt * sd * c.x + up * c.y - n * (A[1] + (c.x - 0.76) * sl - 0.001))
+		var N: Array[MeshInstance3D] = []
+		for m: Mesh in [WiperModel.panto_arm(al, tz), WiperModel.panto_rod(al, tz), WiperModel.blade(-H * 0.5, H * 0.5, false, false, Vector2(lk.y, -lk.x)), WiperModel.base(0.0, 0.62)]:
+			var a: MeshInstance3D = MeshInstance3D.new()
+			a.mesh = m
+			a.name = "wiper"
+			a.visibility_range_end = 130.0
+			mi.add_child(a, true)      # true — «wiper2», «wiper3»: без него одинаковые имена становятся @MeshInstance3D@…, и чистка щёток от пыли узнаёт только первую
+			N.append(a)
+		N[3].transform = X
+		S.append([N[0], N[1], N[2], X, sd, lk])
+	mi.set_instance_shader_parameter("wz_o", Vector4(o.x, o.y, o.z, f[2]))
+	mi.set_instance_shader_parameter("wz_n", Vector4(n.x, n.y, n.z, f[3]))
+	mi.set_instance_shader_parameter("wz_a", Vector4(c.x, c.y, al, H * 0.5))
+	mi.set_instance_shader_parameter("wz_b", Vector4(0.0, -1.0, deg_to_rad(L[5]), deg_to_rad(L[6])))
+	items.append([S, [mi] as Array[MeshInstance3D], deg_to_rad(L[5]), deg_to_rad(L[6]), [], al])
+
+
+## Насколько стекло глубже общей плоскости в точке q (вправо, вверх от нижней середины)
+static func _depth(mi: MeshInstance3D, f: Array, q: Vector2) -> float:
+	var n: Vector3 = f[1]
+	var up: Vector3 = (Vector3.UP - n * n.y).normalized()
+	var best: float = INF
+	var d: float = 0.0
+	for s: int in mi.mesh.get_surface_count():
+		for p: Vector3 in (mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			var e: Vector3 = p - (f[0] as Vector3)
+			var r: float = Vector2(e.dot(up.cross(n)), e.dot(up)).distance_squared_to(q)
+			if r < best and absf(e.dot(n)) < 0.10:
+				best = r
+				d = -e.dot(n)
+	return d
+
+
 func _put(mi: MeshInstance3D, f: Array, L: Array, idx: int) -> void:
+	if L[0] is String:
+		_panto(mi, f, L)
+		return
 	var n: Vector3 = f[1]
 	var up: Vector3 = (Vector3.UP - n * n.y).normalized()
 	var hw: float = f[2]
@@ -131,16 +187,21 @@ func _put(mi: MeshInstance3D, f: Array, L: Array, idx: int) -> void:
 	var p: Vector2 = Vector2(float(L[2]) * hw, float(L[3]) * h if absf(L[3]) > 0.5 else float(L[3]))
 	var X: Transform3D = Transform3D(Basis(up.cross(n), up, n), f[0])
 	var B: Array[Node3D] = []
+	var bow: PackedFloat64Array = _bow(mi, f) if L.size() > 8 and L[8] else PackedFloat64Array()
 	for i: int in int(L[0]):
 		var a: Node3D = _arm(float(L[4]), r1)
-		mi.add_child(a)
+		mi.add_child(a, true)
 		a.transform = X.translated_local(Vector3(p.x + float(L[1]) * i, p.y, 0.0))
 		var bs: MeshInstance3D = MeshInstance3D.new()
-		bs.mesh = WiperModel.base(float(L[4]), r1)
+		bs.mesh = WiperModel.base(float(L[4]), r1, not bow.is_empty())
 		bs.name = "wiper_base"
 		bs.visibility_range_end = 60.0
-		mi.add_child(bs)
+		mi.add_child(bs, true)
 		bs.transform = a.transform if p.y < 0.3 else a.transform.rotated_local(Vector3.BACK, PI)
+		if not bow.is_empty():
+			var q: Vector2 = Vector2(p.x + float(L[1]) * i, p.y)
+			a.set_meta("bow", _ride(bow, q, float(L[4]), r1, deg_to_rad(L[6]), deg_to_rad(L[7])))
+			bs.transform = X.translated_local(Vector3(q.x, q.y, -_bowd(bow, q)))
 		B.append(a)
 	var G: Array[MeshInstance3D] = [mi]
 	for c: Node in mi.get_children():
@@ -157,6 +218,79 @@ func _put(mi: MeshInstance3D, f: Array, L: Array, idx: int) -> void:
 	if idx > 0:
 		G = []
 	items.append([B, G, deg_to_rad(L[6]), deg_to_rad(L[7]), B.map(func(e: Node3D) -> Transform3D: return e.transform)])
+
+
+## Выпуклость лобового стекла: глубина под общей плоскостью d = c0 + c1·x + c2·y + c3·x² + c4·x·y + c5·y², по всем вершинам стекла
+static func _bow(mi: MeshInstance3D, f: Array) -> PackedFloat64Array:
+	var n: Vector3 = f[1]
+	var up: Vector3 = (Vector3.UP - n * n.y).normalized()
+	var rt: Vector3 = up.cross(n)
+	var A: Array[PackedFloat64Array] = []
+	for i: int in 6:
+		var z: PackedFloat64Array = PackedFloat64Array()
+		z.resize(7)
+		A.append(z)
+	for s: int in mi.mesh.get_surface_count():
+		if not _glass(mi.get_active_material(s)):
+			continue
+		for p: Vector3 in (mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			var e: Vector3 = p - (f[0] as Vector3)
+			var x: float = e.dot(rt)
+			var y: float = e.dot(up)
+			var g: Array[float] = [1.0, x, y, x * x, x * y, y * y, -e.dot(n)]
+			for i: int in 6:
+				for j: int in 7:
+					A[i][j] += g[i] * g[j]
+	for i: int in 6:      # исключение Гаусса с выбором строки
+		var b: int = i
+		for j: int in range(i + 1, 6):
+			if absf(A[j][i]) > absf(A[b][i]):
+				b = j
+		var w: PackedFloat64Array = A[i]
+		A[i] = A[b]
+		A[b] = w
+		if absf(A[i][i]) < 1.0e-12:
+			return PackedFloat64Array()
+		for j: int in 6:
+			if j != i:
+				var q: float = A[j][i] / A[i][i]
+				for m: int in range(i, 7):
+					A[j][m] -= q * A[i][m]
+	var C: PackedFloat64Array = PackedFloat64Array()
+	for i: int in 6:
+		C.append(A[i][6] / A[i][i])
+	return C
+
+
+static func _bowd(c: PackedFloat64Array, p: Vector2) -> float:
+	return c[0] + c[1] * p.x + c[2] * p.y + c[3] * p.x * p.x + c[4] * p.x * p.y + c[5] * p.y * p.y
+
+
+## Как щётка лежит на гнутом стекле при разных углах: глубина у оси и наклон вдоль щётки; прогиб щётки делится поровну между зазором и прижимом
+static func _ride(c: PackedFloat64Array, p: Vector2, r0: float, r1: float, a0: float, a1: float) -> PackedVector2Array:
+	var T: PackedVector2Array = PackedVector2Array()
+	for s: int in 17:
+		var a: float = lerpf(a0, a1, s / 16.0)
+		var D: PackedFloat64Array = PackedFloat64Array()
+		var sd: float = 0.0
+		var sr: float = 0.0
+		for i: int in 9:
+			var r: float = lerpf(r0, r1, i / 8.0)
+			D.append(_bowd(c, p + Vector2(cos(a), sin(a)) * r))
+			sd += D[i] / 9.0
+			sr += r / 9.0
+		var u: float = 0.0
+		var w: float = 0.0
+		for i: int in 9:
+			var r: float = lerpf(r0, r1, i / 8.0) - sr
+			u += r * (D[i] - sd)
+			w += r * r
+		var k1: float = u / w
+		var over: float = 0.0
+		for i: int in 9:
+			over = maxf(over, sd + k1 * (lerpf(r0, r1, i / 8.0) - sr) - D[i])
+		T.append(Vector2(sd - k1 * sr - over * 0.5, k1))
+	return T
 
 
 ## Щётка с рычагом; ось — в нуле, щётка вдоль +X, стекло — плоскость z = 0
@@ -187,7 +321,16 @@ func _process(dt: float) -> void:
 static func settle() -> void:
 	for w: Wipers in all:
 		if is_instance_valid(w) and w.is_inside_tree():
+			if not w._engine() or WeatherFront.me == null or maxf(WeatherFront.me.rain, WeatherFront.me.snow * 1.5) <= 0.05 + (w.k - 0.93) * 2.0:
+				w.t = 0.0                  # сухо: давно в покое. При остановленном мире щётка «дожидалась» места покоя вечно и торчала посреди стекла (IMG_2842)
+				w.on = false
+				w._rest = true
+				w.pose(0.0)
+				continue
 			w.step(0.0)
+			if w.on:                       # щётки уже давно ходят: у каждой машины — своя точка хода, не у места покоя
+				w.t = w.tc * (0.20 + 0.22 * fposmod(w.k * 37.0, 1.0))
+				w.step(0.0)
 
 
 func step(dt: float) -> void:
@@ -213,10 +356,30 @@ func step(dt: float) -> void:
 	if not on and _rest:                                    # стоит в покое: кадр не тратим
 		return
 	_rest = not on
-	var u: float = 0.5 - 0.5 * cos(TAU * t / tc) if on and t < tc else 0.0
+	pose(0.5 - 0.5 * cos(TAU * t / tc) if on and t < tc else 0.0)
+
+
+## u — доля хода от покоя до дальнего края
+func pose(u: float) -> void:
 	for e: Array in items:
 		var a: float = lerpf(e[2], e[3], u)
+		if e.size() > 5:                                    # пантограф
+			for q: Array in e[0]:
+				var b: float = a if float(q[4]) > 0.0 else PI - a
+				var tip: Vector3 = Vector3(cos(b), sin(b), 0.0) * float(e[5])
+				(q[0] as Node3D).transform = (q[3] as Transform3D) * Transform3D(Basis(Vector3.BACK, b), Vector3.ZERO)
+				(q[1] as Node3D).transform = (q[3] as Transform3D) * Transform3D(Basis(Vector3.BACK, b), Vector3((q[5] as Vector2).x, (q[5] as Vector2).y, 0.0))
+				(q[2] as Node3D).transform = (q[3] as Transform3D) * Transform3D(Basis(Vector3.BACK, PI * 0.5), tip)
+			for g: MeshInstance3D in e[1]:
+				g.set_instance_shader_parameter("wz_t", Vector4(t, tc, tp, 1.0 if on else 0.0))
+			continue
 		for i: int in e[0].size():
-			(e[0][i] as Node3D).transform = (e[4][i] as Transform3D) * Transform3D(Basis(Vector3.BACK, a), Vector3.ZERO)
+			var X: Transform3D = (e[4][i] as Transform3D) * Transform3D(Basis(Vector3.BACK, a), Vector3.ZERO)
+			if (e[0][i] as Node3D).has_meta("bow"):      # гнутое стекло: щётка идёт по нему, а не по общей плоскости
+				var T: PackedVector2Array = (e[0][i] as Node3D).get_meta("bow")
+				var j: int = mini(int(u * (T.size() - 1)), T.size() - 2)
+				var v: Vector2 = T[j].lerp(T[j + 1], u * (T.size() - 1) - j)
+				X = X.translated_local(Vector3(0, 0, -v.x)) * Transform3D(Basis(Vector3.UP, atan(v.y)), Vector3.ZERO)
+			(e[0][i] as Node3D).transform = X
 		for g: MeshInstance3D in e[1]:
 			g.set_instance_shader_parameter("wz_t", Vector4(t, tc, tp, 1.0 if on else 0.0))

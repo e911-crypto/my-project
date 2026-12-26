@@ -12,6 +12,13 @@ float lf_town(vec2 p) { vec2 a = abs(p - vec2(219.0, 188.5)) - vec2(121.0, 58.5)
 vec2 lf_geol(vec2 p) { return max(abs(p.x), abs(p.y)) > 1000.0 ? vec2(0.0) : textureLod(lf_geo, lf_uv(p), 0.0).rg; }
 float lf_height(vec2 p) { return textureLod(lf_hgt, lf_uv(p), 0.0).r; }
 float lf_road(vec2 p) { return max(abs(p.x), abs(p.y)) > 1000.0 ? 40.0 : textureLod(lf_sdf, lf_uv(p), 0.0).r; }
+// Постройки на природном грунте (x0, z0, x1, z1): цех РМУ со служебным блоком, склад. Под полом нет ни кочек, ни камней, ни травы. Меньше нуля — внутри, м
+const vec4 LF_ROOF[2] = { vec4(127.0, 89.0, 153.0, 107.0), vec4(162.0, 92.0, 194.0, 108.0) };
+float lf_roof(vec2 p) {
+	float d = 1e3;
+	for (int i = 0; i < 2; i++) { vec2 q = max(LF_ROOF[i].xy - p, p - LF_ROOF[i].zw); d = min(d, max(q.x, q.y)); }
+	return d;
+}
 // уклон рельефа (dy/dx, dy/dz) — центральная разность через 2 м, как у нормалей сетки
 vec2 lf_grad(vec2 p) {
 	return vec2(lf_height(p + vec2(2.0, 0.0)) - lf_height(p - vec2(2.0, 0.0)), lf_height(p + vec2(0.0, 2.0)) - lf_height(p - vec2(0.0, 2.0))) * 0.25;

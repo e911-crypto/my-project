@@ -158,6 +158,17 @@ func dig_once() -> void:
 ## Наполнение ковша: доля q от полной шапки, показанная часть u
 func _fill(q: float, u: float) -> void: bucket_load.visible = q * u > 0.02; bucket_load.position = Vector3(0, 0, -0.75 * (1.0 - clampf(q * u, 0.0, 1.0)))
 
+## Машинист изредка задевает борт пустым ковшом: чаще ночью и в туман. Частота (раз на 600 ковшей) и скорость касания — ОЦЕНКА; вмятина — по энергии удара
+func _brush(truck: Node3D) -> void:
+	var e: EnvironmentCtrl = G.world.env_ctrl
+	var bad: float = 1.0 + 1.5 * (1.0 - e.daylight) + 2.0 * clampf(WeatherFront.me.v[7] * 60.0, 0.0, 1.0) if WeatherFront.me != null and e != null else 1.0
+	if Dents.me == null or randf() > bad / 600.0:
+		return
+	var x: Transform3D = truck.global_transform
+	var side: float = signf((x.affine_inverse() * global_position).x)
+	var v: float = randf_range(0.6, 1.6)
+	Dents.me.strike(truck, x * Vector3(side * 3.2, randf_range(4.2, 5.0), randf_range(-2.5, 1.5)), -x.basis.x * side, 0.5 * 9000.0 * v * v, Dents.STONE, 0.45)
+
 func dump_to(truck) -> void:
 	var q: Vector3 = global_transform.affine_inverse() * (truck.load_mi.global_position as Vector3); var fr := clampf(truck.load_t / maxf(truck.capacity, 1.0), 0.0, 1.0); var ax: Vector3 = global_transform.basis.inverse() * truck.global_transform.basis.z
 	q += ax * [0.9, -1.0, 0.1][int(fr * 9.0) % 3]; var r := Vector2(q.x, q.z).length(); var y := 7.6 + 0.9 * fr; while r > 7.0 and not _fits(Vector2(r, y)): r -= 0.1      # ковш — над серединой кузова, при полном кузове выше
@@ -166,6 +177,7 @@ func dump_to(truck) -> void:
 		_fill(n, 1.0 - smoothstep(0.30, 0.85, u))
 		if u > 0.30 and not go[0]: go[0] = true; _fall.start(y1))
 	_fill(0.0, 0.0); truck.add_load(bucket_t, face.material); bucket_t = 0.0
+	_brush(truck)
 	G.world.fx.dust(bucket.global_position + Vector3(0, -2, 0), 40, 1.7); await get_tree().create_timer(0.5, false, true).timeout
 
 ## Подъехать за отступившим забоем (или отойти от нового развала): подошва — в 6,4 м от оси; место установки самосвала сдвигается вместе с машиной

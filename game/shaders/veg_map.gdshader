@@ -28,6 +28,7 @@ void fragment() {
 			COLOR = vec4(shr, wd, sn, max(st * open * (1.0 - cov0), yd));
 		}
 		COLOR *= 1.0 - lf_town(p);
+		COLOR *= smoothstep(1.0, 1.25, lf_roof(p));
 		if (what == 0) COLOR *= 1.0 - wp_worked(p, lf_height(p));
 		else { float wk = wp_worked(p, lf_height(p)); COLOR.rg *= 1.0 - wk; COLOR.b *= 1.0 - 0.93 * wk; }      // камни с площадки забоя сгребает бульдозер, остаётся редкая мелочь
 		if (max(abs(p.x), abs(p.y)) > 994.0) COLOR = vec4(0.0);

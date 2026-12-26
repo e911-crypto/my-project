@@ -1,6 +1,6 @@
 """Этикетки коробок фильтров и бочек → атлас signs_stock (дальше mk_stock.py)."""
 import sys
-S = '/tmp/claude-0/s/858335381994/scratchpad'; src = open(S + '/rmu48/tools/rm_signs_store.py').read().replace('render(OUT, 4096, int(sys.argv[5]) if len(sys.argv) > 5 else 4096, True)', ''); exec(compile(src, 'store', 'exec'))
+S = '/tmp/claude-0/s/718508550657/scratchpad/m48/rmu'; src = open(S + '/rmu48/tools/rm_signs_store.py').read().replace('render(OUT, 4096, int(sys.argv[5]) if len(sys.argv) > 5 else 4096, True)', ''); exec(compile(src, 'store', 'exec'))
 L[:] = [a for a in L if a[0] in ("l_oil", "l_tr", "l_hy", "l_af", "l_gr")]; allf = json.load(open(DATA + '/to_norms.json'))["models"]; seen = []
 EN = {"Масляный фильтр": "Oil Filter", "Топливный фильтр грубой": "Pre Fuel Filter", "Топливный фильтр тонкой": "Fuel Filter", "Топливный": "Fuel Filter", "Фильтр воздушный": "Air Cleaner Element", "Элемент": "Filter Element", "О-кольцо": "O-Ring", "Фильтр КПП": "Hydraulic Filter", "Внутренний": "Air Element Kit", "сапуна": "Breather Element", "Опорное": "Back-up Ring", "Экран": "Screen", "Линейный": "Line Filter", "ГТР": "T/C Filter", "охлаждения": "Coolant Filter", "Воздушный": "Air Cleaner Element", "гидро": "Hydraulic Filter"}
 for m in allf:

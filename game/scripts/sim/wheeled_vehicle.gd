@@ -51,6 +51,7 @@ var locks := {}
 var blocked_time := 0.0
 var blocker = null
 var ghost_t := 0.0
+var pass_by: PassBy = PassBy.new()      # объезд медленной машины
 var _steer_cmd := 0.0
 var dbg_target := 0.0
 var wheels: Array = []
@@ -172,6 +173,12 @@ func _physics_process(dt: float) -> void:
 				var sl := Vector2(b.x - a.x, b.z - a.z).length()
 				if acc + sl >= Ld: tp = a.lerp(b, (Ld - acc) / maxf(sl, 0.001)); break
 				acc += sl
+		pass_by.step(self, dt)
+		if absf(pass_by.off) > 0.02:
+			var ra: Vector3 = route[maxi(ri - 1, 0)].p
+			var rb: Vector3 = route[ri].p
+			var rh: Vector2 = Vector2(rb.x - ra.x, rb.z - ra.z)
+			tp = pass_by.shift(tp, rh.normalized() if rh.length() > 0.5 else h2)
 		var t2 := Vector2(tp.x, tp.z) - p2
 		var alpha := wrapf(atan2(t2.x, t2.y) - atan2(h2.x, h2.y), -PI, PI)
 		if absf(alpha) > PI / 2.0: steer_target = signf(alpha) * max_steer
@@ -185,6 +192,7 @@ func _physics_process(dt: float) -> void:
 		var grade := absf(fwd().y)
 		if grade > 0.04: vmax = minf(vmax, grade_limit(fwd().y * sgn))   # уклон > 4%: не более 23 / 18 км/ч
 		if reverse: vmax = minf(vmax, 2.5)
+		if pass_by.of != null: vmax = minf(vmax, 4.2)
 		if stop_at_end: vmax = minf(vmax, sqrt(2.0 * brake_plan() * maxf(0.0, dist_end - 0.8)))
 		var block = _check_traffic(dt)
 		if block != null: vmax = minf(vmax, sqrt(2.0 * brake_plan() * 1.25 * maxf(0.0, block)))
@@ -288,7 +296,10 @@ func current_max_speed() -> float:
 			var c: float = e.cond[route[ri].seg] if route[ri].seg < e.cond.size() else 1.0
 			vm *= 0.55 + 0.45 * c
 	var w: String = G.world.env_ctrl.weather if G.world and G.world.env_ctrl else "clear"
-	if w == "fog" or w == "blizzard": vm *= 0.6
+	if w == "dust":      # едут по видимости: чтобы успеть остановиться
+		vm *= clampf(DustStorm.me.visibility() / 400.0, 0.25, 1.0)
+	elif w == "fog" or w == "blizzard":
+		vm *= 0.6
 	elif w == "snow" or w == "rain": vm *= 0.8
 	return vm
 
@@ -357,6 +368,11 @@ func _check_traffic(dt: float):
 		if o.get("blocker") == self and absf(o.speed() if o.has_method("speed") else 0.0) < 0.3:
 			var o_first: bool = o.priority > priority or (o.priority == priority and o.get_instance_id() < get_instance_id())
 			if not o_first: continue
+		if pass_by.of == null and gap < 60.0:
+			pass_by.consider(self, o, along)
+		if o == pass_by.of and not pass_by.hold(self, o, gap, lat):
+			wait_reason = "Объезжает №%s" % str(o.get("number"))
+			continue
 		if stop_at == null or gap < stop_at: stop_at = gap; blocker = o
 		wait_reason = "Безопасная дистанция"
 	for w in G.world.workers:
@@ -370,7 +386,11 @@ func _check_traffic(dt: float):
 	if stop_at != null and stop_at < 1.0 and absf(v) < 0.1: blocked_time += dt
 	else: blocked_time = 0.0
 	if blocked_time > 1.0 and blocker is AuxVehicle and not blocker.is_mining(): blocker.give_way(self)   # лёгкая машина уступает дорогу технологическому транспорту
-	if blocked_time > 40.0 and stop_at != null: ghost_t = 4.0; blocked_time = 0.0
+	if blocked_time > 40.0 and stop_at != null:
+		blocked_time = 20.0
+		if blocker == null or not is_instance_valid(blocker) or absf(blocker.global_position.distance_to(global_position)) > (dims.z + blocker.dims.z) * 0.5 + 6.0:
+			ghost_t = 4.0      # держит не машина вплотную, а расчёт дистанции
+			blocked_time = 0.0
 	if ghost_t > 0.0:
 		ghost_t -= dt
 		return null

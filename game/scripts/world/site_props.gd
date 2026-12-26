@@ -158,6 +158,7 @@ func along(pts: Array, step: float, off: float, put: Callable, first := 0.5, one
 		acc -= L
 
 func build() -> void:
+	Kit.log_thin = true      # узкие кромки — под снег
 	M = Kit.mats(); k = Kit.new(); var tp := TownProps.ensure(); var plamp := func(x: float, z: float, r: float) -> void: lamp(x, z, r, true, true)
 	var S := PI   # лицом к дороге z = 140 (в сторону −z); знаки: встречным (едут −x) — rot +PI/2 на обочине −z, выезжающим (+x) — rot −PI/2 на обочине +z
 	# --- КПП: стоп и предъявление пропуска — обоим направлениям, до шлагбаума ---
@@ -228,10 +229,11 @@ func build() -> void:
 	var nums := ["715", "716", "717", "718", "719", "720", "721", "722", "723", "724"]
 	for i in 10:
 		var x := 6.0 + i * 8.0
-		board(x, 75.0, S, 0.9, 0.5, m_white, nums[i], 0.3, Color.BLACK, 1.6)
-		k.box(m_conc, Vector3(4.5, 0.35, 0.5), Vector3(x, _y(x, 72.5) + 0.25, 72.5))
+		StallMark.sign_(self, x, 75.0, S, nums[i])
+		StallMark.beam(self, x, 72.5)
 	lamp(20.0, 76.5, PI); lamp(60.0, 76.5, PI)
 	banner(80.0, 24.0, S, 3.4, 1.3, "azs", 2.0)
 	fire_shield(74.0, 23.0, S)
 	fence(36.0, 21.0, 74.0, 21.0); fence(36.0, 31.5, 74.0, 31.5); fence(36.0, 21.0, 36.0, 31.5); fence(74.0, 21.0, 74.0, 31.5)
 	k.build(self)
+	Kit.log_thin = false

@@ -8,6 +8,9 @@ const FREE: float = 10.0             ## л воды на тонну мокрой
 var node: Node3D                     ## ковш или кузов
 var rim := PackedVector3Array()      ## точки кромки в его осях
 var liters: float = 0.0
+var seep: float = 0.0               ## вода между кусками: сочится минутами после того, как свободная уже сошла, л
+const SEEP: float = 5.0              ## л такой воды на тонну (ОЦЕНКА)
+const SEEP_TAU: float = 95.0         ## время её стекания, с (ОЦЕНКА)
 var hold: float = 0.0                ## сколько чаша держит при таком наклоне, л
 var tau: float = 7.0                 ## за сколько секунд стекает избыток
 var mud: float = 0.7
@@ -66,7 +69,7 @@ func _ready() -> void:
 	add_child(_g)
 
 func _process(dt: float) -> void:
-	if liters <= 0.02 and not _g.visible:
+	if liters + seep <= 0.02 and not _g.visible:
 		return
 	step(dt)
 
@@ -77,6 +80,9 @@ func step(dt: float) -> void:
 	var now: float = e.anim_t
 	var spill: float = maxf(liters - hold, 0.0) / tau + minf(liters, hold) * 0.0012      # избыток через край, остальное сочится
 	liters = maxf(liters - spill * dt, 0.0)
+	var ooze: float = seep / SEEP_TAU
+	seep = maxf(seep - ooze * dt, 0.0)
+	spill += ooze
 	var n: int = rim.size()
 	var t: Transform3D = node.global_transform
 	var w := PackedVector3Array()

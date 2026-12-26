@@ -50,6 +50,12 @@ func set_initial(key: String, q: float, doc: String) -> void:
 	totals[key].init += q
 	_log("Начальный остаток", key, "", h, q, doc)
 
+## Оперативный запас на участке (на начало игры): лежит на стеллаже РМУ, учитывается отдельно от основного склада
+func set_initial_at(loc: String, key: String, q: float, doc: String) -> void:
+	stock[loc][key] = qty(loc, key) + q
+	totals[key].init += q
+	_log("Начальный остаток", key, "", loc, q, doc)
+
 ## Поступление от поставщика на склад-хранитель
 func receive(key: String, q: float, doc: String) -> void:
 	var h := home(key)
